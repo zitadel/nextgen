@@ -1,3 +1,8 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import SessionComponentsHarness from "./SessionComponentsHarness.svelte";
 import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
 
@@ -50,6 +55,10 @@ async function renderAttributes(
     { ...props },
   );
 }
+
+describeSessionComponentsServerRender(async () => {
+  return render(SessionComponentsHarness, { props: { beside: RENDERED_CONTENT } }).body;
+});
 
 describeServerRenderCases("svelte", renderAttributes);
 

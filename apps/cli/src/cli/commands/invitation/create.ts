@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   type Invitation,
   type InvitationInput,
-  type InvitationRelation,
+  type InvitationProjectRole,
   type InvitationType,
   InvitationService,
   invitationGrant,
@@ -27,10 +27,10 @@ import { relatedFlags } from "@/lib/suggestion/relations";
 const INVITATION_CREATED = "invitation_created";
 
 /** The project roles an invitation can grant, least first. */
-const RELATIONS = ["viewer", "editor", "admin"] as const satisfies readonly InvitationRelation[];
+const ROLES = ["viewer", "editor", "admin"] as const satisfies readonly InvitationProjectRole[];
 
 /** What each role lets the person who accepts do, for the prompt. */
-const RELATION_HINTS: Readonly<Record<InvitationRelation, string>> = {
+const ROLE_HINTS: Readonly<Record<InvitationProjectRole, string>> = {
   viewer: "reads the project",
   editor: "changes the project's configuration",
   admin: "also manages who works on the project",
@@ -105,17 +105,17 @@ const REPLACES_ACCEPTED_REFUSAL: Refusal = {
  */
 const USER_REQUIRED_REFUSAL: Refusal = {
   message: "A user-activation invitation needs --user",
-  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
   next: [{ id: "invitation:create", help: true }],
 };
 
 /**
- * How a project-member create without `--relation` is refused non-interactively.
+ * How a project-member create without `--role` is refused non-interactively.
  * Annotated like {@link USER_REQUIRED_REFUSAL}.
  */
-const RELATION_REQUIRED_REFUSAL: Refusal = {
-  message: "A project-member invitation needs --relation",
-  hint: "Pass --relation viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+const ROLE_REQUIRED_REFUSAL: Refusal = {
+  message: "A project-member invitation needs --role",
+  hint: "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
   next: [{ id: "invitation:create", help: true }],
 };
 
@@ -124,8 +124,8 @@ const RELATION_REQUIRED_REFUSAL: Refusal = {
  * like {@link USER_REQUIRED_REFUSAL}.
  */
 const USER_ACTIVATION_FLAGS_REFUSAL: Refusal = {
-  message: "A user-activation invitation cannot take --relation or --name",
-  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+  message: "A user-activation invitation cannot take --role or --name",
+  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
   next: [{ id: "invitation:create", help: true }],
 };
 
@@ -135,7 +135,7 @@ const USER_ACTIVATION_FLAGS_REFUSAL: Refusal = {
  */
 const PROJECT_MEMBER_FLAGS_REFUSAL: Refusal = {
   message: "A project-member invitation cannot take --user",
-  hint: "Pass --relation viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+  hint: "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
   next: [{ id: "invitation:create", help: true }],
 };
 
@@ -176,7 +176,7 @@ type Intended =
   | {
       kind: "project_member";
       name: string | undefined;
-      relation: InvitationRelation;
+      role: InvitationProjectRole;
       replaced: Invitation | undefined;
     }
   | {
@@ -203,9 +203,9 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
 
   static override examples = [
     "<%= config.bin %> invitation create",
-    '<%= config.bin %> invitation create --name "John Doe" --relation editor',
+    '<%= config.bin %> invitation create --name "John Doe" --role editor',
     "<%= config.bin %> invitation create --type user_activation --user user_01JCQK5R7T9V1X3Z5B7D9F1H3J",
-    "<%= config.bin %> invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --relation editor",
+    "<%= config.bin %> invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor",
   ];
   static override flags = relatedFlags(
     {
@@ -220,8 +220,8 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       name: Flags.custom<string>({ parse: reads(NAME) })({
         description: "Who the invitation is for, shown to other administrators. Never matched.",
       }),
-      relation: Flags.custom<InvitationRelation>({})({
-        options: [...RELATIONS],
+      role: Flags.custom<InvitationProjectRole>({})({
+        options: [...ROLES],
         description: "The project role whoever accepts receives (project_member).",
       }),
       replaces: Flags.custom<string>({ parse: reads(REPLACES) })({
@@ -229,8 +229,8 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       }),
     },
     {
-      user: { exclusive: ["relation", "name"] },
-      relation: { exclusive: ["user"] },
+      user: { exclusive: ["role", "name"] },
+      role: { exclusive: ["user"] },
       name: { exclusive: ["user"] },
     },
   );
@@ -382,7 +382,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     flags: Admitted<typeof InvitationCreate>["flags"],
     replaced: Invitation | undefined,
   ): Promise<Extract<Intended, { kind: "user_activation" }>> {
-    if (flags.relation !== undefined || flags.name !== undefined) {
+    if (flags.role !== undefined || flags.name !== undefined) {
       throw refusalError(WRONG_FLAGS.user_activation, {});
     }
     const originalUserId =
@@ -449,19 +449,19 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
           })
         : undefined;
     const name = flags.name ?? (answer === "" ? undefined : answer);
-    const relation =
-      flags.relation ??
+    const role =
+      flags.role ??
       (replaced?.type === "project_member" && this.nonInteractive
-        ? replaced.project_member.relation
+        ? replaced.project_member.role
         : undefined) ??
       (this.nonInteractive
         ? (() => {
-            throw refusalError(RELATION_REQUIRED_REFUSAL, {});
+            throw refusalError(ROLE_REQUIRED_REFUSAL, {});
           })()
         : await this.ask.select({
-            name: "relation",
+            name: "role",
             message: "Which role should whoever accepts receive on the project?",
-            flag: "--relation",
+            flag: "--role",
             // help: true avoids naming this command's flags, which would cycle
             // through relatedFlags into the suggestion types.
             retry: this.suggest({
@@ -469,12 +469,12 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
               help: true,
             }),
             initialValue:
-              replaced?.type === "project_member" ? replaced.project_member.relation : "viewer",
-            options: RELATIONS.map((relationOption) => {
+              replaced?.type === "project_member" ? replaced.project_member.role : "viewer",
+            options: ROLES.map((roleOption) => {
               return {
-                value: relationOption,
-                label: relationOption,
-                hint: RELATION_HINTS[relationOption],
+                value: roleOption,
+                label: roleOption,
+                hint: ROLE_HINTS[roleOption],
               };
             }),
           }));
@@ -482,7 +482,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     return {
       kind: "project_member",
       name,
-      relation,
+      role,
       replaced,
     };
   }
@@ -503,7 +503,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       (intended.name ?? intended.replaced?.metadata?.name) === undefined
         ? "an invitation"
         : `an invitation for ${intended.name ?? intended.replaced?.metadata?.name}`;
-    return `Create ${whom} as ${intended.relation}${replacing}?`;
+    return `Create ${whom} as ${intended.role}${replacing}?`;
   }
 
   /**
@@ -524,7 +524,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     }
     return {
       type: "project_member",
-      project_member: { relation: intended.relation },
+      project_member: { role: intended.role },
       ...(intended.name === undefined ? {} : { metadata: { name: intended.name } }),
       ...(intended.replaced === undefined ? {} : { replaces_invitation_id: intended.replaced.id }),
     };
@@ -546,7 +546,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       };
     }
     return {
-      relation: intended.relation,
+      role: intended.role,
       name: intended.name,
       replaces,
     };

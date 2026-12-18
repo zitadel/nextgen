@@ -100,7 +100,7 @@ func (s *authAttemptService) verifyInvitationProof(
 		if pinnedUser != nil {
 			return nil
 		}
-		_, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor)
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor, userID)
 		return err
 	}
 	return invitationChallenge, invitationFactor, txExtra, nil

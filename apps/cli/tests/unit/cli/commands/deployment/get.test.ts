@@ -52,8 +52,10 @@ async function aProject(
     }),
   );
   server.use(
-    http.get(`${SERVER}/api/v1/deployments/dep_1`, () => HttpResponse.json(DEPLOYMENT)),
-    http.get(`${SERVER}/api/v1/deployments/dep_1/variables`, ({ request }) => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/deployments/dep_1`, () =>
+      HttpResponse.json(DEPLOYMENT),
+    ),
+    http.get(`${SERVER}/api/v1/projects/:projectId/deployments/dep_1/variables`, ({ request }) => {
       variableReads.push(request.url);
       return HttpResponse.json(FROZEN);
     }),

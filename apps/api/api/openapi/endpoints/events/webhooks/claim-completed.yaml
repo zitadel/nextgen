@@ -4,9 +4,9 @@ post:
   summary: claim.completed
   description: |
     A claim of the project finished: the challenge completed and the owning
-    team grant was written. The `entity_id` is the challenge's stored hash;
-    the payload names the team. The grant itself is recorded as
-    `authz.granted`.
+    team's role assignment was written. The `entity_id` is the challenge's
+    stored hash; the payload names the team. The role assignment itself is
+    recorded as `role_assignment.created`.
 
     The body is the event as `GET /events` returns it.
   tags:

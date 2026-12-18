@@ -28,38 +28,38 @@ export function inviterLabel(invitation: Pick<InvitationLookup, "inviter">): str
 
 export type InvitationStatus = Invitation["status"];
 
-/** A project role an invitation grants, named as in `POST /grants`. */
+/** A project role an invitation gives, named as in `POST /role_assignments`. */
 export type ProjectRelation = Extract<
   Invitation,
   { type: "project_member" }
->["project_member"]["relation"];
+>["project_member"]["role"];
 
 /** The roles in the order the invite dialog offers them, with what each allows. */
 export const PROJECT_ROLES: readonly {
-  relation: ProjectRelation;
+  role: ProjectRelation;
   label: string;
   description: string;
 }[] = [
-  { relation: "admin", label: "Admin", description: "Manage members and project resources" },
-  { relation: "editor", label: "Editor", description: "Manage project resources" },
-  { relation: "viewer", label: "Viewer", description: "View project resources" },
+  { role: "admin", label: "Admin", description: "Manage members and project resources" },
+  { role: "editor", label: "Editor", description: "Manage project resources" },
+  { role: "viewer", label: "Viewer", description: "View project resources" },
 ];
 
 const ROLE_LABEL = Object.fromEntries(
-  PROJECT_ROLES.map((role) => [role.relation, role.label]),
+  PROJECT_ROLES.map((role) => [role.role, role.label]),
 ) as Record<ProjectRelation, string>;
 
-/** What the type-specific part of an invitation grants, whichever type it is. */
-type Grants =
-  | { type: "project_member"; project_member: { relation: ProjectRelation } }
+/** What the type-specific part of an invitation gives, whichever type it is. */
+type Offer =
+  | { type: "project_member"; project_member: { role: ProjectRelation } }
   | { type: "team_member"; team_member: { role: string } }
   | { type: "user_activation"; user_activation: { user_id: string } };
 
-/** The role an invitation grants, as its row and its page label it. */
-export function roleLabel(invitation: Grants): string {
+/** The role an invitation gives, as its row and its page label it. */
+export function roleLabel(invitation: Offer): string {
   switch (invitation.type) {
     case "project_member":
-      return ROLE_LABEL[invitation.project_member.relation];
+      return ROLE_LABEL[invitation.project_member.role];
     case "team_member":
       return "Team member";
     case "user_activation":
@@ -72,7 +72,7 @@ export function roleLabel(invitation: Grants): string {
 }
 
 /** The label with its article, lower-cased for running text: `an editor`. */
-export function roleInProse(invitation: Grants): string {
+export function roleInProse(invitation: Offer): string {
   const label = roleLabel(invitation).toLowerCase();
   return `${/^[aeiou]/.test(label) ? "an" : "a"} ${label}`;
 }
@@ -81,10 +81,10 @@ export function roleInProse(invitation: Grants): string {
  * The `role` property of the invitation events (root ADR 086 §9): the type and
  * its role combined.
  */
-export function analyticsRole(invitation: Grants): string {
+export function analyticsRole(invitation: Offer): string {
   switch (invitation.type) {
     case "project_member":
-      return `project_${invitation.project_member.relation}`;
+      return `project_${invitation.project_member.role}`;
     case "team_member":
       return "team_member";
     case "user_activation":
@@ -136,7 +136,7 @@ export function describeExpiry(expiresAt: string, now: Date = new Date()): strin
  * The message an administrator copies and sends: the link is only useful with
  * what it is for and how long it lasts beside it.
  */
-export function invitationMessage(projectName: string, invitation: Grants, link: string): string {
+export function invitationMessage(projectName: string, invitation: Offer, link: string): string {
   if (invitation.type === "user_activation") {
     return [
       `You're invited to activate your account for ${projectName} on Zitadel.`,
@@ -159,13 +159,13 @@ export function invitationMessage(projectName: string, invitation: Grants, link:
 
 /** What a create or a replace returned that the console shows: the link, once. */
 export type CreatedInvitation =
-  | { type: "project_member"; relation: ProjectRelation; link: string }
+  | { type: "project_member"; role: ProjectRelation; link: string }
   | { type: "user_activation"; link: string };
 
 /** The grants shape a created invitation carries into the copy message. */
-export function createdGrants(created: CreatedInvitation): Grants {
+export function createdGrants(created: CreatedInvitation): Offer {
   return created.type === "project_member"
-    ? { type: "project_member", project_member: { relation: created.relation } }
+    ? { type: "project_member", project_member: { role: created.role } }
     : { type: "user_activation", user_activation: { user_id: "" } };
 }
 
@@ -194,17 +194,17 @@ export function isInvitationGone(cause: unknown): boolean {
 /**
  * The access the signed-in person already has to an invitation's project
  * (#3330). Someone with access can neither accept nor decline: the link stays
- * pending for the person it was meant for. `relation` is their strongest role,
+ * pending for the person it was meant for. `role` is their strongest role,
  * and is missing only when the server refused without naming it.
  */
 export interface HeldAccess {
-  relation?: ProjectRelation;
+  role?: ProjectRelation;
 }
 
 /** The access the lookup says the signed-in person already has, if any. */
 export function heldAccess(invitation: InvitationLookup): HeldAccess | undefined {
   const membership = invitation.type === "project_member" ? invitation.membership : undefined;
-  return membership ? { relation: membership.relation } : undefined;
+  return membership ? { role: membership.role } : undefined;
 }
 
 /**
@@ -213,8 +213,8 @@ export function heldAccess(invitation: InvitationLookup): HeldAccess | undefined
  */
 export function heldAccessOf(cause: unknown): HeldAccess | undefined {
   if (!(cause instanceof InvAlreadyMemberError)) return undefined;
-  const relation = errorDetails(cause)?.relation;
-  return { relation: isProjectRelation(relation) ? relation : undefined };
+  const relation = errorDetails(cause)?.role;
+  return { role: isProjectRelation(relation) ? relation : undefined };
 }
 
 function isProjectRelation(value: unknown): value is ProjectRelation {
@@ -223,7 +223,7 @@ function isProjectRelation(value: unknown): value is ProjectRelation {
 
 /** What the page tells someone who already has access to the project. */
 export function describeHeldAccess(access: HeldAccess, projectName: string): string {
-  const role = access.relation ? `${ROLE_LABEL[access.relation].toLowerCase()} ` : "";
+  const role = access.role ? `${ROLE_LABEL[access.role].toLowerCase()} ` : "";
   return `You already have ${role}access to ${projectName}. To change your role, ask a project admin.`;
 }
 

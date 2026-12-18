@@ -100,6 +100,12 @@ func (stubAuthAttempt) Create(context.Context, service.CreateAuthAttemptInput) (
 func (stubAuthAttempt) GetByID(context.Context, string, string) (*domain.AuthAttempt, error) {
 	return nil, errors.New("stub auth attempt")
 }
+func (stubAuthAttempt) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
+	return errors.New("stub auth attempt")
+}
+func (stubAuthAttempt) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("stub auth attempt")
+}
 func (stubAuthAttempt) IssueChallenge(context.Context, service.IssueChallengeInput) (*domain.AuthAttempt, error) {
 	return nil, errors.New("stub auth attempt")
 }
@@ -261,9 +267,8 @@ func TestCreateFlow_ReturnsCookieAndFlowID(t *testing.T) {
 		Step:  &flowengine.Step{Name: "identify"},
 	}
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-		"project_id": "proj_1",
-		"purpose":    "login",
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+		"purpose": "login",
 	}, "")
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
@@ -305,7 +310,7 @@ func TestCreateFlow_ExpiresTheOldestFlowCookies(t *testing.T) {
 				State: &flowengine.State{ID: "flow_new", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 				Step:  &flowengine.Step{Name: "identify"},
 			}
-			req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/flows", strings.NewReader(`{"project_id":"proj_1","purpose":"login"}`))
+			req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", strings.NewReader(`{"purpose":"login"}`))
 			require.NoError(t, err)
 			req.Header.Set("Content-Type", "application/json")
 			req.AddCookie(&http.Cookie{Name: "_zflow", Value: "not-a-flow-cookie"})
@@ -368,8 +373,7 @@ func TestCreateFlow_StoresARedirectURIOnTheRequestOrigin(t *testing.T) {
 				Step:  &flowengine.Step{Name: "identify"},
 			}
 
-			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-				"project_id":   "proj_1",
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
 				"purpose":      "login",
 				"redirect_uri": tt.redirectURI,
 			}, "", "https://app.test")
@@ -454,14 +458,13 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 
 			body := map[string]any{
-				"project_id":   "proj_1",
 				"purpose":      "login",
 				"redirect_uri": tt.redirectURI,
 			}
 			if tt.authRequestID != "" {
 				body["auth_request_id"] = tt.authRequestID
 			}
-			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", body, "", tt.origin)
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", body, "", tt.origin)
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
 			require.Contains(t, string(respBody), "redirect_uri")
 			require.Nil(t, ts.fake.gotStartReq.RedirectURI, "no flow is started")
@@ -516,8 +519,8 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 				Step:  &flowengine.Step{Name: "identify", Complete: &redirect, RedirectURL: &answer},
 			}
 
-			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+				"purpose": "login", "auth_request_id": "authreq_1",
 			}, "", "https://app.test")
 
 			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
@@ -527,6 +530,60 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 			require.NoError(t, json.Unmarshal(respBody, &fr))
 			assert.Equal(t, answer, fr.RedirectURI.Value.String())
 			assert.False(t, fr.HandoffToken.IsSet())
+		})
+	}
+}
+
+// A client's idp_hint, or ChatGPT's target_flow, names the provider the
+// login page starts without a click (Claude's and ChatGPT's connector
+// sign-up): by the provider's id, else by its catalog template when exactly
+// one provider has it. Only a flow for an authorization request carries it.
+func TestCreateFlow_NamesTheProviderTheRequestAsksFor(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	google := domain.FlowSSOProvider{ID: "google", Name: "Google", Template: "google"}
+	claude := domain.FlowSSOProvider{ID: "acme-claude", Name: "Claude", Template: "claude"}
+	tests := []struct {
+		name      string
+		request   *domain.AuthRequest
+		providers []domain.FlowSSOProvider
+		want      string
+	}{
+		{name: "the provider whose template the hint names", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "claude"}, providers: []domain.FlowSSOProvider{google, claude}, want: "acme-claude"},
+		{name: "the provider whose id the hint names", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "acme-claude"}, providers: []domain.FlowSSOProvider{google, claude}, want: "acme-claude"},
+		{name: "an id wins over another provider's template", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "google"}, providers: []domain.FlowSSOProvider{{ID: "work", Template: "google"}, google}, want: "google"},
+		{name: "two providers of the template leave the choice", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "claude"}, providers: []domain.FlowSSOProvider{claude, {ID: "other-claude", Template: "claude"}}},
+		{name: "a provider the step does not offer", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "chatgpt"}, providers: []domain.FlowSSOProvider{google, claude}},
+		{name: "a request without a hint", request: &domain.AuthRequest{ID: "authreq_1"}, providers: []domain.FlowSSOProvider{google, claude}},
+		{name: "no request", providers: []domain.FlowSSOProvider{google, claude}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			if tt.request != nil {
+				ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: tt.request}
+			}
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify", SSOProviders: tt.providers},
+			}
+			body := map[string]any{"purpose": "login"}
+			if tt.request != nil {
+				body["auth_request_id"] = tt.request.ID
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", body, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			var got struct {
+				Step map[string]any `json:"step"`
+			}
+			require.NoError(t, json.Unmarshal(respBody, &got))
+			if tt.want == "" {
+				assert.NotContains(t, got.Step, "sso_hint")
+				return
+			}
+			assert.Equal(t, tt.want, got.Step["sso_hint"])
 		})
 	}
 }
@@ -597,7 +654,7 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 				Step:  &flowengine.Step{Name: "identify"},
 			}
-			body := map[string]any{"project_id": "proj_1", "purpose": "login"}
+			body := map[string]any{"purpose": "login"}
 			if tt.pageHint != "" {
 				body["hint"] = map[string]any{"login_name": tt.pageHint}
 			}
@@ -605,7 +662,7 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 				body["auth_request_id"] = tt.request.ID
 			}
 
-			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", body, "", "https://app.test")
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", body, "", "https://app.test")
 
 			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
 			if tt.request != nil {
@@ -623,8 +680,8 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 		ts.fake.def = login
 		ts.fake.admitErr = domain.ErrFlowAuthRequestInvalid()
 
-		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-			"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+			"purpose": "login", "auth_request_id": "authreq_1",
 		}, "", "https://app.test")
 
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(respBody))
@@ -669,8 +726,8 @@ func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
 				Step:  &flowengine.Step{Name: "identify"},
 			}
 
-			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+				"purpose": "login", "auth_request_id": "authreq_1",
 				"hint": map[string]any{"app_id": "app_the_page_hints"},
 			}, "", "https://app.test")
 
@@ -692,8 +749,8 @@ func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
 			Step:  &flowengine.Step{Name: "identify"},
 		}
 
-		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-			"project_id": "proj_1", "purpose": "login", "hint": map[string]any{"app_id": "app_the_page_hints"},
+		resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+			"purpose": "login", "hint": map[string]any{"app_id": "app_the_page_hints"},
 		}, "", "https://app.test")
 
 		require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
@@ -706,10 +763,10 @@ func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
 
 func TestSubmitFlowStep_PathIDMismatchReturns404(t *testing.T) {
 	ts := newTestServer(t)
-	state := &flowengine.State{ID: "flow_real", IssuedAt: time.Now()}
+	state := &flowengine.State{ID: "flow_real", ProjectID: "proj_1", IssuedAt: time.Now()}
 	cookieVal := ts.sealCookie(t, state)
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_wrong/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_wrong/submit", map[string]any{
 		"action": "submit",
 	}, cookieVal)
 	if resp.StatusCode != http.StatusNotFound {
@@ -719,7 +776,7 @@ func TestSubmitFlowStep_PathIDMismatchReturns404(t *testing.T) {
 
 func TestSubmitFlowStep_TamperedCookieReturns401(t *testing.T) {
 	ts := newTestServer(t)
-	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 	}, "garbage")
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -740,7 +797,7 @@ func TestSubmitFlowStep_MalformedCookieHeaderReturns401(t *testing.T) {
 		`{"alg":"dir","enc":"A256GCM","kid":"` + fixedKeyID + `"}`,
 	} {
 		cookie := base64.RawURLEncoding.EncodeToString([]byte(header)) + ".key.iv.ciphertext.tag"
-		resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+		resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 			"action": "submit",
 		}, cookie)
 		if resp.StatusCode != http.StatusUnauthorized {
@@ -762,8 +819,8 @@ func TestFlowStep_KeyStoreUnavailableKeepsItsStatus(t *testing.T) {
 		path   string
 		body   any
 	}{
-		{http.MethodGet, "/flows/flow_1", nil},
-		{http.MethodPost, "/flows/flow_1/submit", map[string]any{"action": "submit"}},
+		{http.MethodGet, "/projects/proj_1/flows/flow_1", nil},
+		{http.MethodPost, "/projects/proj_1/flows/flow_1/submit", map[string]any{"action": "submit"}},
 	} {
 		resp, body := doRequest(t, tc.method, ts.srv.URL+tc.path, tc.body, cookieVal)
 		if resp.StatusCode != http.StatusServiceUnavailable {
@@ -779,10 +836,10 @@ func TestSubmitFlowStep_StaleCookieReturns401(t *testing.T) {
 	ts := newTestServer(t)
 
 	stale := time.Now().Add(-1 * time.Hour)
-	state := &flowengine.State{ID: "flow_1", IssuedAt: stale}
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: stale}
 	cookieVal := ts.sealCookie(t, state)
 
-	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 	}, cookieVal)
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -798,7 +855,7 @@ func TestSubmitFlowStep_HappyPath_RotatesCookie(t *testing.T) {
 	advanced := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 	ts.fake.submitResult = flowengine.StepResult{State: advanced, Step: &flowengine.Step{Name: "password"}}
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 		"fields": map[string]any{"identifier": "alice@example.com"},
 	}, cookieVal)
@@ -820,7 +877,7 @@ func TestSubmitFlowStep_OpensTheCookieOfThePathsFlow(t *testing.T) {
 	first := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 	second := &flowengine.State{ID: "flow_2", ProjectID: "proj_1", SessionID: "sess_2", IssuedAt: time.Now()}
 	ts.fake.submitResult = flowengine.StepResult{State: second, Step: &flowengine.Step{Name: "password"}}
-	req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/flows/flow_2/submit", strings.NewReader(`{"action":"submit"}`))
+	req, err := http.NewRequest(http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_2/submit", strings.NewReader(`{"action":"submit"}`))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: api.FlowCookieName("flow_1"), Value: ts.sealCookie(t, first)})
@@ -844,7 +901,7 @@ func TestSubmitFlowStep_MovesTheCookieWithThePivot(t *testing.T) {
 	pivoted := &flowengine.State{ID: "flow_2", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 	ts.fake.submitResult = flowengine.StepResult{State: pivoted, Step: &flowengine.Step{Name: "recover"}}
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 	}, ts.sealCookie(t, state))
 
@@ -863,14 +920,14 @@ func TestSubmitFlowStep_MovesTheCookieWithThePivot(t *testing.T) {
 
 func TestSubmitFlowStep_TerminalClearsCookie(t *testing.T) {
 	ts := newTestServer(t)
-	state := &flowengine.State{ID: "flow_1", IssuedAt: time.Now()}
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()}
 	cookieVal := ts.sealCookie(t, state)
 
 	complete := domain.FlowStepCompleteShow
-	terminal := &flowengine.State{ID: "flow_1", IssuedAt: time.Now()}
+	terminal := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()}
 	ts.fake.submitResult = flowengine.StepResult{State: terminal, Step: &flowengine.Step{Name: "done", Complete: &complete}}
 
-	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 	}, cookieVal)
 	if resp.StatusCode != http.StatusOK {
@@ -884,19 +941,19 @@ func TestSubmitFlowStep_TerminalClearsCookie(t *testing.T) {
 
 func TestSubmitFlowStep_TerminalSurfacesHandoffToken(t *testing.T) {
 	ts := newTestServer(t)
-	state := &flowengine.State{ID: "flow_1", IssuedAt: time.Now()}
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()}
 	cookieVal := ts.sealCookie(t, state)
 
 	complete := domain.FlowStepCompleteShow
 	expiresAt := time.Date(2026, 5, 27, 12, 0, 0, 0, time.UTC)
 	ts.fake.submitResult = flowengine.StepResult{
-		State:                 &flowengine.State{ID: "flow_1", IssuedAt: time.Now()},
+		State:                 &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()},
 		Step:                  &flowengine.Step{Name: "done", Complete: &complete},
 		HandoffToken:          "ht_abc",
 		HandoffTokenExpiresAt: expiresAt,
 	}
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 	}, cookieVal)
 	if resp.StatusCode != http.StatusOK {
@@ -983,7 +1040,7 @@ func TestSubmitFlowStep_SSO_BindsTheBrowserAndResealsTheFlowCookie(t *testing.T)
 			if storedTarget == "" {
 				storedTarget = returnTarget
 			}
-			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 				"action":          "sso",
 				"sso_provider_id": "google",
 				"return_target":   returnTarget,
@@ -1026,7 +1083,7 @@ func TestSubmitFlowStep_SSO_ProviderIDAloneDoesNotSelectTheBranch(t *testing.T) 
 	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 	ts.fake.submitErr = domain.ErrFlowInvalidAction()
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action":          "submit",
 		"sso_provider_id": "google",
 	}, ts.sealCookie(t, state))
@@ -1047,7 +1104,7 @@ func TestSubmitFlowStep_SSO_HandedOffAttemptIsAConflict(t *testing.T) {
 	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 	ts.fake.submitErr = domain.ErrAuthAttemptAlreadyHandedOff()
 
-	resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action":          "sso",
 		"sso_provider_id": "google",
 		"return_target":   origin + "/login",
@@ -1063,7 +1120,7 @@ func TestSubmitFlowStep_SSO_RejectsAnOverlongReturnTarget(t *testing.T) {
 	ts := newTestServer(t)
 	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()}
 
-	resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action":          "sso",
 		"sso_provider_id": "google",
 		"return_target":   origin + "/login?pad=" + strings.Repeat("x", 2048),
@@ -1124,7 +1181,7 @@ func TestSubmitFlowStep_SSO_RejectsAnUnboundReturn(t *testing.T) {
 				requestOrigin = ""
 			}
 
-			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", tt.body, ts.sealCookie(t, state), requestOrigin)
+			resp, body := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", tt.body, ts.sealCookie(t, state), requestOrigin)
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
 			require.Empty(t, ts.fake.gotSubmitReq.Action, "no sign-in is started")
 		})
@@ -1138,10 +1195,10 @@ func TestSubmitFlowStep_SSO_RejectsAnUnboundReturn(t *testing.T) {
 // "value missing" step error instead of a request error.
 func TestSubmitFlowStep_UnknownPropertiesReturnError(t *testing.T) {
 	ts := newTestServer(t)
-	state := &flowengine.State{ID: "flow_1", IssuedAt: time.Now()}
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()}
 	cookieVal := ts.sealCookie(t, state)
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 		"data":   map[string]any{"identifier": "alice@example.com"},
 	}, cookieVal)
@@ -1162,7 +1219,7 @@ func TestGetFlowStep_ReturnsCurrentStep(t *testing.T) {
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.getResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
@@ -1177,7 +1234,7 @@ func TestGetFlowStep_ReturnsCurrentStep(t *testing.T) {
 
 func TestGetFlowStep_TerminalReturns410(t *testing.T) {
 	ts := newTestServer(t)
-	state := &flowengine.State{ID: "flow_1", IssuedAt: time.Now()}
+	state := &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()}
 	cookieVal := ts.sealCookie(t, state)
 
 	complete := domain.FlowStepCompleteShow
@@ -1186,7 +1243,7 @@ func TestGetFlowStep_TerminalReturns410(t *testing.T) {
 		Step:  &flowengine.Step{Name: "done", Complete: &complete},
 	}
 
-	resp, _ := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, _ := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusGone {
 		t.Fatalf("status = %d, want 410", resp.StatusCode)
 	}
@@ -1200,7 +1257,7 @@ func TestGetFlowStep_PlainRenderLeavesCookie(t *testing.T) {
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.getResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
@@ -1215,7 +1272,7 @@ func TestGetFlowStep_SSOResolvedRenderResealsCookie(t *testing.T) {
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.getResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}, Reseal: true}
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
@@ -1241,7 +1298,7 @@ func TestGetFlowStep_ResolvedHandoffReturns200WithTerminalCookie(t *testing.T) {
 		HandoffTokenExpiresAt: time.Now().Add(time.Minute),
 	}
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
@@ -1276,7 +1333,7 @@ func TestGetFlowStep_ResolvedHandoffSurvivesSealFailure(t *testing.T) {
 		HandoffTokenExpiresAt: time.Now().Add(time.Minute),
 	}
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", resp.StatusCode, body)
 	}
@@ -1298,7 +1355,7 @@ func TestGetFlowStep_RestartRequiredReturns409(t *testing.T) {
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.getErr = domain.ErrFlowRestartRequired()
 
-	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/flows/flow_1", nil, cookieVal)
+	resp, body := doRequest(t, http.MethodGet, ts.srv.URL+"/projects/proj_1/flows/flow_1", nil, cookieVal)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("status = %d, want 409 (body = %s)", resp.StatusCode, body)
 	}
@@ -1315,7 +1372,7 @@ func TestSubmitFlowStep_HandedOffAttemptReturns409(t *testing.T) {
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.submitErr = domain.ErrAuthAttemptAlreadyHandedOff()
 
-	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, body := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 		"fields": map[string]any{"identifier": "alice@example.com"},
 	}, cookieVal)
@@ -1342,7 +1399,7 @@ func TestSubmitFlowStep_StepErrorLogsOnce(t *testing.T) {
 	failure := domain.FlowStepFailed(flowengine.StepErrorInvalidCredentials, domain.ErrAuthAttemptProofRejected(nil))
 	ts.fake.submitResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "password", Error: &failure.Key, Failure: failure}}
 
-	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/flows/flow_1/submit", map[string]any{
+	resp, _ := doRequest(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows/flow_1/submit", map[string]any{
 		"action": "submit",
 		"fields": map[string]any{"x-auth-methods#password": "wrong"},
 	}, cookieVal)
@@ -1375,8 +1432,8 @@ func TestCreateFlow_RefusesPromptNoneThatNoFlowCanAnswer(t *testing.T) {
 				Step:  &flowengine.Step{Complete: &redirect, RedirectURL: &refusal},
 			}
 
-			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+				"purpose": "login", "auth_request_id": "authreq_1",
 			}, "", "https://app.test")
 
 			if prompt == nil {
@@ -1415,8 +1472,8 @@ func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
 		Step:  &flowengine.Step{Name: "profile"},
 	}
 
-	resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/flows", map[string]any{
-		"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1", "flow_definition_name": "sign-in",
+	resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+		"purpose": "login", "auth_request_id": "authreq_1", "flow_definition_name": "sign-in",
 	}, "", "https://app.test")
 
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))

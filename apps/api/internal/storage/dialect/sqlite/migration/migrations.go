@@ -5,11 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"fmt"
 	"io/fs"
 	"net/url"
 	"strings"
 
 	"github.com/pressly/goose/v3"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 //go:embed sql
@@ -45,6 +48,23 @@ func Migrate(ctx context.Context, sqlDB *sql.DB) error {
 	}
 	_, err = p.Up(ctx)
 	return err
+}
+
+// CheckCurrent returns [database.ErrSchemaBehind] when sqlDB lacks a
+// migration this build embeds: goose's own check.
+func CheckCurrent(ctx context.Context, sqlDB *sql.DB) error {
+	p, err := newProvider(sqlDB)
+	if err != nil {
+		return err
+	}
+	pending, err := p.HasPending(ctx)
+	if err != nil {
+		return fmt.Errorf("check the applied migrations: %w", err)
+	}
+	if pending {
+		return database.ErrSchemaBehind
+	}
+	return nil
 }
 
 // newProvider builds the goose provider over the embedded migrations. Shared

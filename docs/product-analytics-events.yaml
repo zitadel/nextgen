@@ -540,7 +540,7 @@ components:
         properties: [role, invitation_journey_id]
       flow_started:
         status: emitted
-        trigger: Identity provider setup (`auth-method sso enable`) begins.
+        trigger: Identity provider setup (`connection add`) begins.
         destinations: [mixpanel]
         properties: [flow, entry_point, provider_type]
       viewed_step:
@@ -591,8 +591,8 @@ components:
     # context property.
     dimensions:
       branding:eject: [design]
-      auth-method:sso:enable: [provider_type]
-      auth-method:sso:disable: [provider_type]
+      connection:add: [provider_type]
+      connection:remove: [provider_type]
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]

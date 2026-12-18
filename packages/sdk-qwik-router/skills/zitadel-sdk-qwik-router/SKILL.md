@@ -34,7 +34,7 @@ Install both as **dev dependencies**: Qwik bundles `devDependencies` into the
 server build and leaves `dependencies` external, and its optimizer compiles the
 widgets of `@zitadel/sdk-qwik` (which `/components` re-exports) only when the app
 lists the package itself. Peer deps: `@qwik.dev/core` and
-`@qwik.dev/router`, both `^2.0.0-beta.45`. A Qwik 1 app (`@builder.io/qwik-city`)
+`@qwik.dev/router`, both `^2.0.0-rc.6`. A Qwik 1 app (`@builder.io/qwik-city`)
 must migrate to `@qwik.dev/*` first.
 
 The project admits the app by its origin, so run the dev server on that port
@@ -118,6 +118,9 @@ names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Qwik 2 only.** Imports come from `@qwik.dev/core` and `@qwik.dev/router`
   (not `@builder.io/qwik-city`); a Qwik 1 app will not satisfy the peer range.
 - **Dev dependency, not dependency.** Qwik's starter `vite.config.ts` throws if a
@@ -135,9 +138,8 @@ names and defaults against the installed version rather than assuming.
   browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
-  in place updates every component by itself: the stock session and logout
-  components fire their sign-out event after the server cleared the session, and
-  the hook reads again on it. It does not read again on the flow-complete event,
+  in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
@@ -147,6 +149,8 @@ names and defaults against the installed version rather than assuming.
   component that renders the header. A mounted hook reads again when
   `configureZitadel()` stores a configuration for the first time. The README has the result fields
   and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-qwik-router/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it. Do not put a `<Slot />` inside them: Qwik writes the slotted content into the page source while it is not shown. The component that you write them in must not need a value that exists only on the server, such as one from `useServerData`. Do not pass them to another component in a prop: Qwik cannot serialize them, and the server render fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden `<script>` element next to each of them, so sibling styles such as `:first-child`, `:last-child` and `:nth-child` count it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-qwik-router/components` (it takes no arguments). It is the user

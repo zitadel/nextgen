@@ -63,9 +63,8 @@ func TestInviteActivationFlow(t *testing.T) {
 	require.NoError(t, err)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: inviteActivationFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -88,9 +87,8 @@ func TestInviteActivationFlow(t *testing.T) {
 	invitationID := string(activation.ID)
 
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeInvite,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeInvite,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -104,7 +102,7 @@ func TestInviteActivationFlow(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#invitation": jx.Raw(`"not-a-real-token"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, badResp, helpers.MustMarshal(t, badResp))
 	badStep := badRequestStep(t, badResp)
@@ -120,7 +118,7 @@ func TestInviteActivationFlow(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#invitation": jx.Raw(`"` + token + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, tokenResp, helpers.MustMarshal(t, tokenResp))
 	tokenOK := tokenResp.(*api.FlowResponseHeaders)
@@ -137,7 +135,7 @@ func TestInviteActivationFlow(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)
@@ -213,9 +211,8 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 	require.NoError(t, err)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: inviteActivationPasskeyFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -238,9 +235,8 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 	invitationID := string(activation.ID)
 
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeInvite,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeInvite,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -253,7 +249,7 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#invitation": jx.Raw(`"` + token + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, tokenResp, helpers.MustMarshal(t, tokenResp))
 	tokenOK := tokenResp.(*api.FlowResponseHeaders)
@@ -267,8 +263,9 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
-		Origin: api.NewOptURI(*rpOriginURL),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+		Origin:    api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issueResp, helpers.MustMarshal(t, issueResp))
@@ -301,8 +298,9 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(attestProof),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
-		Origin: api.NewOptURI(*rpOriginURL),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+		Origin:    api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, verifyResp, helpers.MustMarshal(t, verifyResp))

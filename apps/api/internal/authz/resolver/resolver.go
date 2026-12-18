@@ -36,7 +36,7 @@ type Request struct {
 	// AuthzCheckParams.HomeProjectID() when unset.
 	HomeProjectID string
 	// PlatformProjectID is the deployment's platform project (ADR 075). It
-	// adds the platform operator path, which applies only to a user homed
+	// adds the platform admin path, which applies only to a user homed
 	// there; empty leaves it out.
 	PlatformProjectID string
 }
@@ -62,9 +62,9 @@ type memoKey struct {
 	PlatformProjectID string
 }
 
-// platformOperatorKey is the request-scoped cache key for platform operator
+// platformAdminKey is the request-scoped cache key for platform operator
 // decisions, which do not depend on the target project.
-type platformOperatorKey struct {
+type platformAdminKey struct {
 	PlatformProjectID string
 	UserID            string
 	ObjectType        string
@@ -82,14 +82,14 @@ type outcome struct {
 type Resolver struct {
 	mu         sync.Mutex
 	memo       map[memoKey]outcome
-	platformOp map[platformOperatorKey]bool
+	platformOp map[platformAdminKey]bool
 }
 
 // New returns a request-scoped resolver.
 func New() *Resolver {
 	return &Resolver{
 		memo:       make(map[memoKey]outcome),
-		platformOp: make(map[platformOperatorKey]bool),
+		platformOp: make(map[platformAdminKey]bool),
 	}
 }
 
@@ -106,14 +106,14 @@ func (r *Resolver) setMemo(key memoKey, o outcome) {
 	r.memo[key] = o
 }
 
-func (r *Resolver) getPlatformOperator(key platformOperatorKey) (bool, bool) {
+func (r *Resolver) getPlatformAdmin(key platformAdminKey) (bool, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ok, found := r.platformOp[key]
 	return ok, found
 }
 
-func (r *Resolver) setPlatformOperator(key platformOperatorKey, ok bool) {
+func (r *Resolver) setPlatformAdmin(key platformAdminKey, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.platformOp[key] = ok
@@ -174,20 +174,20 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 	}
 
 	params := checkParams(req)
-	eligible := params.PlatformOperatorEligible()
+	eligible := params.PlatformAdminEligible()
 	var (
-		pk            platformOperatorKey
+		pk            platformAdminKey
 		operatorVal   bool
 		operatorKnown bool
 	)
 	if eligible {
-		pk = platformOperatorKey{
+		pk = platformAdminKey{
 			PlatformProjectID: params.PlatformProjectID,
 			UserID:            params.PrincipalID,
 			ObjectType:        params.ObjectType,
 			Relation:          params.Relation,
 		}
-		operatorVal, operatorKnown = r.getPlatformOperator(pk)
+		operatorVal, operatorKnown = r.getPlatformAdmin(pk)
 		if operatorKnown {
 			// Already decided for this request; omit the platform operator CTE
 			// arm from CheckAuthz so SQL checks only the target project's grants.
@@ -205,10 +205,10 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 	} else if eligible {
 		if !operatorKnown {
 			operatorVal = platformOp
-			r.setPlatformOperator(pk, platformOp)
+			r.setPlatformAdmin(pk, platformOp)
 		}
 		if operatorVal {
-			o = outcome{decision: DecisionAllow, path: PathPlatformOperator}
+			o = outcome{decision: DecisionAllow, path: PathPlatformAdmin}
 		}
 	}
 	if o.decision == DecisionNotFound && foothold {
@@ -219,7 +219,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 }
 
 // CheckProjects is CheckPath for each of projectIDs, req.ProjectID ignored,
-// in one statement for the grants and at most one for the platform operator
+// in one statement for the grants and at most one for the platform admin
 // path, which does not depend on the project. Decisions and paths follow
 // projectIDs' order. It answers the questions CheckPath answers without a
 // target resource; a check naming one (ResourceID) goes through CheckPath.
@@ -260,16 +260,16 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 		case result.Allowed:
 			decisions[i], paths[i] = DecisionAllow, PathGrant
 			continue
-		case params.PlatformOperatorEligible():
+		case params.PlatformAdminEligible():
 			if !operatorAsked {
 				operatorAsked = true
-				operator, err = r.PlatformOperator(ctx, stmts, req)
+				operator, err = r.PlatformAdmin(ctx, stmts, req)
 				if err != nil {
 					return nil, nil, err
 				}
 			}
 			if operator {
-				decisions[i], paths[i] = DecisionAllow, PathPlatformOperator
+				decisions[i], paths[i] = DecisionAllow, PathPlatformAdmin
 				continue
 			}
 		}
@@ -280,33 +280,33 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 	return decisions, paths, nil
 }
 
-// PlatformOperator reports whether req's principal holds ObjectType.Relation on
-// every object through the platform operator relation (ADR 075 §3), without a
+// PlatformAdmin reports whether req's principal holds ObjectType.Relation on
+// every object through the platform admin role (ADR 075 §3), without a
 // target project: listMyProjects asks it for project.viewer to decide whether
 // the session user's projects are every project. ProjectID is not consulted;
 // a principal that cannot hold the relation is answered without a query.
-func (r *Resolver) PlatformOperator(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (bool, error) {
+func (r *Resolver) PlatformAdmin(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (bool, error) {
 	if err := validateQuestion(req); err != nil {
 		return false, err
 	}
-	if !req.PlatformOperatorEligible() {
+	if !req.PlatformAdminEligible() {
 		return false, nil
 	}
 	p := checkParams(req).PlatformCheckParams()
-	pk := platformOperatorKey{
+	pk := platformAdminKey{
 		PlatformProjectID: p.PlatformProjectID,
 		UserID:            p.UserID,
 		ObjectType:        p.ObjectType,
 		Relation:          p.Relation,
 	}
-	if ok, found := r.getPlatformOperator(pk); found {
+	if ok, found := r.getPlatformAdmin(pk); found {
 		return ok, nil
 	}
-	ok, err := stmts.CheckPlatformOperator(ctx, p)
+	ok, err := stmts.CheckPlatformAdmin(ctx, p)
 	if err != nil {
 		return false, err
 	}
-	r.setPlatformOperator(pk, ok)
+	r.setPlatformAdmin(pk, ok)
 	return ok, nil
 }
 
@@ -331,11 +331,11 @@ func (r *Resolver) StrongestProjectRole(ctx context.Context, stmts service.Authz
 	return held, nil
 }
 
-// PlatformOperatorEligible reports whether req's principal can hold the platform
-// operator relation at all (domain.AuthzCheckParams.PlatformOperatorEligible),
+// PlatformAdminEligible reports whether req's principal can hold the platform
+// operator relation at all (domain.AuthzCheckParams.PlatformAdminEligible),
 // so a caller can skip the question before it has statements to ask with.
-func (req Request) PlatformOperatorEligible() bool {
-	return checkParams(req).PlatformOperatorEligible()
+func (req Request) PlatformAdminEligible() bool {
+	return checkParams(req).PlatformAdminEligible()
 }
 
 // ListObjects returns resource_scope_index ids of ResourceKind the principal may see.

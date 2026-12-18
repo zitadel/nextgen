@@ -18,9 +18,11 @@ export default defineConfig({
   ],
   build: {
     lib: {
-      entry: "./src/public-api.ts",
+      entry: {
+        index: "./src/public-api.ts",
+        router: "./src/router/public-api.ts",
+      },
       formats: ["es"],
-      fileName: "index",
     },
     rollupOptions: {
       external: [/^@angular\//, /^@zitadel\//, /^rxjs($|\/)/, "tslib"],

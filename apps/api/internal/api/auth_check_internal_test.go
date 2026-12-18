@@ -55,7 +55,7 @@ func TestChecksToAPI_SkipsSSOCallback(t *testing.T) {
 // method and no payload: the connection and link ids stay server-side.
 func TestFactorToAPI_SSO(t *testing.T) {
 	t.Parallel()
-	factor := &domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1"}
+	factor := &domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1"}
 	factor.SetLastVerifiedAt(time.Now())
 
 	got := factorToAPI(factor)

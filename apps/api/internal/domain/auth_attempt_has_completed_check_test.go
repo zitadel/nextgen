@@ -30,4 +30,14 @@ func TestAuthAttempt_HasCompletedCheck(t *testing.T) {
 	require.NoError(t, err)
 	attempt2.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(time.Now())}
 	assert.True(t, attempt2.HasCompletedCheck())
+
+	unlinked, err := domain.NewAuthAttempt("proj", nil)
+	require.NoError(t, err)
+	unlinked.Checks = []domain.AuthCheck{&domain.AuthFactorSSO{ConnectionID: "c"}}
+	assert.False(t, unlinked.HasCompletedCheck(), "SSO without an identity link is not a completed check")
+
+	linked, err := domain.NewAuthAttempt("proj", nil)
+	require.NoError(t, err)
+	linked.Checks = []domain.AuthCheck{&domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"}}
+	assert.True(t, linked.HasCompletedCheck())
 }

@@ -15,7 +15,7 @@ export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invit
  * The one moment the link exists outside the server (root ADR 086 §2): only the
  * create response carries it, so it is shown here and nowhere else. It is
  * wrapped in the message an administrator sends, since the link alone says
- * neither what it grants nor that it runs out.
+ * neither what it gives nor that it runs out.
  *
  * A project-member link is a bearer credential for the role, addressed to
  * nobody; a user-activation link is addressed to one existing user. The line

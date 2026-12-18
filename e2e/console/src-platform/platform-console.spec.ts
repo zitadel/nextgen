@@ -4,7 +4,7 @@ import { claimProject } from "../support/api";
 import { expectNoErrorBoundary } from "../support/screens";
 
 /**
- * A platform operator in the embedded console (#1300): signed up through the
+ * A platform admin in the embedded console (#1300): signed up through the
  * console's own login, so homed in the platform project as a real operator
  * is, and admin of the instance's customer project by claiming it. Every
  * request the browser makes runs on the session cookie alone.
@@ -16,7 +16,7 @@ import { expectNoErrorBoundary } from "../support/screens";
  * error state, and that the project is writable from its settings page.
  */
 
-test("a platform operator reaches every management screen without an error", async ({
+test("a platform admin reaches every management screen without an error", async ({
   page,
   zitadel,
   seed,
@@ -50,23 +50,23 @@ test("a platform operator reaches every management screen without an error", asy
     await expectNoErrorBoundary(page);
   }
 
-  // A refused connection read hides the Identity providers tab instead of
+  // A refused connection read hides the Connections tab instead of
   // erroring, so the walk above cannot see it: the tab itself is the proof
   // that the connection query answered on the cookie.
-  await page.goto("/ui/console/authentication?tab=identity-providers");
-  await expect(page.getByRole("tab", { name: "Identity providers", selected: true })).toBeVisible();
+  await page.goto("/ui/console/authentication?tab=connections");
+  await expect(page.getByRole("tab", { name: "Connections", selected: true })).toBeVisible();
   await expectNoErrorBoundary(page);
 
   // The branding preview starts its flow in the selected customer project,
   // not the platform project the operator signed in to. Only here do the two
-  // differ, so the request body is what says which one it ran in.
+  // differ, so the request's path is what says which one it ran in.
   const flowStart = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/flows"),
   );
   await page.goto("/ui/console/branding");
-  expect((await flowStart).postDataJSON()).toMatchObject({
-    project_id: zitadel.handle.projectId,
-  });
+  expect(new URL((await flowStart).url()).pathname).toBe(
+    `/api/v1/projects/${zitadel.handle.projectId}/flows`,
+  );
   await expect(page.locator("zitadel-login").getByRole("textbox", { name: "Email" })).toBeVisible();
 
   // The platform project the console signs in to is the root, not a project
@@ -105,7 +105,7 @@ test("a platform operator reaches every management screen without an error", asy
   await expectNoErrorBoundary(page);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("link", { name: "Project settings" })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/project/general\\?project=${zitadel.handle.projectId}$`),
@@ -127,13 +127,13 @@ test("a platform operator reaches every management screen without an error", asy
 });
 
 /**
- * A platform operator names themselves (#1801, #1802): the platform project's
+ * A platform admin names themselves (#1801, #1802): the platform project's
  * user schema designates an optional `name` for display, the profile is generated
  * from the operator's own schema — read through the self-access
  * `GET /users/me/schema`, since they hold no grant in the platform project —
  * and once saved the account menu shows the name over the email.
  */
-test("a platform operator adds their name from the account menu", async ({ page, seed }) => {
+test("a platform admin adds their name from the account menu", async ({ page, seed }) => {
   const operator = seed.identity();
 
   await page.goto("/ui/console/");

@@ -129,10 +129,10 @@ export function InvitationActions({
           // Only project invitations can be made here; a team invitation's row
           // has no menu until its type ships (root ADR 086 §1).
           if (invitation.type !== "project_member") return;
-          const { relation } = invitation.project_member;
+          const { role } = invitation.project_member;
           onReplaced(
             await createProjectInvitation(projectId, {
-              relation,
+              role,
               name: invitation.metadata?.name,
               replaces: invitation.id,
             }),
@@ -150,7 +150,7 @@ export function InvitationActions({
           action={removal.action}
           fallback={removal.fallback}
           onConfirm={async () => {
-            await api.cancelInvitation(invitation.id, { project_id: projectId });
+            await api.cancelInvitation(projectId, invitation.id);
             // Only a link that still worked was cancelled; the rest were
             // already dead and removing them is housekeeping.
             if (cancels) {

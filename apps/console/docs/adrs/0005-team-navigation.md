@@ -5,7 +5,7 @@
 > when accounts matter
 > **Date:** 2026-10-21; accepted 2026-10-22; amended 2026-12-07
 > **Implementation state:** §3 is implemented. §2's sidebar, way back, top bar
-> and route are implemented, with Overview and Users
+> and route are implemented, with Users and Team settings
 > (`src/routes/_authed/teams/$teamId/`), and replace §1's tabs. §2's
 > configuration entries wait for a team audience. §4 is open.
 > **Scope:** `apps/console` only. See [`apps/console/AGENTS.md`](../../AGENTS.md).
@@ -33,9 +33,9 @@ Which model fits depends on what a team owns. On the API today:
 
 | Section | API | Team's own? |
 | --- | --- | --- |
-| Overview (name) | `GET/PATCH/DELETE /teams/{team_id}` | yes |
+| Team settings (name) | `GET/PATCH/DELETE /teams/{team_id}` | yes |
 | Members | `POST /users/query` filtered on `team_id` | yes, via membership |
-| Access | `/grants` filtered on the team; team-scoped grants | yes |
+| Access | `/role_assignments` filtered on the team; team-scoped role assignments | yes |
 | Login flows | `/flow_definitions` with `audience.team_ids` (app > team > project) | override, implemented |
 | Branding | `/branding`, latest revision per project | no; the team audience is future work in root ADR 040 |
 | IdPs | `/idps`, no audience | no |
@@ -71,17 +71,18 @@ A refused member read costs the Users tab its list, not the page.
 Opening a team swaps the sidebar for the team's list, following Vercel's
 model:
 
-- **Sidebar:** the team's pages: Overview (the rename), then Users (the
-  team's members by the `team_id` filter, or the users it owns by
-  `lifecycle_owner_team_id`, and Add user). Members also adds an existing
+- **Sidebar:** the team's pages: Users (the team's members by the `team_id`
+  filter, or the users it owns by `lifecycle_owner_team_id`, and Add user),
+  then Team settings (the rename). A team opened with no page named lands on
+  Users. Members also adds an existing
   user of the project and removes a member; the server decides who may, and
   its refusal is shown. A refused member read costs the
   Users page its list, not the team its pages. Access, Login flows, Branding
   and IdPs join as pages when they are built, never as tabs. Each
   configuration entry lists the project's resources and the team's overrides
   of them; an override is a resource whose `audience.team_ids` names the team.
-- **Way back:** the list's heading leads back to Teams, as a project's
-  Settings heading leads back to the project (D40). The top bar's project
+- **Way back:** the list's heading leads back to Teams, as the Project
+  settings heading leads back to the project (D40). The top bar's project
   switcher still leads to the project; from a team's page it opens the new
   project's Overview, since the team belongs to the one left behind.
 - **Top bar:** `Project ▾ / Team ▾`, two real switchers. Switching team keeps

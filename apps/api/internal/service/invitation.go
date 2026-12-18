@@ -25,7 +25,7 @@ const invitationMetadataMaxLen = 200
 type InvitationService struct {
 	db     *DB
 	keys   KeyService
-	grants *GrantService
+	grants *RoleAssignmentService
 	refs   UserRefResolver
 	// projectRole is the authz check redeeming asks of the creator and the
 	// redeemer.
@@ -35,7 +35,7 @@ type InvitationService struct {
 	platformProjectID string
 }
 
-func NewInvitationService(db *DB, keys KeyService, grants *GrantService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string) *InvitationService {
+func NewInvitationService(db *DB, keys KeyService, grants *RoleAssignmentService, refs UserRefResolver, projectRole ProjectRoleCheck, consoleBaseURL, platformProjectID string) *InvitationService {
 	return &InvitationService{
 		db:                db,
 		keys:              keys,
@@ -99,6 +99,10 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	// project_member redeem needs a console sign-in on the platform project.
 	if input.Type == domain.InvitationTypeProjectMember && s.platformProjectID == "" {
 		return nil, domain.ErrInvitationPlatformRequired()
+	}
+	// The platform project has no roles of its own to invite to (ADR 099).
+	if input.ProjectID == domain.PlatformProjectID {
+		return nil, domain.ErrInvitationInvalid().WithMessage("the platform project has no roles of its own; give a platform role instead")
 	}
 	claimed, err := projectIsClaimedOrExempt(ctx, s.db.Statements(), s.platformProjectID, input.ProjectID)
 	if err != nil {
@@ -549,11 +553,11 @@ func (s *InvitationService) grantInvited(ctx context.Context, stmts AllStatement
 		}
 		err := s.grants.WriteUserGrant(ctx, stmts, entity.ProjectID, userID, entity.ProjectMember.Relation)
 		// Create validated the relation, so a refusal here is a stored fault.
-		if errors.Is(err, domain.ErrGrantInvalid()) {
+		if errors.Is(err, domain.ErrRoleAssignmentInvalid()) {
 			return domain.ErrInternal(err).WithMessage("invitation holds an invalid relation")
 		}
 		// The user was deactivated since the redeem check.
-		if errors.Is(err, domain.ErrGrantPrincipalNotFound()) {
+		if errors.Is(err, domain.ErrRoleAssignmentPrincipalNotFound()) {
 			return domain.ErrAuthUnauthorized(err)
 		}
 		return err
@@ -688,8 +692,8 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 		if input.ProjectMember == nil {
 			return domain.ErrInvitationInvalid().WithDetails("project_member is required")
 		}
-		if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
-			return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
+		if _, ok := allowedRoleAssignmentRelations[input.ProjectMember.Relation]; !ok {
+			return domain.ErrInvitationInvalid().WithDetails("role must be viewer, editor or admin")
 		}
 		input.UserActivation = nil
 	case domain.InvitationTypeUserActivation:
@@ -769,7 +773,7 @@ func emitInvitationCreated(ctx context.Context, stmts EventStatements, entity *d
 		ExpiresAt:            entity.ExpiresAt,
 	}
 	if entity.ProjectMember != nil {
-		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
+		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Role: entity.ProjectMember.Relation}
 	}
 	if entity.UserActivation != nil {
 		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
@@ -794,7 +798,7 @@ func emitInvitationAccepted(ctx context.Context, stmts EventStatements, entity *
 		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
 	}
 	if entity.ProjectMember != nil {
-		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
+		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Role: entity.ProjectMember.Relation}
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeInvitationAccepted,

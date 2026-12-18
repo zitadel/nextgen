@@ -1,4 +1,5 @@
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
 import type {
   ZitadelFlowPurpose,
@@ -20,7 +21,7 @@ import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
 import { widgetHandlers } from "./events";
-import { forceAttr, proxyPathAttr } from "./forceAttr";
+import { forceAttr } from "./forceAttr";
 
 /**
  * The component that {@link ZitadelLogin} is typed from, before the standard HTML attributes are added to
@@ -52,7 +53,7 @@ const Base = defineComponent({
     /**
      * The project id that the widget signs users in to.
      *
-     * Use it in an app that has no project handle. It is ignored when {@link ZitadelLoginProps.project} is set.
+     * Use it only in an app that registers no project. A project handle, or a project registered by `zitadel()` or `configureZitadel()`, takes precedence.
      * The component writes it as the `project-id` attribute, so it reaches server-rendered markup.
      *
      * @example
@@ -64,7 +65,7 @@ const Base = defineComponent({
     /**
      * The same-origin proxy path that the widget calls.
      *
-     * Use it in an app that has no project handle. It is ignored when {@link ZitadelLoginProps.project} is set.
+     * Use it only in an app that registers no project. A project handle, or a project registered by `zitadel()` or `configureZitadel()`, takes precedence.
      * The component writes it as the `proxy-path` attribute, so it reaches server-rendered markup.
      * The host or dev server of the app must serve the path.
      *
@@ -366,8 +367,8 @@ const Base = defineComponent({
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * On the server, and on edge runtimes where the element is not defined, the component renders the
  * tag with its `project-id` and `proxy-path` attributes and nothing inside. The flow itself renders

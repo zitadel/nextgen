@@ -25,7 +25,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 const PROJECT_ID = "proj_1";
 const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
-// The project's Settings also read its members and grants on their Members page
+// The project's Settings also read its members and role assignments on their Members page
 // (#1238, #2857), its variables and its password policy; empty answers keep these tests
 // about the project itself. The person can act on the project, so the context
 // switcher names it from their list rather than by its id while its own read is
@@ -33,12 +33,14 @@ const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
 beforeEach(() =>
   server.use(
     http.get(`${PROJECT_URL}/members`, () => HttpResponse.json({ members: [] })),
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-    http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
-    http.get("http://localhost/api/v1/deployments", () =>
+    http.post(`http://localhost/api/v1/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
+    ),
+    http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),
-    http.get("http://localhost/api/v1/users/me/projects", () =>
+    http.get("http://localhost/api/v1/platform/users/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
     ),
   ),

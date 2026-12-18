@@ -21,7 +21,7 @@ export function bootstrapUserDocument({
   const ab64 = (bytes) => bytes.toString("base64").replace(/=+$/, "").replaceAll("+", ".");
   return {
     // Without a team the header names none: the server's import adds the
-    // user to no team.
+    // user to no team. With one, the user joins it as its admin.
     header: { project_id, ...(team_id === undefined ? {} : { team_id }), schema_url, id: user_id },
     attributes: {
       username: email,

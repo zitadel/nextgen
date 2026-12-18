@@ -114,7 +114,7 @@ function stored(
     id: INVITATION,
     project_id: "proj_unit",
     type: "project_member",
-    project_member: { relation },
+    project_member: { role: relation },
     metadata: { name: "John Doe" },
     status,
     created_at: "2026-11-10T10:00:00Z",
@@ -148,10 +148,10 @@ function answeringReads(
 ): void {
   posted.length = 0;
   server.use(
-    http.get(`${SERVER}/api/v1/invitations/:id`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, () => {
       return HttpResponse.json(stored(status, relation));
     }),
-    http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+    http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
       posted.push(await request.json());
       return HttpResponse.json(
         { ...stored("pending", relation), link: "https://x/#token=t" },
@@ -165,10 +165,10 @@ function answeringReads(
 function answeringActivationReads(server: SetupServer, userId: string = USER): void {
   posted.length = 0;
   server.use(
-    http.get(`${SERVER}/api/v1/invitations/:id`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, () => {
       return HttpResponse.json(storedActivation(userId));
     }),
-    http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+    http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
       posted.push(await request.json());
       return HttpResponse.json(
         { ...storedActivation(userId), link: "https://x/#token=t" },
@@ -301,7 +301,7 @@ describe("invitation create --dry-run", () => {
     await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--dry-run",
       "--json",
@@ -321,7 +321,7 @@ describe("invitation create --dry-run", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--replaces",
       INVITATION,
@@ -351,7 +351,7 @@ describe("invitation create's output", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       ...extra,
       "--cwd",
@@ -370,7 +370,7 @@ describe("invitation create's output", () => {
     const result = await runCliForTest([
       "invitation",
       "create",
-      "--relation",
+      "--role",
       "viewer",
       "--json",
       "--cwd",
@@ -394,7 +394,7 @@ function trackedEvents() {
 /** Runs a create that asks nothing, with `extra` flags. */
 function create(cwd: string, ...extra: string[]): Promise<unknown> {
   return runCommand(InvitationCreate, "invitation:create", [
-    "--relation",
+    "--role",
     "viewer",
     ...extra,
     "--json",
@@ -428,7 +428,7 @@ function createRefusal(message: string, hint?: string): ErrorEnvelope {
 }
 
 describe("invitation create incompatible flags", () => {
-  it("refuses --replaces of a user_activation with --relation on a dry run", async ({ server }) => {
+  it("refuses --replaces of a user_activation with --role on a dry run", async ({ server }) => {
     answeringActivationReads(server);
     const cwd = await anApp(dirs);
 
@@ -437,7 +437,7 @@ describe("invitation create incompatible flags", () => {
       "create",
       "--replaces",
       INVITATION,
-      "--relation",
+      "--role",
       "admin",
       "--dry-run",
       "--json",
@@ -449,8 +449,8 @@ describe("invitation create incompatible flags", () => {
 
     expect(parseJson(result.stdout)).toEqual(
       createRefusal(
-        "A user-activation invitation cannot take --relation or --name",
-        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+        "A user-activation invitation cannot take --role or --name",
+        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
       ),
     );
     expect(posted).toEqual([]);
@@ -461,7 +461,7 @@ describe("invitation create incompatible flags", () => {
     const cwd = await anApp(dirs);
     const expected = createRefusal(
       "A project-member invitation cannot take --user",
-      "Pass --relation viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+      "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
     );
 
     for (const extra of [[], ["--dry-run"]] as const) {
@@ -554,7 +554,7 @@ describe("invitation create incompatible flags", () => {
       INVITATION,
       "--type",
       "project_member",
-      "--relation",
+      "--role",
       "viewer",
       "--dry-run",
       "--json",
@@ -605,7 +605,7 @@ describe("invitation create incompatible flags", () => {
   it("allows --replaces of user_activation with the same --user", async ({ server }) => {
     answeringActivationReads(server);
     server.use(
-      http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
         posted.push(await request.json());
         return HttpResponse.json(
           { ...storedActivation(), link: "https://x/#token=t" },
@@ -659,7 +659,7 @@ describe("invitation create --type user_activation", () => {
   it("posts a user_activation body and reports the activation line", async ({ server }) => {
     answeringReads(server, "pending");
     server.use(
-      http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
         posted.push(await request.json());
         return HttpResponse.json(
           {
@@ -716,7 +716,7 @@ describe("invitation create --type user_activation", () => {
     expect(parseJson(result.stdout)).toEqual(
       createRefusal(
         "A user-activation invitation needs --user",
-        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
       ),
     );
     expect(posted).toEqual([]);
@@ -760,7 +760,7 @@ describe("invitation create's invitation_created event", () => {
   it("is not sent when the create fails", async ({ server }) => {
     answeringReads(server, "pending");
     server.use(
-      http.post(`${SERVER}/api/v1/invitations`, () => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, () => {
         return HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 });
       }),
     );

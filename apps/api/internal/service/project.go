@@ -88,7 +88,7 @@ type ProjectService interface {
 	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
 
 	// ListEveryProject lists every project of the deployment for a session
-	// user the caller has established is a platform operator (ADR 075 §6),
+	// user the caller has established is a platform admin (ADR 075 §6),
 	// who can act on all of them. The session-user refusal, order and paging
 	// are ListAuthorized's, so a page token from one continues the other.
 	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
@@ -169,11 +169,14 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 			}
 			return err
 		}
+		if err := requirePersonalTeamAdmin(ctx, stmts, platformProjectID, team.ID, userID); err != nil {
+			return err
+		}
 		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
-		if err := emitAuthzGranted(ctx, stmts, asgn, nil, nil); err != nil {
+		if err := emitRoleAssignmentCreated(ctx, stmts, asgn, nil, nil); err != nil {
 			return err
 		}
 		project.OwningTeamID = team.ID
@@ -241,12 +244,16 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 			return err
 		}
 
-		asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
-		if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
-		}
-		if err := emitAuthzGranted(ctx, tx.Statements(), asgn, nil, nil); err != nil {
-			return err
+		// The platform project has no roles of its own (ADR 099 §3) and
+		// mints no secret (ADR 053 §9), so its secret holds no admin row.
+		if project.ID != domain.PlatformProjectID {
+			asgn := domain.NewSKProjProjectSetupAssignment(project.ID)
+			if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
+				return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
+			}
+			if err := emitRoleAssignmentCreated(ctx, tx.Statements(), asgn, nil, nil); err != nil {
+				return err
+			}
 		}
 		if own != nil {
 			if err := own(ctx, tx.Statements(), project); err != nil {
@@ -338,11 +345,11 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 	})
 }
 
-// emitAuthzGranted records authz.granted. actorID and actorType are optional;
+// emitRoleAssignmentCreated records role_assignment.created. actorID and actorType are optional;
 // when set they name the actor in place of the request context.
-func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
+func emitRoleAssignmentCreated(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeAuthzGranted,
+		Type:       domain.EventTypeRoleAssignmentCreated,
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  a.ProjectID,
 		EntityType: "authz_assignment",
@@ -350,11 +357,7 @@ func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.Auth
 		UserID:     a.PrincipalUserID(),
 		ActorID:    actorID,
 		ActorType:  actorType,
-		Payload: domain.AuthzGrantedPayload{
-			PrincipalType: a.PrincipalType.String(),
-			PrincipalID:   a.PrincipalID,
-			Relation:      a.Relation,
-		},
+		Payload:    domain.NewRoleAssignmentCreatedPayload(a),
 	})
 }
 
@@ -685,10 +688,16 @@ type ListAuthorizedProjectsRequest struct {
 	Limit     int
 	PageToken string
 	// ExcludeProjectID leaves one project out of the listing: the reserved
-	// platform project when the caller asked for `exclude_platform` (D42).
+	// platform project, which a person reaches at /platform, never as a
+	// project.
 	// Applied with the authorization and the name search, so paging stays
 	// whole. Empty excludes nothing.
 	ExcludeProjectID string
+	// UserActiveVerified indicates the caller already verified that UserID is
+	// active in HomeProjectID during this request (for example via the joined
+	// session-token lookup in HandleSessionCookie). When false, the service
+	// verifies liveness itself before listing projects.
+	UserActiveVerified bool
 }
 
 func (s *projectService) ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListProjectsResponse, err error) {
@@ -722,9 +731,12 @@ func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthori
 
 	// Deactivating a user does not revoke the sessions already minted for it
 	// (#553), so holding a valid cookie is not proof the human is still allowed
-	// in. Re-read the user active, the way the grant service vets a principal.
-	if err := s.requireActiveSessionUser(ctx, req.HomeProjectID, req.UserID); err != nil {
-		return nil, err
+	// in. Re-read the user active, the way the grant service vets a principal,
+	// unless the caller already verified it on the same request.
+	if !req.UserActiveVerified {
+		if err := s.requireActiveSessionUser(ctx, req.HomeProjectID, req.UserID); err != nil {
+			return nil, err
+		}
 	}
 
 	orderBy, err := sessionUserProjectsOrderBy(req.Order)
@@ -784,16 +796,12 @@ func sessionUserProjectsOrderBy(order string) (database.OrderBy[domain.ProjectFi
 // A storage failure stays an internal error: an outage is not an answer about
 // the user, and reporting it as one would hide the outage.
 func (s *projectService) requireActiveSessionUser(ctx context.Context, homeProjectID, userID string) error {
-	_, err := s.v2Pool.Statements().GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), homeProjectID),
-		database.Equal(database.Col(domain.UserFieldID), userID),
-		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-	), UserQueryOptions{})
+	active, err := s.v2Pool.Statements().UserActive(ctx, homeProjectID, userID)
 	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrSessionTokenInvalid()
-		}
 		return domain.ErrInternal(err).WithMessage("failed to read the session user")
+	}
+	if !active {
+		return domain.ErrSessionTokenInvalid()
 	}
 	return nil
 }

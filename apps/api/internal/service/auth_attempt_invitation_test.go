@@ -81,8 +81,8 @@ func TestAuthAttemptService_VerifyProof_Invitation(t *testing.T) {
 		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(activeUser(schemaV1), nil)
 		expectSameSchema(stmts, schemaV1, schemaV2)
 		expectInactiveSignIn(stmts)
-		stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), projectID, attemptID, gomock.Any()).Return("ch-user", nil)
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), projectID, attemptID, gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), projectID, attemptID, gomock.Any(), gomock.Any()).Return("ch-user", nil)
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), projectID, attemptID, gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{

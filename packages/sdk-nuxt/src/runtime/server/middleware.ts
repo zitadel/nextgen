@@ -10,6 +10,7 @@ import type { EventHandler, H3Event } from "h3";
 
 import { useRuntimeConfig } from "#imports";
 import {
+  assertLoginPath,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -206,16 +207,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   // set) counts as unset, so it falls back to `ZITADEL_URL`, then the default.
   const url = resolveUrl({ url: options.url });
 
-  // Guard against open-redirect: loginPath must be a relative path. An absolute
-  // URL (e.g. "https://evil.com/phish") or a protocol-relative URL
-  // (e.g. "//evil.com") would redirect the browser to an external host.
-  if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
-    throw new Error(
-      `[zitadel] loginPath must be a relative path starting with a single "/". ` +
-        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
-        `would allow open-redirect attacks.`,
-    );
-  }
+  assertLoginPath(loginPath);
 
   return defineEventHandler(async (event: H3Event) => {
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any

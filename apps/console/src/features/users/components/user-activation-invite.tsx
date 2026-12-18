@@ -101,7 +101,7 @@ export function UserActivationInvite({
         fallback="Could not cancel the invitation. Try again."
         onConfirm={async () => {
           if (!pending) return;
-          await api.cancelInvitation(pending.id, { project_id: projectId });
+          await api.cancelInvitation(projectId, pending.id);
           trackEvent("invitation_cancelled", {
             role: analyticsRole(pending),
             invitation_journey_id: pending.journey_id,

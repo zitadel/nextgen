@@ -11,6 +11,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/deployment"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
+	"github.com/zitadel/nextgen/internal/storage/release"
 )
 
 const (
@@ -39,6 +40,32 @@ const (
 	liveDeploymentFrom = `), '[]') FROM ` + deploymentsTable
 
 	deploymentQuery = `SELECT ` + deploymentColumns + `, ` + deploymentTargetsColumn + ` FROM ` + deploymentsTable
+
+	releaseJoinedColumns = `r.project_id, r.id, r.content_hash, r.pointers, r.metadata, r.created_at, r.revoked_at`
+
+	deploymentWithReleaseStmt = `SELECT d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_group_array(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id), '[]'), ` +
+		releaseJoinedColumns +
+		` FROM ` + deploymentsTable + ` d` +
+		` JOIN releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE d.project_id = ? AND d.id = ?`
+
+	primaryRuntimeStmt = `SELECT p.id, p.name, p.password_hash_policy, p.invitation_login_url, p.created_at, p.updated_at,` +
+		` COALESCE((SELECT json_group_array(json_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)` +
+		` FROM project_origins o WHERE o.project_id = p.id), '[]'),` +
+		` d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_group_array(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id), '[]'), ` +
+		releaseJoinedColumns +
+		` FROM projects p` +
+		` LEFT JOIN (` +
+		` SELECT ` + deploymentColumns + ` FROM ` + deploymentsTable +
+		` WHERE project_id = ?1 AND origin_kind = 'primary'` +
+		` ORDER BY deployed_at DESC, id DESC LIMIT 1` +
+		` ) d ON d.project_id = p.id` +
+		` LEFT JOIN releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE p.id = ?1`
 )
 
 var (
@@ -48,6 +75,14 @@ var (
 	newestPerOriginStmt = deployment.OriginsSelect(originsTable) +
 		` WHERE t.project_id = ? AND t.origin IN (SELECT value FROM json_each(?)) AND NOT ` + deployment.NewerOriginRowExists(originsTable)
 	liveDeploymentStmt = liveDeploymentSelect + deployment.RowServes(deploymentTables, "?3") + liveDeploymentFrom + ` WHERE project_id = ?1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = ?1 AND t.origin = ?2 AND ` + deployment.OriginRowServes(deploymentTables, "?3") + `)`
+	liveDeploymentWithReleaseStmt = `SELECT d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_group_array(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id AND ` + deployment.RowServes(deploymentTables, "?3") + `), '[]'), ` +
+		releaseJoinedColumns +
+		` FROM ` + deploymentsTable + ` d` +
+		` JOIN releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE d.project_id = ?1 AND d.id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
 		` WHERE t.project_id = ?1 AND t.origin = ?2 AND ` + deployment.OriginRowServes(deploymentTables, "?3") + `)`
 	liveRowServesParts = strings.Split(deployment.RowServes(deploymentTables, "\x00"), "\x00")
 )
@@ -129,6 +164,142 @@ func (ds deploymentStatements) GetDeploymentByID(ctx context.Context, projectID,
 // GetLiveDeployment implements [service.DeploymentStatements].
 func (ds deploymentStatements) GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error) {
 	return ds.getOne(ctx, liveDeploymentStmt, projectID, origin, now.UnixNano())
+}
+
+// GetLiveDeploymentWithRelease implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error) {
+	return ds.getOneWithRelease(ctx, liveDeploymentWithReleaseStmt, projectID, origin, now.UnixNano())
+}
+
+// GetDeploymentWithRelease implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error) {
+	return ds.getOneWithRelease(ctx, deploymentWithReleaseStmt, projectID, id)
+}
+
+func (ds deploymentStatements) getOneWithRelease(ctx context.Context, query string, args ...any) (*domain.Deployment, *domain.Release, error) {
+	rows, err := ds.client.Query(ctx, query, args...)
+	if err != nil {
+		return nil, nil, wrapError(err)
+	}
+	type pair struct {
+		dep *domain.Deployment
+		rel *domain.Release
+	}
+	res, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (pair, error) {
+		var (
+			depRow                   deployment.Row
+			depMetadata, depTargets  string
+			depDeployedNano          int64
+			relRow                   release.Row
+			relPointers, relMetadata sql.NullString
+			relCreatedNano           int64
+			relRevokedNano           sql.NullInt64
+		)
+		if err := rows.Scan(
+			&depRow.ProjectID, &depRow.ID, &depRow.ReleaseID, &depRow.OriginKind, &depMetadata, &depDeployedNano, &depTargets,
+			&relRow.ProjectID, &relRow.ID, &relRow.ContentHash, &relPointers, &relMetadata, &relCreatedNano, &relRevokedNano,
+		); err != nil {
+			return pair{}, err
+		}
+		depRow.Metadata = []byte(depMetadata)
+		depRow.DeployedAt = timeFromUnixNano(depDeployedNano)
+		depRow.Targets = []byte(depTargets)
+		dep, err := deployment.ToDomain(depRow)
+		if err != nil {
+			return pair{}, err
+		}
+		if relPointers.Valid && relPointers.String != "" {
+			relRow.Pointers = []byte(relPointers.String)
+		}
+		if relMetadata.Valid && relMetadata.String != "" {
+			relRow.Metadata = []byte(relMetadata.String)
+		}
+		relRow.CreatedAt = timeFromUnixNano(relCreatedNano)
+		if relRevokedNano.Valid {
+			relRow.RevokedAt = new(timeFromUnixNano(relRevokedNano.Int64))
+		}
+		rel, err := release.ToDomain(relRow)
+		if err != nil {
+			return pair{}, err
+		}
+		return pair{dep: dep, rel: rel}, nil
+	})
+	if err != nil {
+		return nil, nil, wrapError(err)
+	}
+	return res.dep, res.rel, nil
+}
+
+// GetPrimaryRuntime implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error) {
+	rows, err := ds.client.Query(ctx, primaryRuntimeStmt, projectID)
+	if err != nil {
+		return nil, nil, nil, wrapError(err)
+	}
+	type triple struct {
+		project *domain.Project
+		dep     *domain.Deployment
+		rel     *domain.Release
+	}
+	res, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (triple, error) {
+		var (
+			depProjectID, depID, depReleaseID, depOriginKind sql.NullString
+			depMetadata, depTargets                          sql.NullString
+			depDeployedNano                                  sql.NullInt64
+			relProjectID, relID, relContentHash              sql.NullString
+			relPointers, relMetadata                         sql.NullString
+			relCreatedNano, relRevokedNano                   sql.NullInt64
+		)
+		proj, err := scanProjectWith(rows,
+			&depProjectID, &depID, &depReleaseID, &depOriginKind, &depMetadata, &depDeployedNano, &depTargets,
+			&relProjectID, &relID, &relContentHash, &relPointers, &relMetadata, &relCreatedNano, &relRevokedNano,
+		)
+		if err != nil {
+			return triple{}, err
+		}
+		if !depID.Valid {
+			return triple{project: proj}, nil
+		}
+		dep, err := deployment.ToDomain(deployment.Row{
+			ProjectID:  depProjectID.String,
+			ID:         depID.String,
+			ReleaseID:  depReleaseID.String,
+			OriginKind: depOriginKind.String,
+			Metadata:   []byte(depMetadata.String),
+			DeployedAt: timeFromUnixNano(depDeployedNano.Int64),
+			Targets:    []byte(depTargets.String),
+		})
+		if err != nil {
+			return triple{}, err
+		}
+		var rel *domain.Release
+		if relID.Valid {
+			relRow := release.Row{
+				ProjectID:   relProjectID.String,
+				ID:          relID.String,
+				ContentHash: relContentHash.String,
+				CreatedAt:   timeFromUnixNano(relCreatedNano.Int64),
+			}
+			if relPointers.Valid && relPointers.String != "" {
+				relRow.Pointers = []byte(relPointers.String)
+			}
+			if relMetadata.Valid && relMetadata.String != "" {
+				relRow.Metadata = []byte(relMetadata.String)
+			}
+			if relRevokedNano.Valid {
+				relRow.RevokedAt = new(timeFromUnixNano(relRevokedNano.Int64))
+			}
+			rel, err = release.ToDomain(relRow)
+			if err != nil {
+				return triple{}, err
+			}
+		}
+		return triple{project: proj, dep: dep, rel: rel}, nil
+	})
+	if err != nil {
+		return nil, nil, nil, wrapError(err)
+	}
+	return res.project, res.dep, res.rel, nil
 }
 
 func (ds deploymentStatements) getOne(ctx context.Context, query string, args ...any) (*domain.Deployment, error) {

@@ -13,22 +13,22 @@ import (
 type SSOIdentityService interface {
 	// LoadParked returns nil, nil when the attempt has no parked result, unless
 	// an earlier bind left it waiting for its handoff (see BoundUserID). It
-	// returns ErrFlowRestartRequired when the attempt is expired or handed
-	// off, and ErrFlowSSOUserSchemaMismatch when the provider's subject is
-	// linked to a user under another schema than the flow's.
+	// returns ErrFlowRestartRequired when the attempt is deleted, expired or
+	// handed off, and ErrFlowSSOUserSchemaMismatch when the provider's subject
+	// is linked to a user under another schema than the flow's.
 	LoadParked(ctx context.Context, in SSOLoadInput) (*SSOParkedIdentity, error)
 	// LoadCollected reads the parked row LoadParked skips: the one with
 	// in.ResolvedCheckID, left parked for a collection step. It returns
 	// CheckID, ConnectionID, Subject, Claims and Verified, and no link. It
 	// returns nil, nil when that row is gone, was replaced, holds no result or
-	// holds a collision marker, and ErrFlowRestartRequired when it holds an
-	// error result, or its connection revision no longer exists or disables
-	// creation.
+	// holds a collision marker, and ErrFlowRestartRequired when the attempt is
+	// deleted, the row holds an error result, or its connection revision no
+	// longer exists or disables creation.
 	LoadCollected(ctx context.Context, in SSOLoadInput) (*SSOParkedIdentity, error)
 	// BindLinked records the linked user and an sso factor on the attempt and
 	// deletes the parked row with in.CheckID, in one transaction. It returns
 	// ErrFlowRestartRequired when the attempt already carries another user or
-	// is expired or handed off, and ErrSSOStateInvalid, before writing
+	// is deleted, expired or handed off, and ErrSSOStateInvalid, before writing
 	// anything, when that row is gone.
 	BindLinked(ctx context.Context, in SSOBindInput) error
 	// BindCollision binds the user FindUniqueOwner found, by id, in one
@@ -36,7 +36,7 @@ type SSOIdentityService interface {
 	// row keeps only a marker of that user, so a retry after a lost cookie
 	// raises the outcome again. It returns ErrSSOStateInvalid when the row is
 	// gone and ErrFlowRestartRequired when the attempt carries another user or
-	// is expired or handed off.
+	// is deleted, expired or handed off.
 	BindCollision(ctx context.Context, in SSOBindInput) error
 	// FindUniqueOwner returns the user whose value at the attribute path
 	// would collide with a new user with no team, or "" with a nil error

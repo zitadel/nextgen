@@ -5,7 +5,6 @@ import { initialOf, pageLanguage } from "../internal/text-case.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
-import { leavesDocument } from "../internal/leaves-document.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
@@ -18,7 +17,7 @@ import "../atoms/zl-icon.js";
  * sign out without touching the flow API.
  *
  * Reads the user's identity from the typed `getMySession` operation
- * (`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,
+ * (`GET /projects/{project_id}/sessions/me`, credentialed) — the same source as `<zitadel-session>`,
  * so both signed-in surfaces stay consistent and work against the real backend.
  * The avatar/preview show `name`, then `email`, then the always-present
  * `user_id`. NOTE: the current server response includes only the `user_id`, so
@@ -27,11 +26,11 @@ import "../atoms/zl-icon.js";
  *
  * It renders an avatar trigger with a dropdown that exposes a "Sign out"
  * action, and calls the typed `revokeMySession` operation in `@zitadel/api`
- * (`DELETE /sessions/me`). The server clears the session cookie via
+ * (`DELETE /projects/{project_id}/sessions/me`). The server clears the session cookie via
  * `Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`
  * and optionally navigates to `post-sign-out-url`.
  *
- * It renders only once `GET /sessions/me` names a user: while the request is
+ * It renders only once `GET /projects/{project_id}/sessions/me` names a user: while the request is
  * in flight, when there is no session, or when the first read cannot be read,
  * and once signed out without a `post-sign-out-url`, it renders nothing.
  *
@@ -322,58 +321,15 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   /**
-   * Signs out and closes the menu, then navigates to `postSignOutUrl` when one
-   * is set, or otherwise stops rendering, since nobody is signed in any more.
-   * A refused `postSignOutUrl` keeps the avatar menu, which shows why; a
-   * projected template has nowhere to show it, so it stops rendering too.
+   * Signs out. A refused `postSignOutUrl` is shown in the open menu; a projected template has nowhere
+   * to show it, so it stops rendering.
    *
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    const closeMenu = () => {
-      this.open = false;
-    };
-    if (!(await this.session.signOut(closeMenu))) return;
-    if (this.postSignOutUrl && typeof window !== "undefined") {
-      const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
-        window.location.href = url;
-      });
-      if (navigated && leavesDocument(this.postSignOutUrl)) {
-        return;
-      }
-      if (!navigated && !this.templateMode) {
-        return;
-      }
-    }
-    this.session.clearIdentity();
+    const refused = await this.session.signOut(this.postSignOutUrl || undefined);
+    this.open = refused || this.session.errorMessage !== "";
     this.projectTemplate();
-  }
-
-  /**
-   * Navigates the browser to `target` when it resolves to an `http:` or
-   * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message in the open menu.
-   *
-   * @param target - The app-supplied URL to navigate to.
-   * @param assign - Performs the navigation once the scheme is allowed.
-   * @returns Whether the navigation went ahead.
-   */
-  private navigateTo(target: string, assign: (url: string) => void): boolean {
-    let allowed = false;
-    try {
-      const { protocol } = new URL(target, document.baseURI);
-      allowed = protocol === "http:" || protocol === "https:";
-    } catch {
-      allowed = false;
-    }
-    if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
-      this.open = true;
-      this.requestUpdate();
-      return false;
-    }
-    assign(target);
-    return true;
   }
 
   private handleSignOutClick(event: Event): void {
@@ -383,6 +339,10 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   override render() {
     if (!this.session.userId) {
+      const showRefused = this.session.refusedRedirect && !this.templateMode;
+      if (showRefused) {
+        return html`<div class="error-bar" role="alert">${this.session.errorMessage}</div>`;
+      }
       return nothing;
     }
     if (this.templateMode) {

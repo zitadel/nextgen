@@ -12,6 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/deployment"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
+	"github.com/zitadel/nextgen/internal/storage/release"
 )
 
 const (
@@ -41,6 +42,32 @@ const (
 	liveDeploymentSelect = `SELECT ` + deploymentColumns + `, COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
 		` WHERE t.project_id = ` + deploymentsTable + `.project_id AND t.deployment_id = ` + deploymentsTable + `.id AND `
 	liveDeploymentFrom = `), '[]'::json) FROM ` + deploymentsTable
+
+	releaseJoinedColumns = `r.project_id, r.id, r.content_hash, r.pointers, r.metadata, r.created_at, r.revoked_at`
+
+	deploymentWithReleaseStmt = `SELECT d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id), '[]'::json), ` +
+		releaseJoinedColumns +
+		` FROM ` + deploymentsTable + ` d` +
+		` JOIN zitadel_nextgen.releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE d.project_id = $1 AND d.id = $2`
+
+	primaryRuntimeStmt = `SELECT p.id, p.name, p.password_hash_policy, p.invitation_login_url, p.created_at, p.updated_at,` +
+		` COALESCE((SELECT json_agg(json_build_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)` +
+		` FROM zitadel_nextgen.project_origins o WHERE o.project_id = p.id), '[]'),` +
+		` d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id), '[]'::json), ` +
+		releaseJoinedColumns +
+		` FROM zitadel_nextgen.projects p` +
+		` LEFT JOIN (` +
+		` SELECT ` + deploymentColumns + ` FROM ` + deploymentsTable +
+		` WHERE project_id = $1 AND origin_kind = 'primary'` +
+		` ORDER BY deployed_at DESC, id DESC LIMIT 1` +
+		` ) d ON d.project_id = p.id` +
+		` LEFT JOIN zitadel_nextgen.releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE p.id = $1`
 )
 
 var (
@@ -50,6 +77,14 @@ var (
 	newestPerOriginStmt = deployment.OriginsSelect(originsTable) +
 		` WHERE t.project_id = $1 AND t.origin = ANY($2) AND NOT ` + deployment.NewerOriginRowExists(originsTable)
 	liveDeploymentStmt = liveDeploymentSelect + deployment.RowServes(deploymentTables, "$3") + liveDeploymentFrom + ` WHERE project_id = $1 AND id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = $1 AND t.origin = $2 AND ` + deployment.OriginRowServes(deploymentTables, "$3") + `)`
+	liveDeploymentWithReleaseStmt = `SELECT d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +
+		` COALESCE((SELECT json_agg(t.origin ORDER BY t.origin) FROM ` + originsTable + ` t` +
+		` WHERE t.project_id = d.project_id AND t.deployment_id = d.id AND ` + deployment.RowServes(deploymentTables, "$3") + `), '[]'::json), ` +
+		releaseJoinedColumns +
+		` FROM ` + deploymentsTable + ` d` +
+		` JOIN zitadel_nextgen.releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
+		` WHERE d.project_id = $1 AND d.id = (SELECT t.deployment_id FROM ` + originsTable + ` t` +
 		` WHERE t.project_id = $1 AND t.origin = $2 AND ` + deployment.OriginRowServes(deploymentTables, "$3") + `)`
 	liveRowServesParts = strings.Split(deployment.RowServes(deploymentTables, "\x00"), "\x00")
 )
@@ -114,6 +149,116 @@ func (ds deploymentStatements) GetDeploymentByID(ctx context.Context, projectID,
 // GetLiveDeployment implements [service.DeploymentStatements].
 func (ds deploymentStatements) GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error) {
 	return ds.getOne(ctx, liveDeploymentStmt, projectID, origin, now)
+}
+
+// GetLiveDeploymentWithRelease implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error) {
+	return ds.getOneWithRelease(ctx, liveDeploymentWithReleaseStmt, projectID, origin, now)
+}
+
+// GetDeploymentWithRelease implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error) {
+	return ds.getOneWithRelease(ctx, deploymentWithReleaseStmt, projectID, id)
+}
+
+func (ds deploymentStatements) getOneWithRelease(ctx context.Context, query string, args ...any) (*domain.Deployment, *domain.Release, error) {
+	rows, err := ds.client.Query(ctx, query, args...)
+	if err != nil {
+		return nil, nil, wrapError(err)
+	}
+	type pair struct {
+		dep *domain.Deployment
+		rel *domain.Release
+	}
+	res, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (pair, error) {
+		var depRow deployment.Row
+		var relRow release.Row
+		if err := row.Scan(
+			&depRow.ProjectID, &depRow.ID, &depRow.ReleaseID, &depRow.OriginKind, &depRow.Metadata, &depRow.DeployedAt, &depRow.Targets,
+			&relRow.ProjectID, &relRow.ID, &relRow.ContentHash, &relRow.Pointers, &relRow.Metadata, &relRow.CreatedAt, &relRow.RevokedAt,
+		); err != nil {
+			return pair{}, err
+		}
+		dep, err := deployment.ToDomain(depRow)
+		if err != nil {
+			return pair{}, err
+		}
+		rel, err := release.ToDomain(relRow)
+		if err != nil {
+			return pair{}, err
+		}
+		return pair{dep: dep, rel: rel}, nil
+	})
+	if err != nil {
+		return nil, nil, wrapError(err)
+	}
+	return res.dep, res.rel, nil
+}
+
+// GetPrimaryRuntime implements [service.DeploymentStatements].
+func (ds deploymentStatements) GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error) {
+	rows, err := ds.client.Query(ctx, primaryRuntimeStmt, projectID)
+	if err != nil {
+		return nil, nil, nil, wrapError(err)
+	}
+	type triple struct {
+		project *domain.Project
+		dep     *domain.Deployment
+		rel     *domain.Release
+	}
+	ps := newProjectStatements(ds.client)
+	res, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (triple, error) {
+		var (
+			depProjectID, depID, depReleaseID, depOriginKind *string
+			depMetadata, depTargets                          []byte
+			depDeployedAt                                    *time.Time
+			relProjectID, relID, relContentHash              *string
+			relPointers, relMetadata                         []byte
+			relCreatedAt, relRevokedAt                       *time.Time
+		)
+		proj, err := ps.scanProjectWith(row,
+			&depProjectID, &depID, &depReleaseID, &depOriginKind, &depMetadata, &depDeployedAt, &depTargets,
+			&relProjectID, &relID, &relContentHash, &relPointers, &relMetadata, &relCreatedAt, &relRevokedAt,
+		)
+		if err != nil {
+			return triple{}, err
+		}
+		if depID == nil {
+			return triple{project: proj}, nil
+		}
+		dep, err := deployment.ToDomain(deployment.Row{
+			ProjectID:  *depProjectID,
+			ID:         *depID,
+			ReleaseID:  *depReleaseID,
+			OriginKind: *depOriginKind,
+			Metadata:   depMetadata,
+			DeployedAt: *depDeployedAt,
+			Targets:    depTargets,
+		})
+		if err != nil {
+			return triple{}, err
+		}
+		var rel *domain.Release
+		if relID != nil {
+			rel, err = release.ToDomain(release.Row{
+				ProjectID:   *relProjectID,
+				ID:          *relID,
+				ContentHash: *relContentHash,
+				Pointers:    relPointers,
+				Metadata:    relMetadata,
+				CreatedAt:   *relCreatedAt,
+				RevokedAt:   relRevokedAt,
+			})
+			if err != nil {
+				return triple{}, err
+			}
+		}
+		return triple{project: proj, dep: dep, rel: rel}, nil
+	})
+	if err != nil {
+		return nil, nil, nil, wrapError(err)
+	}
+	return res.project, res.dep, res.rel, nil
 }
 
 func (ds deploymentStatements) getOne(ctx context.Context, query string, args ...any) (*domain.Deployment, error) {

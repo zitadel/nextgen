@@ -64,6 +64,16 @@ func (s *stubAuthAttemptService) Create(ctx context.Context, input service.Creat
 	return nil, nil
 }
 
+// CheckRequirements implements [service.AuthAttemptService].
+func (s *stubAuthAttemptService) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
+	return nil
+}
+
+// ListCompletingMethods implements [service.AuthAttemptService].
+func (s *stubAuthAttemptService) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, nil
+}
+
 // GetByID implements [service.AuthAttemptService].
 func (s *stubAuthAttemptService) GetByID(ctx context.Context, projectID string, attemptID string) (*domain.AuthAttempt, error) {
 	return nil, nil
@@ -275,8 +285,6 @@ func TestGetProject(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	notFound := domain.ErrProjectNotFound()
-
 	tcs := []struct {
 		name string
 		// projectID targets a project other than the caller's own.
@@ -293,7 +301,7 @@ func TestGetProject(t *testing.T) {
 		{
 			name:      "not found",
 			projectID: "does_not_exist",
-			want:      &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
+			want:      &api.GetProjectForbidden{},
 		},
 	}
 
@@ -398,7 +406,6 @@ func TestPatchProject(t *testing.T) {
 			{Pattern: "http://localhost:3000", Kind: domain.OriginKindPreview},
 		}
 		nameInvalid   = domain.ErrProjectNameInvalid()
-		notFound      = domain.ErrProjectNotFound()
 		validRenameTo = &api.PatchProjectRequest{Name: api.NewOptNilString(helpers.ProjectName())}
 	)
 
@@ -442,13 +449,13 @@ func TestPatchProject(t *testing.T) {
 			name:      "nonexistent project",
 			projectID: "does_not_exist",
 			req:       validRenameTo,
-			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
+			want:      &api.UpdateProjectForbidden{},
 		},
 		{
 			name:      "foreign project",
 			projectID: api.ProjectID(foreign.ID),
 			req:       validRenameTo,
-			want:      &api.UpdateProjectNotFound{Type: api.ProjNotFoundUpdateProjectNotFound, ProjNotFound: api.ProjNotFound{Code: notFound.Code, Message: notFound.Message}},
+			want:      &api.UpdateProjectForbidden{},
 		},
 	}
 
@@ -799,6 +806,13 @@ func TestQueryProjects(t *testing.T) {
 // queryProjects.
 func assertProjectResponse(t *testing.T, want, got any) {
 	t.Helper()
+	// An empty 403 wants the one a project secret gets on another project's
+	// path, before anything is looked up.
+	switch want.(type) {
+	case *api.GetProjectForbidden, *api.UpdateProjectForbidden:
+		assertProjectMismatch(t, got)
+		return
+	}
 	if !assert.IsType(t, want, got, helpers.MustMarshal(t, got)) {
 		return
 	}

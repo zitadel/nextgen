@@ -43,6 +43,13 @@ func ErrAuthAttemptNotCompleted() Error {
 	return newError(PrefixAuthAttempt.ErrorCodePrefix("not_completed"), "The auth attempt must be completed for any further action.", nil, nil)
 }
 
+// ErrAuthAttemptUnmetAuthenticationRequirements returns an error indicating
+// that the verified checks do not meet the authentication policy of the
+// release the attempt was created under (ADR 097 §4.1).
+func ErrAuthAttemptUnmetAuthenticationRequirements() Error {
+	return newError(PrefixAuthAttempt.ErrorCodePrefix("unmet_authentication_requirements"), "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.", nil, nil)
+}
+
 // ErrAuthAttemptAlreadyHandedOff returns an error indicating that the attempt is already handed off.
 func ErrAuthAttemptAlreadyHandedOff() Error {
 	return newError(PrefixAuthAttempt.ErrorCodePrefix("already_handed_off"), "The auth attempt was already handed off. No new handoff can be created and the previous token will only be returned if the same Idempotency-Key header is provided.", nil, nil)
@@ -108,6 +115,12 @@ type AuthAttempt struct {
 	// attempt ops; empty when create did not resolve a deployment.
 	DeploymentID string
 	ReleaseID    string
+
+	// RequirementsUnmet reports that the authentication policy denied the
+	// verified checks. It is not stored: the service sets it on an attempt it
+	// evaluated. The zero value is "not denied", so a path that does not
+	// evaluate relies on the handoff, which always does.
+	RequirementsUnmet bool
 
 	// FlowID is the login flow that created the attempt, so the handoff
 	// exchange can stamp it on the events it writes; empty outside a flow.
@@ -218,7 +231,7 @@ func (a *AuthAttempt) IsCompleted() bool {
 			return false
 		}
 	}
-	return a.hasVerifiedCredential()
+	return !a.RequirementsUnmet && a.hasVerifiedCredential()
 }
 
 // hasVerifiedCredential reports whether a verified credential-class factor
@@ -347,7 +360,17 @@ func (a *AuthAttempt) PreparePasswordChallenge() error {
 }
 
 // PreparePasskeyChallenge validates that a passkey challenge can be issued
-// and returns the user ID if the user was already identified.
+// and returns the user whose passkeys the challenge may list as
+// allowCredentials, or "" for a challenge that lists none.
+//
+// An identified user's passkeys are listed only after a completed check
+// ([AuthAttempt.hasCompletedCheck]). Before that, the user factor is only an
+// identifier, and listing the passkeys would tell anyone who knows a login
+// name whether that user has a passkey, how many, and their credential IDs.
+// The challenge then has the same shape for every user; the verification
+// still accepts only a passkey of the identified user (see
+// [VerifyPasskeyChallenge]). An internal attempt gets no exception: it carries
+// a management-plane enrollment, never a passkey sign-in.
 func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 	if err := a.PrepareChallenge(AuthCheckTypePasskey); err != nil {
 		return "", err
@@ -356,7 +379,35 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 	if !ok {
 		return "", nil
 	}
+	if !a.hasCompletedCheck() {
+		return "", nil
+	}
 	return userCheck.UserID, nil
+}
+
+// hasCompletedCheck reports whether the identified user completed a check in
+// the attempt: a password, a passkey, or an external sign-in through a
+// connection the user has an identity link for. The identifier is no check,
+// and neither is an external sign-in that matched the user by a unique
+// attribute without a link. Listing a user's passkeys
+// ([AuthAttempt.PreparePasskeyChallenge]) and enrolling one on an existing
+// user ([AuthAttempt.requireProvenUserForEnrollment]) ask this.
+//
+// The binding of such a collision records only the user factor today, but the
+// link is checked here as well, so a later writer of an unlinked SSO factor
+// cannot turn it into a check.
+func (a *AuthAttempt) hasCompletedCheck() bool {
+	for _, check := range a.Checks {
+		factor, ok := check.(AuthFactor)
+		if !ok || !factor.Type().IsCredential() {
+			continue
+		}
+		if sso, isSSO := factor.(*AuthFactorSSO); isSSO && sso.LinkID == "" {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 // PreparePasskeyRegistrationChallenge validates that a passkey registration
@@ -396,12 +447,12 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 // without proving anything, and the enrolled passkey would itself count as
 // the credential that completes the sign-in: whoever typed someone's login
 // name could add their own passkey to that account and be signed in as its
-// owner. So a non-provisional enrollment takes a verified credential on the
-// attempt (password, passkey or SSO), a verified invitation redeem (ADR 086
+// owner. So a non-provisional enrollment takes a completed check
+// ([AuthAttempt.hasCompletedCheck]), a verified invitation redeem (ADR 086
 // user_activation: the token addressed that user), or an internal attempt,
 // whose management caller vouched for the target user.
 func (a *AuthAttempt) requireProvenUserForEnrollment() error {
-	if a.Internal || a.hasVerifiedCredential() || a.hasVerifiedInvitation() {
+	if a.Internal || a.hasCompletedCheck() || a.hasVerifiedInvitation() {
 		return nil
 	}
 	return ErrAuthAttemptInvalidRequest().WithMessage("A passkey can be added to an existing user only after the user signed in.")
@@ -421,7 +472,7 @@ func (a *AuthAttempt) hasVerifiedInvitation() bool {
 // which methods the account has enrolled. Invitation redeem counts; the
 // bare user factor does not.
 func (a *AuthAttempt) HasCompletedCheck() bool {
-	return a.hasVerifiedCredential() || a.hasVerifiedInvitation()
+	return a.hasCompletedCheck() || a.hasVerifiedInvitation()
 }
 
 // HasProvisionalRegistrationHandle reports whether the attempt's current
@@ -566,11 +617,13 @@ func (a *AuthAttempt) PrepareInvitationVerification(challengeID string) (AuthCha
 // resolved cryptographically from the assertion's user handle.
 //
 // Allowing a nil user factor is safe because subject-switching is structurally
-// prevented: when a user is already pinned, verification runs the identified
-// path constrained to that user's credentials, so an assertion from any other
-// credential simply fails. A nil user factor only occurs on a clean attempt
-// (a password factor cannot exist without a user factor), so discoverable login
-// cannot override an authenticated subject.
+// prevented: when a user is already pinned, verification accepts only that
+// user's credentials — on an identified challenge through allowCredentials, on
+// a discoverable one (issued before a completed check) by refusing any other
+// user handle — so an assertion from any other credential simply fails. A nil
+// user factor only occurs on a clean attempt (a password factor cannot exist
+// without a user factor), so discoverable login cannot override an
+// authenticated subject.
 func (a *AuthAttempt) PreparePasskeyVerification(challengeID string) (AuthChallenge, *AuthFactorUser, error) {
 	challenge, err := a.PrepareVerification(challengeID, AuthCheckTypePasskey)
 	if err != nil {
@@ -678,6 +731,9 @@ func (a *AuthAttempt) PrepareHandoff() error {
 	}
 	if a.IsExpired() {
 		return ErrAuthAttemptInvalidState()
+	}
+	if a.RequirementsUnmet {
+		return ErrAuthAttemptUnmetAuthenticationRequirements()
 	}
 	if !a.IsCompleted() {
 		return ErrAuthAttemptNotCompleted()

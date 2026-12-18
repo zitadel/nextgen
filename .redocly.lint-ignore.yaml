@@ -18,15 +18,26 @@ apps/api/api/openapi/endpoints/schemas/sso-auth-method.yaml:
 apps/api/api/openapi/openapi-spec.yaml:
   no-ambiguous-paths:
     # Redocly compares templates and does not know the id format. Exactly one
-    # request fits both `/idps/{idp_id}/revisions` and
-    # `/idps/revisions/{revision_id}`: `/idps/revisions/revisions`, with `{idp_id}`
-    # set to the literal `revisions`. No minted connection id is that literal,
-    # because ids carry the `idp_` prefix, and the generated router matches the
-    # literal before `{idp_id}`, so such a request is a 404 on the revision read.
+    # request fits both `/connections/{connection_id}/revisions` and
+    # `/connections/revisions/{revision_id}`: `/connections/revisions/revisions`,
+    # with `{connection_id}` set to the literal `revisions`. No minted connection
+    # id is that literal, because ids carry the `conn_` prefix (`idp_` for older
+    # ones), and the generated router matches the literal before
+    # `{connection_id}`, so such a request is a 404 on the revision read.
     # ADR 063 gives every revisioned kind this pair.
-    - '#/paths/~1idps~1revisions~1{revision_id}'
+    # A project's paths and the platform's (ADR 101) each have the pair.
+    - '#/paths/~1projects~1{project_id}~1connections~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1connections~1revisions~1{revision_id}'
     # The same for policies, whose ids carry the `pol_` prefix.
-    - '#/paths/~1policies~1revisions~1{revision_id}'
+    - '#/paths/~1projects~1{project_id}~1policies~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1policies~1revisions~1{revision_id}'
+    # The same for a person's own passkeys: Redocly reads
+    # `.../users/me/passkeys/registrations` as fitting both this path and
+    # `.../users/{user_id}/passkeys/registrations`. Passkey ids carry the `upk_`
+    # prefix, so the literal `registrations` is never a passkey id: a PATCH there
+    # answers 400 `req.invalid` from the pattern, and the router's literal `me` takes the path.
+    - '#/paths/~1projects~1{project_id}~1users~1me~1passkeys~1{passkey_id}'
+    - '#/paths/~1platform~1users~1me~1passkeys~1{passkey_id}'
 apps/api/api/openapi/components/flows/flow-definition-step.yaml:
   no-required-schema-properties-undefined:
     # Every name is a step property defined at the schema root; each arm of the
@@ -60,17 +71,13 @@ apps/api/api/openapi/components/parameters/flow-id.yaml:
   rule/path-id-parameter-pattern:
     # No flow-id schema yet.
     - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/grant-id.yaml:
+apps/api/api/openapi/components/parameters/connection-id.yaml:
   rule/path-id-parameter-pattern:
-    # No grant-id schema yet.
+    # No connection-id schema yet.
     - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/idp-id.yaml:
+apps/api/api/openapi/components/parameters/connection-revision-id.yaml:
   rule/path-id-parameter-pattern:
-    # No idp-id schema yet.
-    - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/idp-revision-id.yaml:
-  rule/path-id-parameter-pattern:
-    # No idp-revision-id schema yet.
+    # No connection-revision-id schema yet.
     - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/oauth-settings-id.yaml:
   rule/path-id-parameter-pattern:
@@ -79,6 +86,10 @@ apps/api/api/openapi/components/parameters/oauth-settings-id.yaml:
 apps/api/api/openapi/components/parameters/passkey-registration-id.yaml:
   rule/path-id-parameter-pattern:
     # No passkey-registration-id schema yet.
+    - '#/schema/pattern'
+apps/api/api/openapi/components/parameters/role-assignment-id.yaml:
+  rule/path-id-parameter-pattern:
+    # No role-assignment-id schema yet.
     - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/schema-id.yaml:
   rule/path-id-parameter-pattern:

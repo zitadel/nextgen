@@ -15,9 +15,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 /** The `business` shape from the design: one required email plus three optional strings. */
 const BUSINESS = {
@@ -306,7 +306,7 @@ describe("add user sheet", () => {
         posts += 1;
         return HttpResponse.json({ id: "user_1", display: "maya@acme.com" }, { status: 201 });
       }),
-      http.post("http://localhost/api/v1/invitations", () => {
+      http.post("http://localhost/api/v1/projects/:projectId/invitations", () => {
         throw new Error("add-user sheet must not mint invitations");
       }),
     );
