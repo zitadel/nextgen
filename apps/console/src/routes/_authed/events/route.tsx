@@ -30,6 +30,7 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -294,14 +295,14 @@ function EventsScreen() {
                     others and the menu column leave. */}
                 {signins ? (
                   <>
-                    <ResourceHeadCell className="w-[17%]">Outcome</ResourceHeadCell>
+                    <ResourceHeadCell className={RESOURCE_COLUMN.status}>Outcome</ResourceHeadCell>
                     <ResourceHeadCell>User</ResourceHeadCell>
                     <ResourceHeadCell className="w-[22%]">Session</ResourceHeadCell>
                   </>
                 ) : requests ? (
                   <>
                     <ResourceHeadCell>Request</ResourceHeadCell>
-                    <ResourceHeadCell className="w-[11%]">Status</ResourceHeadCell>
+                    <ResourceHeadCell className="w-28">Status</ResourceHeadCell>
                     <ResourceHeadCell className="w-[13%]">Duration</ResourceHeadCell>
                     <ResourceHeadCell className="w-[20%]">Actor</ResourceHeadCell>
                   </>

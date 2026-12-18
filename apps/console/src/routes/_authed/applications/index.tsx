@@ -21,6 +21,7 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -100,15 +101,17 @@ function ApplicationsScreen() {
           <NoApplications />
         ) : (
           <ResourceScrollCard>
-            {/* The design's widths; Clients takes what the others leave, at
-                least 200px, and below that the table scrolls. */}
-            <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[52rem]")}>
+            {/* Clients is cut to the names that fit and a count of the rest, so
+                Name takes the spare width. */}
+            <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[56rem]")}>
               <TableHeader>
                 <ResourceHeaderRow>
-                  <ResourceHeadCell className="w-57">Name</ResourceHeadCell>
-                  <ResourceHeadCell>Clients</ResourceHeadCell>
+                  <ResourceHeadCell>Name</ResourceHeadCell>
+                  <ResourceHeadCell className="w-[27%]">Clients</ResourceHeadCell>
                   <ResourceHeadCell className="w-44">Source</ResourceHeadCell>
-                  <ResourceHeadCell className="w-45">Last modified</ResourceHeadCell>
+                  <ResourceHeadCell className={RESOURCE_COLUMN.date}>
+                    Last modified
+                  </ResourceHeadCell>
                   <ResourceMenuHead narrow />
                 </ResourceHeaderRow>
               </TableHeader>

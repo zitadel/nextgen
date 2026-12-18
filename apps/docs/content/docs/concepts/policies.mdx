@@ -33,9 +33,18 @@ factor types: a password and a passkey, or a passkey that verified the user
 with its PIN or biometric check. A password alone, a passkey without that
 check, and an external sign-in alone do not complete. The login then stays on
 its step and shows that more verification is needed, and a custom login that calls the
-API gets `att.unmet_authentication_requirements` from the handoff. A sign-in
-follows the policy that was live when it started. A token refresh and a
-session read do not evaluate the policy yet. You can
+API gets `att.unmet_authentication_requirements` from the handoff.
+
+While the sign-in is incomplete, its
+[authentication attempt](/docs/concepts/sessions-auth-attempts) reads
+`in_progress`. After a password, a passkey or an external sign-in, its
+`required_factors` lists the methods the user has enrolled that would complete
+it. An empty list means the user has no such method yet. Let them create a
+passkey in a login step after the password, as the `password-passkey` preset
+does ([Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys)).
+
+A sign-in follows the policy that was live when it started. A token refresh
+and a session read do not evaluate the policy yet. You can
 [test](/docs/guides/test-policies#test-the-authentication-policy) what the
 policy decides.
 

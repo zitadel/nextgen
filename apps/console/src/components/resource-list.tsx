@@ -33,11 +33,24 @@ import { MONO_VALUE, PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
  * | Head label    | display face, 12/16, 0.72px tracking, `muted-foreground` |
  * | Row icon      | 16px, stroke 1.5, `muted-foreground`, 10px to label |
  *
- * Columns: the one a row is known by takes the spare width
- * (`RESOURCE_CELL_LEAD`), and an ID column keeps its own (`ResourceIdCell`).
- * The rest stay with each screen; Users takes the properties a viewer pins, so
- * it has no fixed grid to share.
+ * Columns: the one a row is known by has no width, so it takes what the others
+ * leave (`RESOURCE_CELL_LEAD` where the table is not `table-fixed`). A column
+ * of short, predictable values is the same width in every table:
+ * `RESOURCE_COLUMN`, `ResourceIdCell`, and the row menu, as wide as its cell
+ * (`ResourceMenuHead`). What is left is each screen's, and stays narrower than
+ * the column a row is known by.
  */
+
+/**
+ * The widths of the columns every table shares, for their `ResourceHeadCell`.
+ * The minimum holds them where a table is not `table-fixed` and runs wide.
+ */
+export const RESOURCE_COLUMN = {
+  /** 160px: the longest status badge (`Pending purge`) in the cell's inset. */
+  status: "w-40 min-w-40",
+  /** 180px: a date (`formatDate`), or the head label over it. */
+  date: "w-45 min-w-45",
+} as const;
 
 /** The table's distance from the title row. */
 export const RESOURCE_TABLE_TOP = "mt-4 lg:mt-5";
@@ -342,15 +355,17 @@ export function ResourceHeadCell({
  * The header cell over the row menus: blank on screen, "Actions" to a screen
  * reader, so the menu cells have a column header like every other cell.
  * Pinned to the card's right edge, as the {@link ResourceMenuCell}s under it.
- * `narrow` for a column that is the menu's button and no wider, with
- * `ResourceMenuCell narrow` beneath.
+ * As wide as that cell: the button (36px, or the density's) and the cells'
+ * 24px either side, or 8px when `narrow`, with `ResourceMenuCell narrow`
+ * beneath.
  */
 export function ResourceMenuHead({
-  className,
   narrow = false,
 }: {
-  className?: string;
-  /** `"phone"`: narrow below `sm` only, for a column the design gives a width. */
+  /**
+   * `"phone"`: narrow below `sm` only, where the pinned column would cover the
+   * cells it scrolls over.
+   */
   narrow?: boolean | "phone";
 }) {
   return (
@@ -358,11 +373,9 @@ export function ResourceMenuHead({
       className={cn(
         "h-[var(--resource-head,2.75rem)]",
         RESOURCE_STICKY_END,
-        // Narrow: the menu's button (36px, or the density's) and 8px either side.
-        narrow === true ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
-        className,
-        // After `className`, so a phone drops the width the caller gives the column:
-        // pinned, a wide menu column would cover the cells it scrolls over.
+        narrow === true
+          ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2"
+          : "w-[calc(var(--resource-menu,2.25rem)+3rem)] px-6",
         narrow === "phone" && "max-sm:w-[calc(var(--resource-menu,2.25rem)+1rem)] max-sm:px-2",
       )}
     >

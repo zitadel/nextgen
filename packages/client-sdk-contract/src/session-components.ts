@@ -1,4 +1,4 @@
-import type { ZitadelSessionStore } from "@zitadel/sdk-core/session";
+import { signOut, type ZitadelSessionStore } from "@zitadel/sdk-core/session";
 
 import { describe, expect, onTestFinished, type TestAPI, vi } from "vitest";
 
@@ -213,24 +213,29 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
       await refreshed;
     });
 
-    test.for(["zitadel-signout", "zitadel-session-changed"])(
-      "switch to the signed-out content on %s",
-      async (event) => {
-        applySession(session);
-        await store().refresh();
-        const page = await mount();
-        await vi.waitFor(() => {
-          expect(page.text()).toBe(SIGNED_IN_CONTENT);
-        });
+    test.for<[string, () => Promise<unknown>]>([
+      [
+        "on zitadel-session-changed",
+        async () => {
+          applySession(null);
+          document.dispatchEvent(new CustomEvent("zitadel-session-changed", { bubbles: true }));
+        },
+      ],
+      ["once signOut() ends the session", () => signOut()],
+    ])("switch to the signed-out content %s", async ([, end]) => {
+      applySession(session);
+      await store().refresh();
+      const page = await mount();
+      await vi.waitFor(() => {
+        expect(page.text()).toBe(SIGNED_IN_CONTENT);
+      });
 
-        applySession(null);
-        document.dispatchEvent(new CustomEvent(event, { bubbles: true }));
+      await end();
 
-        await vi.waitFor(() => {
-          expect(page.text()).toBe(SIGNED_OUT_CONTENT);
-        });
-      },
-    );
+      await vi.waitFor(() => {
+        expect(page.text()).toBe(SIGNED_OUT_CONTENT);
+      });
+    });
 
     test("switch every mounted copy, each its own root, when the session changes", async () => {
       applySession(session);

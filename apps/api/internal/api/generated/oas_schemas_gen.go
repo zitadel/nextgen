@@ -4918,7 +4918,10 @@ type AuthAttemptResponse struct {
 	//  - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
 	//    stays `in_progress` while its verified factors do not meet the `authentication` policy of the
 	//    release it was created under.
-	//  - `completed`: all required factors have been verified; the attempt is ready for handoff.
+	//  - `completed`: a `password`, a `passkey` or an `sso` factor is verified (an `identifier` alone
+	//    never completes), and the verified factors meet the `authentication` policy of the release the
+	//    attempt was created under, or the release has none. The attempt is ready for handoff, and
+	//    `required_factors` is empty.
 	//  - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 	//    continued.
 	//  - `expired`: the attempt's 15-minute lifetime has passed.
@@ -4929,9 +4932,20 @@ type AuthAttemptResponse struct {
 	// The user ID, if known at this point in the flow. Null until an identifier challenge has been
 	// verified.
 	UserID OptNilUserID `json:"user_id"`
-	// The authentication factor methods that the project policy requires to complete this attempt. The
-	// server computes them from the project's authentication policy. Use them to decide which challenges
-	// still need to be issued.
+	// The methods the user can verify next to complete this attempt: those the user has enrolled whose
+	// check would meet the `authentication` policy of the release the attempt was created under. Issue a
+	// challenge for one of them.
+	//
+	// The list is filled only for an `in_progress` attempt with a verified `password`, `passkey` or `sso`
+	// factor, which a step-up attempt can take over from its session. It is empty before that, after an
+	// `identifier` too, so it does not show which methods a user has. It is empty for an attempt that is
+	// not `in_progress`, and under a release with no `authentication` policy or with `mfa_enabled: false`.
+	//
+	// Any one of the listed methods completes the attempt. `passkey` is listed after a passkey verified
+	// without user verification too: the next passkey challenge asks for user verification as `required`,
+	// and a passkey check with it completes the attempt. An empty list on an `in_progress` attempt with a
+	// verified `password`, `passkey` or `sso` factor means no enrolled method can complete it: the user
+	// has to enroll one, which starts from a login flow.
 	RequiredFactors []FactorMethod `json:"required_factors"`
 	// The factors verified in this attempt so far. Each item includes method-specific metadata in the
 	// `payload` field.
@@ -5063,7 +5077,10 @@ func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 //   - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
 //     stays `in_progress` while its verified factors do not meet the `authentication` policy of the
 //     release it was created under.
-//   - `completed`: all required factors have been verified; the attempt is ready for handoff.
+//   - `completed`: a `password`, a `passkey` or an `sso` factor is verified (an `identifier` alone
+//     never completes), and the verified factors meet the `authentication` policy of the release the
+//     attempt was created under, or the release has none. The attempt is ready for handoff, and
+//     `required_factors` is empty.
 //   - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 //     continued.
 //   - `expired`: the attempt's 15-minute lifetime has passed.
@@ -56353,9 +56370,11 @@ type IssueChallengeRequestPasskeyOptions struct {
 	RpOrigins []url.URL `json:"rp_origins"`
 	// The user verification the caller asks for. When the release the auth attempt was created under sets
 	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-	// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-	// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-	// `payload.public_key.user_verification` holds the value the challenge uses.
+	// the user of the attempt is known and their user schema does not enable `password`, and when the
+	// attempt holds a passkey verified without user verification and no password, so only a passkey with
+	// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+	// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+	// value the challenge uses.
 	UserVerification OptIssueChallengeRequestPasskeyOptionsUserVerification `json:"user_verification"`
 }
 
@@ -56391,9 +56410,11 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 
 // The user verification the caller asks for. When the release the auth attempt was created under sets
 // `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-// `payload.public_key.user_verification` holds the value the challenge uses.
+// the user of the attempt is known and their user schema does not enable `password`, and when the
+// attempt holds a passkey verified without user verification and no password, so only a passkey with
+// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+// value the challenge uses.
 type IssueChallengeRequestPasskeyOptionsUserVerification string
 
 const (

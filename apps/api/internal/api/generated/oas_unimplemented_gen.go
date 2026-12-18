@@ -183,8 +183,9 @@ func (UnimplementedHandler) CompleteUserPasskeyRegistration(ctx context.Context,
 //  3. `verifyAuthAttemptChallenge`
 //     (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 //     challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-//     `required_factors` is verified.
+//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+//     `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+//     the methods that can complete it.
 //  4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 //     returns the `handoff_token`.
 //  5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -224,14 +225,14 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
-// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
 // `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-// such as a passkey after a password, then call again. The refusal is recorded as a
-// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 // best-effort, and it is not recorded when the server records no denied decisions.
 //
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -400,8 +401,9 @@ func (UnimplementedHandler) CreatePlatformAdmin(ctx context.Context, req *Create
 //  3. `verifyAuthAttemptChallenge`
 //     (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 //     challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-//     `required_factors` is verified.
+//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+//     `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+//     the methods that can complete it.
 //  4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 //     returns the `handoff_token`.
 //  5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -447,14 +449,14 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptChallenge(ctx context.Conte
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
-// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
 // `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-// such as a passkey after a password, then call again. The refusal is recorded as a
-// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 // best-effort, and it is not recorded when the server records no denied decisions.
 //
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -1500,8 +1502,9 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 //
 // Returns the current state of an authentication attempt, one sign-in round.
 //
-// The response holds the attempt's state, available factors for the next challenge, challenges issued
-// so far, and any errors preventing progress.
+// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+// can complete the attempt.
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
@@ -1898,8 +1901,9 @@ func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, 
 //
 // Returns the current state of an authentication attempt, one sign-in round.
 //
-// The response holds the attempt's state, available factors for the next challenge, challenges issued
-// so far, and any errors preventing progress.
+// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+// can complete the attempt.
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
@@ -4827,9 +4831,10 @@ func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserReques
 //   - `passkey` method: { passkey: { assertion: "…" } }
 //   - `recovery_code` method: { recovery_code: "…" }
 //
-// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-// pending challenge, or completes when every required factor is verified. Then call
-// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+// On success, the factor is recorded on the authentication attempt, and the response holds the
+// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+// one of the methods in `required_factors`.
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
@@ -4850,9 +4855,10 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //   - `passkey` method: { passkey: { assertion: "…" } }
 //   - `recovery_code` method: { recovery_code: "…" }
 //
-// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-// pending challenge, or completes when every required factor is verified. Then call
-// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+// On success, the factor is recorded on the authentication attempt, and the response holds the
+// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+// one of the methods in `required_factors`.
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
