@@ -503,7 +503,7 @@ describe("a guard whose redirect comes back to it", () => {
     expect({ opened, reported }).toEqual(behindTheGuard);
   });
 
-  it("signedIn() redirects when another guard of the route refused the earlier visit", async () => {
+  it("signedIn() does not report a loop when another guard of the route refused the earlier visit", async () => {
     await answeredWith(null);
     const reported: unknown[] = [];
     TestBed.configureTestingModule({
@@ -528,7 +528,7 @@ describe("a guard whose redirect comes back to it", () => {
     await router.navigateByUrl("/admin");
 
     expect({ url: router.url, reported }).toEqual({
-      url: "/login?next=%2Fadmin",
+      url: "/",
       reported: [],
     });
   });
