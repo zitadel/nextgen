@@ -235,13 +235,14 @@ interface GuardRedirect {
 let lastRedirect: GuardRedirect | undefined;
 
 /**
- * The path of a router URL, without its query and fragment.
+ * The path of a router URL, without its query, fragment and trailing slashes, so a router that
+ * writes the root under a base path as `/app` and not `/app/` still matches `/`.
  *
  * @param url - The router URL.
  * @returns The path.
  */
 function pathOf(url: string): string {
-  return url.split(/[?#]/, 1)[0] ?? "";
+  return (url.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "");
 }
 
 /**
@@ -252,7 +253,7 @@ function pathOf(url: string): string {
  * @returns `true` when the visited path is the target path, with or without a base path before it.
  */
 function isAt(url: string, path: string): boolean {
-  return pathOf(url).endsWith(path);
+  return pathOf(url).endsWith(pathOf(path));
 }
 
 /**
@@ -370,7 +371,7 @@ async function decideSignedIn(
   if (verdict === "sign_in") {
     const { origin } = window.location;
     const login = new URL(loginPath, origin);
-    if (pathOf(url) === login.pathname || before?.key === `signedIn:${loginPath}`) {
+    if (pathOf(url) === pathOf(login.pathname) || before?.key === `signedIn:${loginPath}`) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
@@ -414,10 +415,11 @@ async function decideSignedOut(
   }
   const redirectTo = options.redirectTo ?? "/";
   const { origin } = window.location;
+  const visited = url.startsWith("#") ? url.slice(1) : url;
   const target = new URL(redirectTo, origin);
   if (
-    hasPendingSignIn(new URL(url, origin).searchParams) ||
-    pathOf(url) === target.pathname ||
+    hasPendingSignIn(new URL(visited, origin).searchParams) ||
+    pathOf(visited) === pathOf(target.pathname) ||
     before?.key === `signedOut:${redirectTo}`
   ) {
     return { action: "open" };

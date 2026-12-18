@@ -28,7 +28,9 @@ interface ZitadelLoaderArgs {
  * this guard does not open: the guard throws an error that says so.
  *
  * It runs in the browser only, because the session is read there, and throws on a server. In React
- * Router's framework mode a `loader` runs on the server, so use `clientLoader` there. The guard
+ * Router's framework mode a `loader` runs on the server, so use `clientLoader` there, and set
+ * `clientLoader.hydrate = true` when the route also has a server `loader`, because React Router
+ * skips a `clientLoader` while it hydrates otherwise. The guard
  * decides what the router shows and protects no data: the API still authorizes every request.
  *
  * Use path routing; hash routing is not supported.

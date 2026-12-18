@@ -323,6 +323,28 @@ describe("guardRoute() for a redirect that leads to another guard", () => {
   });
 });
 
+describe("guardRoute() for the root path under a base path", () => {
+  it("signedOut opens the bare base path its redirect to / led to", async () => {
+    await answeredWith(SIGNED_IN);
+    await expect(guardRoute("signedOut", { options: {}, url: "/app/login" })).resolves.toEqual({
+      action: "redirect",
+      to: "/",
+    });
+
+    await expect(guardRoute("signedOut", { options: {}, url: "/app" })).resolves.toEqual({
+      action: "open",
+    });
+  });
+
+  it("signedOut reads auth_request from the fragment of a hash URL", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(
+      guardRoute("signedOut", { options: {}, url: "#/login?auth_request=abc" }),
+    ).resolves.toEqual({ action: "open" });
+  });
+});
+
 describe("guardRoute() after a redirect that read a signed-out answer", () => {
   it("signedOut does not read again on the page the redirect led to", async () => {
     await answeredWith(null);
