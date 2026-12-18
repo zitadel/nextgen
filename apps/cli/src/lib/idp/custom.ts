@@ -12,7 +12,7 @@ import {
   RESERVED_SLUGS,
 } from "@zitadel/config/idp";
 
-import { ZitadelError } from "@/lib/errors";
+import { IdpError } from "./errors";
 
 /**
  * The settings that describe a custom connection, in the order a command line
@@ -47,7 +47,7 @@ export type CustomFlagNames = { readonly [S in FlagSetting]: string };
 type FlagKeys = { readonly [S in FlagSetting]: string };
 
 /**
- * The flag keys `auth-method sso enable` defines for a custom connection.
+ * The flag keys `connection add` defines for a custom connection.
  *
  * @remarks
  * Each command builds its flag definitions from these, reads its parsed flags
@@ -70,7 +70,8 @@ export const ENABLE_FLAG_KEYS = {
  */
 function flagNamesOf(keys: FlagKeys): CustomFlagNames {
   return {
-    provider: `--${keys.provider}`,
+    // The provider is the command's argument, not a flag.
+    provider: `<${keys.provider}>`,
     slug: `--${keys.slug}`,
     displayName: `--${keys.displayName}`,
     issuer: `--${keys.issuer}`,
@@ -79,7 +80,7 @@ function flagNamesOf(keys: FlagKeys): CustomFlagNames {
 }
 
 /**
- * The flags on `auth-method sso enable`.
+ * The flags on `connection add`.
  */
 export const ENABLE_FLAG_NAMES: CustomFlagNames = flagNamesOf(ENABLE_FLAG_KEYS);
 
@@ -196,7 +197,7 @@ export function loopbackIssuerWarning(
  */
 export function customExample(flag: CustomFlagNames, withScopes = false): string {
   const described = [
-    `${flag.provider} ${CUSTOM_PROVIDER}`,
+    CUSTOM_PROVIDER,
     `${flag.slug} acme-sso`,
     `${flag.displayName} 'Acme SSO'`,
     `${flag.issuer} https://sso.acme.example`,
@@ -232,13 +233,14 @@ export function givenCustomFlags(
  * @param name - The flag, as the command spells it.
  * @param parsed - What the platform's parser made of the value.
  * @returns The parsed value.
- * @throws {@link ZitadelError} With `E_VALIDATION` naming the flag when the
+ * @throws {@link IdpError} With `E_VALIDATION` naming the flag when the
  *   parser refused the value.
  */
 function checkedUnder<T>(name: string, parsed: Parsed<T>): T {
   if (!parsed.ok) {
-    throw new ZitadelError("E_VALIDATION", `${name}: ${parsed.problem}`, {
-      hint: `Fix ${name} and run the command again.`,
+    throw new IdpError(`${name}: ${parsed.problem}`, {
+      code: "E_VALIDATION",
+      reason: "connection-setting-invalid",
       details: { flag: name },
     });
   }
@@ -256,7 +258,7 @@ function checkedUnder<T>(name: string, parsed: Parsed<T>): T {
  *
  * @param values - The settings the flags gave.
  * @param flag - How the command spells each flag.
- * @throws {@link ZitadelError} With `E_VALIDATION` naming the first flag whose
+ * @throws {@link IdpError} With `E_VALIDATION` naming the first flag whose
  *   value the platform refuses.
  */
 export function checkGivenCustomFlags(values: CustomFlagValues, flag: CustomFlagNames): void {
@@ -292,7 +294,7 @@ export function checkGivenCustomFlags(values: CustomFlagValues, flag: CustomFlag
  * @param flag - How the command spells each flag.
  * @param example - A complete command line, for the refusal of an incomplete one.
  * @returns The provider, checked.
- * @throws {@link ZitadelError} With `E_VALIDATION` when a setting accompanies a
+ * @throws {@link IdpError} With `E_VALIDATION` when a setting accompanies a
  *   catalog provider, the provider is unknown, a custom connection lacks a
  *   setting, or a setting is refused.
  */
@@ -308,20 +310,20 @@ export function selectionFromFlags(
     // A catalog provider knows its own name, issuer and scopes, so a setting
     // given alongside it would be ignored, and an ignored flag reads as honoured.
     if (given.length > 0) {
-      throw new ZitadelError(
-        "E_VALIDATION",
-        `${given.join(", ")} only applies to a custom connection`,
-        {
-          hint: `Add ${flag.provider} ${CUSTOM_PROVIDER}, or remove ${new Intl.PluralRules("en").select(given.length) === "one" ? "it" : "them"}.`,
-          details: { flags: given },
-        },
-      );
+      throw new IdpError(`${given.join(", ")} only applies to a custom connection`, {
+        code: "E_VALIDATION",
+        reason:
+          given.length === 1 ? "connection-setting-needs-oidc" : "connection-settings-need-oidc",
+        details: { flags: given, provider: flag.provider },
+      });
     }
     const selection = parseProviderSelection(provider);
     if (selection === undefined) {
       const known = [...IDP_PROVIDERS, CUSTOM_PROVIDER];
-      throw new ZitadelError("E_VALIDATION", `Unknown provider ${provider}`, {
-        hint: `Use one of ${known.join(", ")}.`,
+      throw new IdpError(`Unknown provider ${provider}`, {
+        code: "E_VALIDATION",
+        reason: "connection-provider-unknown",
+        details: { known },
       });
     }
 
@@ -333,9 +335,10 @@ export function selectionFromFlags(
     const missing = [flag.slug, flag.displayName, flag.issuer].filter((name) => {
       return !given.includes(name);
     });
-    throw new ZitadelError("E_VALIDATION", `A custom connection needs ${missing.join(", ")}`, {
-      hint: `Describe the connection, e.g. ${example}`,
-      details: { missing },
+    throw new IdpError(`A custom connection needs ${missing.join(", ")}`, {
+      code: "E_VALIDATION",
+      reason: "connection-oidc-incomplete",
+      details: { missing, example },
     });
   }
 

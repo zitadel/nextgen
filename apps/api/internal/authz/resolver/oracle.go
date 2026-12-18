@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/authz/compiler"
@@ -90,7 +91,10 @@ func (g *Graph) OracleList(projectID, principalHomeProjectID string, principalTy
 		}
 		if !projectWide &&
 			!(r.TeamID != nil && g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindTeam, *r.TeamID, now)) &&
-			!g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindResource, r.ResourceID, now) {
+			!g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindResource, r.ResourceID, now) &&
+			!(r.ResourceKind == domain.ResourceKindTeam && principalType == domain.AuthzPrincipalTypeUser && objectType == "project" &&
+				slices.Contains(domain.ProjectRoles, relation) &&
+				g.teamRoleAllows(home, r.ResourceID, principalID, domain.AuthzObjectTypeTeam, relation, now)) {
 			continue
 		}
 		if _, ok := seen[r.ResourceID]; ok {
@@ -103,11 +107,11 @@ func (g *Graph) OracleList(projectID, principalHomeProjectID string, principalTy
 }
 
 // OracleListParams applies OracleList, widened to every row of the kind for a
-// platform operator (ADR 075 §3), then the sk_team_ team constraint, which the
+// platform admin (ADR 075 §3), then the sk_team_ team constraint, which the
 // SQL applies to both halves of the list predicate.
 func (g *Graph) OracleListParams(p domain.AuthzListObjectsParams) []string {
 	var ids []string
-	if p.PlatformOperatorEligible() && g.OraclePlatformOperator(p.PlatformCheckParams()) {
+	if p.PlatformAdminEligible() && g.OraclePlatformAdmin(p.PlatformCheckParams()) {
 		ids = g.resourceIDs(p.ProjectID, p.ResourceKind)
 	} else {
 		ids = g.OracleList(p.ProjectID, p.HomeProjectID(), p.PrincipalType, p.PrincipalID, p.ResourceKind, p.ObjectType, p.Relation)
@@ -153,11 +157,11 @@ func (g *Graph) listedObjectInConstraintTeam(p domain.AuthzListObjectsParams, id
 	}
 }
 
-// OraclePlatformOperator mirrors CheckPlatformOperator (ADR 075 §3): a
+// OraclePlatformAdmin mirrors CheckPlatformAdmin (ADR 075 §3): a
 // tuple-to-userset edge on the implied platform tupleset whose relation closes
 // to the checked one, a direct, active user assignment in the platform project
 // that closes to the edge's source, and the user active there.
-func (g *Graph) OraclePlatformOperator(p domain.AuthzPlatformCheckParams) bool {
+func (g *Graph) OraclePlatformAdmin(p domain.AuthzPlatformCheckParams) bool {
 	if !g.ActiveUsers[UserKey{ProjectID: p.PlatformProjectID, UserID: p.UserID}] {
 		return false
 	}
@@ -203,7 +207,7 @@ func (g *Graph) OracleSessionCheck(p domain.AuthzCheckParams) bool {
 	if g.OracleCheckParams(admin) {
 		return true
 	}
-	return admin.PlatformOperatorEligible() && g.OraclePlatformOperator(admin.PlatformCheckParams())
+	return admin.PlatformAdminEligible() && g.OraclePlatformAdmin(admin.PlatformCheckParams())
 }
 
 // resourceIDs lists every resource of kind in the project, once each.
@@ -247,7 +251,7 @@ func (g *Graph) OracleFoothold(projectID, homeProjectID string, principalType do
 			return true
 		}
 	}
-	return false
+	return g.teamRoleFoothold(projectID, home, principalID, now)
 }
 
 // OracleFootholdParams mirrors the foothold column of CheckAuthz: with a
@@ -285,7 +289,7 @@ func (g *Graph) OracleFootholdParams(p domain.AuthzCheckParams) bool {
 			return true
 		}
 	}
-	return false
+	return g.teamRoleFoothold(p.ProjectID, home, p.PrincipalID, now)
 }
 
 func assignmentCoversTarget(a *domain.AuthzAssignment, p domain.AuthzCheckParams) bool {
@@ -347,6 +351,12 @@ func (g *Graph) ttuAllows(projectID, home string, pType domain.AuthzPrincipalTyp
 				g.isMember(home, ts.PrincipalID, pID) {
 				return true
 			}
+			if edge.Source.Type == domain.AuthzObjectTypeTeam &&
+				ts.PrincipalType == domain.AuthzPrincipalTypeTeam &&
+				pType == domain.AuthzPrincipalTypeUser &&
+				g.teamRoleAllows(home, ts.PrincipalID, pID, edge.Source.Type, edge.Source.Name, now) {
+				return true
+			}
 			for _, a := range g.Assignments {
 				if a.ProjectID != projectID || !assignmentActive(a, now) ||
 					!g.implies(a.ObjectType, a.Relation, edge.Source.Type, edge.Source.Name) ||
@@ -367,6 +377,42 @@ func (g *Graph) ttuAllows(projectID, home string, pType domain.AuthzPrincipalTyp
 						return true
 					}
 				}
+			}
+		}
+	}
+	return false
+}
+
+// teamRoleAllows mirrors writeTeamRoleExists: userID holds a team role on
+// teamID, in the team's own project (home), that closes to toType.toRel.
+func (g *Graph) teamRoleAllows(home, teamID, userID, toType, toRel string, now time.Time) bool {
+	for _, tr := range g.Assignments {
+		if tr.ProjectID == home && assignmentActive(tr, now) &&
+			tr.ObjectType == domain.AuthzObjectTypeTeam &&
+			tr.ScopeKind == domain.AuthzScopeKindTeam && tr.ScopeTeamID != nil && *tr.ScopeTeamID == teamID &&
+			tr.PrincipalType == domain.AuthzPrincipalTypeUser && tr.PrincipalID == userID &&
+			g.implies(tr.ObjectType, tr.Relation, toType, toRel) {
+			return true
+		}
+	}
+	return false
+}
+
+// teamRoleFoothold mirrors writeTeamRoleFoothold: a user holding any role on
+// a team that holds projectID.
+func (g *Graph) teamRoleFoothold(projectID, home, userID string, now time.Time) bool {
+	for _, ts := range g.Assignments {
+		if ts.ProjectID != projectID || ts.RevokedAt != nil ||
+			ts.ObjectType != "project" || ts.Relation != domain.AuthzTuplesetTeam ||
+			ts.PrincipalType != domain.AuthzPrincipalTypeTeam {
+			continue
+		}
+		for _, tr := range g.Assignments {
+			if tr.ProjectID == home && assignmentActive(tr, now) &&
+				tr.ObjectType == domain.AuthzObjectTypeTeam &&
+				tr.ScopeKind == domain.AuthzScopeKindTeam && tr.ScopeTeamID != nil && *tr.ScopeTeamID == ts.PrincipalID &&
+				tr.PrincipalType == domain.AuthzPrincipalTypeUser && tr.PrincipalID == userID {
+				return true
 			}
 		}
 	}

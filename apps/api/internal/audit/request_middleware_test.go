@@ -277,7 +277,7 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 			ac.ProjectID = "proj_platform"
 		}
 		MarkAuthorization(r.Context(), domain.EventAuthorizationMetadata{
-			Path:               domain.EventAuthorizationPathPlatformOperator,
+			Path:               domain.EventAuthorizationPathPlatformAdmin,
 			ActorHomeProjectID: "proj_platform",
 		})
 		w.WriteHeader(http.StatusOK)
@@ -295,7 +295,7 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 	require.NoError(t, json.Unmarshal(ins.events[0].Metadata, &meta))
 	require.NotNil(t, meta.Client)
 	require.NotNil(t, meta.Authorization)
-	assert.Equal(t, domain.EventAuthorizationPathPlatformOperator, meta.Authorization.Path)
+	assert.Equal(t, domain.EventAuthorizationPathPlatformAdmin, meta.Authorization.Path)
 	assert.Equal(t, "proj_platform", meta.Authorization.ActorHomeProjectID)
 }
 
@@ -388,7 +388,7 @@ func TestRequestEventMiddleware_IndexesTheOperationAndStatusClass(t *testing.T) 
 
 // A request event records the operation, the method, the status and the
 // duration, and nothing the handler wrote: the two webhook responses that
-// carry a signing secret leave none of it in the event (ADR 101 §3).
+// carry a signing secret leave none of it in the event (ADR 103 §3).
 func TestRequestEventMiddleware_RecordsNoResponseBody(t *testing.T) {
 	const secret = "whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oDZJQk1o3DdH8="
 	for _, operationID := range []string{"createWebhook", "rotateWebhookSecret"} {
@@ -405,7 +405,7 @@ func TestRequestEventMiddleware_RecordsNoResponseBody(t *testing.T) {
 				require.NoError(t, err)
 			}))
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/webhooks?project_id=proj_1", nil)
+			req := httptest.NewRequest(http.MethodPost, "/projects/proj_1/webhooks", nil)
 			h.ServeHTTP(rec, req.WithContext(middleware.WithOperationIDContext(req.Context(), "")))
 			require.Contains(t, rec.Body.String(), secret, "the caller still gets the secret")
 

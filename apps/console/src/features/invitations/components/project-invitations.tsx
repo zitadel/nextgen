@@ -40,7 +40,7 @@ import { InviteMemberDialog } from "./invite-member-dialog";
 
 /**
  * A project's invitations (root ADR 086 §6, #2855): every link an
- * administrator made, newest first, with what it grants and where it stands.
+ * administrator made, newest first, with what it gives and where it stands.
  * It is a table of its own, apart from the members: an invitation names no
  * account until somebody accepts it.
  *
@@ -179,7 +179,7 @@ export function InviteMemberButton({
 }) {
   return (
     <InviteMemberDialog projectId={projectId} projectName={projectName} onInvited={onInvited}>
-      <Button variant="secondary" size="sm" className={CARD_ACTION_BUTTON}>
+      <Button variant="outline" size="sm" className={CARD_ACTION_BUTTON}>
         <Plus aria-hidden />
         Invite member
       </Button>

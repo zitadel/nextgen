@@ -129,5 +129,5 @@ func validIDJAGIssuer(issuer string) bool {
 // connection of the project already trusts: an assertion's issuer leads to
 // one connection.
 func ErrIDPIssuerTaken() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("issuer_taken"), "identity provider connection: another connection of the project already trusts this issuer", nil, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("issuer_taken"), "connection: another connection of the project already trusts this issuer", nil, nil)
 }

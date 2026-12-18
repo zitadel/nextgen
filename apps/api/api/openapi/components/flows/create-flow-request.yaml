@@ -1,9 +1,7 @@
 type: object
 description: The request body for starting a flow.
-required: [project_id, purpose]
+required: [purpose]
 properties:
-  project_id:
-    $ref: ../schemas/project-id.yaml
   purpose:
     type: string
     enum: [login, register, recovery, profiling, reauth, link_account]

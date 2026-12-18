@@ -124,8 +124,8 @@ function UserDetail() {
                   Delete user
                 </span>
                 <span className="text-muted-foreground text-[13px] leading-[19px]">
-                  Permanently removes {name}, including sessions and access grants. This can&rsquo;t
-                  be undone.
+                  Permanently removes {name}, including sessions and roles. This can&rsquo;t be
+                  undone.
                 </span>
               </div>
               <DeleteUserDialog

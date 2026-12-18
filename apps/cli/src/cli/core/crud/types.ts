@@ -216,7 +216,7 @@ export type WriteShape = Readonly<{
   root?: string;
   /**
    * The flags of the command's leading example, for a body whose rules the
-   * required fields cannot carry: a grant names exactly one of `user` and
+   * required fields cannot carry: a role assignment names exactly one of `user` and
    * `team`, which no generated example can know.
    */
   example?: string;

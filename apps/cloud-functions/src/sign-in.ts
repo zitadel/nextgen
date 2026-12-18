@@ -9,34 +9,46 @@ export interface BotVerdict {
   isVerifiedBot: boolean;
 }
 
-/** What follows a flow collection in a submit: one flow's id, then `submit`. */
-const SUBMIT_OF_ONE_FLOW = /^\/[^/]+\/submit$/;
+/** The verdict a deployment off Vercel answers: a person, since BotID is Vercel's. */
+const NO_BOT_CHECK: BotVerdict = { isBot: false, isVerifiedBot: false };
+
+/**
+ * BotID's check on Vercel only. BotID answers only inside a Vercel Function,
+ * so off Vercel, in a container (NEXTGEN_ENV set, deploy/cloud/), it would
+ * refuse every sign-in. There the load balancer's Cloud Armor policy
+ * throttles each address instead.
+ */
+export function botCheck(check: () => Promise<BotVerdict>): () => Promise<BotVerdict> {
+  if (process.env.NEXTGEN_ENV) return async () => NO_BOT_CHECK;
+  return check;
+}
+
+/**
+ * Each of `FLOW_COLLECTIONS` as a pattern of the two writes on it: the
+ * collection, or one flow's id then `submit`. A `*` stands for one segment.
+ */
+const FLOW_WRITE_PATHS = FLOW_COLLECTIONS.map(
+  (collection) => new RegExp(`^${collection.replaceAll("*", "[^/]+")}(?:/[^/]+/submit)?$`),
+);
 
 /**
  * The widget's two calls that start or advance a sign-in or sign-up: what a
- * bot would script, with or without the API prefix, on either of the
- * collections the server answers them at (`FLOW_COLLECTIONS`). The old
- * `/flow` is the same write as `/flows` for as long as the server answers it.
- * Everything else under the prefix (sessions, CSRF, a flow's state, the flow
- * definitions) passes unchecked.
+ * bot would script, with or without the API prefix, on the platform's flows
+ * or a project's (`FLOW_COLLECTIONS`). Everything else under the prefix
+ * (sessions, CSRF, a flow's state, the flow definitions) passes unchecked.
  */
 export function isFlowWrite(method: string, path: string): boolean {
   if (method !== "POST") return false;
   const operation = path.startsWith(`${API_PREFIX}/`) ? path.slice(API_PREFIX.length) : path;
-  return FLOW_COLLECTIONS.some(
-    (collection) =>
-      operation === collection ||
-      (operation.startsWith(`${collection}/`) &&
-        SUBMIT_OF_ONE_FLOW.test(operation.slice(collection.length))),
-  );
+  return FLOW_WRITE_PATHS.some((write) => write.test(operation));
 }
 
 /**
  * A path as the widget spells it: segments of unreserved characters, none
  * empty, no trailing slash. Every path of the API fits, ids included. The
- * server routes the path it decodes, so `/%66lows` is its `/flows` and
- * `/%66low` its `/flow`; any other spelling is refused before `isFlowWrite`
- * reads it, never guessed at.
+ * server routes the path it decodes, so `/platform/%66lows` is its
+ * `/platform/flows`; any other spelling is refused before `isFlowWrite` reads
+ * it, never guessed at.
  */
 const PLAIN_PATH = /^(\/[A-Za-z0-9._~-]+)+$/;
 

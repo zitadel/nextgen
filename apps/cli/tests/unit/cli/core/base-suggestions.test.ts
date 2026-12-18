@@ -60,7 +60,7 @@ class EnvironmentProbe extends ServerCommand(EnvironmentCommand) {
   }
 }
 
-/** Resolves no environment, as the `auth-method` commands do, yet takes the flags. */
+/** Resolves no environment, as the `sign-in` and `connection` commands do, yet takes the flags. */
 class FilesOnlyProbe extends ServerCommand(EnvironmentCommand) {
   static override meta = { environment: false };
 

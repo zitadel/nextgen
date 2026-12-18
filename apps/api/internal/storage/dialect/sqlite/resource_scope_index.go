@@ -6,6 +6,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 const (
@@ -102,6 +103,31 @@ func (s resourceScopeStatements) GetResourceScopeByIDInProject(ctx context.Conte
 		return nil, wrapError(err)
 	}
 	return scope, nil
+}
+
+// LookupResourceScopeInProject implements [service.ResourceScopeStatements].
+func (s resourceScopeStatements) LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error) {
+	rows, err := s.client.Query(ctx, getResourceScopeByIDInProjectStmt, projectID, resourceID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	scopes, err := collectRows(rows, scanResourceScope)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	if len(scopes) == 0 {
+		return nil, database.NewNoRowFoundError(nil)
+	}
+	for _, scope := range scopes {
+		if scope.ResourceKind == preferredKind {
+			return scope, nil
+		}
+	}
+	if len(scopes) == 1 {
+		return scopes[0], nil
+	}
+	return nil, database.NewMultipleRowsFoundError(nil)
 }
 
 // ExistsResourceScopeElsewhere implements [service.ResourceScopeStatements].

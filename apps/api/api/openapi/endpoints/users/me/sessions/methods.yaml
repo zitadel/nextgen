@@ -1,5 +1,6 @@
 get:
   operationId: listMySessions
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: List my sessions
   description: |
@@ -8,10 +9,10 @@ get:
 
     Sessions of every lifecycle state are listed, each with its `state`, so a
     person can see where they signed in and which of those sessions are still
-    active. Revoking one of them is an administrator's `revokeSession`
-    (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-    (`DELETE /sessions/me`) for the session it holds. A session never carries
-    its token here.
+    active. The person ends one of the others with `revokeSession`
+    (`DELETE /sessions/{session_id}`), and the one the browser holds with
+    `revokeMySession` (`DELETE /sessions/me`). A session never carries its token
+    here.
 
     With `project_id`, the sessions are listed only when the session belongs to
     that project.
@@ -28,7 +29,7 @@ get:
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The user's sessions.

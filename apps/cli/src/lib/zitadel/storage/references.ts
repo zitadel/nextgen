@@ -130,7 +130,7 @@ export function inlineFileReferences(
         return omitted;
       }
       throw new ConfigError(`$file ${JSON.stringify(ref)} cannot be read`, {
-        hint: "Create the referenced file or fix the path.",
+        reason: "reference-unreadable",
       });
     }
     if (isJsonArray(node)) {
@@ -168,9 +168,7 @@ export function inlineFileReferences(
  */
 export function outsideProject(ref: string): ConfigError {
   return new ConfigError(`$file ${JSON.stringify(ref)} points outside the project`, {
-    hint:
-      "Keep referenced files inside the project, next to the file that references them; " +
-      "a symlink on the way must resolve inside the project too.",
+    reason: "reference-outside-project",
   });
 }
 
@@ -198,7 +196,7 @@ export const WINDOWS_ALIAS = /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[
 export function aliasReference(ref: string): ConfigError {
   return new ConfigError(
     `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
-    { hint: "Use the file's full name, with no trailing dot or space and no `:`." },
+    { reason: "reference-alias" },
   );
 }
 
@@ -210,7 +208,7 @@ export function aliasReference(ref: string): ConfigError {
  */
 export function secretReference(ref: string): ConfigError {
   return new ConfigError(`$file ${JSON.stringify(ref)} points at a secret file`, {
-    hint: "Reference a file that holds no secret, because a deploy uploads what it names.",
+    reason: "reference-secret",
   });
 }
 
@@ -229,7 +227,7 @@ export const CONFIG_ROOT = ".zitadel";
  */
 export function outsideConfig(path: string): ConfigError {
   return new ConfigError(`${path} points outside ${CONFIG_ROOT}/`, {
-    hint: "Files are only written and removed inside .zitadel/.",
+    reason: "outside-config",
     details: { file: path },
   });
 }

@@ -35,8 +35,8 @@ describe("ApiCall.pathValues", () => {
   it("reads the positionals in the path's order", () => {
     const target = resolveTarget("completeUserPasskeyRegistration");
 
-    expect(ApiCall.to(target).pathValues(["user_1", "reg_1"], undefined)).toEqual({
-      values: { user_id: "user_1", registration_id: "reg_1" },
+    expect(ApiCall.to(target).pathValues(["user_1", "reg_1"], "proj_1")).toEqual({
+      values: { project_id: "proj_1", user_id: "user_1", registration_id: "reg_1" },
       missing: [],
     });
   });
@@ -44,7 +44,8 @@ describe("ApiCall.pathValues", () => {
   it("sends an id trimmed, as the id arguments of the resource commands do", () => {
     const target = resolveTarget("getSession");
 
-    expect(ApiCall.to(target).pathValues(["  sess_1\t"], undefined).values).toEqual({
+    expect(ApiCall.to(target).pathValues(["  sess_1\t"], "proj_1").values).toEqual({
+      project_id: "proj_1",
       session_id: "sess_1",
     });
   });
@@ -52,7 +53,7 @@ describe("ApiCall.pathValues", () => {
   it("names the parameters still missing", () => {
     const target = resolveTarget("completeUserPasskeyRegistration");
 
-    expect(ApiCall.to(target).pathValues(["user_1"], undefined).missing).toEqual([
+    expect(ApiCall.to(target).pathValues(["user_1"], "proj_1").missing).toEqual([
       "registration_id",
     ]);
   });
@@ -63,18 +64,27 @@ describe("ApiCall.pathValues", () => {
     });
   });
 
+  it("reads the project from the positionals when they name every parameter", () => {
+    expect(
+      ApiCall.to(resolveTarget("getSession")).pathValues(["p_2", "s_1"], "proj_1").values,
+    ).toEqual({
+      project_id: "p_2",
+      session_id: "s_1",
+    });
+  });
+
   it("refuses more positionals than the path has parameters", () => {
-    expect(() => ApiCall.to(resolveTarget("getSession")).pathValues(["a", "b"], undefined)).toThrow(
-      "getSession takes 1 path parameter (session_id), but got 2",
-    );
+    expect(() =>
+      ApiCall.to(resolveTarget("getSession")).pathValues(["a", "b", "c"], undefined),
+    ).toThrow("getSession takes 2 path parameters (project_id, session_id), but got 3");
   });
 
   it.each([
-    ["getSession", ["a", "b"], "getSession takes 1 path parameter (session_id), but got 2"],
+    ["getProject", ["a", "b"], "getProject takes 1 path parameter (project_id), but got 2"],
     [
       "completeUserPasskeyRegistration",
-      ["a", "b", "c"],
-      "completeUserPasskeyRegistration takes 2 path parameters (user_id, registration_id), but got 3",
+      ["a", "b", "c", "d"],
+      "completeUserPasskeyRegistration takes 3 path parameters (project_id, user_id, registration_id), but got 4",
     ],
   ])("counts the path parameters of %s in the singular or plural", (operation, given, message) => {
     expect(() => ApiCall.to(resolveTarget(operation)).pathValues(given, undefined)).toThrow(
@@ -88,28 +98,28 @@ describe("ApiCall.pathValues", () => {
     ["an empty value", ""],
     ["a control character", "a\u0007b"],
   ])("refuses %s as a path value", (_what, value) => {
-    expect(() => ApiCall.to(resolveTarget("getSession")).pathValues([value], undefined)).toThrow(
+    expect(() => ApiCall.to(resolveTarget("getSession")).pathValues([value], "proj_1")).toThrow(
       /Invalid session_id/,
     );
   });
 
   it("refuses a dot segment given in the path", () => {
-    expect(() => ApiCall.to(resolveTarget("/sessions/..")).pathValues([], undefined)).toThrow(
-      /Invalid session_id/,
-    );
+    expect(() =>
+      ApiCall.to(resolveTarget("/projects/p/sessions/..")).pathValues([], undefined),
+    ).toThrow(/Invalid session_id/);
   });
 
   it("refuses a positional when the path already names its parameters", () => {
-    expect(() => ApiCall.to(resolveTarget("/sessions/s_1")).pathValues(["s_2"], undefined)).toThrow(
-      /already names session_id/,
-    );
+    expect(() =>
+      ApiCall.to(resolveTarget("/projects/p/sessions/s_1")).pathValues(["s_2"], undefined),
+    ).toThrow(/already names project_id, session_id/);
   });
 });
 
 describe("ApiCall.request", () => {
   it("fills the path, escaping each value", () => {
     expect(requestFor("getVariable", [], { positionals: ["A/B"], projectId: "p" }).path).toBe(
-      "/variables/A%2FB",
+      "/projects/p/variables/A%2FB",
     );
   });
 
@@ -147,7 +157,7 @@ describe("ApiCall.request", () => {
   });
 
   it("lets a field replace the value the path's query string gave", () => {
-    const { query } = requestFor("/schemas?limit=1", ["limit=7"], { projectId: "p" });
+    const { query } = requestFor("/projects/p/schemas?limit=1", ["limit=7"], { projectId: "p" });
 
     expect(query.filter(([name]) => name === "limit")).toEqual([["limit", "7"]]);
   });
@@ -220,16 +230,16 @@ describe("ApiCall.request", () => {
   });
 
   it("fills a required project_id the caller left out", () => {
-    expect(requestFor("createTeam", ["name=Support"], { projectId: "proj_1" }).query).toEqual([
-      ["project_id", "proj_1"],
-    ]);
+    expect(requestFor("createTeam", ["name=Support"], { projectId: "proj_1" }).path).toBe(
+      "/projects/proj_1/teams",
+    );
   });
 
   it("keeps a project_id the caller gave", () => {
     expect(
-      requestFor("createTeam", ["name=Support", "project_id=proj_2"], { projectId: "proj_1" })
-        .query,
-    ).toEqual([["project_id", "proj_2"]]);
+      requestFor("createTeam", ["name=Support"], { projectId: "proj_1", positionals: ["proj_2"] })
+        .path,
+    ).toBe("/projects/proj_2/teams");
   });
 
   it("leaves an optional project_id to the server", () => {
@@ -242,7 +252,7 @@ describe("urlOn", () => {
     const request = requestFor("listSchemas", ["limit=5"], { projectId: "p 1" });
 
     expect(request.operation.urlOn("http://localhost:8080/", request)).toBe(
-      "http://localhost:8080/api/v1/schemas?limit=5&project_id=p+1",
+      "http://localhost:8080/api/v1/projects/p%201/schemas?limit=5",
     );
   });
 });

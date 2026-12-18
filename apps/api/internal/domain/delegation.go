@@ -37,8 +37,8 @@ const (
 	// (revokeDelegation).
 	DelegationRevokedReasonAdmin = "admin_revoked"
 	// DelegationRevokedReasonIDPRevised: a new revision of the id_jag
-	// connection it was granted on was published (publishIdp).
-	DelegationRevokedReasonIDPRevised = "idp_revised"
+	// connection it was granted on was published (publishConnection).
+	DelegationRevokedReasonIDPRevised = "connection_revised"
 )
 
 // ErrDelegationNotFound is a delegation the project does not have.

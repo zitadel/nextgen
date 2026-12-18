@@ -19,7 +19,7 @@ import (
 )
 
 // TestWebhooks covers the webhook operations over HTTP on a real database
-// (ADR 101): that each one answers its contract, that the secret is stored
+// (ADR 103): that each one answers its contract, that the secret is stored
 // under the project's key and shown only by create and rotate, and that every
 // write is recorded without it. What a body may hold is the service's test.
 func TestWebhooks(t *testing.T) {
@@ -179,7 +179,7 @@ func TestWebhooks(t *testing.T) {
 		// The typed client cannot send an empty body, which the decoder
 		// refuses before the webhook is looked up.
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-			harness.APIBaseURL(t)+"/webhooks/"+string(created.ID)+"?project_id="+project.ID, strings.NewReader(`{}`))
+			harness.APIBaseURL(t)+"/projects/"+project.ID+"/webhooks/"+string(created.ID), strings.NewReader(`{}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+client.Token())

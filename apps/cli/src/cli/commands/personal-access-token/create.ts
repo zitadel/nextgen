@@ -129,13 +129,15 @@ export default class PatCreate extends Telemetered(Promptable(PersonChangeComman
   /**
    * Creates the token as the signed-in person. Each scope is checked against
    * the sign-in first, so a refusal names what it holds; the server checks
-   * again.
+   * again, and alone when `ZITADEL_TOKEN` is the credential.
    *
    * @param input - The flags of the run.
    * @returns The run's envelope, with the token.
    */
   protected async apply({ flags }: Admitted<typeof PatCreate>): Promise<CommandResult> {
-    const signedIn = await this.signIn().stored();
+    // With ZITADEL_TOKEN the sign-in is not what is sent, so its scopes
+    // decide nothing and the server checks alone.
+    const signedIn = this.actsWithGivenToken() ? undefined : await this.signIn().stored();
     const service = await this.asYou(PersonalAccessTokenService);
     // A sign-in whose token answer named no scopes is checked by the server
     // alone.

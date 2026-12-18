@@ -1,6 +1,7 @@
-import { ZitadelError } from "@/lib/errors";
 import type { Folder } from "@/lib/folder";
 import { isObject, parseJsonObject } from "@/lib/json";
+
+import { ProjectError } from "./errors";
 
 /**
  * A project's `zitadel.json`: the committed record of how `project create` configured it.
@@ -36,14 +37,14 @@ export class ProjectConfig {
    *
    * @param folder - The project's folder.
    * @returns The project's configuration.
-   * @throws {@link ZitadelError} When there is no `zitadel.json`.
+   * @throws {@link ProjectError} When there is no `zitadel.json`.
    */
   static async read(folder: Folder): Promise<ProjectConfig> {
     const text = await folder.readIfExists("zitadel.json");
     if (text === undefined) {
-      throw new ZitadelError("E_VALIDATION", "zitadel.json was not found", {
-        hint: "Create the project first.",
-        nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
+      throw new ProjectError("zitadel.json was not found", {
+        code: "E_VALIDATION",
+        reason: "project-config-missing",
       });
     }
     return new ProjectConfig(parseJsonObject(text, "zitadel.json"));

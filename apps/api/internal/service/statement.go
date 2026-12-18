@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
+
 	"github.com/zitadel/nextgen/internal/authz/compiler"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -93,6 +95,10 @@ type DelegationStatements interface {
 	// GetDelegation returns the delegation, revoked, expired or not, or a
 	// [database.NoRowFoundError].
 	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// GetDelegationForVerification returns the delegation together with whether
+	// its user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetDelegationForVerification(ctx context.Context, projectID, id string) (delegation *domain.Delegation, userActive bool, err error)
 	// ListDelegations returns a page of the delegations that match opts.
 	// The caller scopes it to a project with a project_id filter.
 	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
@@ -151,6 +157,11 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// LockAndGetProject is LockProject that also returns the locked project
+	// with its origins, in the same round trip. Use it where a transaction
+	// locks a project and then reads it. Returns [database.NoRowFoundError]
+	// when no project carries the id.
+	LockAndGetProject(ctx context.Context, id string) (*domain.Project, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -196,6 +207,13 @@ type FlowDefinitionStatements interface {
 type CryptoKeyStatements interface {
 	Statements
 	GetEncryptionKey(ctx context.Context, filter database.Filter[domain.EncryptionKeyField]) (*domain.EncryptionKey, error)
+	// GetEncryptionKeyWithKEKs loads the encryption key matching (keyID, algorithm)
+	// together with the project's KEK rows in one query so cold crypter unwrapping
+	// needs no second round trip.
+	GetEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
+	// GetProjectEncryptionKeyWithKEKs loads the project's active encryption key
+	// for purpose together with the project's KEK rows in one query.
+	GetProjectEncryptionKeyWithKEKs(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error)
 	ListEncryptionKeys(ctx context.Context, opts *database.ListOptions[domain.EncryptionKeyField]) (*database.ListResult[*domain.EncryptionKey], error)
 	CreateEncryptionKey(ctx context.Context, key *domain.EncryptionKey) error
 	UpdateKey(ctx context.Context, id string, key string) error
@@ -235,6 +253,10 @@ type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
 	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
+	// sharing the object_type of schemaID in projectID, in a single query.
+	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
 }
@@ -340,8 +362,12 @@ type IDPConnectionStatements interface {
 	// even when a newer one exists. Revision ids are unique per project. An
 	// unknown revision returns *database.NoRowFoundError. It serves both the
 	// auth attempt reading its pinned revision and the public
-	// `GET /idps/revisions/{revision_id}` read (#1252).
+	// `GET /connections/revisions/{revision_id}` read (#1252).
 	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error)
 	ListIDPConnections(ctx context.Context, filter *database.ListOptions[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 	// ListIDPConnectionRevisions pages one connection's revisions newest first.
 	// The endpoint offers no filter or sort, so page carries only the limit and
@@ -385,6 +411,10 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplicationRevisionsByID returns, in one read, the application at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error)
 	// ListApplications returns a list of applications, with each application
 	// at its newest revision. The caller should set the sort order.
 	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
@@ -472,6 +502,17 @@ type DeploymentStatements interface {
 	// origins it still serves; a NoRowFoundError when it serves nothing,
 	// including after its preview expired.
 	GetLiveDeployment(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, error)
+	// GetLiveDeploymentWithRelease returns the deployment origin serves at now
+	// together with its release in one query.
+	GetLiveDeploymentWithRelease(ctx context.Context, projectID, origin string, now time.Time) (*domain.Deployment, *domain.Release, error)
+	// GetDeploymentWithRelease returns the named deployment together with its
+	// release in one query.
+	GetDeploymentWithRelease(ctx context.Context, projectID, id string) (*domain.Deployment, *domain.Release, error)
+	// GetPrimaryRuntime returns the project, its newest primary deployment, and
+	// that deployment's release in one query. Deployment and release are nil when
+	// the project has no primary deployment; returns NoRowFoundError when the
+	// project does not exist.
+	GetPrimaryRuntime(ctx context.Context, projectID string) (*domain.Project, *domain.Deployment, *domain.Release, error)
 }
 
 type PreviewStatements interface {
@@ -539,6 +580,24 @@ type TeamMembershipStatements interface {
 	Statements
 	CreateTeamMembership(ctx context.Context, membership *domain.TeamMembership) error
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
+	// LockActiveTeamMembership holds the user's active membership of the team
+	// until the transaction ends, so a role change and a removal of the
+	// membership take turns: a removal that overlaps waits for the commit and
+	// then revokes what it wrote. Postgres takes FOR UPDATE, so two role
+	// changes for the same member also wait for each other. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the user is no active
+	// member of the team.
+	LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error
+	// LockActiveTeamAdmins returns, in user id order, the active users who
+	// hold an unexpired team.admin on the team through an active membership,
+	// and how many active memberships the team has. Postgres locks those
+	// admins' memberships FOR UPDATE in that order, then reads the list again,
+	// so two changes that could each take the team's last other admin take
+	// turns and the second sees what the first did; callers take it before
+	// [TeamMembershipStatements.LockActiveTeamMembership]. SQLite holds the
+	// write lock from BEGIN IMMEDIATE, so its statements are plain reads.
+	LockActiveTeamAdmins(ctx context.Context, projectID, teamID string) (adminIDs []string, activeMembers int, err error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
 	// UpdateTeamMembershipStatus sets the membership's status. changed is false
@@ -553,10 +612,28 @@ type TeamMembershipStatements interface {
 // 	Transactioner[TokenStatements]
 // }
 
+// SessionTokenStatus is the live session header joined onto a session token
+// lookup so session-cookie endpoints (CSRF, logout, listMyProjects) can verify
+// liveness and user activity in the same round trip without running a second
+// query.
+type SessionTokenStatus struct {
+	Exists         bool
+	CurrentTokenID string
+	ExpiresAt      time.Time
+	UserActive     bool
+}
+
 type TokenStatements interface {
 	Statements
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
+	// GetTokenForVerification returns the token together with whether its
+	// owning user is currently active, in one round trip, or a
+	// [database.NoRowFoundError].
+	GetTokenForVerification(ctx context.Context, projectID, tokenID string) (token *domain.Token, ownerActive bool, err error)
+	// GetTokenWithSession reads the token together with its linked session's
+	// current token_id and expires_at in one round trip.
+	GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, SessionTokenStatus, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
 	// DeleteTokenByID deletes the token. deleted is false when no row matched;
 	// that is no error, so callers that emit auth.token.revoked skip the event.
@@ -595,6 +672,11 @@ type SessionStatements interface {
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
+	// DeleteOtherUserSessions deletes every session of the user but
+	// keepSessionID, with their tokens and resource_scope rows; checks cascade
+	// from sessions. An empty keepSessionID keeps none. It returns the ids of
+	// the sessions this call deleted, in id order.
+	DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error)
 	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
 	// order follow opts.Pagination like ListSessions. Returns the deleted rows
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
@@ -614,6 +696,10 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteUserAuthAttempts deletes every auth attempt of the project whose
+	// verified user is userID, handed off or not, with its checks. An attempt
+	// that has verified no user is nobody's and stays.
+	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
@@ -625,7 +711,11 @@ type AuthAttemptStatements interface {
 	// other means (e.g. the user row was just created in the same transaction).
 	// An existing check row of the same type is overwritten and its challenge
 	// state cleared. Returns the check row's id for audit emits.
-	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
+	//
+	// userID is the user the factor belongs to. The write is guarded as
+	// AuthAttemptChallengeSucceeded's is, and a refusal returns a
+	// [*database.GuardError].
+	SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (checkID string, err error)
 	// AddAuthAttemptFactor writes a verified factor like SetAuthAttemptFactor, but
 	// returns a [*database.UniqueError] when a verified factor of that type is
 	// already stored, and gives the row a new check id. It exists so the SSO bind
@@ -633,7 +723,19 @@ type AuthAttemptStatements interface {
 	// the bind can no longer succeed. After a refusal the caller must not use the
 	// transaction again: on Spanner the refused insert has already ended it.
 	AddAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (checkID string, err error)
-	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error
+	// AuthAttemptChallengeSucceeded records the verified factor on the
+	// challenge challengeID; a challenge that was re-issued or replaced since
+	// returns ErrAuthAttemptStaleChallenge. userID is the user the proof was verified
+	// for. The write checks, atomically with itself, that the attempt's user
+	// still allows it, and returns a [*database.GuardError] when not:
+	//   - a user factor applies only while no other factor is verified on the
+	//     attempt, or the attempt's verified user is userID already;
+	//   - any other factor applies only while the attempt's verified user
+	//     factor names userID.
+	//
+	// The service decides on the attempt it read; these checks catch a
+	// concurrent write that read missed.
+	AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error
 	AuthAttemptChallengeFailed(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// IssueSSOState upserts the attempt's single sso_callback row. It mints the check
 	// id when check.ID is empty and re-mints it on a re-issue, so a stale id cannot
@@ -683,6 +785,10 @@ type UniqueAttributeClaim struct {
 // UserQueryOptions carries EAV match/hydrate options for GetUser / ListUsers.
 // Column predicates stay in Filter / ListOptions.
 type UserQueryOptions struct {
+	// SkipAttributes omits attribute hydration completely. Callers that only
+	// need user headers (for example ID resolution) set it to avoid reading
+	// user_attributes rows.
+	SkipAttributes bool
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
@@ -799,6 +905,18 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
+	// LockUserForTeamCreate holds the user row until the transaction ends so
+	// that the teams one person creates are created one after the other: a
+	// second caller waits for the commit and then counts the first's team.
+	// Postgres takes FOR NO KEY UPDATE, which conflicts with itself and with
+	// LockUser but not with the lock a foreign key check takes; SQLite's
+	// statement is a plain read, as for LockUser. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUserForTeamCreate(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
 	// sessions and active memberships, and holds the rows until the
 	// transaction ends where the dialect locks rows. The caller holds the
@@ -807,6 +925,9 @@ type UserStatements interface {
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
+	// UserActive reports whether userID exists in projectID with status active,
+	// without hydrating user attributes.
+	UserActive(ctx context.Context, projectID, userID string) (bool, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -979,6 +1100,19 @@ type AuthRequestStatements interface {
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
 }
 
+// RefreshGrantVerification carries the row state AccessTokenVerifier needs to
+// check a grant-backed access token in one database round trip.
+type RefreshGrantVerification struct {
+	Grant      *domain.RefreshGrant
+	UserActive bool
+	// Session holds the lightweight header of the grant's session (id,
+	// token_id, user_id, created_at, expires_at), or nil when the session no
+	// longer exists.
+	Session *domain.Session
+	// SessionActive reports whether Session has at least one verified check.
+	SessionActive bool
+}
+
 // RefreshGrantStatements persists the grants clients renew with refresh tokens
 // (ADR 037). A row is written when a code is redeemed for a refresh token,
 // updated on every rotation and deleted when the grant ends.
@@ -990,6 +1124,10 @@ type RefreshGrantStatements interface {
 	// GetRefreshGrant returns the grant, expired or not, or a
 	// [database.NoRowFoundError].
 	GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error)
+	// GetRefreshGrantForVerification returns the grant, whether its user is
+	// active, and the lightweight session header + active-check flag in one
+	// round trip, or a [database.NoRowFoundError] when the grant does not exist.
+	GetRefreshGrantForVerification(ctx context.Context, projectID, id string) (*RefreshGrantVerification, error)
 	// RotateRefreshGrant makes nextTokenID the grant's current token and
 	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
 	// A grant whose current token is no longer tokenID, or an unknown one, is
@@ -1019,6 +1157,10 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// ListStoredClients returns, in one read, each stored client whose
+	// client ID is one of clientIDs, with the newest revision document of its
+	// application. A client no application of projectID holds is left out.
+	ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error)
 	// RevokeConsent deletes the consent id of userID, every refresh grant its
 	// client holds for userID, and every authorization request of the client
 	// for userID whose code is not redeemed yet, and returns the consent. One that is
@@ -1071,19 +1213,31 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// GetPersonalTeamForUser resolves the user's earliest membership as the
-	// personal team and returns NoRowFoundError when that membership or its team
-	// is not active. It never falls back to a later membership: a deactivated
-	// personal team is not silently replaced by another team the user belongs to.
+	// GetPersonalTeamForUser resolves the user's personal team: the team
+	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
+	// decide it, so no team someone else adds the user to, or makes them admin
+	// of, can become it. It returns NoRowFoundError when that team or the
+	// user's membership of it is not active, and never falls back to another
+	// team: a deactivated personal team is not silently replaced.
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	// GetEarliestTeamMembership returns the same earliest membership
-	// GetPersonalTeamForUser resolves from, but regardless of its status and
-	// without joining the team. It exists to tell apart the two states
-	// GetPersonalTeamForUser deliberately collapses into NoRowFoundError:
-	// a user who holds no membership at all (NoRowFoundError here too) from one
-	// whose personal team is deactivated (a row with a non-active status).
+	// GetPersonalTeamMembership returns the user's membership of the team
+	// sign-in made for them, regardless of its status and without joining the
+	// team. It exists to tell apart the two states GetPersonalTeamForUser
+	// deliberately collapses into NoRowFoundError: a user with no personal
+	// team (NoRowFoundError here too) from one whose personal team or
+	// membership of it is not active (a row with a non-active status).
 	// Provisioning must create a team for the first and leave the second alone.
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	// AdoptPersonalTeam records userID as the owner of the team named
+	// teamName, the name reserved for their personal team, when it has no
+	// owner yet and they hold a membership of it in any status: a personal
+	// team made before teams recorded their owner. It returns
+	// NoRowFoundError when there is no such team.
+	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
+	// ReleasePersonalTeam clears userID as the owner of their personal team,
+	// when they have one: the team becomes an ordinary one. Deleting a user
+	// calls it, so no team stays guarded for an owner who is gone.
+	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).
@@ -1131,6 +1285,12 @@ type ResourceScopeStatements interface {
 	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
+	// LookupResourceScopeInProject finds the scope row for resourceID within
+	// projectID in one round trip, preferring preferredKind when multiple kinds
+	// share resourceID in the same project. Returns a [database.NoRowFoundError]
+	// when absent, or [database.MultipleRowsFoundError] when multiple non-matching
+	// kinds exist.
+	LookupResourceScopeInProject(ctx context.Context, preferredKind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	ExistsResourceScopeElsewhere(ctx context.Context, kind domain.ResourceKind, resourceID, excludeProjectID string) (bool, error)
 	DeleteResourceScope(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) error
 }
@@ -1176,7 +1336,7 @@ type AuthzAssignmentStatements interface {
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
 	// membership edge), limited to the projects teamID owns ("" for any
-	// team). Admin grants, platform operators and the project secret are not
+	// team). Admin grants, platform admins and the project secret are not
 	// owners.
 	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
@@ -1226,10 +1386,11 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
-	// HasActiveTeamMember reports whether the team of projectID has a
-	// membership edge whose user is active in projectID: an owning team
-	// without one is ownerless (ADR 054 §8).
-	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
+	// HasActiveTeamAdmin reports whether the team of projectID has an admin
+	// (an unrevoked, unexpired team.admin) who is an active user of
+	// projectID: a team that holds a project without one is ownerless
+	// (ADR 099 §2).
+	HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }
@@ -1274,26 +1435,30 @@ type AuthzCatalogStatements interface {
 //   - HasAuthzProjectFoothold: any active assignment in project (team expand via
 //     homeProjectID) or a local membership edge in project. Empty homeProjectID
 //     falls back to projectID.
-//   - CheckAuthz: allowed + foothold in one round-trip (assignments, closure, membership, TTU).
-//     It answers from the protected project's grants only; params.PlatformProjectID is ignored.
+//   - CheckAuthz: allowed + foothold + platformAdmin in one round-trip
+//     (assignments, closure, membership, TTU, plus the ADR 075 §3 operator path
+//     when params.PlatformAdminEligible() and direct grants did not allow).
+//     allowed and foothold answer from the protected project's grants only;
+//     platformAdmin is true only when grants did not allow and the platform
+//     operator path does.
 //     With a ResourceID the foothold covers that target only (an assignment scoped
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), which the
-//     resolver asks when CheckAuthz did not allow.
+//   - CheckPlatformAdmin: the deployment-wide operator path (ADR 075 §3), used
+//     when asking without a target project (e.g. listMyProjects, CheckProjects).
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.
-//     Both include the operator path when params.PlatformOperatorEligible().
+//     Both include the operator path when params.PlatformAdminEligible().
 type AuthzResolverStatements interface {
 	Statements
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
-	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, err error)
+	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformAdmin bool, err error)
 	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
-	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
 	// CheckSessionUser reports whether a user, active in a session's project,
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
@@ -1339,8 +1504,15 @@ type JobStatements interface {
 type EventStatements interface {
 	Statements
 	InsertEvent(ctx context.Context, event *domain.Event) error
+	// InsertEvents persists a batch of events atomically (all or none).
+	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
+	// ListEventsByValues serves one keyset page of the events whose field is
+	// any of values in a single statement, combining one ordered, limited
+	// index-range arm per distinct value via UNION ALL and applying the outer
+	// ORDER BY and LIMIT.
+	ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and
 	// no further than its limit, and says of each whether it satisfies match
 	// (events.ScanEach): how a filter no index holds is tried over a bounded
@@ -1366,7 +1538,7 @@ type EventStatements interface {
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
 }
 
-// WebhookStatements persists a project's webhooks (ADR 101). A method that
+// WebhookStatements persists a project's webhooks (ADR 103). A method that
 // names a webhook returns *database.NoRowFoundError for an unknown id and for
 // another project's.
 //
