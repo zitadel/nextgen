@@ -63,10 +63,14 @@ class Revoke {
    * @param owner - Whether this call started the revoke the others joined.
    * @param revoked - Whether the server ended a session.
    */
-  constructor(
-    private readonly owner: boolean,
-    private readonly revoked: boolean,
-  ) {}
+  constructor(owner: boolean, revoked: boolean) {
+    this.owner = owner;
+    this.revoked = revoked;
+  }
+
+  private readonly owner: boolean;
+
+  private readonly revoked: boolean;
 
   /**
    * Whether this call, and not one it joined, ended the session.
@@ -92,11 +96,17 @@ class SignOutOutcome {
    * @param asked - What the page showed when the call began.
    * @param always - Whether the event fires also when nothing ended.
    */
-  constructor(
-    private readonly revoke: Revoke,
-    private readonly asked: SessionSnapshot,
-    private readonly always: boolean,
-  ) {}
+  constructor(revoke: Revoke, asked: SessionSnapshot, always: boolean) {
+    this.revoke = revoke;
+    this.asked = asked;
+    this.always = always;
+  }
+
+  private readonly revoke: Revoke;
+
+  private readonly asked: SessionSnapshot;
+
+  private readonly always: boolean;
 
   /**
    * Whether `zitadel-signout` fires.
@@ -365,7 +375,7 @@ export class Session {
           if (!revoke.ended && asked.data?.otherProject) {
             return asked.data;
           }
-          return landing.leavesPage ? this.get().data : NOBODY;
+          return landing.leavesPage ? (this.get().data ?? REREAD) : NOBODY;
         },
       },
     );

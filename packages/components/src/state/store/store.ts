@@ -39,7 +39,7 @@ export const REREAD: unique symbol = Symbol("reread");
 /**
  * What {@link MutateOptions.result} answers when the store has to read the data again.
  */
-export type Reread = typeof REREAD;
+type Reread = typeof REREAD;
 
 /**
  * What a mutation tells the store.
