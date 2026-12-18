@@ -26,9 +26,12 @@ type platformAuthorization struct {
 }
 
 // platformProjectOf is the project a question about a platform credential
-// names: the path's, or none.
+// names: the path's, a search's (its query's), or none.
 func platformProjectOf(ctx context.Context) string {
-	projectID, _ := PathProject(ctx)
+	if projectID, ok := PathProject(ctx); ok {
+		return projectID
+	}
+	projectID, _ := ctx.Value(searchedProjectKey{}).(string)
 	return projectID
 }
 

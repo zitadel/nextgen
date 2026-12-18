@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -45,6 +46,13 @@ func cellsRouter(t *testing.T) *Router {
 		t.Fatal(err)
 	}
 	return router
+}
+
+// sealed is a bearer shaped as a sealed token of project: a compact JWE
+// whose protected header names it. Nothing else of it is read to route.
+func sealed(project string) string {
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"dir","enc":"A256GCM","kid":"enc_key_1","zitadel_project":"` + project + `"}`))
+	return header + "..iv.ciphertext.tag"
 }
 
 // decided is where the router sends req: a service, "refused <status>", or
@@ -135,6 +143,23 @@ func TestCellsRouterSendsEachPathWhereTheRulesSay(t *testing.T) {
 		{"POST", "/api/v1/projects", map[string]string{"X-Client-Region": "de"}, "platform"},
 		{"POST", "/api/v1/projects", nil, "platform"},
 		{"GET", "/api/v1/projects?residency=us1", nil, "platform"},
+		// A secret of a us1 project takes its access and its own list to
+		// us1, which can open it; a person's credential, another cell's
+		// secret, or anything that is no sealed token stays with the
+		// platform.
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": "Bearer " + sealed(us)}, remoteCell},
+		{"POST", "/projects/" + us + "/role_assignments/query", map[string]string{"Authorization": "Bearer " + sealed(us)}, remoteCell},
+		{"DELETE", "/api/v1/projects/" + us + "/invitations/inv_1", map[string]string{"Authorization": "Bearer " + sealed(us)}, remoteCell},
+		{"POST", "/api/v1/projects/query", map[string]string{"Authorization": "Bearer " + sealed(us)}, remoteCell},
+		{"POST", "/projects/query", map[string]string{"Authorization": "Bearer " + sealed(us)}, remoteCell},
+		{"POST", "/api/v1/projects/query", map[string]string{"Authorization": "Bearer " + sealed(eu)}, "platform"},
+		{"GET", "/api/v1/projects/" + eu + "/members", map[string]string{"Authorization": "Bearer " + sealed(us)}, "platform"},
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": "Bearer " + sealed(eu)}, "platform"},
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": "Bearer zpat_x"}, "platform"},
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": "Bearer a.b.c"}, "platform"},
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": "Bearer !.b.c.d.e"}, "platform"},
+		{"GET", "/api/v1/projects/" + us + "/members", map[string]string{"Authorization": sealed(us)}, "platform"},
+		{"GET", "/api/v1/platform/users/me", map[string]string{"Authorization": "Bearer " + sealed(us)}, "platform"},
 		// 4. Everything else.
 		{"GET", "/", nil, "platform"},
 		{"GET", "/api/v1/livez", nil, "platform"},
@@ -227,6 +252,7 @@ func TestCellsRouterAgreesWithSideOfPath(t *testing.T) {
 				path = param.ReplaceAllString(path, "x_1")
 				for _, p := range []string{client.PathPrefix + path, path} {
 					checkSide(t, router, method, p)
+					checkSecretSide(t, router, method, p, id)
 					checked++
 				}
 			}
@@ -261,6 +287,32 @@ func checkSide(t *testing.T, router *Router, method, path string) {
 	}
 	if got := decided(router, httptest.NewRequest(method, path, nil)); got != want {
 		t.Errorf("%s %s (side %s): routed to %q, want %q", method, path, api.SideOfPath(path), got, want)
+	}
+}
+
+// checkSecretSide checks a request with a secret of project (the path's,
+// or us1's on a path naming none) against SideOfRequest: a request a cell
+// serves goes to the cell its path or, on the platform's paths, its secret
+// names; every other one to the platform.
+func checkSecretSide(t *testing.T, router *Router, method, path, project string) {
+	t.Helper()
+	if !domain.PrefixProject.Matches(project) || !strings.Contains(path, project) {
+		project = "proj_us1_01JABC"
+	}
+	req := httptest.NewRequest(method, path, nil)
+	req.Header.Set("Authorization", "Bearer "+sealed(project))
+	want := "platform"
+	if api.SideOfRequest(req) == api.SideCell {
+		named := projectOf(path)
+		if api.SideOfPath(path) != api.SideCell {
+			named = project
+		}
+		if cell, ok := domain.ProjectCell(named); ok && cell == remoteCell {
+			want = remoteCell
+		}
+	}
+	if got := decided(router, req); got != want {
+		t.Errorf("%s %s with a secret of %s (side %s): routed to %q, want %q", method, path, project, api.SideOfRequest(req), got, want)
 	}
 }
 
@@ -345,6 +397,8 @@ func TestRouterRefusesARuleItCannotHonour(t *testing.T) {
 		`{"rewrites": [{"source": "/a", "has": [{"type": "header", "value": "x"}], "destination": {"service": "one"}}]}`,
 		`{"rewrites": [{"source": "/a", "has": [{"type": "query", "key": "q", "value": "("}], "destination": {"service": "one"}}]}`,
 		`{"rewrites": [{"source": "/a", "has": [{"type": "host"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "bearer_project"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "bearer_project", "key": "k", "value": "x"}], "destination": {"service": "one"}}]}`,
 		`{"rewrites": [{"source": "/a", "has": [{"type": "header", "key": "h", "value": {"eq": "x"}}], "destination": {"service": "one"}}]}`,
 		`{"dropRequestHeaders": ["*"], "rewrites": []}`,
 		`{"dropRequestHeaders": ["X-*-a"], "rewrites": []}`,

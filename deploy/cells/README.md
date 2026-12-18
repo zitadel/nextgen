@@ -27,23 +27,30 @@ The first matching rule wins, in this order:
 1. **Refused**: `/_cp/…` and `/_cell/…` answer the router's own `404`.
    These are the server-to-server calls (ADR 103 §7); a cell reaches the
    platform at `NEXTGEN_CELL_PLATFORM_URL`, on the internal network.
-2. **Platform**: `/api/v1/platform/…` (residencies, teams,
+2. **A us1 project's search and secret**: `/api/v1/platform/search` with
+   `?project_id=proj_us1_<id>` goes to us1, which holds what it searches. A
+   bearer that is a us1 project's secret (`bearer_project`) takes
+   `/api/v1/projects/query` and a us1 project's `role_assignments`,
+   `members` and `invitations` to us1: only us1 can open the secret, and it
+   forwards the access requests to the platform with its word for it (ADR
+   103 §5).
+3. **Platform**: `/api/v1/platform/…` (residencies, teams,
    `users/me/teams`, sessions), `/api/v1/mcp…`, `/api/v1/projects/query`,
    any project's `role_assignments`, `members` and `invitations`, and
    `/console/…` (sign-in and `runtime.json`; a server's default
-   `console_path`, `/ui/console`, reaches the platform by rule 5). The
+   `console_path`, `/ui/console`, reaches the platform by rule 6). The
    API's root alias (the same paths without `/api/v1`) routes the same way.
-3. **us1**: a `proj_us1_<id>` project's paths: `/api/v1/projects/{id}/…`
+4. **us1**: a `proj_us1_<id>` project's paths: `/api/v1/projects/{id}/…`
    (its claim window and completion and its MCP endpoint included),
    `/oauth/…` and `/.well-known/…` with the id as one segment.
-4. **Create**, `POST /api/v1/projects`:
+5. **Create**, `POST /api/v1/projects`:
    - `?residency=us1` goes to us1; any other `residency` to the platform
      (eu1, or the platform's `400 proj.residency_unknown`);
    - else an `X-Client-Region` of `us` (any case) goes to us1;
    - else the platform's eu1. A signed-in person whose team's default names
      another cell gets `421 cell.misdirected` naming it, and resends with
      `?residency=`.
-5. **Everything else** goes to the platform: probes, the OpenAPI document,
+6. **Everything else** goes to the platform: probes, the OpenAPI document,
    IdP callbacks, `eu1` projects, and ids that name an unknown cell or none,
    which the platform answers with `421` or `404`.
 
@@ -64,6 +71,9 @@ create, so a spoofed value costs nothing.
 - `has`: `{"type": "host" | "header" | "query", "key", "value"}`, all of
   which must match. `value` is an anchored regular expression over the
   key's first value; without it the key need only be present.
+  `{"type": "bearer_project", "value"}` is the router's own: the bearer is
+  a sealed token whose protected header names a project matching `value`.
+  Nothing is decrypted; the cell checks the secret.
 - `methods`: the methods a rule applies to.
 - `destination`: `{"service": name}`, or `{"status": code}` for an answer
   of the router's own.

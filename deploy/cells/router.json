@@ -10,6 +10,16 @@
       "has": [{ "type": "query", "key": "project_id", "value": "proj_us1_[^/_]+" }],
       "destination": { "service": "us1" }
     },
+    {
+      "source": "/:api(api/v1)?/projects/query",
+      "has": [{ "type": "bearer_project", "value": "proj_us1_[^/_]+" }],
+      "destination": { "service": "us1" }
+    },
+    {
+      "source": "/:api(api/v1)?/projects/:project(proj_us1_[^/_]+)/:access(role_assignments|members|invitations)/:path(.*)?",
+      "has": [{ "type": "bearer_project", "value": "proj_us1_[^/_]+" }],
+      "destination": { "service": "us1" }
+    },
     { "source": "/:api(api/v1)?/platform/:path(.*)?", "destination": { "service": "platform" } },
     { "source": "/:api(api/v1)?/mcp/:path(.*)?", "destination": { "service": "platform" } },
     { "source": "/:api(api/v1)?/projects/query", "destination": { "service": "platform" } },

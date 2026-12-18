@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -167,6 +168,37 @@ func TestSideOfRequest(t *testing.T) {
 		"/api/v1/projects/" + p + "/users?project_id=proj_platform": SideCell,
 	} {
 		assert.Equal(t, want, SideOfRequest(httptest.NewRequest(http.MethodPost, target, nil)), target)
+	}
+
+	// A secret of a cell's project takes its access and its own list to its
+	// cell, until the cell forwards it with its word.
+	sealed := func(project string) string {
+		return "Bearer " + base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"dir","enc":"A256GCM","zitadel_project":"`+project+`"}`)) + "..iv.ct.tag"
+	}
+	for _, tc := range []struct {
+		target, bearer, vouch string
+		want                  Side
+	}{
+		{"/api/v1/projects/" + p + "/members", sealed(p), "", SideCell},
+		{"/projects/" + p + "/role_assignments/query", sealed(p), "", SideCell},
+		{"/api/v1/projects/" + p + "/invitations/inv_1", sealed(p), "", SideCell},
+		{"/api/v1/projects/query", sealed(p), "", SideCell},
+		{"/api/v1/projects/proj_eu1_01J/members", sealed(p), "", SideCell},
+		{"/api/v1/projects/" + p + "/members", sealed(p), "e30", SidePlatform},
+		{"/api/v1/projects/query", sealed(p), "e30", SidePlatform},
+		{"/api/v1/projects/" + p + "/members", sealed("proj_platform"), "", SidePlatform},
+		{"/api/v1/projects/" + p + "/members", "Bearer zpat_x", "", SidePlatform},
+		{"/api/v1/projects/" + p + "/members", "Bearer a.b.c", "", SidePlatform},
+		{"/api/v1/projects/query", sealed("proj_platform"), "", SidePlatform},
+		{"/api/v1/projects/query/members", sealed(p), "", SidePlatform},
+		{"/api/v1/platform/users/me", sealed(p), "", SidePlatform},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
+		req.Header.Set("Authorization", tc.bearer)
+		if tc.vouch != "" {
+			req.Header.Set(cell.VouchHeader, tc.vouch)
+		}
+		assert.Equal(t, tc.want, SideOfRequest(req), "%s %s vouched=%v", tc.target, tc.bearer, tc.vouch != "")
 	}
 }
 

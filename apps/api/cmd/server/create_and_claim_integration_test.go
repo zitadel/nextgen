@@ -310,6 +310,82 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
 	})
 
+	t.Run("a project's secret manages its access through its cell", func(t *testing.T) {
+		got := create(t, us1Server, "", "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		id, secret := got.body["id"].(string), got.body["project_secret"].(string)
+		members := "/api/v1/projects/" + id + "/members"
+
+		// The platform cannot open the secret: it names the cell that can.
+		elsewhere := call(t, platformServer, http.MethodGet, members, secret, "")
+		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+
+		// Unclaimed, nobody of the platform is a member yet.
+		listed := call(t, us1Server, http.MethodGet, members, secret, "")
+		require.Equal(t, http.StatusOK, listed.status, listed.body)
+
+		init := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/init", secret, `{}`)
+		require.Equal(t, http.StatusCreated, init.status, init.body)
+		completed := withCookie(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/complete", ada.cookie,
+			`{"challenge_id":"`+init.body["challenge_id"].(string)+`"}`)
+		require.Equal(t, http.StatusOK, completed.status, completed.body)
+
+		listed = call(t, us1Server, http.MethodGet, members, secret, "")
+		require.Equal(t, http.StatusOK, listed.status, listed.body)
+		assert.NotEmpty(t, listed.body["members"], listed.body)
+
+		assignments := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/role_assignments/query", secret, `{}`)
+		require.Equal(t, http.StatusOK, assignments.status, assignments.body)
+
+		invited := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/invitations", secret,
+			`{"type":"project_member","project_member":{"role":"viewer"}}`)
+		require.Equal(t, http.StatusCreated, invited.status, invited.body)
+		pending := call(t, us1Server, http.MethodGet, "/api/v1/projects/"+id+"/invitations", secret, "")
+		require.Equal(t, http.StatusOK, pending.status, pending.body)
+
+		// The secret's own project is listed by its cell, which holds it.
+		queried := call(t, us1Server, http.MethodPost, "/api/v1/projects/query", secret, `{}`)
+		require.Equal(t, http.StatusOK, queried.status, queried.body)
+		projects, _ := queried.body["projects"].([]any)
+		require.Len(t, projects, 1, queried.body)
+		assert.Equal(t, id, projects[0].(map[string]any)["id"])
+
+		// A secret of another project is refused on this one's access, and
+		// a person's credential on it is the platform's.
+		other := create(t, us1Server, "", "")
+		require.Equal(t, http.StatusCreated, other.status, other.body)
+		mismatch := call(t, us1Server, http.MethodGet, members, other.body["project_secret"].(string), "")
+		assert.Equal(t, http.StatusForbidden, mismatch.status, mismatch.body)
+		assert.Equal(t, "auth.project_mismatch", mismatch.body["code"])
+		token, _ := ada.pat(t, platform)
+		person := call(t, us1Server, http.MethodGet, members, token, "")
+		assert.Equal(t, http.StatusMisdirectedRequest, person.status, person.body)
+		assert.Equal(t, map[string]any{"served_by": "platform"}, person.misdirectedTo())
+
+		// The platform takes a cell's word only signed by the cell, for the
+		// project's own cell.
+		forged := httptest.NewRequestWithContext(ctx, http.MethodGet, platformServer.URL+members, nil)
+		forged.RequestURI = ""
+		forged.Header.Set("Authorization", "Bearer "+secret)
+		forged.Header.Set(cell.VouchHeader, "e30")
+		resp, err := platformServer.Client().Do(forged)
+		require.NoError(t, err)
+		resp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+		// The platform's own cell takes the same way, in memory.
+		builtin := create(t, platformServer, "", "")
+		require.Equal(t, http.StatusCreated, builtin.status, builtin.body)
+		builtinID := builtin.body["id"].(string)
+		require.True(t, strings.HasPrefix(builtinID, "proj_eu1_"), builtinID)
+		listed = call(t, platformServer, http.MethodGet, "/api/v1/projects/"+builtinID+"/members", builtin.body["project_secret"].(string), "")
+		assert.Equal(t, http.StatusOK, listed.status, listed.body)
+		queried = call(t, platformServer, http.MethodPost, "/api/v1/projects/query", builtin.body["project_secret"].(string), `{}`)
+		require.Equal(t, http.StatusOK, queried.status, queried.body)
+		assert.Len(t, queried.body["projects"], 1, queried.body)
+	})
+
 	t.Run("a team's default residency that takes no new projects is refused, not moved", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
 		set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":"us1"}`)
