@@ -8,6 +8,7 @@ content:
         - $ref: '../../../../../../../components/schemas/errors/auth-sign_in_required.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-permission_denied.yaml'
         - $ref: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -15,6 +16,7 @@ content:
           auth.sign_in_required: '../../../../../../../components/schemas/errors/auth-sign_in_required.yaml'
           user.permission_denied: '../../../../../../../components/schemas/errors/user-permission_denied.yaml'
           user.root_protected: '../../../../../../../components/schemas/errors/user-root_protected.yaml'
+          user.sign_in_required: '../../../../../../../components/schemas/errors/user-sign_in_required.yaml'
     examples:
       auth.project_mismatch:
         $ref: '../../../../../../../components/examples/errors/auth-project_mismatch.yaml'
@@ -24,3 +26,5 @@ content:
         $ref: '../../../../../../../components/examples/errors/user-permission_denied.yaml'
       user.root_protected:
         $ref: '../../../../../../../components/examples/errors/user-root_protected.yaml'
+      user.sign_in_required:
+        $ref: '../../../../../../../components/examples/errors/user-sign_in_required.yaml'

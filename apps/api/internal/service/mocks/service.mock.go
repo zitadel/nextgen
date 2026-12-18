@@ -2431,6 +2431,44 @@ func (c *MockAllStatementsDeleteFlowDefinitionByIDCall) DoAndReturn(f func(conte
 	return c
 }
 
+// DeleteIDPIdentityLink mocks base method.
+func (m *MockAllStatements) DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteIDPIdentityLink", ctx, projectID, userID, linkID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteIDPIdentityLink indicates an expected call of DeleteIDPIdentityLink.
+func (mr *MockAllStatementsMockRecorder) DeleteIDPIdentityLink(ctx, projectID, userID, linkID any) *MockAllStatementsDeleteIDPIdentityLinkCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteIDPIdentityLink", reflect.TypeOf((*MockAllStatements)(nil).DeleteIDPIdentityLink), ctx, projectID, userID, linkID)
+	return &MockAllStatementsDeleteIDPIdentityLinkCall{Call: call}
+}
+
+// MockAllStatementsDeleteIDPIdentityLinkCall wrap *gomock.Call
+type MockAllStatementsDeleteIDPIdentityLinkCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteIDPIdentityLinkCall) Return(arg0 error) *MockAllStatementsDeleteIDPIdentityLinkCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteIDPIdentityLinkCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsDeleteIDPIdentityLinkCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteIDPIdentityLinkCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsDeleteIDPIdentityLinkCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteJSONSchemaByID mocks base method.
 func (m *MockAllStatements) DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error {
 	m.ctrl.T.Helper()
@@ -7955,6 +7993,45 @@ func (c *MockAllStatementsListManagedGrantsCall) Do(f func(context.Context, stri
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListManagedGrantsCall) DoAndReturn(f func(context.Context, string, *database.ListOptions[domain.AuthzAssignmentField]) (*database.ListResult[*domain.AuthzAssignment], error)) *MockAllStatementsListManagedGrantsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListNamedIDPIdentityLinks mocks base method.
+func (m *MockAllStatements) ListNamedIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListNamedIDPIdentityLinks", ctx, filter)
+	ret0, _ := ret[0].(*database.ListResult[*domain.IDPIdentityLink])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListNamedIDPIdentityLinks indicates an expected call of ListNamedIDPIdentityLinks.
+func (mr *MockAllStatementsMockRecorder) ListNamedIDPIdentityLinks(ctx, filter any) *MockAllStatementsListNamedIDPIdentityLinksCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListNamedIDPIdentityLinks", reflect.TypeOf((*MockAllStatements)(nil).ListNamedIDPIdentityLinks), ctx, filter)
+	return &MockAllStatementsListNamedIDPIdentityLinksCall{Call: call}
+}
+
+// MockAllStatementsListNamedIDPIdentityLinksCall wrap *gomock.Call
+type MockAllStatementsListNamedIDPIdentityLinksCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListNamedIDPIdentityLinksCall) Return(arg0 *database.ListResult[*domain.IDPIdentityLink], arg1 error) *MockAllStatementsListNamedIDPIdentityLinksCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListNamedIDPIdentityLinksCall) Do(f func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error)) *MockAllStatementsListNamedIDPIdentityLinksCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListNamedIDPIdentityLinksCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error)) *MockAllStatementsListNamedIDPIdentityLinksCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

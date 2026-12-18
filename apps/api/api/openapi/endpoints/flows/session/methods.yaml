@@ -62,10 +62,8 @@ get:
         - att.unmet_authentication_requirements
         - flow.restart_required
         - flow.sso_user_schema_mismatch
-        - proj.last_owner
         - rel.not_deployed
         - rel.revoked
-        - team.last_admin
         - user.already_exists
         - user.conflict
       x-zitadel-status-override: true

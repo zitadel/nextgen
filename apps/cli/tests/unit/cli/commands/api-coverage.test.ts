@@ -120,6 +120,12 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listMyPasskeys: "the end user's own view of themselves, on their own credential",
   listMyIdentityLinks: "the end user's own view of themselves, on their own credential",
   getMyPasswordState: "the end user's own view of themselves, on their own credential",
+  updateMyPassword: "the end user's own password, on their own session cookie",
+  deleteMyIdentityLink: "the end user's own linked account, on their own session cookie",
+  createMyPasskeyRegistration: "the end user's own passkey, registered by their browser",
+  completeMyPasskeyRegistration: "the end user's own passkey, registered by their browser",
+  deleteMyUser:
+    "the end user's own account, on their own session in their app; an operator deletes users with user delete",
   listMySessions: "the end user's own sessions, on their own credential",
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:

@@ -16,6 +16,9 @@ const (
 	createIDPIdentityLinkStmt = `INSERT INTO zitadel_nextgen.idp_identity_links ` +
 		`(project_id, id, connection_id, subject, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING created_at`
 
+	deleteIDPIdentityLinkStmt = `DELETE FROM zitadel_nextgen.idp_identity_links ` +
+		`WHERE project_id = $1 AND user_id = $2 AND id = $3`
+
 	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
 FROM zitadel_nextgen.idp_identity_links`
 
@@ -77,6 +80,15 @@ func (s idpIdentityLinkStatements) GetIDPIdentityLink(ctx context.Context, filte
 
 // ListIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
 func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkQuery, scanIDPIdentityLink, filter)
+}
+
+// ListNamedIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) ListNamedIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkNamedQuery, scanNamedIDPIdentityLink, filter)
+}
+
+func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, query string, scan pgx.RowToFunc[*domain.IDPIdentityLink], filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
 	links, nextCursor, err := pagination.Page(filter.Pagination, idpidentitylink.Schema, func(limit uint32) ([]*domain.IDPIdentityLink, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
@@ -97,6 +109,18 @@ func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, fil
 		return nil, err
 	}
 	return &database.ListResult[*domain.IDPIdentityLink]{Items: links, NextCursor: nextCursor}, nil
+}
+
+// DeleteIDPIdentityLink implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error {
+	tag, err := s.client.Exec(ctx, deleteIDPIdentityLinkStmt, projectID, userID, linkID)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
 }
 
 func scanNamedIDPIdentityLink(row pgx.CollectableRow) (*domain.IDPIdentityLink, error) {

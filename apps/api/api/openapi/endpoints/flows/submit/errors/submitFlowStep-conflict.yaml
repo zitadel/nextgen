@@ -12,10 +12,8 @@ content:
         - $ref: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
         - $ref: '../../../../components/schemas/errors/flow-restart_required.yaml'
         - $ref: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
-        - $ref: '../../../../components/schemas/errors/proj-last_owner.yaml'
         - $ref: '../../../../components/schemas/errors/rel-not_deployed.yaml'
         - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
-        - $ref: '../../../../components/schemas/errors/team-last_admin.yaml'
         - $ref: '../../../../components/schemas/errors/user-already_exists.yaml'
         - $ref: '../../../../components/schemas/errors/user-conflict.yaml'
       discriminator:
@@ -29,10 +27,8 @@ content:
           att.unmet_authentication_requirements: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
           flow.restart_required: '../../../../components/schemas/errors/flow-restart_required.yaml'
           flow.sso_user_schema_mismatch: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
-          proj.last_owner: '../../../../components/schemas/errors/proj-last_owner.yaml'
           rel.not_deployed: '../../../../components/schemas/errors/rel-not_deployed.yaml'
           rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
-          team.last_admin: '../../../../components/schemas/errors/team-last_admin.yaml'
           user.already_exists: '../../../../components/schemas/errors/user-already_exists.yaml'
           user.conflict: '../../../../components/schemas/errors/user-conflict.yaml'
     examples:
@@ -52,14 +48,10 @@ content:
         $ref: '../../../../components/examples/errors/flow-restart_required.yaml'
       flow.sso_user_schema_mismatch:
         $ref: '../../../../components/examples/errors/flow-sso_user_schema_mismatch.yaml'
-      proj.last_owner:
-        $ref: '../../../../components/examples/errors/proj-last_owner.yaml'
       rel.not_deployed:
         $ref: '../../../../components/examples/errors/rel-not_deployed.yaml'
       rel.revoked:
         $ref: '../../../../components/examples/errors/rel-revoked.yaml'
-      team.last_admin:
-        $ref: '../../../../components/examples/errors/team-last_admin.yaml'
       user.already_exists:
         $ref: '../../../../components/examples/errors/user-already_exists.yaml'
       user.conflict:

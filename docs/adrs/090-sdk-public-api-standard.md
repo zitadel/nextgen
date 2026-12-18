@@ -94,9 +94,9 @@ from a `./components` entry:
 | `sdk-nuxt` | `sdk-vue` |
 
 `sdk-tanstack-start` is the one SDK whose `./components` entry does not re-export
-the three components as they are: TanStack Start renders on the server and then
-hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` in a
-client-only wrapper, and re-exports only the types and `businessLocales` by name.
+the components as they are: TanStack Start renders on the server and then
+hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` and
+`ZitadelMyProfile` in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
 Its `configureZitadel` is in `./client`.
 
 The reasons, so that nobody removes the re-export as redundant:

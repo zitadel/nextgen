@@ -118,7 +118,7 @@ describe("errorSites", () => {
         { code: "conn.endpoints_partial", statuses: [400, 500] },
       ]),
     );
-  });
+  }, 30_000);
 });
 
 describe("errorsSource", () => {

@@ -4,5 +4,5 @@ required: true
 description: |
   The `registration_id` that `createUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations`) returns.
 schema:
-  type: string
+  $ref: '../schemas/attempt-id.yaml'
 example: att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C

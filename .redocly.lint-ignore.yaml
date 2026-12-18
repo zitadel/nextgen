@@ -83,10 +83,6 @@ apps/api/api/openapi/components/parameters/oauth-settings-id.yaml:
   rule/path-id-parameter-pattern:
     # No oauth-settings-id schema yet.
     - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/passkey-registration-id.yaml:
-  rule/path-id-parameter-pattern:
-    # No passkey-registration-id schema yet.
-    - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/role-assignment-id.yaml:
   rule/path-id-parameter-pattern:
     # No role-assignment-id schema yet.

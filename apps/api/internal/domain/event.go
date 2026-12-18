@@ -182,6 +182,7 @@ const (
 	EventTypeIDPUpdated EventType = "connection.updated"
 
 	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
+	EventTypeIDPIdentityLinkDeleted EventType = "connection.identity_link.deleted"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
@@ -202,6 +203,7 @@ const (
 	EventTypeInvitationCancelled EventType = "invitation.cancelled"
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
+	EventTypeAuthFactorPasswordFailed  EventType = "auth.factor.password.failed"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
 	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
 	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"

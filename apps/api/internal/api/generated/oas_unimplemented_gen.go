@@ -180,6 +180,55 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
+// CompleteMyPasskeyRegistration implements completeMyPasskeyRegistration operation.
+//
+// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
+// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+//
+// The session must still have signed in within the last 15 minutes, or the request answers
+// `403 user.sign_in_required`: sign in again and start over.
+//
+// A rejected attestation leaves the registration open for a retry. An expired one answers
+// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// POST /projects/{project_id}/users/me/passkeys/registrations/{registration_id}
+func (UnimplementedHandler) CompleteMyPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (r CompleteMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CompleteMyPlatformPasskeyRegistration implements completeMyPlatformPasskeyRegistration operation.
+//
+// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
+// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+//
+// The session must still have signed in within the last 15 minutes, or the request answers
+// `403 user.sign_in_required`: sign in again and start over.
+//
+// A rejected attestation leaves the registration open for a retry. An expired one answers
+// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `completeMyPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
+//
+// POST /platform/users/me/passkeys/registrations/{registration_id}
+func (UnimplementedHandler) CompleteMyPlatformPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteMyPlatformPasskeyRegistrationParams) (r CompleteMyPlatformPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 //
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
@@ -473,6 +522,34 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMyPasskeyRegistration implements createMyPasskeyRegistration operation.
+//
+// Starts a WebAuthn registration for the signed-in user and returns the options for
+// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
+// already has are excluded.
+//
+// A passkey is a new way into the account, so the session must have signed in within the last 15
+// minutes, and since the user's current password was set. Otherwise the request answers
+// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
+// failed.
+//
+// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
+// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+//
+// The relying party is the host of the request's `Origin` header, which browsers send automatically
+// and the project must admit. With `project_id`, the registration starts only when the session belongs
+// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+// returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// POST /projects/{project_id}/users/me/passkeys/registrations
+func (UnimplementedHandler) CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (r CreateMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -485,8 +562,9 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-// (`setUserPassword`), when one of its owner's passkeys is removed (`deleteMyPasskey`,
-// `deleteUserPasskey`), while its owner is not active, and when its owner is deleted.
+// (`setUserPassword` or `updateMyPassword`), when its owner unlinks a provider account
+// (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`, `deleteUserPasskey`), while its
+// owner is not active, and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -500,6 +578,37 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 //
 // POST /platform/users/me/personal_access_tokens
 func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (r CreateMyPersonalAccessTokenRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateMyPlatformPasskeyRegistration implements createMyPlatformPasskeyRegistration operation.
+//
+// Starts a WebAuthn registration for the signed-in user and returns the options for
+// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
+// already has are excluded.
+//
+// A passkey is a new way into the account, so the session must have signed in within the last 15
+// minutes, and since the user's current password was set. Otherwise the request answers
+// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
+// failed.
+//
+// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
+// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+//
+// The relying party is the host of the request's `Origin` header, which browsers send automatically
+// and the project must admit. With `project_id`, the registration starts only when the session belongs
+// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+// returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose
+// users are the people who sign in to the console and manage projects.
+//
+// POST /platform/users/me/passkeys/registrations
+func (UnimplementedHandler) CreateMyPlatformPasskeyRegistration(ctx context.Context, params CreateMyPlatformPasskeyRegistrationParams) (r CreateMyPlatformPasskeyRegistrationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1246,6 +1355,36 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteMyIdentityLink implements deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
+func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteMyPasskey implements deleteMyPasskey operation.
 //
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -1284,6 +1423,39 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 //
 // DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (r DeleteMyPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyPlatformIdentityLink implements deleteMyPlatformIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/me/identity_links/{identity_link_id}
+func (UnimplementedHandler) DeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (r DeleteMyPlatformIdentityLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1328,6 +1500,55 @@ func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMy
 //
 // DELETE /platform/users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) DeleteMyPlatformPasskey(ctx context.Context, params DeleteMyPlatformPasskeyParams) (r DeleteMyPlatformPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyPlatformUser implements deleteMyPlatformUser operation.
+//
+// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does. Their sessions end,
+// their credentials, memberships and grants go, and it cannot be undone. The response clears the
+// session cookie.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The only owner of a project cannot delete themselves: the request answers `409 proj.last_owner` and
+// changes nothing. Make someone else an owner first.
+//
+// With `project_id`, the user is deleted only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `deleteMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/me
+func (UnimplementedHandler) DeleteMyPlatformUser(ctx context.Context) (r DeleteMyPlatformUserRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyUser implements deleteMyUser operation.
+//
+// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does. Their sessions end,
+// their credentials, memberships and grants go, and it cannot be undone. The response clears the
+// session cookie.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The only owner of a project cannot delete themselves: the request answers `409 proj.last_owner` and
+// changes nothing. Make someone else an owner first.
+//
+// With `project_id`, the user is deleted only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// DELETE /projects/{project_id}/users/me
+func (UnimplementedHandler) DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (r DeleteMyUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4306,7 +4527,7 @@ func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeD
 // RevokeMyConsent implements revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /users/me/consents`) lists. It also ends every refresh token its client holds for the user.
 //
 // The client is asked for consent again at its next sign-in. An access token the client was issued
 // with a refresh token is refused from its next call; one issued without stays valid until it expires,
@@ -4325,9 +4546,9 @@ func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMy
 
 // RevokeMyConsents implements revokeMyConsents operation.
 //
-// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
-// token any client holds for the user, including the project's own clients that never asked for
-// consent, and every authorization code not redeemed yet.
+// Disconnects every app at once. It revokes all of the signed-in user's consents and ends every
+// refresh token any client holds for the user, including the project's own clients that never asked
+// for consent, and every authorization code not redeemed yet.
 //
 // Signing out leaves a connected app working, so this is the action for a user who fears someone else
 // connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
@@ -4362,7 +4583,7 @@ func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, par
 // RevokeMyPlatformConsent implements revokeMyPlatformConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /users/me/consents`) lists. It also ends every refresh token its client holds for the user.
 //
 // The client is asked for consent again at its next sign-in. An access token the client was issued
 // with a refresh token is refused from its next call; one issued without stays valid until it expires,
@@ -4384,9 +4605,9 @@ func (UnimplementedHandler) RevokeMyPlatformConsent(ctx context.Context, params 
 
 // RevokeMyPlatformConsents implements revokeMyPlatformConsents operation.
 //
-// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
-// token any client holds for the user, including the project's own clients that never asked for
-// consent, and every authorization code not redeemed yet.
+// Disconnects every app at once. It revokes all of the signed-in user's consents and ends every
+// refresh token any client holds for the user, including the project's own clients that never asked
+// for consent, and every authorization code not redeemed yet.
 //
 // Signing out leaves a connected app working, so this is the action for a user who fears someone else
 // connected one. Each client asks for consent again, or signs the user in again, at its next sign-in.
@@ -4519,8 +4740,8 @@ func (UnimplementedHandler) RevokePlatformSession(ctx context.Context, params Re
 // RevokePlatformUserConsents implements revokePlatformUserConsents operation.
 //
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-// holds for them, including the project's own clients that never asked for consent, and every
+// for the signed-in user. It revokes all of the user's consents and ends every refresh token any
+// client holds for them, including the project's own clients that never asked for consent, and every
 // authorization code not redeemed yet.
 //
 // A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
@@ -4602,8 +4823,8 @@ func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSess
 // RevokeUserConsents implements revokeUserConsents operation.
 //
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-// holds for them, including the project's own clients that never asked for consent, and every
+// for the signed-in user. It revokes all of the user's consents and ends every refresh token any
+// client holds for them, including the project's own clients that never asked for consent, and every
 // authorization code not redeemed yet.
 //
 // A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
@@ -5201,6 +5422,53 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateMyPassword implements updateMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password when the user has
+// one, and a wrong one answers `user.password_invalid` without changing anything.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+// a first one without a current password. That request needs a recent sign-in, as adding a passkey
+// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
+// changes. Such a request needs no `current_password`, and any value it carries is ignored.
+//
+// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
+// recent sign-in or the current password. A rename, an email change, a session revoke or an app
+// disconnect needs neither.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
+// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
+// also ends every other session of the user, in the same transaction: a browser that signed in before
+// the change is signed out, and the session that made the request stays signed in. A wrong current
+// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
+// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
+// password.
+//
+// The session that made the request stays signed in, but a password it set or changed is newer than
+// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+// Until it does, such a change is refused with `user.sign_in_required`.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// PUT /projects/{project_id}/users/me/password
+func (UnimplementedHandler) UpdateMyPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (r UpdateMyPasswordRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateMyPlatformPasskey implements updateMyPlatformPasskey operation.
 //
 // Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
@@ -5225,6 +5493,56 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 //
 // PATCH /platform/users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) UpdateMyPlatformPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPlatformPasskeyParams) (r UpdateMyPlatformPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateMyPlatformPassword implements updateMyPlatformPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password when the user has
+// one, and a wrong one answers `user.password_invalid` without changing anything.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+// a first one without a current password. That request needs a recent sign-in, as adding a passkey
+// does: a session that signed in too long ago is refused with `user.sign_in_required` and nothing
+// changes. Such a request needs no `current_password`, and any value it carries is ignored.
+//
+// The rule for every change of a way to sign in, and for deleting the account, is the same: it needs a
+// recent sign-in or the current password. A rename, an email change, a session revoke or an app
+// disconnect needs neither.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens, as
+// `setUserPassword` does. It ends no client grant: the apps the person connected stay connected. It
+// also ends every other session of the user, in the same transaction: a browser that signed in before
+// the change is signed out, and the session that made the request stays signed in. A wrong current
+// password is not counted against any limit, as at sign-in, so the session cookie is the only thing
+// that guards it. It emits `auth.factor.password.failed` with the user and the session, never the
+// password.
+//
+// The session that made the request stays signed in, but a password it set or changed is newer than
+// its sign-in, so that session must sign in again before any other change that needs a recent sign-in.
+// Until it does, such a change is refused with `user.sign_in_required`.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `updateMyPassword`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
+// PUT /platform/users/me/password
+func (UnimplementedHandler) UpdateMyPlatformPassword(ctx context.Context, req *UpdateMyPasswordRequest, params UpdateMyPlatformPasswordParams) (r UpdateMyPlatformPasswordRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

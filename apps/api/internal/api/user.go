@@ -90,6 +90,25 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 	return &api.DeleteUserNoContent{}, nil
 }
 
+// DeleteMyUser deletes the user of the cookie's session, which needs a recent
+// sign-in, and clears the cookie: the session went with the user.
+func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParams) (api.DeleteMyUserRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	err = h.userService.DeleteMyUser(ctx, service.DeleteMyUserInput{
+		Self: self,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteMyUserNoContent{SetCookie: deleteSessionCookie(ctx)}, nil
+}
+
 // QueryUsers is the users list (ADR 031, #1300 §2), defaulting to the
 // credential's own project. The scope check is what keeps a browser-plane
 // preview secret out. Results are newest-first unless the request sorts
@@ -514,6 +533,35 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 	return &api.SetUserPasswordNoContent{}, nil
 }
 
+// UpdateMyPassword changes the password of the cookie's session, which the
+// request proves with the one they have now.
+func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	origin := ""
+	if o, ok := params.Origin.Get(); ok {
+		origin = o.String()
+	}
+	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), origin)
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
+		Self:            self,
+		CurrentPassword: req.CurrentPassword.Or(""),
+		NewPassword:     req.NewPassword,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.UpdateMyPasswordNoContent{}, nil
+}
+
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
 	if err != nil {
@@ -570,6 +618,30 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	}, nil
 }
 
+// DeleteMyIdentityLink removes a provider account from the signed-in user, unless
+// it is the only way they can sign in.
+func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyIdentityLinkParams) (api.DeleteMyIdentityLinkRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
+		Self:   self,
+		LinkID: string(params.IdentityLinkID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteMyIdentityLinkNoContent{}, nil
+}
+
 // withPrimaryRuntime puts the project's newest primary deployment on the
 // context for a request that reads whether a sign-in method is on, and for one
 // that names providers and clients as the live release does. A project with no
@@ -593,6 +665,52 @@ func (h *Handler) withPrimaryRuntime(ctx context.Context, projectID string) (con
 		return ctx, nil
 	}
 	return nil, err
+}
+
+// withOwnAccountRuntime puts on the context the release that serves the
+// request's deployment, for a request that reads or changes the signed-in
+// user's own account. origin is the Origin the caller sent, "" when it sent
+// none. Then the origin the request arrived at stands in when a proxy in front
+// of the server forwarded one the server cannot vouch for: a same-origin browser
+// request sends no Origin, and the SDK proxy forwards the app's host. A request
+// with neither is served the newest primary deployment.
+//
+// A project with no deployment at all has no release that turns a sign-in
+// method off, so such a request goes on without one, as withPrimaryRuntime
+// does. An admitted origin with nothing deployed to it is refused, as sign-in is.
+//
+// @param ctx the request context.
+// @param projectID the project whose release is read.
+// @param origin the Origin the caller sent, "" when it sent none.
+// @returns the context to go on with.
+// @throws the resolution error, except domain.ErrReleaseNoDefault for a project with no deployment.
+func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin string) (context.Context, error) {
+	if origin == "" {
+		if claimed, vouched, ok := claimedOriginFromContext(ctx); ok && !vouched {
+			origin = claimed
+		}
+	}
+	resolved, err := h.resolveRuntime(ctx, projectID, origin)
+	if err == nil {
+		return resolved, nil
+	}
+	if errors.Is(err, domain.ErrReleaseNoDefault()) {
+		return ctx, nil
+	}
+	if !errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil, err
+	}
+	_, primaryErr := h.resolvePrimaryRuntime(ctx, projectID)
+	switch {
+	case primaryErr == nil:
+		return nil, err
+	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()) ||
+		errors.Is(primaryErr, domain.ErrReleaseRevoked()) ||
+		errors.Is(primaryErr, domain.ErrReleaseNotFound()):
+		return ctx, nil
+	default:
+		return nil, primaryErr
+	}
 }
 
 func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
@@ -817,9 +935,14 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
+		// A wrong current password on updateMyPassword: 400 rather than 401,
+		// which a client reads as an ended session.
+		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
+	case domain.ErrUserPasswordDisabled().Code, domain.ErrUserPasskeyDisabled().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:
 		// Outside the /users endpoints (which answer req.invalid, see
 		// userAttributesRequestInvalid) no request body carries attributes
@@ -827,6 +950,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusBadRequest,
 			domain.ErrUserInvalid().WithMessage("user is not valid according to schema").WithParent(err))
 	case domain.ErrUserNotFound().Code,
+		domain.ErrUserIdentityLinkNotFound().Code,
 		domain.ErrUserPasskeyNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrUserAlreadyExists().Code:
@@ -834,7 +958,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 			err = err.WithDetails(userAttributeFieldPaths(taken))
 		}
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserConflict().Code:
+	case domain.ErrUserConflict().Code,
+		domain.ErrUserLastSignInMethod().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.
