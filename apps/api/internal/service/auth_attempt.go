@@ -366,6 +366,7 @@ type authAttemptService struct {
 	stmts    StatementPool
 	sessions SessionResolver
 	users    UserLookup
+	userRefs UserRefResolver
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
 	defaultVerifier crypto.HashVerifier
@@ -384,6 +385,7 @@ func NewAuthAttemptService(
 	stmts StatementPool,
 	sessions SessionResolver,
 	users UserLookup,
+	userRefs UserRefResolver,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
 	requirements *AuthenticationPolicy,
@@ -392,6 +394,7 @@ func NewAuthAttemptService(
 		stmts:           stmts,
 		sessions:        sessions,
 		users:           users,
+		userRefs:        userRefs,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
 		requirements:    requirements,
@@ -943,6 +946,20 @@ func passkeyRegistrationLabels(username, displayName string) (string, string) {
 	return username, displayName
 }
 
+// passkeyRegistrationUsername is the username a registration ceremony shows:
+// the caller's, or else the designated identifier of the existing user a flow enrolls.
+func (s *authAttemptService) passkeyRegistrationUsername(ctx context.Context, attempt *domain.AuthAttempt, userID string, provisional bool, username string) (string, error) {
+	if provisional || attempt.Internal || strings.TrimSpace(username) != "" {
+		return username, nil
+	}
+	refs, err := s.userRefs.ResolveUserRefs(ctx, attempt.ProjectID, []string{userID})
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to resolve the user's identifier")
+	}
+	// A user deleted mid-attempt is absent and keeps the default label.
+	return refs[userID].Identifier, nil
+}
+
 func parseOrigins(raw []string) ([]url.URL, error) {
 	origins := make([]url.URL, 0, len(raw))
 	for _, o := range raw {
@@ -1093,7 +1110,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		username, displayName := passkeyRegistrationLabels(typ.Username, typ.DisplayName)
+		username, err := s.passkeyRegistrationUsername(ctx, attempt, userID, provisional, typ.Username)
+		if err != nil {
+			return nil, err
+		}
+		username, displayName := passkeyRegistrationLabels(username, typ.DisplayName)
 		registrationChallenge, err := domain.CreatePasskeyRegistrationChallenge(userID, username, displayName, passkeys, typ.RPID, typ.RPOrigins)
 		if err != nil {
 			// The WebAuthn library rejects malformed relying-party
