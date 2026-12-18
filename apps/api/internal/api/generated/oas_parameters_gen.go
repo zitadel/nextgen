@@ -15648,6 +15648,9 @@ type ListInvitationsParams struct {
 	Status []InvitationStatus `json:",omitempty"`
 	// Only invitations of this type.
 	Type OptListInvitationsType `json:",omitempty,omitzero"`
+	// Only invitations whose `user_activation.user_id` is this user. Other invitation types have no
+	// user_id and do not match.
+	UserID OptUserID `json:",omitempty,omitzero"`
 	// Related objects to embed on each returned invitation.
 	Expand []InvitationExpand `json:",omitempty"`
 }
@@ -15694,6 +15697,15 @@ func unpackListInvitationsParams(packed middleware.Parameters) (params ListInvit
 		}
 		if v, ok := packed[key]; ok {
 			params.Type = v.(OptListInvitationsType)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.UserID = v.(OptUserID)
 		}
 	}
 	{
@@ -16018,6 +16030,69 @@ func decodeListInvitationsParams(args [1]string, argsEscaped bool, r *http.Reque
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "type",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: user_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "user_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotUserIDVal UserID
+				if err := func() error {
+					var paramsDotUserIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotUserIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotUserIDVal = UserID(paramsDotUserIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID.SetTo(paramsDotUserIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.UserID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -20971,6 +21046,9 @@ type ListPlatformInvitationsParams struct {
 	Status []InvitationStatus `json:",omitempty"`
 	// Only invitations of this type.
 	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
+	// Only invitations whose `user_activation.user_id` is this user. Other invitation types have no
+	// user_id and do not match.
+	UserID OptUserID `json:",omitempty,omitzero"`
 	// Related objects to embed on each returned invitation.
 	Expand []InvitationExpand `json:",omitempty"`
 }
@@ -21010,6 +21088,15 @@ func unpackListPlatformInvitationsParams(packed middleware.Parameters) (params L
 		}
 		if v, ok := packed[key]; ok {
 			params.Type = v.(OptListPlatformInvitationsType)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.UserID = v.(OptUserID)
 		}
 	}
 	{
@@ -21274,6 +21361,69 @@ func decodeListPlatformInvitationsParams(args [0]string, argsEscaped bool, r *ht
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "type",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: user_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "user_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotUserIDVal UserID
+				if err := func() error {
+					var paramsDotUserIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotUserIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotUserIDVal = UserID(paramsDotUserIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID.SetTo(paramsDotUserIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.UserID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
 			In:   "query",
 			Err:  err,
 		}

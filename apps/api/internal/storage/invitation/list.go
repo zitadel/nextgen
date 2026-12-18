@@ -19,9 +19,10 @@ func NewestFirst() database.OrderBy[domain.InvitationField] {
 }
 
 // ListOptions lists a project's invitations newest first. Statuses narrow it
-// to any of them, and a non-nil type to that type; pending and expired are
-// told apart by expires_at at now.
-func ListOptions(projectID string, statuses []domain.InvitationStatus, typ *domain.InvitationType, now time.Time, limit uint32) *database.ListOptions[domain.InvitationField] {
+// to any of them, a non-nil type to that type, and a non-nil userID to
+// payload.user_id (user_activation rows; uses idx_invitations_project_type_user
+// with type). Pending and expired are told apart by expires_at at now.
+func ListOptions(projectID string, statuses []domain.InvitationStatus, typ *domain.InvitationType, userID *string, now time.Time, limit uint32) *database.ListOptions[domain.InvitationField] {
 	filters := []database.Filter[domain.InvitationField]{
 		database.Equal(database.Col(domain.InvitationFieldProjectID), projectID),
 	}
@@ -34,6 +35,9 @@ func ListOptions(projectID string, statuses []domain.InvitationStatus, typ *doma
 	}
 	if typ != nil {
 		filters = append(filters, database.Equal(database.Col(domain.InvitationFieldType), string(*typ)))
+	}
+	if userID != nil {
+		filters = append(filters, database.Equal(database.Col(domain.InvitationFieldUserID), *userID))
 	}
 	return &database.ListOptions[domain.InvitationField]{
 		Filter: database.And(filters...),

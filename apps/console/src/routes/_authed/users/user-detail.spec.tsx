@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
-import { server } from "@/test/msw";
+import { server, stubProjectRead } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 import { projectOf } from "@/test/project-of";
 
@@ -62,6 +62,7 @@ function stub({
   password?: { set_at?: string };
   passwordStatus?: number;
 } = {}) {
+  stubProjectRead();
   server.use(
     http.get(`${USERS_URL}/${USER_ID}`, () => HttpResponse.json(user)),
     http.get(`${SCHEMAS_URL}/sch_business`, () =>
@@ -730,6 +731,7 @@ describe("user detail", () => {
     // `schemaFields` surfaces `number`/`integer` properties, and a schema may
     // define a boolean, so reading them as strings would render a real value as
     // an empty field.
+    stubProjectRead();
     server.use(
       http.get(`${USERS_URL}/${USER_ID}`, () =>
         HttpResponse.json({
@@ -1784,6 +1786,173 @@ describe("user detail", () => {
     ).toBeInTheDocument();
   });
 
+  describe("activation invitations", () => {
+    const LOGIN_URL = "https://app.example.com/login";
+    const PENDING = {
+      id: "inv_activation",
+      project_id: TEST_PROJECT_ID,
+      type: "user_activation",
+      user_activation: { user_id: USER_ID },
+      status: "pending",
+      created_at: "2026-11-10T10:00:00Z",
+      expires_at: "2099-11-13T10:00:00Z",
+      journey_id: "journey_1",
+    };
+
+    function stubNoCredentials(status = "active") {
+      stub({
+        user: {
+          id: USER_ID,
+          schema: "sch_business",
+          identifier: "maya@acme.com",
+          identifier_property: "email",
+          attributes: { email: "maya@acme.com", companyName: "Acme" },
+          metadata: {
+            status,
+            created_at: "2026-07-12T09:00:00Z",
+            updated_at: "2026-07-12T09:00:00Z",
+          },
+        },
+        password: {},
+        passkeys: [],
+        identityLinks: [],
+      });
+    }
+
+    function stubLoginUrl() {
+      server.use(
+        http.get("*/api/v1/projects/:projectId", ({ params }) =>
+          HttpResponse.json({
+            ...{
+              id: String(params.projectId),
+              name: "Test project",
+              origins: [],
+              owning_team_id: null,
+              created_at: "2026-07-01T00:00:00Z",
+              updated_at: "2026-07-01T00:00:00Z",
+            },
+            invitation_login_url: LOGIN_URL,
+          }),
+        ),
+      );
+    }
+
+    it("asks for this user's pending activation invitation", async () => {
+      stubNoCredentials();
+      const queries: URLSearchParams[] = [];
+      server.use(
+        http.get("*/api/v1/projects/:projectId/invitations", ({ request }) => {
+          queries.push(new URL(request.url).searchParams);
+          return HttpResponse.json({ invitations: [], next_page_token: null });
+        }),
+      );
+      const panel = await openAuthentication();
+
+      expect(panel.getByText("Activation invite")).toBeInTheDocument();
+      expect(queries).toHaveLength(1);
+      expect(queries[0]?.get("user_id")).toBe(USER_ID);
+      expect(queries[0]?.get("type")).toBe("user_activation");
+      expect(queries[0]?.get("status")).toBe("pending");
+    });
+
+    it("offers Invite to activate when the login URL is set", async () => {
+      stubNoCredentials();
+      stubLoginUrl();
+      const panel = await openAuthentication();
+
+      expect(panel.getByRole("button", { name: "Invite to activate" })).toBeInTheDocument();
+    });
+
+    it("asks for the invitation login URL before offering an invite", async () => {
+      stubNoCredentials();
+      const panel = await openAuthentication();
+
+      expect(panel.queryByRole("button", { name: "Invite to activate" })).not.toBeInTheDocument();
+      expect(panel.getByRole("link", { name: "invitation login URL" })).toBeInTheDocument();
+    });
+
+    it("hides the offer when the user is not active", async () => {
+      stubNoCredentials("suspended");
+      stubLoginUrl();
+      const panel = await openAuthentication();
+
+      expect(panel.queryByRole("button", { name: "Invite to activate" })).not.toBeInTheDocument();
+      expect(
+        panel.getByText("Only an active user can be invited to activate."),
+      ).toBeInTheDocument();
+    });
+
+    it("hides the offer when invitations cannot be listed", async () => {
+      stubNoCredentials();
+      stubLoginUrl();
+      server.use(
+        http.get("*/api/v1/projects/:projectId/invitations", () =>
+          HttpResponse.json({ code: "inv.permission_denied", message: "denied" }, { status: 403 }),
+        ),
+      );
+      const panel = await openAuthentication();
+
+      expect(panel.queryByRole("button", { name: "Invite to activate" })).not.toBeInTheDocument();
+      expect(
+        panel.getByText("Only project admins can invite this user to activate."),
+      ).toBeInTheDocument();
+    });
+
+    it("shows a pending invitation with Replace and Cancel", async () => {
+      stubNoCredentials();
+      stubLoginUrl();
+      server.use(
+        http.get("*/api/v1/projects/:projectId/invitations", () =>
+          HttpResponse.json({ invitations: [PENDING], next_page_token: null }),
+        ),
+      );
+      const panel = await openAuthentication();
+
+      expect(panel.getByText("Pending")).toBeInTheDocument();
+      expect(panel.getByRole("button", { name: "Replace" })).toBeInTheDocument();
+      expect(panel.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    });
+
+    it("names the user on the shown-once link and keeps an Overview draft", async () => {
+      stubNoCredentials();
+      stubLoginUrl();
+      let pending = false;
+      server.use(
+        http.get("*/api/v1/projects/:projectId/invitations", () =>
+          HttpResponse.json({
+            invitations: pending ? [PENDING] : [],
+            next_page_token: null,
+          }),
+        ),
+        http.post("*/api/v1/projects/:projectId/invitations", () => {
+          pending = true;
+          return HttpResponse.json(
+            { ...PENDING, link: "https://app.example.com/login?purpose=invite#token=t" },
+            { status: 201 },
+          );
+        }),
+      );
+      await renderDetail();
+      const company = await screen.findByLabelText("Company name");
+      await userEvent.clear(company);
+      await userEvent.type(company, "Draft Co");
+
+      await userEvent.click(screen.getByRole("tab", { name: "Authentication" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Invite to activate" }));
+
+      expect(
+        await screen.findByRole("heading", { name: "Invitation created" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Whoever opens the link can set a password or passkey for maya@acme.com."),
+      ).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Close" }));
+      await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
+      expect(screen.getByLabelText("Company name")).toHaveValue("Draft Co");
+    });
+  });
+
   it("offers delete, and returns to the list once it succeeds", async () => {
     stub();
     let deleted = false;
@@ -1817,6 +1986,7 @@ describe("user detail", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
+      stubProjectRead();
       server.use(
         http.get(`${USERS_URL}/${USER_ID}`, () =>
           HttpResponse.json(

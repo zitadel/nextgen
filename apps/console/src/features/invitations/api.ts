@@ -54,8 +54,9 @@ export async function readInvitationsForPage(projectId: string): Promise<Invitat
 const LISTED: Invitation["status"][] = ["pending", "expired", "rejected"];
 
 /**
- * `GET /invitations`: one page, newest first, of the links still worth a row,
- * each with the person who made it.
+ * `GET /invitations`: one page, newest first, of the project-member links still
+ * worth a row, each with the person who made it. User-activation invitations
+ * belong on the user detail page, not the Members invitations tab.
  */
 export async function readInvitations(
   projectId: string,
@@ -64,6 +65,7 @@ export async function readInvitations(
   const page = await api.listInvitations(projectId, {
     limit: LIST_PAGE_SIZE,
     status: LISTED,
+    type: "project_member",
     expand: ["inviter"],
     ...(pageToken ? { page_token: pageToken } : {}),
   });
@@ -96,7 +98,79 @@ export async function createProjectInvitation(
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
   });
-  return { role, link: created.link };
+  return { type: "project_member", role, link: created.link };
+}
+
+/**
+ * `POST /invitations` for an existing user with no durable sign-in method yet
+ * (root ADR 086 user_activation amendment). The project's
+ * `invitation_login_url` must already be set; the link opens that URL with
+ * `purpose=invite`. A replacement keeps the journey of the invitation it names.
+ */
+export async function createUserActivationInvitation(
+  projectId: string,
+  invitation: {
+    userId: string;
+    /** The invitation this one replaces. */
+    replaces?: string;
+  },
+): Promise<CreatedInvitation> {
+  const { userId, replaces } = invitation;
+  const created = await api.createInvitation(projectId, {
+    type: "user_activation",
+    user_activation: { user_id: userId },
+    ...(replaces ? { replaces_invitation_id: replaces } : {}),
+  });
+  trackEvent("invitation_created", {
+    role: analyticsRole(created),
+    invitation_journey_id: created.journey_id,
+  });
+  return { type: "user_activation", link: created.link };
+}
+
+/**
+ * The newest pending `user_activation` invitation for a user, if any. One
+ * filtered page (`user_id` + pending + user_activation); the API refuses a
+ * second pending activation for the same user (#3736), so the first row is
+ * the only match the Authentication tab needs.
+ */
+export async function readPendingUserActivation(
+  projectId: string,
+  userId: string,
+): Promise<Invitation | undefined> {
+  const page = await api.listInvitations(projectId, {
+    limit: 1,
+    status: ["pending"],
+    type: "user_activation",
+    user_id: userId,
+  });
+  return page.invitations[0];
+}
+
+/**
+ * The Authentication tab's pending-activation read, with a failure as a value.
+ * Listing invitations needs project admin: `inv.permission_denied` and
+ * `inv.not_found` mean the viewer may not manage invitations, so the tab
+ * hides the offer. Any other failure is shown, rather than read as "no
+ * pending invite".
+ */
+export type PendingActivationRead =
+  | { invitation: Invitation | undefined }
+  | { denied: true }
+  | { error: string };
+
+export async function readPendingActivationForPage(
+  projectId: string,
+  userId: string,
+): Promise<PendingActivationRead> {
+  try {
+    return { invitation: await readPendingUserActivation(projectId, userId) };
+  } catch (cause) {
+    if (cause instanceof InvPermissionDeniedError || cause instanceof InvNotFoundError) {
+      return { denied: true };
+    }
+    return { error: describeError(cause, "The activation invitation could not be read.") };
+  }
 }
 
 /**

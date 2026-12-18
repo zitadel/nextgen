@@ -36,11 +36,18 @@ export type InvitationProjectRole = Extract<
 >["project_member"]["role"];
 
 /** What {@link InvitationService.create} makes. */
-export type InvitationInput = Readonly<{
-  role: InvitationProjectRole;
-  name?: string;
-  replaces?: string;
-}>;
+export type InvitationInput =
+  | Readonly<{
+      type?: "project_member";
+      role: InvitationProjectRole;
+      name?: string;
+      replaces?: string;
+    }>
+  | Readonly<{
+      type: "user_activation";
+      userId: string;
+      replaces?: string;
+    }>;
 
 /** The filters, page size and cursor {@link InvitationService.page} takes. */
 export type InvitationPageQuery = Omit<ListInvitationsParams, "project_id">;
@@ -105,13 +112,20 @@ export class InvitationService extends ApiService {
   }
 
   /**
-   * Invite someone into the project, or replace an invitation with a new one
-   * that keeps its journey.
+   * Invite someone into the project, or invite an existing user to activate, or
+   * replace an invitation with a new one that keeps its journey.
    *
-   * @param input - The role, who it is for, and the invitation it replaces.
+   * @param input - The type-specific fields and the invitation it replaces.
    * @returns The invitation and its link, which no later read returns.
    */
   async create(input: InvitationInput): Promise<CreatedInvitation> {
+    if (input.type === "user_activation") {
+      return this.client.createInvitation(this.projectId, {
+        type: "user_activation",
+        user_activation: { user_id: input.userId },
+        ...(input.replaces === undefined ? {} : { replaces_invitation_id: input.replaces }),
+      });
+    }
     return this.client.createInvitation(this.projectId, {
       type: "project_member",
       project_member: {
