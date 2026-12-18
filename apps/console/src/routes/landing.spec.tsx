@@ -2,11 +2,12 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _setRuntimeForTesting } from "../runtime/runtime";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../router";
+import { readRecentProjects, rememberRecentProject } from "@/features/projects/recent-projects";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -15,6 +16,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
   const { makeTestSession } = await import("@/test/session.fixture");
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
+
+/** The person `makeTestSession` signs in. */
+const userId = "user_test";
 
 async function renderAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
@@ -58,6 +62,9 @@ function overviewReads(projectReads: string[]) {
  * console" all arrive, and `/settings` is where the sidebar's Settings row goes.
  */
 describe("landing routes", () => {
+  // The projects a test opened are this browser's recent ones for the next.
+  beforeEach(() => localStorage.clear());
+
   // `/` is the project's Overview (D35), a project-scoped screen, so with no
   // `?project=` the `_authed` guard picks one (`resolveDefaultProjectScope`).
   it("lands on the Overview of the only project the person can act on", async () => {
@@ -92,6 +99,65 @@ describe("landing routes", () => {
     // asked for no screen (D22).
     expect(router.state.resolvedLocation?.search).not.toHaveProperty("next");
     expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
+  });
+
+  it("lands on the project opened last when there are several, while it is still theirs", async () => {
+    // The most recent one is theirs no longer: the list leaves it out.
+    rememberRecentProject(userId, { id: "proj_2", name: "Globex" });
+    rememberRecentProject(userId, { id: "proj_gone", name: "Gone" });
+    const projectReads: string[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/platform/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
+      ),
+      ...overviewReads(projectReads),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
+  });
+
+  it("lands someone with platform access on Projects, whatever they opened last", async () => {
+    rememberRecentProject(userId, { id: "proj_2", name: "Globex" });
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    server.use(
+      http.get("http://localhost/api/v1/projects/proj_platform", () =>
+        HttpResponse.json(project("proj_platform", "Platform")),
+      ),
+      http.get("http://localhost/api/v1/platform/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
+      ),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+  });
+
+  it("reads a recent project the first page lacks, and forgets one that is refused", async () => {
+    rememberRecentProject(userId, { id: "proj_9", name: "Initech" });
+    rememberRecentProject(userId, { id: "proj_gone", name: "Gone" });
+    server.use(
+      http.get("http://localhost/api/v1/platform/users/me/projects", () =>
+        HttpResponse.json({ projects: [project("proj_1", "Acme")], next_page_token: "page_2" }),
+      ),
+      http.get("http://localhost/api/v1/projects/proj_gone", () =>
+        HttpResponse.json({ code: "not_found", message: "No such project." }, { status: 404 }),
+      ),
+      ...overviewReads([]),
+    );
+    const router = await renderAt("/");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_9" }),
+    );
+    expect(readRecentProjects(userId).map((recent) => recent.id)).not.toContain("proj_gone");
   });
 
   it("keeps a scoped deep link's target while the person picks a project", async () => {

@@ -48,8 +48,8 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
 /**
  * Projects overview — every project the person can act on.
  *
- * The console's home: the logo and the project switcher's `All projects` open
- * it, and it heads the account sidebar, the list of what sits above every
+ * The list above every project: the logo opens it at the platform root, and
+ * it heads the account sidebar, the list of what sits above every
  * project (D27). It is where the console lands when there are several
  * projects and none is selected yet (`routes/_authed/index.tsx`), and where
  * the `_authed` guard sends a screen that needs a project while none is

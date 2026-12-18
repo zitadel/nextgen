@@ -78,8 +78,9 @@ empty). Attaching `staticData.nav` to a new route lists it.
 - Desktop expanded = 256px sidebar
 - Desktop collapsed / mobile = icon rail (48px), with a Sheet
   overlay available for the expanded label view
-- Context bar: the project switcher (not on Projects), the team switcher on a
-  team's page, and search (⌘K / Ctrl K). The theme lives in the account menu.
+- Context bar: the project switcher (on Projects it names the root), the team
+  switcher on a team's page, and search (⌘K / Ctrl K). The theme lives in the
+  account menu.
 
 ## API access and auth
 

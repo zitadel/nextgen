@@ -35,6 +35,8 @@ export const SHEET_LEGEND = "font-serif text-sm leading-5 font-normal";
  *
  * Opened by its `trigger`, or, without one, by the caller through `open` and
  * `onOpenChange`: for a trigger inside a popover, which unmounts with it.
+ * Closing then leaves focus on `returnFocus`, the control the popover hangs
+ * from, since the drawer has no trigger of its own to hand it back to.
  */
 export function FormSheet({
   trigger,
