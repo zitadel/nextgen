@@ -128,8 +128,10 @@ type project
   platform admins, through `admin from platform`. `ValidateAssignment`
   refuses any assignment whose object is the platform project, beside its
   refusal of session assignments, so it holds for every writer: role
-  assignments, invitations, team grants, a team holding the platform project,
-  secrets, agents and the seed.
+  assignments, `project_member` invitations, team grants, a team holding the
+  platform project, secrets, agents and the seed. A `user_activation`
+  invitation grants no role: it lets an existing platform user set a sign-in
+  method, and stays open.
 - That removes the second meaning of admin, ADR 094 §7's stand-ins and the
   ownerless-team recovery exception, and the `operatorNamed()` branches.
 - **No root account is required.** A deployment without one (the local
