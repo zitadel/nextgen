@@ -148,6 +148,15 @@
       "service": "server"
     },
     {
+      "source": "/cron/events-webhooks",
+      "matches": [
+        {
+          "full": "/cron/events-webhooks"
+        }
+      ],
+      "service": "server"
+    },
+    {
       "source": "/cron/jobs",
       "matches": [
         {
