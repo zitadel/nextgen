@@ -14,6 +14,7 @@ export type {
   ZitadelClientSession,
 } from "./middleware.js";
 export {
+  awaitsProject,
   createSessionStore,
   sessionGate,
   sessionStore,
@@ -26,9 +27,19 @@ export {
   type ZitadelUserSnapshot,
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
-export { signIn, type ZitadelSignInOptions } from "./sign-in.js";
+export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js";
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
+export {
+  hasPendingSignIn,
+  PENDING_SIGN_IN_PARAMS,
+  rereadsHeldAnswer,
+  signedInVerdict,
+  signedOutVerdict,
+  type ZitadelSignedInVerdict,
+  type ZitadelSignedOutVerdict,
+} from "./hooks/route-guard.js";
+export { ZitadelRuntimeError } from "./runtime-error.js";
 export {
   createResourceBinding,
   resourceStore,

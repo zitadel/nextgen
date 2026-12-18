@@ -18,7 +18,8 @@ it and nowhere else.
 There are two families.
 
 1. **UI SDKs** (`sdk-solid`, `sdk-react`, `sdk-vue`, `sdk-svelte`, `sdk-qwik`,
-   `sdk-angular`) have one entry, `.`, of kind `ui`.
+   `sdk-angular`) have one entry, `.`, of kind `ui`. `sdk-angular` adds `./router`
+   (kind `other`) for the code that needs its optional `@angular/router` peer.
 2. **Meta-framework SDKs** (`sdk-next`, `sdk-tanstack-start`, `sdk-nuxt`,
    `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`) have a `./server`
    entry (kind `server`), a `./client` entry (kind `client`) and a
@@ -140,6 +141,9 @@ Rules that follow:
   (`ZitadelLoginSolidProps`, `ZitadelLoginReactProps`, `ZitadelLoginSvelteProps`)
   and the `Zitadel*Config`, `Zitadel*Handlers` and `ZitadelWidgetAttributes`
   layers are not exported.
+- **Angular's services keep the `Service` suffix.** `ZitadelSession` is the widget, so the
+  injectable cannot take the bare name, and Angular's auth libraries name theirs `<X>Service`
+  (`AuthService`, `MsalService`, `OidcSecurityService`). `ZitadelUserService` pairs with it.
 - **Angular's components have no `Component` suffix.** Angular's own style
   guide stopped asking for it in v20 and the CLI no longer generates it, so
   the classes are `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession`, as in
@@ -239,6 +243,12 @@ every component that calls it gets the one shared store.
 | `sdk-angular` | `injectSession` | read-only signals, which must be called in an injection context |
 | `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
 
+Angular also exports the session and the user as `providedIn: 'root'` services, `ZitadelSessionService` and
+`ZitadelUserService`, because Angular code outside a component reads state through dependency injection, and the `ZITADEL_SESSION_STORE` injection token, which the services, guards and hooks take their store from. They bind
+the same stores. Every `inject*` call made in one environment injection context (a route guard, a resolver, a root
+service) shares one subscription per store, which ends when that injector is destroyed. Its route guards `signedIn()` and `signedOut()` are on a second
+entry, `./router` (kind `other`), so that `@angular/router` can stay an optional peer.
+
 The meta-framework SDKs that re-export widgets re-export the hook of their UI SDK, with
 `sessionStore` and the session types, from their `./components` entry: `sdk-next` and `sdk-tanstack-start`
 re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
@@ -320,6 +330,8 @@ cannot capture a function.
 ## Reading the signed-in user
 
 Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+
+Angular also exports `ZitadelSessionService` and `ZitadelUserService`, root-provided services over the same stores, for code that is not a component: a resolver, an interceptor or another service. The suffix is `Service` because `ZitadelSession` is the widget and Angular's auth libraries name an injectable `<X>Service`. A service has no render to wait for, so it is the one exception to the hydration rule above: it can show the answer in its first render if the answer arrived before it, and a component that must match the server markup reads the hook instead. The route guards `signedIn()` and `signedOut()` live on the optional `./router` entry, because `@angular/router` is an optional peer.
 
 ## Signing in and out
 

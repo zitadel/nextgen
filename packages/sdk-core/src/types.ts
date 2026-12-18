@@ -1128,3 +1128,41 @@ export function withDetail<Detail>(
   const result = handler(event.detail);
   event.detail.waitUntil?.(result);
 }
+
+/**
+ * Maps a proxy path to the value its widget attribute and property must carry.
+ *
+ * An explicit empty proxy path means the origin root, because the API client strips trailing
+ * slashes. A widget, however, treats an empty `proxy-path` as unset and falls back to
+ * `/__nextgen`. The value `/` survives that and normalizes to the root.
+ *
+ * @param path - The proxy path, or `undefined` when unset.
+ * @returns `/` for an empty path, otherwise the path unchanged.
+ *
+ * @example
+ * ```ts
+ * proxyPathAttr(""); // "/"
+ * ```
+ *
+ * @internal
+ */
+export function proxyPathAttr(path: string | undefined): string | undefined {
+  return path === "" ? "/" : path;
+}
+
+/**
+ * Maps a boolean prop to the value of a boolean widget attribute.
+ *
+ * @param value - The prop value.
+ * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
+ *
+ * @example
+ * ```ts
+ * flagAttr(true); // ""
+ * ```
+ *
+ * @internal
+ */
+export function flagAttr(value: boolean | undefined): string | undefined {
+  return value ? "" : undefined;
+}

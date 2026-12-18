@@ -37,6 +37,7 @@ import {
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr, proxyPathAttr } from "@zitadel/sdk-core/types";
 
 import type { ZitadelWidgetAttributes } from "./types.js";
 
@@ -184,30 +185,6 @@ function projectAttrs(props: {
 }
 
 /**
- * Maps a proxy path to the value its attribute must carry.
- *
- * An explicit empty proxy path means the origin root, because the API client strips trailing
- * slashes. A widget, however, treats an empty `proxy-path` attribute as unset and falls back to
- * `/__nextgen`. The value `/` survives that and normalizes to the root.
- *
- * @param path - The proxy path, or `undefined` when unset.
- * @returns `/` for an empty path, otherwise the path unchanged.
- */
-function proxyPathAttr(path: string | undefined): string | undefined {
-  return path === "" ? "/" : path;
-}
-
-/**
- * Maps a boolean prop to a boolean attribute value.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
-/**
  * Builds the server-renderable attributes of the sign-in widget.
  *
  * The purpose defaults to `login`. The resume flow handle is emitted so a resumed widget boots
@@ -222,13 +199,13 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
     "post-sign-in-url": props.postSignInUrl || undefined,
-    "force-post-sign-in-url": flag(props.forcePostSignInUrl),
+    "force-post-sign-in-url": flagAttr(props.forcePostSignInUrl),
     // Without it a resumed widget would boot with no handle and start a new flow.
     "resume-flow-id": props.resumeFlowId || undefined,
     variant: props.variant,
     theme: props.theme,
-    "suppress-header": flag(props.suppressHeader),
-    "suppress-password-toggle": flag(props.suppressPasswordToggle),
+    "suppress-header": flagAttr(props.suppressHeader),
+    "suppress-password-toggle": flagAttr(props.suppressPasswordToggle),
     lang: props.lang,
   };
 }
@@ -261,7 +238,7 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
     "logout-label": props.logoutLabel,
     variant: props.variant,
     theme: props.theme,
-    "suppress-header": flag(props.suppressHeader),
+    "suppress-header": flagAttr(props.suppressHeader),
   };
 }
 

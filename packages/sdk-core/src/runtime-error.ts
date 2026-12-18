@@ -14,6 +14,10 @@
  * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to.
  * - `E_ZITADEL_SIGN_OUT_NO_PROJECT`: `signOut` ran before `configureZitadel()`.
  * - `E_ZITADEL_SIGN_OUT_FAILED`: the session could not be revoked, so the user is still signed in.
+ * - `E_ZITADEL_GUARD_SERVER_RENDER`: a route guard that reads the session in the browser ran during server rendering.
+ * - `E_ZITADEL_GUARD_HASH_ROUTING`: a route guard that returns the visitor to a path ran in an app with hash routing.
+ * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
+ * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

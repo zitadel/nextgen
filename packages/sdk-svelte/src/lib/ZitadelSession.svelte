@@ -6,7 +6,8 @@
   import type { ZitadelSessionProps } from './types';
   import { assignGiven } from './given';
   import { withDetail } from '@zitadel/sdk-core/types';
-  import { flag, onClient, proxyPathAttr, serverOnly } from './attributes';
+    import { flagAttr, proxyPathAttr } from '@zitadel/sdk-core/types';
+  import { onClient, serverOnly } from './attributes';
 
   let {
     project,
@@ -79,7 +80,7 @@
     'logout-label': logoutLabel,
     variant,
     theme,
-    'suppress-header': flag(suppressHeader)
+    'suppress-header': flagAttr(suppressHeader)
   })}
 ></zitadel-session>
 

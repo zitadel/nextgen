@@ -6,6 +6,7 @@ import {
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr, proxyPathAttr } from "@zitadel/sdk-core/types";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -245,30 +246,6 @@ function projectAttributes(props: {
   };
 }
 
-/**
- * Maps a proxy path to the value its attribute and property must carry.
- *
- * An explicit empty proxy path means the origin root, because the API client strips trailing
- * slashes. The element, however, treats an empty `proxy-path` as unset and falls back to
- * `/__nextgen`. The value `/` survives that and normalizes to the root.
- *
- * @param path - The proxy path, or `undefined` when unset.
- * @returns `/` for an empty path, otherwise the path unchanged.
- */
-function proxyPathAttr(path: string | undefined): string | undefined {
-  return path === "" ? "/" : path;
-}
-
-/**
- * Maps a boolean prop to the value of a boolean attribute.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
 const ZitadelLoginElementReact = createComponent({
   react: React,
   tagName: widgetTags.login,
@@ -445,9 +422,9 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         variant={props.variant}
         theme={props.theme}
         lang={props.lang}
-        suppress-header={flag(props.suppressHeader)}
-        suppress-password-toggle={flag(props.suppressPasswordToggle)}
-        force-post-sign-in-url={flag(props.forcePostSignInUrl)}
+        suppress-header={flagAttr(props.suppressHeader)}
+        suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
+        force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
         flow-name={props.flowName}
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
@@ -571,7 +548,7 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         logout-label={props.logoutLabel}
         variant={props.variant}
         theme={props.theme}
-        suppress-header={flag(props.suppressHeader)}
+        suppress-header={flagAttr(props.suppressHeader)}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}

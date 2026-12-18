@@ -25,7 +25,7 @@ takes you through the whole job and sends you here for the Angular part.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0.
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19), and `@angular/router` `>=19`, optional, for the route guards. Requires TypeScript ≥ 5.0.
 
 ## Integrate
 
@@ -203,11 +203,16 @@ Each widget event reaches the callback input in the last column, which receives 
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete` and `zitadel-flow-redirect` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
 
+- Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-angular/router`. If the app
+  renders on the server, give protected routes `renderMode: RenderMode.Client`.
+  If the app uses hash routing, which `signedIn()` does not support, write a guard of your own on `ZitadelSessionService`. In any other app, do not write one.
+
 - For your own UI (navigation, account menus), read who is signed in with
-  `injectSession()` in a component (it takes no arguments). A route guard or
-  resolver is not a component: there, await `sessionStore().settled()`. Its
+  `injectSession()` in a component (it takes no arguments). In a service or a
+  resolver, inject `ZitadelSessionService` and await its `settled()`. The hook's
   `status`, `session`, `error` and `isRefreshing` are signals. It reads in the
-  browser only: on a server and during hydration it is `loading`, which is
+  browser only: on a server and while a component hydrates it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
@@ -224,6 +229,10 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
+
+To put another session store behind the hooks, the services and the guards (a
+test, a story), provide the `ZITADEL_SESSION_STORE` injection token in the
+application's providers.
 
 ## Read these, don't guess
 

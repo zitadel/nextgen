@@ -176,6 +176,8 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
   `sdk-core/session` and re-exported by every UI SDK and widget entry. Never add a hook for an action.
 - Outside a component, browser code uses `sessionStore` or `userStore`, which every
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
+- Angular also exposes both stores as root services (`ZitadelSessionService`,
+  `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the
   signed-in person's own data comes from one signed-in client, `getMe()`.
 - No UI or meta-framework SDK exports a browser one-shot read, and no two functions
