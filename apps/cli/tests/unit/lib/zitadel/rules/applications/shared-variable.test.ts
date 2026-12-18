@@ -33,7 +33,7 @@ describe("application/shared-variable", () => {
         severity: "error",
         rule: "application/shared-variable",
         file: ".zitadel/applications/shop.json",
-        message: `client "web" names the secret variable SHOP_WEB_CLIENT_SECRET, which .zitadel/idps/acme.json also uses as its ${field}. Give each client its own secret variable.`,
+        message: `client "web" names the secret variable SHOP_WEB_CLIENT_SECRET, which .zitadel/connections/acme.json also uses as its ${field}. Give each client its own secret variable.`,
       },
     ]);
   });

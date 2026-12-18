@@ -18,7 +18,7 @@ const TONE: Record<Tone, string> = {
  * a title attribute a keyboard or a touch device never sees. `children` are
  * the note's `PopoverHeader`s. The note opens off the glyph, or off `anchor`
  * where the glyph sits inside something the note must not cover, and keeps
- * the page's 16px gutter when a narrow viewport pushes it to an edge.
+ * 16px from the viewport's edge when a narrow one pushes it there.
  */
 export function IssueMarker({
   tone,

@@ -18,11 +18,11 @@
         "injectMyPasskeys",
         "injectMyPasswordState",
         "injectMyProfile",
-        "injectMyProjects",
         "injectMySessionDetails",
         "injectMySessions",
         "injectMyTeams",
-        "injectMyUserSchema"
+        "injectMyUserSchema",
+        "provideZitadel"
       ]
     }
   }

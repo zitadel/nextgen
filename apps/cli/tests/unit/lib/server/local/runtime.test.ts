@@ -318,7 +318,6 @@ describe("readNearestRuntimeMetadata", () => {
 
     await expect(readNearestRuntimeMetadata(app)).rejects.toMatchObject({
       kind: "record-malformed",
-      nextCommands: undefined,
     });
   });
 
@@ -327,7 +326,6 @@ describe("readNearestRuntimeMetadata", () => {
 
     await expect(readNearestRuntimeMetadata(cwd)).rejects.toMatchObject({
       kind: "record-malformed",
-      nextCommands: undefined,
     });
   });
 });

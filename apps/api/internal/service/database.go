@@ -67,13 +67,7 @@ func (p *DB) Transaction(ctx context.Context, callback func(ctx context.Context,
 	if err != nil || stored == nil {
 		return err
 	}
-	// Side by side: a batch of many projects' events (the request buffer's)
-	// waits for the slowest notification, not for their sum.
-	var told sync.WaitGroup
-	for projectID, eventTypes := range stored.byProject {
-		told.Go(func() { (*notify)(ctx, projectID, eventTypes) })
-	}
-	told.Wait()
+	stored.tell(ctx, *notify)
 	return nil
 }
 
@@ -92,8 +86,28 @@ type storedEvents struct {
 	byProject map[string][]domain.EventType
 }
 
-// recordingTx hands out a transaction's statements with InsertEvent
-// recording into stored.
+func (s *storedEvents) add(events ...*domain.Event) {
+	if s.byProject == nil {
+		s.byProject = map[string][]domain.EventType{}
+	}
+	for _, event := range events {
+		s.byProject[event.ProjectID] = append(s.byProject[event.ProjectID], event.EventType)
+	}
+}
+
+// tell tells notify of each project's events, side by side: a batch of many
+// projects' events (the request buffer's) waits for the slowest
+// notification, not for their sum.
+func (s *storedEvents) tell(ctx context.Context, notify EventsStoredFunc) {
+	var told sync.WaitGroup
+	for projectID, eventTypes := range s.byProject {
+		told.Go(func() { notify(ctx, projectID, eventTypes) })
+	}
+	told.Wait()
+}
+
+// recordingTx hands out a transaction's statements with InsertEvent and
+// InsertEvents recording into stored.
 type recordingTx struct {
 	tx     Statementer[AllStatements]
 	stored *storedEvents
@@ -112,10 +126,15 @@ func (s recordingStatements) InsertEvent(ctx context.Context, event *domain.Even
 	if err := s.AllStatements.InsertEvent(ctx, event); err != nil {
 		return err
 	}
-	if s.stored.byProject == nil {
-		s.stored.byProject = map[string][]domain.EventType{}
+	s.stored.add(event)
+	return nil
+}
+
+func (s recordingStatements) InsertEvents(ctx context.Context, events []*domain.Event) error {
+	if err := s.AllStatements.InsertEvents(ctx, events); err != nil {
+		return err
 	}
-	s.stored.byProject[event.ProjectID] = append(s.stored.byProject[event.ProjectID], event.EventType)
+	s.stored.add(events...)
 	return nil
 }
 
@@ -131,6 +150,18 @@ func (s notifyingStatements) InsertEvent(ctx context.Context, event *domain.Even
 		return err
 	}
 	s.notify(ctx, event.ProjectID, []domain.EventType{event.EventType})
+	return nil
+}
+
+// InsertEvents stores a batch in one statement, all or none, so the batch is
+// committed as it returns.
+func (s notifyingStatements) InsertEvents(ctx context.Context, events []*domain.Event) error {
+	if err := s.AllStatements.InsertEvents(ctx, events); err != nil {
+		return err
+	}
+	stored := &storedEvents{}
+	stored.add(events...)
+	stored.tell(ctx, s.notify)
 	return nil
 }
 

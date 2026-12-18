@@ -1,7 +1,36 @@
 import type { Parsed } from "@zitadel/config/idp";
 
-import { confirmationHint, ZitadelError } from "@/lib/errors";
 import { Stdin } from "@/lib/stdin";
+
+import { QuestionError, type QuestionReason } from "./errors";
+
+/** How a script could have answered a question. */
+type Way = "none" | "flag" | "stdin" | "flag-or-stdin";
+
+/**
+ * The reason for a question nobody answered, by how it could have been
+ * answered: first without an example of doing so, then with one. A secret is
+ * never a flag, so its flag rows are those without one.
+ */
+const UNANSWERED: Readonly<
+  Record<"question" | "secret", Readonly<Record<Way, readonly [QuestionReason, QuestionReason]>>>
+> = {
+  question: {
+    none: ["question-unanswered", "question-unanswered-example"],
+    flag: ["question-unanswered-flag", "question-unanswered-flag-example"],
+    stdin: ["question-unanswered-stdin", "question-unanswered-stdin-example"],
+    "flag-or-stdin": [
+      "question-unanswered-flag-or-stdin",
+      "question-unanswered-flag-or-stdin-example",
+    ],
+  },
+  secret: {
+    none: ["secret-unanswered", "secret-unanswered-example"],
+    flag: ["secret-unanswered", "secret-unanswered-example"],
+    stdin: ["secret-unanswered-stdin", "secret-unanswered-stdin-example"],
+    "flag-or-stdin": ["secret-unanswered-stdin", "secret-unanswered-stdin-example"],
+  },
+};
 
 import { type AnyQuestion, DrawnPrompter, type Kind, type Prompter } from "./prompter";
 import type {
@@ -183,7 +212,7 @@ export class Asker implements Questions, Confirmer {
    * @param kind - Which question this is.
    * @param q - The question.
    * @returns The answer, whose type the calling method promises.
-   * @throws {ZitadelError} `E_VALIDATION` when there is no answer, or one that
+   * @throws {QuestionError} `E_VALIDATION` when there is no answer, or one that
    *   does not parse; `E_CONFIRMATION_REQUIRED` for a `confirm` with no one to ask.
    */
   private async ask(kind: Kind, q: AnyQuestion): Promise<unknown> {
@@ -194,15 +223,11 @@ export class Asker implements Questions, Confirmer {
         return true;
       }
       if (!this.session.interactive) {
-        throw new ZitadelError(
-          "E_CONFIRMATION_REQUIRED",
-          `Cannot ${q.name} without --force in non-interactive mode`,
-          {
-            hint: confirmationHint(q.message),
-            ...(q.retry === undefined ? {} : { nextCommands: [q.retry] }),
-            details: { question: q.message },
-          },
-        );
+        throw new QuestionError(`Cannot ${q.name} without --force in non-interactive mode`, {
+          reason: "question-unconfirmed",
+          details: { question: q.message },
+          advice: { retry: q.retry },
+        });
       }
       return this.drawn(() => {
         return this.prompt.confirm(q);
@@ -272,51 +297,50 @@ export class Asker implements Questions, Confirmer {
   }
 
   /**
-   * A refusal that points at the question's own retry.
+   * The refusal of an answer that does not parse.
    *
-   * @param q - The question that went unanswered.
-   * @param message - What went wrong.
-   * @param hint - What to do about it.
-   * @returns The `E_VALIDATION` error to throw.
+   * @param q - The question that was answered.
+   * @param problem - What is wrong with the answer.
+   * @returns The error to throw.
    */
-  private refusal(q: AnyQuestion, message: string, hint?: string): ZitadelError {
-    return new ZitadelError("E_VALIDATION", message, {
-      ...(hint === undefined ? {} : { hint }),
-      ...(q.retry === undefined ? {} : { nextCommands: [q.retry] }),
+  private refusal(q: AnyQuestion, problem: string): QuestionError {
+    return new QuestionError(problem, {
+      reason: "question-invalid",
+      advice: { retry: q.retry },
     });
   }
 
   /**
    * The refusal for a question nobody answered and nobody can be asked: "No
-   * <name> supplied", with every way a script could have supplied it.
+   * <name> supplied", with the ways a script could have supplied it. A secret
+   * is never a flag, whatever the question says, because that would put it in
+   * shell history, a process listing and CI logs.
    *
    * @param kind - Which question this is.
    * @param q - The question that went unanswered.
-   * @returns The `E_VALIDATION` error to throw.
+   * @returns The error to throw.
    */
-  private unsupplied(kind: Kind, q: AnyQuestion): ZitadelError {
+  private unsupplied(kind: Kind, q: AnyQuestion): QuestionError {
     const isText = kind === "text" || kind === "secret";
-    // A secret is never a flag, whatever the question says, because that would
-    // put it in shell history, a process listing and CI logs.
-    const secret = kind === "secret";
-    const ways = [
-      ...(q.flag === undefined || secret ? [] : [`pass ${q.flag}`]),
-      ...(isText && q.stdin === true ? ["pipe it in on stdin"] : []),
-    ];
-    const hint = [
-      ...(ways.length === 0
-        ? []
-        : [
-            `${ways.join(", or ").replace(/^./, (c) => {
-              return c.toUpperCase();
-            })}.`,
-          ]),
-      ...(secret
-        ? ["It is never a flag: that would put it in shell history, a process listing and CI logs."]
-        : []),
-      ...(isText && q.retry !== undefined ? [`For example: ${q.retry}`] : []),
-    ].join(" ");
-    return this.refusal(q, `No ${q.name} supplied`, hint === "" ? undefined : hint);
+    const flag = kind === "secret" ? undefined : q.flag;
+    const stdin = isText && q.stdin === true;
+    const way: Way =
+      flag !== undefined && stdin
+        ? "flag-or-stdin"
+        : flag !== undefined
+          ? "flag"
+          : stdin
+            ? "stdin"
+            : "none";
+    const [plain, withExample] = UNANSWERED[kind === "secret" ? "secret" : "question"][way];
+
+    return new QuestionError(`No ${q.name} supplied`, {
+      reason: isText && q.retry !== undefined ? withExample : plain,
+      advice: {
+        flag,
+        retry: q.retry,
+      },
+    });
   }
 
   /**

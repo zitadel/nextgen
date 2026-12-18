@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ZitadelLibError } from "@/lib/lib-error";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 
 describe("RepositoryError", () => {
@@ -42,4 +43,17 @@ describe("RepositoryError.headline", () => {
   it("says git gave no reason rather than nothing", () => {
     expect(new RepositoryError("").headline()).toBe("git gave no reason");
   });
+});
+
+describe("the git errors' codes and reasons", () => {
+  it.each([
+    ["RepositoryError", new RepositoryError("why"), "E_VALIDATION", "git-failed"],
+    ["GitDidNotStartError", new GitDidNotStartError("why"), "E_VALIDATION", "git-failed"],
+  ] as const)(
+    "gives %s the code %s and the reason %s, and is a ZitadelLibError",
+    (name, error, code, reason) => {
+      expect([error.name, error.code, error.reason]).toEqual([name, code, reason]);
+      expect(error).toBeInstanceOf(ZitadelLibError);
+    },
+  );
 });

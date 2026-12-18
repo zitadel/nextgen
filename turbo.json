@@ -423,6 +423,8 @@
         "scripts/codecov-upload.test.mjs",
         "scripts/ci-host-metrics.mjs",
         "scripts/ci-host-metrics.test.mjs",
+        "scripts/release.mjs",
+        "scripts/release-host-binary.test.mjs",
         "apps/api/api/openapi/endpoints/schemas/*.json",
         // The built-in schemas' renderer matches the server's default
         // namespace.

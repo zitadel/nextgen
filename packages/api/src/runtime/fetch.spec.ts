@@ -127,7 +127,7 @@ describe("customFetch", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as Error).message).toBe(
-      `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; a server older than this client does not serve the API under /api/v1`,
+      `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; the client and the server are likely different versions: a server older than this client does not serve the API under /api/v1, and a client older than the server can call a path the server has since moved`,
     );
   });
 

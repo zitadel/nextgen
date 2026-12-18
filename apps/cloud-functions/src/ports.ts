@@ -31,7 +31,7 @@ export interface Caller {
 export interface Team {
   id: string;
   name: string;
-  /** The team Zitadel creates on a person's first session. */
+  /** The team Zitadel creates on a person's first session, as the server names it. */
   personal: boolean;
   /** When the person joined it (RFC 3339): for the personal team, their first session. */
   joined_at: string;
@@ -42,9 +42,8 @@ export interface Directory {
   /** The person behind the session cookie, or `undefined` when it carries none. */
   caller(cookie: string): Promise<Caller | undefined>;
   /**
-   * The teams the person is an active member of (`GET /users/me/teams`), all
-   * of which they may see and change the billing of until teams have roles
-   * (§8).
+   * The teams the person is an active admin of (`GET /platform/users/me/teams`):
+   * the teams whose billing they may see and change (ADR 099 §1).
    */
   administeredTeams(cookie: string): Promise<Team[]>;
   /** Every team's usage in one hour, as the cloud's operator reads it (§6, §8). */
@@ -172,7 +171,7 @@ export interface CrmRequest {
   body?: unknown;
 }
 
-/** A wake-up: the project has events its webhooks were not sent yet (root ADR 101 §4). */
+/** A wake-up: the project has events its webhooks were not sent yet (root ADR 103 §4). */
 export interface WebhookWake {
   project_id: string;
 }
@@ -188,7 +187,7 @@ export interface WakeSchedule {
 
 /**
  * The queue between the server's wake hook and its delivery path (root
- * ADR 101 §4): it calls back with each wake-up once it is due, and again
+ * ADR 103 §4): it calls back with each wake-up once it is due, and again
  * after a failure (`src/webhook-wake.ts`).
  */
 export interface WakeQueue {

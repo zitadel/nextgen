@@ -40,7 +40,12 @@ const LATER = "2026-11-11T10:05:00Z";
 /** A refusal as the server sends it: `details.details` is the producer's. */
 function refusal(status: number, code: string, message: string, producer?: unknown): ApiError {
   const body = { code, message, ...(producer ? { details: { details: producer } } : {}) };
-  return new ApiError(status, "http://localhost/api/v1/webhooks", body, `POST returned ${status}`);
+  return new ApiError(
+    status,
+    "http://localhost/api/v1/projects/proj_test/webhooks",
+    body,
+    `POST returned ${status}`,
+  );
 }
 
 describe("webhookState", () => {

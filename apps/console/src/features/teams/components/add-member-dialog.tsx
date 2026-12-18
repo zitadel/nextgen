@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
@@ -120,13 +121,14 @@ function MembershipForm({
   onClose: () => void;
 }) {
   const fieldId = useId();
+  const projectId = useRequiredProjectScope();
   const [picked, setPicked] = useState<PickerItem>();
   const add = useSubmit(async () => {
     // Unreachable from the form, whose submit is disabled until something is
     // picked; it narrows the type.
     if (picked === undefined) return;
     const { team, user } = membership(picked);
-    await api.createTeamMembership(team.id, { user_id: user.id });
+    await api.createTeamMembership(projectId, team.id, { user_id: user.id });
     toast.success(`${user.name} added to ${team.name}`);
     await onAdded();
     onClose();

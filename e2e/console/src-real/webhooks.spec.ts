@@ -24,7 +24,7 @@ test("adds a webhook, shows its secret once, disables, rotates and deletes it", 
   seed,
 }) => {
   await signIn(page, zitadel, await seed.user());
-  const params = { project_id: zitadel.handle.projectId };
+  const projectId = zitadel.handle.projectId;
   const url = `https://${uniqueName("e2e")}.example.com/hooks/zitadel`;
 
   try {
@@ -95,9 +95,9 @@ test("adds a webhook, shows its secret once, disables, rotates and deletes it", 
     await expect(page.getByRole("link", { name: url, exact: true })).toBeHidden();
     await expectNoErrorBoundary(page);
   } finally {
-    const { webhooks } = await withErrorBody(zitadel.api.listWebhooks({ ...params, limit: 100 }));
+    const { webhooks } = await withErrorBody(zitadel.api.listWebhooks(projectId, { limit: 100 }));
     for (const webhook of webhooks.filter((candidate) => candidate.url === url)) {
-      await withErrorBody(zitadel.api.deleteWebhook(webhook.id, params));
+      await withErrorBody(zitadel.api.deleteWebhook(projectId, webhook.id));
     }
   }
 });

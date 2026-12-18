@@ -18,7 +18,13 @@ const (
 	createDelegationStmt = `INSERT INTO delegations` +
 		` (project_id, id, type, user_id, client_id, grantor, idp_connection_id, resource, scopes, issuer, created_at, expires_at)` +
 		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	getDelegationStmt    = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = ? AND id = ?`
+	getDelegationStmt                = `SELECT ` + delegationColumns + ` FROM delegations WHERE project_id = ? AND id = ?`
+	getDelegationForVerificationStmt = `SELECT d.project_id, d.id, d.type, d.user_id, d.client_id, d.grantor, d.idp_connection_id,` +
+		` d.resource, d.scopes, d.issuer, d.created_at, d.expires_at, d.revoked_at, d.revoked_reason,` +
+		` COALESCE(u.status = 'active', 0)` +
+		` FROM delegations d` +
+		` LEFT JOIN users u ON u.project_id = d.project_id AND u.id = d.user_id` +
+		` WHERE d.project_id = ? AND d.id = ?`
 	listDelegationsStmt  = `SELECT ` + delegationColumns + ` FROM delegations`
 	revokeDelegationStmt = `UPDATE delegations SET revoked_at = ?3, revoked_reason = ?4` +
 		` WHERE project_id = ?1 AND id = ?2 AND revoked_at IS NULL` +
@@ -76,6 +82,28 @@ func (s delegationStatements) GetDelegation(ctx context.Context, projectID, id s
 		return nil, wrapError(err)
 	}
 	return delegation, nil
+}
+
+// GetDelegationForVerification implements [service.DelegationStatements].
+func (s delegationStatements) GetDelegationForVerification(ctx context.Context, projectID, id string) (*domain.Delegation, bool, error) {
+	rows, err := s.client.Query(ctx, getDelegationForVerificationStmt, projectID, id)
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	defer rows.Close()
+	type result struct {
+		delegation *domain.Delegation
+		userActive bool
+	}
+	got, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (result, error) {
+		var userActive bool
+		delegation, err := scanDelegationWith(rows, &userActive)
+		return result{delegation: delegation, userActive: userActive}, err
+	})
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	return got.delegation, got.userActive, nil
 }
 
 // ListDelegations implements [service.DelegationStatements].
@@ -147,13 +175,17 @@ func (s delegationStatements) RevokeIDPDelegations(ctx context.Context, projectI
 }
 
 func scanDelegation(rows *sql.Rows) (*domain.Delegation, error) {
+	return scanDelegationWith(rows)
+}
+
+func scanDelegationWith(rows *sql.Rows, extra ...any) (*domain.Delegation, error) {
 	var (
 		delegation               domain.Delegation
 		kind, scopes             string
 		createdNano, expiresNano int64
 		revokedNano              sql.NullInt64
 	)
-	if err := rows.Scan(
+	if err := rows.Scan(append([]any{
 		&delegation.ProjectID,
 		&delegation.ID,
 		&kind,
@@ -168,7 +200,7 @@ func scanDelegation(rows *sql.Rows) (*domain.Delegation, error) {
 		&expiresNano,
 		&revokedNano,
 		&delegation.RevokedReason,
-	); err != nil {
+	}, extra...)...); err != nil {
 		return nil, err
 	}
 	var err error

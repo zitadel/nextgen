@@ -45,7 +45,7 @@ export function WebhookDeliveryCard({
   const error = lastError(webhook);
   const toggle = useSubmit(
     async () => {
-      await api.updateWebhook(webhook.id, { enabled: !webhook.enabled }, { project_id: projectId });
+      await api.updateWebhook(projectId, webhook.id, { enabled: !webhook.enabled });
       toast.success(webhook.enabled ? "Webhook disabled" : "Webhook enabled");
       await onChanged();
     },

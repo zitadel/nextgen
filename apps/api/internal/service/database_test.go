@@ -38,6 +38,15 @@ func (s eventStatements) InsertEvent(_ context.Context, event *domain.Event) err
 	return nil
 }
 
+func (s eventStatements) InsertEvents(ctx context.Context, events []*domain.Event) error {
+	for _, event := range events {
+		if err := s.InsertEvent(ctx, event); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (p *eventPool) Statements() AllStatements { return eventStatements{pool: p} }
 
 func (p *eventPool) Transaction(ctx context.Context, fn func(ctx context.Context, tx Statementer[AllStatements]) error) error {
@@ -195,7 +204,8 @@ func TestDB_WithoutANotifierHandsOutThePoolsStatements(t *testing.T) {
 }
 
 // The request buffer's batch (Path A) goes through the same pool, so it
-// wakes as a mutation's events do, once the batch is committed.
+// wakes as a mutation's events do. It is one statement outside a
+// transaction, so it is committed as the insert returns.
 func TestEventExportAdapter_InsertEventsTellsOfTheBatch(t *testing.T) {
 	db, log := notifiedPool(&eventPool{})
 
@@ -206,7 +216,37 @@ func TestEventExportAdapter_InsertEventsTellsOfTheBatch(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"insert request.api", "insert request.api", "commit",
+		"insert request.api", "insert request.api",
 		"stored proj_a request.api", "stored proj_a request.api",
+	}, *log)
+}
+
+// A batch that fails stored nothing, so it tells nothing.
+func TestEventExportAdapter_InsertEventsTellsNothingOfAFailedBatch(t *testing.T) {
+	db, log := notifiedPool(&eventPool{insertErr: errors.New("failed to connect")})
+
+	err := EventExportAdapter{Pool: db}.InsertEvents(t.Context(), []*domain.Event{
+		{ProjectID: "proj_a", EventType: domain.EventTypeRequestAPI},
+	})
+
+	require.Error(t, err)
+	assert.Empty(t, *log)
+}
+
+// A batch inside a transaction is told of with the rest, after the commit.
+func TestDB_ABatchInATransactionIsToldAfterTheCommit(t *testing.T) {
+	db, log := notifiedPool(&eventPool{})
+
+	err := db.Transaction(t.Context(), func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return tx.Statements().InsertEvents(ctx, []*domain.Event{
+			{ProjectID: "proj_a", EventType: domain.EventTypeUserCreated},
+			{ProjectID: "proj_a", EventType: domain.EventTypeUserUpdated},
+		})
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"insert user.created", "insert user.updated", "commit",
+		"stored proj_a user.created", "stored proj_a user.updated",
 	}, *log)
 }

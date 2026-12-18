@@ -33,7 +33,7 @@ export function WebhookDetailsCard({
   const body = updateBody(webhook, draft);
   const save = useWebhookSave(async () => {
     if (!body) return;
-    await api.updateWebhook(webhook.id, body, { project_id: projectId });
+    await api.updateWebhook(projectId, webhook.id, body);
     toast.success("Webhook saved");
     await onSaved();
   }, "Could not save the webhook.");

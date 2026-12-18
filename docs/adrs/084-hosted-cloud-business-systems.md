@@ -21,7 +21,7 @@
 >
 > **Amendment (2026-11-11):** §2's "no queue of our own" gets its one
 > exception: a raw topic that carries the wake-ups of project webhooks
-> ([ADR 101](101-project-webhooks.md) §4). See
+> ([ADR 103](103-project-webhooks.md) §4). See
 > [the amendment](#amendment-2026-11-11-one-raw-topic-for-webhook-wake-ups).
 
 ## Context
@@ -52,7 +52,7 @@
   only machine credential is a project secret, which reaches its own project
   only; platform operators are human sessions (ADR 075).
 - A team has a name and no metadata. Its active members are all equal: there
-  are no team roles.
+  are no team roles. (Since ADR 099 teams have roles; see §4.)
 - No Stripe, HubSpot, queue or workflow code exists. ADR 078 §5 keeps the
   cloud's login on Altcha and names BotID "an option" that needs a JavaScript
   function in front of the Go service.
@@ -233,13 +233,15 @@ website's catch-all.
 - The session cookie (`__Host-zitadel_session`, ADR 083; `Path=/`, `SameSite=Lax`) reaches
   `/cloud/api/*` on the same origin. The function forwards it to Zitadel
   (`GET /sessions/me`, `GET /users/me`, `GET /users/me/teams`) to learn who
-  the person is and which teams they actively belong to. It keeps no session
-  of its own.
+  the person is and which teams they actively belong to, with their role on
+  each. It keeps no session of its own.
 - A call that changes something must come from the cloud's own `Origin` and
   send JSON. This takes the place of Zitadel's CSRF token (ADR 053 §5).
 - A team is always one Zitadel lists for the caller, never one the request
-  only names. Until teams have roles (§8.4), every active member may see and
-  manage a team's billing (decided 2026-10-29).
+  only names. Until teams had roles (§8.4), every active member could see and
+  manage a team's billing (decided 2026-10-29). Since ADR 099 §1, only the
+  team's active admins do: the team list names each team's `role` and the
+  person's `personal` team, and the functions keep the teams they admin.
 - Card data never passes through the console or the functions: Checkout and
   the Customer Portal are Stripe's pages.
 
@@ -452,7 +454,8 @@ website's catch-all.
 
 Decided 2026-10-29: a bad BotID verdict is refused until the server reads
 the risk signal (§5); no subscription until Pro (§6); every member manages
-billing until teams have roles (§4); no public sign-up before email
+billing until teams have roles (§4; superseded by ADR 099 §1: team admins
+only); no public sign-up before email
 verification (§3).
 
 1. Metronome instead of meters, if pricing needs more than sums.
@@ -491,7 +494,7 @@ verification (§3).
 
 §2 kept raw topics (`@vercel/queue`) for "something that needs a buffer a
 workflow run is not", and found nothing that did. Delivery to project
-webhooks ([ADR 101](101-project-webhooks.md) §4) does: the server keeps no
+webhooks ([ADR 103](103-project-webhooks.md) §4) does: the server keeps no
 timer here, so something outside it must call its delivery path when a
 project has events to send, and again when a failed delivery is due.
 

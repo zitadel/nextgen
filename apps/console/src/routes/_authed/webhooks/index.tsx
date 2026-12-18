@@ -6,7 +6,6 @@ import { Page } from "@/components/layout";
 import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_HEADER,
   RESOURCE_ROW_ICON,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
@@ -109,7 +108,7 @@ function WebhooksScreen() {
       </ResourceTitle>
 
       {full && (
-        <p id={limitId} className={`${RESOURCE_HEADER} text-muted-foreground mt-3 text-sm`}>
+        <p id={limitId} className="text-muted-foreground mt-3 text-sm">
           {LIMIT_REACHED}
         </p>
       )}

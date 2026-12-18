@@ -87,7 +87,7 @@ the scopes it was given, for at most 90 days
 
 | YAML key                         | Environment                              | Default | Description |
 | -------------------------------- | ---------------------------------------- | ------- | ----------- |
-| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
+| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/platform/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
 
 ## MCP
 
@@ -177,11 +177,11 @@ Migrations run automatically when the server starts.
 
 Both take Go durations (`90m`, `24h`, `168h`); there is no unit for days.
 
-The lifetime starts when the sign-in completes (`POST /sessions/exchange`). Using the session does not extend it. When
-it runs out, the session cookie stops working, `GET /sessions/me` answers `401`, and the user signs in again. A sign-in
+The lifetime starts when the sign-in completes (`POST /projects/{project_id}/sessions/exchange`). Using the session does not extend it. When
+it runs out, the session cookie stops working, `GET /projects/{project_id}/sessions/me` answers `401`, and the user signs in again. A sign-in
 can ask for another lifetime with the `ttl` field of the exchange, up to `session.max_ttl`; the SDKs do not set it.
 
-An anonymous session, which a client can create before anyone signs in (`POST /sessions`), lasts 10 minutes. This is
+An anonymous session, which a client can create before anyone signs in (`POST /projects/{project_id}/sessions`), lasts 10 minutes. This is
 not configurable. When a sign-in completes on that session, it gets the full lifetime above.
 
 ```yaml
@@ -257,7 +257,7 @@ The hosted cloud calls it from a Vercel Cron Job
 | `events.webhooks.wake.secret`    | `NEXTGEN_EVENTS_WEBHOOKS_WAKE_SECRET`    | (empty) | The bearer token of those calls                                     |
 
 The server sends a project's events to the webhooks the project created with
-`POST /webhooks`, signed, and retries a webhook that fails. It reaches them
+`POST /projects/{project_id}/webhooks`, signed, and retries a webhook that fails. It reaches them
 through the client the `httpclient` settings configure, so `deny_list` and
 `allow_list` decide which addresses a webhook may name: a webhook to
 `localhost` is refused unless `allow_list` holds it. With several servers on

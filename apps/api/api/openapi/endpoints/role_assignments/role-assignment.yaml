@@ -1,0 +1,54 @@
+title: RoleAssignment
+description: |
+  A collaboration role assignment: it gives a user or a team a role on a project.
+  Check which of `user` or `team` is present. Those objects are always refs
+  (`user_id` / `team_id`); expand adds extra fields on the same object rather
+  than a sibling.
+type: object
+required:
+  - id
+  - project_id
+  - object_type
+  - role
+  - created_at
+properties:
+  id:
+    type: string
+    description: Managed assignment id (`asgn_<opaque>`).
+  project_id:
+    type: string
+    description: The project this role assignment is scoped to.
+  object_type:
+    type: string
+    enum:
+      - project
+    description: The type of object the role applies to. Always `project` for this API.
+  role:
+    type: string
+    enum:
+      - viewer
+      - editor
+      - admin
+    description: The role on the project.
+  created_at:
+    type: string
+    format: date-time
+    description: When the role assignment was created.
+  expires_at:
+    description: |
+      When the role assignment expires. Null when it does not expire. GET still
+      returns expired unrevoked role assignments; authorization ignores them.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+  user:
+    description: |
+      Present on a user role assignment. Omit on a team role assignment. Always a user-ref
+      (`user_id`); expand adds envelope fields on this same object.
+    $ref: role-assignment-user.yaml
+  team:
+    description: |
+      Present on a team role assignment. Omit on a user role assignment. Always a team-ref
+      (`team_id`); expand adds envelope fields on this same object.
+    $ref: role-assignment-team.yaml

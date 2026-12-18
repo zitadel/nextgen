@@ -6,7 +6,7 @@ cloud's origin (repo-root [`vercel.json`](../../vercel.json)). It answers the
 console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
 It also carries the server's webhook wake-ups over a Vercel queue
-([root ADR 101](../../docs/adrs/101-project-webhooks.md) §4, `src/webhook-wake.ts`).
+([root ADR 103](../../docs/adrs/103-project-webhooks.md) §4, `src/webhook-wake.ts`).
 
 One route sits outside `/cloud/`: `/telemetry/mixpanel/*`, the product
 analytics relay (`src/telemetry.ts`), at the path released CLIs and

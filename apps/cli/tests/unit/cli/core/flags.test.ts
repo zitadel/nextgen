@@ -45,10 +45,8 @@ const WIDE_VALUES: Placeholders = { max: 3 };
 describe("a flag that must not be blank", () => {
   it("refuses an empty value, where oclif's own check passes it", async () => {
     const result = await runCliForTest([
-      "auth-method",
-      "sso",
-      "enable",
-      "--provider",
+      "connection",
+      "add",
       "google",
       "--client-id",
       "",
@@ -63,10 +61,8 @@ describe("a flag that must not be blank", () => {
 
   it("refuses a value that is only whitespace", async () => {
     const result = await runCliForTest([
-      "auth-method",
-      "sso",
-      "enable",
-      "--provider",
+      "connection",
+      "add",
       "google",
       "--client-id",
       "   ",
@@ -79,15 +75,7 @@ describe("a flag that must not be blank", () => {
   it("still refuses a missing value the way oclif always did", async () => {
     // Unquoted `--client-id $UNSET` drops the word entirely; that path was
     // never broken and must keep its own wording.
-    const result = await runCliForTest([
-      "auth-method",
-      "sso",
-      "enable",
-      "--provider",
-      "google",
-      "--client-id",
-      "--json",
-    ]);
+    const result = await runCliForTest(["connection", "add", "google", "--client-id", "--json"]);
 
     expect(result.exitCode).not.toBe(0);
     expect((parseJson(result.stdout) as { message: string }).message).toContain("expects a value");

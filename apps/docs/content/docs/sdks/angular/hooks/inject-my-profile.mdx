@@ -3,7 +3,7 @@ title: injectMyProfile
 description: Read the signed-in user's own profile from Angular components.
 ---
 
-`injectMyProfile()` reads the signed-in user's own profile, for your own account UI. It calls `GET /users/me`. Components that call it with the same options share one read.
+`injectMyProfile()` reads the signed-in user's own profile, for your own account UI. It calls `GET /projects/{project_id}/users/me`. Components that call it with the same options share one read.
 
 ## Usage
 
@@ -30,7 +30,7 @@ Call it in an injection context, such as a field initializer or the constructor 
 
 ## Options
 
-The hook takes an optional `{ project_id }`. Leave it out to read the project from `configureZitadel()`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes an optional `{ project_id }`. Leave it out to read the project that `provideZitadel()` registers in `app.config.ts`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

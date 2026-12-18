@@ -7,7 +7,7 @@ import type {
 import { errorFieldNames, errorMessage } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/date";
 
-/** A project's webhook, as `GET /webhooks` and `GET /webhooks/{webhook_id}` return it: never with its secret. */
+/** A project's webhook, as `GET /projects/{project_id}/webhooks` and `GET /projects/{project_id}/webhooks/{webhook_id}` return it: never with its secret. */
 export type Webhook = ListWebhooks200WebhooksItem;
 
 /** How many webhooks a project holds at most; one more answers `webhook.limit_reached`. */

@@ -62,7 +62,7 @@ func (f *webhookDeliveryFixture) expectDecryption() {
 }
 
 // A delivery is signed with the webhook's secret, and also with the one a
-// rotation replaced until that one expires (ADR 101 §3).
+// rotation replaced until that one expires (ADR 103 §3).
 func TestWebhookDeliveryAdapter_WebhookSecrets(t *testing.T) {
 	at := time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
@@ -94,7 +94,7 @@ func TestWebhookDeliveryAdapter_WebhookSecrets(t *testing.T) {
 }
 
 // A secret that cannot be decrypted is an error, the previous one's too:
-// the caller fails the delivery rather than sign with less (ADR 101 §3).
+// the caller fails the delivery rather than sign with less (ADR 103 §3).
 func TestWebhookDeliveryAdapter_WebhookSecretsFailsOnAnUnreadableSecret(t *testing.T) {
 	at := time.Now()
 	for name, hook := range map[string]domain.Webhook{
@@ -133,15 +133,13 @@ func TestWebhookDeliveryAdapter_WebhookEventsVisible(t *testing.T) {
 	}{
 		{"the platform project, without a read", "proj_platform", func(*servicemocks.MockAllStatements) {}, true},
 		{"claimed", "proj_1", func(s *servicemocks.MockAllStatements) {
-			s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
-			s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{}, nil)
+			s.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
 		}, true},
 		{"unclaimed", "proj_1", func(s *servicemocks.MockAllStatements) {
-			s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
-			s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, noRow)
+			s.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1"}, nil)
 		}, false},
 		{"gone", "proj_1", func(s *servicemocks.MockAllStatements) {
-			s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(nil, noRow)
+			s.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(nil, noRow)
 		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,14 +154,14 @@ func TestWebhookDeliveryAdapter_WebhookEventsVisible(t *testing.T) {
 
 	t.Run("a failed read is an error, not hidden", func(t *testing.T) {
 		f := newWebhookDeliveryFixture(t)
-		f.statements.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(nil, errors.New("failed to connect"))
+		f.statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(nil, errors.New("failed to connect"))
 		_, err := f.adapter.WebhookEventsVisible(t.Context(), "proj_1")
 		require.Error(t, err)
 	})
 }
 
 // Disabling a webhook and its webhook.disabled event are one transaction,
-// and the event says why, with the system as its actor (ADR 101 §4).
+// and the event says why, with the system as its actor (ADR 103 §4).
 func TestWebhookDeliveryAdapter_DisableWebhookWritesItsEvent(t *testing.T) {
 	at := time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
 	hook := &domain.Webhook{ProjectID: "proj_1", ID: "hook_1", Secret: "enc:whsec_new", URL: "https://api.acme.com/hooks?token=t0p"}
