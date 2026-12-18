@@ -120,13 +120,13 @@ function createInvitation(body: unknown): string {
 test("a project invitation is created with flags, not --data", () => {
   const sample = createInvitation({
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     metadata: { name: "John Doe" },
     replaces_invitation_id: "inv_1",
   });
 
   expect(sample).toContain(
-    `${cli} invitation create --relation editor --name 'John Doe' --replaces inv_1`,
+    `${cli} invitation create --role editor --name 'John Doe' --replaces inv_1`,
   );
 });
 

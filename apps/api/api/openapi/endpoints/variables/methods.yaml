@@ -1,6 +1,7 @@
 get:
   operationId: listVariables
   x-zitadel-cli: variable list
+  x-zitadel-availability: both
   summary: List a project's variables
   description: |
     Returns the project's variables, keyed by name, each with its value for
@@ -12,7 +13,7 @@ get:
   tags:
     - Variables
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/variable-kind.yaml
   security:
     - oauth2:
@@ -25,12 +26,31 @@ get:
         application/json:
           schema:
             $ref: variables-by-kind.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listVariables-forbidden.yaml
+    '404':
+      $ref: errors/listVariables-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: listVariables-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 patch:
   operationId: setVariables
   x-zitadel-cli: variable set
+  x-zitadel-availability: both
   x-zitadel-takes-secret: true
   summary: Set a project's variables
   description: |
@@ -59,7 +79,7 @@ patch:
   tags:
     - Variables
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/variable-kind.yaml
   security:
     - oauth2:
@@ -89,5 +109,23 @@ patch:
         application/json:
           schema:
             $ref: variables-by-kind.yaml
+    '400':
+      $ref: errors/setVariables-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/setVariables-forbidden.yaml
+    '404':
+      $ref: errors/setVariables-not-found.yaml
+    '500':
+      $ref: errors/setVariables-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: setVariables-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

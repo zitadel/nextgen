@@ -6,6 +6,7 @@ import {
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr, proxyPathAttr } from "@zitadel/sdk-core/types";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
@@ -27,7 +28,9 @@ import {
   type ZitadelLogoutEventMap,
   type ZitadelSessionEventMap,
 } from "@zitadel/sdk-core/types";
+import { sessionGate } from "@zitadel/sdk-core/session";
 import * as React from "react";
+
 /*
  * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
@@ -35,6 +38,7 @@ import * as React from "react";
 import "@zitadel/components";
 
 import type { ZitadelWidgetAttributes } from "./types.js";
+import { useSession } from "./hooks/session.js";
 
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
@@ -60,6 +64,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export {
   useMyProfile,
@@ -72,7 +83,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export { useUser } from "./hooks/user.js";
@@ -236,30 +246,6 @@ function projectAttributes(props: {
   };
 }
 
-/**
- * Maps a proxy path to the value its attribute and property must carry.
- *
- * An explicit empty proxy path means the origin root, because the API client strips trailing
- * slashes. The element, however, treats an empty `proxy-path` as unset and falls back to
- * `/__nextgen`. The value `/` survives that and normalizes to the root.
- *
- * @param path - The proxy path, or `undefined` when unset.
- * @returns `/` for an empty path, otherwise the path unchanged.
- */
-function proxyPathAttr(path: string | undefined): string | undefined {
-  return path === "" ? "/" : path;
-}
-
-/**
- * Maps a boolean prop to the value of a boolean attribute.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
 const ZitadelLoginElementReact = createComponent({
   react: React,
   tagName: widgetTags.login,
@@ -354,8 +340,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The attributes `purpose`, `flow-name`, `resume-flow-id`, `post-sign-in-url`, `project-id`,
  * `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang`, `suppress-header`,
@@ -383,8 +369,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * @example
  * ```tsx
@@ -436,9 +422,9 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         variant={props.variant}
         theme={props.theme}
         lang={props.lang}
-        suppress-header={flag(props.suppressHeader)}
-        suppress-password-toggle={flag(props.suppressPasswordToggle)}
-        force-post-sign-in-url={flag(props.forcePostSignInUrl)}
+        suppress-header={flagAttr(props.suppressHeader)}
+        suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
+        force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
         flow-name={props.flowName}
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
@@ -473,8 +459,7 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * `proxyPath` props as attributes, and forwards the widget's `zitadel-signout` event as the
  * optional `onSignout` callback and its `zitadel-session-error` event as the optional `onSessionError`
  * callback. Use it in an account menu or a profile page. A callback may
- * return a promise: the component registers it on the `waitUntil` of the event detail, so the
- * widget waits for it, for at most two seconds, before it navigates.
+ * return a promise, but nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`.
  *
  * The project attributes, including `publishable-key` and `theme`, are written into server
  * markup, and an empty `postSignOutUrl` writes no attribute. A forwarded `ref` resolves to the
@@ -534,9 +519,7 @@ export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttri
  *
  * The component binds the project handle as a DOM property, or the discrete `projectId` and
  * `proxyPath` props as attributes, and forwards the widget's `zitadel-signout` event as the
- * optional `onSignout` callback. A callback may return a promise: the component registers it on
- * the `waitUntil` of the event detail, so the widget waits for it, for at most two seconds,
- * before it navigates. The project attributes, including `publishable-key`, `heading`,
+ * optional `onSignout` callback. A callback may return a promise, but nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. The project attributes, including `publishable-key`, `heading`,
  * `logout-label`, `variant`, `theme` and `suppress-header`, are written into server markup. A
  * forwarded `ref` resolves to the underlying `<zitadel-session>` element.
  *
@@ -565,7 +548,7 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
         logout-label={props.logoutLabel}
         variant={props.variant}
         theme={props.theme}
-        suppress-header={flag(props.suppressHeader)}
+        suppress-header={flagAttr(props.suppressHeader)}
         {...projectAttributes(props)}
         post-sign-out-url={props.postSignOutUrl || undefined}
         ref={ref}
@@ -577,3 +560,79 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
 );
 
 ZitadelSession.displayName = "ZitadelSession";
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedIn } from "@zitadel/sdk-react";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedIn>
+ *       <a href="/profile">Profile</a>
+ *     </ZitadelSignedIn>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedIn({
+  children,
+}: {
+  children?: React.ReactNode | (() => React.ReactNode);
+}): React.ReactElement {
+  const shown = sessionGate(useSession()) === "signed-in";
+  const visible = shown ? children : null;
+  const content = typeof visible === "function" ? visible() : visible;
+  return <>{content}</>;
+}
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedOut } from "@zitadel/sdk-react";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedOut>
+ *       <a href="/login">Sign in</a>
+ *     </ZitadelSignedOut>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedOut({
+  children,
+}: {
+  children?: React.ReactNode | (() => React.ReactNode);
+}): React.ReactElement {
+  const shown = sessionGate(useSession()) === "signed-out";
+  const visible = shown ? children : null;
+  const content = typeof visible === "function" ? visible() : visible;
+  return <>{content}</>;
+}

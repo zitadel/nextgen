@@ -137,6 +137,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT",
+		"NEXTGEN_ENV",
 		"NEXTGEN_INSTRUMENTATION_METRIC_DROP",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
@@ -149,6 +150,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_OAUTH_ENABLED",
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT",
 		"NEXTGEN_PLATFORM_OPERATORS",
+		"NEXTGEN_PLATFORM_ROOT_USER_ID",
 		"NEXTGEN_SERVER_ADDRESS",
 		"NEXTGEN_SERVER_CONSOLE_ENABLED",
 		"NEXTGEN_SERVER_CONSOLE_ORIGINS",
@@ -463,6 +465,47 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
+func TestPrepareServerShapesAContainerDeployment(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("NEXTGEN_ENV", "preview")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CRON_SECRET", "")
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://pr-1-123.europe-west3.run.app")
+	t.Setenv("NEXTGEN_SERVER_CONSOLE_ENABLED", "false")
+
+	args, err := prepareServer(nil)
+	require.NoError(t, err, "a container drains its own jobs, so it needs no cron secret")
+
+	assert.Contains(t, args, "--seed=false", "the start script seeded before the server")
+	assert.Contains(t, args, "--require-schema", "a revision whose migrations did not run must not serve")
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "the container serves the console it embeds")
+	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"), "where the cloud's console build expects to be")
+	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "no Vercel proxy names the request")
+	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
+	assert.Empty(t, os.Getenv("GOMEMLIMIT"), "a container's cgroup carries its memory limit")
+	assert.Equal(t, "gcp", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"), "Cloud Logging reads severity and trace from gcp's field names")
+	assert.Equal(t, "https://pr-1-123.europe-west3.run.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
+	assert.Contains(t, os.Getenv("NEXTGEN_DATABASE_POSTGRES"), "/"+previewName(t)+"?", "a preview serves its branch's database")
+	config, err := os.ReadFile(filepath.Join(os.Getenv("NEXTGEN_SERVER_DATA_DIR"), configFile))
+	require.NoError(t, err)
+	assert.NotContains(t, string(config), "trigger_secret", "the server purges and drains by itself")
+}
+
+func TestDeploymentEnvTreatsAnUnknownContainerEnvAsProduction(t *testing.T) {
+	for _, tc := range []struct{ nextgen, vercel, want string }{
+		{"preview", "", "preview"},
+		{"production", "", "production"},
+		{"prod", "preview", "production"},
+		{"", "preview", "preview"},
+		{"", "", ""},
+	} {
+		t.Setenv("NEXTGEN_ENV", tc.nextgen)
+		t.Setenv("VERCEL_ENV", tc.vercel)
+		assert.Equal(t, tc.want, deploymentEnv(), "NEXTGEN_ENV=%q VERCEL_ENV=%q", tc.nextgen, tc.vercel)
+	}
+}
+
 // The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
@@ -727,8 +770,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 	for _, name := range []string{
 		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
-		"grants", "idps", "policies", "projects", "releases", "schemas", "sessions", "teams",
-		"users", "variables",
+		"connections", "policies", "projects", "releases", "role_assignments", "schemas", "sessions",
+		"teams", "users", "variables",
 	} {
 		server = append(server, "/"+name, "/"+name+"/x_1/y")
 	}
@@ -1101,33 +1144,34 @@ func TestPrepareServerRendersTheBootstrapAdminDocument(t *testing.T) {
 	assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"))
 }
 
-func TestPrepareServerMakesTheBootstrapAdminAnOperator(t *testing.T) {
+func TestPrepareServerMakesTheBootstrapAdminTheRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"project_id":"proj_platform","id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"), "the root account is a platform admin by being root")
 }
 
-func TestPrepareServerKeepsConfiguredOperators(t *testing.T) {
+func TestPrepareServerKeepsAConfiguredRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
-	t.Setenv("NEXTGEN_PLATFORM_OPERATORS", "user_support")
+	t.Setenv("NEXTGEN_PLATFORM_ROOT_USER_ID", "user_root")
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_support", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_root", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
-func TestPrepareServerNamesNoOperatorWithoutABootstrapAdmin(t *testing.T) {
+func TestPrepareServerNamesNoRootWithoutABootstrapAdmin(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
 func TestPrepareServerLocallyKeepsTheConfiguredDatabase(t *testing.T) {
@@ -1301,6 +1345,7 @@ func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
 
 			assert.Equal(t, !tc.seeds, slices.Contains(args, "--seed=false"), "args: %q", args)
 			assert.Equal(t, tc.seeds, slices.Contains(args, "--user-file"), "args: %q", args)
+			assert.NotContains(t, args, "--require-schema", "a Vercel function's build migrated; a cold start skips the check")
 			adminPath := filepath.Join(dataDir, adminFile)
 			if tc.seeds {
 				assert.FileExists(t, adminPath)
@@ -1308,7 +1353,7 @@ func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
 				assert.NoFileExists(t, adminPath)
 			}
 			assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"), "the server process never carries the document")
-			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 		})
 	}
 }
@@ -1384,7 +1429,7 @@ func TestRunSeedSeedsAPreviewWithTheFunctionsConfiguration(t *testing.T) {
 	assert.Equal(t, "https://cloud-git-feature-zitadel.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"),
 		"the platform project's primary origin is where the function will be reached")
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT"))
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 	assert.NoFileExists(t, configPath, "the build machine keeps no copy of the master key")
 	assert.NoFileExists(t, adminPath)
 }
@@ -1706,6 +1751,43 @@ func TestRunDropPreviewDryRunDropsNothing(t *testing.T) {
 	assert.Empty(t, *dropped)
 }
 
+func TestRunDropPreviewDropsClosedBranchesSooner(t *testing.T) {
+	dsns, dropped, idleBefore := stubDropDatabase(t)
+	now := time.Now()
+	stubListDatabases(t,
+		stamped(t, "preview_open_recent", "feature/open", now.Add(-10*24*time.Hour)),
+		stamped(t, "preview_open_idle", "feature/open-idle", now.Add(-40*24*time.Hour)),
+		stamped(t, "preview_closed_recent", "feature/closed-today", now.Add(-time.Hour)),
+		stamped(t, "preview_closed", "feature/closed", now.Add(-5*24*time.Hour)),
+		stamped(t, "preview_closed_old", "feature/closed-old", now.Add(-50*24*time.Hour)),
+		previewDatabase{name: "preview_unstamped"},
+	)
+	open := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(open, []byte("feature/open\nfeature/open-idle\n\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	require.NoError(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", open, "--closed-idle-days", "3"}))
+	assert.Equal(t, []string{"preview_open_idle", "preview_closed_old", "preview_closed"}, *dropped,
+		"an open pull request's database after 30 days, any other after 3; recent and undated ones kept")
+	assert.Equal(t, []string{migratorURL, migratorURL}, *dsns, "one drop per cutoff")
+	require.Len(t, *idleBefore, 2)
+	assert.WithinDuration(t, now.Add(-30*24*time.Hour), (*idleBefore)[0], time.Minute)
+	assert.WithinDuration(t, now.Add(-3*24*time.Hour), (*idleBefore)[1], time.Minute,
+		"the drop rechecks a closed branch's stamp against the shorter cutoff")
+}
+
+func TestRunDropPreviewRefusesAnEmptyOpenBranchList(t *testing.T) {
+	_, dropped, _ := stubDropDatabase(t)
+	stubListDatabases(t, stamped(t, "preview_closed", "feature/closed", time.Now().Add(-5*24*time.Hour)))
+	empty := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(empty, []byte("\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", empty, "--closed-idle-days", "3"}), "names no open pull request")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", filepath.Join(t.TempDir(), "missing"), "--closed-idle-days", "3"}), "read open branches")
+	assert.Empty(t, *dropped)
+}
+
 func TestIdlePreviewDatabases(t *testing.T) {
 	cutoff := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	idle, undated := idlePreviewDatabases([]previewDatabase{
@@ -1733,6 +1815,10 @@ func TestRunDropPreviewRefusesBadInput(t *testing.T) {
 	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "-1"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{"--idle", "30"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{""}), "Git branch")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--closed-idle-days", "3"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", "f"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "3", "--open-branches", "f", "--closed-idle-days", "30"}), "no longer than open ones")
+	assert.ErrorContains(t, runDropPreview([]string{"--open-branches", "f", "--closed-idle-days", "3", branch}), "go together", "only with an idle sweep")
 
 	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", "")
 	assert.ErrorContains(t, runDropPreview([]string{branch}), "CLOUD_MIGRATOR_DATABASE_URL")

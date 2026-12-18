@@ -20,26 +20,22 @@ const (
 
 // claimStateStatements is what loadProjectClaim reads.
 type claimStateStatements interface {
-	GetProjectByID(ctx context.Context, id string) (*domain.Project, error)
-	GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error)
+	GetProject(ctx context.Context, id string, opts ProjectQueryOptions) (*domain.Project, error)
 }
 
 // loadProjectClaim reads a project's claim state (ADR 046 / 049): claimed once
 // it holds an active owning-team grant, the claim source of truth
 // (ADR 054 §2).
 func loadProjectClaim(ctx context.Context, stmts claimStateStatements, projectID string) (projectClaim, error) {
-	_, err := stmts.GetProjectByID(ctx, projectID)
+	project, err := stmts.GetProject(ctx, projectID, ProjectQueryOptions{OwningTeam: true})
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return projectGone, nil
 		}
 		return projectGone, domain.ErrInternal(err).WithMessage("failed to load project claim state")
 	}
-	if _, err := stmts.GetActiveOwningTeamGrant(ctx, projectID); err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return projectUnclaimed, nil
-		}
-		return projectGone, domain.ErrInternal(err).WithMessage("failed to load project claim state")
+	if project.OwningTeamID == "" {
+		return projectUnclaimed, nil
 	}
 	return projectClaimed, nil
 }

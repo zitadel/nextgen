@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Svelte SDK (`@zitadel/sdk-svelte`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Svelte 5. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Svelte components.
+The Svelte SDK (`@zitadel/sdk-svelte`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Svelte 5. It exports `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` as Svelte components.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Svelte single-page app has no server of its own. In development, the Vite dev server forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
@@ -177,7 +177,6 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/svelte/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/svelte/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/svelte/hooks/use-my-teams) reads the teams the signed-in user belongs to.
-- [`useMyProjects`](/docs/sdks/svelte/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
 ## How requests reach Zitadel
 
@@ -186,6 +185,22 @@ It also exports account hooks, which read the signed-in user's own data for an a
   <Step>In development, the Vite proxy from [Local development](#local-development) forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
   <Step>In production, you supply the same-origin proxy yourself, as a plain rewrite too ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
 </Steps>
+
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, put the base in front of `postSignInUrl` and `postSignOutUrl`. The widgets navigate to them as written, so a bare `/` leaves the base. `proxyPath` stays `/__nextgen`.
+
+Without a base path:
+
+```svelte
+<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+```
+
+Under `/base`:
+
+```svelte
+<ZitadelLogin {project} purpose="login" postSignInUrl="/base/" />
+```
 
 ## Render on the server
 

@@ -106,7 +106,7 @@ Canonical examples:
 
 | Region | Component |
 | --- | --- |
-| Nav chrome | `Sidebar` (`collapsible="icon"`; mobile = persistent icon rail) |
+| Nav chrome | `Sidebar` (`collapsible="icon"`): 256px extended, a 48px icon rail collapsed, 32px rows inset 8px in both. It starts extended from 1024px and as the rail below, until the person toggles it; under 768px the rail stays and the toggle opens the list as a sheet |
 | Org/project picker | `Popover` + `Badge` |
 | List filters | `ResourceFilter` (`src/components/resource-filter.tsx`), by the "List filters" recipe below |
 | Users table | `Table`, `Avatar`, `Badge`, `DropdownMenu`, `Button`; `HoverCard` (identity), `Popover` (attributes) |
@@ -116,13 +116,15 @@ Canonical examples:
 | Any searchable picker | `Combobox` (`src/components/ui/combobox.tsx`) |
 | Labelled form control | `Field` + `FieldLabel` (+ `FieldError` for invalid) |
 | Create or edit drawer | `FormSheet` (`src/components/form-sheet.tsx`) |
+| A form of a field or two, or a link shown once, in a dialog | `FormDialog` (`src/components/form-dialog.tsx`): Add origin, Invite member and the replacement invitation's link |
 | Mutation error inside a form or card | `FormError` (`src/components/form-error.tsx`) |
 | Field with a control inside its frame (a copy button under a message) | `InputGroup` (`src/components/ui/input-group.tsx`) |
 | Button that is submitting | `Button` with `loading` |
-| Row actions menu | `RowMenu` (`src/components/resource-list.tsx`) |
+| Row actions menu | `RowMenu` (`src/components/resource-list.tsx`), always the vertical ellipsis |
 | Screen outside the app shell (sign-in, claim, server unavailable) | `StandaloneScreen` + `StandaloneMessage` (`src/components/standalone-screen.tsx`) |
 | Centred state in place of a screen's content (the project picker) | `Empty` (`src/components/ui/empty.tsx`) |
 | A directory or tab with nothing in it yet, where the design draws a card in place of its table; the docs link only where the design draws one | `ResourceEmpty` (`src/components/resource-empty.tsx`) |
+| A table whose search or filter matches nothing, or a list whose design draws no first-use card | `ResourceEmptyRow` (`action` beside the message, `note` under it) |
 
 ### Status tones
 
@@ -142,8 +144,15 @@ A hard stop that is not one state among several (a revoked release) is the
 tinted `destructive` `Badge` with no dot, not a tone.
 
 Shared text styles (`PAGE_TITLE`, `SECTION_HEADING`, `SUBSECTION_HEADING`,
-`OVERLINE`, `EYEBROW`, the panel table cells) live in
-`src/components/typography.ts`.
+`OVERLINE`, `EYEBROW`, the panel table cells, `MONO_VALUE`, `SECONDARY_LINK`)
+live in `src/components/typography.ts`.
+
+- `MONO_VALUE`, 12/20 monospace: an identifier or value in a row or cell, such
+  as a client ID or a variable's value.
+- `SECONDARY_LINK`: a link to a referenced configuration (the schema a user is
+  on). `muted-foreground` at rest, `foreground` on hover, never underlined. A
+  primary name link is `RESOURCE_ROW_LINK`.
+- A form label's `FieldOptionalIndicator` reads "(optional)".
 
 - `SECTION_HEADING`, 16/20 (Figma `zitadel/section-heading`): every primary card
   and section title, the project page's Project details, Origins and Variables
@@ -172,7 +181,8 @@ own. Do not add a per-screen wrapper with its own padding.
 | Region | Value |
 | --- | --- |
 | Page top | 20px at `lg`, 16px below |
-| Page gutter | 16px |
+| Page gutter | 24px at `lg`, 16px below |
+| Page width | `width`: `default` centres the content at up to 1120px (`--zl-container-page-default`); `narrow` at up to 704px (`--zl-container-settings`: Profile and the cloud's Billing, Support and Email); `full` takes the main area less the gutters (Users, Events). No screen sets a width of its own per breakpoint |
 | Page bottom | 32px |
 | Title row | 36px, title centred: `PAGE_TITLE_ROW` in `typography.ts`, used by lists, settings and System; a detail screen's `DetailHeader` has its own 24px title row |
 | Fill | `fill`: at `lg`, exactly the height under the 56px top bar, as a column; the part that should take the rest uses `flex-1` with `min-h-0`, or with the least height it can show (Branding's card). Never a `100vh` offset |
@@ -196,42 +206,52 @@ then `ResourceHeaderRow` +
 `ResourceHeadCell`, `ResourceRow`, `ResourceEmptyRow` (a filter that matches
 nothing; a directory or tab whose design draws a card when it has nothing yet takes `ResourceEmpty`) and `LoadMore`. A
 fractional grid takes `RESOURCE_TABLE_FIXED`, which scrolls the table inside
-its card below 576px rather than squeezing the cells.
+its card below 576px rather than squeezing the cells. The card is a
+`ResourceScrollCard`, which pins the row-menu column (`ResourceMenuHead` over
+`ResourceMenuCell`) to its right edge.
 
 | Region | Value |
 | --- | --- |
-| Page | `Page` — 16px gutter, the same inset as the table; 20px top at `lg` |
-| Header gutter | 24px at `lg`, the page gutter plus 8px; 16px below it |
+| Page | `Page`: 24px gutter at `lg`, 16px below; the title and the table share its left edge; 20px top at `lg` |
 | Title row | 36px with or without the Add button (`PAGE_TITLE_ROW`), as settings and System; detail screens use `DetailHeader` |
 | Table top | 20px under the title row at `lg`, 16px below |
-| Table head | 56px tall, 24px leading / 16px trailing inset |
+| Table head | `--resource-head` tall (44px comfortable, 40px compact), 24px leading / 16px trailing inset |
 | Table cell | 56px tall, 24px inset, 8px block padding |
-| Row density | `RESOURCE_DENSITY` on the table's card sets the height for every head and body cell: `comfortable` (56px, the default) or `compact` (40px, 4px block padding, `RowMenu size="icon-xs"`; Events). Never restate a height per cell |
-| Head label | display face, 12/16, 0.72px tracking, `foreground` |
+| Row density | `RESOURCE_DENSITY` on the table's card sets `--resource-head` and the body row height: `comfortable` (44px head, 56px rows, the default) or `compact` (40px head, 40px rows, 4px block padding, `RowMenu size="icon-xs"`; Events). Never restate a height per cell |
+| Head label | display face, 12/16, 0.72px tracking, uppercase, `muted-foreground` |
+| Row | `ResourceRow` takes the hover fill and pointer cursor only with `onOpen`; a row that opens nothing takes no hover fill. Every row tints while its menu is open |
+| Row link | `RESOURCE_ROW_LINK`, `foreground`, medium weight, no underline on hover: the row's hover fill is the cue |
+| Row menu | `RowMenu`, always the vertical ellipsis; `size` is `icon` or `icon-xs` |
 | Row icon | 16px, stroke 1.5, `muted-foreground`, 10px to its label |
 
-Two things are deliberately **not** shared, because the designs genuinely differ:
+**Column widths** follow
+[UI-01](../../../docs/design/console/ui-patterns/01-tables-and-resource-lists.md#5-variants--exceptions):
 
-- **Column widths.** Teams sits on a fixed 248px grid. Users and Projects
-  clamp their name cell and let their ID column (`ResourceIdCell`) absorb the
-  slack and truncate (D20, D21). The Users table takes the properties a viewer
-  pins, so it has no fixed grid to share, and bounds its width (D23): the
-  unpinned attributes share one 280px Attributes column, so the default
-  columns fit 1024px. Pinning enough columns scrolls the table under its
-  sticky row-menu column, and from 640px its sticky User column
-  (`RESOURCE_STICKY_END` / `RESOURCE_STICKY_START` with `useScrollEdges`).
-- **The header block above the table.** Each frame places its own toolbar, so
-  the table's top margin stays with the screen.
+- `RESOURCE_COLUMN` fixes Status (160px) and dates (180px), an ID column is 200px
+  and cuts its id in the middle (`ResourceIdCell`), and the menu column is as
+  wide as its cell (`ResourceMenuHead`). A column that holds more or less than
+  the badge or the date sets its own: an invitation's status with its reason, a
+  request's status code, an event's time to the millisecond.
+- The identifying column takes what the others leave: it has no width in a
+  `RESOURCE_TABLE_FIXED` table, and is `RESOURCE_CELL_LEAD` in the others. What
+  is left is the screen's, narrower than the identifying column.
+- The Users table takes the properties a viewer pins, so it has no fixed grid,
+  and bounds its width (D23): the unpinned attributes share one 280px Attributes
+  column. A table wider than its card scrolls under its sticky row-menu column,
+  and from 640px its sticky User column (`ResourceMenuCell`, and
+  `RESOURCE_STICKY_START` with `ResourceScrollCard`).
+
+The header block above the table is deliberately **not** shared: each frame
+places its own toolbar, so the table's top margin stays with the screen.
 
 Where a design reserves a trailing column for a row menu, keep the column even if
 the menu is not built — dropping it re-spreads every other column and moves them
 off the design's grid.
 
-Two values here look like something they are not: the head label is
-`foreground`, not the `muted-foreground` it resembles at a
-glance; and the design's Lucide glyphs are drawn at **stroke 1.5**, where
-`lucide-react` defaults to 2 — a glyph at the default weight reads heavier than
-the design even though its box measures correctly.
+One value here looks like something it is not: the design's Lucide glyphs are
+drawn at **stroke 1.5**, where `lucide-react` defaults to 2: a glyph at the
+default weight reads heavier than the design even though its box measures
+correctly.
 
 ### List filters
 
@@ -292,8 +312,8 @@ row and cards 16px apart (`DETAIL_STACK`).
 
 Settings (Profile) is a different composition: a bare title over one card of
 labelled rows, in a centred column `--zl-container-settings` wide. Compose
-`Page` + `SettingsColumn` (`src/components/layout.tsx`), a `DETAIL_TITLE`
-heading with no header gutter, then `SettingsCard`
+`<Page width="narrow">` (`src/components/layout.tsx`), a `DETAIL_TITLE`
+heading, then `SettingsCard`
 (`src/components/settings-card.tsx`) holding `Field` rows: 24px inset, 20px
 block, 16px between rows. No icon tile and no identity line: a settings screen
 is not a resource with an id.
@@ -309,8 +329,8 @@ release's menu) sits at the right, beside the title and the line together.
 
 | Region        | Value                                                 |
 | ------------- | ----------------------------------------------------- |
-| Page          | `Page` — 16px gutter, 20px top at `lg`, as every screen |
-| Header gutter | 24px — the page gutter plus 8px                        |
+| Page          | `Page`: 24px gutter at `lg`, 16px below; 20px top at `lg`, as every screen |
+| Header        | flush with the cards under it, no inset of its own     |
 | Parent link   | 14/20 muted, 8px over the title row; only where the list is not in the sidebar |
 | Title row     | 24px icon tile (`ICON_PLATE`) on a resource, 8px to a 24/24 display-face title, status 8px after |
 | Identity line | 16px under the title row; 12/16, value 4px after its label, a 1px by 16px rule with 8px either side |
@@ -363,7 +383,8 @@ frame.
   not an affordance.
 - **Error copy belongs to the API.** ADR 030 makes the payload's `message` the
   human-facing string; render it verbatim. Read it from the response **body** —
-  `ApiError.message` is a transport string (`POST /users returned 409`).
+  `ApiError.message` is a transport string (`POST /users returned 409`). Where
+  a frame words a refusal itself, map it by the payload's `code`.
 
 ## Theming (dark / light)
 

@@ -1,5 +1,6 @@
 delete:
   operationId: revokeMyConsent
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Revoke my consent
   description: |
@@ -24,7 +25,7 @@ delete:
     - sessionCookie: []
   parameters:
     - $ref: ../../../../../components/parameters/consent-id.yaml
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: The consent was revoked and its client's refresh tokens ended.
@@ -35,18 +36,27 @@ delete:
           schema:
             $ref: ../../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
+      $ref: errors/revokeMyConsent-forbidden.yaml
       description: |
         The session belongs to a different project than `project_id`, or the
         request did not carry the session's CSRF token.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '404':
       description: The user has no consent with this ID.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/schemas/errors/consent-not_found.yaml
+    '400':
+      $ref: errors/revokeMyConsent-bad-request.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: revokeMyConsent-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

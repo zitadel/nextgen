@@ -42,8 +42,8 @@ describe("package manifest", () => {
 
   it("declares its supported peer ranges", () => {
     expect(manifest.peerDependencies).toEqual({
-      "@qwik.dev/core": "^2.0.0-beta.45",
-      "@qwik.dev/router": "^2.0.0-beta.45",
+      "@qwik.dev/core": "^2.0.0-rc.6",
+      "@qwik.dev/router": "^2.0.0-rc.6",
     });
   });
 });

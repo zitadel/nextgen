@@ -74,6 +74,26 @@ func stubUserSchemas(stmts *servicemocks.MockAllStatements, schemas ...*domain.J
 			}
 			return nil, new(database.NoRowFoundError)
 		}).AnyTimes()
+	stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, _, id string) ([]string, error) {
+			var objectType string
+			for _, schema := range schemas {
+				if schema.URL == id && schema.ObjectType != nil {
+					objectType = *schema.ObjectType
+					break
+				}
+			}
+			if objectType == "" {
+				return nil, new(database.NoRowFoundError)
+			}
+			var urls []string
+			for _, schema := range schemas {
+				if schema.ObjectType != nil && *schema.ObjectType == objectType {
+					urls = append(urls, schema.URL)
+				}
+			}
+			return urls, nil
+		}).AnyTimes()
 	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, opts *database.ListOptions[domain.JSONSchemaField], _ service.JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {
 			objectType := schemaObjectTypeFilter(opts.Filter)

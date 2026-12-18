@@ -3,9 +3,9 @@ post:
   operationId: invitationAccepted
   summary: invitation.accepted
   description: |
-    An invitation was accepted. Grant events the acceptance writes carry
-    this event's `request_id`; there are none when the user already holds an
-    identical active grant.
+    An invitation was accepted. Role assignment events the acceptance writes
+    carry this event's `request_id`; there are none when the user already
+    holds an identical active role assignment.
 
     The body is the event as `GET /events` returns it.
   tags:

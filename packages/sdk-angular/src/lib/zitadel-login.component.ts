@@ -6,6 +6,7 @@ import { withDetail } from "@zitadel/sdk-core/types";
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 
 // Registers <zitadel-login> / <zitadel-logout> with the browser.
 import "@zitadel/components";
@@ -36,8 +37,8 @@ import "@zitadel/components";
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-login` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
@@ -70,6 +71,13 @@ import "@zitadel/components";
   selector: "zitadel-auth-login",
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  host: {
+    "(zitadel-flow-step)": "forwardFlowStep($event)",
+    "(zitadel-flow-input)": "forwardFlowInput($event)",
+    "(zitadel-flow-complete)": "forwardFlowComplete($event)",
+    "(zitadel-flow-redirect)": "forwardFlowRedirect($event)",
+    "(zitadel-flow-error)": "forwardFlowError($event)",
+  },
   template: `<zitadel-login
     #el
     [project]="project()"
@@ -90,11 +98,6 @@ import "@zitadel/components";
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
     [attr.suppress-password-toggle]="suppressPasswordToggle() ? '' : null"
-    (zitadel-flow-step)="forwardFlowStep($event)"
-    (zitadel-flow-input)="forwardFlowInput($event)"
-    (zitadel-flow-complete)="forwardFlowComplete($event)"
-    (zitadel-flow-redirect)="forwardFlowRedirect($event)"
-    (zitadel-flow-error)="forwardFlowError($event)"
   ></zitadel-login>`,
 })
 export class ZitadelLogin {
@@ -105,8 +108,8 @@ export class ZitadelLogin {
    * ZitadelLogin.projectId} and {@link ZitadelLogin.proxyPath}, as it does inside
    * the widget. It is bound as a DOM property, and its project id, proxy path and `url` are also
    * written as the `project-id`, `proxy-path` and `url` attributes, so server-rendered markup
-   * carries them before hydration. Unset, the widget falls back to the discrete inputs and then to
-   * the globally registered project.
+   * carries them before hydration. Unset, the widget falls back to the globally registered project,
+   * and then to the `projectId` attribute.
    *
    * @example
    * ```html
@@ -119,7 +122,7 @@ export class ZitadelLogin {
    *
    * Use it when you do not have a project handle. It is read only when {@link
    * ZitadelLogin.project} is unset, and it is written as the `project-id` attribute so it
-   * survives server rendering. Unset, the widget falls back to the globally registered project.
+   * survives server rendering. It is read only when no project is registered.
    *
    * @example
    * ```html
@@ -390,7 +393,7 @@ export class ZitadelLogin {
    */
   protected readonly proxyPathAttr = computed(() => {
     const path = this.project()?.proxyPath ?? this.proxyPath();
-    return path === "" ? "/" : (path ?? null);
+    return proxyPathAttr(path) ?? null;
   });
 
   private readonly elementRef = viewChild<ElementRef<ZitadelLoginElement>>("el");
@@ -408,7 +411,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-step` DOM event's detail to {@link ZitadelLogin.onFlowStep}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -419,7 +422,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-input` DOM event's detail to {@link ZitadelLogin.onFlowInput}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -431,7 +434,7 @@ export class ZitadelLogin {
    * Hands a `zitadel-flow-complete` DOM event's detail to {@link ZitadelLogin.onFlowComplete},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -443,7 +446,7 @@ export class ZitadelLogin {
    * Hands a `zitadel-flow-redirect` DOM event's detail to {@link ZitadelLogin.onFlowRedirect},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -454,7 +457,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-error` DOM event's detail to {@link ZitadelLogin.onFlowError}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */

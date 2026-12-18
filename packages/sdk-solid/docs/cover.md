@@ -13,6 +13,7 @@ button without building any of the screens yourself.
   where a visitor ends their session.
 - {@link ZitadelSession} renders the "signed in as" card (`<zitadel-session>`)
   with a sign-out action. Use it after sign-in to show who is signed in.
+- {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link useSession} tells your own components whether a user is signed in
   and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link sessionStore} reads the same session outside components in the browser; on a server it reads nothing and stays `loading`.
@@ -49,8 +50,7 @@ The widgets call the Zitadel API through a same-origin proxy path, `/__nextgen`
 by default. Your app's host or dev proxy must forward that path to the
 backend. Widget events (`zitadel-flow-complete`, `zitadel-signout` and the
 others) reach your optional callbacks as the event `detail`; when a callback
-for a navigating event returns a promise, the widget waits for it (up to two
-seconds) before it navigates.
+for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it (up to two seconds) before it navigates. Nothing waits for an `onSignout` callback.
 
 ## Edge runtimes
 

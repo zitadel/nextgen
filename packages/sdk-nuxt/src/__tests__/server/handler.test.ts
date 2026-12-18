@@ -57,7 +57,9 @@ describe("module server handler", () => {
     const handle = await moduleHandler({ url: "http://zitadel.test", projectSecret: "" });
 
     await handle(
-      new Request("http://localhost:3000/__nextgen/api/v1/sessions/exchange", { method: "POST" }),
+      new Request("http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange", {
+        method: "POST",
+      }),
     );
 
     const init = upstream.mock.calls[0]?.[1] as RequestInit;
@@ -167,10 +169,15 @@ describe("middlewareOptions", () => {
   it.each([
     ["the stored project", { projectId: "proj_server" }, "proj_server"],
     ["the public project id", { projectId: "" }, "proj_public"],
+    ["a stored project that Nuxt parsed to a number", { projectId: 123456 }, "123456"],
   ])("holds sessions to %s", (_label, zitadel, expected) => {
     expect(middlewareOptions(zitadel, { zitadelProjectId: "proj_public" }).projectId).toBe(
       expected,
     );
+  });
+
+  it("holds sessions to a public project id that Nuxt parsed to a number", () => {
+    expect(middlewareOptions({}, { zitadelProjectId: 123456 }).projectId).toBe("123456");
   });
 
   it("leaves the options Nitro stored as empty strings to the middleware's defaults", () => {

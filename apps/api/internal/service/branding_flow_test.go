@@ -18,7 +18,7 @@ type fakeBrandingReader struct {
 	getErr   error
 }
 
-func (f *fakeBrandingReader) Get(_ context.Context, _, id string) (*domain.Branding, error) {
+func (f *fakeBrandingReader) GetPinned(_ context.Context, _, id string) (*domain.Branding, error) {
 	f.gotGetID = id
 	if f.getErr != nil {
 		return nil, f.getErr

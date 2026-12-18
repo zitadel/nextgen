@@ -203,22 +203,22 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 //
 // Linking the auth-attempt to this session lets exchange upgrade it in
 // place (building -> active) instead of minting a second one.
-func (s *flowService) resolveFlowSession(ctx context.Context, req StartFlowRequest) (string, error) {
+func (s *flowService) resolveFlowSession(ctx context.Context, req StartFlowRequest) (string, bool, error) {
 	if req.SessionID != nil {
-		return *req.SessionID, nil
+		return *req.SessionID, false, nil
 	}
 	session, err := domain.NewSession(req.Definition.ProjectID, req.UserAgent)
 	if err != nil {
-		return "", fmt.Errorf("flow service: create anonymous session: %w", err)
+		return "", false, fmt.Errorf("flow service: create anonymous session: %w", err)
 	}
 	// A building shell only links the attempt to a session id for in-place
 	// exchange. Its token never reaches a client, so it writes no
 	// session.established / auth.token.issued — those belong to the exchange
 	// (and to SessionService.Create when a client holds the token).
 	if err := s.v2Pool.Statements().InsertSession(ctx, session); err != nil {
-		return "", fmt.Errorf("flow service: persist anonymous session: %w", err)
+		return "", false, fmt.Errorf("flow service: persist anonymous session: %w", err)
 	}
-	return session.ID, nil
+	return session.ID, true, nil
 }
 
 func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flowengine.StepResult, err error) {
@@ -285,6 +285,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		Purpose:       req.Purpose,
 		RedirectURI:   req.RedirectURI,
 		UserSchemaURL: userSchema.URL,
+		UserSchemaRaw: userSchema.Schema,
 		CorrelationID: correlationID,
 		LoginHint:     req.LoginHint,
 	}
@@ -328,12 +329,13 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	if err != nil || answered {
 		return result, err
 	}
-	sessionID, err := s.resolveFlowSession(ctx, req)
+	sessionID, newSession, err := s.resolveFlowSession(ctx, req)
 	if err != nil {
 		return flowengine.StepResult{}, err
 	}
 	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, sessionID)
 	in.Session = flowengine.SessionRef{ID: sessionID}
+	in.NewSession = newSession
 	return s.stateMachine.Start(ctx, in)
 }
 
@@ -465,6 +467,7 @@ func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res fl
 	if req.State == nil {
 		return flowengine.StepResult{}, fmt.Errorf("flow service: submit without state")
 	}
+	ctx = withRequestAttemptCache(ctx)
 	defs := flowDefinitions{pool: s.v2Pool, projectID: req.State.ProjectID}
 	// todo: gracefully handle when the definition was updated (status, steps, etc.,) since the flow started
 	in := flowengine.SubmitInput{

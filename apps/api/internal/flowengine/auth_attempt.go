@@ -20,12 +20,17 @@ import (
 // method. The state machine threads the challenge id between the two via
 // [State.PendingChallenge].
 type AuthAttemptService interface {
-	Start(ctx context.Context, in CreateAttemptInput) (attemptID string, err error)
-	// Usable reports whether the attempt still takes submissions: it has
-	// neither expired nor been handed off.
+	// Start creates the attempt the flow runs on. sessionUserID is the user
+	// the attempt carries from its session when that user is active and of
+	// in.UserSchemaURL; it is empty otherwise, and always when
+	// in.UserSchemaURL is.
+	Start(ctx context.Context, in CreateAttemptInput) (attemptID, sessionUserID string, err error)
+	// Usable reports whether the attempt still takes submissions: it exists,
+	// has not expired and has not been handed off.
 	Usable(ctx context.Context, projectID, attemptID string) (bool, error)
 	// Completed reports whether the attempt has proven who the person is: it
-	// is usable, and a handoff of it would succeed.
+	// is usable, and a handoff of it would succeed. It returns
+	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
@@ -54,7 +59,11 @@ type CreateAttemptInput struct {
 	ProjectID      string
 	FlowID         string
 	SessionID      *string
+	NewSession     bool
 	RequiredChecks []domain.AuthCheckType
+	// UserSchemaURL is the schema the flow signs in. Set, Start reports the
+	// session's user when they are of it.
+	UserSchemaURL string
 }
 
 // SubmitIdentifierInput names the submitted identifier field

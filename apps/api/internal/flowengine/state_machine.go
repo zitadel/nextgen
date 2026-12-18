@@ -78,6 +78,12 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorUnmetAuthenticationRequirements reports an action that would
+	// complete the flow while the verified checks do not meet the
+	// authentication policy, or a passkey registration for an existing user
+	// who completed no check in the flow's attempt. The flow stays on the
+	// step of the action.
+	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not
@@ -150,9 +156,14 @@ type StartInput struct {
 	Definition    *domain.FlowDefinition
 	Purpose       domain.FlowDefinitionPurpose
 	Session       SessionRef
+	NewSession    bool
 	AuthRequest   *AuthRequestRef
 	RedirectURI   *string
 	UserSchemaURL string
+	// UserSchemaRaw carries the already-loaded JSON schema bytes for
+	// UserSchemaURL so Start can resolve the first step's fields without a
+	// redundant schema store lookup. Never persisted in State.
+	UserSchemaRaw []byte
 	// DeploymentID and ReleaseID are what the request resolved to; the state
 	// keeps them for every later request of the flow.
 	DeploymentID string
@@ -426,17 +437,21 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	if r.authAttempts == nil {
 		return StepResult{}, fmt.Errorf("%w: auth-attempt service not wired", domain.ErrFlowIntegrity())
 	}
-	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID}
+	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID, NewSession: in.NewSession, UserSchemaURL: state.UserSchemaURL}
 	if state.SessionID != "" {
 		sid := state.SessionID
 		attemptInput.SessionID = &sid
 	}
-	attemptID, err := r.authAttempts.Start(ctx, attemptInput)
+	attemptID, sessionUserID, err := r.authAttempts.Start(ctx, attemptInput)
 	if err != nil {
 		return StepResult{}, fmt.Errorf("flow state machine: start auth attempt: %w", err)
 	}
 	state.AuthAttemptID = attemptID
+	state.SessionUserID = sessionUserID
 
+	if len(in.UserSchemaRaw) > 0 {
+		ctx = withPreloadedUserSchema(ctx, state.ProjectID, state.UserSchemaURL, in.UserSchemaRaw)
+	}
 	step, err := r.renderStep(ctx, in.Definition, state)
 	if err != nil {
 		return StepResult{}, err

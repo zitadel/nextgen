@@ -3,6 +3,7 @@
 package service_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -13,13 +14,16 @@ import (
 )
 
 // newAuthAttemptServiceForIntegration wires the service with real statement pools.
-// The password hashers and verifier are nil because these tests exercise only
-// the user-proof path, which never touches them.
+// The password hashers, the verifier and the authentication policy are nil
+// because these tests exercise only the user-proof path, which never touches
+// them.
 func newAuthAttemptServiceForIntegration(v2Pool service.StatementPool) service.AuthAttemptService {
 	return service.NewAuthAttemptService(
 		v2Pool,
 		service.SessionStatementsResolver{Pool: v2Pool},
 		service.UserStatementsLookup{Pool: v2Pool},
+		service.StatementsUserRefResolver{Pool: v2Pool},
+		nil,
 		nil,
 		nil,
 	)
@@ -89,4 +93,84 @@ func TestAuthAttemptService_VerifyProof_integration(t *testing.T) {
 		assert.Zero(t, ch.GetFailureCount())
 		assert.True(t, ch.GetLastFailedAt().IsZero())
 	})
+}
+
+// createIntegrationUser stores a user the flow's identifier lookup finds by
+// email.
+func createIntegrationUser(t *testing.T, projectID, userID, email string) {
+	t.Helper()
+	action := newRegistrationCreateUserAction(t, projectID, userID, email)
+	require.NoError(t, action.Prepare(t.Context()))
+	require.NoError(t, integrationPoolOrFail(t).Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		return action.Apply(ctx, tx.Statements())
+	}))
+}
+
+// A flow submit works from the attempt it read when it started (the request's
+// attempt cache). When another request verified a credential for the
+// attempt's user since, that read is stale: the in-memory check that the user
+// cannot change once authenticated passes on it. The write's own guard must
+// refuse the change all the same, with the error the in-memory check gives,
+// and drop the stale read.
+func TestAuthAttemptService_StaleReadCannotChangeTheUser_integration(t *testing.T) {
+	pool := integrationPoolOrFail(t)
+	svc := newAuthAttemptServiceForIntegration(pool)
+	projectID := "p-aa-user-guard-" + uniqueIntegrationSuffix(t)
+	ensureProject(t, projectID)
+	objectType := "user"
+	schema := &domain.JSONSchema{
+		ProjectID:  projectID,
+		URL:        registrationTestSchemaURL,
+		ObjectType: &objectType,
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema: []byte(`{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"$id": "` + registrationTestSchemaURL + `",
+			"type": "object",
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`),
+	}
+	require.NoError(t, pool.Statements().CreateJSONSchema(t.Context(), schema))
+	createIntegrationUser(t, projectID, "user_other", "other@example.com")
+
+	attempt, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
+	require.NoError(t, err)
+	_, err = pool.Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, &domain.AuthFactorUser{UserID: "user_first"}, "user_first")
+	require.NoError(t, err)
+
+	// This request reads the attempt, identified and nothing more, and issues
+	// a user challenge on it.
+	ctx := service.WithRequestAttemptCache(t.Context())
+	issued, err := svc.IssueChallenge(ctx, service.IssueChallengeInput{
+		ProjectID: projectID,
+		AttemptID: attempt.ID,
+		Challenge: service.UserChallenge{},
+	})
+	require.NoError(t, err)
+	challenge, ok := issued.ChallengeByType(domain.AuthCheckTypeUser)
+	require.True(t, ok)
+
+	// Another request verifies the attempt's user's password.
+	_, err = pool.Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, &domain.AuthFactorPassword{}, "user_first")
+	require.NoError(t, err)
+
+	_, err = svc.VerifyProof(ctx, service.VerifyProofInput{
+		ProjectID:   projectID,
+		AttemptID:   attempt.ID,
+		ChallengeID: challenge.GetID(),
+		Proof: service.UserProof{
+			AttributeName: "email",
+			UserSchemaURL: schema.URL,
+			LoginName:     "other@example.com",
+		},
+	})
+	require.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+	assert.Contains(t, err.Error(), "The user must not be changed after it was authenticated.")
+
+	// The request's next read is fresh: it sees the password.
+	reread, err := svc.GetByID(ctx, projectID, attempt.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "user_first", reread.ResolvedUserID())
+	_, verified := reread.FactorByType(domain.AuthCheckTypePassword)
+	assert.True(t, verified, "the stale read was dropped")
 }

@@ -25,6 +25,7 @@ import { joinURL } from "ufo";
 import type { NextRequest } from "next/server";
 
 import {
+  assertLoginPath,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -168,16 +169,7 @@ export async function zitadelMiddleware(
   } = options;
   const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
 
-  // Guard against open-redirect: loginPath must be a relative path. An absolute
-  // URL (e.g. "https://evil.com/phish") or a protocol-relative URL
-  // (e.g. "//evil.com") would redirect the browser to an external host.
-  if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
-    throw new Error(
-      `[zitadel] loginPath must be a relative path starting with a single "/". ` +
-        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
-        `would allow open-redirect attacks.`,
-    );
-  }
+  assertLoginPath(loginPath);
 
   // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
   // request that carries it, on every route, before anything else runs.

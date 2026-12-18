@@ -139,9 +139,7 @@ export class Flows extends PinnedCollection<Flow> {
     const flows = this.findForSchema(schema);
     if (flows.length === 0) {
       throw new NotFoundError(`No login flow runs against ${schema.name}`, {
-        hint:
-          "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
-          "names this schema. Check that the flow's user_schema names the schema's objectType.",
+        reason: "no-flow-for-schema",
         details: { schema: schema.path },
       });
     }

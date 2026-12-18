@@ -374,9 +374,9 @@ test("llms-full.txt carries every page but the API operations", async ({ request
   const { origin } = new URL(response.url());
 
   // With the operations and the schemas they reference the file was twenty
-  // times this size (#1685). Absolute docs links use the deployment origin, so
-  // a long preview host inflates the file versus localhost; keep headroom for
-  // that while still failing hard if operations leak back in.
+  // times this size (#1685). Absolute docs links use the deployment origin,
+  // and a preview's host grows with its branch name, so the size counts the
+  // file without it.
   const missing = pages
     .filter((page) => !operationPage.test(page.url))
     .filter((page) => !full.includes(`# ${page.title} (${origin}${page.url})`))
@@ -388,7 +388,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
     operations.filter((page) => full.includes(`(${origin}${page.url})`)).map((page) => page.url),
     "API operations in llms-full.txt",
   ).toEqual([]);
-  expect(full.length).toBeLessThan(1_200_000);
+  expect(full.replaceAll(origin, "").length).toBeLessThan(1_200_000);
 });
 
 test("scripts and styles load from /docs/_next/", async ({ request }) => {

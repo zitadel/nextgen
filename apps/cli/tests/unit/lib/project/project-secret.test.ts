@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
-import { Project } from "@/lib/project";
+import { Project, ProjectError } from "@/lib/project";
 import { it } from "@tests/fixtures";
 import { Folder } from "@/lib/folder";
 
@@ -40,12 +40,12 @@ describe("Project.secret", () => {
       await Project.at(Folder.of(cwd)).secret();
       expect.unreachable("expected ProjectSecret.read to throw");
     } catch (error) {
-      expect(error).toBeInstanceOf(ZitadelError);
-      const zerr = error as ZitadelError;
-      expect(zerr.code).toBe("E_VALIDATION");
-      expect(zerr.message).toContain(".zitadel/secret was not found");
-      expect(zerr.hint).toContain("zitadel doctor --fix");
-      expect(zerr.nextCommands).toEqual([{ id: "doctor", flags: { fix: true } }]);
+      expect(error).toBeInstanceOf(ProjectError);
+      expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        reason: "project-secret-missing",
+        message: ".zitadel/secret was not found",
+      });
     }
   });
 

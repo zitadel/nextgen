@@ -32,7 +32,7 @@ export const CONNECTION_FILE = "acme.json";
 /**
  * Where the connection in these tests sits.
  */
-export const CONNECTION_PATH = `.zitadel/idps/${CONNECTION_FILE}`;
+export const CONNECTION_PATH = `.zitadel/connections/${CONNECTION_FILE}`;
 
 /**
  * The connection the schema and flow name, mapping the email claim it asks

@@ -51,12 +51,12 @@ describe("pull", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true returned 404/,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true returned 404/,
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              /\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true$/,
+              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -81,7 +81,7 @@ describe("pull", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              /\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true$/,
+              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -314,7 +314,7 @@ describe("pull", () => {
           message: "release: not found",
           details: {
             status: 404,
-            url: expect.stringMatching(/\/api\/v1\/releases\/rel_nope\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/rel_nope$/),
             body: { code: "rel.not_found", message: "release: not found" },
           },
         });
@@ -335,7 +335,7 @@ describe("pull", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              /\/api\/v1\/deployments\/dep_nope\?project_id=proj-[0-9a-f]+$/,
+              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\/dep_nope$/,
             ),
             body: { code: "dep.not_found", message: "deployment: not found" },
           },

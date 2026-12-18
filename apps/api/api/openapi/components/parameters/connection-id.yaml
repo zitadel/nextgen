@@ -1,0 +1,8 @@
+name: connection_id
+in: path
+required: true
+description: |
+  The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or `queryConnections` (`POST /connections/query`) lists.
+schema:
+  type: string
+example: conn_01KWH3B72K7M7F0N9WD3P2E4YM

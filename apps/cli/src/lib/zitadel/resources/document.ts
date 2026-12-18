@@ -119,7 +119,9 @@ export type DocumentContract<Schema extends ZodType> = {
 /**
  * A region an edit did not write as it would have, because it was changed by
  * hand: left alone entirely (`hand-edited`), or edited with the routes the
- * developer wrote kept as they are (`routes-kept`).
+ * developer wrote kept as they are (`routes-kept`). A flow with a passkey step
+ * where a provider sign-in still ends without it is named too
+ * (`skips-passkey`).
  */
 export type SkippedRegion =
   | {
@@ -137,6 +139,32 @@ export type SkippedRegion =
        * Why it was left alone.
        */
       readonly reason: "hand-edited";
+
+      /**
+       * Where the command routes a provider sign-in, for the password step.
+       */
+      readonly signIn?: string;
+    }
+  | {
+      /**
+       * The passkey step.
+       */
+      readonly step: string;
+
+      /**
+       * Where in the file, such as `steps.passkey`.
+       */
+      readonly region: `steps.${string}`;
+
+      /**
+       * A provider sign-in can end without asking for the passkey.
+       */
+      readonly reason: "skips-passkey";
+
+      /**
+       * The routes that do, such as `password.sso_authenticated`.
+       */
+      readonly routes: readonly string[];
     }
   | {
       /**
@@ -482,9 +510,7 @@ export abstract class ConfigDocument<Value = unknown> {
       return;
     }
     throw new RefusedEditError(`${this.path}: ${region}`, {
-      hint:
-        "This command edits that region, and it is not the shape it edits. " +
-        "Fix it against the dialect in .zitadel/meta/, then run the command again.",
+      reason: "uneditable-region",
       details: { file: this.path, region },
     });
   }

@@ -62,6 +62,7 @@ docs/
 skills/
 apps/cli/
 apps/docs/
+apps/terraform-provider/
 apps/demo-next/
 apps/demo-nuxt/
 packages/api/
@@ -84,9 +85,10 @@ These exceptions cover code and contracts that are intended to be imported,
 generated from, embedded into, or otherwise used by downstream applications
 without imposing AGPL-3.0-only obligations on those applications.
 
-`patches/` holds pnpm patches to third-party packages. Each one quotes the
-source of an MIT-licensed dependency, so the path is MIT as well; a patch to a
-package under another license needs its own line here.
+`patches/` holds pnpm patches to third-party packages. Each patch follows
+the license of the dependency it quotes. Record exceptions to MIT here.
+
+- `patches/typedoc@0.28.20.patch` is Apache-2.0, like TypeDoc.
 
 `.claude/skills/ponytail-review/` is a copy of the review skill of
 [Ponytail](https://github.com/DietrichGebert/ponytail), MIT, and keeps its

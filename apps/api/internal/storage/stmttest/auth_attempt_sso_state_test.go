@@ -33,7 +33,7 @@ func (ssoTestCrypter) Decrypt(encrypted string) (string, error) {
 // issueSSOState mints a state and persists it on the attempt.
 func issueSSOState(t *testing.T, stmts service.AllStatements, projectID, attemptID string) *domain.SSOState {
 	t.Helper()
-	sso, err := domain.NewSSOState(projectID, "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", ssoTestCrypter{})
+	sso, err := domain.NewSSOState(projectID, "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", ssoTestCrypter{})
 	require.NoError(t, err)
 	require.NoError(t, stmts.IssueSSOState(t.Context(), projectID, attemptID, sso.Check))
 	return sso
@@ -224,7 +224,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			require.NoError(t, err)
 			result := &domain.SSOCallbackResult{
 				Subject:              "sub-1",
-				ConnectionRevisionID: "idprev_1",
+				ConnectionRevisionID: "connrev_1",
 				Claims:               map[string]any{"email": "alice@example.com"},
 			}
 			require.NoError(t, d.stmts.SetSSOCallbackResult(t.Context(), projectID, stateHash, result))
@@ -409,7 +409,7 @@ func TestAuthAttemptStatements_DeleteSSOCallback(t *testing.T) {
 		_, err := d.stmts.ConsumeSSOState(t.Context(), projectID, sso.Check.StateHash, sso.BindingNonce)
 		require.NoError(t, err)
 		require.NoError(t, d.stmts.SetSSOCallbackResult(t.Context(), projectID, sso.Check.StateHash,
-			&domain.SSOCallbackResult{Subject: "sub-1", ConnectionRevisionID: "idprev_1"}))
+			&domain.SSOCallbackResult{Subject: "sub-1", ConnectionRevisionID: "connrev_1"}))
 
 		// Another check id is a replaced or foreign row: it stays.
 		require.ErrorIs(t, d.stmts.DeleteSSOCallback(t.Context(), projectID, attempt.ID, "ch_other"), domain.ErrSSOStateInvalid())
@@ -442,7 +442,7 @@ func TestAuthAttemptStatements_MarkSSOCallbackCollision(t *testing.T) {
 		require.NoError(t, err)
 		result := &domain.SSOCallbackResult{
 			Subject:              "sub-1",
-			ConnectionRevisionID: "idprev_1",
+			ConnectionRevisionID: "connrev_1",
 			Claims:               map[string]any{"email": "alice@example.com"},
 			Verified:             map[string]bool{"email": true},
 		}

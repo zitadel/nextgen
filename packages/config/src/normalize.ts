@@ -49,20 +49,19 @@ export const STEP_ACTION_DEFAULTS: Readonly<Record<string, unknown>> = {
 
 /**
  * Field defaults declared by the connection meta-schema
- * (`api/openapi/endpoints/schemas/idp-connection.json`), by block. The server
+ * (`api/openapi/endpoints/schemas/connection.json`), by block. The server
  * stores a connection with the `oidc` ones spelled out, so the stored body and
  * a file that leaves them out describe the same connection. `oidc.scopes` is
  * not one: its `default` is an editor prefill, and the field is required.
  */
-export const IDP_CONNECTION_DEFAULTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
-  {
-    oidc: {
-      id_token_mapping: false,
-      token_endpoint_auth_method: "client_secret_basic",
-      pkce_enabled: true,
-    },
-    provisioning: { creation: "auto" },
-  };
+export const CONNECTION_DEFAULTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  oidc: {
+    id_token_mapping: false,
+    token_endpoint_auth_method: "client_secret_basic",
+    pkce_enabled: true,
+  },
+  provisioning: { creation: "auto" },
+};
 
 /**
  * Keys of the flow-definition response envelope. `fetch` in the flow syncer
@@ -126,16 +125,16 @@ export function normalizeFlowBody(body: object): object {
 
 /**
  * Return a deep copy of an identity provider connection body without the
- * {@link IDP_CONNECTION_DEFAULTS} it spells out, so a file that leaves a
+ * {@link CONNECTION_DEFAULTS} it spells out, so a file that leaves a
  * default to the server and the stored connection that spells it out compare
  * equal. A block that leaves empty (`provisioning: { creation: "auto" }`)
  * goes too, and so does the local-only `$schema` editor pointer, which the
  * platform ignores.
  */
-export function normalizeIdpBody(body: object): object {
+export function normalizeConnectionBody(body: object): object {
   const result = structuredClone(body) as Record<string, unknown>;
   delete result.$schema;
-  for (const [block, defaults] of Object.entries(IDP_CONNECTION_DEFAULTS)) {
+  for (const [block, defaults] of Object.entries(CONNECTION_DEFAULTS)) {
     const value = result[block];
     if (!isPlainObject(value)) {
       continue;

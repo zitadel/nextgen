@@ -123,7 +123,7 @@ describe("team member rm run by a script", () => {
   });
 });
 
-describe("team member rm refused for the last member of an owning team", () => {
+describe("team member rm refused for the last admin of an owning team", () => {
   it("refuses it as a conflict", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-rm-owner-", {
       owning: true,
@@ -134,19 +134,17 @@ describe("team member rm refused for the last member of an owning team", () => {
     expect(result).toFailWith("E_CONFLICT");
   });
 
-  it("says the user is the team's last member", async () => {
+  it("says the user is the team's last admin", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-rm-message-", {
       owning: true,
     });
 
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
-    expect(result).toExplainExactly(
-      `${MEMBER_IDENTIFIER} is the last member of team ${TEAM_NAME}, which owns a project`,
-    );
+    expect(result).toExplainExactly(`${MEMBER_IDENTIFIER} is the last admin of team ${TEAM_NAME}`);
   });
 
-  it("says to add another member first", async () => {
+  it("says to make another member the team's admin first", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-rm-hint-", {
       owning: true,
     });
@@ -154,23 +152,21 @@ describe("team member rm refused for the last member of an owning team", () => {
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
     expect(result).toHintAt(
-      `Add another member to the team first, then remove ${MEMBER_IDENTIFIER}.`,
+      `Make another member the team's admin first, then remove ${MEMBER_IDENTIFIER}.`,
     );
   });
 
-  it("suggests adding another member to the team", async () => {
+  it("suggests no role command, since only the platform's teams hold roles", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-rm-next-", {
       owning: true,
     });
 
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
-    expect(result).toSuggestOnly(
-      `team member add ${TEAM_NAME} '<user>' --server ${PLATFORM_URL} --cwd ${cwd}`,
-    );
+    expect(result).toSuggestOnly();
   });
 
-  it("says a user who has no identifier is the last member by their id", async () => {
+  it("says a user who has no identifier is the last admin by their id", async () => {
     const { cwd, teamId, userId } = await aTeamWithOneMember("zitadel-team-member-rm-owner-id-", {
       owning: true,
       identified: false,
@@ -178,9 +174,7 @@ describe("team member rm refused for the last member of an owning team", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
 
-    expect(result).toExplainExactly(
-      `${userId} is the last member of team ${TEAM_NAME}, which owns a project`,
-    );
+    expect(result).toExplainExactly(`${userId} is the last admin of team ${TEAM_NAME}`);
   });
 
   it("names the team and the member in the details", async () => {

@@ -1,5 +1,6 @@
 post:
   operationId: publishBranding
+  x-zitadel-availability: both
   summary: Publish a branding revision
   description: |
     Publishes a new immutable branding revision for the project, and records a
@@ -17,7 +18,7 @@ post:
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - branding.write
@@ -35,17 +36,31 @@ post:
           schema:
             $ref: branding-revision-response.yaml
     '400':
+      $ref: errors/publishBranding-bad-request.yaml
       description: The branding configuration is not valid. Fix what the error reports and publish again.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/publishBranding-forbidden.yaml
+    '404':
+      $ref: errors/publishBranding-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishBranding-error-response.yaml
 
 get:
   operationId: listBranding
   x-zitadel-cli: branding list
+  x-zitadel-availability: both
   summary: List branding revisions
   description: |
     Lists a project's branding revisions, newest first, paginated with a cursor.
@@ -59,7 +74,7 @@ get:
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
   security:
@@ -89,5 +104,23 @@ get:
                 branding:
                   - id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
                     created_at: '2026-06-20T08:00:00Z'
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listBranding-forbidden.yaml
+    '404':
+      $ref: errors/listBranding-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: listBranding-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

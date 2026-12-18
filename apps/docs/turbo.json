@@ -22,7 +22,6 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/apps/api/api/openapi/bundled/openapi.json",
         "$TURBO_ROOT$/apps/api/api/openapi/components/schemas/errors/**/*.yaml",
-        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml",
         "$TURBO_ROOT$/apps/cli/command-reference.json",
         "$TURBO_ROOT$/apps/cli/CHANGELOG.md"
       ],
@@ -68,7 +67,8 @@
     // Insights sample rate is read at build time (next.config.mjs,
     // app/layout.tsx), and strict mode would hide it.
     "build": {
-      "env": ["NODE_ENV", "VERCEL_DEPLOYMENT_ID", "DOCS_SPEED_INSIGHTS_SAMPLE_RATE"],
+      "passThroughEnv": ["CLOUD_DEPLOYMENT_ID"],
+      "env": ["NODE_ENV", "NEXT_OUTPUT", "VERCEL_DEPLOYMENT_ID", "DOCS_SPEED_INSIGHTS_SAMPLE_RATE"],
       "inputs": ["$TURBO_EXTENDS$", ".env*"],
       "dependsOn": [
         "typecheck",

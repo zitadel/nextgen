@@ -1,6 +1,7 @@
 get:
   operationId: getPolicy
   x-zitadel-cli: policy get
+  x-zitadel-availability: both
   summary: Get a policy by ID
   description: |
     Returns a policy as its newest revision. A revision applies once a deployed
@@ -14,7 +15,7 @@ get:
   tags:
     - Policies
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/policy-id.yaml
   security:
     - oauth2:
@@ -27,5 +28,23 @@ get:
         application/json:
           schema:
             $ref: ../policy.yaml
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/getPolicy-forbidden.yaml
+    '404':
+      $ref: errors/getPolicy-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getPolicy-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

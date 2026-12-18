@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -33,6 +35,18 @@ func NewTeamService(v2Pool *DB) *TeamService {
 type CreateTeamInput struct {
 	ProjectID string
 	Name      string
+	// FirstAdmin, when set, joins the team and becomes its admin in the
+	// transaction that creates it: a person who creates a team of the
+	// platform project without a role there manages it as its team admin
+	// (ADR 101), so a team without one would be nobody's.
+	FirstAdmin string
+	// TeamLimit, when above zero, refuses the create when FirstAdmin is
+	// already an active member of that many teams of the project
+	// (domain.AuthzRefusalTeamLimit). The count runs in the create's
+	// transaction with FirstAdmin's user row held, so a person's concurrent
+	// creates are counted one after the other and cannot pass the limit
+	// together.
+	TeamLimit int
 }
 
 func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *domain.Team, err error) {
@@ -45,17 +59,56 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if input.FirstAdmin != "" && input.TeamLimit > 0 {
+			if err := requireUnderTeamLimit(ctx, tx.Statements(), model.ProjectID, input.FirstAdmin, input.TeamLimit); err != nil {
+				return err
+			}
+		}
 		if err := tx.Statements().CreateTeam(ctx, model); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  model.ProjectID,
 			EntityType: "team",
 			EntityID:   model.ID,
 			Payload:    domain.TeamPayload{Name: model.Name},
-		})
+		}); err != nil {
+			return err
+		}
+		if input.FirstAdmin == "" {
+			return nil
+		}
+		// CreateTeamMembership maintains the authz membership edge itself.
+		if err := tx.Statements().CreateTeamMembership(ctx, &domain.TeamMembership{
+			ProjectID: model.ProjectID,
+			TeamID:    model.ID,
+			UserID:    input.FirstAdmin,
+			Status:    domain.MembershipStatusActive,
+		}); err != nil {
+			return err
+		}
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeTeamMembershipUpdated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  model.ProjectID,
+			EntityType: "team",
+			EntityID:   model.ID,
+			UserID:     input.FirstAdmin,
+			Payload: domain.TeamMembershipUpdatedPayload{
+				UserID: input.FirstAdmin,
+				TeamID: model.ID,
+				Status: domain.MembershipStatusActive.String(),
+			},
+		}); err != nil {
+			return err
+		}
+		admin := domain.NewTeamAdminAssignment(model.ProjectID, model.ID, input.FirstAdmin)
+		if err := tx.Statements().CreateAuthzAssignment(ctx, admin); err != nil {
+			return err
+		}
+		return emitRoleAssignmentCreated(ctx, tx.Statements(), admin, nil, nil)
 	})
 	if err != nil {
 		if _, ok := errors.AsType[*database.UniqueError](err); ok {
@@ -70,6 +123,43 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		return nil, domain.ErrInternal(err).WithMessage("failed to create team")
 	}
 	return model, nil
+}
+
+// requireUnderTeamLimit holds userID's user row for the rest of the
+// transaction, then refuses when they are an active member of limit teams of
+// projectID or more. Holding the row first makes a second create by the same
+// person wait for this one's commit, and then count its team.
+func requireUnderTeamLimit(ctx context.Context, stmts AllStatements, projectID, userID string, limit int) error {
+	if err := stmts.LockUserForTeamCreate(ctx, projectID, userID); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// The person was deleted while signed in.
+			return domain.ErrTeamPermissionDenied()
+		}
+		return domain.ErrInternal(err).WithMessage("failed to hold the person's teams")
+	}
+	page, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
+			database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+		),
+		Pagination: database.Page[domain.TeamMembershipField]{
+			Limit: uint32(limit),
+			OrderBy: database.OrderBy[domain.TeamMembershipField]{
+				Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldTeamID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to count the person's teams")
+	}
+	if len(page.Items) >= limit {
+		return domain.ErrTeamPermissionDenied().
+			WithMessage("you are a member of as many teams as a person creates teams up to: leave one first").
+			WithDetails(domain.AuthzRefusalDetails{Reason: domain.AuthzRefusalTeamLimit})
+	}
+	return nil
 }
 
 func (s *TeamService) Get(ctx context.Context, projectID string, teamID string) (_ *domain.Team, err error) {
@@ -398,7 +488,8 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 // the user's assignments limited to that team. A missing or already removed
 // membership is success with no event, also when a concurrent request removes
 // it first. The last active member of a team that owns a project is refused
-// with proj.last_owner.
+// with proj.last_owner, and the team's last active admin, while other members
+// stay, with team.last_admin.
 func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userID string) (err error) {
 	ctx, end := startSpan(ctx, "TeamService.RemoveMember")
 	defer end(&err)
@@ -411,6 +502,16 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		}
 		if !exists {
 			return domain.ErrUserNotFound()
+		}
+		// The team first, held active, as SetRole and deleting the team take
+		// it: the admins locked below are then never taken in the opposite
+		// order by a deletion's update of every membership. A team that is
+		// gone already ended the membership.
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
 		}
 		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
 		if err != nil {
@@ -431,6 +532,13 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		// user deletion.
 		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 			return err
+		}
+		admins, members, err := stmts.LockActiveTeamAdmins(ctx, projectID, teamID)
+		if err != nil {
+			return err
+		}
+		if isLastTeamAdmin(admins, userID) && members > 1 {
+			return domain.ErrTeamLastAdmin()
 		}
 		changed, err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved)
 		if err != nil {
@@ -490,7 +598,15 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 	defer end(&err)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		owningTeams, err := owningTeamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
+		affected, err := teamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
+		if err != nil {
+			return err
+		}
+		owningTeams, err := owningTeamsOf(ctx, tx.Statements(), affected)
+		if err != nil {
+			return err
+		}
+		administered, err := teamsWithAnAdmin(ctx, tx.Statements(), projectID, affected)
 		if err != nil {
 			return err
 		}
@@ -509,6 +625,9 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 			return domain.ErrTeamOwnsProject()
 		}
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
+			return err
+		}
+		if err := ensureCascadeLeavesAnAdmin(ctx, tx.Statements(), projectID, administered); err != nil {
 			return err
 		}
 		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
@@ -535,10 +654,11 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 // to one statement reads.
 const lifecycleUsersPage = 100
 
-// owningTeamsOfLifecycleUsers lists, before a team's deactivation cascades to
-// the users whose lifecycle it owns (ADR 024), the other teams of projectID
-// that own a project and have one of those users as an active member.
-func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
+// teamsOfLifecycleUsers lists, before a team's deactivation cascades to the
+// users whose lifecycle it owns (ADR 024), the other teams of projectID that
+// have one of those users as an active member, in id order: the teams the
+// cascade takes members from.
+func teamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
 	teams := map[string]bool{}
 	var cursor []byte
 	// A check of the server's own, not a list the caller reads.
@@ -578,8 +698,15 @@ func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, proje
 		}
 		cursor = page.NextCursor
 	}
+	ids := slices.Collect(maps.Keys(teams))
+	slices.Sort(ids)
+	return ids, nil
+}
+
+// owningTeamsOf returns those of teams that own a project, in their order.
+func owningTeamsOf(ctx context.Context, stmts AllStatements, teams []string) ([]string, error) {
 	var owning []string
-	for team := range teams {
+	for _, team := range teams {
 		owns, err := stmts.HasActiveOwningTeamGrant(ctx, team)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to check project owners")
@@ -588,19 +715,71 @@ func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, proje
 			owning = append(owning, team)
 		}
 	}
-	slices.Sort(owning)
 	return owning, nil
 }
 
+// teamsWithAnAdmin returns those of teams of projectID that have an active
+// admin, in their order.
+func teamsWithAnAdmin(ctx context.Context, stmts AllStatements, projectID string, teams []string) ([]string, error) {
+	var administered []string
+	for _, team := range teams {
+		has, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to check team admins")
+		}
+		if has {
+			administered = append(administered, team)
+		}
+	}
+	return administered, nil
+}
+
+// ensureCascadeLeavesAnAdmin refuses, with team.last_admin, a team's
+// deactivation whose cascade took the last active admin of another team that
+// active members stay on: every team keeps an admin, as when the admin is
+// removed or deleted. administered are the teams the cascade takes members
+// from that had an admin before it; a team that had none is not the
+// cascade's doing. The reads run after the cascade's writes, which hold the
+// rows of the memberships they removed: a change that takes another admin
+// of the same team at the same moment holds its admins' rows first
+// (LockActiveTeamAdmins), so one of the two waits and the second sees the
+// first. The transaction then changes nothing.
+func ensureCascadeLeavesAnAdmin(ctx context.Context, stmts AllStatements, projectID string, administered []string) error {
+	for _, team := range administered {
+		has, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check team admins")
+		}
+		if has {
+			continue
+		}
+		members, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+				database.Equal(database.Col(domain.TeamMembershipFieldTeamID), team),
+				database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+			),
+			Pagination: database.Page[domain.TeamMembershipField]{Limit: 1},
+		})
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check team members")
+		}
+		if len(members.Items) > 0 {
+			return domain.ErrTeamLastAdmin().WithMessage("Deactivating this team deactivates the last active admin of team " + team + ". Make another member of that team its admin, then try again.")
+		}
+	}
+	return nil
+}
+
 // ensureOwningTeamsKeepAMember refuses, after a team's deactivation cascaded,
-// leaving any of owningTeams without an active member: deactivating a team is
+// leaving any of owningTeams without an active admin (ADR 099 §2): deactivating a team is
 // administration, not an identity-level security action, so it may no more
 // end a project's last owner than removing them may (ADR 054 §8 and its
 // amendment, #1231). The transaction then changes nothing.
 func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, projectID string, owningTeams []string) error {
 	var losing []string
 	for _, team := range owningTeams {
-		active, err := stmts.HasActiveTeamMember(ctx, projectID, team)
+		active, err := stmts.HasActiveTeamAdmin(ctx, projectID, team)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to check project owners")
 		}
@@ -635,6 +814,11 @@ func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID st
 			return err
 		}
 	}
+	for _, role := range deactivation.RevokedRoles {
+		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, role, domain.NewRoleAssignmentDeletedPayload(role)); err != nil {
+			return err
+		}
+	}
 	for _, userID := range deactivation.DeactivatedUserIDs {
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeUserDeactivated,
@@ -649,4 +833,237 @@ func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID st
 		}
 	}
 	return nil
+}
+
+// teamRoleOf returns the role userID holds on the team teamID of projectID
+// (ADR 099 §1), or nil. A member holds at most one: SetRole replaces it.
+func teamRoleOf(ctx context.Context, stmts AllStatements, projectID, teamID, userID string) ([]*domain.AuthzAssignment, error) {
+	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	var roles []*domain.AuthzAssignment
+	for _, a := range held {
+		for _, role := range domain.ProjectRoles {
+			if a.HoldsTeamRole(teamID, role, now) {
+				roles = append(roles, a)
+				break
+			}
+		}
+	}
+	return roles, nil
+}
+
+// GetRole returns the role userID holds on the team: team.role_not_found
+// for an active member who holds none, team.member_not_found for a user who
+// is no active member, so a mistyped user is not read as one without a role.
+func (s *TeamService) GetRole(ctx context.Context, projectID, teamID, userID string) (_ *domain.AuthzAssignment, err error) {
+	ctx, end := startSpan(ctx, "TeamService.GetRole")
+	defer end(&err)
+
+	roles, err := teamRoleOf(ctx, s.v2Pool.Statements(), projectID, teamID, userID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the team role")
+	}
+	if len(roles) == 0 {
+		membership, err := s.v2Pool.Statements().GetTeamMembership(ctx, projectID, teamID, userID)
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok || (err == nil && membership.Status != domain.MembershipStatusActive) {
+			return nil, domain.ErrTeamMemberNotFound()
+		}
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the team membership")
+		}
+		return nil, domain.ErrTeamRoleNotFound()
+	}
+	return strongestTeamRole(roles), nil
+}
+
+// strongestTeamRole is the admin role among roles, else editor, else viewer.
+func strongestTeamRole(roles []*domain.AuthzAssignment) *domain.AuthzAssignment {
+	for _, role := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+		for _, a := range roles {
+			if a.Relation == role {
+				return a
+			}
+		}
+	}
+	return roles[0]
+}
+
+// SetRole gives an active member of the active team role on it, in place of
+// the role they held there (ADR 099 §1). Setting the role a member already
+// holds alone changes nothing and writes no event. Taking admin from the last
+// active admin of a team that holds a project is proj.last_owner; from the
+// last active admin of any other team, team.last_admin.
+func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, role string) (_ *domain.AuthzAssignment, err error) {
+	ctx, end := startSpan(ctx, "TeamService.SetRole")
+	defer end(&err)
+
+	if !slices.Contains(domain.ProjectRoles, role) {
+		return nil, domain.ErrRequestInvalid().WithMessage("role must be one of admin, editor or viewer")
+	}
+	var given *domain.AuthzAssignment
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		// Locks in the order adding and removing a member take them: the
+		// team (held active, so a deactivation that overlaps waits and then
+		// revokes the role), the user (held, so a deletion waits), the
+		// projects the team owns (as a removal's last-owner check), then the
+		// membership (FOR UPDATE, so a removal of it, or another role change
+		// for the same member, waits for this one and then sees it).
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrTeamNotFound()
+			}
+			return err
+		}
+		if err := stmts.LockUser(ctx, projectID, userID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
+			}
+			return err
+		}
+		user, err := stmts.GetUser(ctx, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserFieldID), userID),
+		), UserQueryOptions{})
+		if err != nil {
+			return err
+		}
+		if user.Metadata.Status != domain.UserStatusActive {
+			return domain.ErrTeamUserNotActive().WithMessage("The user is not active, so they cannot be given a role on the team.")
+		}
+		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
+			return err
+		}
+		// The team's admins before the member: a change that could take the
+		// last other admin waits here for one that is taking it.
+		var admins []string
+		if role != domain.ProjectRoleAdmin {
+			if admins, _, err = stmts.LockActiveTeamAdmins(ctx, projectID, teamID); err != nil {
+				return err
+			}
+		}
+		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrTeamMemberNotFound()
+			}
+			return err
+		}
+		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
+		if err != nil {
+			return err
+		}
+		if len(held) == 1 && held[0].Relation == role {
+			given = held[0]
+			return nil
+		}
+		if role != domain.ProjectRoleAdmin && slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+			return a.Relation == domain.ProjectRoleAdmin
+		}) {
+			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+				return err
+			}
+			if isLastTeamAdmin(admins, userID) {
+				return domain.ErrTeamLastAdmin()
+			}
+		}
+		for _, a := range held {
+			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+				return err
+			}
+		}
+		given = domain.NewTeamRoleAssignment(projectID, teamID, userID, role)
+		if err := stmts.CreateAuthzAssignment(ctx, given); err != nil {
+			return err
+		}
+		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, given, domain.NewRoleAssignmentCreatedPayload(given))
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to set the team role")
+	}
+	return given, nil
+}
+
+// RemoveRole takes userID's role on the team away; they stay a member. A
+// user who holds none is success with no event. Taking admin from the last
+// active admin of a team that holds a project is proj.last_owner; from the
+// last active admin of any other team, team.last_admin, also when they are its
+// only member: they stay one.
+func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID string) (err error) {
+	ctx, end := startSpan(ctx, "TeamService.RemoveRole")
+	defer end(&err)
+
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		exists, err := stmts.UserExists(ctx, projectID, userID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return domain.ErrUserNotFound()
+		}
+		// The order SetRole and removing a member lock in: the team, the
+		// projects the team owns, the team's admins, then the membership, so a role change for the same
+		// member waits for this one. A user who is no active member of the
+		// team holds no role on it: removing the membership revoked them.
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
+		}
+		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
+			return err
+		}
+		admins, _, err := stmts.LockActiveTeamAdmins(ctx, projectID, teamID)
+		if err != nil {
+			return err
+		}
+		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
+		}
+		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
+		if err != nil || len(held) == 0 {
+			return err
+		}
+		if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+			return a.Relation == domain.ProjectRoleAdmin
+		}) {
+			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+				return err
+			}
+			if isLastTeamAdmin(admins, userID) {
+				return domain.ErrTeamLastAdmin()
+			}
+		}
+		for _, a := range held {
+			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
+		}
+		return domain.ErrInternal(err).WithMessage("failed to remove the team role")
+	}
+	return nil
+}
+
+// isLastTeamAdmin reports whether userID is the only one of the team's active
+// admins, as [TeamMembershipStatements.LockActiveTeamAdmins] lists them. A
+// team that has none already is left alone, as a project whose team has none
+// is by [ensureProjectOwnerRemains].
+func isLastTeamAdmin(admins []string, userID string) bool {
+	return len(admins) == 1 && admins[0] == userID
 }

@@ -21,7 +21,7 @@ func TestFlowStateMachine_Process_IntegrityOnMissingTargetStep(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil))
@@ -60,7 +60,7 @@ func TestFlowStateMachine_FlipTable_LoginUserNotFoundFlipsToRegister(t *testing.
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil))
@@ -91,7 +91,7 @@ func TestFlowStateMachine_FlipTable_RecoveryPassthrough(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil))
@@ -185,7 +185,7 @@ func TestFlowStateMachine_FlipTable_PasskeyIssue_UnknownEmail_FlipsToRegister(t 
 	w := newFlowTestWorld(t)
 	def := passkeyIdentifierDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -291,9 +291,9 @@ func TestFlowStateMachine_FlipTable_OutcomeWithoutTransition_DoesNotFlip(t *test
 			t.Parallel()
 			w := newFlowTestWorld(t)
 
-			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 			if tt.wantAttempt != attemptID {
-				w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(tt.wantAttempt, nil)
+				w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(tt.wantAttempt, "", nil)
 			}
 			w.schemaResolver.EXPECT().
 				Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
@@ -351,7 +351,7 @@ func TestFlowStateMachine_FlipTable_LoginTypoThenCorrectEmail_StillSignsIn(t *te
 	w := newFlowTestWorld(t)
 	def := loginNoUserNotFoundDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -409,6 +409,70 @@ func TestFlowStateMachine_FlipTable_LoginTypoThenCorrectEmail_StillSignsIn(t *te
 	assert.Equal(t, "done", result.State.CurrentStep)
 	assert.Equal(t, "user_alice", result.State.CollectedData.UserID)
 	assert.Equal(t, handoffToken, result.HandoffToken, "handoff issued for completed sign-in")
+}
+
+// A handoff the authentication policy refuses leaves the flow on the step of
+// the action. The step asks for the identifier, which the attempt takes only
+// once, so the flow moves to a new attempt and the step can be submitted again.
+func TestFlowStateMachine_Process_UnmetAuthenticationRequirementsStaysOnStep(t *testing.T) {
+	t.Parallel()
+
+	const handoffToken = "handoff_01TEST"
+
+	w := newFlowTestWorld(t)
+	def := loginNoUserNotFoundDefinition()
+
+	gomock.InOrder(
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", "", nil),
+	)
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	for _, attemptID := range []string{"attempt-1", "attempt-2"} {
+		w.authAttemptService.EXPECT().
+			SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool { return in.AttemptID == attemptID })).
+			Return("user_alice", nil)
+		w.authAttemptService.EXPECT().
+			SubmitPassword(gomock.Any(), gomock.Cond(func(in flowengine.SubmitPasswordInput) bool { return in.AttemptID == attemptID })).
+			Return(nil)
+	}
+	gomock.InOrder(
+		w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).
+			Return(flowengine.HandoffOutput{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements()),
+		w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).
+			Return(flowengine.HandoffOutput{Token: handoffToken, ExpiresAt: time.Unix(1700000060, 0).UTC()}, nil),
+	)
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	submit := flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "alice@example.com", "x-auth-methods#password": "correct-horse-battery-staple"},
+	}
+
+	refused, err := w.sm.Process(t.Context(), served(def), start.State, submit)
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	assert.Empty(t, refused.HandoffToken)
+	assert.Nil(t, refused.Step.Complete)
+	assert.Equal(t, "credentials", refused.State.CurrentStep)
+	assert.Empty(t, refused.State.History)
+	assert.Empty(t, refused.State.BackStack)
+	assert.Empty(t, refused.State.CollectedData.UserID)
+	assert.Equal(t, "attempt-2", refused.State.AuthAttemptID)
+
+	result, err := w.sm.Process(t.Context(), served(def), refused.State, submit)
+	require.NoError(t, err)
+	assert.Equal(t, "done", result.State.CurrentStep)
+	assert.Equal(t, handoffToken, result.HandoffToken)
 }
 
 // combinedSigninSignupDefinition is worked example C.
@@ -512,7 +576,7 @@ func TestFlowDispatch_RegisterMultiStep_HappyPath(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil)).
@@ -561,6 +625,53 @@ func TestFlowDispatch_RegisterMultiStep_HappyPath(t *testing.T) {
 	assert.Equal(t, "done", done.State.CurrentStep)
 }
 
+// A refused handoff after create_user keeps the user and the attempt, and
+// offers no back: going back would sign up a second account.
+func TestFlowDispatch_RegisterMultiStep_UnmetAuthenticationRequirements(t *testing.T) {
+	t.Parallel()
+
+	w := newFlowTestWorld(t)
+	def := multiStepSignupDefinition()
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
+	w.authAttemptService.EXPECT().SubmitIdentifier(gomock.Any(), gomock.Any()).Return("", domain.ErrAuthAttemptProofRejected(nil))
+	w.createUser.EXPECT().Handle(gomock.Any(), gomock.Any()).Return(flowengine.OnSuccessResult{UserID: "user-id1", Irreversible: true}, nil)
+	w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).
+		Return(flowengine.HandoffOutput{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeRegister,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	afterProfile, err := w.sm.Process(t.Context(), served(def), start.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "fresh@example.com"},
+	})
+	require.NoError(t, err)
+	afterPassword, err := w.sm.Process(t.Context(), served(def), afterProfile.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"x-auth-methods#password": "correct-horse-battery-staple"},
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, afterPassword.State.BackStack)
+
+	refused, err := w.sm.Process(t.Context(), served(def), afterPassword.State, flowengine.SubmitInput{Action: flowengine.ActionSubmit})
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	assert.Equal(t, "create", refused.State.CurrentStep)
+	assert.Empty(t, refused.State.BackStack)
+	assert.Equal(t, "user-id1", refused.State.CollectedData.UserID)
+	assert.Equal(t, "attempt-1", refused.State.AuthAttemptID)
+}
+
 // Register entry, identifier already exists → user_already_exists +
 // flip to login.
 func TestFlowDispatch_RegisterEntry_IdentifierAlreadyExists_Flips(t *testing.T) {
@@ -571,7 +682,7 @@ func TestFlowDispatch_RegisterEntry_IdentifierAlreadyExists_Flips(t *testing.T) 
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("user_existing", nil)
@@ -613,7 +724,7 @@ func TestFlowDispatch_CombinedFlow_LoginUnknownEmail_FlipsAndCreates(t *testing.
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil))
@@ -678,7 +789,7 @@ func TestFlowDispatch_CombinedFlow_RegisterKnownEmail_FlipsToSignin(t *testing.T
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("user_alice", nil)
 	w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Times(1)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		Handoff(gomock.Any(), gomock.Any()).
 		Return(flowengine.HandoffOutput{Token: "handoff_01TEST"}, nil)
@@ -726,7 +837,7 @@ func TestFlowDispatch_Recovery_IdentifierResolvedPasswordNotDispatched(t *testin
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("user_alice", nil).
@@ -799,7 +910,7 @@ func TestFlowStateMachine_Process_NavigateSkipsValidation(t *testing.T) {
 		},
 	}
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -837,7 +948,7 @@ func TestFlowStateMachine_Process_SubmitKindRegression(t *testing.T) {
 	w := newFlowTestWorld(t)
 	def := loginDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -878,7 +989,7 @@ func TestFlowStateMachine_Process_NavigatePurposeSwitch_BothDirections(t *testin
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,
@@ -928,7 +1039,7 @@ func TestFlowStateMachine_Process_NavigatePurposeSwitchWithoutTarget(t *testing.
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,
@@ -967,7 +1078,7 @@ func TestFlowStateMachine_Process_NavigateClearsPendingChallenge(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyChallengeParams](nil)).
 		Return(flowengine.IssuedChallenge{ChallengeID: "ch-1", Options: []byte(`{"publicKey":{}}`)}, nil)
@@ -1013,7 +1124,7 @@ func TestFlowStateMachine_Process_RegistrationCompletesAfterNavSwitch(t *testing
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("", domain.ErrAuthAttemptProofRejected(nil)).
@@ -1085,13 +1196,13 @@ func TestFlowStateMachine_Process_NavPurposeSwitchDropsResolvedUser(t *testing.T
 	// ("The user was already authenticated"). Each identify lands on its
 	// own attempt.
 	gomock.InOrder(
-		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil),
 		w.authAttemptService.EXPECT().
 			SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool {
 				return in.AttemptID == "attempt-1"
 			})).
 			Return("user_alice", nil),
-		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", "", nil),
 		w.authAttemptService.EXPECT().
 			SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool {
 				return in.AttemptID == "attempt-2"
@@ -1169,7 +1280,7 @@ func TestFlowStateMachine_Process_PurposeToggleDoesNotGrowState(t *testing.T) {
 		AnyTimes()
 	// Exactly one attempt for the whole toggle storm: no resolved user,
 	// no rotation.
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil).Times(1)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil).Times(1)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,

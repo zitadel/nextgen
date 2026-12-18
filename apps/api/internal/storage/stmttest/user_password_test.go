@@ -377,6 +377,63 @@ func TestUserPasswordStatements_SetWaitsForConcurrentSet(t *testing.T) {
 	})
 }
 
+// A second caller of LockUserSignInMethods waits until the first transaction
+// ends. Postgres takes FOR NO KEY UPDATE, which the second caller cannot share;
+// SQLite lets the second transaction begin only after the first commits, since
+// BEGIN IMMEDIATE holds the write lock. A no-op lock lets the second caller
+// return at once on Postgres, which this test catches.
+func TestUserStatements_LockUserSignInMethodsWaitsForHolder(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		userID := "user_signin_lock"
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, "signin-lock@example.com", "Sign In Lock")))
+
+		lock := func(ctx context.Context, stmts service.AllStatements) error {
+			return stmts.LockUserSignInMethods(ctx, projectID, userID)
+		}
+
+		var heldOnce sync.Once
+		heldCh := make(chan struct{})
+		releaseCh := make(chan struct{})
+		errA := make(chan error, 1)
+		go func() {
+			// No require in here: it would leave heldCh open and hang the test.
+			errA <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				if err := lock(ctx, tx.Statements()); err != nil {
+					return err
+				}
+				heldOnce.Do(func() { close(heldCh) })
+				<-releaseCh
+				return nil
+			})
+		}()
+		select {
+		case <-heldCh:
+		case err := <-errA:
+			t.Fatalf("transaction A ended before it took the lock: %v", err)
+		}
+
+		errB := make(chan error, 1)
+		go func() {
+			errB <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return lock(ctx, tx.Statements())
+			})
+		}()
+		// The timer checks a lock property only: B cannot take the lock while A
+		// holds it. A slow runner can only make it miss.
+		select {
+		case err := <-errB:
+			t.Errorf("B took the lock while A's transaction was open: %v", err)
+			errB <- err
+		case <-time.After(200 * time.Millisecond):
+		}
+
+		close(releaseCh)
+		require.NoError(t, <-errA)
+		require.NoError(t, <-errB)
+	})
+}
+
 // A new password must become current even when the clock reads earlier than
 // the newest password, as after the clock steps back or a failover to a
 // server whose clock lags: the newest row is the current password, so a set

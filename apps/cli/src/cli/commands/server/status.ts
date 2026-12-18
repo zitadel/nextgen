@@ -166,8 +166,8 @@ const PRESENCE_PROBE_TIMEOUT_MS = 1500;
  */
 async function detectUserPresence(connect: () => Promise<Connection>): Promise<UserPresence> {
   try {
-    const { client } = await connect();
-    const userService = new UserService(client);
+    const { client, projectId } = await connect();
+    const userService = new UserService(client, projectId);
     const probe = userService
       .exists()
       .then((exists): UserPresence => {

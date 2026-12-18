@@ -59,14 +59,14 @@ Navigation decisions remain separate from the seven reusable component guides. D
 - **Console ADR 0005:** Keep Project/Team context navigation discoverable where supported. Do not infer a global Team scope that is not yet implemented (Console ADR 0005).
 - **Additional reviewed navigation:** Inactive sidebar entries use muted styling, and active state tracks the actual route. Screen-level review still governs precise placement.
 
-## 4. Explicit conflicts with current `styling.md` / source code
+## 4. Conflicts with `styling.md` / source code, now reconciled
 
-| Current technical baseline | Approved future design | Required reconciliation |
+| Earlier technical baseline | Approved design, as shipped | Where it lives |
 |---|---|---|
-| Resource-list head **56px** (`comfortable`) and head label `foreground`; `compact` density is **40px** head and rows (Events) | **44px**, `muted-foreground` for `comfortable` lists | Update the **resource-list head only**, not panel heads or 56px body cells. Head and body share `--resource-row` today, so the head needs its own height. Keep `compact` heads, rows and padding unchanged until a compact target is reviewed |
-| `RESOURCE_ROW_LINK` `hover:underline` | Resource-name link **without** hover underline | Shared link style and native focus QA |
-| `ResourceIdCell` already uses `IdText` with middle truncation | **12px monospace** is the reviewed typography target | Preserve middle elision and full-value Copy; verify typography implementation |
-| Current `RowMenu` default horizontal `Ellipsis` | Vertical ellipsis | Shared control icon update; preserve DropdownMenu/accessibility |
+| Resource-list head **56px** (`comfortable`) and head label `foreground`, sharing `--resource-row` with the body | **44px** head with `muted-foreground` labels for `comfortable` lists; body rows stay **56px**; `compact` (Events) stays **40px** head and rows; panel heads are unchanged | `--resource-head` in `RESOURCE_DENSITY`, `ResourceHeadCell` (`resource-list.tsx`) |
+| `RESOURCE_ROW_LINK` `hover:underline` | Resource-name link **without** hover underline | `RESOURCE_ROW_LINK` (`resource-list.tsx`) |
+| `ResourceIdCell` rendered `IdText` in `text-sm` | **12px monospace** `MONO_VALUE`, keeping middle elision and full-value Copy | `ResourceIdCell` (`resource-list.tsx`), `MONO_VALUE` (`typography.ts`) |
+| `RowMenu` default horizontal `Ellipsis` | Vertical ellipsis | `RowMenu` (`resource-list.tsx`) |
 
 All other valid technical contracts remain unchanged: shadcn/new-york/Radix component track; semantic tokens; `rounded-md` 8px; table/panel variants and existing sizes; `Page` shell; form/error semantics; native links, Copy, keyboard/touch, responsive pinned-column behavior and truthful backend state.
 
@@ -78,7 +78,7 @@ All other valid technical contracts remain unchanged: shadcn/new-york/Radix comp
 - D2's irreversible hard-delete premise conflicts with accepted [ADR 024](../../../adrs/024-user-team-lifecycle-ownership.md), which specifies deactivation/tombstoning before purge. Do not copy that older premise into a new general rule.
 - D35, D40 and the current shell are documented in Console ADR 0001; Search product UX decisions D32, D33, D37 and D39 remain in the active decision log, alongside [ADR 087](../../../adrs/087-search.md).
 - **Settings navigation scope:** **Account → Settings → Profile** (plus Billing, Support and Email on the hosted cloud) and **Project → Settings → General / Admins** are distinct Settings areas, both using the new second-level sidebar under a heading row that leads back (D29, D40; Console ADR 0001). The older internal Project Settings design view still depicts **superseded navigation**; it is not the updated navigation baseline. This is a navigation clarification, not a new resource-detail pattern.
-- **D41** (2026-11-11) gives Users, Teams, Login Flows, Identity Providers, Releases **and Project Settings** one shared detail composition; under **D40**, **Project Settings General and Admins** retain the project header (name, ID, created date). Account Settings (for example Profile) are not resource detail pages: `styling.md` composes Profile with `SettingsColumn`/`SettingsCard`, without an icon tile or header card. D41 specifies a 218px label rail, medium-weight labels, inputs and section asides aligned to that rail, 16px on either side of row rules and no final rule. UI-04 documents this target; `styling.md` already documents the shell and the 218px rail, so remaining work is per-screen verification. D40 governs Settings subnavigation separately.
+- **D41** (2026-11-11) gives Users, Teams, Login Flows, Identity Providers, Releases **and Project Settings** one shared detail composition; under **D40**, **Project Settings General and Admins** retain the project header (name, ID, created date). Account Settings (for example Profile) are not resource detail pages: `styling.md` composes Profile with a narrow `Page` and `SettingsCard`, without an icon tile or header card. D41 specifies a 218px label rail, medium-weight labels, inputs and section asides aligned to that rail, 16px on either side of row rules and no final rule. UI-04 documents this target; `styling.md` already documents the shell and the 218px rail, so remaining work is per-screen verification. D40 governs Settings subnavigation separately.
 - The decisions log stays **active**; it is not frozen or archived. Moving feature-specific decisions to maintained specifications or ADRs is separate work.
 
 ## 5. Remaining reviews — NOT pending global design decisions

@@ -6,7 +6,8 @@ import type { ZitadelUserResult } from "./types.js";
  *
  * It is the same read as {@link injectSession}: a page that uses both makes one request. It has the
  * same status rules: `loading` means unknown, `error` means no answer, and neither means signed out.
- * It reads the project that `configureZitadel()` set up, so the function takes no options.
+ * It reads the project that `provideZitadel()` or `configureZitadel()` set up, so the function takes
+ * no options. In a service or a resolver, inject {@link ZitadelUserService} instead.
  *
  * @example
  * ```ts

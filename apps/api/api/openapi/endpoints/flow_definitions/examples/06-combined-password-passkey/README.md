@@ -14,11 +14,13 @@ folded in here.
 ## Capabilities exercised
 
 - Everything in examples 01–05, plus:
-- **Allow-list passkey login.** The `identifier` step exposes both `submit`
-  (password path) and `passkey` (passkey path). When the user picks
-  `passkey` after the engine has already resolved the user via identifier
-  dispatch, `IssuePasskeyChallenge` populates `allowCredentials` with the
-  resolved user's credential IDs — non-discoverable passkeys work.
+- **Passkey login for an identified user.** The `identifier` step exposes
+  both `submit` (password path) and `passkey` (passkey path). When the user
+  picks `passkey`, identifier dispatch has already resolved the user, but the
+  identifier is no check: the challenge lists no credential IDs, so it looks
+  the same for every user, and the verification accepts only a discoverable
+  passkey of the resolved user. A non-discoverable passkey works only after a
+  completed check, where `allowCredentials` lists the user's credential IDs.
 - **Mid-step passkey login.** The `password` step *also* exposes the
   `passkey` action. A user who reached the password step can still pivot to
   a passkey assertion without going back.
@@ -51,7 +53,7 @@ actual distinctions:
 
 | Step | Fields | Primary CTA target | Secondary actions | Why it's distinct |
 |---|---|---|---|---|
-| `identifier` | `email` | `password` (verify) | `passkey`, `register` | Resolves an existing identity; offers discoverable-by-allow-list passkey login on the same step. |
+| `identifier` | `email` | `password` (verify) | `passkey`, `register` | Resolves an existing identity; offers passkey login for that user on the same step (discoverable passkeys only, as nothing is checked yet). |
 | `register` | `email`, `name` | `register-password` (create) | `passkey_register`, `login` | Collects new user profile data; offers usernameless-ish passkey registration as a parallel branch. |
 | `password` | `password` | `done` (verify) | `passkey` | Implicit password verify against the resolved user. |
 | `register-password` | `password`, `phoneNumber` | `done` (via `on_success: create_user`) | — | Hashes + creates the user, persists every upstream attribute. |
@@ -91,10 +93,12 @@ flowchart TD
 
 ## Walk-through highlights
 
-- **Allow-list passkey from `identifier`.** Submitting `email` triggers
-  identifier dispatch *before* the action handler runs. By the time
-  `processPasskey` issues the challenge, the user is resolved and
-  `allowCredentials` is populated.
+- **Passkey from `identifier`.** Submitting `email` triggers identifier
+  dispatch *before* the action handler runs. By the time `processPasskey`
+  issues the challenge, the user is resolved, but `allowCredentials` stays
+  empty until a check is completed; only a discoverable passkey of the
+  resolved user is accepted. The `passkey` action on the `password` step is
+  issued the same way, since the password is not yet checked there either.
 - **Discoverable passkey from `identifier` with no email.** Not supported by
   this definition because identifier dispatch runs first on a step with an
   identifier field. For discoverable, model passkey on its own step (example
