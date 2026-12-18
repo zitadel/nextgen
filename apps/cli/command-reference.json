@@ -4650,8 +4650,22 @@
       ]
     },
     {
-      "id": "apply",
+      "id": "settings oauth enable",
       "group": "Project settings",
+      "description": "Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.",
+      "args": [],
+      "flags": [
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": []
+    },
+    {
+      "id": "apply",
+      "group": "Releases",
       "description": "Save your local configuration and make it live.\n\nSaves .zitadel/, or the one file you name, to the project, and it is live at once. Nothing the folder does not hold is removed. The save is refused only for what is wrong with the files it saves; what it leaves wrong elsewhere comes back as a warning, and --strict refuses on those too. It never overwrites what was changed through the API or the console since your files last saved it, unless you pass --force. Use --dry-run to check without saving.",
       "args": [
         {
@@ -4707,20 +4721,6 @@
           "command": "apply --strict"
         }
       ]
-    },
-    {
-      "id": "settings oauth enable",
-      "group": "Project settings",
-      "description": "Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.",
-      "args": [],
-      "flags": [
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": []
     },
     {
       "id": "deploy",

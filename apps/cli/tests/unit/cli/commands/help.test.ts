@@ -66,6 +66,7 @@ Project settings
   settings               Change the project's protocol settings
 
 Releases
+  apply                  Save your local configuration and make it live
   deploy                 Apply your local configuration to Zitadel
   preview                Deploy and manage pull-request preview URLs
   pull                   Rebuild your .zitadel/ files from a release
