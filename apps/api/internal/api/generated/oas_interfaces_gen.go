@@ -1149,6 +1149,10 @@ type TeamUpdatedRes interface {
 	teamUpdatedRes()
 }
 
+type UpdateAllLoginsRes interface {
+	updateAllLoginsRes()
+}
+
 type UpdateLoginRes interface {
 	updateLoginRes()
 }
@@ -1161,12 +1165,12 @@ type UpdateMyUserRes interface {
 	updateMyUserRes()
 }
 
-type UpdatePlatformLoginRes interface {
-	updatePlatformLoginRes()
+type UpdatePlatformAllLoginsRes interface {
+	updatePlatformAllLoginsRes()
 }
 
-type UpdatePlatformReadyLoginsRes interface {
-	updatePlatformReadyLoginsRes()
+type UpdatePlatformLoginRes interface {
+	updatePlatformLoginRes()
 }
 
 type UpdatePlatformRes interface {
@@ -1183,10 +1187,6 @@ type UpdatePlatformUserRes interface {
 
 type UpdateProjectRes interface {
 	updateProjectRes()
-}
-
-type UpdateReadyLoginsRes interface {
-	updateReadyLoginsRes()
 }
 
 type UpdateTeamRes interface {

@@ -671,6 +671,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetVariablesOperation: []string{
 		"variable.write",
 	},
+	UpdateAllLoginsOperation: []string{
+		"project.write",
+	},
 	UpdateLoginOperation: []string{
 		"project.write",
 	},
@@ -683,10 +686,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	UpdatePlatformOperation: []string{
 		"project.write",
 	},
-	UpdatePlatformLoginOperation: []string{
+	UpdatePlatformAllLoginsOperation: []string{
 		"project.write",
 	},
-	UpdatePlatformReadyLoginsOperation: []string{
+	UpdatePlatformLoginOperation: []string{
 		"project.write",
 	},
 	UpdatePlatformTeamOperation: []string{
@@ -696,9 +699,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"user.write",
 	},
 	UpdateProjectOperation: []string{
-		"project.write",
-	},
-	UpdateReadyLoginsOperation: []string{
 		"project.write",
 	},
 	UpdateTeamOperation: []string{

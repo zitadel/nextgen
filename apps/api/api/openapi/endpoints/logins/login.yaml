@@ -9,8 +9,7 @@ required:
   - applications
   - version
   - updates
-  - ready
-  - problems
+  - update
 properties:
   slug:
     $ref: ../../components/schemas/login-slug.yaml
@@ -36,32 +35,30 @@ properties:
   updates:
     type: array
     description: |
-      The resources saved since the Login was last updated. Each says whether
-      the Login would work after moving to that resource alone.
+      The resources saved since the Login was last updated. `update` on each
+      says whether an update of the Login to that resource alone would succeed;
+      `update` on the Login says the same for all of them together.
     items:
       type: object
       required:
         - resource
-        - ready
-        - problems
+        - update
       properties:
         resource:
           type: string
           description: The kind and handle of the saved resource.
           example: schema/end-user
-        ready:
-          type: boolean
-          description: Whether the Login would work after moving to this resource alone.
-        problems:
+        update:
+          $ref: login-update-outcome.yaml
+        reasons:
           type: array
-          description: Why not, when `ready` is false.
+          description: Why the update would fail. Present only when `update` is `would_fail`.
           items:
             $ref: integrity-failure.yaml
-  ready:
-    type: boolean
-    description: Whether the Login would work after moving to every resource in `updates`.
-  problems:
+  update:
+    $ref: login-update-outcome.yaml
+  reasons:
     type: array
-    description: Why not, when `ready` is false.
+    description: Why the update would fail. Present only when `update` is `would_fail`.
     items:
       $ref: integrity-failure.yaml

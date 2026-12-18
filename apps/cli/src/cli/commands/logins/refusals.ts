@@ -1,11 +1,18 @@
 import { type Refusal, refusalError } from "@/cli/core/refusal";
-import { loginRefusal, problemLines } from "@/lib/login-updates";
+import { loginRefusal, reasonLines } from "@/lib/login-updates";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 
-/** How a Login that cannot take what was saved is reported, with what stops it. */
+/** How a failed update of a Login is reported, with the reasons. */
 const NOT_UPDATED_REFUSAL = {
   code: "E_VALIDATION",
-  message: "{login} was not updated. It keeps serving what it served.{problems}",
+  message: "Could not update {login}. Nothing changed.{reasons}",
+  hint: "Save a fix for what is listed, then update the Login again.",
+} as const satisfies Refusal;
+
+/** How a dry run of an update that would fail is reported, with the reasons. */
+const WOULD_FAIL_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "An update of {login} would fail. Nothing would change.{reasons}",
   hint: "Save a fix for what is listed, then update the Login again.",
 } as const satisfies Refusal;
 
@@ -27,17 +34,21 @@ const REFUSED_REFUSAL = {
  *
  * @param login - The Login the request named.
  * @param error - What the request threw.
+ * @param dryRun - Whether the request only checked.
  * @returns The refusal, or the error itself when the server said something else.
  */
-export function refused(login: string, error: unknown): unknown {
+export function refused(login: string, error: unknown, dryRun = false): unknown {
   const refusal = loginRefusal(error);
   if (refusal === undefined) {
     return error;
   }
   if (refusal.code === "integrity.would_break") {
     return refusalError(
-      { ...NOT_UPDATED_REFUSAL, details: { failures: refusal.problems } },
-      { login, problems: `\n${problemLines(refusal.problems).join("\n")}` },
+      {
+        ...(dryRun ? WOULD_FAIL_REFUSAL : NOT_UPDATED_REFUSAL),
+        details: { reasons: refusal.reasons },
+      },
+      { login, reasons: `\n${reasonLines(refusal.reasons).join("\n")}` },
     );
   }
   if (refusal.code === "integrity.version_conflict") {

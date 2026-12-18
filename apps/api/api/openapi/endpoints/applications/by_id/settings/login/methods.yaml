@@ -18,7 +18,7 @@ put:
 
     A Login that does not exist, or that was never updated and so serves
     nothing, answers `422` with `integrity.would_break`;
-    `details.details.failures` names the rule, `login_not_found` or
+    `details.details.reasons` names the rule, `login_not_found` or
     `login_has_no_version`. An origin that is not a primary origin of the
     project, or that belongs to another application, answers `400` with
     `logins.invalid`.

@@ -2047,6 +2047,13 @@ type SubmitPlatformFlowStepParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
+// UpdateAllLoginsParams is parameters of updateAllLogins operation.
+type UpdateAllLoginsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // UpdateLoginParams is parameters of updateLogin operation.
 type UpdateLoginParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2085,13 +2092,6 @@ type UpdatePlatformUserParams struct {
 
 // UpdateProjectParams is parameters of updateProject operation.
 type UpdateProjectParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
-// UpdateReadyLoginsParams is parameters of updateReadyLogins operation.
-type UpdateReadyLoginsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID

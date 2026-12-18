@@ -6,7 +6,6 @@ required:
   - version
   - updated
   - changed
-  - problems
 properties:
   login:
     $ref: ../../components/schemas/login-slug.yaml
@@ -25,8 +24,10 @@ properties:
     items:
       type: string
       example: schema/end-user
-  problems:
+  reasons:
     type: array
-    description: Why the Login was skipped. Only `updateReadyLogins` fills it.
+    description: |
+      Why the update failed and the Login was skipped. Present only on a
+      skipped Login in the answer of `updateAllLogins`.
     items:
       $ref: integrity-failure.yaml

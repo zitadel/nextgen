@@ -1639,8 +1639,8 @@ type Invoker interface {
 	// Returns one Login with the resources saved since it was last updated. Only for a project whose
 	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-	// `ready` says the same for all of them together, which is what `updateLogin`
+	// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+	// the same for all of them together, which is what `updateLogin`
 	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 	//
 	// GET /projects/{project_id}/logins/{login_slug}
@@ -1976,8 +1976,8 @@ type Invoker interface {
 	// Returns one Login with the resources saved since it was last updated. Only for a project whose
 	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-	// `ready` says the same for all of them together, which is what `updateLogin`
+	// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+	// the same for all of them together, which is what `updateLogin`
 	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 	//
 	// The platform's own `getLogin`: the same operation for the platform project, which signs in the
@@ -4162,7 +4162,7 @@ type Invoker interface {
 	// `logins.origin_not_served`. A field left out keeps its value.
 	//
 	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 	// another application, answers `400` with `logins.invalid`.
 	//
@@ -4180,7 +4180,7 @@ type Invoker interface {
 	// `logins.origin_not_served`. A field left out keeps its value.
 	//
 	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 	// another application, answers `400` with `logins.invalid`.
 	//
@@ -4509,6 +4509,17 @@ type Invoker interface {
 	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
+	// UpdateAllLogins invokes updateAllLogins operation.
+	//
+	// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+	// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `reasons`.
+	//
+	// POST /projects/{project_id}/logins/update_all
+	UpdateAllLogins(ctx context.Context, params UpdateAllLoginsParams) (UpdateAllLoginsRes, error)
 	// UpdateLogin invokes updateLogin operation.
 	//
 	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -4519,10 +4530,9 @@ type Invoker interface {
 	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 	// serves it.
 	//
-	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-	// changes nothing; `details.details.failures` names the first problem found. A stale
-	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-	// nothing.
+	// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+	// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+	// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 	//
 	// POST /projects/{project_id}/logins/{login_slug}/update
 	UpdateLogin(ctx context.Context, request OptUpdateLoginReq, params UpdateLoginParams) (UpdateLoginRes, error)
@@ -4569,6 +4579,20 @@ type Invoker interface {
 	//
 	// PATCH /platform
 	UpdatePlatform(ctx context.Context, request *PatchProjectRequest) (UpdatePlatformRes, error)
+	// UpdatePlatformAllLogins invokes updatePlatformAllLogins operation.
+	//
+	// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+	// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `reasons`.
+	//
+	// The platform's own `updateAllLogins`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/update_all
+	UpdatePlatformAllLogins(ctx context.Context) (UpdatePlatformAllLoginsRes, error)
 	// UpdatePlatformLogin invokes updatePlatformLogin operation.
 	//
 	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -4579,30 +4603,15 @@ type Invoker interface {
 	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 	// serves it.
 	//
-	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-	// changes nothing; `details.details.failures` names the first problem found. A stale
-	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-	// nothing.
+	// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+	// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+	// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 	//
 	// The platform's own `updateLogin`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/logins/{login_slug}/update
 	UpdatePlatformLogin(ctx context.Context, request OptUpdatePlatformLoginReq, params UpdatePlatformLoginParams) (UpdatePlatformLoginRes, error)
-	// UpdatePlatformReadyLogins invokes updatePlatformReadyLogins operation.
-	//
-	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
-	//
-	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-	// `problems`.
-	//
-	// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/logins/update_ready
-	UpdatePlatformReadyLogins(ctx context.Context) (UpdatePlatformReadyLoginsRes, error)
 	// UpdatePlatformTeam invokes updatePlatformTeam operation.
 	//
 	// Renames an active team.
@@ -4664,17 +4673,6 @@ type Invoker interface {
 	//
 	// PATCH /projects/{project_id}
 	UpdateProject(ctx context.Context, request *PatchProjectRequest, params UpdateProjectParams) (UpdateProjectRes, error)
-	// UpdateReadyLogins invokes updateReadyLogins operation.
-	//
-	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
-	//
-	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-	// `problems`.
-	//
-	// POST /projects/{project_id}/logins/update_ready
-	UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (UpdateReadyLoginsRes, error)
 	// UpdateTeam invokes updateTeam operation.
 	//
 	// Renames an active team.
@@ -16133,8 +16131,8 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // Returns one Login with the resources saved since it was last updated. Only for a project whose
 // `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-// `ready` says the same for all of them together, which is what `updateLogin`
+// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+// the same for all of them together, which is what `updateLogin`
 // (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 //
 // GET /projects/{project_id}/logins/{login_slug}
@@ -19600,8 +19598,8 @@ func (c *Client) sendGetPlatformIdpRevision(ctx context.Context, params GetPlatf
 // Returns one Login with the resources saved since it was last updated. Only for a project whose
 // `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-// `ready` says the same for all of them together, which is what `updateLogin`
+// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+// the same for all of them together, which is what `updateLogin`
 // (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 //
 // The platform's own `getLogin`: the same operation for the platform project, which signs in the
@@ -42686,7 +42684,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // `logins.origin_not_served`. A field left out keeps its value.
 //
 // A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 // `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 // another application, answers `400` with `logins.invalid`.
 //
@@ -42864,7 +42862,7 @@ func (c *Client) sendSetApplicationLogin(ctx context.Context, request *SetApplic
 // `logins.origin_not_served`. A field left out keeps its value.
 //
 // A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 // `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 // another application, answers `400` with `logins.invalid`.
 //
@@ -44418,6 +44416,146 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 	return result, nil
 }
 
+// UpdateAllLogins invokes updateAllLogins operation.
+//
+// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+// with `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `reasons`.
+//
+// POST /projects/{project_id}/logins/update_all
+func (c *Client) UpdateAllLogins(ctx context.Context, params UpdateAllLoginsParams) (UpdateAllLoginsRes, error) {
+	res, err := c.sendUpdateAllLogins(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateAllLogins(ctx context.Context, params UpdateAllLoginsParams) (res UpdateAllLoginsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateAllLogins"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/logins/update_all"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateAllLoginsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/logins/update_all"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UpdateAllLoginsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateAllLoginsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // UpdateLogin invokes updateLogin operation.
 //
 // Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -44428,10 +44566,9 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 // branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 // serves it.
 //
-// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-// changes nothing; `details.details.failures` names the first problem found. A stale
-// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-// nothing.
+// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 //
 // POST /projects/{project_id}/logins/{login_slug}/update
 func (c *Client) UpdateLogin(ctx context.Context, request OptUpdateLoginReq, params UpdateLoginParams) (UpdateLoginRes, error) {
@@ -45063,6 +45200,127 @@ func (c *Client) sendUpdatePlatform(ctx context.Context, request *PatchProjectRe
 	return result, nil
 }
 
+// UpdatePlatformAllLogins invokes updatePlatformAllLogins operation.
+//
+// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+// with `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `reasons`.
+//
+// The platform's own `updateAllLogins`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/update_all
+func (c *Client) UpdatePlatformAllLogins(ctx context.Context) (UpdatePlatformAllLoginsRes, error) {
+	res, err := c.sendUpdatePlatformAllLogins(ctx)
+	return res, err
+}
+
+func (c *Client) sendUpdatePlatformAllLogins(ctx context.Context) (res UpdatePlatformAllLoginsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updatePlatformAllLogins"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/logins/update_all"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdatePlatformAllLoginsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/logins/update_all"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UpdatePlatformAllLoginsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdatePlatformAllLoginsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // UpdatePlatformLogin invokes updatePlatformLogin operation.
 //
 // Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -45073,10 +45331,9 @@ func (c *Client) sendUpdatePlatform(ctx context.Context, request *PatchProjectRe
 // branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 // serves it.
 //
-// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-// changes nothing; `details.details.failures` names the first problem found. A stale
-// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-// nothing.
+// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 //
 // The platform's own `updateLogin`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -45224,127 +45481,6 @@ func (c *Client) sendUpdatePlatformLogin(ctx context.Context, request OptUpdateP
 
 	stage = "DecodeResponse"
 	result, err := decodeUpdatePlatformLoginResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// UpdatePlatformReadyLogins invokes updatePlatformReadyLogins operation.
-//
-// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
-//
-// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-// `problems`.
-//
-// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/logins/update_ready
-func (c *Client) UpdatePlatformReadyLogins(ctx context.Context) (UpdatePlatformReadyLoginsRes, error) {
-	res, err := c.sendUpdatePlatformReadyLogins(ctx)
-	return res, err
-}
-
-func (c *Client) sendUpdatePlatformReadyLogins(ctx context.Context) (res UpdatePlatformReadyLoginsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("updatePlatformReadyLogins"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/logins/update_ready"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, UpdatePlatformReadyLoginsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/logins/update_ready"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, UpdatePlatformReadyLoginsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeUpdatePlatformReadyLoginsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -45862,146 +45998,6 @@ func (c *Client) sendUpdateProject(ctx context.Context, request *PatchProjectReq
 
 	stage = "DecodeResponse"
 	result, err := decodeUpdateProjectResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// UpdateReadyLogins invokes updateReadyLogins operation.
-//
-// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
-//
-// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-// `problems`.
-//
-// POST /projects/{project_id}/logins/update_ready
-func (c *Client) UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (UpdateReadyLoginsRes, error) {
-	res, err := c.sendUpdateReadyLogins(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendUpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (res UpdateReadyLoginsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("updateReadyLogins"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/logins/update_ready"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, UpdateReadyLoginsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/logins/update_ready"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, UpdateReadyLoginsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeUpdateReadyLoginsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -117,21 +117,21 @@ func (h *Handler) UpdateLogin(ctx context.Context, req api.OptUpdateLoginReq, pa
 	}
 	result, err := logins.Update(ctx, input)
 	if err != nil {
-		return nil, err
+		return nil, loginRefusal(err)
 	}
 	return new(toAPILoginUpdateResult(result)), nil
 }
 
-func (h *Handler) UpdateReadyLogins(ctx context.Context, params api.UpdateReadyLoginsParams) (api.UpdateReadyLoginsRes, error) {
+func (h *Handler) UpdateAllLogins(ctx context.Context, params api.UpdateAllLoginsParams) (api.UpdateAllLoginsRes, error) {
 	logins, err := h.logins(ctx, string(params.ProjectID), opWrite)
 	if err != nil {
 		return nil, err
 	}
-	results, err := logins.UpdateReady(ctx, string(params.ProjectID))
+	results, err := logins.UpdateAll(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
-	response := &api.UpdateReadyLoginsOK{Results: make([]api.LoginUpdateResult, len(results))}
+	response := &api.UpdateAllLoginsOK{Results: make([]api.LoginUpdateResult, len(results))}
 	for i, result := range results {
 		response.Results[i] = toAPILoginUpdateResult(result)
 	}
@@ -153,7 +153,7 @@ func (h *Handler) RollbackLogin(ctx context.Context, req *api.RollbackLoginReq, 
 	}
 	result, err := logins.Revert(ctx, input)
 	if err != nil {
-		return nil, err
+		return nil, loginRefusal(err)
 	}
 	return new(toAPILoginUpdateResult(result)), nil
 }
@@ -175,7 +175,7 @@ func (h *Handler) SetApplicationLogin(ctx context.Context, req *api.SetApplicati
 	}
 	settings, err := h.loginService.SetApplicationLogin(ctx, input)
 	if err != nil {
-		return nil, err
+		return nil, loginRefusal(err)
 	}
 	return new(toAPIApplicationLogin(settings)), nil
 }
@@ -199,8 +199,8 @@ func toAPILogin(view *service.LoginView) *api.Login {
 		Applications: make([]api.ApplicationLogin, len(view.Applications)),
 		Version:      view.Version,
 		Updates:      make([]api.LoginUpdatesItem, len(view.Updates)),
-		Ready:        view.Ready,
-		Problems:     toAPILoginProblems(view.Problems),
+		Update:       toAPILoginUpdateOutcome(view.WouldSucceed),
+		Reasons:      toAPILoginReasons(view.Reasons),
 	}
 	for i, application := range view.Applications {
 		login.Applications[i] = toAPIApplicationLogin(application)
@@ -208,8 +208,8 @@ func toAPILogin(view *service.LoginView) *api.Login {
 	for i, update := range view.Updates {
 		login.Updates[i] = api.LoginUpdatesItem{
 			Resource: update.Resource,
-			Ready:    update.Ready,
-			Problems: toAPILoginProblems(update.Problems),
+			Update:   toAPILoginUpdateOutcome(update.WouldSucceed),
+			Reasons:  toAPILoginReasons(update.Reasons),
 		}
 	}
 	return login
@@ -221,32 +221,59 @@ func toAPILoginUpdateResult(result *service.UpdateLoginOutput) api.LoginUpdateRe
 		changed = []string{}
 	}
 	return api.LoginUpdateResult{
-		Login:    api.LoginSlug(result.Login),
-		Version:  result.Version,
-		Updated:  result.Updated,
-		Changed:  changed,
-		Problems: toAPILoginProblems(result.Problems),
+		Login:   api.LoginSlug(result.Login),
+		Version: result.Version,
+		Updated: result.Updated,
+		Changed: changed,
+		Reasons: toAPILoginReasons(result.Reasons),
 	}
 }
 
-func toAPILoginProblems(failures []domain.IntegrityFailure) []api.IntegrityFailure {
-	problems := make([]api.IntegrityFailure, len(failures))
+func toAPILoginUpdateOutcome(wouldSucceed bool) api.LoginUpdateOutcome {
+	if wouldSucceed {
+		return api.LoginUpdateOutcomeWouldSucceed
+	}
+	return api.LoginUpdateOutcomeWouldFail
+}
+
+// toAPILoginReasons leaves reasons out of the answer when there are none.
+func toAPILoginReasons(failures []domain.IntegrityFailure) []api.IntegrityFailure {
+	if len(failures) == 0 {
+		return nil
+	}
+	reasons := make([]api.IntegrityFailure, len(failures))
 	for i, failure := range failures {
-		problems[i] = api.IntegrityFailure{Resource: failure.Resource, Rule: failure.Rule, Message: failure.Message}
+		reasons[i] = api.IntegrityFailure{Resource: failure.Resource, Rule: failure.Rule, Message: failure.Message}
 		if failure.Field != "" {
-			problems[i].Field = api.NewOptString(failure.Field)
+			reasons[i].Field = api.NewOptString(failure.Field)
 		}
 	}
-	return problems
+	return reasons
+}
+
+// loginRefusalDetails is what a refused Login request names in place of failures.
+type loginRefusalDetails struct {
+	Reasons []domain.IntegrityFailure `json:"reasons"`
+}
+
+// loginRefusal answers a refusal of a Login request with reasons.
+func loginRefusal(err error) error {
+	refusal, refused := errors.AsType[domain.Error](err)
+	details, listed := refusal.Details.(domain.IntegrityRefusalDetails)
+	if !refused || !listed {
+		return err
+	}
+	refusal.Details = loginRefusalDetails{Reasons: details.Failures}
+	return refusal
 }
 
 // loginToUpdate is one entry of logins_to_update on a save's answer.
 type loginToUpdate struct {
-	Login    string                    `json:"login"`
-	Link     string                    `json:"link"`
-	Ready    bool                      `json:"ready"`
-	Only     []string                  `json:"only,omitempty"`
-	Problems []domain.IntegrityFailure `json:"problems"`
+	Login            string                    `json:"login"`
+	Link             string                    `json:"link"`
+	Update           api.LoginUpdateOutcome    `json:"update"`
+	OnlyWouldSucceed []string                  `json:"only_would_succeed,omitempty"`
+	Reasons          []domain.IntegrityFailure `json:"reasons,omitempty"`
 }
 
 type loginsToUpdateKey struct{}
@@ -276,16 +303,12 @@ func (h *Handler) loginsToUpdate(ctx context.Context, projectID string, kind dom
 	}
 	holder.set, holder.logins = true, make([]loginToUpdate, len(listed))
 	for i, entry := range listed {
-		problems := entry.Problems
-		if problems == nil {
-			problems = []domain.IntegrityFailure{}
-		}
 		holder.logins[i] = loginToUpdate{
-			Login:    entry.Login,
-			Link:     "/projects/" + projectID + "/logins/" + entry.Login,
-			Ready:    entry.Ready,
-			Only:     entry.Only,
-			Problems: problems,
+			Login:            entry.Login,
+			Link:             "/projects/" + projectID + "/logins/" + entry.Login,
+			Update:           toAPILoginUpdateOutcome(entry.WouldSucceed),
+			OnlyWouldSucceed: entry.Only,
+			Reasons:          entry.Reasons,
 		}
 	}
 	return nil

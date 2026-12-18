@@ -4942,14 +4942,14 @@
         }
       }
     },
-    "/projects/{project_id}/logins/update_ready": {
+    "/projects/{project_id}/logins/update_all": {
       "post": {
-        "operationId": "updateReadyLogins",
+        "operationId": "updateAllLogins",
         "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
-        "summary": "Update every ready Login",
-        "description": "Updates every Login that would work on the newest revisions of what it uses,\nand skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `problems`.\n",
+        "summary": "Update every Login",
+        "description": "Updates every Login whose update to the newest revisions of what it uses\nsucceeds, and skips the rest. Only for a project whose `integrity_mode` is\n`pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `reasons`.\n",
         "tags": [
           "Projects"
         ],
@@ -4989,25 +4989,25 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateReadyLogins-bad-request"
+            "$ref": "#/components/responses/updateAllLogins-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
           },
           "403": {
-            "$ref": "#/components/responses/updateReadyLogins-forbidden"
+            "$ref": "#/components/responses/updateAllLogins-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/updateReadyLogins-not-found"
+            "$ref": "#/components/responses/updateAllLogins-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/updateReadyLogins-conflict"
+            "$ref": "#/components/responses/updateAllLogins-conflict"
           },
           "422": {
-            "$ref": "#/components/responses/updateReadyLogins-unprocessable-entity"
+            "$ref": "#/components/responses/updateAllLogins-unprocessable-entity"
           },
           "500": {
-            "$ref": "#/components/responses/updateReadyLogins-internal-server-error"
+            "$ref": "#/components/responses/updateAllLogins-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -5035,7 +5035,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-secret-only": true,
         "summary": "Get a Login",
-        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether the Login would work after\nmoving to it alone. `ready` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n",
+        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether an update to it alone\nwould succeed. `update` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n",
         "tags": [
           "Projects"
         ],
@@ -5110,7 +5110,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Update a Login",
-        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n",
+        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would fail answers `422` with `integrity.would_break` and\nchanges nothing; `details.details.reasons` says why. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n",
         "tags": [
           "Projects"
         ],
@@ -10217,7 +10217,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Set the Login of an application",
-        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.failures` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n",
+        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.reasons` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n",
         "tags": [
           "Applications"
         ],
@@ -18199,14 +18199,14 @@
         "x-zitadel-platform-of": "listLogins"
       }
     },
-    "/platform/logins/update_ready": {
+    "/platform/logins/update_all": {
       "post": {
-        "operationId": "updatePlatformReadyLogins",
+        "operationId": "updatePlatformAllLogins",
         "x-zitadel-availability": "platform",
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
-        "summary": "Update every ready Login on the platform",
-        "description": "Updates every Login that would work on the newest revisions of what it uses,\nand skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `problems`.\n\nThe platform's own `updateReadyLogins`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "summary": "Update every Login on the platform",
+        "description": "Updates every Login whose update to the newest revisions of what it uses\nsucceeds, and skips the rest. Only for a project whose `integrity_mode` is\n`pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `reasons`.\n\nThe platform's own `updateAllLogins`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18241,25 +18241,25 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/updateReadyLogins-bad-request"
+            "$ref": "#/components/responses/updateAllLogins-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response"
           },
           "403": {
-            "$ref": "#/components/responses/updateReadyLogins-forbidden"
+            "$ref": "#/components/responses/updateAllLogins-forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/updateReadyLogins-not-found"
+            "$ref": "#/components/responses/updateAllLogins-not-found"
           },
           "409": {
-            "$ref": "#/components/responses/updateReadyLogins-conflict"
+            "$ref": "#/components/responses/updateAllLogins-conflict"
           },
           "422": {
-            "$ref": "#/components/responses/updateReadyLogins-unprocessable-entity"
+            "$ref": "#/components/responses/updateAllLogins-unprocessable-entity"
           },
           "500": {
-            "$ref": "#/components/responses/updateReadyLogins-internal-server-error"
+            "$ref": "#/components/responses/updateAllLogins-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -18278,7 +18278,7 @@
             }
           }
         },
-        "x-zitadel-platform-of": "updateReadyLogins"
+        "x-zitadel-platform-of": "updateAllLogins"
       }
     },
     "/platform/logins/{login_slug}": {
@@ -18287,7 +18287,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-secret-only": true,
         "summary": "Get a Login on the platform",
-        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether the Login would work after\nmoving to it alone. `ready` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n\nThe platform's own `getLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether an update to it alone\nwould succeed. `update` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n\nThe platform's own `getLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18359,7 +18359,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Update a Login on the platform",
-        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n\nThe platform's own `updateLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would fail answers `422` with `integrity.would_break` and\nchanges nothing; `details.details.reasons` says why. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n\nThe platform's own `updateLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -23247,7 +23247,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Set the Login of an application on the platform",
-        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.failures` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n\nThe platform's own `setApplicationLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.reasons` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n\nThe platform's own `setApplicationLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -35159,10 +35159,20 @@
           }
         }
       },
+      "login-update-outcome": {
+        "title": "LoginUpdateOutcome",
+        "type": "string",
+        "description": "Whether an update of the Login would succeed or fail.",
+        "enum": [
+          "would_succeed",
+          "would_fail"
+        ],
+        "example": "would_succeed"
+      },
       "integrity-failure": {
-        "title": "LoginProblem",
+        "title": "LoginReason",
         "type": "object",
-        "description": "One reason a Login would not work on a set of revisions.",
+        "description": "One reason an update of a Login would fail.",
         "required": [
           "resource",
           "rule",
@@ -35201,8 +35211,7 @@
           "applications",
           "version",
           "updates",
-          "ready",
-          "problems"
+          "update"
         ],
         "properties": {
           "slug": {
@@ -35230,13 +35239,12 @@
           },
           "updates": {
             "type": "array",
-            "description": "The resources saved since the Login was last updated. Each says whether\nthe Login would work after moving to that resource alone.\n",
+            "description": "The resources saved since the Login was last updated. `update` on each\nsays whether an update of the Login to that resource alone would succeed;\n`update` on the Login says the same for all of them together.\n",
             "items": {
               "type": "object",
               "required": [
                 "resource",
-                "ready",
-                "problems"
+                "update"
               ],
               "properties": {
                 "resource": {
@@ -35244,13 +35252,12 @@
                   "description": "The kind and handle of the saved resource.",
                   "example": "schema/end-user"
                 },
-                "ready": {
-                  "type": "boolean",
-                  "description": "Whether the Login would work after moving to this resource alone."
+                "update": {
+                  "$ref": "#/components/schemas/login-update-outcome"
                 },
-                "problems": {
+                "reasons": {
                   "type": "array",
-                  "description": "Why not, when `ready` is false.",
+                  "description": "Why the update would fail. Present only when `update` is `would_fail`.",
                   "items": {
                     "$ref": "#/components/schemas/integrity-failure"
                   }
@@ -35258,13 +35265,12 @@
               }
             }
           },
-          "ready": {
-            "type": "boolean",
-            "description": "Whether the Login would work after moving to every resource in `updates`."
+          "update": {
+            "$ref": "#/components/schemas/login-update-outcome"
           },
-          "problems": {
+          "reasons": {
             "type": "array",
-            "description": "Why not, when `ready` is false.",
+            "description": "Why the update would fail. Present only when `update` is `would_fail`.",
             "items": {
               "$ref": "#/components/schemas/integrity-failure"
             }
@@ -35487,8 +35493,7 @@
           "login",
           "version",
           "updated",
-          "changed",
-          "problems"
+          "changed"
         ],
         "properties": {
           "login": {
@@ -35511,9 +35516,9 @@
               "example": "schema/end-user"
             }
           },
-          "problems": {
+          "reasons": {
             "type": "array",
-            "description": "Why the Login was skipped. Only `updateReadyLogins` fills it.",
+            "description": "Why the update failed and the Login was skipped. Present only on a\nskipped Login in the answer of `updateAllLogins`.\n",
             "items": {
               "$ref": "#/components/schemas/integrity-failure"
             }
@@ -53569,7 +53574,7 @@
           }
         }
       },
-      "updateReadyLogins-bad-request": {
+      "updateAllLogins-bad-request": {
         "description": "Bad Request",
         "content": {
           "application/json": {
@@ -53664,7 +53669,7 @@
           }
         }
       },
-      "updateReadyLogins-forbidden": {
+      "updateAllLogins-forbidden": {
         "description": "Forbidden",
         "content": {
           "application/json": {
@@ -53696,7 +53701,7 @@
           }
         }
       },
-      "updateReadyLogins-not-found": {
+      "updateAllLogins-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {
@@ -53749,7 +53754,7 @@
           }
         }
       },
-      "updateReadyLogins-conflict": {
+      "updateAllLogins-conflict": {
         "description": "Conflict",
         "content": {
           "application/json": {
@@ -53802,7 +53807,7 @@
           }
         }
       },
-      "updateReadyLogins-unprocessable-entity": {
+      "updateAllLogins-unprocessable-entity": {
         "description": "Unprocessable Entity",
         "content": {
           "application/json": {
@@ -53827,7 +53832,7 @@
           }
         }
       },
-      "updateReadyLogins-internal-server-error": {
+      "updateAllLogins-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
           "application/json": {

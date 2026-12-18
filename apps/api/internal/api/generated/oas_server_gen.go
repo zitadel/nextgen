@@ -1618,8 +1618,8 @@ type Handler interface {
 	// Returns one Login with the resources saved since it was last updated. Only for a project whose
 	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-	// `ready` says the same for all of them together, which is what `updateLogin`
+	// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+	// the same for all of them together, which is what `updateLogin`
 	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 	//
 	// GET /projects/{project_id}/logins/{login_slug}
@@ -1955,8 +1955,8 @@ type Handler interface {
 	// Returns one Login with the resources saved since it was last updated. Only for a project whose
 	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-	// `ready` says the same for all of them together, which is what `updateLogin`
+	// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+	// the same for all of them together, which is what `updateLogin`
 	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 	//
 	// The platform's own `getLogin`: the same operation for the platform project, which signs in the
@@ -4141,7 +4141,7 @@ type Handler interface {
 	// `logins.origin_not_served`. A field left out keeps its value.
 	//
 	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 	// another application, answers `400` with `logins.invalid`.
 	//
@@ -4159,7 +4159,7 @@ type Handler interface {
 	// `logins.origin_not_served`. A field left out keeps its value.
 	//
 	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 	// another application, answers `400` with `logins.invalid`.
 	//
@@ -4488,6 +4488,17 @@ type Handler interface {
 	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
+	// UpdateAllLogins implements updateAllLogins operation.
+	//
+	// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+	// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `reasons`.
+	//
+	// POST /projects/{project_id}/logins/update_all
+	UpdateAllLogins(ctx context.Context, params UpdateAllLoginsParams) (UpdateAllLoginsRes, error)
 	// UpdateLogin implements updateLogin operation.
 	//
 	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -4498,10 +4509,9 @@ type Handler interface {
 	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 	// serves it.
 	//
-	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-	// changes nothing; `details.details.failures` names the first problem found. A stale
-	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-	// nothing.
+	// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+	// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+	// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 	//
 	// POST /projects/{project_id}/logins/{login_slug}/update
 	UpdateLogin(ctx context.Context, req OptUpdateLoginReq, params UpdateLoginParams) (UpdateLoginRes, error)
@@ -4548,6 +4558,20 @@ type Handler interface {
 	//
 	// PATCH /platform
 	UpdatePlatform(ctx context.Context, req *PatchProjectRequest) (UpdatePlatformRes, error)
+	// UpdatePlatformAllLogins implements updatePlatformAllLogins operation.
+	//
+	// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+	// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `reasons`.
+	//
+	// The platform's own `updateAllLogins`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/update_all
+	UpdatePlatformAllLogins(ctx context.Context) (UpdatePlatformAllLoginsRes, error)
 	// UpdatePlatformLogin implements updatePlatformLogin operation.
 	//
 	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -4558,30 +4582,15 @@ type Handler interface {
 	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 	// serves it.
 	//
-	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-	// changes nothing; `details.details.failures` names the first problem found. A stale
-	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-	// nothing.
+	// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+	// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+	// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 	//
 	// The platform's own `updateLogin`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/logins/{login_slug}/update
 	UpdatePlatformLogin(ctx context.Context, req OptUpdatePlatformLoginReq, params UpdatePlatformLoginParams) (UpdatePlatformLoginRes, error)
-	// UpdatePlatformReadyLogins implements updatePlatformReadyLogins operation.
-	//
-	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
-	//
-	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-	// `problems`.
-	//
-	// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/logins/update_ready
-	UpdatePlatformReadyLogins(ctx context.Context) (UpdatePlatformReadyLoginsRes, error)
 	// UpdatePlatformTeam implements updatePlatformTeam operation.
 	//
 	// Renames an active team.
@@ -4643,17 +4652,6 @@ type Handler interface {
 	//
 	// PATCH /projects/{project_id}
 	UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (UpdateProjectRes, error)
-	// UpdateReadyLogins implements updateReadyLogins operation.
-	//
-	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
-	//
-	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-	// `problems`.
-	//
-	// POST /projects/{project_id}/logins/update_ready
-	UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (UpdateReadyLoginsRes, error)
 	// UpdateTeam implements updateTeam operation.
 	//
 	// Renames an active team.

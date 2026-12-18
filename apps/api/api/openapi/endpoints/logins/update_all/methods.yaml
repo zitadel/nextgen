@@ -1,16 +1,16 @@
 post:
-  operationId: updateReadyLogins
+  operationId: updateAllLogins
   x-zitadel-availability: both
   x-zitadel-destructive: true
   x-zitadel-secret-only: true
-  summary: Update every ready Login
+  summary: Update every Login
   description: |
-    Updates every Login that would work on the newest revisions of what it uses,
-    and skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any
-    other project answers `409` with `integrity.mode_mismatch`.
+    Updates every Login whose update to the newest revisions of what it uses
+    succeeds, and skips the rest. Only for a project whose `integrity_mode` is
+    `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 
     The answer holds one result per Login. A skipped Login has `updated` false
-    and says why in `problems`.
+    and says why in `reasons`.
   tags:
     - Projects
   parameters:
@@ -34,23 +34,23 @@ post:
                 items:
                   $ref: ../login-update-result.yaml
     '400':
-      $ref: errors/updateReadyLogins-bad-request.yaml
+      $ref: errors/updateAllLogins-bad-request.yaml
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
     '500':
-      $ref: errors/updateReadyLogins-internal-server-error.yaml
+      $ref: errors/updateAllLogins-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
     '403':
-      $ref: errors/updateReadyLogins-forbidden.yaml
+      $ref: errors/updateAllLogins-forbidden.yaml
     '404':
-      $ref: errors/updateReadyLogins-not-found.yaml
+      $ref: errors/updateAllLogins-not-found.yaml
     '409':
-      $ref: errors/updateReadyLogins-conflict.yaml
+      $ref: errors/updateAllLogins-conflict.yaml
     '422':
-      $ref: errors/updateReadyLogins-unprocessable-entity.yaml
+      $ref: errors/updateAllLogins-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

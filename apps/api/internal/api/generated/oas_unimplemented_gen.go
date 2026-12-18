@@ -1824,8 +1824,8 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 // Returns one Login with the resources saved since it was last updated. Only for a project whose
 // `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-// `ready` says the same for all of them together, which is what `updateLogin`
+// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+// the same for all of them together, which is what `updateLogin`
 // (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 //
 // GET /projects/{project_id}/logins/{login_slug}
@@ -2233,8 +2233,8 @@ func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params G
 // Returns one Login with the resources saved since it was last updated. Only for a project whose
 // `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// `updates` lists each saved resource and whether the Login would work after moving to it alone.
-// `ready` says the same for all of them together, which is what `updateLogin`
+// `updates` lists each saved resource and whether an update to it alone would succeed. `update` says
+// the same for all of them together, which is what `updateLogin`
 // (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
 //
 // The platform's own `getLogin`: the same operation for the platform project, which signs in the
@@ -4800,7 +4800,7 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // `logins.origin_not_served`. A field left out keeps its value.
 //
 // A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 // `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 // another application, answers `400` with `logins.invalid`.
 //
@@ -4821,7 +4821,7 @@ func (UnimplementedHandler) SetApplicationLogin(ctx context.Context, req *SetApp
 // `logins.origin_not_served`. A field left out keeps its value.
 //
 // A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
-// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `integrity.would_break`; `details.details.reasons` names the rule, `login_not_found` or
 // `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
 // another application, answers `400` with `logins.invalid`.
 //
@@ -5174,6 +5174,20 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateAllLogins implements updateAllLogins operation.
+//
+// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+// with `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `reasons`.
+//
+// POST /projects/{project_id}/logins/update_all
+func (UnimplementedHandler) UpdateAllLogins(ctx context.Context, params UpdateAllLoginsParams) (r UpdateAllLoginsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateLogin implements updateLogin operation.
 //
 // Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -5184,10 +5198,9 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 // branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 // serves it.
 //
-// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-// changes nothing; `details.details.failures` names the first problem found. A stale
-// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-// nothing.
+// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 //
 // POST /projects/{project_id}/logins/{login_slug}/update
 func (UnimplementedHandler) UpdateLogin(ctx context.Context, req OptUpdateLoginReq, params UpdateLoginParams) (r UpdateLoginRes, _ error) {
@@ -5246,6 +5259,23 @@ func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjec
 	return r, ht.ErrNotImplemented
 }
 
+// UpdatePlatformAllLogins implements updatePlatformAllLogins operation.
+//
+// Updates every Login whose update to the newest revisions of what it uses succeeds, and skips the
+// rest. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+// with `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `reasons`.
+//
+// The platform's own `updateAllLogins`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/update_all
+func (UnimplementedHandler) UpdatePlatformAllLogins(ctx context.Context) (r UpdatePlatformAllLoginsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdatePlatformLogin implements updatePlatformLogin operation.
 //
 // Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
@@ -5256,33 +5286,15 @@ func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjec
 // branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
 // serves it.
 //
-// An update that would leave the Login not working answers `422` with `integrity.would_break` and
-// changes nothing; `details.details.failures` names the first problem found. A stale
-// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
-// nothing.
+// An update that would fail answers `422` with `integrity.would_break` and changes nothing;
+// `details.details.reasons` says why. A stale `expected_version` answers `409` with
+// `integrity.version_conflict`. `dry_run` checks and changes nothing.
 //
 // The platform's own `updateLogin`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/logins/{login_slug}/update
 func (UnimplementedHandler) UpdatePlatformLogin(ctx context.Context, req OptUpdatePlatformLoginReq, params UpdatePlatformLoginParams) (r UpdatePlatformLoginRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// UpdatePlatformReadyLogins implements updatePlatformReadyLogins operation.
-//
-// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
-//
-// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-// `problems`.
-//
-// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/logins/update_ready
-func (UnimplementedHandler) UpdatePlatformReadyLogins(ctx context.Context) (r UpdatePlatformReadyLoginsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5353,20 +5365,6 @@ func (UnimplementedHandler) UpdatePlatformUser(ctx context.Context, req *PatchUs
 //
 // PATCH /projects/{project_id}
 func (UnimplementedHandler) UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (r UpdateProjectRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// UpdateReadyLogins implements updateReadyLogins operation.
-//
-// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
-// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
-//
-// The answer holds one result per Login. A skipped Login has `updated` false and says why in
-// `problems`.
-//
-// POST /projects/{project_id}/logins/update_ready
-func (UnimplementedHandler) UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (r UpdateReadyLoginsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

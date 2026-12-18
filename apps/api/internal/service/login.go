@@ -40,27 +40,27 @@ type LoginView struct {
 	Applications []*domain.ApplicationLogin
 	// Updates are the resources saved since the Login was last updated.
 	Updates []LoginUpdate
-	// Ready is whether updating the Login to all of them would hold.
-	Ready    bool
-	Problems []domain.IntegrityFailure
+	// WouldSucceed is whether updating the Login to all of them would hold.
+	WouldSucceed bool
+	Reasons      []domain.IntegrityFailure
 }
 
 // LoginUpdate is one resource a Login can move to, and whether moving to it
 // alone would hold.
 type LoginUpdate struct {
-	Resource string
-	Ready    bool
-	Problems []domain.IntegrityFailure
+	Resource     string
+	WouldSucceed bool
+	Reasons      []domain.IntegrityFailure
 }
 
 // LoginToUpdate is a Login that serves an older revision of a saved resource.
 type LoginToUpdate struct {
-	Login string
-	Ready bool
-	// Only names the saved resource when the Login is ready for it alone and
-	// not for everything saved since its last update.
-	Only     []string
-	Problems []domain.IntegrityFailure
+	Login        string
+	WouldSucceed bool
+	// Only names the saved resource when the Login could take it alone and
+	// not everything saved since its last update.
+	Only    []string
+	Reasons []domain.IntegrityFailure
 }
 
 // UpdateLoginInput moves a Login to the newest revisions of what it uses, or
@@ -80,8 +80,8 @@ type UpdateLoginOutput struct {
 	Version string
 	Updated bool
 	Changed []string
-	// Problems is why UpdateReady skipped the Login.
-	Problems []domain.IntegrityFailure
+	// Reasons is why UpdateAll skipped the Login.
+	Reasons []domain.IntegrityFailure
 }
 
 // RevertLoginInput names an earlier version of the Login to serve again.
@@ -364,8 +364,8 @@ func (s *LoginService) Get(ctx context.Context, projectID, slug string) (_ *Logi
 }
 
 // ToUpdate lists the Logins that serve an older revision of the resource
-// just saved, or nothing yet. Each is ready when moving to the resource
-// alone, or to everything saved since, would hold.
+// just saved, or nothing yet. WouldSucceed is about everything saved since
+// the Login's last update; Only names the saved resource when it alone would hold.
 func (s *LoginService) ToUpdate(ctx context.Context, projectID string, kind domain.ReleasePointerKind, handle string) (_ []LoginToUpdate, err error) {
 	ctx, end := startSpan(ctx, "LoginService.ToUpdate")
 	defer end(&err)
@@ -392,21 +392,21 @@ func (s *LoginService) ToUpdate(ctx context.Context, projectID string, kind doma
 				return nil, err
 			}
 			if len(alone) == 0 {
-				entry.Ready = true
+				entry.WouldSucceed = true
 				// Everything saved since may not hold where the resource alone does.
-				if len(plan.changed) > 1 && len(plan.problems) > 0 {
-					entry.Only = []string{resource}
+				if len(plan.changed) > 1 && len(plan.reasons) > 0 {
+					entry.WouldSucceed, entry.Reasons, entry.Only = false, plan.reasons, []string{resource}
 				}
 				listed = append(listed, entry)
 				continue
 			}
-			entry.Problems = alone
+			entry.Reasons = alone
 		} else {
-			entry.Problems = plan.problems
+			entry.Reasons = plan.reasons
 		}
-		entry.Ready = len(plan.problems) == 0
-		if entry.Ready {
-			entry.Problems = nil
+		entry.WouldSucceed = len(plan.reasons) == 0
+		if entry.WouldSucceed {
+			entry.Reasons = nil
 		}
 		listed = append(listed, entry)
 	}
@@ -443,7 +443,7 @@ func (s *LoginService) Update(ctx context.Context, input UpdateLoginInput) (_ *U
 				return "", nil, nil, nil
 			}
 			if len(target) == 0 {
-				return "", nil, nil, domain.ErrIntegrityWouldBreak(plan.problems)
+				return "", nil, nil, domain.ErrIntegrityWouldBreak(plan.reasons)
 			}
 			built, err := releases.Create(ctx, CreateReleaseInput{ProjectID: input.ProjectID, Pointers: createPointers(target)})
 			if err != nil {
@@ -453,10 +453,10 @@ func (s *LoginService) Update(ctx context.Context, input UpdateLoginInput) (_ *U
 		})
 }
 
-// UpdateReady runs Update for every Login that would work on the newest
+// UpdateAll runs Update for every Login that would work on the newest
 // revisions of what it uses, and reports each Login it skipped with why.
-func (s *LoginService) UpdateReady(ctx context.Context, projectID string) (_ []*UpdateLoginOutput, err error) {
-	ctx, end := startSpan(ctx, "LoginService.UpdateReady")
+func (s *LoginService) UpdateAll(ctx context.Context, projectID string) (_ []*UpdateLoginOutput, err error) {
+	ctx, end := startSpan(ctx, "LoginService.UpdateAll")
 	defer end(&err)
 
 	views, err := s.List(ctx, projectID)
@@ -465,8 +465,8 @@ func (s *LoginService) UpdateReady(ctx context.Context, projectID string) (_ []*
 	}
 	results := make([]*UpdateLoginOutput, 0, len(views))
 	for _, view := range views {
-		if !view.Ready {
-			results = append(results, &UpdateLoginOutput{Login: view.Login.Slug, Version: view.Version, Problems: view.Problems})
+		if !view.WouldSucceed {
+			results = append(results, &UpdateLoginOutput{Login: view.Login.Slug, Version: view.Version, Reasons: view.Reasons})
 			continue
 		}
 		result, err := s.Update(ctx, UpdateLoginInput{ProjectID: projectID, Slug: view.Login.Slug})
@@ -476,7 +476,7 @@ func (s *LoginService) UpdateReady(ctx context.Context, projectID string) (_ []*
 			if !refused || len(details.Failures) == 0 {
 				return nil, err
 			}
-			result = &UpdateLoginOutput{Login: view.Login.Slug, Version: view.Version, Problems: details.Failures}
+			result = &UpdateLoginOutput{Login: view.Login.Slug, Version: view.Version, Reasons: details.Failures}
 		}
 		results = append(results, result)
 	}
@@ -626,8 +626,8 @@ type loginPlan struct {
 	newest  []domain.ReleasePointer
 	// changed are the resources whose newest revision the Login does not serve.
 	changed []string
-	// problems is why the Login would not work on newest, empty when it would.
-	problems []domain.IntegrityFailure
+	// reasons is why the Login would not work on newest, empty when it would.
+	reasons []domain.IntegrityFailure
 }
 
 // knows reports whether the Login uses the resource, now or after an update.
@@ -681,8 +681,8 @@ func (s *LoginService) plan(ctx context.Context, stmts AllStatements, releases *
 		return nil, err
 	}
 	plan.changed = pointerChanges(plan.live, plan.newest)
-	if plan.problems = missing; len(missing) == 0 {
-		if plan.problems, err = s.checkContent(ctx, releases, login.ProjectID, newest); err != nil {
+	if plan.reasons = missing; len(missing) == 0 {
+		if plan.reasons, err = s.checkContent(ctx, releases, login.ProjectID, newest); err != nil {
 			return nil, err
 		}
 	}
@@ -695,7 +695,7 @@ func (s *LoginService) view(ctx context.Context, stmts AllStatements, releases *
 	if err != nil {
 		return nil, err
 	}
-	view := &LoginView{Login: login, Updates: []LoginUpdate{}, Ready: len(plan.problems) == 0, Problems: plan.problems}
+	view := &LoginView{Login: login, Updates: []LoginUpdate{}, WouldSucceed: len(plan.reasons) == 0, Reasons: plan.reasons}
 	chosen, err := stmts.ListApplicationLogins(ctx, login.ProjectID)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the applications of the Login")
@@ -710,12 +710,12 @@ func (s *LoginService) view(ctx context.Context, stmts AllStatements, releases *
 		update := LoginUpdate{Resource: resource}
 		if plan.current == nil {
 			// Nothing is served yet, so no resource can move alone.
-			update.Ready, update.Problems = view.Ready, plan.problems
+			update.WouldSucceed, update.Reasons = view.WouldSucceed, plan.reasons
 		} else {
-			if update.Problems, err = s.check(ctx, releases, login.ProjectID, plan.moved([]string{resource})); err != nil {
+			if update.Reasons, err = s.check(ctx, releases, login.ProjectID, plan.moved([]string{resource})); err != nil {
 				return nil, err
 			}
-			update.Ready = len(update.Problems) == 0
+			update.WouldSucceed = len(update.Reasons) == 0
 		}
 		view.Updates = append(view.Updates, update)
 	}

@@ -752,7 +752,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "verbose",
   ],
   "logins:update": [
-    "all-ready",
+    "all",
     "color",
     "cwd",
     "debug",

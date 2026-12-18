@@ -5,7 +5,7 @@ import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
-import { loginRefusal, problemLines } from "@/lib/login-updates";
+import { loginRefusal, reasonLines } from "@/lib/login-updates";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 
 /** How an application the project does not have is reported. */
@@ -18,7 +18,7 @@ const NO_APPLICATION_REFUSAL = {
 /** How a Login an application cannot choose is reported, with the reason. */
 const NOT_SET_REFUSAL = {
   code: "E_VALIDATION",
-  message: "{application} keeps the Login it had.{problems}",
+  message: "{application} keeps the Login it had.{reasons}",
   hint: "Choose a Login that was updated at least once.",
 } as const satisfies Refusal;
 
@@ -101,10 +101,10 @@ export default class ApplicationSetLogin extends Telemetered(ChangeCommand) {
         }
         if (refusal.code === "integrity.would_break") {
           throw refusalError(
-            { ...NOT_SET_REFUSAL, details: { failures: refusal.problems } },
+            { ...NOT_SET_REFUSAL, details: { reasons: refusal.reasons } },
             {
               application: args.application,
-              problems: `\n${problemLines(refusal.problems).join("\n")}`,
+              reasons: `\n${reasonLines(refusal.reasons).join("\n")}`,
             },
           );
         }

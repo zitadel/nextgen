@@ -9,8 +9,8 @@ get:
     Only for a project whose `integrity_mode` is `pinned_logins`; any
     other project answers `409` with `integrity.mode_mismatch`.
 
-    `updates` lists each saved resource and whether the Login would work after
-    moving to it alone. `ready` says the same for all of them together, which
+    `updates` lists each saved resource and whether an update to it alone
+    would succeed. `update` says the same for all of them together, which
     is what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
   tags:
     - Projects

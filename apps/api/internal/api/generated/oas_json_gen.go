@@ -115128,16 +115128,18 @@ func (s *Login) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
-		e.FieldStart("ready")
-		e.Bool(s.Ready)
+		e.FieldStart("update")
+		s.Update.Encode(e)
 	}
 	{
-		e.FieldStart("problems")
-		e.ArrStart()
-		for _, elem := range s.Problems {
-			elem.Encode(e)
+		if s.Reasons != nil {
+			e.FieldStart("reasons")
+			e.ArrStart()
+			for _, elem := range s.Reasons {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
 		}
-		e.ArrEnd()
 	}
 }
 
@@ -115147,8 +115149,8 @@ var jsonFieldsNameOfLogin = [7]string{
 	2: "applications",
 	3: "version",
 	4: "updates",
-	5: "ready",
-	6: "problems",
+	5: "update",
+	6: "reasons",
 }
 
 // Decode decodes Login from json.
@@ -115238,35 +115240,32 @@ func (s *Login) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"updates\"")
 			}
-		case "ready":
+		case "update":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := d.Bool()
-				s.Ready = bool(v)
-				if err != nil {
+				if err := s.Update.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"ready\"")
+				return errors.Wrap(err, "decode field \"update\"")
 			}
-		case "problems":
-			requiredBitSet[0] |= 1 << 6
+		case "reasons":
 			if err := func() error {
-				s.Problems = make([]IntegrityFailure, 0)
+				s.Reasons = make([]IntegrityFailure, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem IntegrityFailure
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
-					s.Problems = append(s.Problems, elem)
+					s.Reasons = append(s.Reasons, elem)
 					return nil
 				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"problems\"")
+				return errors.Wrap(err, "decode field \"reasons\"")
 			}
 		default:
 			return d.Skip()
@@ -115278,7 +115277,7 @@ func (s *Login) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -115364,6 +115363,46 @@ func (s *LoginSlug) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes LoginUpdateOutcome as json.
+func (s LoginUpdateOutcome) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes LoginUpdateOutcome from json.
+func (s *LoginUpdateOutcome) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LoginUpdateOutcome to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch LoginUpdateOutcome(v) {
+	case LoginUpdateOutcomeWouldSucceed:
+		*s = LoginUpdateOutcomeWouldSucceed
+	case LoginUpdateOutcomeWouldFail:
+		*s = LoginUpdateOutcomeWouldFail
+	default:
+		*s = LoginUpdateOutcome(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LoginUpdateOutcome) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LoginUpdateOutcome) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *LoginUpdateResult) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -115394,12 +115433,14 @@ func (s *LoginUpdateResult) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
-		e.FieldStart("problems")
-		e.ArrStart()
-		for _, elem := range s.Problems {
-			elem.Encode(e)
+		if s.Reasons != nil {
+			e.FieldStart("reasons")
+			e.ArrStart()
+			for _, elem := range s.Reasons {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
 		}
-		e.ArrEnd()
 	}
 }
 
@@ -115408,7 +115449,7 @@ var jsonFieldsNameOfLoginUpdateResult = [5]string{
 	1: "version",
 	2: "updated",
 	3: "changed",
-	4: "problems",
+	4: "reasons",
 }
 
 // Decode decodes LoginUpdateResult from json.
@@ -115474,23 +115515,22 @@ func (s *LoginUpdateResult) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"changed\"")
 			}
-		case "problems":
-			requiredBitSet[0] |= 1 << 4
+		case "reasons":
 			if err := func() error {
-				s.Problems = make([]IntegrityFailure, 0)
+				s.Reasons = make([]IntegrityFailure, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem IntegrityFailure
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
-					s.Problems = append(s.Problems, elem)
+					s.Reasons = append(s.Reasons, elem)
 					return nil
 				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"problems\"")
+				return errors.Wrap(err, "decode field \"reasons\"")
 			}
 		default:
 			return d.Skip()
@@ -115502,7 +115542,7 @@ func (s *LoginUpdateResult) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -115562,23 +115602,25 @@ func (s *LoginUpdatesItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Resource)
 	}
 	{
-		e.FieldStart("ready")
-		e.Bool(s.Ready)
+		e.FieldStart("update")
+		s.Update.Encode(e)
 	}
 	{
-		e.FieldStart("problems")
-		e.ArrStart()
-		for _, elem := range s.Problems {
-			elem.Encode(e)
+		if s.Reasons != nil {
+			e.FieldStart("reasons")
+			e.ArrStart()
+			for _, elem := range s.Reasons {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
 		}
-		e.ArrEnd()
 	}
 }
 
 var jsonFieldsNameOfLoginUpdatesItem = [3]string{
 	0: "resource",
-	1: "ready",
-	2: "problems",
+	1: "update",
+	2: "reasons",
 }
 
 // Decode decodes LoginUpdatesItem from json.
@@ -115602,35 +115644,32 @@ func (s *LoginUpdatesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"resource\"")
 			}
-		case "ready":
+		case "update":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := d.Bool()
-				s.Ready = bool(v)
-				if err != nil {
+				if err := s.Update.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"ready\"")
+				return errors.Wrap(err, "decode field \"update\"")
 			}
-		case "problems":
-			requiredBitSet[0] |= 1 << 2
+		case "reasons":
 			if err := func() error {
-				s.Problems = make([]IntegrityFailure, 0)
+				s.Reasons = make([]IntegrityFailure, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
 					var elem IntegrityFailure
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
-					s.Problems = append(s.Problems, elem)
+					s.Reasons = append(s.Reasons, elem)
 					return nil
 				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"problems\"")
+				return errors.Wrap(err, "decode field \"reasons\"")
 			}
 		default:
 			return d.Skip()
@@ -115642,7 +115681,7 @@ func (s *LoginUpdatesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -201982,6 +202021,1118 @@ func (s *UnavailableDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes UpdateAllLoginsBadRequest as json.
+func (s UpdateAllLoginsBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case DepInvalidUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EvtInvalidUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelInvalidUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnableUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferenceUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepUpdateAllLoginsBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsBadRequest from json.
+func (s *UpdateAllLoginsBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "dep.invalid":
+					s.Type = DepInvalidUpdateAllLoginsBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingUpdateAllLoginsBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretUpdateAllLoginsBadRequest
+					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidUpdateAllLoginsBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidUpdateAllLoginsBadRequest
+					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidUpdateAllLoginsBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundUpdateAllLoginsBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnableUpdateAllLoginsBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferenceUpdateAllLoginsBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidUpdateAllLoginsBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepUpdateAllLoginsBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case DepInvalidUpdateAllLoginsBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingUpdateAllLoginsBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretUpdateAllLoginsBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidUpdateAllLoginsBadRequest:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidUpdateAllLoginsBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelInvalidUpdateAllLoginsBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundUpdateAllLoginsBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnableUpdateAllLoginsBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferenceUpdateAllLoginsBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidUpdateAllLoginsBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepUpdateAllLoginsBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateAllLoginsConflict as json.
+func (s UpdateAllLoginsConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppRegisteredUpdateAllLoginsConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictUpdateAllLoginsConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeMismatchUpdateAllLoginsConflict:
+		e.FieldStart("code")
+		e.Str("integrity.mode_mismatch")
+		{
+			s := s.IntegrityModeMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictUpdateAllLoginsConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedUpdateAllLoginsConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsConflict from json.
+func (s *UpdateAllLoginsConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredUpdateAllLoginsConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictUpdateAllLoginsConflict
+					found = true
+				case "integrity.mode_mismatch":
+					s.Type = IntegrityModeMismatchUpdateAllLoginsConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictUpdateAllLoginsConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedUpdateAllLoginsConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppRegisteredUpdateAllLoginsConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictUpdateAllLoginsConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeMismatchUpdateAllLoginsConflict:
+		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictUpdateAllLoginsConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedUpdateAllLoginsConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateAllLoginsForbidden as json.
+func (s UpdateAllLoginsForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchUpdateAllLoginsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjPermissionDeniedUpdateAllLoginsForbidden:
+		e.FieldStart("code")
+		e.Str("proj.permission_denied")
+		{
+			s := s.ProjPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsForbidden from json.
+func (s *UpdateAllLoginsForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchUpdateAllLoginsForbidden
+					found = true
+				case "proj.permission_denied":
+					s.Type = ProjPermissionDeniedUpdateAllLoginsForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchUpdateAllLoginsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case ProjPermissionDeniedUpdateAllLoginsForbidden:
+		if err := s.ProjPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateAllLoginsInternalServerError as json.
+func (s UpdateAllLoginsInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedUpdateAllLoginsInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalUpdateAllLoginsInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsInternalServerError from json.
+func (s *UpdateAllLoginsInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedUpdateAllLoginsInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalUpdateAllLoginsInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedUpdateAllLoginsInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalUpdateAllLoginsInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateAllLoginsNotFound as json.
+func (s UpdateAllLoginsNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case DepNotFoundUpdateAllLoginsNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case LoginsNotFoundUpdateAllLoginsNotFound:
+		e.FieldStart("code")
+		e.Str("logins.not_found")
+		{
+			s := s.LoginsNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundUpdateAllLoginsNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundUpdateAllLoginsNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundUpdateAllLoginsNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsNotFound from json.
+func (s *UpdateAllLoginsNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundUpdateAllLoginsNotFound
+					found = true
+				case "logins.not_found":
+					s.Type = LoginsNotFoundUpdateAllLoginsNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundUpdateAllLoginsNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundUpdateAllLoginsNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundUpdateAllLoginsNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case DepNotFoundUpdateAllLoginsNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case LoginsNotFoundUpdateAllLoginsNotFound:
+		if err := s.LoginsNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundUpdateAllLoginsNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundUpdateAllLoginsNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundUpdateAllLoginsNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UpdateAllLoginsOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UpdateAllLoginsOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("results")
+		e.ArrStart()
+		for _, elem := range s.Results {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfUpdateAllLoginsOK = [1]string{
+	0: "results",
+}
+
+// Decode decodes UpdateAllLoginsOK from json.
+func (s *UpdateAllLoginsOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "results":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Results = make([]LoginUpdateResult, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem LoginUpdateResult
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Results = append(s.Results, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"results\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UpdateAllLoginsOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUpdateAllLoginsOK) {
+					name = jsonFieldsNameOfUpdateAllLoginsOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UpdateAllLoginsOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes UpdateAllLoginsUnprocessableEntity as json.
+func (s UpdateAllLoginsUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s UpdateAllLoginsUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes UpdateAllLoginsUnprocessableEntity from json.
+func (s *UpdateAllLoginsUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdateAllLoginsUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UpdateAllLoginsUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdateAllLoginsUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes UpdateLoginBadRequest as json.
 func (s UpdateLoginBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -203533,6 +204684,112 @@ func (s *UpdateMyUserForbidden) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *UpdatePlatformAllLoginsOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UpdatePlatformAllLoginsOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("results")
+		e.ArrStart()
+		for _, elem := range s.Results {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfUpdatePlatformAllLoginsOK = [1]string{
+	0: "results",
+}
+
+// Decode decodes UpdatePlatformAllLoginsOK from json.
+func (s *UpdatePlatformAllLoginsOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UpdatePlatformAllLoginsOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "results":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Results = make([]LoginUpdateResult, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem LoginUpdateResult
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Results = append(s.Results, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"results\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UpdatePlatformAllLoginsOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUpdatePlatformAllLoginsOK) {
+					name = jsonFieldsNameOfUpdatePlatformAllLoginsOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UpdatePlatformAllLoginsOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UpdatePlatformAllLoginsOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *UpdatePlatformLoginReq) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -203638,112 +204895,6 @@ func (s *UpdatePlatformLoginReq) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UpdatePlatformLoginReq) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *UpdatePlatformReadyLoginsOK) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *UpdatePlatformReadyLoginsOK) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("results")
-		e.ArrStart()
-		for _, elem := range s.Results {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfUpdatePlatformReadyLoginsOK = [1]string{
-	0: "results",
-}
-
-// Decode decodes UpdatePlatformReadyLoginsOK from json.
-func (s *UpdatePlatformReadyLoginsOK) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdatePlatformReadyLoginsOK to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "results":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Results = make([]LoginUpdateResult, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem LoginUpdateResult
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Results = append(s.Results, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"results\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode UpdatePlatformReadyLoginsOK")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfUpdatePlatformReadyLoginsOK) {
-					name = jsonFieldsNameOfUpdatePlatformReadyLoginsOK[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *UpdatePlatformReadyLoginsOK) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdatePlatformReadyLoginsOK) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -204201,1118 +205352,6 @@ func (s UpdateProjectNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UpdateProjectNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsBadRequest as json.
-func (s UpdateReadyLoginsBadRequest) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsBadRequest) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case DepInvalidUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("dep.invalid")
-		{
-			s := s.DepInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesMissingUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("dep.variables_missing")
-		{
-			s := s.DepVariablesMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepVariablesNotSecretUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("dep.variables_not_secret")
-		{
-			s := s.DepVariablesNotSecret
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EvtInvalidUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("evt.invalid")
-		{
-			s := s.EvtInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case IntegrityModeInvalidUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelInvalidUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("rel.invalid")
-		{
-			s := s.RelInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevisionNotFoundUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("rel.revision_not_found")
-		{
-			s := s.RelRevisionNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevisionUnpinnableUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("rel.revision_unpinnable")
-		{
-			s := s.RelRevisionUnpinnable
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelUnresolvedReferenceUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("rel.unresolved_reference")
-		{
-			s := s.RelUnresolvedReference
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ReqInvalidUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("req.invalid")
-		{
-			s := s.ReqInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case VarDocumentTooDeepUpdateReadyLoginsBadRequest:
-		e.FieldStart("code")
-		e.Str("var.document_too_deep")
-		{
-			s := s.VarDocumentTooDeep
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsBadRequest from json.
-func (s *UpdateReadyLoginsBadRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsBadRequest to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "dep.invalid":
-					s.Type = DepInvalidUpdateReadyLoginsBadRequest
-					found = true
-				case "dep.variables_missing":
-					s.Type = DepVariablesMissingUpdateReadyLoginsBadRequest
-					found = true
-				case "dep.variables_not_secret":
-					s.Type = DepVariablesNotSecretUpdateReadyLoginsBadRequest
-					found = true
-				case "evt.invalid":
-					s.Type = EvtInvalidUpdateReadyLoginsBadRequest
-					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidUpdateReadyLoginsBadRequest
-					found = true
-				case "rel.invalid":
-					s.Type = RelInvalidUpdateReadyLoginsBadRequest
-					found = true
-				case "rel.revision_not_found":
-					s.Type = RelRevisionNotFoundUpdateReadyLoginsBadRequest
-					found = true
-				case "rel.revision_unpinnable":
-					s.Type = RelRevisionUnpinnableUpdateReadyLoginsBadRequest
-					found = true
-				case "rel.unresolved_reference":
-					s.Type = RelUnresolvedReferenceUpdateReadyLoginsBadRequest
-					found = true
-				case "req.invalid":
-					s.Type = ReqInvalidUpdateReadyLoginsBadRequest
-					found = true
-				case "var.document_too_deep":
-					s.Type = VarDocumentTooDeepUpdateReadyLoginsBadRequest
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case DepInvalidUpdateReadyLoginsBadRequest:
-		if err := s.DepInvalid.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesMissingUpdateReadyLoginsBadRequest:
-		if err := s.DepVariablesMissing.Decode(d); err != nil {
-			return err
-		}
-	case DepVariablesNotSecretUpdateReadyLoginsBadRequest:
-		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
-			return err
-		}
-	case EvtInvalidUpdateReadyLoginsBadRequest:
-		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidUpdateReadyLoginsBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
-			return err
-		}
-	case RelInvalidUpdateReadyLoginsBadRequest:
-		if err := s.RelInvalid.Decode(d); err != nil {
-			return err
-		}
-	case RelRevisionNotFoundUpdateReadyLoginsBadRequest:
-		if err := s.RelRevisionNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelRevisionUnpinnableUpdateReadyLoginsBadRequest:
-		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
-			return err
-		}
-	case RelUnresolvedReferenceUpdateReadyLoginsBadRequest:
-		if err := s.RelUnresolvedReference.Decode(d); err != nil {
-			return err
-		}
-	case ReqInvalidUpdateReadyLoginsBadRequest:
-		if err := s.ReqInvalid.Decode(d); err != nil {
-			return err
-		}
-	case VarDocumentTooDeepUpdateReadyLoginsBadRequest:
-		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsBadRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsConflict as json.
-func (s UpdateReadyLoginsConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case AppRegisteredUpdateReadyLoginsConflict:
-		e.FieldStart("code")
-		e.Str("app.registered")
-		{
-			s := s.AppRegistered
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case DepConflictUpdateReadyLoginsConflict:
-		e.FieldStart("code")
-		e.Str("dep.conflict")
-		{
-			s := s.DepConflict
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case IntegrityModeMismatchUpdateReadyLoginsConflict:
-		e.FieldStart("code")
-		e.Str("integrity.mode_mismatch")
-		{
-			s := s.IntegrityModeMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case IntegrityVersionConflictUpdateReadyLoginsConflict:
-		e.FieldStart("code")
-		e.Str("integrity.version_conflict")
-		{
-			s := s.IntegrityVersionConflict
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedUpdateReadyLoginsConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsConflict from json.
-func (s *UpdateReadyLoginsConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "app.registered":
-					s.Type = AppRegisteredUpdateReadyLoginsConflict
-					found = true
-				case "dep.conflict":
-					s.Type = DepConflictUpdateReadyLoginsConflict
-					found = true
-				case "integrity.mode_mismatch":
-					s.Type = IntegrityModeMismatchUpdateReadyLoginsConflict
-					found = true
-				case "integrity.version_conflict":
-					s.Type = IntegrityVersionConflictUpdateReadyLoginsConflict
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedUpdateReadyLoginsConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case AppRegisteredUpdateReadyLoginsConflict:
-		if err := s.AppRegistered.Decode(d); err != nil {
-			return err
-		}
-	case DepConflictUpdateReadyLoginsConflict:
-		if err := s.DepConflict.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeMismatchUpdateReadyLoginsConflict:
-		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityVersionConflictUpdateReadyLoginsConflict:
-		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedUpdateReadyLoginsConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsConflict) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsForbidden as json.
-func (s UpdateReadyLoginsForbidden) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsForbidden) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case AuthProjectMismatchUpdateReadyLoginsForbidden:
-		e.FieldStart("code")
-		e.Str("auth.project_mismatch")
-		{
-			s := s.AuthProjectMismatch
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPermissionDeniedUpdateReadyLoginsForbidden:
-		e.FieldStart("code")
-		e.Str("proj.permission_denied")
-		{
-			s := s.ProjPermissionDenied
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsForbidden from json.
-func (s *UpdateReadyLoginsForbidden) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsForbidden to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "auth.project_mismatch":
-					s.Type = AuthProjectMismatchUpdateReadyLoginsForbidden
-					found = true
-				case "proj.permission_denied":
-					s.Type = ProjPermissionDeniedUpdateReadyLoginsForbidden
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case AuthProjectMismatchUpdateReadyLoginsForbidden:
-		if err := s.AuthProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case ProjPermissionDeniedUpdateReadyLoginsForbidden:
-		if err := s.ProjPermissionDenied.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsForbidden) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsForbidden) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsInternalServerError as json.
-func (s UpdateReadyLoginsInternalServerError) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsInternalServerError) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case VarDecryptionFailedUpdateReadyLoginsInternalServerError:
-		e.FieldStart("code")
-		e.Str("var.decryption_failed")
-		{
-			s := s.VarDecryptionFailed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case InternalUpdateReadyLoginsInternalServerError:
-		e.FieldStart("code")
-		e.Str("internal")
-		{
-			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsInternalServerError from json.
-func (s *UpdateReadyLoginsInternalServerError) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsInternalServerError to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "var.decryption_failed":
-					s.Type = VarDecryptionFailedUpdateReadyLoginsInternalServerError
-					found = true
-				case "internal":
-					s.Type = InternalUpdateReadyLoginsInternalServerError
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case VarDecryptionFailedUpdateReadyLoginsInternalServerError:
-		if err := s.VarDecryptionFailed.Decode(d); err != nil {
-			return err
-		}
-	case InternalUpdateReadyLoginsInternalServerError:
-		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsInternalServerError) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsInternalServerError) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsNotFound as json.
-func (s UpdateReadyLoginsNotFound) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsNotFound) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case DepNotFoundUpdateReadyLoginsNotFound:
-		e.FieldStart("code")
-		e.Str("dep.not_found")
-		{
-			s := s.DepNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case LoginsNotFoundUpdateReadyLoginsNotFound:
-		e.FieldStart("code")
-		e.Str("logins.not_found")
-		{
-			s := s.LoginsNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjNotFoundUpdateReadyLoginsNotFound:
-		e.FieldStart("code")
-		e.Str("proj.not_found")
-		{
-			s := s.ProjNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundUpdateReadyLoginsNotFound:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelProjectNotFoundUpdateReadyLoginsNotFound:
-		e.FieldStart("code")
-		e.Str("rel.project_not_found")
-		{
-			s := s.RelProjectNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsNotFound from json.
-func (s *UpdateReadyLoginsNotFound) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsNotFound to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "dep.not_found":
-					s.Type = DepNotFoundUpdateReadyLoginsNotFound
-					found = true
-				case "logins.not_found":
-					s.Type = LoginsNotFoundUpdateReadyLoginsNotFound
-					found = true
-				case "proj.not_found":
-					s.Type = ProjNotFoundUpdateReadyLoginsNotFound
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundUpdateReadyLoginsNotFound
-					found = true
-				case "rel.project_not_found":
-					s.Type = RelProjectNotFoundUpdateReadyLoginsNotFound
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case DepNotFoundUpdateReadyLoginsNotFound:
-		if err := s.DepNotFound.Decode(d); err != nil {
-			return err
-		}
-	case LoginsNotFoundUpdateReadyLoginsNotFound:
-		if err := s.LoginsNotFound.Decode(d); err != nil {
-			return err
-		}
-	case ProjNotFoundUpdateReadyLoginsNotFound:
-		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundUpdateReadyLoginsNotFound:
-		if err := s.RelNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelProjectNotFoundUpdateReadyLoginsNotFound:
-		if err := s.RelProjectNotFound.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsNotFound) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsNotFound) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *UpdateReadyLoginsOK) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *UpdateReadyLoginsOK) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("results")
-		e.ArrStart()
-		for _, elem := range s.Results {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfUpdateReadyLoginsOK = [1]string{
-	0: "results",
-}
-
-// Decode decodes UpdateReadyLoginsOK from json.
-func (s *UpdateReadyLoginsOK) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsOK to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "results":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Results = make([]LoginUpdateResult, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem LoginUpdateResult
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Results = append(s.Results, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"results\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode UpdateReadyLoginsOK")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfUpdateReadyLoginsOK) {
-					name = jsonFieldsNameOfUpdateReadyLoginsOK[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *UpdateReadyLoginsOK) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsOK) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UpdateReadyLoginsUnprocessableEntity as json.
-func (s UpdateReadyLoginsUnprocessableEntity) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s UpdateReadyLoginsUnprocessableEntity) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity:
-		e.FieldStart("code")
-		e.Str("integrity.would_break")
-		{
-			s := s.IntegrityWouldBreak
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes UpdateReadyLoginsUnprocessableEntity from json.
-func (s *UpdateReadyLoginsUnprocessableEntity) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UpdateReadyLoginsUnprocessableEntity to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "integrity.would_break":
-					s.Type = IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity:
-		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UpdateReadyLoginsUnprocessableEntity) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UpdateReadyLoginsUnprocessableEntity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

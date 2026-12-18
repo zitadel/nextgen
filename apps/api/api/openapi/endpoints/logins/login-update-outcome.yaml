@@ -1,0 +1,7 @@
+title: LoginUpdateOutcome
+type: string
+description: Whether an update of the Login would succeed or fail.
+enum:
+  - would_succeed
+  - would_fail
+example: would_succeed

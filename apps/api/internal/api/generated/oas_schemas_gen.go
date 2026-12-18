@@ -34595,16 +34595,16 @@ func (*ErrorDetailsStatusCode) setUserPasswordRes()                         {}
 func (*ErrorDetailsStatusCode) setVariablesRes()                            {}
 func (*ErrorDetailsStatusCode) submitFlowStepRes()                          {}
 func (*ErrorDetailsStatusCode) submitPlatformFlowStepRes()                  {}
+func (*ErrorDetailsStatusCode) updateAllLoginsRes()                         {}
 func (*ErrorDetailsStatusCode) updateLoginRes()                             {}
 func (*ErrorDetailsStatusCode) updateMyPlatformUserRes()                    {}
 func (*ErrorDetailsStatusCode) updateMyUserRes()                            {}
+func (*ErrorDetailsStatusCode) updatePlatformAllLoginsRes()                 {}
 func (*ErrorDetailsStatusCode) updatePlatformLoginRes()                     {}
-func (*ErrorDetailsStatusCode) updatePlatformReadyLoginsRes()               {}
 func (*ErrorDetailsStatusCode) updatePlatformRes()                          {}
 func (*ErrorDetailsStatusCode) updatePlatformTeamRes()                      {}
 func (*ErrorDetailsStatusCode) updatePlatformUserRes()                      {}
 func (*ErrorDetailsStatusCode) updateProjectRes()                           {}
-func (*ErrorDetailsStatusCode) updateReadyLoginsRes()                       {}
 func (*ErrorDetailsStatusCode) updateTeamRes()                              {}
 func (*ErrorDetailsStatusCode) updateUserRes()                              {}
 func (*ErrorDetailsStatusCode) verifyAuthAttemptChallengeRes()              {}
@@ -53355,7 +53355,7 @@ func (s *InitClaimResponse) SetExpiresAt(val time.Time) {
 
 func (*InitClaimResponse) createProjectClaimRes() {}
 
-// One reason a Login would not work on a set of revisions.
+// One reason an update of a Login would fail.
 // Ref: #
 type IntegrityFailure struct {
 	// The kind and handle of the resource that would break.
@@ -64601,13 +64601,13 @@ type Login struct {
 	// Names what the Login serves now. Opaque. Empty until the Login is updated for the first time, and it
 	// serves nothing until then.
 	Version string `json:"version"`
-	// The resources saved since the Login was last updated. Each says whether the Login would work after
-	// moving to that resource alone.
+	// The resources saved since the Login was last updated. `update` on each says whether an update of the
+	// Login to that resource alone would succeed; `update` on the Login says the same for all of them
+	// together.
 	Updates []LoginUpdatesItem `json:"updates"`
-	// Whether the Login would work after moving to every resource in `updates`.
-	Ready bool `json:"ready"`
-	// Why not, when `ready` is false.
-	Problems []IntegrityFailure `json:"problems"`
+	Update  LoginUpdateOutcome `json:"update"`
+	// Why the update would fail. Present only when `update` is `would_fail`.
+	Reasons []IntegrityFailure `json:"reasons"`
 }
 
 // GetSlug returns the value of Slug.
@@ -64635,14 +64635,14 @@ func (s *Login) GetUpdates() []LoginUpdatesItem {
 	return s.Updates
 }
 
-// GetReady returns the value of Ready.
-func (s *Login) GetReady() bool {
-	return s.Ready
+// GetUpdate returns the value of Update.
+func (s *Login) GetUpdate() LoginUpdateOutcome {
+	return s.Update
 }
 
-// GetProblems returns the value of Problems.
-func (s *Login) GetProblems() []IntegrityFailure {
-	return s.Problems
+// GetReasons returns the value of Reasons.
+func (s *Login) GetReasons() []IntegrityFailure {
+	return s.Reasons
 }
 
 // SetSlug sets the value of Slug.
@@ -64670,14 +64670,14 @@ func (s *Login) SetUpdates(val []LoginUpdatesItem) {
 	s.Updates = val
 }
 
-// SetReady sets the value of Ready.
-func (s *Login) SetReady(val bool) {
-	s.Ready = val
+// SetUpdate sets the value of Update.
+func (s *Login) SetUpdate(val LoginUpdateOutcome) {
+	s.Update = val
 }
 
-// SetProblems sets the value of Problems.
-func (s *Login) SetProblems(val []IntegrityFailure) {
-	s.Problems = val
+// SetReasons sets the value of Reasons.
+func (s *Login) SetReasons(val []IntegrityFailure) {
+	s.Reasons = val
 }
 
 func (*Login) createLoginRes()         {}
@@ -64686,6 +64686,49 @@ func (*Login) getLoginRes()            {}
 func (*Login) getPlatformLoginRes()    {}
 
 type LoginSlug string
+
+// Whether an update of the Login would succeed or fail.
+// Ref: #
+type LoginUpdateOutcome string
+
+const (
+	LoginUpdateOutcomeWouldSucceed LoginUpdateOutcome = "would_succeed"
+	LoginUpdateOutcomeWouldFail    LoginUpdateOutcome = "would_fail"
+)
+
+// AllValues returns all LoginUpdateOutcome values.
+func (LoginUpdateOutcome) AllValues() []LoginUpdateOutcome {
+	return []LoginUpdateOutcome{
+		LoginUpdateOutcomeWouldSucceed,
+		LoginUpdateOutcomeWouldFail,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LoginUpdateOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case LoginUpdateOutcomeWouldSucceed:
+		return []byte(s), nil
+	case LoginUpdateOutcomeWouldFail:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LoginUpdateOutcome) UnmarshalText(data []byte) error {
+	switch LoginUpdateOutcome(data) {
+	case LoginUpdateOutcomeWouldSucceed:
+		*s = LoginUpdateOutcomeWouldSucceed
+		return nil
+	case LoginUpdateOutcomeWouldFail:
+		*s = LoginUpdateOutcomeWouldFail
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // What an update or a revert of a Login did.
 // Ref: #
@@ -64698,8 +64741,9 @@ type LoginUpdateResult struct {
 	Updated bool `json:"updated"`
 	// The resources the Login moved to, or would move to in a dry run.
 	Changed []string `json:"changed"`
-	// Why the Login was skipped. Only `updateReadyLogins` fills it.
-	Problems []IntegrityFailure `json:"problems"`
+	// Why the update failed and the Login was skipped. Present only on a skipped Login in the answer of
+	// `updateAllLogins`.
+	Reasons []IntegrityFailure `json:"reasons"`
 }
 
 // GetLogin returns the value of Login.
@@ -64722,9 +64766,9 @@ func (s *LoginUpdateResult) GetChanged() []string {
 	return s.Changed
 }
 
-// GetProblems returns the value of Problems.
-func (s *LoginUpdateResult) GetProblems() []IntegrityFailure {
-	return s.Problems
+// GetReasons returns the value of Reasons.
+func (s *LoginUpdateResult) GetReasons() []IntegrityFailure {
+	return s.Reasons
 }
 
 // SetLogin sets the value of Login.
@@ -64747,9 +64791,9 @@ func (s *LoginUpdateResult) SetChanged(val []string) {
 	s.Changed = val
 }
 
-// SetProblems sets the value of Problems.
-func (s *LoginUpdateResult) SetProblems(val []IntegrityFailure) {
-	s.Problems = val
+// SetReasons sets the value of Reasons.
+func (s *LoginUpdateResult) SetReasons(val []IntegrityFailure) {
+	s.Reasons = val
 }
 
 func (*LoginUpdateResult) rollbackLoginRes()         {}
@@ -64759,11 +64803,10 @@ func (*LoginUpdateResult) updatePlatformLoginRes()   {}
 
 type LoginUpdatesItem struct {
 	// The kind and handle of the saved resource.
-	Resource string `json:"resource"`
-	// Whether the Login would work after moving to this resource alone.
-	Ready bool `json:"ready"`
-	// Why not, when `ready` is false.
-	Problems []IntegrityFailure `json:"problems"`
+	Resource string             `json:"resource"`
+	Update   LoginUpdateOutcome `json:"update"`
+	// Why the update would fail. Present only when `update` is `would_fail`.
+	Reasons []IntegrityFailure `json:"reasons"`
 }
 
 // GetResource returns the value of Resource.
@@ -64771,14 +64814,14 @@ func (s *LoginUpdatesItem) GetResource() string {
 	return s.Resource
 }
 
-// GetReady returns the value of Ready.
-func (s *LoginUpdatesItem) GetReady() bool {
-	return s.Ready
+// GetUpdate returns the value of Update.
+func (s *LoginUpdatesItem) GetUpdate() LoginUpdateOutcome {
+	return s.Update
 }
 
-// GetProblems returns the value of Problems.
-func (s *LoginUpdatesItem) GetProblems() []IntegrityFailure {
-	return s.Problems
+// GetReasons returns the value of Reasons.
+func (s *LoginUpdatesItem) GetReasons() []IntegrityFailure {
+	return s.Reasons
 }
 
 // SetResource sets the value of Resource.
@@ -64786,14 +64829,14 @@ func (s *LoginUpdatesItem) SetResource(val string) {
 	s.Resource = val
 }
 
-// SetReady sets the value of Ready.
-func (s *LoginUpdatesItem) SetReady(val bool) {
-	s.Ready = val
+// SetUpdate sets the value of Update.
+func (s *LoginUpdatesItem) SetUpdate(val LoginUpdateOutcome) {
+	s.Update = val
 }
 
-// SetProblems sets the value of Problems.
-func (s *LoginUpdatesItem) SetProblems(val []IntegrityFailure) {
-	s.Problems = val
+// SetReasons sets the value of Reasons.
+func (s *LoginUpdatesItem) SetReasons(val []IntegrityFailure) {
+	s.Reasons = val
 }
 
 // Merged schema.
@@ -65674,16 +65717,16 @@ func (*NotImplementedResponse) setUserPasswordRes()                         {}
 func (*NotImplementedResponse) setVariablesRes()                            {}
 func (*NotImplementedResponse) submitFlowStepRes()                          {}
 func (*NotImplementedResponse) submitPlatformFlowStepRes()                  {}
+func (*NotImplementedResponse) updateAllLoginsRes()                         {}
 func (*NotImplementedResponse) updateLoginRes()                             {}
 func (*NotImplementedResponse) updateMyPlatformUserRes()                    {}
 func (*NotImplementedResponse) updateMyUserRes()                            {}
+func (*NotImplementedResponse) updatePlatformAllLoginsRes()                 {}
 func (*NotImplementedResponse) updatePlatformLoginRes()                     {}
-func (*NotImplementedResponse) updatePlatformReadyLoginsRes()               {}
 func (*NotImplementedResponse) updatePlatformRes()                          {}
 func (*NotImplementedResponse) updatePlatformTeamRes()                      {}
 func (*NotImplementedResponse) updatePlatformUserRes()                      {}
 func (*NotImplementedResponse) updateProjectRes()                           {}
-func (*NotImplementedResponse) updateReadyLoginsRes()                       {}
 func (*NotImplementedResponse) updateTeamRes()                              {}
 func (*NotImplementedResponse) updateUserRes()                              {}
 func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
@@ -118412,16 +118455,16 @@ func (*ServiceUnavailableResponse) setUserPasswordRes()                         
 func (*ServiceUnavailableResponse) setVariablesRes()                            {}
 func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
 func (*ServiceUnavailableResponse) submitPlatformFlowStepRes()                  {}
+func (*ServiceUnavailableResponse) updateAllLoginsRes()                         {}
 func (*ServiceUnavailableResponse) updateLoginRes()                             {}
 func (*ServiceUnavailableResponse) updateMyPlatformUserRes()                    {}
 func (*ServiceUnavailableResponse) updateMyUserRes()                            {}
+func (*ServiceUnavailableResponse) updatePlatformAllLoginsRes()                 {}
 func (*ServiceUnavailableResponse) updatePlatformLoginRes()                     {}
-func (*ServiceUnavailableResponse) updatePlatformReadyLoginsRes()               {}
 func (*ServiceUnavailableResponse) updatePlatformRes()                          {}
 func (*ServiceUnavailableResponse) updatePlatformTeamRes()                      {}
 func (*ServiceUnavailableResponse) updatePlatformUserRes()                      {}
 func (*ServiceUnavailableResponse) updateProjectRes()                           {}
-func (*ServiceUnavailableResponse) updateReadyLoginsRes()                       {}
 func (*ServiceUnavailableResponse) updateTeamRes()                              {}
 func (*ServiceUnavailableResponse) updateUserRes()                              {}
 func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
@@ -128286,16 +128329,16 @@ func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}
 func (*UnauthorizedResponse) setUserPasswordRes()                         {}
 func (*UnauthorizedResponse) setVariablesRes()                            {}
+func (*UnauthorizedResponse) updateAllLoginsRes()                         {}
 func (*UnauthorizedResponse) updateLoginRes()                             {}
 func (*UnauthorizedResponse) updateMyPlatformUserRes()                    {}
 func (*UnauthorizedResponse) updateMyUserRes()                            {}
+func (*UnauthorizedResponse) updatePlatformAllLoginsRes()                 {}
 func (*UnauthorizedResponse) updatePlatformLoginRes()                     {}
-func (*UnauthorizedResponse) updatePlatformReadyLoginsRes()               {}
 func (*UnauthorizedResponse) updatePlatformRes()                          {}
 func (*UnauthorizedResponse) updatePlatformTeamRes()                      {}
 func (*UnauthorizedResponse) updatePlatformUserRes()                      {}
 func (*UnauthorizedResponse) updateProjectRes()                           {}
-func (*UnauthorizedResponse) updateReadyLoginsRes()                       {}
 func (*UnauthorizedResponse) updateTeamRes()                              {}
 func (*UnauthorizedResponse) updateUserRes()                              {}
 func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
@@ -128353,6 +128396,847 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 	}
 	return m
 }
+
+// UpdateAllLoginsBadRequest represents sum type.
+type UpdateAllLoginsBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   UpdateAllLoginsBadRequestType
+	DepInvalid             DepInvalid
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
+	EvtInvalid             EvtInvalid
+	IntegrityModeInvalid   IntegrityModeInvalid
+	RelInvalid             RelInvalid
+	RelRevisionNotFound    RelRevisionNotFound
+	RelRevisionUnpinnable  RelRevisionUnpinnable
+	RelUnresolvedReference RelUnresolvedReference
+	ReqInvalid             ReqInvalid
+	VarDocumentTooDeep     VarDocumentTooDeep
+}
+
+// UpdateAllLoginsBadRequestType is oneOf type of UpdateAllLoginsBadRequest.
+type UpdateAllLoginsBadRequestType string
+
+// Possible values for UpdateAllLoginsBadRequestType.
+const (
+	DepInvalidUpdateAllLoginsBadRequest             UpdateAllLoginsBadRequestType = "dep.invalid"
+	DepVariablesMissingUpdateAllLoginsBadRequest    UpdateAllLoginsBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretUpdateAllLoginsBadRequest  UpdateAllLoginsBadRequestType = "dep.variables_not_secret"
+	EvtInvalidUpdateAllLoginsBadRequest             UpdateAllLoginsBadRequestType = "evt.invalid"
+	IntegrityModeInvalidUpdateAllLoginsBadRequest   UpdateAllLoginsBadRequestType = "integrity.mode_invalid"
+	RelInvalidUpdateAllLoginsBadRequest             UpdateAllLoginsBadRequestType = "rel.invalid"
+	RelRevisionNotFoundUpdateAllLoginsBadRequest    UpdateAllLoginsBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnableUpdateAllLoginsBadRequest  UpdateAllLoginsBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferenceUpdateAllLoginsBadRequest UpdateAllLoginsBadRequestType = "rel.unresolved_reference"
+	ReqInvalidUpdateAllLoginsBadRequest             UpdateAllLoginsBadRequestType = "req.invalid"
+	VarDocumentTooDeepUpdateAllLoginsBadRequest     UpdateAllLoginsBadRequestType = "var.document_too_deep"
+)
+
+// IsDepInvalid reports whether UpdateAllLoginsBadRequest is DepInvalid.
+func (s UpdateAllLoginsBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidUpdateAllLoginsBadRequest
+}
+
+// IsDepVariablesMissing reports whether UpdateAllLoginsBadRequest is DepVariablesMissing.
+func (s UpdateAllLoginsBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingUpdateAllLoginsBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether UpdateAllLoginsBadRequest is DepVariablesNotSecret.
+func (s UpdateAllLoginsBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretUpdateAllLoginsBadRequest
+}
+
+// IsEvtInvalid reports whether UpdateAllLoginsBadRequest is EvtInvalid.
+func (s UpdateAllLoginsBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidUpdateAllLoginsBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether UpdateAllLoginsBadRequest is IntegrityModeInvalid.
+func (s UpdateAllLoginsBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidUpdateAllLoginsBadRequest
+}
+
+// IsRelInvalid reports whether UpdateAllLoginsBadRequest is RelInvalid.
+func (s UpdateAllLoginsBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidUpdateAllLoginsBadRequest
+}
+
+// IsRelRevisionNotFound reports whether UpdateAllLoginsBadRequest is RelRevisionNotFound.
+func (s UpdateAllLoginsBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundUpdateAllLoginsBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether UpdateAllLoginsBadRequest is RelRevisionUnpinnable.
+func (s UpdateAllLoginsBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnableUpdateAllLoginsBadRequest
+}
+
+// IsRelUnresolvedReference reports whether UpdateAllLoginsBadRequest is RelUnresolvedReference.
+func (s UpdateAllLoginsBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferenceUpdateAllLoginsBadRequest
+}
+
+// IsReqInvalid reports whether UpdateAllLoginsBadRequest is ReqInvalid.
+func (s UpdateAllLoginsBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidUpdateAllLoginsBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether UpdateAllLoginsBadRequest is VarDocumentTooDeep.
+func (s UpdateAllLoginsBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepUpdateAllLoginsBadRequest
+}
+
+// SetDepInvalid sets UpdateAllLoginsBadRequest to DepInvalid.
+func (s *UpdateAllLoginsBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidUpdateAllLoginsBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if UpdateAllLoginsBadRequest is DepInvalid.
+func (s UpdateAllLoginsBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from DepInvalid.
+func NewDepInvalidUpdateAllLoginsBadRequest(v DepInvalid) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets UpdateAllLoginsBadRequest to DepVariablesMissing.
+func (s *UpdateAllLoginsBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingUpdateAllLoginsBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if UpdateAllLoginsBadRequest is DepVariablesMissing.
+func (s UpdateAllLoginsBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingUpdateAllLoginsBadRequest(v DepVariablesMissing) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets UpdateAllLoginsBadRequest to DepVariablesNotSecret.
+func (s *UpdateAllLoginsBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretUpdateAllLoginsBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if UpdateAllLoginsBadRequest is DepVariablesNotSecret.
+func (s UpdateAllLoginsBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretUpdateAllLoginsBadRequest(v DepVariablesNotSecret) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets UpdateAllLoginsBadRequest to EvtInvalid.
+func (s *UpdateAllLoginsBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidUpdateAllLoginsBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if UpdateAllLoginsBadRequest is EvtInvalid.
+func (s UpdateAllLoginsBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from EvtInvalid.
+func NewEvtInvalidUpdateAllLoginsBadRequest(v EvtInvalid) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets UpdateAllLoginsBadRequest to IntegrityModeInvalid.
+func (s *UpdateAllLoginsBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidUpdateAllLoginsBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if UpdateAllLoginsBadRequest is IntegrityModeInvalid.
+func (s UpdateAllLoginsBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidUpdateAllLoginsBadRequest(v IntegrityModeInvalid) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetRelInvalid sets UpdateAllLoginsBadRequest to RelInvalid.
+func (s *UpdateAllLoginsBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidUpdateAllLoginsBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if UpdateAllLoginsBadRequest is RelInvalid.
+func (s UpdateAllLoginsBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from RelInvalid.
+func NewRelInvalidUpdateAllLoginsBadRequest(v RelInvalid) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets UpdateAllLoginsBadRequest to RelRevisionNotFound.
+func (s *UpdateAllLoginsBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundUpdateAllLoginsBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if UpdateAllLoginsBadRequest is RelRevisionNotFound.
+func (s UpdateAllLoginsBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundUpdateAllLoginsBadRequest(v RelRevisionNotFound) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets UpdateAllLoginsBadRequest to RelRevisionUnpinnable.
+func (s *UpdateAllLoginsBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnableUpdateAllLoginsBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if UpdateAllLoginsBadRequest is RelRevisionUnpinnable.
+func (s UpdateAllLoginsBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnableUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnableUpdateAllLoginsBadRequest(v RelRevisionUnpinnable) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets UpdateAllLoginsBadRequest to RelUnresolvedReference.
+func (s *UpdateAllLoginsBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferenceUpdateAllLoginsBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if UpdateAllLoginsBadRequest is RelUnresolvedReference.
+func (s UpdateAllLoginsBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferenceUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferenceUpdateAllLoginsBadRequest(v RelUnresolvedReference) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
+// SetReqInvalid sets UpdateAllLoginsBadRequest to ReqInvalid.
+func (s *UpdateAllLoginsBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidUpdateAllLoginsBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if UpdateAllLoginsBadRequest is ReqInvalid.
+func (s UpdateAllLoginsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from ReqInvalid.
+func NewReqInvalidUpdateAllLoginsBadRequest(v ReqInvalid) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets UpdateAllLoginsBadRequest to VarDocumentTooDeep.
+func (s *UpdateAllLoginsBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepUpdateAllLoginsBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if UpdateAllLoginsBadRequest is VarDocumentTooDeep.
+func (s UpdateAllLoginsBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepUpdateAllLoginsBadRequest returns new UpdateAllLoginsBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepUpdateAllLoginsBadRequest(v VarDocumentTooDeep) UpdateAllLoginsBadRequest {
+	var s UpdateAllLoginsBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+func (*UpdateAllLoginsBadRequest) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsBadRequest) updatePlatformAllLoginsRes() {}
+
+// UpdateAllLoginsConflict represents sum type.
+type UpdateAllLoginsConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     UpdateAllLoginsConflictType
+	AppRegistered            AppRegistered
+	DepConflict              DepConflict
+	IntegrityModeMismatch    IntegrityModeMismatch
+	IntegrityVersionConflict IntegrityVersionConflict
+	RelRevoked               RelRevoked
+}
+
+// UpdateAllLoginsConflictType is oneOf type of UpdateAllLoginsConflict.
+type UpdateAllLoginsConflictType string
+
+// Possible values for UpdateAllLoginsConflictType.
+const (
+	AppRegisteredUpdateAllLoginsConflict            UpdateAllLoginsConflictType = "app.registered"
+	DepConflictUpdateAllLoginsConflict              UpdateAllLoginsConflictType = "dep.conflict"
+	IntegrityModeMismatchUpdateAllLoginsConflict    UpdateAllLoginsConflictType = "integrity.mode_mismatch"
+	IntegrityVersionConflictUpdateAllLoginsConflict UpdateAllLoginsConflictType = "integrity.version_conflict"
+	RelRevokedUpdateAllLoginsConflict               UpdateAllLoginsConflictType = "rel.revoked"
+)
+
+// IsAppRegistered reports whether UpdateAllLoginsConflict is AppRegistered.
+func (s UpdateAllLoginsConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredUpdateAllLoginsConflict
+}
+
+// IsDepConflict reports whether UpdateAllLoginsConflict is DepConflict.
+func (s UpdateAllLoginsConflict) IsDepConflict() bool {
+	return s.Type == DepConflictUpdateAllLoginsConflict
+}
+
+// IsIntegrityModeMismatch reports whether UpdateAllLoginsConflict is IntegrityModeMismatch.
+func (s UpdateAllLoginsConflict) IsIntegrityModeMismatch() bool {
+	return s.Type == IntegrityModeMismatchUpdateAllLoginsConflict
+}
+
+// IsIntegrityVersionConflict reports whether UpdateAllLoginsConflict is IntegrityVersionConflict.
+func (s UpdateAllLoginsConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictUpdateAllLoginsConflict
+}
+
+// IsRelRevoked reports whether UpdateAllLoginsConflict is RelRevoked.
+func (s UpdateAllLoginsConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedUpdateAllLoginsConflict
+}
+
+// SetAppRegistered sets UpdateAllLoginsConflict to AppRegistered.
+func (s *UpdateAllLoginsConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredUpdateAllLoginsConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if UpdateAllLoginsConflict is AppRegistered.
+func (s UpdateAllLoginsConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredUpdateAllLoginsConflict returns new UpdateAllLoginsConflict from AppRegistered.
+func NewAppRegisteredUpdateAllLoginsConflict(v AppRegistered) UpdateAllLoginsConflict {
+	var s UpdateAllLoginsConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetDepConflict sets UpdateAllLoginsConflict to DepConflict.
+func (s *UpdateAllLoginsConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictUpdateAllLoginsConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if UpdateAllLoginsConflict is DepConflict.
+func (s UpdateAllLoginsConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictUpdateAllLoginsConflict returns new UpdateAllLoginsConflict from DepConflict.
+func NewDepConflictUpdateAllLoginsConflict(v DepConflict) UpdateAllLoginsConflict {
+	var s UpdateAllLoginsConflict
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetIntegrityModeMismatch sets UpdateAllLoginsConflict to IntegrityModeMismatch.
+func (s *UpdateAllLoginsConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
+	s.Type = IntegrityModeMismatchUpdateAllLoginsConflict
+	s.IntegrityModeMismatch = v
+}
+
+// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if UpdateAllLoginsConflict is IntegrityModeMismatch.
+func (s UpdateAllLoginsConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
+	if !s.IsIntegrityModeMismatch() {
+		return v, false
+	}
+	return s.IntegrityModeMismatch, true
+}
+
+// NewIntegrityModeMismatchUpdateAllLoginsConflict returns new UpdateAllLoginsConflict from IntegrityModeMismatch.
+func NewIntegrityModeMismatchUpdateAllLoginsConflict(v IntegrityModeMismatch) UpdateAllLoginsConflict {
+	var s UpdateAllLoginsConflict
+	s.SetIntegrityModeMismatch(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets UpdateAllLoginsConflict to IntegrityVersionConflict.
+func (s *UpdateAllLoginsConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictUpdateAllLoginsConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if UpdateAllLoginsConflict is IntegrityVersionConflict.
+func (s UpdateAllLoginsConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictUpdateAllLoginsConflict returns new UpdateAllLoginsConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictUpdateAllLoginsConflict(v IntegrityVersionConflict) UpdateAllLoginsConflict {
+	var s UpdateAllLoginsConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets UpdateAllLoginsConflict to RelRevoked.
+func (s *UpdateAllLoginsConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedUpdateAllLoginsConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if UpdateAllLoginsConflict is RelRevoked.
+func (s UpdateAllLoginsConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedUpdateAllLoginsConflict returns new UpdateAllLoginsConflict from RelRevoked.
+func NewRelRevokedUpdateAllLoginsConflict(v RelRevoked) UpdateAllLoginsConflict {
+	var s UpdateAllLoginsConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+func (*UpdateAllLoginsConflict) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsConflict) updatePlatformAllLoginsRes() {}
+
+// UpdateAllLoginsForbidden represents sum type.
+type UpdateAllLoginsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 UpdateAllLoginsForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
+	ProjPermissionDenied ProjPermissionDenied
+}
+
+// UpdateAllLoginsForbiddenType is oneOf type of UpdateAllLoginsForbidden.
+type UpdateAllLoginsForbiddenType string
+
+// Possible values for UpdateAllLoginsForbiddenType.
+const (
+	AuthProjectMismatchUpdateAllLoginsForbidden  UpdateAllLoginsForbiddenType = "auth.project_mismatch"
+	ProjPermissionDeniedUpdateAllLoginsForbidden UpdateAllLoginsForbiddenType = "proj.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether UpdateAllLoginsForbidden is AuthProjectMismatch.
+func (s UpdateAllLoginsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateAllLoginsForbidden
+}
+
+// IsProjPermissionDenied reports whether UpdateAllLoginsForbidden is ProjPermissionDenied.
+func (s UpdateAllLoginsForbidden) IsProjPermissionDenied() bool {
+	return s.Type == ProjPermissionDeniedUpdateAllLoginsForbidden
+}
+
+// SetAuthProjectMismatch sets UpdateAllLoginsForbidden to AuthProjectMismatch.
+func (s *UpdateAllLoginsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateAllLoginsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateAllLoginsForbidden is AuthProjectMismatch.
+func (s UpdateAllLoginsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateAllLoginsForbidden returns new UpdateAllLoginsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateAllLoginsForbidden(v AuthProjectMismatch) UpdateAllLoginsForbidden {
+	var s UpdateAllLoginsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjPermissionDenied sets UpdateAllLoginsForbidden to ProjPermissionDenied.
+func (s *UpdateAllLoginsForbidden) SetProjPermissionDenied(v ProjPermissionDenied) {
+	s.Type = ProjPermissionDeniedUpdateAllLoginsForbidden
+	s.ProjPermissionDenied = v
+}
+
+// GetProjPermissionDenied returns ProjPermissionDenied and true boolean if UpdateAllLoginsForbidden is ProjPermissionDenied.
+func (s UpdateAllLoginsForbidden) GetProjPermissionDenied() (v ProjPermissionDenied, ok bool) {
+	if !s.IsProjPermissionDenied() {
+		return v, false
+	}
+	return s.ProjPermissionDenied, true
+}
+
+// NewProjPermissionDeniedUpdateAllLoginsForbidden returns new UpdateAllLoginsForbidden from ProjPermissionDenied.
+func NewProjPermissionDeniedUpdateAllLoginsForbidden(v ProjPermissionDenied) UpdateAllLoginsForbidden {
+	var s UpdateAllLoginsForbidden
+	s.SetProjPermissionDenied(v)
+	return s
+}
+
+func (*UpdateAllLoginsForbidden) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsForbidden) updatePlatformAllLoginsRes() {}
+
+// UpdateAllLoginsInternalServerError represents sum type.
+type UpdateAllLoginsInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                UpdateAllLoginsInternalServerErrorType
+	VarDecryptionFailed VarDecryptionFailed
+	Internal            Internal
+}
+
+// UpdateAllLoginsInternalServerErrorType is oneOf type of UpdateAllLoginsInternalServerError.
+type UpdateAllLoginsInternalServerErrorType string
+
+// Possible values for UpdateAllLoginsInternalServerErrorType.
+const (
+	VarDecryptionFailedUpdateAllLoginsInternalServerError UpdateAllLoginsInternalServerErrorType = "var.decryption_failed"
+	InternalUpdateAllLoginsInternalServerError            UpdateAllLoginsInternalServerErrorType = "internal"
+)
+
+// IsVarDecryptionFailed reports whether UpdateAllLoginsInternalServerError is VarDecryptionFailed.
+func (s UpdateAllLoginsInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedUpdateAllLoginsInternalServerError
+}
+
+// IsInternal reports whether UpdateAllLoginsInternalServerError is Internal.
+func (s UpdateAllLoginsInternalServerError) IsInternal() bool {
+	return s.Type == InternalUpdateAllLoginsInternalServerError
+}
+
+// SetVarDecryptionFailed sets UpdateAllLoginsInternalServerError to VarDecryptionFailed.
+func (s *UpdateAllLoginsInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedUpdateAllLoginsInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if UpdateAllLoginsInternalServerError is VarDecryptionFailed.
+func (s UpdateAllLoginsInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedUpdateAllLoginsInternalServerError returns new UpdateAllLoginsInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedUpdateAllLoginsInternalServerError(v VarDecryptionFailed) UpdateAllLoginsInternalServerError {
+	var s UpdateAllLoginsInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets UpdateAllLoginsInternalServerError to Internal.
+func (s *UpdateAllLoginsInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalUpdateAllLoginsInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if UpdateAllLoginsInternalServerError is Internal.
+func (s UpdateAllLoginsInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalUpdateAllLoginsInternalServerError returns new UpdateAllLoginsInternalServerError from Internal.
+func NewInternalUpdateAllLoginsInternalServerError(v Internal) UpdateAllLoginsInternalServerError {
+	var s UpdateAllLoginsInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+func (*UpdateAllLoginsInternalServerError) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsInternalServerError) updatePlatformAllLoginsRes() {}
+
+// UpdateAllLoginsNotFound represents sum type.
+type UpdateAllLoginsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               UpdateAllLoginsNotFoundType
+	DepNotFound        DepNotFound
+	LoginsNotFound     LoginsNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
+}
+
+// UpdateAllLoginsNotFoundType is oneOf type of UpdateAllLoginsNotFound.
+type UpdateAllLoginsNotFoundType string
+
+// Possible values for UpdateAllLoginsNotFoundType.
+const (
+	DepNotFoundUpdateAllLoginsNotFound        UpdateAllLoginsNotFoundType = "dep.not_found"
+	LoginsNotFoundUpdateAllLoginsNotFound     UpdateAllLoginsNotFoundType = "logins.not_found"
+	ProjNotFoundUpdateAllLoginsNotFound       UpdateAllLoginsNotFoundType = "proj.not_found"
+	RelNotFoundUpdateAllLoginsNotFound        UpdateAllLoginsNotFoundType = "rel.not_found"
+	RelProjectNotFoundUpdateAllLoginsNotFound UpdateAllLoginsNotFoundType = "rel.project_not_found"
+)
+
+// IsDepNotFound reports whether UpdateAllLoginsNotFound is DepNotFound.
+func (s UpdateAllLoginsNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundUpdateAllLoginsNotFound
+}
+
+// IsLoginsNotFound reports whether UpdateAllLoginsNotFound is LoginsNotFound.
+func (s UpdateAllLoginsNotFound) IsLoginsNotFound() bool {
+	return s.Type == LoginsNotFoundUpdateAllLoginsNotFound
+}
+
+// IsProjNotFound reports whether UpdateAllLoginsNotFound is ProjNotFound.
+func (s UpdateAllLoginsNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundUpdateAllLoginsNotFound
+}
+
+// IsRelNotFound reports whether UpdateAllLoginsNotFound is RelNotFound.
+func (s UpdateAllLoginsNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundUpdateAllLoginsNotFound
+}
+
+// IsRelProjectNotFound reports whether UpdateAllLoginsNotFound is RelProjectNotFound.
+func (s UpdateAllLoginsNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundUpdateAllLoginsNotFound
+}
+
+// SetDepNotFound sets UpdateAllLoginsNotFound to DepNotFound.
+func (s *UpdateAllLoginsNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundUpdateAllLoginsNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if UpdateAllLoginsNotFound is DepNotFound.
+func (s UpdateAllLoginsNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundUpdateAllLoginsNotFound returns new UpdateAllLoginsNotFound from DepNotFound.
+func NewDepNotFoundUpdateAllLoginsNotFound(v DepNotFound) UpdateAllLoginsNotFound {
+	var s UpdateAllLoginsNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetLoginsNotFound sets UpdateAllLoginsNotFound to LoginsNotFound.
+func (s *UpdateAllLoginsNotFound) SetLoginsNotFound(v LoginsNotFound) {
+	s.Type = LoginsNotFoundUpdateAllLoginsNotFound
+	s.LoginsNotFound = v
+}
+
+// GetLoginsNotFound returns LoginsNotFound and true boolean if UpdateAllLoginsNotFound is LoginsNotFound.
+func (s UpdateAllLoginsNotFound) GetLoginsNotFound() (v LoginsNotFound, ok bool) {
+	if !s.IsLoginsNotFound() {
+		return v, false
+	}
+	return s.LoginsNotFound, true
+}
+
+// NewLoginsNotFoundUpdateAllLoginsNotFound returns new UpdateAllLoginsNotFound from LoginsNotFound.
+func NewLoginsNotFoundUpdateAllLoginsNotFound(v LoginsNotFound) UpdateAllLoginsNotFound {
+	var s UpdateAllLoginsNotFound
+	s.SetLoginsNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets UpdateAllLoginsNotFound to ProjNotFound.
+func (s *UpdateAllLoginsNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundUpdateAllLoginsNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if UpdateAllLoginsNotFound is ProjNotFound.
+func (s UpdateAllLoginsNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundUpdateAllLoginsNotFound returns new UpdateAllLoginsNotFound from ProjNotFound.
+func NewProjNotFoundUpdateAllLoginsNotFound(v ProjNotFound) UpdateAllLoginsNotFound {
+	var s UpdateAllLoginsNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets UpdateAllLoginsNotFound to RelNotFound.
+func (s *UpdateAllLoginsNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundUpdateAllLoginsNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if UpdateAllLoginsNotFound is RelNotFound.
+func (s UpdateAllLoginsNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundUpdateAllLoginsNotFound returns new UpdateAllLoginsNotFound from RelNotFound.
+func NewRelNotFoundUpdateAllLoginsNotFound(v RelNotFound) UpdateAllLoginsNotFound {
+	var s UpdateAllLoginsNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets UpdateAllLoginsNotFound to RelProjectNotFound.
+func (s *UpdateAllLoginsNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundUpdateAllLoginsNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if UpdateAllLoginsNotFound is RelProjectNotFound.
+func (s UpdateAllLoginsNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundUpdateAllLoginsNotFound returns new UpdateAllLoginsNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundUpdateAllLoginsNotFound(v RelProjectNotFound) UpdateAllLoginsNotFound {
+	var s UpdateAllLoginsNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+func (*UpdateAllLoginsNotFound) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsNotFound) updatePlatformAllLoginsRes() {}
+
+type UpdateAllLoginsOK struct {
+	// One result per Login, ordered by slug.
+	Results []LoginUpdateResult `json:"results"`
+}
+
+// GetResults returns the value of Results.
+func (s *UpdateAllLoginsOK) GetResults() []LoginUpdateResult {
+	return s.Results
+}
+
+// SetResults sets the value of Results.
+func (s *UpdateAllLoginsOK) SetResults(val []LoginUpdateResult) {
+	s.Results = val
+}
+
+func (*UpdateAllLoginsOK) updateAllLoginsRes() {}
+
+// UpdateAllLoginsUnprocessableEntity represents sum type.
+type UpdateAllLoginsUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                UpdateAllLoginsUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// UpdateAllLoginsUnprocessableEntityType is oneOf type of UpdateAllLoginsUnprocessableEntity.
+type UpdateAllLoginsUnprocessableEntityType string
+
+// Possible values for UpdateAllLoginsUnprocessableEntityType.
+const (
+	IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity UpdateAllLoginsUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether UpdateAllLoginsUnprocessableEntity is IntegrityWouldBreak.
+func (s UpdateAllLoginsUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets UpdateAllLoginsUnprocessableEntity to IntegrityWouldBreak.
+func (s *UpdateAllLoginsUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakUpdateAllLoginsUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if UpdateAllLoginsUnprocessableEntity is IntegrityWouldBreak.
+func (s UpdateAllLoginsUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakUpdateAllLoginsUnprocessableEntity returns new UpdateAllLoginsUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakUpdateAllLoginsUnprocessableEntity(v IntegrityWouldBreak) UpdateAllLoginsUnprocessableEntity {
+	var s UpdateAllLoginsUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*UpdateAllLoginsUnprocessableEntity) updateAllLoginsRes()         {}
+func (*UpdateAllLoginsUnprocessableEntity) updatePlatformAllLoginsRes() {}
 
 // UpdateLoginBadRequest represents sum type.
 type UpdateLoginBadRequest struct {
@@ -129527,6 +130411,23 @@ func NewUserRootProtectedUpdateMyUserForbidden(v UserRootProtected) UpdateMyUser
 func (*UpdateMyUserForbidden) updateMyPlatformUserRes() {}
 func (*UpdateMyUserForbidden) updateMyUserRes()         {}
 
+type UpdatePlatformAllLoginsOK struct {
+	// One result per Login, ordered by slug.
+	Results []LoginUpdateResult `json:"results"`
+}
+
+// GetResults returns the value of Results.
+func (s *UpdatePlatformAllLoginsOK) GetResults() []LoginUpdateResult {
+	return s.Results
+}
+
+// SetResults sets the value of Results.
+func (s *UpdatePlatformAllLoginsOK) SetResults(val []LoginUpdateResult) {
+	s.Results = val
+}
+
+func (*UpdatePlatformAllLoginsOK) updatePlatformAllLoginsRes() {}
+
 type UpdatePlatformLoginReq struct {
 	// The resources to move, each as its kind and handle. Without it, every resource moves.
 	Resources []string `json:"resources"`
@@ -129565,23 +130466,6 @@ func (s *UpdatePlatformLoginReq) SetExpectedVersion(val OptString) {
 func (s *UpdatePlatformLoginReq) SetDryRun(val OptBool) {
 	s.DryRun = val
 }
-
-type UpdatePlatformReadyLoginsOK struct {
-	// One result per Login, ordered by slug.
-	Results []LoginUpdateResult `json:"results"`
-}
-
-// GetResults returns the value of Results.
-func (s *UpdatePlatformReadyLoginsOK) GetResults() []LoginUpdateResult {
-	return s.Results
-}
-
-// SetResults sets the value of Results.
-func (s *UpdatePlatformReadyLoginsOK) SetResults(val []LoginUpdateResult) {
-	s.Results = val
-}
-
-func (*UpdatePlatformReadyLoginsOK) updatePlatformReadyLoginsRes() {}
 
 // UpdateProjectBadRequest represents sum type.
 type UpdateProjectBadRequest struct {
@@ -129938,847 +130822,6 @@ func NewProjNotFoundUpdateProjectNotFound(v ProjNotFound) UpdateProjectNotFound 
 
 func (*UpdateProjectNotFound) updatePlatformRes() {}
 func (*UpdateProjectNotFound) updateProjectRes()  {}
-
-// UpdateReadyLoginsBadRequest represents sum type.
-type UpdateReadyLoginsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   UpdateReadyLoginsBadRequestType
-	DepInvalid             DepInvalid
-	DepVariablesMissing    DepVariablesMissing
-	DepVariablesNotSecret  DepVariablesNotSecret
-	EvtInvalid             EvtInvalid
-	IntegrityModeInvalid   IntegrityModeInvalid
-	RelInvalid             RelInvalid
-	RelRevisionNotFound    RelRevisionNotFound
-	RelRevisionUnpinnable  RelRevisionUnpinnable
-	RelUnresolvedReference RelUnresolvedReference
-	ReqInvalid             ReqInvalid
-	VarDocumentTooDeep     VarDocumentTooDeep
-}
-
-// UpdateReadyLoginsBadRequestType is oneOf type of UpdateReadyLoginsBadRequest.
-type UpdateReadyLoginsBadRequestType string
-
-// Possible values for UpdateReadyLoginsBadRequestType.
-const (
-	DepInvalidUpdateReadyLoginsBadRequest             UpdateReadyLoginsBadRequestType = "dep.invalid"
-	DepVariablesMissingUpdateReadyLoginsBadRequest    UpdateReadyLoginsBadRequestType = "dep.variables_missing"
-	DepVariablesNotSecretUpdateReadyLoginsBadRequest  UpdateReadyLoginsBadRequestType = "dep.variables_not_secret"
-	EvtInvalidUpdateReadyLoginsBadRequest             UpdateReadyLoginsBadRequestType = "evt.invalid"
-	IntegrityModeInvalidUpdateReadyLoginsBadRequest   UpdateReadyLoginsBadRequestType = "integrity.mode_invalid"
-	RelInvalidUpdateReadyLoginsBadRequest             UpdateReadyLoginsBadRequestType = "rel.invalid"
-	RelRevisionNotFoundUpdateReadyLoginsBadRequest    UpdateReadyLoginsBadRequestType = "rel.revision_not_found"
-	RelRevisionUnpinnableUpdateReadyLoginsBadRequest  UpdateReadyLoginsBadRequestType = "rel.revision_unpinnable"
-	RelUnresolvedReferenceUpdateReadyLoginsBadRequest UpdateReadyLoginsBadRequestType = "rel.unresolved_reference"
-	ReqInvalidUpdateReadyLoginsBadRequest             UpdateReadyLoginsBadRequestType = "req.invalid"
-	VarDocumentTooDeepUpdateReadyLoginsBadRequest     UpdateReadyLoginsBadRequestType = "var.document_too_deep"
-)
-
-// IsDepInvalid reports whether UpdateReadyLoginsBadRequest is DepInvalid.
-func (s UpdateReadyLoginsBadRequest) IsDepInvalid() bool {
-	return s.Type == DepInvalidUpdateReadyLoginsBadRequest
-}
-
-// IsDepVariablesMissing reports whether UpdateReadyLoginsBadRequest is DepVariablesMissing.
-func (s UpdateReadyLoginsBadRequest) IsDepVariablesMissing() bool {
-	return s.Type == DepVariablesMissingUpdateReadyLoginsBadRequest
-}
-
-// IsDepVariablesNotSecret reports whether UpdateReadyLoginsBadRequest is DepVariablesNotSecret.
-func (s UpdateReadyLoginsBadRequest) IsDepVariablesNotSecret() bool {
-	return s.Type == DepVariablesNotSecretUpdateReadyLoginsBadRequest
-}
-
-// IsEvtInvalid reports whether UpdateReadyLoginsBadRequest is EvtInvalid.
-func (s UpdateReadyLoginsBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidUpdateReadyLoginsBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether UpdateReadyLoginsBadRequest is IntegrityModeInvalid.
-func (s UpdateReadyLoginsBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidUpdateReadyLoginsBadRequest
-}
-
-// IsRelInvalid reports whether UpdateReadyLoginsBadRequest is RelInvalid.
-func (s UpdateReadyLoginsBadRequest) IsRelInvalid() bool {
-	return s.Type == RelInvalidUpdateReadyLoginsBadRequest
-}
-
-// IsRelRevisionNotFound reports whether UpdateReadyLoginsBadRequest is RelRevisionNotFound.
-func (s UpdateReadyLoginsBadRequest) IsRelRevisionNotFound() bool {
-	return s.Type == RelRevisionNotFoundUpdateReadyLoginsBadRequest
-}
-
-// IsRelRevisionUnpinnable reports whether UpdateReadyLoginsBadRequest is RelRevisionUnpinnable.
-func (s UpdateReadyLoginsBadRequest) IsRelRevisionUnpinnable() bool {
-	return s.Type == RelRevisionUnpinnableUpdateReadyLoginsBadRequest
-}
-
-// IsRelUnresolvedReference reports whether UpdateReadyLoginsBadRequest is RelUnresolvedReference.
-func (s UpdateReadyLoginsBadRequest) IsRelUnresolvedReference() bool {
-	return s.Type == RelUnresolvedReferenceUpdateReadyLoginsBadRequest
-}
-
-// IsReqInvalid reports whether UpdateReadyLoginsBadRequest is ReqInvalid.
-func (s UpdateReadyLoginsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidUpdateReadyLoginsBadRequest
-}
-
-// IsVarDocumentTooDeep reports whether UpdateReadyLoginsBadRequest is VarDocumentTooDeep.
-func (s UpdateReadyLoginsBadRequest) IsVarDocumentTooDeep() bool {
-	return s.Type == VarDocumentTooDeepUpdateReadyLoginsBadRequest
-}
-
-// SetDepInvalid sets UpdateReadyLoginsBadRequest to DepInvalid.
-func (s *UpdateReadyLoginsBadRequest) SetDepInvalid(v DepInvalid) {
-	s.Type = DepInvalidUpdateReadyLoginsBadRequest
-	s.DepInvalid = v
-}
-
-// GetDepInvalid returns DepInvalid and true boolean if UpdateReadyLoginsBadRequest is DepInvalid.
-func (s UpdateReadyLoginsBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
-	if !s.IsDepInvalid() {
-		return v, false
-	}
-	return s.DepInvalid, true
-}
-
-// NewDepInvalidUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from DepInvalid.
-func NewDepInvalidUpdateReadyLoginsBadRequest(v DepInvalid) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetDepInvalid(v)
-	return s
-}
-
-// SetDepVariablesMissing sets UpdateReadyLoginsBadRequest to DepVariablesMissing.
-func (s *UpdateReadyLoginsBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
-	s.Type = DepVariablesMissingUpdateReadyLoginsBadRequest
-	s.DepVariablesMissing = v
-}
-
-// GetDepVariablesMissing returns DepVariablesMissing and true boolean if UpdateReadyLoginsBadRequest is DepVariablesMissing.
-func (s UpdateReadyLoginsBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
-	if !s.IsDepVariablesMissing() {
-		return v, false
-	}
-	return s.DepVariablesMissing, true
-}
-
-// NewDepVariablesMissingUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from DepVariablesMissing.
-func NewDepVariablesMissingUpdateReadyLoginsBadRequest(v DepVariablesMissing) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetDepVariablesMissing(v)
-	return s
-}
-
-// SetDepVariablesNotSecret sets UpdateReadyLoginsBadRequest to DepVariablesNotSecret.
-func (s *UpdateReadyLoginsBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
-	s.Type = DepVariablesNotSecretUpdateReadyLoginsBadRequest
-	s.DepVariablesNotSecret = v
-}
-
-// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if UpdateReadyLoginsBadRequest is DepVariablesNotSecret.
-func (s UpdateReadyLoginsBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
-	if !s.IsDepVariablesNotSecret() {
-		return v, false
-	}
-	return s.DepVariablesNotSecret, true
-}
-
-// NewDepVariablesNotSecretUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from DepVariablesNotSecret.
-func NewDepVariablesNotSecretUpdateReadyLoginsBadRequest(v DepVariablesNotSecret) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetDepVariablesNotSecret(v)
-	return s
-}
-
-// SetEvtInvalid sets UpdateReadyLoginsBadRequest to EvtInvalid.
-func (s *UpdateReadyLoginsBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidUpdateReadyLoginsBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if UpdateReadyLoginsBadRequest is EvtInvalid.
-func (s UpdateReadyLoginsBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from EvtInvalid.
-func NewEvtInvalidUpdateReadyLoginsBadRequest(v EvtInvalid) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets UpdateReadyLoginsBadRequest to IntegrityModeInvalid.
-func (s *UpdateReadyLoginsBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidUpdateReadyLoginsBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if UpdateReadyLoginsBadRequest is IntegrityModeInvalid.
-func (s UpdateReadyLoginsBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidUpdateReadyLoginsBadRequest(v IntegrityModeInvalid) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetIntegrityModeInvalid(v)
-	return s
-}
-
-// SetRelInvalid sets UpdateReadyLoginsBadRequest to RelInvalid.
-func (s *UpdateReadyLoginsBadRequest) SetRelInvalid(v RelInvalid) {
-	s.Type = RelInvalidUpdateReadyLoginsBadRequest
-	s.RelInvalid = v
-}
-
-// GetRelInvalid returns RelInvalid and true boolean if UpdateReadyLoginsBadRequest is RelInvalid.
-func (s UpdateReadyLoginsBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
-	if !s.IsRelInvalid() {
-		return v, false
-	}
-	return s.RelInvalid, true
-}
-
-// NewRelInvalidUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from RelInvalid.
-func NewRelInvalidUpdateReadyLoginsBadRequest(v RelInvalid) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetRelInvalid(v)
-	return s
-}
-
-// SetRelRevisionNotFound sets UpdateReadyLoginsBadRequest to RelRevisionNotFound.
-func (s *UpdateReadyLoginsBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
-	s.Type = RelRevisionNotFoundUpdateReadyLoginsBadRequest
-	s.RelRevisionNotFound = v
-}
-
-// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if UpdateReadyLoginsBadRequest is RelRevisionNotFound.
-func (s UpdateReadyLoginsBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
-	if !s.IsRelRevisionNotFound() {
-		return v, false
-	}
-	return s.RelRevisionNotFound, true
-}
-
-// NewRelRevisionNotFoundUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from RelRevisionNotFound.
-func NewRelRevisionNotFoundUpdateReadyLoginsBadRequest(v RelRevisionNotFound) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetRelRevisionNotFound(v)
-	return s
-}
-
-// SetRelRevisionUnpinnable sets UpdateReadyLoginsBadRequest to RelRevisionUnpinnable.
-func (s *UpdateReadyLoginsBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
-	s.Type = RelRevisionUnpinnableUpdateReadyLoginsBadRequest
-	s.RelRevisionUnpinnable = v
-}
-
-// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if UpdateReadyLoginsBadRequest is RelRevisionUnpinnable.
-func (s UpdateReadyLoginsBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
-	if !s.IsRelRevisionUnpinnable() {
-		return v, false
-	}
-	return s.RelRevisionUnpinnable, true
-}
-
-// NewRelRevisionUnpinnableUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from RelRevisionUnpinnable.
-func NewRelRevisionUnpinnableUpdateReadyLoginsBadRequest(v RelRevisionUnpinnable) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetRelRevisionUnpinnable(v)
-	return s
-}
-
-// SetRelUnresolvedReference sets UpdateReadyLoginsBadRequest to RelUnresolvedReference.
-func (s *UpdateReadyLoginsBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
-	s.Type = RelUnresolvedReferenceUpdateReadyLoginsBadRequest
-	s.RelUnresolvedReference = v
-}
-
-// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if UpdateReadyLoginsBadRequest is RelUnresolvedReference.
-func (s UpdateReadyLoginsBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
-	if !s.IsRelUnresolvedReference() {
-		return v, false
-	}
-	return s.RelUnresolvedReference, true
-}
-
-// NewRelUnresolvedReferenceUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from RelUnresolvedReference.
-func NewRelUnresolvedReferenceUpdateReadyLoginsBadRequest(v RelUnresolvedReference) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetRelUnresolvedReference(v)
-	return s
-}
-
-// SetReqInvalid sets UpdateReadyLoginsBadRequest to ReqInvalid.
-func (s *UpdateReadyLoginsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidUpdateReadyLoginsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if UpdateReadyLoginsBadRequest is ReqInvalid.
-func (s UpdateReadyLoginsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from ReqInvalid.
-func NewReqInvalidUpdateReadyLoginsBadRequest(v ReqInvalid) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetVarDocumentTooDeep sets UpdateReadyLoginsBadRequest to VarDocumentTooDeep.
-func (s *UpdateReadyLoginsBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
-	s.Type = VarDocumentTooDeepUpdateReadyLoginsBadRequest
-	s.VarDocumentTooDeep = v
-}
-
-// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if UpdateReadyLoginsBadRequest is VarDocumentTooDeep.
-func (s UpdateReadyLoginsBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
-	if !s.IsVarDocumentTooDeep() {
-		return v, false
-	}
-	return s.VarDocumentTooDeep, true
-}
-
-// NewVarDocumentTooDeepUpdateReadyLoginsBadRequest returns new UpdateReadyLoginsBadRequest from VarDocumentTooDeep.
-func NewVarDocumentTooDeepUpdateReadyLoginsBadRequest(v VarDocumentTooDeep) UpdateReadyLoginsBadRequest {
-	var s UpdateReadyLoginsBadRequest
-	s.SetVarDocumentTooDeep(v)
-	return s
-}
-
-func (*UpdateReadyLoginsBadRequest) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsBadRequest) updateReadyLoginsRes()         {}
-
-// UpdateReadyLoginsConflict represents sum type.
-type UpdateReadyLoginsConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     UpdateReadyLoginsConflictType
-	AppRegistered            AppRegistered
-	DepConflict              DepConflict
-	IntegrityModeMismatch    IntegrityModeMismatch
-	IntegrityVersionConflict IntegrityVersionConflict
-	RelRevoked               RelRevoked
-}
-
-// UpdateReadyLoginsConflictType is oneOf type of UpdateReadyLoginsConflict.
-type UpdateReadyLoginsConflictType string
-
-// Possible values for UpdateReadyLoginsConflictType.
-const (
-	AppRegisteredUpdateReadyLoginsConflict            UpdateReadyLoginsConflictType = "app.registered"
-	DepConflictUpdateReadyLoginsConflict              UpdateReadyLoginsConflictType = "dep.conflict"
-	IntegrityModeMismatchUpdateReadyLoginsConflict    UpdateReadyLoginsConflictType = "integrity.mode_mismatch"
-	IntegrityVersionConflictUpdateReadyLoginsConflict UpdateReadyLoginsConflictType = "integrity.version_conflict"
-	RelRevokedUpdateReadyLoginsConflict               UpdateReadyLoginsConflictType = "rel.revoked"
-)
-
-// IsAppRegistered reports whether UpdateReadyLoginsConflict is AppRegistered.
-func (s UpdateReadyLoginsConflict) IsAppRegistered() bool {
-	return s.Type == AppRegisteredUpdateReadyLoginsConflict
-}
-
-// IsDepConflict reports whether UpdateReadyLoginsConflict is DepConflict.
-func (s UpdateReadyLoginsConflict) IsDepConflict() bool {
-	return s.Type == DepConflictUpdateReadyLoginsConflict
-}
-
-// IsIntegrityModeMismatch reports whether UpdateReadyLoginsConflict is IntegrityModeMismatch.
-func (s UpdateReadyLoginsConflict) IsIntegrityModeMismatch() bool {
-	return s.Type == IntegrityModeMismatchUpdateReadyLoginsConflict
-}
-
-// IsIntegrityVersionConflict reports whether UpdateReadyLoginsConflict is IntegrityVersionConflict.
-func (s UpdateReadyLoginsConflict) IsIntegrityVersionConflict() bool {
-	return s.Type == IntegrityVersionConflictUpdateReadyLoginsConflict
-}
-
-// IsRelRevoked reports whether UpdateReadyLoginsConflict is RelRevoked.
-func (s UpdateReadyLoginsConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedUpdateReadyLoginsConflict
-}
-
-// SetAppRegistered sets UpdateReadyLoginsConflict to AppRegistered.
-func (s *UpdateReadyLoginsConflict) SetAppRegistered(v AppRegistered) {
-	s.Type = AppRegisteredUpdateReadyLoginsConflict
-	s.AppRegistered = v
-}
-
-// GetAppRegistered returns AppRegistered and true boolean if UpdateReadyLoginsConflict is AppRegistered.
-func (s UpdateReadyLoginsConflict) GetAppRegistered() (v AppRegistered, ok bool) {
-	if !s.IsAppRegistered() {
-		return v, false
-	}
-	return s.AppRegistered, true
-}
-
-// NewAppRegisteredUpdateReadyLoginsConflict returns new UpdateReadyLoginsConflict from AppRegistered.
-func NewAppRegisteredUpdateReadyLoginsConflict(v AppRegistered) UpdateReadyLoginsConflict {
-	var s UpdateReadyLoginsConflict
-	s.SetAppRegistered(v)
-	return s
-}
-
-// SetDepConflict sets UpdateReadyLoginsConflict to DepConflict.
-func (s *UpdateReadyLoginsConflict) SetDepConflict(v DepConflict) {
-	s.Type = DepConflictUpdateReadyLoginsConflict
-	s.DepConflict = v
-}
-
-// GetDepConflict returns DepConflict and true boolean if UpdateReadyLoginsConflict is DepConflict.
-func (s UpdateReadyLoginsConflict) GetDepConflict() (v DepConflict, ok bool) {
-	if !s.IsDepConflict() {
-		return v, false
-	}
-	return s.DepConflict, true
-}
-
-// NewDepConflictUpdateReadyLoginsConflict returns new UpdateReadyLoginsConflict from DepConflict.
-func NewDepConflictUpdateReadyLoginsConflict(v DepConflict) UpdateReadyLoginsConflict {
-	var s UpdateReadyLoginsConflict
-	s.SetDepConflict(v)
-	return s
-}
-
-// SetIntegrityModeMismatch sets UpdateReadyLoginsConflict to IntegrityModeMismatch.
-func (s *UpdateReadyLoginsConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
-	s.Type = IntegrityModeMismatchUpdateReadyLoginsConflict
-	s.IntegrityModeMismatch = v
-}
-
-// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if UpdateReadyLoginsConflict is IntegrityModeMismatch.
-func (s UpdateReadyLoginsConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
-	if !s.IsIntegrityModeMismatch() {
-		return v, false
-	}
-	return s.IntegrityModeMismatch, true
-}
-
-// NewIntegrityModeMismatchUpdateReadyLoginsConflict returns new UpdateReadyLoginsConflict from IntegrityModeMismatch.
-func NewIntegrityModeMismatchUpdateReadyLoginsConflict(v IntegrityModeMismatch) UpdateReadyLoginsConflict {
-	var s UpdateReadyLoginsConflict
-	s.SetIntegrityModeMismatch(v)
-	return s
-}
-
-// SetIntegrityVersionConflict sets UpdateReadyLoginsConflict to IntegrityVersionConflict.
-func (s *UpdateReadyLoginsConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
-	s.Type = IntegrityVersionConflictUpdateReadyLoginsConflict
-	s.IntegrityVersionConflict = v
-}
-
-// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if UpdateReadyLoginsConflict is IntegrityVersionConflict.
-func (s UpdateReadyLoginsConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
-	if !s.IsIntegrityVersionConflict() {
-		return v, false
-	}
-	return s.IntegrityVersionConflict, true
-}
-
-// NewIntegrityVersionConflictUpdateReadyLoginsConflict returns new UpdateReadyLoginsConflict from IntegrityVersionConflict.
-func NewIntegrityVersionConflictUpdateReadyLoginsConflict(v IntegrityVersionConflict) UpdateReadyLoginsConflict {
-	var s UpdateReadyLoginsConflict
-	s.SetIntegrityVersionConflict(v)
-	return s
-}
-
-// SetRelRevoked sets UpdateReadyLoginsConflict to RelRevoked.
-func (s *UpdateReadyLoginsConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedUpdateReadyLoginsConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if UpdateReadyLoginsConflict is RelRevoked.
-func (s UpdateReadyLoginsConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedUpdateReadyLoginsConflict returns new UpdateReadyLoginsConflict from RelRevoked.
-func NewRelRevokedUpdateReadyLoginsConflict(v RelRevoked) UpdateReadyLoginsConflict {
-	var s UpdateReadyLoginsConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-func (*UpdateReadyLoginsConflict) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsConflict) updateReadyLoginsRes()         {}
-
-// UpdateReadyLoginsForbidden represents sum type.
-type UpdateReadyLoginsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                 UpdateReadyLoginsForbiddenType
-	AuthProjectMismatch  AuthProjectMismatch
-	ProjPermissionDenied ProjPermissionDenied
-}
-
-// UpdateReadyLoginsForbiddenType is oneOf type of UpdateReadyLoginsForbidden.
-type UpdateReadyLoginsForbiddenType string
-
-// Possible values for UpdateReadyLoginsForbiddenType.
-const (
-	AuthProjectMismatchUpdateReadyLoginsForbidden  UpdateReadyLoginsForbiddenType = "auth.project_mismatch"
-	ProjPermissionDeniedUpdateReadyLoginsForbidden UpdateReadyLoginsForbiddenType = "proj.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether UpdateReadyLoginsForbidden is AuthProjectMismatch.
-func (s UpdateReadyLoginsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchUpdateReadyLoginsForbidden
-}
-
-// IsProjPermissionDenied reports whether UpdateReadyLoginsForbidden is ProjPermissionDenied.
-func (s UpdateReadyLoginsForbidden) IsProjPermissionDenied() bool {
-	return s.Type == ProjPermissionDeniedUpdateReadyLoginsForbidden
-}
-
-// SetAuthProjectMismatch sets UpdateReadyLoginsForbidden to AuthProjectMismatch.
-func (s *UpdateReadyLoginsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchUpdateReadyLoginsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateReadyLoginsForbidden is AuthProjectMismatch.
-func (s UpdateReadyLoginsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchUpdateReadyLoginsForbidden returns new UpdateReadyLoginsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchUpdateReadyLoginsForbidden(v AuthProjectMismatch) UpdateReadyLoginsForbidden {
-	var s UpdateReadyLoginsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetProjPermissionDenied sets UpdateReadyLoginsForbidden to ProjPermissionDenied.
-func (s *UpdateReadyLoginsForbidden) SetProjPermissionDenied(v ProjPermissionDenied) {
-	s.Type = ProjPermissionDeniedUpdateReadyLoginsForbidden
-	s.ProjPermissionDenied = v
-}
-
-// GetProjPermissionDenied returns ProjPermissionDenied and true boolean if UpdateReadyLoginsForbidden is ProjPermissionDenied.
-func (s UpdateReadyLoginsForbidden) GetProjPermissionDenied() (v ProjPermissionDenied, ok bool) {
-	if !s.IsProjPermissionDenied() {
-		return v, false
-	}
-	return s.ProjPermissionDenied, true
-}
-
-// NewProjPermissionDeniedUpdateReadyLoginsForbidden returns new UpdateReadyLoginsForbidden from ProjPermissionDenied.
-func NewProjPermissionDeniedUpdateReadyLoginsForbidden(v ProjPermissionDenied) UpdateReadyLoginsForbidden {
-	var s UpdateReadyLoginsForbidden
-	s.SetProjPermissionDenied(v)
-	return s
-}
-
-func (*UpdateReadyLoginsForbidden) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsForbidden) updateReadyLoginsRes()         {}
-
-// UpdateReadyLoginsInternalServerError represents sum type.
-type UpdateReadyLoginsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                UpdateReadyLoginsInternalServerErrorType
-	VarDecryptionFailed VarDecryptionFailed
-	Internal            Internal
-}
-
-// UpdateReadyLoginsInternalServerErrorType is oneOf type of UpdateReadyLoginsInternalServerError.
-type UpdateReadyLoginsInternalServerErrorType string
-
-// Possible values for UpdateReadyLoginsInternalServerErrorType.
-const (
-	VarDecryptionFailedUpdateReadyLoginsInternalServerError UpdateReadyLoginsInternalServerErrorType = "var.decryption_failed"
-	InternalUpdateReadyLoginsInternalServerError            UpdateReadyLoginsInternalServerErrorType = "internal"
-)
-
-// IsVarDecryptionFailed reports whether UpdateReadyLoginsInternalServerError is VarDecryptionFailed.
-func (s UpdateReadyLoginsInternalServerError) IsVarDecryptionFailed() bool {
-	return s.Type == VarDecryptionFailedUpdateReadyLoginsInternalServerError
-}
-
-// IsInternal reports whether UpdateReadyLoginsInternalServerError is Internal.
-func (s UpdateReadyLoginsInternalServerError) IsInternal() bool {
-	return s.Type == InternalUpdateReadyLoginsInternalServerError
-}
-
-// SetVarDecryptionFailed sets UpdateReadyLoginsInternalServerError to VarDecryptionFailed.
-func (s *UpdateReadyLoginsInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
-	s.Type = VarDecryptionFailedUpdateReadyLoginsInternalServerError
-	s.VarDecryptionFailed = v
-}
-
-// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if UpdateReadyLoginsInternalServerError is VarDecryptionFailed.
-func (s UpdateReadyLoginsInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
-	if !s.IsVarDecryptionFailed() {
-		return v, false
-	}
-	return s.VarDecryptionFailed, true
-}
-
-// NewVarDecryptionFailedUpdateReadyLoginsInternalServerError returns new UpdateReadyLoginsInternalServerError from VarDecryptionFailed.
-func NewVarDecryptionFailedUpdateReadyLoginsInternalServerError(v VarDecryptionFailed) UpdateReadyLoginsInternalServerError {
-	var s UpdateReadyLoginsInternalServerError
-	s.SetVarDecryptionFailed(v)
-	return s
-}
-
-// SetInternal sets UpdateReadyLoginsInternalServerError to Internal.
-func (s *UpdateReadyLoginsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalUpdateReadyLoginsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if UpdateReadyLoginsInternalServerError is Internal.
-func (s UpdateReadyLoginsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalUpdateReadyLoginsInternalServerError returns new UpdateReadyLoginsInternalServerError from Internal.
-func NewInternalUpdateReadyLoginsInternalServerError(v Internal) UpdateReadyLoginsInternalServerError {
-	var s UpdateReadyLoginsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*UpdateReadyLoginsInternalServerError) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsInternalServerError) updateReadyLoginsRes()         {}
-
-// UpdateReadyLoginsNotFound represents sum type.
-type UpdateReadyLoginsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               UpdateReadyLoginsNotFoundType
-	DepNotFound        DepNotFound
-	LoginsNotFound     LoginsNotFound
-	ProjNotFound       ProjNotFound
-	RelNotFound        RelNotFound
-	RelProjectNotFound RelProjectNotFound
-}
-
-// UpdateReadyLoginsNotFoundType is oneOf type of UpdateReadyLoginsNotFound.
-type UpdateReadyLoginsNotFoundType string
-
-// Possible values for UpdateReadyLoginsNotFoundType.
-const (
-	DepNotFoundUpdateReadyLoginsNotFound        UpdateReadyLoginsNotFoundType = "dep.not_found"
-	LoginsNotFoundUpdateReadyLoginsNotFound     UpdateReadyLoginsNotFoundType = "logins.not_found"
-	ProjNotFoundUpdateReadyLoginsNotFound       UpdateReadyLoginsNotFoundType = "proj.not_found"
-	RelNotFoundUpdateReadyLoginsNotFound        UpdateReadyLoginsNotFoundType = "rel.not_found"
-	RelProjectNotFoundUpdateReadyLoginsNotFound UpdateReadyLoginsNotFoundType = "rel.project_not_found"
-)
-
-// IsDepNotFound reports whether UpdateReadyLoginsNotFound is DepNotFound.
-func (s UpdateReadyLoginsNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundUpdateReadyLoginsNotFound
-}
-
-// IsLoginsNotFound reports whether UpdateReadyLoginsNotFound is LoginsNotFound.
-func (s UpdateReadyLoginsNotFound) IsLoginsNotFound() bool {
-	return s.Type == LoginsNotFoundUpdateReadyLoginsNotFound
-}
-
-// IsProjNotFound reports whether UpdateReadyLoginsNotFound is ProjNotFound.
-func (s UpdateReadyLoginsNotFound) IsProjNotFound() bool {
-	return s.Type == ProjNotFoundUpdateReadyLoginsNotFound
-}
-
-// IsRelNotFound reports whether UpdateReadyLoginsNotFound is RelNotFound.
-func (s UpdateReadyLoginsNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundUpdateReadyLoginsNotFound
-}
-
-// IsRelProjectNotFound reports whether UpdateReadyLoginsNotFound is RelProjectNotFound.
-func (s UpdateReadyLoginsNotFound) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundUpdateReadyLoginsNotFound
-}
-
-// SetDepNotFound sets UpdateReadyLoginsNotFound to DepNotFound.
-func (s *UpdateReadyLoginsNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundUpdateReadyLoginsNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if UpdateReadyLoginsNotFound is DepNotFound.
-func (s UpdateReadyLoginsNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundUpdateReadyLoginsNotFound returns new UpdateReadyLoginsNotFound from DepNotFound.
-func NewDepNotFoundUpdateReadyLoginsNotFound(v DepNotFound) UpdateReadyLoginsNotFound {
-	var s UpdateReadyLoginsNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetLoginsNotFound sets UpdateReadyLoginsNotFound to LoginsNotFound.
-func (s *UpdateReadyLoginsNotFound) SetLoginsNotFound(v LoginsNotFound) {
-	s.Type = LoginsNotFoundUpdateReadyLoginsNotFound
-	s.LoginsNotFound = v
-}
-
-// GetLoginsNotFound returns LoginsNotFound and true boolean if UpdateReadyLoginsNotFound is LoginsNotFound.
-func (s UpdateReadyLoginsNotFound) GetLoginsNotFound() (v LoginsNotFound, ok bool) {
-	if !s.IsLoginsNotFound() {
-		return v, false
-	}
-	return s.LoginsNotFound, true
-}
-
-// NewLoginsNotFoundUpdateReadyLoginsNotFound returns new UpdateReadyLoginsNotFound from LoginsNotFound.
-func NewLoginsNotFoundUpdateReadyLoginsNotFound(v LoginsNotFound) UpdateReadyLoginsNotFound {
-	var s UpdateReadyLoginsNotFound
-	s.SetLoginsNotFound(v)
-	return s
-}
-
-// SetProjNotFound sets UpdateReadyLoginsNotFound to ProjNotFound.
-func (s *UpdateReadyLoginsNotFound) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundUpdateReadyLoginsNotFound
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if UpdateReadyLoginsNotFound is ProjNotFound.
-func (s UpdateReadyLoginsNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundUpdateReadyLoginsNotFound returns new UpdateReadyLoginsNotFound from ProjNotFound.
-func NewProjNotFoundUpdateReadyLoginsNotFound(v ProjNotFound) UpdateReadyLoginsNotFound {
-	var s UpdateReadyLoginsNotFound
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets UpdateReadyLoginsNotFound to RelNotFound.
-func (s *UpdateReadyLoginsNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundUpdateReadyLoginsNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if UpdateReadyLoginsNotFound is RelNotFound.
-func (s UpdateReadyLoginsNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundUpdateReadyLoginsNotFound returns new UpdateReadyLoginsNotFound from RelNotFound.
-func NewRelNotFoundUpdateReadyLoginsNotFound(v RelNotFound) UpdateReadyLoginsNotFound {
-	var s UpdateReadyLoginsNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets UpdateReadyLoginsNotFound to RelProjectNotFound.
-func (s *UpdateReadyLoginsNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundUpdateReadyLoginsNotFound
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if UpdateReadyLoginsNotFound is RelProjectNotFound.
-func (s UpdateReadyLoginsNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundUpdateReadyLoginsNotFound returns new UpdateReadyLoginsNotFound from RelProjectNotFound.
-func NewRelProjectNotFoundUpdateReadyLoginsNotFound(v RelProjectNotFound) UpdateReadyLoginsNotFound {
-	var s UpdateReadyLoginsNotFound
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-func (*UpdateReadyLoginsNotFound) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsNotFound) updateReadyLoginsRes()         {}
-
-type UpdateReadyLoginsOK struct {
-	// One result per Login, ordered by slug.
-	Results []LoginUpdateResult `json:"results"`
-}
-
-// GetResults returns the value of Results.
-func (s *UpdateReadyLoginsOK) GetResults() []LoginUpdateResult {
-	return s.Results
-}
-
-// SetResults sets the value of Results.
-func (s *UpdateReadyLoginsOK) SetResults(val []LoginUpdateResult) {
-	s.Results = val
-}
-
-func (*UpdateReadyLoginsOK) updateReadyLoginsRes() {}
-
-// UpdateReadyLoginsUnprocessableEntity represents sum type.
-type UpdateReadyLoginsUnprocessableEntity struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                UpdateReadyLoginsUnprocessableEntityType
-	IntegrityWouldBreak IntegrityWouldBreak
-}
-
-// UpdateReadyLoginsUnprocessableEntityType is oneOf type of UpdateReadyLoginsUnprocessableEntity.
-type UpdateReadyLoginsUnprocessableEntityType string
-
-// Possible values for UpdateReadyLoginsUnprocessableEntityType.
-const (
-	IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity UpdateReadyLoginsUnprocessableEntityType = "integrity.would_break"
-)
-
-// IsIntegrityWouldBreak reports whether UpdateReadyLoginsUnprocessableEntity is IntegrityWouldBreak.
-func (s UpdateReadyLoginsUnprocessableEntity) IsIntegrityWouldBreak() bool {
-	return s.Type == IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity
-}
-
-// SetIntegrityWouldBreak sets UpdateReadyLoginsUnprocessableEntity to IntegrityWouldBreak.
-func (s *UpdateReadyLoginsUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
-	s.Type = IntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity
-	s.IntegrityWouldBreak = v
-}
-
-// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if UpdateReadyLoginsUnprocessableEntity is IntegrityWouldBreak.
-func (s UpdateReadyLoginsUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
-	if !s.IsIntegrityWouldBreak() {
-		return v, false
-	}
-	return s.IntegrityWouldBreak, true
-}
-
-// NewIntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity returns new UpdateReadyLoginsUnprocessableEntity from IntegrityWouldBreak.
-func NewIntegrityWouldBreakUpdateReadyLoginsUnprocessableEntity(v IntegrityWouldBreak) UpdateReadyLoginsUnprocessableEntity {
-	var s UpdateReadyLoginsUnprocessableEntity
-	s.SetIntegrityWouldBreak(v)
-	return s
-}
-
-func (*UpdateReadyLoginsUnprocessableEntity) updatePlatformReadyLoginsRes() {}
-func (*UpdateReadyLoginsUnprocessableEntity) updateReadyLoginsRes()         {}
 
 // UpdateTeamBadRequest represents sum type.
 type UpdateTeamBadRequest struct {

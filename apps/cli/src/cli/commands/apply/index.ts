@@ -7,7 +7,7 @@ import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { ZitadelClient } from "@/lib/backend";
 import { File } from "@/lib/folder";
-import { type LoginToUpdate, problemLines } from "@/lib/login-updates";
+import { type LoginToUpdate, reasonLines } from "@/lib/login-updates";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 
 /** The kind each folder under `.zitadel/` holds, as a Login names its resources. */
@@ -24,6 +24,15 @@ type Kind = (typeof KIND_OF_FOLDER)[keyof typeof KIND_OF_FOLDER];
 /** The schema a flow file follows when it names none. */
 const FLOW_SCHEMA_URI = "https://zitadel.com/schemas/v1/flow-definition.json";
 
+/** How `apply` names the saved resource of each kind. */
+const KIND_IN_WORDS = {
+  schema: "the schema",
+  flow_definition: "the flow",
+  idp: "the identity provider",
+  policy: "the policy",
+  branding: "the branding",
+} as const satisfies Record<Kind, string>;
+
 /** How a file that is not a resource under `.zitadel/` is refused. */
 const NOT_A_RESOURCE_REFUSAL = {
   code: "E_VALIDATION",
@@ -32,13 +41,13 @@ const NOT_A_RESOURCE_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * The `apply` command: save one resource file. No Login serves it yet:
- * the command lists the Logins it waits for, each with the command that
- * updates it or with what stops that update.
+ * The `apply` command: save one resource file. Nothing is live yet: the
+ * command lists the Logins that have not taken the change, each with the
+ * command that updates it or with the reasons an update would fail.
  */
 export default class Apply extends Telemetered(ChangeCommand) {
   static override description =
-    "Save one resource file.\n\nSaves the file to the project. Nothing a Login serves changes: the command lists each Login the saved resource waits for, with the command that updates it, or with what stops the update.";
+    "Save one resource file.\n\nSaves the file to the project. Nothing a Login serves changes: the command lists each Login that has not taken the change yet, with the command that updates it, or with the reasons an update would fail.";
   // Listed only for a project in the pinned_logins mode, by the integrity-mode hook.
   static override hidden = true;
   static override group = CommandGroups.projectSettings;
@@ -63,7 +72,7 @@ export default class Apply extends Telemetered(ChangeCommand) {
   }
 
   /**
-   * Saves the file and lists the Logins the saved resource waits for.
+   * Saves the file and lists the Logins that have not taken the change yet.
    *
    * @param input - The flags and arguments the command accepts.
    * @returns The envelope of the run.
@@ -75,28 +84,33 @@ export default class Apply extends Telemetered(ChangeCommand) {
       logins_to_update?: readonly LoginToUpdate[];
     };
     const waiting = saved.logins_to_update ?? [];
+    const width = Math.max(0, ...waiting.map(({ login }) => login.length)) + 2;
     const lines: string[] = [];
     const commands: ReturnType<typeof this.suggest>[] = [];
     for (const login of waiting) {
-      if (!login.ready) {
-        lines.push(
-          escapeControlCharacters(`  ${login.login}  not ready`),
-          ...problemLines(login.problems),
-        );
+      const name = escapeControlCharacters(login.login.padEnd(width));
+      if (login.update === "would_succeed") {
+        const command = this.suggest({ id: "logins:update", args: { slug: login.login } });
+        commands.push(command);
+        lines.push(`${name}update would succeed    ${command}`);
         continue;
       }
-      const command = this.suggest({
-        id: "logins:update",
-        args: { slug: login.login },
-        ...(login.only === undefined ? {} : { flags: { only: [...login.only] } }),
-      });
-      commands.push(command);
-      lines.push(escapeControlCharacters(`  ${login.login}  ready: ${command}`));
+      lines.push(`${name}update would fail`, ...reasonLines(login.reasons, width + 2));
+      if (login.only_would_succeed !== undefined) {
+        const command = this.suggest({
+          id: "logins:update",
+          args: { slug: login.login },
+          flags: { only: [...login.only_would_succeed] },
+        });
+        commands.push(command);
+        lines.push(
+          `${" ".repeat(width)}updating only ${KIND_IN_WORDS[kind]} would succeed`,
+          `${" ".repeat(width + 2)}${command}`,
+        );
+      }
     }
     const title =
-      waiting.length === 0
-        ? "Saved. No Login waits for it."
-        : `Saved. No Login serves it yet. Logins to update: ${waiting.length}`;
+      waiting.length === 0 ? "Saved. No Login uses it yet." : "Saved. Nothing is live yet.";
 
     return {
       status: "ok",

@@ -15,9 +15,8 @@ post:
     the project's policies, branding and OAuth settings. Send
     `resources` to move only those and keep the rest as the Login serves it.
 
-    An update that would leave the Login not working answers `422` with
-    `integrity.would_break` and changes nothing; `details.details.failures`
-    names the first problem found. A stale `expected_version` answers `409`
+    An update that would fail answers `422` with `integrity.would_break` and
+    changes nothing; `details.details.reasons` says why. A stale `expected_version` answers `409`
     with `integrity.version_conflict`. `dry_run` checks and changes nothing.
   tags:
     - Projects

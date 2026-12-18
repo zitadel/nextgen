@@ -9,30 +9,35 @@ const EMAIL = "ada@example.com";
 
 interface Listed {
   login: string;
-  ready: boolean;
-  only?: string[];
-  problems: { rule: string; field?: string }[];
+  update: "would_succeed" | "would_fail";
+  only_would_succeed?: string[];
+  reasons?: { rule: string; field?: string }[];
 }
 
-/** The Logins a save answers as left to update. */
+/** The Logins a save answers as not having taken the change yet. */
 function listed(answer: Answer): Listed[] {
   return answer.body?.logins_to_update ?? [];
 }
 
-/** One Login of a save's list, as `name:ready(rule,...)`. */
+/** One Login of a save's list, as `name:update(rule,...)`. */
 function summary(entries: Listed[]): string {
   return entries
     .map(
       (entry) =>
-        `${entry.login}:${entry.ready}(${entry.problems.map((problem) => problem.rule).join(",")})`,
+        `${entry.login}:${entry.update}(${(entry.reasons ?? []).map((reason) => reason.rule).join(",")})${
+          entry.only_would_succeed === undefined
+            ? ""
+            : ` only ${entry.only_would_succeed.join(",")}`
+        }`,
     )
     .join(" ");
 }
 
 /** The rules a refusal names. */
 function rules(answer: Answer): string[] {
-  return (answer.body?.details?.details?.failures ?? []).map(
-    (failure: { rule: string }) => failure.rule,
+  const details = answer.body?.details?.details;
+  return (details?.reasons ?? details?.failures ?? []).map(
+    (reason: { rule: string }) => reason.rule,
   );
 }
 
@@ -326,11 +331,13 @@ export async function cases(demo: Demo): Promise<void> {
   demo.step("Case 1: add required field company to end-user");
   const one = await demo.call("POST", "/schemas", schemaWith(demo, { company: true }));
   demo.expect(
-    "case 1: saved; both Logins listed, ready false",
+    "case 1: saved; both Logins listed, update would_fail",
     one.status < 300 &&
       listed(one).length === 2 &&
       listed(one).every(
-        (entry) => !entry.ready && entry.problems[0]?.rule === "required_field_not_collected",
+        (entry) =>
+          entry.update === "would_fail" &&
+          entry.reasons?.[0]?.rule === "required_field_not_collected",
       ),
     `${one.status} ${summary(listed(one))}`,
   );
@@ -352,11 +359,12 @@ export async function cases(demo: Demo): Promise<void> {
   demo.step("Case 3: save main-login with company on its sign-up step");
   const three = await saveFlow(demo, flowCollecting(demo, "main-login", ["company"]));
   demo.expect(
-    "case 3: saved; main listed, ready true",
+    "case 3: saved; main listed, update would_succeed",
     three.status < 300 &&
       listed(three).length === 1 &&
       listed(three)[0]?.login === "main" &&
-      listed(three)[0]?.ready,
+      listed(three)[0]?.update === "would_succeed" &&
+      listed(three)[0]?.reasons === undefined,
     `${three.status} ${summary(listed(three))}`,
   );
 
@@ -383,8 +391,12 @@ export async function cases(demo: Demo): Promise<void> {
   const fiveMain = listed(five).find((entry) => entry.login === "main");
   const fiveBackoffice = listed(five).find((entry) => entry.login === "backoffice");
   demo.expect(
-    "case 5: saved; main listed ready false, backoffice listed ready true",
-    five.status < 300 && fiveMain?.ready === false && fiveBackoffice?.ready === true,
+    "case 5: saved; both listed, update would_fail; backoffice could take the policy alone",
+    five.status < 300 &&
+      fiveMain?.update === "would_fail" &&
+      fiveMain?.only_would_succeed === undefined &&
+      fiveBackoffice?.update === "would_fail" &&
+      fiveBackoffice?.only_would_succeed?.[0] === "policy/authentication",
     `${five.status} ${summary(listed(five))}`,
   );
 
@@ -428,22 +440,22 @@ export async function cases(demo: Demo): Promise<void> {
     `first origin, one factor: ${onFirst} (its own Login would complete it)`,
   );
 
-  demo.step("Case 7: update every ready Login");
-  const seven = await demo.call("POST", "/logins/update_ready");
-  const results: { login: string; updated: boolean; problems: { rule: string }[] }[] =
+  demo.step("Case 7: update every Login");
+  const seven = await demo.call("POST", "/logins/update_all");
+  const results: { login: string; updated: boolean; reasons?: { rule: string }[] }[] =
     seven.body?.results ?? [];
   const skipped = (login: string) => results.find((result) => result.login === login);
   demo.expect(
-    "case 7: both skipped, each with its problem; nothing changes",
+    "case 7: both skipped, each with its reason; nothing changes",
     seven.status === 200 &&
       skipped("main")?.updated === false &&
-      skipped("main")?.problems[0]?.rule === "second_factor_missing" &&
+      skipped("main")?.reasons?.[0]?.rule === "second_factor_missing" &&
       skipped("backoffice")?.updated === false &&
-      skipped("backoffice")?.problems[0]?.rule === "required_field_not_collected",
+      skipped("backoffice")?.reasons?.[0]?.rule === "required_field_not_collected",
     results
       .map(
         (result) =>
-          `${result.login}:${result.updated}(${result.problems.map((p) => p.rule).join(",")})`,
+          `${result.login}:${result.updated}(${(result.reasons ?? []).map((reason) => reason.rule).join(",")})`,
       )
       .join(" "),
   );
@@ -484,7 +496,7 @@ export async function cases(demo: Demo): Promise<void> {
   );
 
   demo.step("CLI: the commands of this mode");
-  const wording = /\b(release|deployment|deploy|pin)s?\b/i;
+  const wording = /\b(release|deployment|deploy|pin)s?\b|\bread(y|iness)\b/i;
   const help = await demo.cli(["--help"]);
   demo.expect(
     "cli: help lists apply and logins, and leaves deploy, release and deployment out",
@@ -502,32 +514,37 @@ export async function cases(demo: Demo): Promise<void> {
   const list = await demo.cli(["logins", "list", "--non-interactive"]);
   const status = await demo.cli(["logins", "status", "main", "--non-interactive"]);
   demo.expect(
-    "cli: logins list and logins status show each Login and what stops it",
+    "cli: logins list and logins status say an update of each Login would fail, and why",
     list.exitCode === 0 &&
-      /main\b.*not ready/.test(list.output) &&
-      /backoffice\b.*not ready/.test(list.output) &&
+      /main: \d+ changes? since its last update\. An update would fail:/.test(list.output) &&
+      /backoffice: \d+ changes? since its last update\. An update would fail:/.test(list.output) &&
+      list.output.includes("does not collect the required field company") &&
       status.exitCode === 0 &&
-      status.output.includes("second_factor_missing"),
+      status.output.includes("has no second factor step"),
     `exit ${list.exitCode}, ${status.exitCode}`,
   );
   // The fixture's file is the schema without company again.
   const saved = await demo.cli(["apply", ".zitadel/schemas/end-user.json", "--non-interactive"]);
   demo.expect(
-    "cli: apply saves one file and prints the Logins to update, each with the command to run next",
+    "cli: apply saves one file and prints each Login that has not taken the change, with the command to run next",
     saved.exitCode === 0 &&
-      /backoffice\s+ready: .*logins update backoffice/.test(saved.output) &&
-      /main\s+ready: .*logins update main --only schema\/end-user/.test(saved.output),
+      saved.output.includes("Saved. Nothing is live yet.") &&
+      /backoffice\s+update would succeed\s+.*logins update backoffice/.test(saved.output) &&
+      /main\s+update would fail/.test(saved.output) &&
+      saved.output.includes("updating only the schema would succeed") &&
+      /logins update main --only schema\/end-user/.test(saved.output),
     `exit ${saved.exitCode}`,
   );
   const dry = await demo.cli(["logins", "update", "backoffice", "--dry-run", "--non-interactive"]);
-  const allReady = await demo.cli(["logins", "update", "--all-ready", "--non-interactive"]);
+  const all = await demo.cli(["logins", "update", "--all", "--non-interactive"]);
   demo.expect(
-    "cli: logins update --all-ready updates backoffice and skips main with its problem",
+    "cli: logins update --all updates backoffice and reports main with its reason",
     dry.exitCode === 0 &&
-      allReady.exitCode === 0 &&
-      /backoffice\s+updated/.test(allReady.output) &&
-      /main\s+skipped/.test(allReady.output),
-    `exit ${dry.exitCode}, ${allReady.exitCode}`,
+      dry.output.includes("An update of backoffice would succeed. It would change:") &&
+      all.exitCode === 0 &&
+      all.output.includes("Updated backoffice. It now serves:") &&
+      all.output.includes("Could not update main. Nothing changed."),
+    `exit ${dry.exitCode}, ${all.exitCode}`,
   );
   const stopped = await demo.cli(["logins", "update", "main", "--non-interactive"]);
   const only = await demo.cli([
@@ -547,18 +564,18 @@ export async function cases(demo: Demo): Promise<void> {
     "--non-interactive",
   ]);
   demo.expect(
-    "cli: logins update refuses with the problem, --only moves one resource, logins revert goes back",
+    "cli: logins update fails with the reason, --only moves one resource, logins revert goes back",
     stopped.exitCode !== 0 &&
-      stopped.output.includes("was not updated") &&
+      stopped.output.includes("Could not update main. Nothing changed.") &&
       only.exitCode === 0 &&
       reverted.exitCode === 0,
     `exit ${stopped.exitCode}, ${only.exitCode}, ${reverted.exitCode}`,
   );
-  const said = [list, status, saved, dry, allReady, stopped, only, reverted].filter((run) => {
+  const said = [list, status, saved, dry, all, stopped, only, reverted].filter((run) => {
     return wording.test(run.output);
   });
   demo.expect(
-    "cli: no release, deployment or pin wording in what these commands print",
+    "cli: none of the words this mode leaves out in what these commands print",
     said.length === 0,
     said.length === 0 ? "none" : (said[0]?.output.match(wording)?.[0] ?? ""),
   );
@@ -713,14 +730,14 @@ export async function cases(demo: Demo): Promise<void> {
   );
   demo.expect(
     "cli: application set-login refuses a Login that does not exist",
-    missing.exitCode !== 0 && missing.output.includes("login_not_found"),
+    missing.exitCode !== 0 && missing.output.includes("the project has no Login"),
     `exit ${missing.exitCode}`,
   );
   const saidLater = [chosen, users, missing, back].filter((run) => {
-    return /\b(release|deployment|deploy|pin)s?\b/i.test(run.output);
+    return wording.test(run.output);
   });
   demo.expect(
-    "cli: no release, deployment or pin wording in what these commands print",
+    "cli: none of the words this mode leaves out in what these commands print",
     saidLater.length === 0,
     saidLater.length === 0 ? "none" : "found",
   );

@@ -223,13 +223,16 @@ connected to it always reads the ones that match the server.
   (`--origin` names the origins that belong to the application, `none` removes
   the Login), live at once and with no Login update.
   `apply <file>` saves one resource and changes nothing a Login serves: its
-  `data.logins_to_update` lists each Login with `ready`, `problems` and, in
-  `next_commands`, the `logins update` to run. `logins update <slug>` checks
-  the result first and fails with `E_VALIDATION` (`details.failures`: `resource`,
-  `rule`, `field`, `message`) when the Login would break; `--only <kind/name>`
-  moves one resource, `--dry-run` checks only, `--all-ready` updates every
-  Login that passes and lists the skipped ones with their problems. `logins
-  list`, `logins status <slug>` (with the applications using the Login),
+  `data.logins_to_update` lists each Login that has not taken the change yet
+  with `update` (`would_succeed` or `would_fail`), `reasons` when it would
+  fail, `only_would_succeed` when the saved resource alone could be taken and,
+  in `next_commands`, the `logins update` to run. `logins update <slug>` checks
+  the result first and fails with `E_VALIDATION` (`details.reasons`: `resource`,
+  `rule`, `field`, `message`) when the update fails; `--only <kind/name>`
+  moves one resource, `--dry-run` checks only, `--all` updates every
+  Login whose update succeeds and lists the others with their reasons. `logins
+  list` and `logins status <slug>` say per Login whether an update would
+  succeed (status adds the applications using the Login),
   `logins create <slug> --flow` and
   `logins revert <slug> --to <version>` complete the group. `deploy`, `release`
   and `deployment` are left out of `--help` there and fail naming `logins

@@ -1,6 +1,6 @@
-title: LoginProblem
+title: LoginReason
 type: object
-description: One reason a Login would not work on a set of revisions.
+description: One reason an update of a Login would fail.
 required:
   - resource
   - rule

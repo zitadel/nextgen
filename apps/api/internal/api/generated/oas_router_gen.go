@@ -128,7 +128,7 @@ var (
 		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
-	rn287AllowedHeaders = map[string]string{
+	rn286AllowedHeaders = map[string]string{
 		"POST": "Authorization",
 	}
 	rn153AllowedHeaders = map[string]string{
@@ -137,7 +137,7 @@ var (
 	rn272AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn286AllowedHeaders = map[string]string{
+	rn288AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
 	rn156AllowedHeaders = map[string]string{
@@ -432,7 +432,7 @@ var (
 		"GET":  "Authorization",
 		"POST": "Authorization,Content-Type",
 	}
-	rn288AllowedHeaders = map[string]string{
+	rn283AllowedHeaders = map[string]string{
 		"POST": "Authorization",
 	}
 	rn109AllowedHeaders = map[string]string{
@@ -441,7 +441,7 @@ var (
 	rn269AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn284AllowedHeaders = map[string]string{
+	rn285AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
 	rn221AllowedHeaders = map[string]string{
@@ -2027,9 +2027,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									break
 								}
 								switch elem[0] {
-								case 'u': // Prefix: "update_ready"
+								case 'u': // Prefix: "update_all"
 									origElem := elem
-									if l := len("update_ready"); len(elem) >= l && elem[0:l] == "update_ready" {
+									if l := len("update_all"); len(elem) >= l && elem[0:l] == "update_all" {
 										elem = elem[l:]
 									} else {
 										break
@@ -2039,11 +2039,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										// Leaf node.
 										switch r.Method {
 										case "POST":
-											s.handleUpdatePlatformReadyLoginsRequest([0]string{}, elemIsEscaped, w, r)
+											s.handleUpdatePlatformAllLoginsRequest([0]string{}, elemIsEscaped, w, r)
 										default:
 											s.notAllowed(w, r, notAllowedParams{
 												allowedMethods: "POST",
-												allowedHeaders: rn287AllowedHeaders,
+												allowedHeaders: rn286AllowedHeaders,
 												acceptPost:     "",
 												acceptPatch:    "",
 											})
@@ -2138,7 +2138,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "POST",
-													allowedHeaders: rn286AllowedHeaders,
+													allowedHeaders: rn288AllowedHeaders,
 													acceptPost:     "application/json",
 													acceptPatch:    "",
 												})
@@ -5394,9 +5394,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										break
 									}
 									switch elem[0] {
-									case 'u': // Prefix: "update_ready"
+									case 'u': // Prefix: "update_all"
 										origElem := elem
-										if l := len("update_ready"); len(elem) >= l && elem[0:l] == "update_ready" {
+										if l := len("update_all"); len(elem) >= l && elem[0:l] == "update_all" {
 											elem = elem[l:]
 										} else {
 											break
@@ -5406,13 +5406,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											// Leaf node.
 											switch r.Method {
 											case "POST":
-												s.handleUpdateReadyLoginsRequest([1]string{
+												s.handleUpdateAllLoginsRequest([1]string{
 													args[0],
 												}, elemIsEscaped, w, r)
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "POST",
-													allowedHeaders: rn288AllowedHeaders,
+													allowedHeaders: rn283AllowedHeaders,
 													acceptPost:     "",
 													acceptPatch:    "",
 												})
@@ -5510,7 +5510,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												default:
 													s.notAllowed(w, r, notAllowedParams{
 														allowedMethods: "POST",
-														allowedHeaders: rn284AllowedHeaders,
+														allowedHeaders: rn285AllowedHeaders,
 														acceptPost:     "application/json",
 														acceptPatch:    "",
 													})
@@ -8824,9 +8824,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									break
 								}
 								switch elem[0] {
-								case 'u': // Prefix: "update_ready"
+								case 'u': // Prefix: "update_all"
 									origElem := elem
-									if l := len("update_ready"); len(elem) >= l && elem[0:l] == "update_ready" {
+									if l := len("update_all"); len(elem) >= l && elem[0:l] == "update_all" {
 										elem = elem[l:]
 									} else {
 										break
@@ -8836,11 +8836,11 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										// Leaf node.
 										switch method {
 										case "POST":
-											r.name = UpdatePlatformReadyLoginsOperation
-											r.summary = "Update every ready Login on the platform"
-											r.operationID = "updatePlatformReadyLogins"
+											r.name = UpdatePlatformAllLoginsOperation
+											r.summary = "Update every Login on the platform"
+											r.operationID = "updatePlatformAllLogins"
 											r.operationGroup = ""
-											r.pathPattern = "/platform/logins/update_ready"
+											r.pathPattern = "/platform/logins/update_all"
 											r.args = args
 											r.count = 0
 											return r, true
@@ -12166,9 +12166,9 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										break
 									}
 									switch elem[0] {
-									case 'u': // Prefix: "update_ready"
+									case 'u': // Prefix: "update_all"
 										origElem := elem
-										if l := len("update_ready"); len(elem) >= l && elem[0:l] == "update_ready" {
+										if l := len("update_all"); len(elem) >= l && elem[0:l] == "update_all" {
 											elem = elem[l:]
 										} else {
 											break
@@ -12178,11 +12178,11 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											// Leaf node.
 											switch method {
 											case "POST":
-												r.name = UpdateReadyLoginsOperation
-												r.summary = "Update every ready Login"
-												r.operationID = "updateReadyLogins"
+												r.name = UpdateAllLoginsOperation
+												r.summary = "Update every Login"
+												r.operationID = "updateAllLogins"
 												r.operationGroup = ""
-												r.pathPattern = "/projects/{project_id}/logins/update_ready"
+												r.pathPattern = "/projects/{project_id}/logins/update_all"
 												r.args = args
 												r.count = 1
 												return r, true
