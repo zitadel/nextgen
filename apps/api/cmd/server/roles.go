@@ -140,7 +140,8 @@ func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys
 		return nil, err
 	}
 	unclaimedCfg := service.ApplyUnclaimedDeletionDefaults(cellCfg.UnclaimedDeletion)
-	deletion := service.NewUnclaimedDeletion(db, service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}, cellCfg.ID, unclaimedCfg)
+	deletion := service.NewUnclaimedDeletion(db, service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}, cellCfg.ID, unclaimedCfg).
+		AskingPlatform(client)
 	if err := engine.RegisterWorker("cell-unclaimed-deletion", service.JobNameUnclaimedDeletion, func(ctx context.Context, _ jobs.Work) error {
 		_, err := deletion.Perform(ctx)
 		return err

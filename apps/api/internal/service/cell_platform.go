@@ -157,6 +157,33 @@ func (s *CellCallService) CompleteClaim(ctx context.Context, callingCell, userID
 	return answer, nil
 }
 
+// ProjectHolders is the team holding each of projectIDs a team holds on the
+// platform: its owning-team grant, and when it was given. Each id names
+// callingCell (holdersHandler checks it), and one the registry places on
+// another cell is refused. A project the platform does not know, or knows
+// unheld, is left out: the cell may delete it once its window has passed.
+func (s *CellCallService) ProjectHolders(ctx context.Context, callingCell string, projectIDs []string) (_ []cell.ProjectHolder, err error) {
+	ctx, end := startSpan(ctx, "CellCallService.ProjectHolders")
+	defer end(&err)
+
+	stmts := s.db.Statements()
+	var holders []cell.ProjectHolder
+	for _, projectID := range projectIDs {
+		if _, err := placedOn(ctx, stmts, projectID, callingCell); err != nil {
+			return nil, err
+		}
+		held, err := s.access.HoldingTeam(ctx, stmts, projectID)
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				continue
+			}
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the team holding the project")
+		}
+		holders = append(holders, cell.ProjectHolder{ProjectID: projectID, TeamID: held.PrincipalID, ClaimedAt: held.CreatedAt})
+	}
+	return holders, nil
+}
+
 // checkTeamProjectLimit is where the platform checks a team's limits before
 // it holds one more project (ADR 103 §11). No limit on the projects a team
 // holds exists yet, so it allows every claim.
