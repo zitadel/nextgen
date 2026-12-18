@@ -57,6 +57,7 @@ func TestClassifyCredential(t *testing.T) {
 		{name: "sealed token on a path naming no project", raw: sealedFixture(sortProject), want: credentialProjectSealed},
 		{name: "sealed token without the header", raw: sealedFixture(""), pathProject: sortProject, wantErr: refused},
 		{name: "sealed token without the header on a path naming no project", raw: sealedFixture(""), wantErr: refused},
+		{name: "sealed token without the header on the path of a project created before cells", raw: sealedFixture(""), pathProject: "proj_01JAAAAAAAAAAAAAAAAAAAAAAA", want: credentialProjectSealed},
 		{name: "sealed token whose header does not decode", raw: "not-base64!.key.iv.ciphertext.tag", wantErr: refused},
 		{name: "sealed token whose header is no JSON object", raw: segment("proj") + ".key.iv.ciphertext.tag", wantErr: refused},
 		{
@@ -73,6 +74,7 @@ func TestClassifyCredential(t *testing.T) {
 		{name: "prefix naming another cell", raw: "zs_eu1_" + sealedFixture(sortUS1), pathProject: sortUS1, wantErr: refused},
 		{name: "prefix on a project of no cell", raw: "zs_us1_" + sealedFixture(sortPlatform), pathProject: sortPlatform, wantErr: refused},
 		{name: "prefix with a malformed cell", raw: "zs_US1_" + sealedFixture(sortUS1), pathProject: sortUS1, wantErr: refused},
+		{name: "prefix on a secret sealed before tokens named their project", raw: "zs_local_" + sealedFixture(""), pathProject: "proj_01JAAAAAAAAAAAAAAAAAAAAAAA", wantErr: refused},
 		{name: "prefix with nothing after it", raw: "zs_us1_", wantErr: refused},
 		{name: "prefix before a signed token", raw: "zs_us1_" + signedFixture(testPlatformIssuer), wantErr: refused},
 

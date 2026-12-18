@@ -144,18 +144,29 @@ func TestParseAndValidateToken(t *testing.T) {
 		require.Equal(t, "proj_1", got.ProjectID)
 	})
 
-	t.Run("refuses a token that names no project without looking up a key", func(t *testing.T) {
+	t.Run("refuses a token that names no project for a project of a cell", func(t *testing.T) {
 		t.Parallel()
 		// Sealed by the same key, without the header: what a token sealed
-		// before ADR 103 looked like.
-		sealed, err := (&domain.Token{ProjectID: "proj_1", Type: domain.TokenTypeProjectToken}).JWE(op.NewAES256GCMCrypto([32]byte{1}, kid))
+		// before ADR 103 looked like. Only such a release's projects, whose
+		// ids name no cell, hold one.
+		headerless := op.NewAES256GCMCrypto([32]byte{1}, kid)
+		sealed, err := (&domain.Token{ProjectID: "proj_eu1_01JAAAAAAAAAAAAAAAAAAAAAAA", Type: domain.TokenTypeProjectToken}).JWE(headerless)
 		require.NoError(t, err)
 		_, err = domain.ParseAndValidateToken(t.Context(), sealed,
-			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) {
-				t.Error("the key lookup must not see a token that names no project")
-				return nil, domain.ErrInternal(nil)
-			})
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return headerless, nil })
 		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	})
+
+	t.Run("reads a token that names no project for a project created before cells", func(t *testing.T) {
+		t.Parallel()
+		const legacy = "proj_01JAAAAAAAAAAAAAAAAAAAAAAA"
+		headerless := op.NewAES256GCMCrypto([32]byte{1}, kid)
+		sealed, err := (&domain.Token{ProjectID: legacy, Type: domain.TokenTypeProjectToken}).JWE(headerless)
+		require.NoError(t, err)
+		got, err := domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return headerless, nil })
+		require.NoError(t, err)
+		require.Equal(t, legacy, got.ProjectID)
 	})
 
 	t.Run("refuses a token whose header names another project than its payload", func(t *testing.T) {

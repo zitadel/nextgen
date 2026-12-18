@@ -70,7 +70,9 @@ type credentialSorter struct {
 //   - five parts, a sealed token: its protected header names the platform
 //     project: a platform credential; another project than the path's: 403
 //     auth.project_mismatch; the path's project, or any project on a path
-//     that names none: the project's; no project: refused, 401.
+//     that names none: the project's; no project (sealed before tokens
+//     named one): the project's on the path of a project whose id names no
+//     cell; refused, 401, on any other.
 //   - anything else: refused, 401.
 //
 // Nothing is decrypted, verified or looked up: the header is trusted only to
@@ -95,7 +97,17 @@ func (c credentialSorter) classifyCredential(raw, pathProject string) (credentia
 		return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	case 4:
 		header, err := domain.DecodeJWEHeader(raw)
-		if err != nil || header.Project == "" || !domain.CellSecretMatches(cellID, prefixed, header.Project) {
+		if err != nil || !domain.CellSecretMatches(cellID, prefixed, header.Project) {
+			return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+		if header.Project == "" {
+			// Sealed by a release before tokens named their project: still
+			// a project's on the path of a project from then, whose id names
+			// no cell. Decrypting it holds it to such a project
+			// ([domain.ParseAndValidateToken]), and the path to its own.
+			if domain.LegacyProjectID(pathProject) {
+				return credentialProjectSealed, nil
+			}
 			return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 		}
 		switch {

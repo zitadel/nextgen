@@ -157,18 +157,17 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 
 // ParseAndValidateToken decrypts a token the server sealed and returns its
 // payload. A cell prefix ([CellSecretPrefix]) is taken off first and must
-// name the cell of the project the protected header names. A token must name its project in the protected header, and that
-// project must be the payload's: a token without it is refused before any key
-// is read (ADR 103 §5; deployments start from an empty database, so no token
-// sealed before the header existed is still held).
+// name the cell of the project the protected header names. A token names its
+// project in the protected header, and that project must be the payload's
+// (ADR 103 §5). A token without the header was sealed by a release before it
+// existed: it is still read, but only for a project whose id names no cell
+// ([LegacyProjectID]), which only such a release created, and never with a
+// prefix; for any other project it is refused.
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
 	cellID, token, prefixed := SplitCellSecret(token)
 	header, err := DecodeStoredKeyJWEHeader(token)
 	if err != nil {
 		return nil, err
-	}
-	if header.Project == "" {
-		return nil, ErrInvalidToken().WithDetails("the token names no project")
 	}
 	if !CellSecretMatches(cellID, prefixed, header.Project) {
 		return nil, ErrInvalidToken().WithDetails("the token's prefix names another cell than its project's")
@@ -189,7 +188,10 @@ func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.
 	if err != nil {
 		return nil, ErrInvalidToken().WithDetails("failed to unmarshal token payload")
 	}
-	if payload.ProjectID != header.Project {
+	switch {
+	case header.Project == "" && !LegacyProjectID(payload.ProjectID):
+		return nil, ErrInvalidToken().WithDetails("the token names no project")
+	case header.Project != "" && payload.ProjectID != header.Project:
 		return nil, ErrInvalidToken().WithDetails("the token names another project than its payload")
 	}
 	if prefixed && !cellSecretTokenType(payload.Type) {
