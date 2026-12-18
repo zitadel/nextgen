@@ -141,6 +141,27 @@ describe("createSessionStore()", () => {
     expect(seen.at(-1)).toBe("unauthenticated");
   });
 
+  test("keeps telling the other subscription when the same function subscribed twice", async ({
+    store,
+  }) => {
+    applySession(BOB);
+    const seen: string[] = [];
+    const listener = (snapshot: { status: string }): void => {
+      seen.push(snapshot.status);
+    };
+    const first = store.subscribe(listener);
+    const second = store.subscribe(listener);
+    await store.settled();
+    first();
+    seen.length = 0;
+
+    applySession(null);
+    await store.refresh();
+    second();
+
+    expect(seen).toContain("unauthenticated");
+  });
+
   test("reads nothing more when a later subscriber finds a failed read", async ({
     unconfigured,
   }) => {

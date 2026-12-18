@@ -87,6 +87,13 @@ export class Session {
   private revoking: Promise<boolean> | null = null;
 
   /**
+   * The snapshot whose user was last told, by `zitadel-signout`, that the session is gone. A listener
+   * that calls `signOut()` again while the event is dispatched finds the same snapshot and does not
+   * fire the event a second time.
+   */
+  private goneTold: SessionSnapshot | null = null;
+
+  /**
    * A page uses {@link Session.of}. A test builds its own.
    *
    * @param project - The project whose session this is.
@@ -251,7 +258,11 @@ export class Session {
     if (target !== undefined && !removed) {
       host = target;
     }
-    if (ended || (options.always && first)) {
+    const foundGone = first && asked.data?.user && this.goneTold !== asked;
+    if (ended || (options.always && first) || foundGone) {
+      if (foundGone) {
+        this.goneTold = asked;
+      }
       const shown = asked.data?.user?.user;
       const detail = options.detail ?? {
         display: shown?.display ?? "",

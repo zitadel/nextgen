@@ -260,10 +260,10 @@ function snapshotOf(
 class SessionView implements ZitadelSessionStore {
   private readonly source: ZitadelSessionStoreSource;
 
-  private readonly listeners = new Map<
-    (snapshot: ZitadelSessionSnapshot) => void,
-    ZitadelSessionSnapshot
-  >();
+  private readonly listeners = new Set<{
+    readonly listener: (snapshot: ZitadelSessionSnapshot) => void;
+    told: ZitadelSessionSnapshot;
+  }>();
 
   private session: Session | null = null;
 
@@ -321,11 +321,15 @@ class SessionView implements ZitadelSessionStore {
   readonly subscribe = (listener: (snapshot: ZitadelSessionSnapshot) => void): (() => void) => {
     const store = this.connect();
     const snapshot = this.getSnapshot();
-    this.listeners.set(listener, snapshot);
+    const entry = {
+      listener,
+      told: snapshot,
+    };
+    this.listeners.add(entry);
     notify(listener, snapshot);
     void store?.settled();
     return () => {
-      this.listeners.delete(listener);
+      this.listeners.delete(entry);
     };
   };
 
@@ -391,10 +395,10 @@ class SessionView implements ZitadelSessionStore {
    * @param snapshot - The newest snapshot.
    */
   private tell(snapshot: ZitadelSessionSnapshot): void {
-    for (const [listener, told] of [...this.listeners]) {
-      if (told !== snapshot && this.listeners.has(listener)) {
-        this.listeners.set(listener, snapshot);
-        notify(listener, snapshot);
+    for (const entry of [...this.listeners]) {
+      if (entry.told !== snapshot && this.listeners.has(entry)) {
+        entry.told = snapshot;
+        notify(entry.listener, snapshot);
       }
     }
   }

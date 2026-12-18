@@ -13437,6 +13437,16 @@
               "default": "null"
             },
             {
+              "kind": "field",
+              "name": "goneTold",
+              "type": {
+                "text": "SessionSnapshot | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The snapshot whose user was last told, by `zitadel-signout`, that the session is gone. A listener\nthat calls `signOut()` again while the event is dispatched finds the same snapshot and does not\nfire the event a second time."
+            },
+            {
               "kind": "method",
               "name": "of",
               "static": true,

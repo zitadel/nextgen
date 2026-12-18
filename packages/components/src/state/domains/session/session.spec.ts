@@ -490,6 +490,31 @@ describe("Session.signOut", () => {
     },
   );
 
+  it("fires once when the shown user's session was already gone", async ({
+    server,
+    session,
+    target,
+    signouts,
+  }) => {
+    await session.settled();
+    server.use(
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+    );
+    target.addEventListener(
+      "zitadel-signout",
+      () => {
+        void session.signOut({ target });
+      },
+      { once: true },
+    );
+
+    await session.signOut({ target });
+
+    expect(signouts).toHaveLength(1);
+  });
+
   it("shares one revoke between calls made at the same time", async ({
     server,
     session,

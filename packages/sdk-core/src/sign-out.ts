@@ -35,8 +35,9 @@ export interface ZitadelSignOutOptions {
  * waits for its listeners: if something must finish before the user is signed out, do it before
  * you call `signOut()`.
  *
- * A user who is already signed out counts as success. `zitadel-signout` does not fire then, so a
- * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
+ * A user who is already signed out counts as success. `zitadel-signout` does not fire when the page
+ * showed nobody, so a listener for it can call `signOut()` without starting a loop. It does fire when
+ * the page showed a user whose session had already ended, once for each shown session. This differs from the sign-out
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
  * Afterwards the session hooks and the widgets on the page show the user as signed out, unless
