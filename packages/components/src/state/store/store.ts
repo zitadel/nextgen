@@ -34,15 +34,25 @@ export type Snapshot<T> =
  * @typeParam T - The data the store holds.
  * @typeParam M - The messages the store's plugins take.
  */
+export const REREAD: unique symbol = Symbol("reread");
+
+/**
+ * What {@link MutateOptions.result} answers when the store has to read the data again.
+ */
+export type Reread = typeof REREAD;
+
+/**
+ * What a mutation tells the store.
+ */
 export type MutateOptions<T, M> = {
   /**
    * Handed to every plugin.
    */
   readonly messages?: readonly M[];
   /**
-   * Returns the data to show instead of reading it again, or `undefined` to read it.
+   * Returns the data to show instead of reading it again, or {@link REREAD} to read it.
    */
-  readonly result?: () => T | undefined;
+  readonly result?: () => T | Reread;
 };
 
 /**
@@ -222,8 +232,8 @@ export class Store<T, M = never> {
         plugin.changed(message);
       }
     }
-    const known = options.result?.();
-    if (known === undefined) {
+    const known = options.result?.() ?? REREAD;
+    if (known === REREAD) {
       void this.refresh();
     } else {
       this.set(known);

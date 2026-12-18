@@ -1,1 +1,1 @@
-export { Store } from "./store.js";
+export { REREAD, Store } from "./store.js";
