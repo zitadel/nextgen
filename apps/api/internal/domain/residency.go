@@ -42,6 +42,19 @@ func ErrProjectDefaultResidencyClosed(residency string, known []string) Error {
 	return ErrProjectResidencyUnknown().WithMessage("Your team's default residency, " + residency + ", takes no new projects. Name one of " + strings.Join(known, ", ") + " as the residency, or change the team's default.")
 }
 
+// ErrProjectCellClosed is [ErrProjectResidencyUnknown] for an anonymous
+// create that reached cellID while the cell takes no new projects (draining
+// or retired): an anonymous create names no residency, so only a person who
+// signs in can choose another. known are the residencies the platform
+// offers.
+func ErrProjectCellClosed(cellID string, known []string) Error {
+	msg := "The cell this request reached, " + cellID + ", takes no new projects."
+	if len(known) > 0 {
+		msg += " Sign in and name one of " + strings.Join(known, ", ") + " as the residency."
+	}
+	return ErrProjectResidencyUnknown().WithMessage(msg)
+}
+
 // ErrProjectResidencyUnsupported refuses a residency where none can be
 // chosen: on a server that keeps every project where it runs (`all`), or on
 // a team of a project other than the platform's.
