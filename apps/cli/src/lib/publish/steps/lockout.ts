@@ -136,10 +136,10 @@ type DisabledMethods = {
 };
 
 /**
- * A release live on a primary origin: whether it pins a flow, and the schema
- * revisions it pins.
+ * The configuration the primary origins serve: whether it serves a flow, and
+ * the schema revisions it serves.
  */
-type LiveRelease = {
+type ServedNow = {
   readonly pinsFlow: boolean;
   readonly schemas: readonly string[];
 };
@@ -295,7 +295,7 @@ function unservedSkipped(served: ServedFlows): string | undefined {
     return "Skipped the check for users of schemas no flow serves: the project's schemas could not be read.";
   }
   if (served.unresolved) {
-    return "Skipped the check for users of schemas no flow serves: a flow names a schema that this release does not define.";
+    return "Skipped the check for users of schemas no flow serves: a flow names a schema that this change does not define.";
   }
   return undefined;
 }
@@ -365,7 +365,7 @@ async function findLockouts(ctx: StepContext): Promise<Found> {
   const skippedNote = ssoSkipped === undefined ? [] : [ssoSkipped];
   const disablingNote = disabling.unreadable
     ? [
-        "Skipped the check for users whose only way to sign in this release disables: the live release's schemas could not be read.",
+        "Skipped the check for users whose only way to sign in this change disables: the live configuration's schemas could not be read.",
       ]
     : [];
   const partialNote =
@@ -601,7 +601,7 @@ function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boole
     entry.linked > 0
       ? ` (${count(entry.linked, linksUnsure)} of them ${new Intl.PluralRules("en").select(entry.linked) === "one" ? "has" : "have"} an SSO link)`
       : "";
-  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}, so they cannot sign in with a password or SSO. Users cannot move between schemas, so keep or restore a flow on ${label}.`;
+  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this change uses${sso}, so they cannot sign in with a password or SSO. Users cannot move between schemas, so keep or restore a flow on ${label}.`;
 }
 
 /**
@@ -651,27 +651,20 @@ async function disabledMethods(
   if (bundled.size === 0 && autoPinned.length === 0) {
     return { changes: [], unreadable: false };
   }
-  const releases = await liveReleases(ctx);
-  if (releases === undefined) {
+  const served = await servedNow(ctx);
+  if (served === undefined) {
     return { changes: [], unreadable: true };
   }
-  if (releases.length === 0) {
+  if (served === null) {
     return { changes: [], unreadable: false };
   }
   const listing = await names();
   if (listing === undefined) {
     return { changes: [], unreadable: true };
   }
-  // Every primary origin's release counts: a method any of them enables is in
-  // use. A release that pins no flow serves no sign-in, so none of its methods
-  // are in use.
-  const liveIds = releases
-    .filter((release) => {
-      return release.pinsFlow;
-    })
-    .flatMap((release) => {
-      return release.schemas;
-    });
+  // A configuration that serves no flow serves no sign-in, so none of its
+  // methods are in use.
+  const liveIds = served.pinsFlow ? served.schemas : [];
   const live = liveIds.map((id) => {
     return listing.byId.get(id);
   });
@@ -714,33 +707,31 @@ async function disabledMethods(
 }
 
 /**
- * The releases live on the primary origins: whether each pins a flow, and the
- * schema revisions it pins.
+ * The configuration the primary origins serve: whether it serves a flow, and
+ * the schema revisions it serves.
  *
  * @param ctx - The step's context.
- * @returns The releases, or nothing when they could not be read.
+ * @returns What is served, `null` when nothing was applied yet, or nothing
+ *   when it could not be read.
  * @throws When the person stopped the command.
  */
-async function liveReleases(ctx: StepContext): Promise<readonly LiveRelease[] | undefined> {
+async function servedNow(ctx: StepContext): Promise<ServedNow | null | undefined> {
   try {
-    const deployments = await ctx.deployments.primary({ expand: ["release"] });
-    return deployments.flatMap((deployment): readonly LiveRelease[] => {
-      const pointers = deployment.release?.pointers;
-      if (pointers === undefined) {
-        return [];
-      }
-      const pinsFlow = pointers.some((pointer) => {
-        return pointer.kind === "flow_definition";
-      });
-      const schemas = pointers
-        .filter((pointer) => {
-          return pointer.kind === "schema";
-        })
-        .map((pointer) => {
-          return pointer.revision_id;
-        });
-      return [{ pinsFlow, schemas }];
+    const live = await ctx.configuration.get();
+    if (live.version === null) {
+      return null;
+    }
+    const pinsFlow = live.resources.some((resource) => {
+      return resource.kind === "flow_definition";
     });
+    const schemas = live.resources
+      .filter((resource) => {
+        return resource.kind === "schema";
+      })
+      .map((resource) => {
+        return resource.revision_id;
+      });
+    return { pinsFlow, schemas };
   } catch (error) {
     if (isCancellation(error)) {
       throw error;
@@ -818,7 +809,7 @@ async function credentialWarnings(
       return {
         warnings: [
           {
-            message: `${strandedCount} of ${userCount} existing ${users} of ${quote(objectType)} can only sign in with ${methods}, which this release disables, so they cannot sign in after it. Keep ${new Intl.PluralRules("en").select(disabled.length) === "one" ? methods : "them"} enabled until they have another way in.`,
+            message: `${strandedCount} of ${userCount} existing ${users} of ${quote(objectType)} can only sign in with ${methods}, which this change disables, so they cannot sign in after it. Keep ${new Intl.PluralRules("en").select(disabled.length) === "one" ? methods : "them"} enabled until they have another way in.`,
           },
         ],
         partial: [],

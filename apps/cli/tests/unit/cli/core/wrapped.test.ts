@@ -89,7 +89,7 @@ describe("WrappedCommand", () => {
 
     expect(parseJson(result.stdout)).toMatchObject({
       data: {
-        result: expect.arrayContaining([expect.objectContaining({ id: "deployments:list" })]),
+        result: expect.arrayContaining([expect.objectContaining({ id: "applications:list" })]),
       },
     });
   });

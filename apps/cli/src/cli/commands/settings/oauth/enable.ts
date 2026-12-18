@@ -104,7 +104,7 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
       data: { title, files_written: written },
       summary: { title, sections: [], lines },
       next: {
-        actions: ["See the diff with a dry run, then publish the switch with the next release."],
+        actions: ["See the diff with a dry run, then publish the switch with the next deploy."],
         commands: [
           this.suggest({ id: "deploy", flags: { dryRun: true } }),
           this.suggest({ id: "deploy", flags: { message: WHAT_CHANGED } }),

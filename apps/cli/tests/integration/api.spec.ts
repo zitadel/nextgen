@@ -534,9 +534,9 @@ describe("api", () => {
           const app = await aSetUpApp();
 
           const result = await app.api(
-            "removeProjectPreview",
+            "removeProjectOrigin",
             "-F",
-            "origin=https://pr-1.example.com",
+            "pattern=https://pr-1.example.com",
           );
 
           expect(app.envelopeOf(result)).toEqual({
@@ -545,10 +545,10 @@ describe("api", () => {
             command: "api",
             source: "http://mock.zitadel.test",
             code: "E_CONFIRMATION_REQUIRED",
-            message: "Cannot call removeProjectPreview without --force in non-interactive mode",
-            hint: `Ask a person first: Call removeProjectPreview in ${await app.projectPlace()}? Remove a preview. Once they agree, run the same command again, with its --field values or the pipe into --file, and add --force.`,
+            message: "Cannot call removeProjectOrigin without --force in non-interactive mode",
+            hint: `Ask a person first: Call removeProjectOrigin in ${await app.projectPlace()}? Remove an origin pattern. Once they agree, run the same command again, with its --field values or the pipe into --file, and add --force.`,
             details: {
-              question: `Call removeProjectPreview in ${await app.projectPlace()}? Remove a preview.`,
+              question: `Call removeProjectOrigin in ${await app.projectPlace()}? Remove an origin pattern.`,
             },
           });
         });

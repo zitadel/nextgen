@@ -78,6 +78,3 @@ export const aTableDrawnByARun = async (argv: string[] = []): Promise<string> =>
   await command.run();
   return command.drawn;
 };
-
-/** A real `tabulate`, for code that formats around the table a command draws. */
-export const tabulate: Tabulate = aTabulatingCommand().draw;

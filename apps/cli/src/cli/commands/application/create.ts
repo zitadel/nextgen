@@ -784,7 +784,7 @@ export default class ApplicationCreate extends Telemetered(
       next: {
         actions: [
           "Set the client secret as a project variable.",
-          "Preview the release, then deploy.",
+          "See the diff with a dry run, then deploy.",
           "Test sign-in after deploy.",
         ],
         commands: [variableSet, deployPreview, deploy],

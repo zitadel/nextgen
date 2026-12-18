@@ -425,8 +425,8 @@ properties:
     description: How many origins a deployment went live on; never an origin.
   policy_source:
     type: string
-    values: [files, release]
-    description: What `policy test` evaluated its cases against, the policy files or a release.
+    values: [files, live]
+    description: What `policy test` evaluated its cases against, the policy files or the live configuration.
   case_count:
     type: number
     description: How many cases `policy test` ran; never a case name or an input.
@@ -600,7 +600,6 @@ components:
       variable:get: [is_secret]
       variable:list: [variable_count]
       variable:set: [is_secret]
-      variable:resolve: [variable_count]
       api: [operation, is_paginated]
       claim: [claim_outcome, poll_count, browser_opened]
       application:create: [preset, is_oauth_enabled_now]

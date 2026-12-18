@@ -1,4 +1,9 @@
-import type { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
+import type {
+  ConfigurationService,
+  SchemaService,
+  UserService,
+  VariableService,
+} from "@/lib/backend";
 import type { Suggestion } from "@/lib/suggestion";
 import type { ConfigStore, ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 
@@ -22,12 +27,12 @@ export type RunEnvironment = { readonly [name: string]: string | undefined };
  */
 export type Learned = {
   /**
-   * Whether the schemas or flows differ from the live release: set by the diff
+   * Whether the schemas or flows differ from the live configuration: set by the diff
    * step when it can tell, and left unset when it cannot.
    */
   readonly schemasOrFlowsChanged?: boolean;
   /**
-   * The kinds of configuration that differ from the live release, as the event
+   * The kinds of configuration that differ from the live configuration, as the event
    * catalog names them: set by the diff step when it can tell, and left unset
    * when it cannot.
    */
@@ -53,7 +58,7 @@ export type ConfigurationType =
  */
 export type StepContext = {
   readonly cwd: string;
-  readonly deployments: DeploymentService;
+  readonly configuration: ConfigurationService;
   readonly variables: VariableService;
   readonly schemas: SchemaService;
   readonly users: UserService;

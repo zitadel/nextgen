@@ -15,7 +15,7 @@ import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
  * Fix: Give each client its own `client_id`.
  *
  * Origin: #2790; the declared-application rules in
- * `apps/api/api/openapi/endpoints/releases/build/configuration-bundle.yaml`.
+ * `apps/api/api/openapi/endpoints/configuration/configuration-bundle.yaml`.
  */
 export const DUPLICATE_CLIENT_ID: Rule = defineRule({
   id: "application/duplicate-client-id",

@@ -63,11 +63,6 @@ const WRONG_KIND: readonly { args: string[]; list: string; message: string }[] =
     list: "session list",
     message: "Invalid id: must be a session ID: sess_ followed by letters, digits, _ or -",
   },
-  {
-    args: ["release", "get", "sess_01KX5N7C9D2E7F0N9WD3P2E4YM6"],
-    list: "release list",
-    message: "Invalid id: must be a release ID: rel_ followed by letters, digits, _ or -",
-  },
 ];
 
 /**
@@ -197,7 +192,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -222,7 +217,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -247,7 +242,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -357,7 +352,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -401,31 +396,6 @@ describe("resources", () => {
             id_arg: "id",
             verbs: ["list", "get"],
             columns: ["id", "created_at"],
-            paged: true,
-          },
-        ]);
-      });
-
-      it("describes a topic with nothing to filter by", async () => {
-        const app = await aSetUpApp();
-
-        const result = await app.run(["resources", "--json"]);
-
-        const { data } = app.envelopeOf<{ items: ResourceRow[] }>(result);
-        expect(data.items.filter((row) => row.topic === "release")).toEqual([
-          {
-            topic: "release",
-            singular: "release",
-            id_field: "id",
-            id_arg: "id",
-            verbs: ["list", "get"],
-            columns: [
-              "id",
-              "metadata.message",
-              "metadata.git_sha",
-              "revoked_at",
-              "metadata.created_at",
-            ],
             paged: true,
           },
         ]);

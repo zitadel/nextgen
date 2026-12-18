@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { usePlatformMock } from "@tests/helpers/platform";
-import { aSetUpApp, anUndeployedEnvironment } from "@tests/helpers/project";
+import { aSetUpApp } from "@tests/helpers/project";
 import { cliVersion, expectedPublicCliCommand, pressCtrlC } from "@tests/helpers/run-cli";
 import { asTerminal, offTerminal, onTerminalReadingAFile } from "@tests/fixtures/terminal";
 
@@ -10,7 +10,7 @@ const platform = usePlatformMock();
 const DEPLOY_ACTION =
   "The new value applies after the next deploy: sign-ins keep using the variables the last deploy froze.";
 const PREVIEW_ACTION =
-  "The new preview value applies to the next preview: a preview build keeps using the variables its last deploy froze.";
+  "The preview value is stored, but nothing deploys to preview URLs, so it is served nowhere.";
 
 describe("variable set", () => {
   describe("its whole invocation as JSON", () => {
@@ -634,91 +634,18 @@ describe("variable set", () => {
             primary: { held: true, secret: false, value: "https://api.acme.com" },
             preview: { held: true, secret: false, value: "https://preview.acme.com" },
             next_actions: [PREVIEW_ACTION],
-            next_commands: [
-              expectedPublicCliCommand(
-                app.againAsRun("preview --origin '<preview-url>' --message '<what changed>'"),
-              ),
-            ],
+            next_commands: [],
           },
           warnings: [],
         });
       });
 
-      it("points a preview write to a preview, not the primary deploy", async () => {
+      it("suggests no command after a preview write, as nothing deploys to preview URLs", async () => {
         const app = await aSetUpApp();
 
         const result = await app.run(["variable", "set", "FOO", "bar", "--preview", "--json"]);
 
-        expect(JSON.parse(result.stdout).data.next_commands).toEqual([
-          expectedPublicCliCommand(
-            app.againAsRun("preview --origin '<preview-url>' --message '<what changed>'"),
-          ),
-        ]);
-      });
-
-      it("does not suggest a preview that the environment would skip", async () => {
-        const app = await anUndeployedEnvironment();
-
-        const result = await app.run([
-          "variable",
-          "set",
-          "FOO",
-          "bar",
-          "--preview",
-          "--env",
-          "staging",
-          "--json",
-        ]);
-
-        expect(JSON.parse(result.stdout)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "variable:set",
-          source: "http://mock.zitadel.test",
-          data: {
-            title: "Set FOO on the project",
-            name: "FOO",
-            type: "string",
-            kinds: ["preview"],
-            primary: { held: false },
-            preview: { held: true, secret: false, value: "bar" },
-            next_actions: [
-              PREVIEW_ACTION,
-              "Run it in the preview or development environment: preview skips any other.",
-            ],
-            next_commands: [],
-          },
-          warnings: [],
-        });
-      });
-
-      it("does not suggest a preview that a CI build naming no environment would skip", async () => {
-        const app = await aSetUpApp();
-
-        const result = await app.run(["variable", "set", "FOO", "bar", "--preview", "--json"], {
-          CI: "true",
-        });
-
-        expect(JSON.parse(result.stdout)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "variable:set",
-          source: "http://mock.zitadel.test",
-          data: {
-            title: "Set FOO on the project",
-            name: "FOO",
-            type: "string",
-            kinds: ["preview"],
-            primary: { held: false },
-            preview: { held: true, secret: false, value: "bar" },
-            next_actions: [
-              PREVIEW_ACTION,
-              "Name the environment with --env preview: a CI build that names none is not known to be a preview, and preview skips it.",
-            ],
-            next_commands: [],
-          },
-          warnings: [],
-        });
+        expect(JSON.parse(result.stdout).data.next_commands).toEqual([]);
       });
 
       it("refuses a value on the command line for a secret", async () => {

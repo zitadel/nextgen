@@ -10,7 +10,7 @@ import { z } from "zod";
 import { ZitadelRuntime } from "@/lib/server";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
-import { PREVIEW_PATTERN, PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/records";
+import { aLiveConfiguration, PRIMARY_ORIGIN } from "@tests/helpers/records";
 import { scratchDir } from "@tests/fixtures/scratch";
 
 /** The platform the unit tests' msw server answers for. */
@@ -40,7 +40,7 @@ const CreatedProject = z.object({
   project_secret: z.string(),
 });
 
-/** What the platform answers a new release or deployment with: its id. */
+/** What the platform answers a new resource with: its id. */
 const Created = z.object({
   id: z.string(),
 });
@@ -88,136 +88,34 @@ async function aProjectWithPrimaryOrigin(name: string): Promise<{ id: string; se
 }
 
 /**
- * Creates a release of the project on the mock that pins one schema revision.
- *
- * @param project - The project's id and secret.
- * @param revision - The schema revision the release pins.
- * @returns The release's id.
- */
-async function createdRelease(
-  project: { id: string; secret: string },
-  revision: string,
-): Promise<string> {
-  const created = Created.parse(
-    await callPlatform(`/projects/${project.id}/releases`, project.secret, {
-      pointers: [{ kind: "schema", revision_id: revision }],
-    }),
-  );
-
-  return created.id;
-}
-
-/**
- * Creates a deployment of a release on the mock.
- *
- * @param project - The project's id and secret.
- * @param releaseId - The release to make live.
- * @param body - Where to make it live, as the API takes it: its targets and a preview's ttl.
- * @returns The deployment's id.
- */
-async function createdDeployment(
-  project: { id: string; secret: string },
-  releaseId: string,
-  body: object,
-): Promise<string> {
-  const created = Created.parse(
-    await callPlatform(`/projects/${project.id}/deployments`, project.secret, {
-      release_id: releaseId,
-      ...body,
-    }),
-  );
-
-  return created.id;
-}
-
-/**
- * A project on the mock with two deploys to one primary origin, its
- * directory, and the second deployment's id. The caller removes the directory.
+ * A project on the mock with {@link PRIMARY_ORIGIN} as its primary origin,
+ * so a deploy has somewhere to land, and its directory. The caller removes
+ * the directory.
  *
  * @param prefix - The project's name, and the prefix of its directory.
- * @returns The directory, and the id of the deployment a rollback would undo.
+ * @returns The directory.
  */
-export async function aProjectWithTwoDeploys(
-  prefix: string,
-): Promise<{ cwd: string; undone: string }> {
+export async function aProjectReadyToDeploy(prefix: string): Promise<{ cwd: string }> {
   const project = await aProjectWithPrimaryOrigin(prefix);
-  await createdDeployment(project, await createdRelease(project, "sch_a"), { targets: "primary" });
-  const undone = await createdDeployment(project, await createdRelease(project, "sch_b"), {
-    targets: "primary",
+
+  return { cwd: await aProjectDirectory(prefix, project) };
+}
+
+/**
+ * Answers the read of what a project serves with a configuration holding
+ * `resources`, in that order.
+ *
+ * @param resources - The resources the project serves.
+ * @param version - The version that serves them.
+ * @returns The handler.
+ */
+export function servingConfiguration(
+  resources: readonly { kind: "schema"; handle: string; revision_id: string }[],
+  version = "dep_0",
+) {
+  return http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/configuration`, () => {
+    return HttpResponse.json(aLiveConfiguration({ version, resources: [...resources] }));
   });
-
-  return { cwd: await aProjectDirectory(prefix, project), undone };
-}
-
-/**
- * The kinds of origin a release can be served on.
- */
-type OriginKind = "primary" | "preview";
-
-/**
- * A project on the mock with one release live on a primary origin, on a
- * preview URL, or on both, its directory, and the deployments that serve it.
- * The directory is made last, so a failure while arranging leaves none behind.
- *
- * @param prefix - The project's name, and the prefix of its directory.
- * @param served - Where the release is live.
- * @param more - Further origins the release is live on: `primaries` are
- * patterns of primary origins that a primary deployment serves, `previews` are
- * URLs the preview deployment serves (each must match the preview pattern).
- * @returns The directory, the release, and `deploymentOn`, which names the
- * deployment serving the release on an origin kind and throws for a kind it
- * was not put live on. The caller removes the directory.
- */
-export async function aReleaseServedOn(
-  prefix: string,
-  served: { primary: boolean; preview: boolean },
-  more: { primaries?: readonly string[]; previews?: readonly string[] } = {},
-): Promise<{ cwd: string; releaseId: string; deploymentOn(kind: OriginKind): string }> {
-  const project = await aProjectWithPrimaryOrigin(prefix);
-  await Promise.all([
-    ...(more.primaries ?? []).map((pattern) => {
-      return callPlatform(`/projects/${project.id}/origins`, project.secret, {
-        pattern,
-        kind: "primary",
-      });
-    }),
-    callPlatform(`/projects/${project.id}/origins`, project.secret, {
-      pattern: PREVIEW_PATTERN,
-      kind: "preview",
-    }),
-  ]);
-  const releaseId = await createdRelease(project, "sch_a");
-  const deployments: Partial<Record<OriginKind, string>> = {};
-  if (served.primary) {
-    deployments.primary = await createdDeployment(project, releaseId, { targets: "primary" });
-  }
-  if (served.preview) {
-    deployments.preview = await createdDeployment(project, releaseId, {
-      targets: [PREVIEW_URL, ...(more.previews ?? [])],
-      ttl: "PT168H",
-    });
-  }
-  const cwd = await aProjectDirectory(prefix, project);
-
-  return {
-    cwd,
-    releaseId,
-    /**
-     * The deployment serving the release on an origin kind.
-     *
-     * @param kind - The origin kind.
-     * @returns The deployment's ID.
-     * @throws Error when the release was not put live on that kind.
-     */
-    deploymentOn(kind: OriginKind): string {
-      const deployment = deployments[kind];
-      if (deployment === undefined) {
-        throw new Error(`The release is not served on a ${kind} origin`);
-      }
-
-      return deployment;
-    },
-  };
 }
 
 /** The identifier of the one member {@link aTeamWithOneMember} adds. */
@@ -268,47 +166,6 @@ export async function aTeamWithOneMember(
   const cwd = await aProjectDirectory(prefix, { id, secret });
 
   return { cwd, projectId: id, teamId, userId };
-}
-
-/**
- * Answers the live deployment list in two pages: a live preview first, and
- * `primary` only behind the cursor, so a read of the first page alone misses it.
- */
-export function liveAcrossTwoPages(primary: { id: string; release_id: string }) {
-  return http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/deployments`, ({ request }) => {
-    const query = new URL(request.url).searchParams;
-    if (query.get("live") !== "true") {
-      return undefined;
-    }
-    return HttpResponse.json(
-      query.get("page_token") === "p2"
-        ? {
-            deployments: [
-              {
-                ...primary,
-                kind: "primary",
-                targets: [{ origin: PRIMARY_ORIGIN }],
-                metadata: { reason: "deploy" },
-                deployed_at: "2026-01-01T00:00:00.000Z",
-              },
-            ],
-            next_page_token: null,
-          }
-        : {
-            deployments: [
-              {
-                id: "dep_preview",
-                release_id: "rel_preview",
-                kind: "preview",
-                targets: [{ origin: "https://pr-1.acme.com" }],
-                metadata: { reason: "deploy" },
-                deployed_at: "2026-01-02T00:00:00.000Z",
-              },
-            ],
-            next_page_token: "p2",
-          },
-    );
-  });
 }
 
 /**

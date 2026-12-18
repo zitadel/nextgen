@@ -340,7 +340,7 @@ describe("sign-in password disable", () => {
 
           await app.disableMethod("password");
 
-          expect((await app.deployData()).content_hash).toBe(before.content_hash);
+          expect((await app.deployData()).version).toBe(before.version);
         });
       });
 

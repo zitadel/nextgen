@@ -327,7 +327,7 @@ describe("sign-in passkey enable", () => {
 
           await app.enableMethod("passkey");
 
-          expect((await app.deployData()).content_hash).toBe(before.content_hash);
+          expect((await app.deployData()).version).toBe(before.version);
         });
       });
 
@@ -345,7 +345,7 @@ describe("sign-in passkey enable", () => {
 
           await app.enableMethod("passkey");
 
-          const [first, again] = await app.releasesOfTwoDeploys();
+          const [first, again] = await app.versionsOfTwoDeploys();
           expect(again).toBe(first);
         });
       });

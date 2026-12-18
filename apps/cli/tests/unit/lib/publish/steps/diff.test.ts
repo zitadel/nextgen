@@ -4,53 +4,26 @@ import { describe, expect } from "vitest";
 import type { StepContext, StepResult } from "@/lib/publish/pipeline";
 import { diffStep } from "@/lib/publish/steps/diff";
 import { DiskStore } from "@/lib/zitadel";
-import { answeringPages, projectOf } from "@tests/helpers/api-answers";
+import { answering, projectOf } from "@tests/helpers/api-answers";
 import { aConfig } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
 import { commitAll, git, write } from "@tests/helpers/git-repo";
-import { aDeployment, PROJECT_ID, PRIMARY_ORIGIN } from "@tests/helpers/records";
+import { aLiveConfiguration, PROJECT_ID } from "@tests/helpers/records";
 import { aStepContext } from "@tests/helpers/step-context";
 
 /**
- * A deployment live on the project, as far as the diff reads one.
+ * The configuration the project serves, as far as the diff reads it.
  */
 type Live = Readonly<{
   /**
-   * Where it is live.
-   */
-  targets: { origin: string }[];
-  /**
-   * Whether it went to primary origins or preview URLs; primary when omitted.
-   */
-  kind?: "primary" | "preview";
-  /**
-   * The commit its release was built from.
+   * The commit it was applied from.
    */
   sha?: string;
   /**
-   * The release it serves.
-   */
-  release?: string;
-  /**
-   * Whether its release was built from an uncommitted tree.
+   * Whether it was applied from an uncommitted tree.
    */
   dirty?: boolean;
 }>;
-
-/**
- * A primary origin.
- */
-const PRIMARY = { origin: PRIMARY_ORIGIN };
-
-/**
- * Another primary origin.
- */
-const SECOND_PRIMARY = { origin: "https://www.acme.com" };
-
-/**
- * A preview origin.
- */
-const PREVIEW = { origin: "https://pr-7.acme.com" };
 
 /**
  * An OSC 52 sequence, which writes the reader's clipboard when a terminal prints it.
@@ -73,33 +46,27 @@ const FOREIGN_SHA = "0123456789abcdef";
 const SCHEMA = ".zitadel/schemas/user.json";
 
 /**
- * The context of a run in `cwd` against a project on which `live` is deployed.
+ * The context of a run in `cwd` against a project that serves `live`.
  *
- * @param server - The test's MSW server, which answers the deployments.
+ * @param server - The test's MSW server, which answers the configuration read.
  * @param cwd - The project directory, whose disk is the store.
- * @param live - The deployments live on the project.
+ * @param live - What the project serves, or undefined for nothing.
  * @param overrides - Fields to set in place of the defaults.
  * @returns The context.
  */
 function aRunIn(
   server: SetupServer,
   cwd: string,
-  live: readonly Live[],
+  live: Live | undefined,
   overrides: Partial<StepContext> = {},
 ): StepContext {
-  answeringPages(server, "listDeployments", {
-    deployments: live.map((deployment, index) => {
-      return aDeployment({
-        id: `dep_${index}`,
-        kind: deployment.kind ?? "primary",
-        targets: deployment.targets,
-        release_id: deployment.release ?? "rel_1",
-        release: {
-          metadata: { git_sha: deployment.sha, git_dirty: deployment.dirty ?? false },
-        },
-      });
-    }),
-  });
+  answering(
+    server,
+    "getConfiguration",
+    live === undefined
+      ? aLiveConfiguration({ version: null, applied_at: null })
+      : aLiveConfiguration({ git_sha: live.sha ?? null, git_dirty: live.dirty ?? false }),
+  );
   return aStepContext({
     cwd,
     store: new DiskStore(cwd),
@@ -110,7 +77,7 @@ function aRunIn(
 
 /**
  * Makes `cwd` a repository whose one commit holds a user schema, as the live
- * release was built.
+ * configuration was applied from.
  *
  * @param cwd - The project directory.
  * @returns The commit.
@@ -133,8 +100,8 @@ function shown(result: StepResult | undefined): string {
 }
 
 describe("diffStep", () => {
-  it("reads what is live, with the release each deployment serves", async ({ dir, server }) => {
-    const read = answeringPages(server, "listDeployments", { deployments: [] });
+  it("reads what the project serves", async ({ dir, server }) => {
+    const read = answering(server, "getConfiguration", aLiveConfiguration({ version: null }));
     const context = aStepContext({
       cwd: dir,
       store: new DiskStore(dir),
@@ -144,33 +111,29 @@ describe("diffStep", () => {
 
     expect(
       read.map(({ url }) => {
-        return [projectOf(url), url.searchParams.get("live"), url.searchParams.getAll("expand")];
+        return projectOf(url);
       }),
-    ).toEqual([[PROJECT_ID, "true", ["release"]]]);
+    ).toEqual([PROJECT_ID]);
   });
 
   describe("rendered for a terminal", () => {
     it("says there is nothing to diff against before the first deploy", async ({ dir, server }) => {
-      const result = await diffStep.run(aRunIn(server, dir, []));
+      const result = await diffStep.run(aRunIn(server, dir, undefined));
 
       expect(shown(result)).toContain("No diff available: nothing is deployed yet");
     });
 
     it("says so when the live commit is not in this repository", async ({ dir, server }) => {
-      const result = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha: FOREIGN_SHA }]),
-      );
+      const result = await diffStep.run(aRunIn(server, dir, { sha: FOREIGN_SHA }));
 
       expect(shown(result)).toContain("0123456789ab is not in this repository's history");
     });
 
-    it("refuses to diff against a release built from an uncommitted tree", async ({
+    it("refuses to diff against a configuration applied from an uncommitted tree", async ({
       dir,
       server,
     }) => {
-      const result = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha: FOREIGN_SHA, dirty: true }]),
-      );
+      const result = await diffStep.run(aRunIn(server, dir, { sha: FOREIGN_SHA, dirty: true }));
 
       expect(shown(result)).toContain("No reliable diff available");
     });
@@ -179,33 +142,9 @@ describe("diffStep", () => {
       dir,
       server,
     }) => {
-      const result = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha: FOREIGN_SHA, dirty: true }]),
-      );
+      const result = await diffStep.run(aRunIn(server, dir, { sha: FOREIGN_SHA, dirty: true }));
 
       expect(shown(result)).toContain("0123456789ab");
-    });
-
-    it("never takes a live preview as the baseline", async ({ dir, server }) => {
-      const result = await diffStep.run(
-        aRunIn(server, dir, [
-          { targets: [PREVIEW], kind: "preview", sha: "ffffffffffffffff" },
-          { targets: [PRIMARY], sha: FOREIGN_SHA },
-        ]),
-      );
-
-      expect(shown(result)).toContain("0123456789ab");
-    });
-
-    it("says so when the primary origins serve different releases", async ({ dir, server }) => {
-      const result = await diffStep.run(
-        aRunIn(server, dir, [
-          { targets: [PRIMARY], sha: FOREIGN_SHA, release: "rel_2" },
-          { targets: [SECOND_PRIMARY], sha: "fedcba9876543210", release: "rel_1" },
-        ]),
-      );
-
-      expect(shown(result)).toContain("The primary origins serve 2 different releases");
     });
 
     it("shows an added application, with its redirect URIs", async ({ dir, server }) => {
@@ -214,7 +153,7 @@ describe("diffStep", () => {
         ".zitadel/applications/shop.json": '{ "redirect_uris": ["https://shop.test/cb"] }\n',
       });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(shown(result)).toContain('+{ "redirect_uris": ["https://shop.test/cb"] }');
     });
@@ -223,7 +162,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { [SCHEMA]: '{ "type": "string" }\n' });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(shown(result)).toContain('+{ "type": "string" }');
     });
@@ -234,7 +173,7 @@ describe("diffStep", () => {
         const sha = await aLiveCommit(dir);
         await write(dir, { [SCHEMA]: `{ "title": "${sequence}" }\n` });
 
-        const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+        const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
         expect(shown(result)).not.toContain(sequence);
       },
@@ -248,7 +187,7 @@ describe("diffStep", () => {
       await git(dir, "config", "core.autocrlf", "false");
       await write(dir, { [SCHEMA]: '{ "type": "string" }\r\n' });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(shown(result)).not.toContain("\\x0d");
     });
@@ -256,7 +195,7 @@ describe("diffStep", () => {
     it("says when nothing changed since the live commit", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(shown(result)).toContain(`No changes to .zitadel/ since ${sha.slice(0, 12)}`);
     });
@@ -267,7 +206,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { [SCHEMA]: '{ "type": "string" }\n' });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.schemasOrFlowsChanged).toBe(true);
     });
@@ -276,7 +215,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { ".zitadel/branding/brand.json": "{}\n" });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
     });
@@ -288,7 +227,7 @@ describe("diffStep", () => {
         ".zitadel/branding/brand.json": "{}\n",
       });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.changedConfiguration).toEqual(["user_schema", "branding"]);
     });
@@ -300,7 +239,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { ".zitadel/applications/shop.json": "{}\n" });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.changedConfiguration).toEqual(["application"]);
       expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
@@ -310,7 +249,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { ".zitadel/oauth/oauth.json": '{ "enabled": true }\n' });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.changedConfiguration).toEqual(["oauth"]);
     });
@@ -325,7 +264,7 @@ describe("diffStep", () => {
         ".zitadel/oauth/oauth.json": '{ "enabled": true }\n',
       });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.changedConfiguration).toEqual(["application", "oauth"]);
       expect(result?.learned?.schemasOrFlowsChanged).toBe(false);
@@ -341,43 +280,13 @@ describe("diffStep", () => {
         ".zitadel/policies/password.test.json": "{}\n",
       });
 
-      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+      const result = await diffStep.run(aRunIn(server, dir, { sha }));
 
       expect(result?.learned?.changedConfiguration).toEqual([]);
     });
 
-    it("records no kind of configuration when the primary origins serve different releases", async ({
-      dir,
-      server,
-    }) => {
-      const sha = await aLiveCommit(dir);
-      const live = [
-        { targets: [PRIMARY], sha, release: "rel_2" },
-        { targets: [SECOND_PRIMARY], sha, release: "rel_1" },
-      ];
-
-      const result = await diffStep.run(aRunIn(server, dir, live));
-
-      expect(result?.learned?.changedConfiguration).toBeUndefined();
-    });
-
-    it("records nothing when the primary origins serve different releases", async ({
-      dir,
-      server,
-    }) => {
-      const sha = await aLiveCommit(dir);
-      const live = [
-        { targets: [PRIMARY], sha, release: "rel_2" },
-        { targets: [SECOND_PRIMARY], sha, release: "rel_1" },
-      ];
-
-      const result = await diffStep.run(aRunIn(server, dir, live));
-
-      expect(result?.learned?.schemasOrFlowsChanged).toBeUndefined();
-    });
-
     it("records nothing when there is no diff to read", async ({ dir, server }) => {
-      const result = await diffStep.run(aRunIn(server, dir, []));
+      const result = await diffStep.run(aRunIn(server, dir, undefined));
 
       expect(result?.learned?.schemasOrFlowsChanged).toBeUndefined();
     });
@@ -385,7 +294,7 @@ describe("diffStep", () => {
 
   describe("--json", () => {
     it("writes nothing to stdout", async ({ dir, server, terminal }) => {
-      await diffStep.run(aRunIn(server, dir, [], { json: true }));
+      await diffStep.run(aRunIn(server, dir, undefined, { json: true }));
 
       expect(terminal.shown()).toBe("");
     });
@@ -394,9 +303,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, { [SCHEMA]: '{ "type": "string" }\n' });
 
-      const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { json: true }),
-      );
+      const report = await diffStep.run(aRunIn(server, dir, { sha }, { json: true }));
 
       expect(report?.data).toEqual({
         diff: {
@@ -415,9 +322,7 @@ describe("diffStep", () => {
     it("reports no files when nothing changed since the live commit", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
 
-      const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { json: true }),
-      );
+      const report = await diffStep.run(aRunIn(server, dir, { sha }, { json: true }));
 
       expect(report?.data).toEqual({ diff: { against: sha, files: [] } });
     });
@@ -429,10 +334,15 @@ describe("diffStep", () => {
       });
 
       const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha }], {
-          json: true,
-          env: { GOOGLE_CLIENT_SECRET: "the-client-secret" },
-        }),
+        aRunIn(
+          server,
+          dir,
+          { sha },
+          {
+            json: true,
+            env: { GOOGLE_CLIENT_SECRET: "the-client-secret" },
+          },
+        ),
       );
 
       expect(JSON.stringify(report)).toContain("${{ GOOGLE_CLIENT_SECRET }}");
@@ -445,10 +355,15 @@ describe("diffStep", () => {
       });
 
       const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha }], {
-          json: true,
-          env: { GOOGLE_CLIENT_SECRET: "the-client-secret" },
-        }),
+        aRunIn(
+          server,
+          dir,
+          { sha },
+          {
+            json: true,
+            env: { GOOGLE_CLIENT_SECRET: "the-client-secret" },
+          },
+        ),
       );
 
       expect(JSON.stringify(report)).not.toContain("the-client-secret");
@@ -462,9 +377,7 @@ describe("diffStep", () => {
         branding: { "brand.json": { liquid_template: { $file: "../../templates/login.liquid" } } },
       });
 
-      const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { json: true, config }),
-      );
+      const report = await diffStep.run(aRunIn(server, dir, { sha }, { json: true, config }));
 
       expect(report?.data).toEqual({
         diff: {
@@ -480,29 +393,8 @@ describe("diffStep", () => {
       });
     });
 
-    it("notes that the primary origins serve different releases beside the diff", async ({
-      dir,
-      server,
-    }) => {
-      const sha = await aLiveCommit(dir);
-      const live = [
-        { targets: [PRIMARY], sha, release: "rel_2" },
-        { targets: [SECOND_PRIMARY], sha: "fedcba9876543210", release: "rel_1" },
-      ];
-
-      const report = await diffStep.run(aRunIn(server, dir, live, { json: true }));
-
-      expect(report?.data).toEqual({
-        diff: {
-          against: sha,
-          files: [],
-          note: expect.stringContaining("The primary origins serve 2 different releases"),
-        },
-      });
-    });
-
     it("reports why there is no diff before the first deploy", async ({ dir, server }) => {
-      const report = await diffStep.run(aRunIn(server, dir, [], { json: true }));
+      const report = await diffStep.run(aRunIn(server, dir, undefined, { json: true }));
 
       expect(report?.data).toEqual({
         diff: {
@@ -514,9 +406,7 @@ describe("diffStep", () => {
     });
 
     it("reports the live commit it cannot find in this repository", async ({ dir, server }) => {
-      const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha: FOREIGN_SHA }], { json: true }),
-      );
+      const report = await diffStep.run(aRunIn(server, dir, { sha: FOREIGN_SHA }, { json: true }));
 
       expect(report?.data).toEqual({
         diff: {
@@ -527,14 +417,19 @@ describe("diffStep", () => {
       });
     });
 
-    it("reports no diff against a release built from an uncommitted tree", async ({
+    it("reports no diff against a configuration applied from an uncommitted tree", async ({
       dir,
       server,
     }) => {
       const report = await diffStep.run(
-        aRunIn(server, dir, [{ targets: [PRIMARY], sha: FOREIGN_SHA, dirty: true }], {
-          json: true,
-        }),
+        aRunIn(
+          server,
+          dir,
+          { sha: FOREIGN_SHA, dirty: true },
+          {
+            json: true,
+          },
+        ),
       );
 
       expect(report?.data).toEqual({

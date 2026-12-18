@@ -65,13 +65,10 @@ Project settings
   upgrade                Upgrade this project to the latest Zitadel release
   settings               Change the project's protocol settings
 
-Releases
+Configuration
   apply                  Save your local configuration and make it live
-  deploy                 Apply your local configuration to Zitadel
-  preview                Deploy and manage pull-request preview URLs
-  pull                   Rebuild your .zitadel/ files from a release
-  release                Build and manage releases
-  deployment             Deploy releases and roll them back
+  deploy                 Check your local configuration, then save it and make it live
+  pull                   Rebuild your .zitadel/ files from what the project serves
 
 API and events
   event                  View events
