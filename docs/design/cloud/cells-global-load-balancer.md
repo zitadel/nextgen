@@ -110,8 +110,29 @@ cannot route `bearer_project`. Give the cell a clear-text prefix.
   is not the protected header's project's cell is refused with 401, before
   any key is read. The prefix is not in the AAD; this check binds it to the
   authenticated header.
-- A cell project's secret without the prefix is refused. The prototype
-  starts from an empty database (PR 2's rule).
+- The prefix is optional on the way in, so nothing a client already holds
+  breaks. A secret without it is read as today. Project paths route it by
+  their path, which covers nearly every call a secret makes. Only the
+  bearer-routed paths (a project's `members`, `role_assignments`,
+  `invitations`, `/projects/query`, and `/platform/search` without
+  `project_id`) need the prefix. There, an unprefixed secret of a remote
+  cell's project reaches the platform, which answers
+  `421 cell.misdirected` naming the cell, with a hint to rotate the
+  secret. Rotating mints one with the prefix.
+- Every server reader takes both shapes:
+  - `classifyCredential` and `SideOfRequest` (`internal/api/side.go`) count
+    the dots after the prefix;
+  - `ParseAndValidateToken` decodes the header after the prefix;
+  - `cloud-router`'s `bearer_project` (kept for local runs) does the same.
+- Records are looked up by the payload's token id, not by a hash of the
+  whole string, so the prefix changes nothing stored.
+- Client compatibility, checked: the SDKs, the CLI and the console treat a
+  project secret as opaque. `sdk-core/jwt.ts` only splits three-part JWTs.
+  The Terraform provider tells a person's token from a secret by `zpat_` or
+  two dots (`personShapedToken`), and a prefixed secret still has four
+  dots, so it stays a secret. `zs_<cell>_` plus base64url is within RFC
+  6750's `b64token` alphabet, so it is a valid bearer token. A fixed prefix
+  also lets secret scanners find leaked secrets, as `zpat_` does.
 - Tests: a table in `credential_sort_test.go` (prefix matches; prefix
   names another cell; prefix on a cell-less project; missing prefix on a
   cell project), `TestSealedTokensNameTheirProject` extended, and the cmd/server
