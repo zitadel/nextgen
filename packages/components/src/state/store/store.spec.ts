@@ -207,6 +207,19 @@ describe("Store", () => {
     expect(store.snapshot.value?.data).toBe("carol");
   });
 
+  it("lets a refresh go when its own read never answers and a newer read answers", async () => {
+    const never = gate<string>();
+    const answers = [never.promise, Promise.resolve("newer")].values();
+    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const first = store.refresh();
+    await Promise.resolve();
+
+    await store.refresh();
+    await first;
+
+    expect(store.snapshot.value?.data).toBe("newer");
+  });
+
   it("shows data without reading", () => {
     const reads: number[] = [];
     const store = new Store<string>(() => {
