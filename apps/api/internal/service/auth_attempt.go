@@ -375,6 +375,7 @@ type authAttemptService struct {
 	stmts    StatementPool
 	sessions SessionResolver
 	users    UserLookup
+	userRefs UserRefResolver
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
 	defaultVerifier crypto.HashVerifier
@@ -393,6 +394,7 @@ func NewAuthAttemptService(
 	stmts StatementPool,
 	sessions SessionResolver,
 	users UserLookup,
+	userRefs UserRefResolver,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
 	requirements *AuthenticationPolicy,
@@ -401,6 +403,7 @@ func NewAuthAttemptService(
 		stmts:           stmts,
 		sessions:        sessions,
 		users:           users,
+		userRefs:        userRefs,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
 		requirements:    requirements,
@@ -755,7 +758,6 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 	if err != nil {
 		return nil, err
 	}
-
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
 	if err != nil {
 		invalidateRequestAttemptCache(ctx)
@@ -953,6 +955,20 @@ func passkeyRegistrationLabels(username, displayName string) (string, string) {
 	return username, displayName
 }
 
+// passkeyRegistrationUsername is the username a registration ceremony shows:
+// the caller's, or else the designated identifier of the existing user a flow enrolls.
+func (s *authAttemptService) passkeyRegistrationUsername(ctx context.Context, attempt *domain.AuthAttempt, userID string, provisional bool, username string) (string, error) {
+	if provisional || attempt.Internal || strings.TrimSpace(username) != "" {
+		return username, nil
+	}
+	refs, err := s.userRefs.ResolveUserRefs(ctx, attempt.ProjectID, []string{userID})
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to resolve the user's identifier")
+	}
+	// A user deleted mid-attempt is absent and keeps the default label.
+	return refs[userID].Identifier, nil
+}
+
 func parseOrigins(raw []string) ([]url.URL, error) {
 	origins := make([]url.URL, 0, len(raw))
 	for _, o := range raw {
@@ -1049,6 +1065,9 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetPasswordChallenge(), nil
 
 	case PasskeyChallenge:
+		// userID is set only after a completed check: before one, the
+		// challenge lists no credentials. The user verification still follows
+		// the identified user's schema.
 		userID, err := attempt.PreparePasskeyChallenge()
 		if err != nil {
 			return nil, err
@@ -1060,7 +1079,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, userID, typ.UserVerification, typ.UserSchemaURL)
+		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ.UserVerification, typ.UserSchemaURL)
 		if err != nil {
 			return nil, err
 		}
@@ -1112,7 +1131,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		if err != nil {
 			return nil, err
 		}
-		username, displayName := passkeyRegistrationLabels(typ.Username, typ.DisplayName)
+		username, err := s.passkeyRegistrationUsername(ctx, attempt, userID, provisional, typ.Username)
+		if err != nil {
+			return nil, err
+		}
+		username, displayName := passkeyRegistrationLabels(username, typ.DisplayName)
 		registrationChallenge, err := domain.CreatePasskeyRegistrationChallenge(userID, username, displayName, passkeys, verification, typ.RPID, typ.RPOrigins)
 		if err != nil {
 			// The WebAuthn library rejects malformed relying-party
@@ -1263,13 +1286,18 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		passkeyChallenge := challenge.(*domain.AuthChallengePasskey)
 		// userID is empty for a discoverable (usernameless) login; the user is then resolved
-		// from the assertion's user handle inside VerifyPasskeyChallenge.
+		// from the assertion's user handle inside VerifyPasskeyChallenge. An identified user
+		// on a discoverable challenge (issued before a completed check, so it listed no
+		// credentials) restricts that resolution to the identified user. The user's passkeys
+		// are loaded up front only for a challenge that listed them.
 		var (
 			userID   string
 			passkeys []*domain.UserPasskey
 		)
 		if userFactor != nil {
 			userID = userFactor.UserID
+		}
+		if userID != "" && passkeyChallenge.IsIdentified() {
 			passkeys, err = s.listUserPasskeys(ctx, attempt.ProjectID, userID)
 			if err != nil {
 				return nil, nil, nil, err
@@ -1285,7 +1313,16 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			},
 		)
 		if err != nil {
+			// A domain error is the passkey lookup failing, not the proof: it
+			// stays a server fault and is not recorded against the challenge.
+			if _, fault := errors.AsType[domain.Error](err); fault {
+				return nil, nil, nil, err
+			}
 			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+		}
+		// Fail closed: an identified attempt is signed in only by its own user's passkey.
+		if userID != "" && verification.UserID != userID {
+			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrPasskeyOtherUser)
 		}
 		// Discoverable login resolves the user cryptographically from the assertion; bind it onto
 		// the attempt — including the persisted user check row, which downstream consumers

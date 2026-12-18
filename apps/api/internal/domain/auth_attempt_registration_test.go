@@ -79,7 +79,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1", UserVerified: true},
-			"sso":              &domain.AuthFactorSSO{},
+			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
 		} {
 			t.Run(name, func(t *testing.T) {
 				credential.SetLastVerifiedAt(createdAt.Add(-time.Hour))
@@ -119,7 +119,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1"},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1"},
-			"sso":              &domain.AuthFactorSSO{},
+			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
 		} {
 			t.Run(name, func(t *testing.T) {
 				attempt := &domain.AuthAttempt{
