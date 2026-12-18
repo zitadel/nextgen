@@ -100,7 +100,7 @@ func (r *teamResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	}
 
 	team, err := successResponse[*api.TeamResponse](r.data.client.GetTeam(ctx,
-		api.GetTeamParams{TeamID: api.TeamID(state.ID.ValueString())}))
+		api.GetTeamParams{ProjectID: api.ProjectID(state.ProjectID.ValueString()), TeamID: api.TeamID(state.ID.ValueString())}))
 	if err == nil && team.Status == api.TeamStatusDeactivated {
 		resp.State.RemoveResource(ctx)
 		return
@@ -125,7 +125,7 @@ func (r *teamResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	team, err := successResponse[*api.TeamResponse](r.data.client.UpdateTeam(ctx,
 		&api.UpdateTeamRequest{Name: api.NewOptString(plan.Name.ValueString())},
-		api.UpdateTeamParams{TeamID: api.TeamID(plan.ID.ValueString())}))
+		api.UpdateTeamParams{ProjectID: api.ProjectID(plan.ProjectID.ValueString()), TeamID: api.TeamID(plan.ID.ValueString())}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot rename the team", err.Error())
 		return
@@ -142,7 +142,7 @@ func (r *teamResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	}
 
 	_, err := successResponse[*api.DeactivateTeamNoContent](r.data.client.DeactivateTeam(ctx,
-		api.DeactivateTeamParams{TeamID: api.TeamID(state.ID.ValueString())}))
+		api.DeactivateTeamParams{ProjectID: api.ProjectID(state.ProjectID.ValueString()), TeamID: api.TeamID(state.ID.ValueString())}))
 	if gone, err := r.data.objectGone(ctx, state.ProjectID.ValueString(), err); !gone && err != nil {
 		resp.Diagnostics.AddError("Cannot deactivate the team", err.Error())
 	}

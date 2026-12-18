@@ -19,7 +19,7 @@ import {
 } from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
 import { ZitadelError } from "@/lib/errors";
-import { answering, refusal } from "@tests/helpers/api-answers";
+import { answering, projectOf, refusal } from "@tests/helpers/api-answers";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { it } from "@tests/fixtures";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
@@ -248,7 +248,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 
       await aCommand().runCases(service, [aTestFile("one.test.json", ["long enough"])], POLICIES);
 
-      expect(evaluated.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
+      expect(evaluated.map(({ url, body }) => [projectOf(url), body])).toEqual([
         [
           PROJECT_ID,
           {
@@ -367,7 +367,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 
       const results = await aCommand().runCases(service, [test], policies);
 
-      expect(evaluated.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
+      expect(evaluated.map(({ url, body }) => [projectOf(url), body])).toEqual([
         [
           PROJECT_ID,
           {

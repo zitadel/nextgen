@@ -261,7 +261,7 @@ export abstract class Store implements ConfigStore {
             return undefined;
           }
           throw new ConfigError(`$file ${JSON.stringify(ref)} cannot be read`, {
-            hint: "Create the referenced file or fix the path.",
+            reason: "reference-unreadable",
             details: {
               file: file.path,
               ref,
@@ -451,7 +451,7 @@ export abstract class Store implements ConfigStore {
    */
   private static unreadable(path: string, code: string | undefined): ConfigError {
     return new ConfigError(`${path} cannot be read${code === undefined ? "" : ` (${code})`}`, {
-      hint: "Check that the file is readable, then run the command again.",
+      reason: "file-unreadable",
       details: {
         file: path,
         ...(code === undefined ? {} : { code }),
@@ -492,7 +492,7 @@ export abstract class Store implements ConfigStore {
     const blocker = this.blockerOf(target);
     if (blocker !== undefined) {
       throw new ConfigError(`${path} cannot be written (ENOTDIR)`, {
-        hint: `Remove ${blocker}, which is a file where a directory is needed, then run the command again.`,
+        reason: "file-blocked",
         details: { file: path, code: "ENOTDIR", blocker },
       });
     }
@@ -506,7 +506,7 @@ export abstract class Store implements ConfigStore {
    */
   private static directoryInTheWay(path: string): ConfigError {
     return new ConfigError(`${path} cannot be removed (EISDIR)`, {
-      hint: `Remove ${path}, which is a directory where a file is expected, then run the command again.`,
+      reason: "directory-in-the-way",
       details: { file: path, code: "EISDIR" },
     });
   }

@@ -57,7 +57,7 @@ func TestAuthzSessionAssignmentsAreRefused(t *testing.T) {
 // TestAuthzResolver_SessionOracleAgreement asks the resolver, over each
 // dialect's statements, every session relation for a session's user, another
 // user, a project admin, an owning team's member, an editor, a viewer, a
-// platform operator, the project secret and a stranger, and holds each answer
+// platform admin, the project secret and a stranger, and holds each answer
 // and its foothold to the oracle.
 func TestAuthzResolver_SessionOracleAgreement(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
@@ -95,7 +95,7 @@ func TestAuthzResolver_SessionOracleAgreement(t *testing.T) {
 		owning := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, ownerTeam, "project", "team", project)
 		createOwningTeamGrant(t, d.stmts, owning)
 		assignments = append(assignments, owning)
-		grant(domain.NewPlatformOperatorAssignment(platform, operator))
+		grant(domain.NewPlatformAdminAssignment(platform, operator))
 
 		mine := createUserBoundSession(t, d.stmts, projectID, alice)
 		anonymous := createAnonymousSession(t, d.stmts, projectID)

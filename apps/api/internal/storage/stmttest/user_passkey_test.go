@@ -160,3 +160,43 @@ func TestUserPasskeyStatements_Update(t *testing.T) {
 		assert.Equal(t, []string{}, got.Transports)
 	})
 }
+
+func TestUserPasskeyStatements_UpdateName(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		userID := "user_passkey_name_1"
+		credentialID := "cred-passkey-name-1"
+		projectID := ensureUserPasskeyTestUser(t, d.stmts, userID, "passkey-name@example.com")
+		byKey := userPasskeyKeyFilter(projectID, userID, credentialID)
+
+		attestation := "none"
+		now := time.Now().UTC().Truncate(time.Millisecond)
+		require.NoError(t, d.stmts.CreateUserPasskey(t.Context(), &domain.CreateUserPasskey{
+			ProjectID:       projectID,
+			UserID:          userID,
+			CredentialID:    credentialID,
+			PublicKey:       []byte{0x01, 0x02, 0x03},
+			AAGUID:          []byte{0x0a, 0x0b},
+			AttestationType: &attestation,
+			Transports:      []string{"internal"},
+			SignCount:       1,
+			BackupEligible:  true,
+			BackupState:     false,
+			VerifiedAt:      &now,
+		}))
+		t.Cleanup(func() {
+			_ = d.stmts.DeleteUserPasskey(context.Background(), byKey)
+		})
+
+		require.NoError(t, d.stmts.UpdateUserPasskey(t.Context(), byKey, &domain.UserPasskeyNameUpdate{Name: "Work laptop"}))
+
+		got, err := d.stmts.GetUserPasskey(t.Context(), byKey)
+		require.NoError(t, err)
+		assert.Equal(t, "Work laptop", got.Name)
+		assert.Equal(t, int64(1), got.SignCount, "a rename leaves the sign count as it was")
+
+		err = d.stmts.UpdateUserPasskey(t.Context(), userPasskeyKeyFilter(projectID, "user_passkey_other", credentialID),
+			&domain.UserPasskeyNameUpdate{Name: "Stolen"},
+		)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}

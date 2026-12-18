@@ -1,3 +1,18 @@
+import { createApplication } from "@angular/platform-browser";
+import { TestBed } from "@angular/core/testing";
+import {
+  NESTED_CONTENT,
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../../public-api";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -5,7 +20,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { Component } from "@angular/core";
+import { Input, ChangeDetectionStrategy, Component, createComponent } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
@@ -18,7 +33,7 @@ import {
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
-import { afterEach, describe, expect } from "vitest";
+import { afterEach, describe, expect, onTestFinished, vi } from "vitest";
 
 import { businessLocales, configureZitadel } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
@@ -39,6 +54,136 @@ import {
 } from "../config-parity";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
+
+/**
+ * A component of the app's own, for inside the session directives.
+ */
+@Component({
+  selector: "test-session-text",
+  template: `{{ text }}`,
+})
+class SessionText {
+  @Input() text = "";
+}
+
+/**
+ * Both session directives side by side, each around the content the shared cases look for.
+ */
+@Component({
+  selector: "test-session-components",
+  imports: [SessionText, ZitadelSignedIn, ZitadelSignedOut],
+  template: `<table><tbody><tr *zitadelSignedIn><td><test-session-text [text]="signedIn" /><span *zitadelSignedOut>{{ nested }}</span></td></tr><tr *zitadelSignedOut><td><test-session-text [text]="signedOut" /><span *zitadelSignedIn>{{ nested }}</span></td></tr></tbody></table>`,
+})
+class SessionComponents {
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+  protected readonly signedOut = SIGNED_OUT_CONTENT;
+  protected readonly nested = NESTED_CONTENT;
+}
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const app = await createApplication();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const component = createComponent(SessionComponents, {
+      environmentInjector: app.injector,
+      hostElement: host,
+    });
+    app.attachView(component.hostView);
+    app.tick();
+    return {
+      root: host,
+      text: () => {
+        app.tick();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        app.destroy();
+        host.remove();
+      },
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const app = await createApplication();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const component = createComponent(ReadingSessionComponents, {
+      environmentInjector: app.injector,
+      hostElement: host,
+    });
+    component.instance.read = read;
+    app.attachView(component.hostView);
+    app.tick();
+    return {
+      root: host,
+      text: () => {
+        app.tick();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        app.destroy();
+        host.remove();
+      },
+    };
+  },
+});
+
+@Component({
+  selector: "test-session-components-reading",
+  imports: [ZitadelSignedIn, ZitadelSignedOut],
+  template: `<span *zitadelSignedIn>{{ read(signedIn) }}</span
+    ><span *zitadelSignedOut>{{ read(signedOut) }}</span>`,
+})
+class ReadingSessionComponents {
+  read = (content: string): string => {
+    return content;
+  };
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+  protected readonly signedOut = SIGNED_OUT_CONTENT;
+}
+
+/**
+ * A host that change detection skips unless something marks it, around content with a binding.
+ */
+@Component({
+  selector: "test-session-components-on-push",
+  imports: [ZitadelSignedIn],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<span *zitadelSignedIn>{{ signedIn }}</span>`,
+})
+class OnPushSessionComponents {
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+}
+
+it("fills the bindings of its content in an OnPush host", async () => {
+  applySession(null);
+  configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+  await sessionStore().refresh();
+  const { fixture } = await render(OnPushSessionComponents);
+  onTestFinished(() => {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+  await fixture.whenStable();
+
+  applySession({ project_id: "session-components", user_id: "user-1" });
+  await sessionStore().refresh();
+
+  await vi.waitFor(() => {
+    expect(fixture.nativeElement.textContent).toBe(SIGNED_IN_CONTENT);
+  });
+});
+
+describeSessionComponentsServerRender(async () => {
+  return commands.renderServer(
+    `${RENDERED_CONTENT}<span *zitadelSignedIn>${SIGNED_IN_CONTENT}<span *zitadelSignedOut>${NESTED_CONTENT}</span></span><span *zitadelSignedOut>${SIGNED_OUT_CONTENT}<span *zitadelSignedIn>${NESTED_CONTENT}</span></span>`,
+  );
+});
 
 describeSharedConfigHelpers(sdk);
 
@@ -120,8 +265,7 @@ describe("ZitadelLogin", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },
@@ -173,8 +317,7 @@ describe("ZitadelLogout", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },
@@ -192,9 +335,8 @@ describe("ZitadelLogout", () => {
           }),
       },
     });
-    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
     await new Promise((resolve) => {
-      el?.dispatchEvent(
+      container.dispatchEvent(
         new CustomEvent("zitadel-signout", {
           detail: { waitUntil: resolve },
         }),
@@ -265,8 +407,7 @@ describe("ZitadelSession", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },

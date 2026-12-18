@@ -26,7 +26,6 @@ func TestCreateFlowDefinitionUnauthenticated(t *testing.T) {
 	require.NoError(t, err)
 
 	resp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: "proj_1234",
 		FlowDefinition: api.FlowDefinition{
 			Name:       "login-flow",
 			UserSchema: userSchemaURI,
@@ -39,7 +38,7 @@ func TestCreateFlowDefinitionUnauthenticated(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: "proj_1234"})
 	assertFlowDefinitionResponse(t, &api.ErrorDetailsStatusCode{
 		StatusCode: http.StatusUnauthorized,
 		Response: api.ErrorDetails{
@@ -68,7 +67,8 @@ func TestCreateFlowDefinition(t *testing.T) {
 
 	existingResp, err := client.PublishFlowDefinition(
 		t.Context(),
-		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("existing-flow", userSchemaURI)),
+		newCreateFlowDefinitionRequest(newFlowDefinitionFixture("existing-flow", userSchemaURI)),
+		api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)},
 	)
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, existingResp, helpers.MustMarshal(t, existingResp))
@@ -81,7 +81,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 	}{
 		{
 			name: "flow definition created successfully",
-			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("login-flow", userSchemaURI)),
+			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("login-flow", userSchemaURI)),
 			wantResp: &api.FlowDefinitionResponse{
 				ProjectID: project.ID,
 				FlowDefinition: api.FlowDefinition{
@@ -101,7 +101,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "user schema named by objectType",
-			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("handle-flow", userSchemaObjectType)),
+			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("handle-flow", userSchemaObjectType)),
 			wantResp: &api.FlowDefinitionResponse{
 				ProjectID:      project.ID,
 				FlowDefinition: newFlowDefinitionFixture("handle-flow", userSchemaObjectType),
@@ -109,7 +109,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "unknown user schema objectType",
-			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("login-flow-3", "unknown-user")),
+			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("login-flow-3", "unknown-user")),
 			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
@@ -123,7 +123,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "unknown user schema",
-			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("login-flow-2", unknownUserSchemaURI)),
+			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("login-flow-2", unknownUserSchemaURI)),
 			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
@@ -137,7 +137,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 		},
 		{
 			name: "same name publishes a new revision",
-			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("existing-flow", userSchemaURI)),
+			req:  newCreateFlowDefinitionRequest(newFlowDefinitionFixture("existing-flow", userSchemaURI)),
 			wantResp: &api.FlowDefinitionResponse{
 				ProjectID:      project.ID,
 				FlowDefinition: newFlowDefinitionFixture("existing-flow", userSchemaObjectType),
@@ -146,7 +146,6 @@ func TestCreateFlowDefinition(t *testing.T) {
 		{
 			name: "invalid flow definition - entry step unknown",
 			req: &api.CreateFlowDefinitionRequest{
-				ProjectID: api.ProjectID(project.ID),
 				FlowDefinition: api.FlowDefinition{
 					Name:       "invalid-flow",
 					UserSchema: userSchemaURI,
@@ -192,7 +191,6 @@ func TestCreateFlowDefinition(t *testing.T) {
 		{
 			name: "invalid flow definition - user fields not defined in user schema",
 			req: &api.CreateFlowDefinitionRequest{
-				ProjectID: api.ProjectID(project.ID),
 				FlowDefinition: api.FlowDefinition{
 					Name:       "invalid-flow",
 					UserSchema: userSchemaURI,
@@ -238,7 +236,6 @@ func TestCreateFlowDefinition(t *testing.T) {
 		{
 			name: "invalid flow definition - missing required fields per user schema",
 			req: &api.CreateFlowDefinitionRequest{
-				ProjectID: api.ProjectID(project.ID),
 				FlowDefinition: api.FlowDefinition{
 					Name:       "invalid-flow",
 					UserSchema: userSchemaURI,
@@ -285,7 +282,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			resp, err := client.PublishFlowDefinition(t.Context(), tt.req)
+			resp, err := client.PublishFlowDefinition(t.Context(), tt.req, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 			assert.NoError(t, err)
 			assertFlowDefinitionResponse(t, tt.wantResp, resp)
 			if created, ok := resp.(*api.FlowDefinitionResponse); ok {
@@ -295,11 +292,8 @@ func TestCreateFlowDefinition(t *testing.T) {
 	}
 }
 
-func newCreateFlowDefinitionRequest(projectID api.ProjectID, definition api.FlowDefinition) *api.CreateFlowDefinitionRequest {
-	return &api.CreateFlowDefinitionRequest{
-		ProjectID:      projectID,
-		FlowDefinition: definition,
-	}
+func newCreateFlowDefinitionRequest(definition api.FlowDefinition) *api.CreateFlowDefinitionRequest {
+	return &api.CreateFlowDefinitionRequest{FlowDefinition: definition}
 }
 
 func newFlowDefinitionFixture(name string, userSchemaURI string) api.FlowDefinition {
@@ -403,7 +397,7 @@ func TestGetFlowDefinitionUnauthenticated(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 
-	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{
+	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: "proj_unauthenticated",
 		FlowDefinitionID: "flowDef_1234",
 	})
 
@@ -431,7 +425,6 @@ func TestGetFlowDefinition(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	createResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "existing-flow",
 			UserSchema: userSchemaURI,
@@ -445,7 +438,7 @@ func TestGetFlowDefinition(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, createResp, helpers.MustMarshal(t, createResp))
 	flowDef := createResp.(*api.FlowDefinitionResponse)
 
@@ -453,7 +446,7 @@ func TestGetFlowDefinition(t *testing.T) {
 	emptyCollections.Audience.Value.AppIds = []string{}
 	emptyCollections.Steps[1].Actions = []api.StepAction{}
 	emptyCollections.Steps[1].Fields = []string{}
-	createResp, err = client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(api.ProjectID(project.ID), emptyCollections))
+	createResp, err = client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(emptyCollections), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, createResp, helpers.MustMarshal(t, createResp))
 	emptyCollectionsDef := createResp.(*api.FlowDefinitionResponse)
@@ -466,6 +459,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "get flow definition by id succeeds",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: flowDef.ID,
 			},
 			wantResp: flowDef,
@@ -473,6 +467,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "create response matches get for empty collections",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: emptyCollectionsDef.ID,
 			},
 			wantResp: emptyCollectionsDef,
@@ -480,6 +475,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "non-existing flow definition",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: "non-existing-id",
 			},
 			wantResp: &api.GetFlowDefinitionNotFound{
@@ -545,14 +541,13 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 	userSchemaURI := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	for i := range createdFlowDefinitions {
 		resp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID: api.ProjectID(project.ID),
 			FlowDefinition: api.FlowDefinition{
 				Name:       fmt.Sprintf("paged-flow-%d", i),
 				UserSchema: userSchemaURI,
 				Purposes:   map[string]string{"login": "step_1"},
 				Steps:      validSteps(),
 			},
-		})
+		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	}
@@ -569,13 +564,14 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 
 		// A request that omits limit must bound its page at the server default
 		// instead of returning every flow definition in the project.
-		first := listFlowDefinitions(t, api.ListFlowDefinitionsParams{})
+		first := listFlowDefinitions(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID)})
 		require.Len(t, first.FlowDefinitions, defaultFlowDefinitionPageSize)
 		firstToken, ok := first.NextPageToken.Get()
 		require.True(t, ok, "a full page carries a cursor")
 
 		// The remainder is shorter than a page, so it closes the walk.
 		rest := listFlowDefinitions(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			PageToken: api.NewOptPageToken(firstToken),
 		})
 		require.Len(t, rest.FlowDefinitions, totalFlowDefinitions-defaultFlowDefinitionPageSize)
@@ -593,6 +589,7 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 		for range totalFlowDefinitions {
 			// iterate over all pages (with size one)
 			page := listFlowDefinitions(t, api.ListFlowDefinitionsParams{
+				ProjectID: api.ProjectID(project.ID),
 				Limit:     api.NewOptLimit(1),
 				PageToken: pageToken,
 			})
@@ -644,14 +641,13 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	createRevision := func(t *testing.T, name string) string {
 		t.Helper()
 		resp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID: api.ProjectID(project.ID),
 			FlowDefinition: api.FlowDefinition{
 				Name:       name,
 				UserSchema: userSchemaURI,
 				Purposes:   map[string]string{"login": "step_1"},
 				Steps:      validSteps(),
 			},
-		})
+		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 		return resp.(*api.FlowDefinitionResponse).ID
@@ -680,10 +676,11 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	latestParam := api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsLatest)
 
 	t.Run("all is the default and keeps every revision", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{Name: api.NewOptString("revisions-login")}))
+		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Name: api.NewOptString("revisions-login")}))
 		assert.Equal(t, []string{loginV2, loginV1}, got, "newest first")
 
 		explicit := ids(list(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			Name:      api.NewOptString("revisions-login"),
 			Revisions: api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsAll),
 		}))
@@ -691,7 +688,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	})
 
 	t.Run("latest keeps one revision per name", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{Revisions: latestParam}))
+		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Revisions: latestParam}))
 		assert.Contains(t, got, loginV2)
 		assert.Contains(t, got, registerV1)
 		assert.NotContains(t, got, loginV1, "a superseded revision is not current")
@@ -699,6 +696,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 
 	t.Run("latest narrows to one row when a name is given", func(t *testing.T) {
 		got := ids(list(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			Name:      api.NewOptString("revisions-login"),
 			Revisions: latestParam,
 		}))
@@ -711,6 +709,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 		for pages := 0; ; pages++ {
 			require.Less(t, pages, 20, "paging did not terminate")
 			page := list(t, api.ListFlowDefinitionsParams{
+				ProjectID: api.ProjectID(project.ID),
 				Revisions: latestParam,
 				Limit:     api.NewOptLimit(1),
 				PageToken: pageToken,
@@ -730,7 +729,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	// Both modes sort by the same columns, so the keyset predicate alone cannot
 	// tell that the row set underneath it changed. The token carries the mode.
 	t.Run("a token from the other mode is rejected", func(t *testing.T) {
-		first := list(t, api.ListFlowDefinitionsParams{Limit: api.NewOptLimit(1)})
+		first := list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Limit: api.NewOptLimit(1)})
 		token, ok := first.NextPageToken.Get()
 		require.True(t, ok, "a full page carries a cursor")
 
@@ -770,7 +769,6 @@ func TestListFlowDefinitions(t *testing.T) {
 
 	harness.SetProjectSecretOnApiClient(t, client, project1)
 	resp1, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project1.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "flow-1",
 			UserSchema: userSchemaURI,
@@ -784,13 +782,12 @@ func TestListFlowDefinitions(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project1.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp1, helpers.MustMarshal(t, resp1))
 	flowDef1 := resp1.(*api.FlowDefinitionResponse)
 
 	//harness.SetProjectSecretOnApiClient(t, client, project2) // TODO CHECK
 	resp2, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project1.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "flow-2",
 			UserSchema: userSchemaURI,
@@ -804,27 +801,25 @@ func TestListFlowDefinitions(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project1.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp2, helpers.MustMarshal(t, resp2))
 	flowDef2 := resp2.(*api.FlowDefinitionResponse)
 
 	// A second revision of flow-1: same name, new id, created last.
 	resp1b, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project1.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "flow-1",
 			UserSchema: userSchemaURI,
 			Purposes:   map[string]string{"login": "step_1"},
 			Steps:      validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project1.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp1b, helpers.MustMarshal(t, resp1b))
 	flowDef1b := resp1b.(*api.FlowDefinitionResponse)
 	require.NotEqual(t, flowDef1.ID, flowDef1b.ID)
 
 	harness.SetProjectSecretOnApiClient(t, client, project2)
 	resp3, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project2.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "flow-3",
 			UserSchema: userSchemaURI,
@@ -838,7 +833,7 @@ func TestListFlowDefinitions(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project2.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp3, helpers.MustMarshal(t, resp3))
 	flowDef3 := resp3.(*api.FlowDefinitionResponse)
 
@@ -999,12 +994,12 @@ func TestListFlowDefinitionsExpandUserSchema(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	created, err := client.PublishFlowDefinition(t.Context(),
-		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("expand-flow", schemaURI)))
+		newCreateFlowDefinitionRequest(newFlowDefinitionFixture("expand-flow", schemaURI)), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID
 
-	schemaRes, err := client.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: schemaURI})
+	schemaRes, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: schemaURI})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, schemaRes, helpers.MustMarshal(t, schemaRes))
 	wantSchema := *schemaRes.(*api.Schema)
@@ -1114,7 +1109,7 @@ func TestFlowDefinitionFollowsSchemaRevisions(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	created, err := client.PublishFlowDefinition(t.Context(),
-		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("revision-flow", "example-user")))
+		newCreateFlowDefinitionRequest(newFlowDefinitionFixture("revision-flow", "example-user")), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID

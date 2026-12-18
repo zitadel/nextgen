@@ -7,6 +7,7 @@ Svelte 5 components for the Zitadel auth UI, for client-side single-page apps (V
 - {@link ZitadelLogin} renders the sign-in flow. Use it on the page that signs a visitor in; its props are {@link ZitadelLoginProps}.
 - {@link ZitadelLogout} renders a sign-out control. Use it where the app needs a stand-alone sign-out button; its props are {@link ZitadelLogoutProps}.
 - {@link ZitadelSession} renders the signed-in session card with a sign-out action. Use it to show who is signed in; its props are {@link ZitadelSessionProps}.
+- {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link configureZitadel} creates the {@link ZitadelProject} handle that the components take as `project`, and {@link getZitadelConfig} and {@link getApi} read it back.
 - {@link businessLocales} is the business copy overlay for the `locales` prop. It is re-exported so apps need no direct `@zitadel/components` dependency.
@@ -19,7 +20,7 @@ The components are not compiled ahead of time. The package ships their source th
 
 In server-rendered markup the wrapper writes the tag with the `project-id` and `proxy-path` attributes taken from `projectId` and `proxyPath`, or from the `project` handle, which also contributes `url` and `publishable-key`. The display props (`variant`, `theme`, `lang`, `heading`, `logoutLabel`) and the boolean flags are attributes too. The `project` handle itself is a property-only value, so it is left out of server markup and assigned as a property in the browser. The custom element definitions exist only in the browser; on the server the tag is plain markup until the page upgrades it. If you server-render, either mount the widget after hydration or pass `projectId` and `proxyPath` as strings, because a widget that starts before its configuration arrives shows an error instead of the flow.
 
-Props the element has defaults for (such as `variant`, `theme` and `suppressHeader`) are assigned only when you set them, so an unset prop keeps the element's default. Event callbacks may return a promise; for the events that navigate (flow complete, flow redirect, sign-out) the widget waits for it, up to two seconds, before it navigates.
+Props the element has defaults for (such as `variant`, `theme` and `suppressHeader`) are assigned only when you set them, so an unset prop keeps the element's default. Event callbacks may return a promise; for flow complete and flow redirect the widget waits for it, up to two seconds, before it navigates; nothing waits for a sign-out callback.
 
 The widgets call `${proxyPath}/...` on the app's own origin, `/__nextgen` by default. That same-origin proxy fronts the Zitadel API, so the browser never talks to it cross-origin. The CLI dev proxy provides it locally; production deployment of a single-page app is not yet supported (see the README).
 

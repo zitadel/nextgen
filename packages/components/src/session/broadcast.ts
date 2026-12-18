@@ -169,12 +169,18 @@ export class SessionBroadcast {
    * @remarks
    * Call it only after the server has accepted the change: the other tabs read the session at
    * once, and a read before then answers with the old session. It does nothing where there is no
-   * channel. A channel never delivers to the object that posted, so this tab does not hear it.
+   * channel, or while it is closed because the page sits in the back-forward cache: the change has
+   * already happened on the server, so telling the other tabs must not fail it. A channel never
+   * delivers to the object that posted, so this tab does not hear it.
    *
    * @param change - What changed in this tab.
    */
   announce(change: SessionChange): void {
-    this.channel?.postMessage({ change });
+    try {
+      this.channel?.postMessage({ change });
+    } catch {
+      return;
+    }
   }
 
   /**

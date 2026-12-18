@@ -109,9 +109,9 @@ describe("outsideProject", () => {
     expect(error.message).toBe('$file "../x" points outside the project');
   });
 
-  it("says where a referenced file must be", () => {
+  it("states the reference-outside-project reason", () => {
     const error = outsideProject("../x");
 
-    expect(error.hint).toContain("inside the project");
+    expect(error.reason).toBe("reference-outside-project");
   });
 });

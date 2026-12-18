@@ -1,0 +1,8 @@
+name: role_assignment_id
+in: path
+required: true
+description: |
+  The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment` (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
+schema:
+  type: string
+example: asgn_01KWH9D4R2V7F0N9WD3P2E4YM8

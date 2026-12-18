@@ -12,7 +12,6 @@
     "use-my-consents",
     "use-my-password-state",
     "use-my-access-tokens",
-    "use-my-teams",
-    "use-my-projects"
+    "use-my-teams"
   ]
 }

@@ -1,5 +1,6 @@
 post:
   operationId: verifyAuthAttemptChallenge
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Verify a challenge proof
   description: |
@@ -12,9 +13,11 @@ post:
     - `passkey` method: { passkey: { assertion: "…" } }
     - `recovery_code` method: { recovery_code: "…" }
 
-    On success, the factor is recorded on the authentication attempt. The
-    attempt moves to the next pending challenge, or completes when every required
-    factor is verified. Then call `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+    On success, the factor is recorded on the authentication attempt, and the
+    response holds the attempt. Once its state is `completed`, call
+    `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+    While it stays `in_progress`, issue a challenge for one of the methods in
+    `required_factors`.
 
     A `409` with `att.proof_rejected` means the proof was wrong. Check it and try
     again. There is no retry limit: you can retry until the attempt expires.
@@ -24,6 +27,7 @@ post:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/attempt-id.yaml
     - $ref: ../../../../../components/parameters/challenge-id.yaml
     - $ref: ../../../../../components/parameters/idempotency-key.yaml
@@ -75,6 +79,8 @@ post:
       $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/verifyAuthAttemptChallenge-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

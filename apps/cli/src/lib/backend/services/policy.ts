@@ -71,10 +71,7 @@ export class PolicyService extends ApiService {
    * @returns Every policy the filter leaves, each at its newest revision.
    */
   async list(query: PolicyQuery = {}): Promise<readonly Policy[]> {
-    return this.client.listPolicies.all({
-      ...query,
-      project_id: this.projectId,
-    });
+    return this.client.listPolicies.all(this.projectId, { ...query });
   }
 
   /**
@@ -86,10 +83,7 @@ export class PolicyService extends ApiService {
    */
   async page(query: PolicyQuery = {}, options: PageOptions = {}): Promise<PolicyPage> {
     const paging = new Paging(pagedFunctions.listPolicies);
-    const pages = this.client.listPolicies.pages({
-      ...query,
-      project_id: this.projectId,
-    });
+    const pages = this.client.listPolicies.pages(this.projectId, { ...query });
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -106,9 +100,7 @@ export class PolicyService extends ApiService {
    * @returns The policy.
    */
   async get(policyId: string): Promise<PolicyRecord> {
-    return this.client.getPolicy(policyId, {
-      project_id: this.projectId,
-    });
+    return this.client.getPolicy(this.projectId, policyId);
   }
 
   /**
@@ -132,9 +124,7 @@ export class PolicyService extends ApiService {
    * @returns The revision.
    */
   async revision(revisionId: string): Promise<PolicyRevision> {
-    return this.client.getPolicyRevision(revisionId, {
-      project_id: this.projectId,
-    });
+    return this.client.getPolicyRevision(this.projectId, revisionId);
   }
 
   /**
@@ -144,9 +134,7 @@ export class PolicyService extends ApiService {
    * @returns The revision that was published.
    */
   async publish(input: PolicyInput): Promise<PublishedPolicy> {
-    return this.client.publishPolicy(input, {
-      project_id: this.projectId,
-    });
+    return this.client.publishPolicy(this.projectId, input);
   }
 
   /**
@@ -156,8 +144,6 @@ export class PolicyService extends ApiService {
    * @returns What the policy decided.
    */
   async evaluate(evaluation: PolicyEvaluation): Promise<PolicyDecision> {
-    return this.client.evaluatePolicy(evaluation, {
-      project_id: this.projectId,
-    });
+    return this.client.evaluatePolicy(this.projectId, evaluation);
   }
 }

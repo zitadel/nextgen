@@ -12,7 +12,7 @@ import (
 // connection schema, so a schema edit that misses this package is caught
 // here rather than at runtime.
 func TestPatternsMatchSchema(t *testing.T) {
-	raw, err := os.ReadFile("../../api/openapi/endpoints/schemas/idp-connection.json")
+	raw, err := os.ReadFile("../../api/openapi/endpoints/schemas/connection.json")
 	require.NoError(t, err)
 	type pattern struct {
 		Pattern string `json:"pattern"`

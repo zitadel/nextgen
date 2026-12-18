@@ -485,8 +485,8 @@ describe("<zitadel-login> with identity providers", () => {
       // A fresh page load: a widget that ignored `?flow=` would start a new
       // flow and leave the user on a blank sign-in screen.
       const { element, seen } = await landOn(location, 'zl-field[name="given_name"]');
-      expect(seen).toContain("GET /api/v1/flows/flow_mock");
-      expect(seen).not.toContain("POST /api/v1/flows");
+      expect(seen).toContain("GET /api/v1/projects/demo-project/flows/flow_mock");
+      expect(seen).not.toContain("POST /api/v1/projects/demo-project/flows");
       expect(element.shadowRoot?.querySelector('zl-field[name="given_name"]')).not.toBeNull();
     });
 
@@ -504,6 +504,95 @@ describe("<zitadel-login> with identity providers", () => {
       expect(alert?.getAttribute("heading")).toBe(title);
       // Back on the identifier, not stranded on the redirect step.
       expect(element.shadowRoot?.querySelector('zl-field[name="email"]')).not.toBeNull();
+    });
+  });
+
+  describe("a flow that names the provider to start (Continue with Claude)", () => {
+    /** The mock's own start response, with the server's `sso_hint` added. */
+    async function hintedStart(hint: string): Promise<void> {
+      const res = await fetch(`${API_BASE}/api/v1/projects/demo-project/flows`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ purpose: "login" }),
+      });
+      const base = (await res.json()) as { step: Record<string, unknown> };
+      server.use(
+        http.post(
+          "*/flows",
+          () =>
+            HttpResponse.json({ ...base, step: { ...base.step, sso_hint: hint } }, { status: 201 }),
+          { once: true },
+        ),
+      );
+    }
+
+    /** Mount on `location`, with navigation stubbed, and wait a little for a submit. */
+    async function mountOn(
+      location: string,
+    ): Promise<{ submits: unknown[]; navigations: string[] }> {
+      const original = window.location.href;
+      window.history.replaceState({}, "", location);
+      try {
+        const navigations = await withStubbedNavigation(async () => {
+          const element = document.createElement("zitadel-login") as ZitadelLogin;
+          element.purpose = "login";
+          element.project = testProject;
+          host.appendChild(element);
+          // A started sign-in shows the loader, not the buttons.
+          await waitFor(
+            () =>
+              element.shadowRoot?.querySelector("zl-sso-providers") ??
+              mock.getCaptured().find((entry) => entry.kind === "submitFlowStep"),
+          );
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        });
+        const submits = mock.getCaptured().filter((entry) => entry.kind === "submitFlowStep");
+        return { submits, navigations };
+      } finally {
+        window.history.replaceState({}, "", original);
+      }
+    }
+
+    afterEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    it("starts that provider's sign-in without a click", async () => {
+      await hintedStart(ACME.id);
+
+      const { submits, navigations } = await mountOn("/login?auth_request=authreq_hint");
+
+      expect(submits).toHaveLength(1);
+      expect(submits[0]).toMatchObject({ body: { action: "sso", sso_provider_id: ACME.id } });
+      expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+    });
+
+    it("starts it once per authorization request, so a person who comes back can choose", async () => {
+      await hintedStart(ACME.id);
+      await mountOn("/login?auth_request=authreq_once");
+      host.replaceChildren();
+      mock.reset();
+      await hintedStart(ACME.id);
+
+      const { submits } = await mountOn("/login?auth_request=authreq_once");
+
+      expect(submits).toHaveLength(0);
+    });
+
+    it("ignores a hint without an authorization request", async () => {
+      await hintedStart(ACME.id);
+
+      const { submits } = await mountOn("/login");
+
+      expect(submits).toHaveLength(0);
+    });
+
+    it("ignores a hint naming a provider the step does not offer", async () => {
+      await hintedStart("claude");
+
+      const { submits } = await mountOn("/login?auth_request=authreq_other");
+
+      expect(submits).toHaveLength(0);
     });
   });
 
@@ -548,7 +637,7 @@ describe("<zitadel-login> with identity providers", () => {
       const { element, seen, url } = await resumeStale();
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-      expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
+      expect(seen.filter((r) => r === "POST /api/v1/projects/demo-project/flows")).toHaveLength(1);
       // A reload must not resume the refused flow again.
       expect(url).toBe("?keep=1#top");
       expect(element.shadowRoot?.textContent).toContain(
@@ -562,7 +651,7 @@ describe("<zitadel-login> with identity providers", () => {
       const { element, seen } = await resumeStale();
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(seen.filter((r) => r === "POST /api/v1/flows")).toHaveLength(1);
+      expect(seen.filter((r) => r === "POST /api/v1/projects/demo-project/flows")).toHaveLength(1);
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
     });
 
@@ -724,8 +813,8 @@ describe("<zitadel-login> with identity providers", () => {
         warn.mockRestore();
       }
 
-      expect(seen).toContain("GET /api/v1/flows/flow_stale");
-      expect(seen).toContain("POST /api/v1/flows");
+      expect(seen).toContain("GET /api/v1/projects/demo-project/flows/flow_stale");
+      expect(seen).toContain("POST /api/v1/projects/demo-project/flows");
       expect(warned).toEqual([expect.stringContaining("flow_stale")]);
     },
   );

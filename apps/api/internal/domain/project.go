@@ -85,7 +85,7 @@ type ProjectLastOwnerDetails struct {
 func ErrProjectLastOwner(projectIDs []string) Error {
 	return newError(
 		PrefixProject.ErrorCodePrefix("last_owner"),
-		"This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
+		"This user is the last active admin of the team that holds a project. Make another member the team's admin, then try again.",
 		ProjectLastOwnerDetails{ProjectIDs: projectIDs},
 		nil,
 	)
