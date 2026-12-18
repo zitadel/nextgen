@@ -45,6 +45,7 @@ below is not installed and no endpoint serves it, the set was added without
   - Svelte → **`zitadel-sdk-svelte`**
   - Qwik → **`zitadel-sdk-qwik`**
   - SvelteKit → **`zitadel-sdk-sveltekit`**
+  - Astro → **`zitadel-sdk-astro`**
   - SolidStart → **`zitadel-sdk-solid-start`**
   - Qwik Router → **`zitadel-sdk-qwik-router`**
   - TanStack Start → **`zitadel-sdk-tanstack-start`**

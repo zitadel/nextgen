@@ -10,10 +10,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 const PACKAGES_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 
 /**
- * The directories of the thirteen SDKs the guards below iterate over.
+ * The directories of the fourteen SDKs the guards below iterate over.
  */
 const EXPECTED_SDK_DIRS = [
   "sdk-angular",
+  "sdk-astro",
   "sdk-core",
   "sdk-next",
   "sdk-nuxt",
@@ -71,6 +72,7 @@ describe("widget loading ↔ SDK packages", () => {
   const sdkDirs = readdirSync(packagesDir).filter((dir) => dir.startsWith("sdk-"));
   const WIDGET_SDKS = [
     "sdk-angular",
+    "sdk-astro",
     "sdk-next",
     "sdk-nuxt",
     "sdk-qwik",
@@ -219,8 +221,8 @@ describe("SDK READMEs ↔ opening structure", () => {
     return { title, sections };
   };
 
-  it("covers all twelve framework SDKs", () => {
-    expect(readmeDirs).toHaveLength(12);
+  it("covers all thirteen framework SDKs", () => {
+    expect(readmeDirs).toHaveLength(13);
   });
 
   // The TypeScript floor is stated once, in packages/AGENTS.md; every README links it
@@ -334,6 +336,7 @@ describe("client SDK entries ↔ @zitadel/components", () => {
     ["sdk-next", "sdk-next/src/client.ts"],
     ["sdk-nuxt", "sdk-nuxt/src/index.ts"],
     ["sdk-tanstack-start", "sdk-tanstack-start/src/components.tsx"],
+    ["sdk-astro", "sdk-astro/src/components.ts"],
   ];
 
   it.each(ENTRIES)("%s registers the elements and re-exports no element class", (_sdk, path) => {
@@ -440,6 +443,7 @@ describe("edge project declarations", () => {
     const configs = [
       "components",
       "sdk-angular",
+      "sdk-astro",
       "sdk-core",
       "sdk-next",
       "sdk-nuxt",
@@ -532,6 +536,8 @@ describe("a flow that finishes before the callbacks attach", () => {
         !dir.startsWith("sdk-") ||
         // sdk-core depends on the components for the session and renders no widget.
         dir === "sdk-core" ||
+        // sdk-astro registers the elements and has no wrapper, so it has no callbacks to attach.
+        dir === "sdk-astro" ||
         !existsSync(`${packagesDir}${dir}/package.json`)
       ) {
         return false;
@@ -570,6 +576,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/middleware.test.ts",
         "sdk-nuxt/src/__tests__/server/middleware.test.ts",
         "sdk-sveltekit/src/__tests__/handle.test.ts",
+        "sdk-astro/src/__tests__/middleware.test.ts",
         "sdk-solid-start/src/__tests__/middleware.test.ts",
         "sdk-qwik-router/src/__tests__/request-handler.test.ts",
         "sdk-tanstack-start/src/__tests__/middleware.test.ts",
@@ -578,6 +585,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/middleware.edge.test.ts",
         "sdk-nuxt/src/__tests__/server/middleware.edge.test.ts",
         "sdk-sveltekit/src/__tests__/handle.edge.test.ts",
+        "sdk-astro/src/__tests__/middleware.edge.test.ts",
         "sdk-solid-start/src/__tests__/middleware.edge.test.ts",
         "sdk-qwik-router/src/__tests__/request-handler.edge.test.ts",
         "sdk-tanstack-start/src/__tests__/middleware.edge.test.ts",
@@ -586,6 +594,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/client.test.ts",
         "sdk-nuxt/src/__tests__/client.test.ts",
         "sdk-sveltekit/src/__tests__/client.test.ts",
+        "sdk-astro/src/__tests__/client.test.ts",
         "sdk-qwik-router/src/__tests__/client.test.ts",
         "sdk-solid-start/src/__tests__/client.test.ts",
         "sdk-tanstack-start/src/__tests__/client.test.ts",
@@ -1031,7 +1040,7 @@ describe("published SDK packages ↔ their contents", () => {
 /**
  * The cases every server SDK writes out in its own middleware test.
  *
- * Each block below sits in the middleware test of all six server SDKs, and the text must be the
+ * Each block below sits in the middleware test of all seven server SDKs, and the text must be the
  * same in every one. A copy that drifts means one SDK checks something its siblings do not.
  */
 describe("server SDK middleware tests ↔ the blocks they share", () => {
@@ -1039,6 +1048,7 @@ describe("server SDK middleware tests ↔ the blocks they share", () => {
     "sdk-next/src/__tests__/middleware.test.ts",
     "sdk-nuxt/src/__tests__/server/middleware.test.ts",
     "sdk-sveltekit/src/__tests__/handle.test.ts",
+    "sdk-astro/src/__tests__/middleware.test.ts",
     "sdk-qwik-router/src/__tests__/request-handler.test.ts",
     "sdk-solid-start/src/__tests__/middleware.test.ts",
     "sdk-tanstack-start/src/__tests__/middleware.test.ts",
@@ -1107,8 +1117,8 @@ describe("server SDK sources ↔ the default backend URL", () => {
     });
   };
 
-  it("finds the six server SDKs", () => {
-    expect(serverSdks).toHaveLength(6);
+  it("finds the seven server SDKs", () => {
+    expect(serverSdks).toHaveLength(7);
   });
 
   it.each(serverSdks)("%s falls back to http://localhost:8080 and no other address", (dir) => {

@@ -25,6 +25,7 @@ test("local journey defaults to the full framework matrix", () => {
       "tanstack-start",
       "solid-start",
       "qwik-router",
+      "astro",
     ],
     image: "",
     keep: false,

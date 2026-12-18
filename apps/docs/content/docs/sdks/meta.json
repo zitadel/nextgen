@@ -9,6 +9,7 @@
     "solid-start",
     "qwik-router",
     "tanstack-start",
+    "astro",
     "---SPA frameworks---",
     "react",
     "vue",

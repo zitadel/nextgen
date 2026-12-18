@@ -11,6 +11,7 @@ export const frameworkIds = [
   "tanstack-start",
   "solid-start",
   "qwik-router",
+  "astro",
 ];
 
 /**
@@ -19,7 +20,13 @@ export const frameworkIds = [
  * Their apps are proven on every change by the conformance lane
  * (conformance/fixtures/<id>), the app a journey copies.
  */
-export const ciExcludedFrameworkIds = ["sveltekit", "tanstack-start", "solid-start", "qwik-router"];
+export const ciExcludedFrameworkIds = [
+  "sveltekit",
+  "tanstack-start",
+  "solid-start",
+  "qwik-router",
+  "astro",
+];
 
 /** The frameworks the CI fresh-app matrix runs. */
 export const ciFrameworkIds = frameworkIds.filter((id) => !ciExcludedFrameworkIds.includes(id));
@@ -182,6 +189,15 @@ export const frameworks = [
     id: "qwik-router",
     displayName: "Qwik Router",
     sdkPackageDir: "packages/sdk-qwik-router",
+    publicPrefix: "PUBLIC_",
+    readyPath: "/login",
+    expectsProtectedRouteRedirect: true,
+    devServerArgs: viteDevArgs,
+  },
+  {
+    id: "astro",
+    displayName: "Astro",
+    sdkPackageDir: "packages/sdk-astro",
     publicPrefix: "PUBLIC_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
