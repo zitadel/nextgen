@@ -13357,6 +13357,46 @@
             "name": "Store",
             "module": "../../store/store.js"
           }
+        },
+        {
+          "kind": "js",
+          "name": "Session",
+          "declaration": {
+            "name": "Session",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionData",
+          "declaration": {
+            "name": "SessionData",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionProject",
+          "declaration": {
+            "name": "SessionProject",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionSnapshot",
+          "declaration": {
+            "name": "SessionSnapshot",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SignOutOptions",
+          "declaration": {
+            "name": "SignOutOptions",
+            "module": "./session.js"
+          }
         }
       ]
     },
