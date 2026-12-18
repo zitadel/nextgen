@@ -54,7 +54,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if t.Now != nil {
 		now = t.Now()
 	}
-	signed, err := Sign(key, t.CellID, req.Method, Target(req.URL), body, now)
+	signed, err := SignVouched(key, t.CellID, req.Method, Target(req.URL), body, req.Header.Get(cell.VouchHeader), now)
 	if err != nil {
 		return nil, err
 	}

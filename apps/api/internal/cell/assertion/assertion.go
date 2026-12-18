@@ -3,9 +3,9 @@
 // [cell.AssertionHeader] header, a compact JWS signed with the cell's
 // Ed25519 key (EdDSA): who sent it (iss, the cell id), to whom (aud,
 // "platform"), when (iat, exp at most 60 s later), a one-time jti, and the
-// request it is for (method, path and the SHA-256 of the body). The platform
-// accepts it from a cell it knows, with a key valid now, for that very
-// request, once.
+// request it is for (method, path, the SHA-256 of the body and, on a request
+// the cell forwards, of its [cell.VouchHeader]). The platform accepts it
+// from a cell it knows, with a key valid now, for that very request, once.
 //
 // Only cells sign and only the platform verifies: the platform never calls a
 // cell. This package is the private protocol's signing code; Zitadel's own
@@ -65,6 +65,9 @@ type Claims struct {
 	Path string `json:"path"`
 	// BodySHA256 is the SHA-256 of the body, base64url without padding.
 	BodySHA256 string `json:"body_sha256"`
+	// VouchSHA256 is the SHA-256 of the request's [cell.VouchHeader], as
+	// BodySHA256; empty on a request without one.
+	VouchSHA256 string `json:"vouch_sha256,omitempty"`
 }
 
 // Key is a cell's signing key: its private key and its id, the public key's
@@ -87,6 +90,12 @@ func BodyHash(body []byte) string {
 
 // Sign makes the assertion of cellID for a request, signed with key at now.
 func Sign(key Key, cellID, method, target string, body []byte, now time.Time) (string, error) {
+	return SignVouched(key, cellID, method, target, body, "", now)
+}
+
+// SignVouched is Sign for a request that carries vouch in its
+// [cell.VouchHeader] ("" for none).
+func SignVouched(key Key, cellID, method, target string, body []byte, vouch string, now time.Time) (string, error) {
 	jti := make([]byte, 18)
 	if _, err := rand.Read(jti); err != nil {
 		return "", fmt.Errorf("assertion: draw a jti: %w", err)
@@ -100,6 +109,9 @@ func Sign(key Key, cellID, method, target string, body []byte, now time.Time) (s
 		Method:     method,
 		Path:       target,
 		BodySHA256: BodyHash(body),
+	}
+	if vouch != "" {
+		claims.VouchSHA256 = BodyHash([]byte(vouch))
 	}
 	return SignClaims(key, claims)
 }
@@ -153,6 +165,13 @@ type Verified struct {
 // carries. A refusal wraps [ErrRefused]; any other error is the platform's
 // own failure.
 func (v *Verifier) Verify(ctx context.Context, assertion, method, target string, body []byte) (*Verified, error) {
+	return v.VerifyVouched(ctx, assertion, method, target, body, "")
+}
+
+// VerifyVouched is Verify for a request that carries vouch in its
+// [cell.VouchHeader] ("" for none): the assertion must sign that very vouch,
+// and one that signs a vouch is refused for a request without it.
+func (v *Verifier) VerifyVouched(ctx context.Context, assertion, method, target string, body []byte, vouch string) (*Verified, error) {
 	now := time.Now()
 	if v.Now != nil {
 		now = v.Now()
@@ -187,7 +206,7 @@ func (v *Verifier) Verify(ctx context.Context, assertion, method, target string,
 	if err := json.Unmarshal(payload, &claims); err != nil {
 		return nil, refused("malformed claims")
 	}
-	if err := check(claims, unverified.Issuer, method, target, body, now); err != nil {
+	if err := check(claims, unverified.Issuer, method, target, body, vouch, now); err != nil {
 		return nil, err
 	}
 	// Last, so an assertion refused for anything else leaves no row behind.
@@ -202,7 +221,12 @@ func (v *Verifier) Verify(ctx context.Context, assertion, method, target string,
 }
 
 // check holds the verified claims to the request and the clock.
-func check(c Claims, issuer, method, target string, body []byte, now time.Time) error {
+func check(c Claims, issuer, method, target string, body []byte, vouch string, now time.Time) error {
+	if vouch != "" || c.VouchSHA256 != "" {
+		if subtle.ConstantTimeCompare([]byte(c.VouchSHA256), []byte(BodyHash([]byte(vouch)))) != 1 {
+			return refused("another vouch")
+		}
+	}
 	issued, expires := time.Unix(c.IssuedAt, 0), time.Unix(c.Expiry, 0)
 	switch {
 	case c.Issuer != issuer:

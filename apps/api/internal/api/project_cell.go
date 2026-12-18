@@ -21,6 +21,10 @@ type ProjectPlacement struct {
 	// ([SidePlatform], a project's access), as the platform does: it keeps
 	// the access of every project, wherever the project is.
 	Platform bool
+	// Access serves, on a cell, its own project's access paths
+	// ([SidePlatform]) when a secret of the project takes them there
+	// (cellSecretOnPlatformPath): [SecretAccessForwarder]. Nil elsewhere.
+	Access http.Handler
 }
 
 // projectCellRefusal is the answer to a path's project this server does not
