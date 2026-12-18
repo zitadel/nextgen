@@ -10,11 +10,12 @@ import (
 )
 
 const (
-	loginsTable     = "logins"
-	createLoginStmt = `INSERT INTO ` + loginsTable + ` (project_id, slug, flows, created_at) VALUES (?, ?, json(?), ?)`
-	loginQuery      = `SELECT project_id, slug, flows, created_at FROM ` + loginsTable
-	getLoginStmt    = loginQuery + ` WHERE project_id = ? AND slug = ?`
-	listLoginsStmt  = loginQuery + ` WHERE project_id = ? ORDER BY slug`
+	loginsTable      = "logins"
+	createLoginStmt  = `INSERT INTO ` + loginsTable + ` (project_id, slug, name, created_at) VALUES (?, ?, ?, ?)`
+	setLoginNameStmt = `UPDATE ` + loginsTable + ` SET name = ? WHERE project_id = ? AND slug = ?`
+	loginQuery       = `SELECT project_id, slug, name, created_at FROM ` + loginsTable
+	getLoginStmt     = loginQuery + ` WHERE project_id = ? AND slug = ?`
+	listLoginsStmt   = loginQuery + ` WHERE project_id = ? ORDER BY slug`
 
 	loginVersionsTable      = "login_versions"
 	createLoginVersionStmt  = `INSERT INTO ` + loginVersionsTable + ` (project_id, id, login, release_id, deployment_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`
@@ -40,11 +41,13 @@ func newLoginStatements(client queryExecutor) loginStatements {
 
 // CreateLogin implements [service.LoginStatements].
 func (ls loginStatements) CreateLogin(ctx context.Context, entity *domain.Login) error {
-	flows, err := encodeJSON(entity.Flows)
-	if err != nil {
-		return err
-	}
-	_, err = ls.client.Exec(ctx, createLoginStmt, entity.ProjectID, entity.Slug, flows, entity.CreatedAt.UnixNano())
+	_, err := ls.client.Exec(ctx, createLoginStmt, entity.ProjectID, entity.Slug, entity.Name, entity.CreatedAt.UnixNano())
+	return wrapError(err)
+}
+
+// SetLoginName implements [service.LoginStatements].
+func (ls loginStatements) SetLoginName(ctx context.Context, projectID, slug, name string) error {
+	_, err := ls.client.Exec(ctx, setLoginNameStmt, name, projectID, slug)
 	return wrapError(err)
 }
 
@@ -130,13 +133,9 @@ func queryAll[T any](ctx context.Context, client queryExecutor, scan func(*sql.R
 func scanLogin(rows *sql.Rows) (*domain.Login, error) {
 	var (
 		entity      domain.Login
-		flows       string
 		createdNano int64
 	)
-	if err := rows.Scan(&entity.ProjectID, &entity.Slug, &flows, &createdNano); err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal([]byte(flows), &entity.Flows); err != nil {
+	if err := rows.Scan(&entity.ProjectID, &entity.Slug, &entity.Name, &createdNano); err != nil {
 		return nil, err
 	}
 	entity.CreatedAt = timeFromUnixNano(createdNano)

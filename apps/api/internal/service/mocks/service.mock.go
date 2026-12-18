@@ -10668,6 +10668,44 @@ func (c *MockAllStatementsSetAuthRequestCodeCall) DoAndReturn(f func(context.Con
 	return c
 }
 
+// SetLoginName mocks base method.
+func (m *MockAllStatements) SetLoginName(ctx context.Context, projectID, slug, name string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetLoginName", ctx, projectID, slug, name)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetLoginName indicates an expected call of SetLoginName.
+func (mr *MockAllStatementsMockRecorder) SetLoginName(ctx, projectID, slug, name any) *MockAllStatementsSetLoginNameCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLoginName", reflect.TypeOf((*MockAllStatements)(nil).SetLoginName), ctx, projectID, slug, name)
+	return &MockAllStatementsSetLoginNameCall{Call: call}
+}
+
+// MockAllStatementsSetLoginNameCall wrap *gomock.Call
+type MockAllStatementsSetLoginNameCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetLoginNameCall) Return(arg0 error) *MockAllStatementsSetLoginNameCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetLoginNameCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsSetLoginNameCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetLoginNameCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsSetLoginNameCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetPeriodic mocks base method.
 func (m *MockAllStatements) SetPeriodic(ctx context.Context, name string, period time.Duration, opts domain.PeriodicOpts) (*domain.JobSchedule, error) {
 	m.ctrl.T.Helper()

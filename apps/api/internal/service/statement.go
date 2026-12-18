@@ -1523,6 +1523,7 @@ type EventStatements interface {
 // settings that tie an application to a Login.
 type LoginStatements interface {
 	CreateLogin(ctx context.Context, entity *domain.Login) error
+	SetLoginName(ctx context.Context, projectID, slug, name string) error
 	GetLogin(ctx context.Context, projectID, slug string) (*domain.Login, error)
 	// ListLogins returns the project's Logins ordered by slug.
 	ListLogins(ctx context.Context, projectID string) ([]*domain.Login, error)

@@ -423,18 +423,6 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
-	// CreateLogin implements createLogin operation.
-	//
-	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-	//
-	// The Login serves nothing until `updateLogin`
-	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-	// choose it before that. An application chooses it with `setApplicationLogin`
-	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-	//
-	// POST /projects/{project_id}/logins
-	CreateLogin(ctx context.Context, req *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error)
 	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 	//
 	// Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -669,21 +657,6 @@ type Handler interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
-	// CreatePlatformLogin implements createPlatformLogin operation.
-	//
-	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-	//
-	// The Login serves nothing until `updateLogin`
-	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-	// choose it before that. An application chooses it with `setApplicationLogin`
-	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-	//
-	// The platform's own `createLogin`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/logins
-	CreatePlatformLogin(ctx context.Context, req *CreatePlatformLoginReq) (CreatePlatformLoginRes, error)
 	// CreatePlatformRelease implements createPlatformRelease operation.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -3158,6 +3131,36 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/idps
 	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
+	// PublishLogins implements publishLogins operation.
+	//
+	// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+	// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+	// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+	// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+	// an application chooses its Login. `applications` holds each application with the live settings its
+	// file carries.
+	//
+	// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+	// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+	// resource, and nothing is saved.
+	//
+	// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+	// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+	// updated when the update of one would fail, and `updates_refused` is true.
+	//
+	// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+	// setting is reported in `applications` and the rest stays saved.
+	//
+	// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+	// does not. `dry_run` answers the same and writes nothing.
+	//
+	// POST /projects/{project_id}/logins/apply
+	PublishLogins(ctx context.Context, req *PublishLoginsReq, params PublishLoginsParams) (PublishLoginsRes, error)
 	// PublishPlatformApplication implements publishPlatformApplication operation.
 	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -3281,6 +3284,39 @@ type Handler interface {
 	//
 	// POST /platform/idps
 	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	// PublishPlatformLogins implements publishPlatformLogins operation.
+	//
+	// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+	// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+	// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+	// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+	// an application chooses its Login. `applications` holds each application with the live settings its
+	// file carries.
+	//
+	// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+	// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+	// resource, and nothing is saved.
+	//
+	// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+	// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+	// updated when the update of one would fail, and `updates_refused` is true.
+	//
+	// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+	// setting is reported in `applications` and the rest stays saved.
+	//
+	// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+	// does not. `dry_run` answers the same and writes nothing.
+	//
+	// The platform's own `publishLogins`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/apply
+	PublishPlatformLogins(ctx context.Context, req *PublishPlatformLoginsReq) (PublishPlatformLoginsRes, error)
 	// PublishPlatformPolicy implements publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first

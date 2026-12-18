@@ -245,7 +245,7 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   releases: ["deploy", "release/create", "release/revoke"],
   // A Login is updated and reverted, not edited: its commands are acts, listed
   // only for a project in the pinned_logins mode.
-  logins: ["logins/create", "logins/list", "logins/status", "logins/update", "logins/revert"],
+  logins: ["apply", "logins/list", "logins/status", "logins/update", "logins/revert"],
   // An application's Login is a live setting of its own, set by slug.
   applications: ["application/set-login"],
   // A deployment is an act, not a file: `deploy` and `deployment create` make a

@@ -4,7 +4,7 @@
 CREATE TABLE logins (
     project_id  TEXT    NOT NULL,
     slug        TEXT    NOT NULL,
-    flows       TEXT    NOT NULL,
+    name        TEXT    NOT NULL,
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (project_id, slug),
     CONSTRAINT chk_logins_slug CHECK (slug <> ''),

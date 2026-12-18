@@ -153,10 +153,6 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
-type CreateLoginRes interface {
-	createLoginRes()
-}
-
 type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
 }
@@ -183,10 +179,6 @@ type CreatePlatformDeploymentRes interface {
 
 type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
-}
-
-type CreatePlatformLoginRes interface {
-	createPlatformLoginRes()
 }
 
 type CreatePlatformReleaseRes interface {
@@ -865,6 +857,10 @@ type PublishIdpRes interface {
 	publishIdpRes()
 }
 
+type PublishLoginsRes interface {
+	publishLoginsRes()
+}
+
 type PublishPlatformApplicationRes interface {
 	publishPlatformApplicationRes()
 }
@@ -879,6 +875,10 @@ type PublishPlatformFlowDefinitionRes interface {
 
 type PublishPlatformIdpRes interface {
 	publishPlatformIdpRes()
+}
+
+type PublishPlatformLoginsRes interface {
+	publishPlatformLoginsRes()
 }
 
 type PublishPlatformPolicyRes interface {

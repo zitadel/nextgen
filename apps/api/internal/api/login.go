@@ -47,22 +47,6 @@ func (h *Handler) logins(ctx context.Context, projectID string, op accessOp) (*s
 	return h.loginService, nil
 }
 
-func (h *Handler) CreateLogin(ctx context.Context, req *api.CreateLoginReq, params api.CreateLoginParams) (api.CreateLoginRes, error) {
-	logins, err := h.logins(ctx, string(params.ProjectID), opWrite)
-	if err != nil {
-		return nil, err
-	}
-	view, err := logins.Create(ctx, service.CreateLoginInput{
-		ProjectID: string(params.ProjectID),
-		Slug:      string(req.Slug),
-		Flows:     req.Flows,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return toAPILogin(view), nil
-}
-
 func (h *Handler) ListLogins(ctx context.Context, params api.ListLoginsParams) (api.ListLoginsRes, error) {
 	logins, err := h.logins(ctx, string(params.ProjectID), opRead)
 	if err != nil {
@@ -195,7 +179,8 @@ func toAPIApplicationLogin(settings *domain.ApplicationLogin) api.ApplicationLog
 func toAPILogin(view *service.LoginView) *api.Login {
 	login := &api.Login{
 		Slug:         api.LoginSlug(view.Login.Slug),
-		Flows:        view.Login.Flows,
+		Name:         view.Login.Name,
+		Flows:        view.Flows,
 		Applications: make([]api.ApplicationLogin, len(view.Applications)),
 		Version:      view.Version,
 		Updates:      make([]api.LoginUpdatesItem, len(view.Updates)),

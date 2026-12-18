@@ -1,13 +1,12 @@
 -- +goose Up
--- A Login names the flow definitions it serves and has versions. A project in
+-- A Login owns the flow definitions named <slug>/<flow> and has versions. A project in
 -- the pinned_logins integrity mode serves an application through the Login
 -- the application chose, at that Login's newest version.
 CREATE TABLE zitadel_nextgen.logins (
     project_id TEXT COLLATE "C" NOT NULL
         REFERENCES zitadel_nextgen.projects (id) ON DELETE CASCADE
     , slug TEXT COLLATE "C" NOT NULL CHECK (slug <> '')
-    -- A sorted JSON array of strings.
-    , flows JSONB NOT NULL CHECK (jsonb_typeof(flows) = 'array')
+    , name TEXT NOT NULL
     , created_at TIMESTAMPTZ NOT NULL
 
     , PRIMARY KEY (project_id, slug)

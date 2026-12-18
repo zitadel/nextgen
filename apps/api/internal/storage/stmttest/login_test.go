@@ -25,7 +25,7 @@ func TestLoginStatements_ApplicationsChooseLogins(t *testing.T) {
 		now := time.Now().UTC()
 		for _, slug := range []string{"main", "backoffice"} {
 			require.NoError(t, d.stmts.CreateLogin(t.Context(), &domain.Login{
-				ProjectID: projectID, Slug: slug, Flows: []string{slug + "-login"}, CreatedAt: now,
+				ProjectID: projectID, Slug: slug, Name: slug + " login", CreatedAt: now,
 			}))
 		}
 		_, err := d.stmts.GetLiveLoginVersion(t.Context(), projectID, "main")
@@ -90,7 +90,7 @@ func TestLoginStatements_ApplicationsChooseLogins(t *testing.T) {
 
 		got, err := d.stmts.GetLogin(t.Context(), projectID, "main")
 		require.NoError(t, err)
-		assert.Equal(t, []string{"main-login"}, got.Flows)
+		assert.Equal(t, "main login", got.Name)
 		logins, err := d.stmts.ListLogins(t.Context(), projectID)
 		require.NoError(t, err)
 		require.Len(t, logins, 2)
@@ -98,7 +98,7 @@ func TestLoginStatements_ApplicationsChooseLogins(t *testing.T) {
 		_, err = d.stmts.GetLogin(t.Context(), projectID, "missing")
 		require.ErrorIs(t, err, new(database.NoRowFoundError))
 		require.ErrorIs(t, d.stmts.CreateLogin(t.Context(), &domain.Login{
-			ProjectID: projectID, Slug: "main", Flows: []string{}, CreatedAt: now,
+			ProjectID: projectID, Slug: "main", CreatedAt: now,
 		}), new(database.UniqueError))
 	})
 }

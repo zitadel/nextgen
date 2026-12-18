@@ -12,5 +12,9 @@
         "http://main.localhost:3000/callback"
       ]
     }
+  ],
+  "login": "main",
+  "origins": [
+    "http://main.localhost:3000"
   ]
 }

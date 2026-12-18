@@ -1,10 +1,11 @@
 title: Login
 type: object
 description: |
-  A Login: the flows it serves, the applications that chose it, and the
-  resources saved since it was last updated.
+  A Login: its flows, the applications that chose it, and the resources saved
+  since it was last updated.
 required:
   - slug
+  - name
   - flows
   - applications
   - version
@@ -13,9 +14,15 @@ required:
 properties:
   slug:
     $ref: ../../components/schemas/login-slug.yaml
+  name:
+    type: string
+    description: What people call the Login. Empty when it has no name.
+    example: Main login
   flows:
     type: array
-    description: The names of the flow definitions the Login serves.
+    description: |
+      The names of the flows the Login owns. A flow belongs to one Login, and
+      two Logins may each own a flow with the same name.
     items:
       type: string
       example: main-login

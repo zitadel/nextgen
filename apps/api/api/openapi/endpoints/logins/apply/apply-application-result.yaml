@@ -1,0 +1,35 @@
+title: ApplyApplicationResult
+type: object
+description: What an apply did with the live settings an application's file carries.
+required:
+  - application
+  - set
+  - origins
+properties:
+  application:
+    type: string
+    description: The application's slug.
+    example: web
+  set:
+    type: boolean
+    description: Whether the settings were applied. False when they were refused, with `reasons`.
+  login:
+    type: string
+    description: The Login the file names. Left out when it names none.
+    example: main
+  origins:
+    type: array
+    description: The origins that belong to the application.
+    items:
+      type: string
+      example: https://app.example.com
+  reasons:
+    type: array
+    description: Why the settings could not be set. Present only when `set` is false.
+    items:
+      $ref: ../integrity-failure.yaml
+  client_secrets:
+    type: array
+    description: The secret of each client the apply created. Shown once.
+    items:
+      $ref: ../../applications/application-client-secret.yaml

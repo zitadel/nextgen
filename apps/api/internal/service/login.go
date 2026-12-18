@@ -34,6 +34,8 @@ type SetApplicationLoginInput struct {
 // LoginView is a Login with what it serves compared to what was saved since.
 type LoginView struct {
 	Login *domain.Login
+	// Flows are the names of the flows the Login owns, as it knows them.
+	Flows []string
 	// Version names what the Login serves, empty before its first update.
 	Version string
 	// Applications are the applications that chose the Login.
@@ -133,47 +135,6 @@ func (s *LoginService) requireMode(ctx context.Context, stmts ProjectStatements,
 		return domain.ErrIntegrityModeMismatch(mode)
 	}
 	return nil
-}
-
-// Create adds a Login. It serves nothing until its first update.
-func (s *LoginService) Create(ctx context.Context, input CreateLoginInput) (_ *LoginView, err error) {
-	ctx, end := startSpan(ctx, "LoginService.Create")
-	defer end(&err)
-
-	if !loginSlug.MatchString(input.Slug) {
-		return nil, domain.ErrLoginInvalid().WithMessage("slug must start with a lowercase letter and use only lowercase letters, digits and -")
-	}
-	if len(input.Flows) == 0 {
-		return nil, domain.ErrLoginInvalid().WithMessage("a Login needs at least one flow")
-	}
-	entity := &domain.Login{ProjectID: input.ProjectID, Slug: input.Slug, CreatedAt: s.now().UTC()}
-	for _, flow := range input.Flows {
-		if !slices.Contains(entity.Flows, flow) {
-			entity.Flows = append(entity.Flows, flow)
-		}
-	}
-	slices.Sort(entity.Flows)
-
-	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		stmts := tx.Statements()
-		if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
-			if isNoRowFound(err) {
-				return domain.ErrProjectNotFound()
-			}
-			return err
-		}
-		if err := s.requireMode(ctx, stmts, input.ProjectID); err != nil {
-			return err
-		}
-		return stmts.CreateLogin(ctx, entity)
-	})
-	if err != nil {
-		if _, taken := errors.AsType[*database.UniqueError](err); taken {
-			return nil, domain.ErrLoginAlreadyExists()
-		}
-		return nil, loginError(err, "failed to create the Login")
-	}
-	return s.view(ctx, s.v2Pool.Statements(), s.releases, entity)
 }
 
 // SetApplicationLogin changes the Login an application chose and the origins
@@ -695,7 +656,13 @@ func (s *LoginService) view(ctx context.Context, stmts AllStatements, releases *
 	if err != nil {
 		return nil, err
 	}
-	view := &LoginView{Login: login, Updates: []LoginUpdate{}, WouldSucceed: len(plan.reasons) == 0, Reasons: plan.reasons}
+	view := &LoginView{Login: login, Flows: []string{}, Updates: []LoginUpdate{}, WouldSucceed: len(plan.reasons) == 0, Reasons: plan.reasons}
+	for _, pointer := range plan.newest {
+		if pointer.Kind == domain.ReleasePointerKindFlowDefinition {
+			_, name := domain.SplitLoginFlowName(pointer.Handle)
+			view.Flows = append(view.Flows, name)
+		}
+	}
 	chosen, err := stmts.ListApplicationLogins(ctx, login.ProjectID)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the applications of the Login")
@@ -723,36 +690,27 @@ func (s *LoginService) view(ctx context.Context, stmts AllStatements, releases *
 }
 
 // newestContent assembles what the Login would serve on the newest revisions:
-// its flows, every schema and identity provider those name, and the
-// project's policies, branding, OAuth settings and declared applications.
-// missing names each flow of the Login that does not exist.
+// the flows it owns, every schema and identity provider those name, and the
+// project's policies, branding and OAuth settings. missing says so when the
+// Login owns no flow.
 func (s *LoginService) newestContent(ctx context.Context, stmts AllStatements, releases *releaseService, login *domain.Login) (_ domain.ReleaseContent, missing []domain.IntegrityFailure, _ error) {
 	var content domain.ReleaseContent
 	projectID := login.ProjectID
 	// The caller's access to the project is decided; these reads are the
 	// server's own, of every revision the Login would serve.
 	ctx = WithAuthzListUnrestricted(ctx)
-	for _, name := range login.Flows {
-		flows, err := stmts.ListFlowDefinitions(ctx, &database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID),
-				database.Equal(database.Col(domain.FlowDefinitionFieldName), name),
-			),
-			Pagination: database.Page[domain.FlowDefinitionField]{Limit: 1},
-		}, FlowDefinitionQueryOptions{LatestRevisionPerName: true})
-		if err != nil {
-			return content, nil, domain.ErrInternal(err).WithMessage("failed to read the Login's flows")
-		}
-		if len(flows.Items) == 0 {
-			missing = append(missing, domain.IntegrityFailure{
-				Resource: loginResource(domain.ReleasePointerKindFlowDefinition, name),
-				Rule:     domain.IntegrityRuleUnresolvedReference,
-				Message:  "the flow " + name + " does not exist",
-			})
-			continue
-		}
-		content.FlowDefinitions = append(content.FlowDefinitions, flows.Items[0])
+	flows, err := loginFlows(ctx, stmts, projectID, login.Slug)
+	if err != nil {
+		return content, nil, err
 	}
+	if len(flows) == 0 {
+		missing = append(missing, domain.IntegrityFailure{
+			Resource: "login/" + login.Slug,
+			Rule:     domain.IntegrityRuleUnresolvedReference,
+			Message:  "the Login " + login.Slug + " has no flows",
+		})
+	}
+	content.FlowDefinitions = flows
 	if err := releases.autoPinReferences(ctx, stmts, projectID, &content); err != nil {
 		return content, nil, err
 	}

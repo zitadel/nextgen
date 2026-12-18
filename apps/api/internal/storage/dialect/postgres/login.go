@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	loginsTable     = "zitadel_nextgen.logins"
-	createLoginStmt = `INSERT INTO ` + loginsTable + ` (project_id, slug, flows, created_at) VALUES ($1, $2, $3, $4)`
-	loginQuery      = `SELECT project_id, slug, flows, created_at FROM ` + loginsTable
-	getLoginStmt    = loginQuery + ` WHERE project_id = $1 AND slug = $2`
-	listLoginsStmt  = loginQuery + ` WHERE project_id = $1 ORDER BY slug`
+	loginsTable      = "zitadel_nextgen.logins"
+	createLoginStmt  = `INSERT INTO ` + loginsTable + ` (project_id, slug, name, created_at) VALUES ($1, $2, $3, $4)`
+	setLoginNameStmt = `UPDATE ` + loginsTable + ` SET name = $1 WHERE project_id = $2 AND slug = $3`
+	loginQuery       = `SELECT project_id, slug, name, created_at FROM ` + loginsTable
+	getLoginStmt     = loginQuery + ` WHERE project_id = $1 AND slug = $2`
+	listLoginsStmt   = loginQuery + ` WHERE project_id = $1 ORDER BY slug`
 
 	loginVersionsTable      = "zitadel_nextgen.login_versions"
 	createLoginVersionStmt  = `INSERT INTO ` + loginVersionsTable + ` (project_id, id, login, release_id, deployment_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)`
@@ -41,11 +42,13 @@ func newLoginStatements(client queryExecutor) loginStatements {
 
 // CreateLogin implements [service.LoginStatements].
 func (ls loginStatements) CreateLogin(ctx context.Context, entity *domain.Login) error {
-	flows, err := json.Marshal(entity.Flows)
-	if err != nil {
-		return err
-	}
-	_, err = ls.client.Exec(ctx, createLoginStmt, entity.ProjectID, entity.Slug, flows, entity.CreatedAt)
+	_, err := ls.client.Exec(ctx, createLoginStmt, entity.ProjectID, entity.Slug, entity.Name, entity.CreatedAt)
+	return wrapError(err)
+}
+
+// SetLoginName implements [service.LoginStatements].
+func (ls loginStatements) SetLoginName(ctx context.Context, projectID, slug, name string) error {
+	_, err := ls.client.Exec(ctx, setLoginNameStmt, name, projectID, slug)
 	return wrapError(err)
 }
 
@@ -131,12 +134,8 @@ func queryAll[T any](ctx context.Context, client queryExecutor, scan pgx.RowToFu
 func scanLogin(row pgx.CollectableRow) (*domain.Login, error) {
 	var (
 		entity domain.Login
-		flows  []byte
 	)
-	if err := row.Scan(&entity.ProjectID, &entity.Slug, &flows, &entity.CreatedAt); err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(flows, &entity.Flows); err != nil {
+	if err := row.Scan(&entity.ProjectID, &entity.Slug, &entity.Name, &entity.CreatedAt); err != nil {
 		return nil, err
 	}
 	return &entity, nil

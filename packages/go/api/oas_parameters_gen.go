@@ -111,13 +111,6 @@ type CreateInvitationParams struct {
 	ProjectID ProjectID
 }
 
-// CreateLoginParams is parameters of createLogin operation.
-type CreateLoginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
 // CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
 type CreatePlatformAuthAttemptChallengeParams struct {
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
@@ -1690,6 +1683,13 @@ type PublishFlowDefinitionParams struct {
 
 // PublishIdpParams is parameters of publishIdp operation.
 type PublishIdpParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// PublishLoginsParams is parameters of publishLogins operation.
+type PublishLoginsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID

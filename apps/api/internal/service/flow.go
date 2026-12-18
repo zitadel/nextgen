@@ -171,6 +171,15 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 	if req.Name != nil {
 		pin, ok := pinned[*req.Name]
 		if !ok {
+			// A Login's flow is pinned under the Login's name; the client
+			// names it as the Login knows it.
+			for handle, owned := range pinned {
+				if _, name := domain.SplitLoginFlowName(handle); name == *req.Name {
+					pin, ok = owned, true
+				}
+			}
+		}
+		if !ok {
 			return nil, domain.ErrFlowDefinitionNotFound()
 		}
 		def, err := s.v2Pool.Statements().GetFlowDefinitionByID(ctx, req.ProjectID, pin.RevisionID)

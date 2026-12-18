@@ -58,7 +58,7 @@ func TestOAuthMetadataOnAnApplicationsOrigin(t *testing.T) {
 		}))
 	}
 	for _, login := range []string{"on", "off"} {
-		require.NoError(t, stmts.CreateLogin(t.Context(), &domain.Login{ProjectID: project.ID, Slug: login, Flows: []string{login}}))
+		require.NoError(t, stmts.CreateLogin(t.Context(), &domain.Login{ProjectID: project.ID, Slug: login}))
 	}
 	web := registerApplication(t, project.ID, "web")
 	office := registerApplication(t, project.ID, "office")

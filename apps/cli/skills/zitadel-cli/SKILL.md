@@ -217,26 +217,38 @@ connected to it always reads the ones that match the server.
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
-- **A project whose `integrity_mode` is `pinned_logins` has no `deploy`.** A
-  Login names flows and serves what its last update gave it; an application
-  chooses its Login with `application set-login <application> <login>`
-  (`--origin` names the origins that belong to the application, `none` removes
-  the Login), live at once and with no Login update.
-  `apply <file>` saves one resource and changes nothing a Login serves: its
-  `data.logins_to_update` lists each Login that has not taken the change yet
-  with `update` (`would_succeed` or `would_fail`), `reasons` when it would
-  fail, `only_would_succeed` when the saved resource alone could be taken and,
-  in `next_commands`, the `logins update` to run. `logins update <slug>` checks
-  the result first and fails with `E_VALIDATION` (`details.reasons`: `resource`,
-  `rule`, `field`, `message`) when the update fails; `--only <kind/name>`
-  moves one resource, `--dry-run` checks only, `--all` updates every
-  Login whose update succeeds and lists the others with their reasons. `logins
-  list` and `logins status <slug>` say per Login whether an update would
-  succeed (status adds the applications using the Login),
-  `logins create <slug> --flow` and
-  `logins revert <slug> --to <version>` complete the group. `deploy`, `release`
-  and `deployment` are left out of `--help` there and fail naming `logins
-  update`.
+- **A project whose `integrity_mode` is `pinned_logins` has no `deploy`.** Its
+  `.zitadel/` holds shared resources (`schemas/`, `idps/`, `policies/`,
+  `branding/`), applications (`applications/<slug>.json`, which may carry
+  `"login": "<slug>"` and `"origins": [...]`) and one folder per Login:
+  `logins/<slug>/login.json` (its `name`) and `logins/<slug>/flows/*.json`. A
+  flow belongs to its Login only, two Logins may each have a flow with the same
+  file name, and a flow's `audience` is not used: an application chooses its
+  Login.
+  `apply` saves the whole folder in one request: a new Login folder creates
+  the Login, an unchanged file saves nothing, and nothing a Login serves
+  changes. Its output and `data.logins` say per Login whether an update would
+  succeed (`login.update`: `would_succeed` or `would_fail`, with
+  `login.reasons`); `data.saved` lists what got a new revision and
+  `data.not_in_folder` what the server holds that the folder does not, which
+  is never deleted. `apply <path>` saves one file or one Login's folder.
+  `apply --update` updates every Login after saving and then sets each
+  application's Login and origins; a Login whose update would fail is skipped.
+  `--all-or-nothing` updates none when one would fail and exits with
+  `E_VALIDATION`. Without `--update`, an application naming a Login that was
+  never updated is reported as "could not set" and the rest stays saved.
+  `--dry-run` writes nothing. A refused file fails with `E_VALIDATION`
+  (`details.reasons`: `resource`, `rule`, `field`, `message`).
+  `logins update <slug>` updates one Login and fails with `E_VALIDATION`
+  (`details.reasons`) when the update fails; `--only <kind/name>` moves one
+  resource, `--dry-run` checks only, `--all` updates every Login whose update
+  succeeds and lists the others with their reasons. `logins list` and `logins
+  status <slug>` say per Login whether an update would succeed (status adds
+  the applications using the Login), `logins revert <slug> --to <version>`
+  goes back, and `application set-login <application> <login>` changes an
+  application's Login at once (`--origin` names its origins, `none` removes
+  the Login). `deploy`, `release` and `deployment` are left out of `--help`
+  there and fail naming `logins update`.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where

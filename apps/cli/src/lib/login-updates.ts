@@ -12,15 +12,6 @@ export interface LoginReason {
 /** Whether an update of a Login would succeed, as the server says it. */
 export type LoginUpdateOutcome = "would_succeed" | "would_fail";
 
-/** A Login that has not taken a saved change yet, as the save's answer lists it. */
-export interface LoginToUpdate {
-  readonly login: string;
-  readonly link: string;
-  readonly update: LoginUpdateOutcome;
-  readonly only_would_succeed?: readonly string[];
-  readonly reasons?: readonly LoginReason[];
-}
-
 /** What a failed Login request said, when the server named a reason. */
 export interface LoginRefusal {
   readonly code: string;

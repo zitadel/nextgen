@@ -279,6 +279,8 @@ paths:
     $ref: endpoints/logins/methods.yaml
   /projects/{project_id}/logins/update_all:
     $ref: endpoints/logins/update_all/methods.yaml
+  /projects/{project_id}/logins/apply:
+    $ref: endpoints/logins/apply/methods.yaml
   /projects/{project_id}/logins/{login_slug}:
     $ref: endpoints/logins/by_slug/methods.yaml
   /projects/{project_id}/logins/{login_slug}/update:

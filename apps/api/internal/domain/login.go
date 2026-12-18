@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // PrefixLogin is the error code prefix of a Login.
 const PrefixLogin ResourcePrefix = "logins"
@@ -8,15 +11,31 @@ const PrefixLogin ResourcePrefix = "logins"
 // PrefixLoginVersion prefixes the id of a Login's version.
 const PrefixLoginVersion ResourcePrefix = "lver"
 
-// Login names the flow definitions it serves and has versions. A project in
-// the pinned_logins integrity mode serves an application through the Login
-// the application chose.
+// Login owns flow definitions and has versions. A project in the
+// pinned_logins integrity mode serves an application through the Login the
+// application chose.
 type Login struct {
 	ProjectID string
 	Slug      string
-	// Flows are the names of the flow definitions the Login serves, sorted.
-	Flows     []string
+	// Name is what people call the Login. Empty when none was given.
+	Name      string
 	CreatedAt time.Time
+}
+
+// LoginFlowName is the name a flow of a Login is stored under: no other
+// Login's flow shares it.
+func LoginFlowName(login, flow string) string {
+	return login + "/" + flow
+}
+
+// SplitLoginFlowName returns the Login that owns a stored flow name and the
+// name the Login knows the flow by. The Login is empty for a flow of none.
+func SplitLoginFlowName(stored string) (login, flow string) {
+	login, flow, owned := strings.Cut(stored, "/")
+	if !owned {
+		return "", stored
+	}
+	return login, flow
 }
 
 // LoginVersion is what a Login served from one update or revert on. The

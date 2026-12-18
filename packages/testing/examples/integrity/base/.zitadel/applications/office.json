@@ -12,5 +12,9 @@
         "http://backoffice.localhost:3000/callback"
       ]
     }
+  ],
+  "login": "backoffice",
+  "origins": [
+    "http://backoffice.localhost:3000"
   ]
 }

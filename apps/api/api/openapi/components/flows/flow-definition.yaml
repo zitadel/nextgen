@@ -30,8 +30,8 @@ properties:
       the platform ignores it.
   name:
     type: string
-    pattern: '^[a-z][a-z0-9-]*$'
-    x-zitadel-pattern-message: "must start with a lowercase letter and use only lowercase letters, digits and -"
+    pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)?$'
+    x-zitadel-pattern-message: "must start with a lowercase letter and use only lowercase letters, digits and -, after the Login's slug and a / when a Login owns the flow"
     examples: [ standard-login, combined-auth ]
     description: |
       Stable identifier for this flow, and the name a cross-flow `switch` or

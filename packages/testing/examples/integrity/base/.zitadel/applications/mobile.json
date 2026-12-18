@@ -12,5 +12,6 @@
         "https://mobile.example.com/callback"
       ]
     }
-  ]
+  ],
+  "login": "main"
 }

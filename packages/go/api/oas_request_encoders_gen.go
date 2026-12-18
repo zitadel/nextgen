@@ -192,20 +192,6 @@ func encodeCreateInvitationRequest(
 	return nil
 }
 
-func encodeCreateLoginRequest(
-	req *CreateLoginReq,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreateMyPersonalAccessTokenRequest(
 	req *CreatePersonalAccessTokenRequest,
 	r *http.Request,
@@ -278,20 +264,6 @@ func encodeCreatePlatformDeploymentRequest(
 
 func encodeCreatePlatformFlowRequest(
 	req *CreateFlowRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreatePlatformLoginRequest(
-	req *CreatePlatformLoginReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -626,6 +598,20 @@ func encodePublishIdpRequest(
 	return nil
 }
 
+func encodePublishLoginsRequest(
+	req *PublishLoginsReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePublishPlatformApplicationRequest(
 	req *CreateApplicationRequest,
 	r *http.Request,
@@ -670,6 +656,20 @@ func encodePublishPlatformFlowDefinitionRequest(
 
 func encodePublishPlatformIdpRequest(
 	req *CreateIdpRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodePublishPlatformLoginsRequest(
+	req *PublishPlatformLoginsReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

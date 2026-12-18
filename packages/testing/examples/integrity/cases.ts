@@ -1,9 +1,12 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { type Answer, BACKOFFICE_ORIGIN, type Demo, MAIN_ORIGIN } from "./demo";
 
 /** The integrity mode the demo project runs in on this branch. */
 export const mode: "off" | "validate_on_save" | "pinned_logins" = "pinned_logins";
 
-const FLOW_SCHEMA_URI = "https://zitadel.com/schemas/v1/flow-definition.json";
 const PASSWORD = "correct-horse-battery-staple";
 const EMAIL = "ada@example.com";
 
@@ -54,8 +57,8 @@ function schemaWith(demo: Demo, properties: Record<string, boolean>) {
 }
 
 /** A fixture flow whose sign-up steps also collect the fields. */
-function flowCollecting(demo: Demo, name: string, fields: string[]) {
-  const flow = demo.document("flows", name);
+function flowCollecting(demo: Demo, login: string, name: string, fields: string[]) {
+  const flow = demo.flow(login, name);
   for (const step of flow.steps) {
     if (step.name === "register" || step.name === "register-sso") {
       step.fields.push(...fields);
@@ -64,11 +67,33 @@ function flowCollecting(demo: Demo, name: string, fields: string[]) {
   return flow;
 }
 
-function saveFlow(demo: Demo, flow: unknown): Promise<Answer> {
-  return demo.call("POST", "/flow_definitions", {
-    schema_uri: FLOW_SCHEMA_URI,
-    flow_definition: flow,
-  });
+/** Saves one flow of a Login, as `apply` saves a single file. */
+function saveFlow(demo: Demo, login: string, flow: unknown): Promise<Answer> {
+  return demo.call("POST", "/logins/apply", { logins: [{ slug: login, flows: [flow] }] });
+}
+
+/** Where a Login stands in the answer of an apply. */
+// biome-ignore lint/suspicious/noExplicitAny: the demo reads whatever the server answers.
+function standing(answer: Answer, login: string): any {
+  return (answer.body?.logins ?? []).find(
+    (entry: { login: { slug: string } }) => entry.login.slug === login,
+  )?.login;
+}
+
+/** A copy of the fixture's folder that a case can edit. */
+function copyOfFixture(demo: Demo): string {
+  const folder = mkdtempSync(join(tmpdir(), "integrity-"));
+  cpSync(join(demo.fixture, ".zitadel"), join(folder, ".zitadel"), { recursive: true });
+  return folder;
+}
+
+/** Rewrites one JSON file of a folder. */
+// biome-ignore lint/suspicious/noExplicitAny: the cases edit fixture documents freely.
+function edit(folder: string, file: string, change: (document: any) => void): void {
+  const path = join(folder, ".zitadel", file);
+  const document = JSON.parse(readFileSync(path, "utf8"));
+  change(document);
+  writeFileSync(path, `${JSON.stringify(document, null, 2)}\n`);
 }
 
 /** Whether the sign-up step an origin serves asks for `company`. */
@@ -225,85 +250,22 @@ function shown(signUp: SignUp): string {
  * save changes nothing a Login serves; a Login moves only when it is updated.
  */
 export async function cases(demo: Demo): Promise<void> {
-  demo.step("Setup: save the fixture's resources one by one");
-  const schema = await demo.call("POST", "/schemas", demo.document("schemas", "end-user"));
-  const saves = [
-    schema,
-    await demo.call("POST", "/idps", { idp: demo.document("idps", "google") }),
-    await demo.call("POST", "/policies", demo.document("policies", "authentication")),
-    await demo.call("POST", "/policies", demo.document("policies", "factor_enrollment")),
-    await saveFlow(demo, demo.document("flows", "main-login")),
-    await saveFlow(demo, demo.document("flows", "backoffice-login")),
-  ];
+  demo.step("Case 16: on an empty project, zitadel apply --update of the fixture alone");
+  const sixteen = await demo.cli(["apply", "--update", "--non-interactive"]);
+  const sixteenWeb = await signUpOn(demo, MAIN_ORIGIN);
+  const sixteenOffice = await signUpOn(demo, BACKOFFICE_ORIGIN);
   demo.expect(
-    "setup: every resource is saved",
-    saves.every((save) => save.status === 200 || save.status === 201),
-    saves.map((save) => save.status).join(" "),
+    "case 16: one run creates both Logins, updates them and sets each application's Login",
+    sixteen.exitCode === 0 &&
+      sixteen.output.includes("Updated 2 of 2 Logins.") &&
+      /web\s+uses the Login main on/.test(sixteen.output) &&
+      /office\s+uses the Login backoffice on/.test(sixteen.output),
+    `exit ${sixteen.exitCode}`,
   );
-
-  demo.step("Setup: OAuth settings, which no save writes on their own");
-  const oauth = await demo.call("POST", "/releases/build", {
-    bundle: { ...demo.bundle(), oauth: { enabled: true } },
-    message: "OAuth settings",
-  });
-  demo.expect("setup: the OAuth settings are saved", oauth.status === 201, String(oauth.status));
-
-  demo.step("Setup: create the Logins main and backoffice, and update both");
-  const created = [
-    await demo.call("POST", "/logins", { slug: "main", flows: ["main-login"] }),
-    await demo.call("POST", "/logins", { slug: "backoffice", flows: ["backoffice-login"] }),
-  ];
   demo.expect(
-    "setup: both Logins are created, with no origins and no version yet",
-    created.every(
-      (login) =>
-        login.status === 200 && login.body?.version === "" && login.body?.origins === undefined,
-    ),
-    created.map((login) => login.status).join(" "),
-  );
-  const mainFirst = await demo.call("POST", "/logins/main/update");
-  const backofficeFirst = await demo.call("POST", "/logins/backoffice/update");
-  demo.expect(
-    "setup: both Logins are updated",
-    mainFirst.body?.updated === true && backofficeFirst.body?.updated === true,
-    `${mainFirst.status} ${backofficeFirst.status}`,
-  );
-
-  demo.step("Setup: the applications web, office and mobile, each choosing its Login");
-  const unserved = await signUpOn(demo, MAIN_ORIGIN);
-  demo.expect(
-    "setup: an origin of no application is not served",
-    unserved.status === 409 && unserved.code === "logins.origin_not_served",
-    shown(unserved),
-  );
-  const web = await demo.call("POST", "/applications", {
-    application: demo.document("applications", "web"),
-    login: "main",
-    origins: [MAIN_ORIGIN],
-  });
-  const office = await demo.call("POST", "/applications", {
-    application: demo.document("applications", "office"),
-    login: "backoffice",
-    origins: [BACKOFFICE_ORIGIN],
-  });
-  const mobile = await demo.call("POST", "/applications", {
-    application: demo.document("applications", "mobile"),
-    login: "main",
-  });
-  demo.expect(
-    "setup: the applications are saved",
-    [web, office, mobile].every((application) => application.status === 201),
-    [web, office, mobile].map((application) => application.status).join(" "),
-  );
-  const mobileClient = mobile.body?.definition?.clients?.[0];
-  const throughMobile = (origin: string) =>
-    signUpThroughClient(demo, origin, mobileClient?.client_id, mobileClient?.redirect_uris?.[0]);
-  const onWeb = await signUpOn(demo, MAIN_ORIGIN);
-  const onOffice = await signUpOn(demo, BACKOFFICE_ORIGIN);
-  demo.expect(
-    "setup: each origin is served the Login its application chose",
-    onWeb.flow === "main-login" && onOffice.flow === "backoffice-login",
-    `web: ${shown(onWeb)}; office: ${shown(onOffice)}`,
+    "case 16: each origin is served the Login its application names",
+    sixteenWeb.flow === "main-login" && sixteenOffice.flow === "backoffice-login",
+    `web: ${shown(sixteenWeb)}; office: ${shown(sixteenOffice)}`,
   );
 
   const counted = async () => ({
@@ -311,6 +273,60 @@ export async function cases(demo: Demo): Promise<void> {
     deployments: (await demo.call("GET", "/deployments?limit=100")).body?.deployments
       ?.length as number,
   });
+  /** The id of every revision the project holds of a schema, a flow or a policy. */
+  const revisions = async () => {
+    const listed = [
+      await demo.call("GET", "/schemas?limit=100"),
+      await demo.call("GET", "/flow_definitions?limit=100"),
+      await demo.call("GET", "/policies?limit=100"),
+    ];
+    const ids = JSON.stringify(listed.map((answer) => answer.body)).match(
+      /"(id|revision_id)":"[^"]+"/g,
+    );
+    return `${listed.map((answer) => answer.status).join(" ")} ${(ids ?? []).sort().join(",")}`;
+  };
+
+  demo.step("Case 18: a second zitadel apply with no file changes");
+  const revisionsBefore = await revisions();
+  const eighteen = await demo.cli(["apply", "--non-interactive"]);
+  demo.expect(
+    "case 18: nothing is saved, no revision is created, every Login is up to date",
+    eighteen.exitCode === 0 &&
+      eighteen.output.includes("Nothing to save.") &&
+      /main\s+up to date/.test(eighteen.output) &&
+      /backoffice\s+up to date/.test(eighteen.output) &&
+      revisionsBefore.startsWith("200 200 200 ") &&
+      (await revisions()) === revisionsBefore,
+    `exit ${eighteen.exitCode}`,
+  );
+
+  demo.step("Setup: OAuth settings, and the applications as the server holds them");
+  const oauth = await demo.call("POST", "/logins/apply", {
+    bundle: { oauth: { enabled: true } },
+    update: true,
+  });
+  demo.expect("setup: the OAuth settings are saved", oauth.status === 200, String(oauth.status));
+  const mainFirst = await demo.call("GET", "/logins/main");
+  const applications = await demo.call("POST", "/applications/query", {});
+  const application = (slug: string) => ({
+    body: (applications.body?.applications ?? []).find(
+      (entry: { slug: string }) => entry.slug === slug,
+    ),
+  });
+  const web = application("web");
+  const office = application("office");
+  const mobile = application("mobile");
+  const schemas = await demo.call("GET", "/schemas?limit=100");
+  const schema = { body: (schemas.body?.schemas ?? [])[0] };
+  const mobileClient = mobile.body?.definition?.clients?.[0];
+  const throughMobile = (origin: string) =>
+    signUpThroughClient(demo, origin, mobileClient?.client_id, mobileClient?.redirect_uris?.[0]);
+  demo.expect(
+    "setup: the applications and the schema are read",
+    web.body?.id !== undefined && office.body?.id !== undefined && schema.body?.id !== undefined,
+    `${applications.status} ${schemas.status}`,
+  );
+
   const before = await counted();
 
   demo.step("Setup: a user with a password, and a sign-in opened on the second origin");
@@ -357,15 +373,19 @@ export async function cases(demo: Demo): Promise<void> {
   );
 
   demo.step("Case 3: save main-login with company on its sign-up step");
-  const three = await saveFlow(demo, flowCollecting(demo, "main-login", ["company"]));
+  const three = await saveFlow(
+    demo,
+    "main",
+    flowCollecting(demo, "main", "main-login", ["company"]),
+  );
   demo.expect(
     "case 3: saved; main listed, update would_succeed",
     three.status < 300 &&
-      listed(three).length === 1 &&
-      listed(three)[0]?.login === "main" &&
-      listed(three)[0]?.update === "would_succeed" &&
-      listed(three)[0]?.reasons === undefined,
-    `${three.status} ${summary(listed(three))}`,
+      JSON.stringify(three.body?.saved) === JSON.stringify(["flow_definition/main/main-login"]) &&
+      standing(three, "main")?.update === "would_succeed" &&
+      standing(three, "main")?.reasons === undefined &&
+      standing(three, "backoffice")?.update === "would_fail",
+    `${three.status} main:${standing(three, "main")?.update} backoffice:${standing(three, "backoffice")?.update}`,
   );
 
   demo.step("Case 4: update main");
@@ -528,7 +548,7 @@ export async function cases(demo: Demo): Promise<void> {
   demo.expect(
     "cli: apply saves one file and prints each Login that has not taken the change, with the command to run next",
     saved.exitCode === 0 &&
-      saved.output.includes("Saved. Nothing is live yet.") &&
+      saved.output.includes("Saved 1 resource. Nothing is live yet.") &&
       /backoffice\s+update would succeed\s+.*logins update backoffice/.test(saved.output) &&
       /main\s+update would fail/.test(saved.output) &&
       saved.output.includes("updating only the schema would succeed") &&
@@ -584,8 +604,8 @@ export async function cases(demo: Demo): Promise<void> {
   const again = [
     await demo.call("POST", "/policies", demo.document("policies", "authentication")),
     await demo.call("POST", "/schemas", demo.document("schemas", "end-user")),
-    await saveFlow(demo, demo.document("flows", "main-login")),
-    await saveFlow(demo, demo.document("flows", "backoffice-login")),
+    await saveFlow(demo, "main", demo.flow("main", "main-login")),
+    await saveFlow(demo, "backoffice", demo.flow("backoffice", "backoffice-login")),
     await demo.call("POST", "/logins/main/update"),
     await demo.call("POST", "/logins/backoffice/update"),
   ];
@@ -611,7 +631,7 @@ export async function cases(demo: Demo): Promise<void> {
   demo.step("Case 11: update Login main");
   const elevenSaved = [
     await demo.call("POST", "/schemas", schemaWith(demo, { company: true })),
-    await saveFlow(demo, flowCollecting(demo, "main-login", ["company"])),
+    await saveFlow(demo, "main", flowCollecting(demo, "main", "main-login", ["company"])),
   ];
   demo.expect(
     "case 11: company is saved as a required field, collected by main-login",
@@ -688,7 +708,9 @@ export async function cases(demo: Demo): Promise<void> {
   );
 
   demo.step("Case 15: a Login with no version yet, and an application pointed at it");
-  const empty = await demo.call("POST", "/logins", { slug: "empty", flows: ["main-login"] });
+  const empty = await demo.call("POST", "/logins/apply", {
+    logins: [{ slug: "empty", flows: [demo.flow("main", "main-login")] }],
+  });
   const fifteen = await demo.call("PUT", `/applications/${web.body?.id}/settings/login`, {
     login: "empty",
   });
@@ -741,4 +763,145 @@ export async function cases(demo: Demo): Promise<void> {
     saidLater.length === 0,
     saidLater.length === 0 ? "none" : "found",
   );
+
+  const versions = async () =>
+    [
+      (await demo.call("GET", "/logins/main")).body?.version,
+      (await demo.call("GET", "/logins/backoffice")).body?.version,
+    ].join(" ");
+  const work = copyOfFixture(demo);
+  try {
+    demo.step("Before case 17: the fixture applied again with --update");
+    const restored = await demo.cli(["apply", "--update", "--non-interactive"], work);
+    demo.expect("before case 17: applied", restored.exitCode === 0, `exit ${restored.exitCode}`);
+
+    demo.step("Case 17: zitadel apply without --update, after adding a property to the schema");
+    edit(work, "schemas/end-user.json", (schema) => {
+      schema.properties.nickname = { type: "string", description: "What to call the user." };
+    });
+    const versionsBefore17 = await versions();
+    const seventeen = await demo.cli(["apply", "--non-interactive"], work);
+    demo.expect(
+      "case 17: saved, reported per Login, and no Login serves anything new",
+      seventeen.exitCode === 0 &&
+        seventeen.output.includes("Saved 1 resource. Nothing is live yet.") &&
+        /main\s+update would succeed/.test(seventeen.output) &&
+        /backoffice\s+update would succeed/.test(seventeen.output) &&
+        (await versions()) === versionsBefore17,
+      `exit ${seventeen.exitCode}`,
+    );
+    await demo.cli(["apply", "--update", "--non-interactive"], work);
+
+    demo.step("Case 19: change logins/main/flows/main-login.json only");
+    edit(work, "logins/main/flows/main-login.json", (flow) => {
+      for (const step of flow.steps) {
+        if (step.name === "register" || step.name === "register-sso") {
+          step.fields.push("nickname");
+        }
+      }
+    });
+    const nineteen = await demo.cli(["apply", "--non-interactive"], work);
+    const nineteenMain = await demo.call("GET", "/logins/main");
+    const nineteenBackoffice = await demo.call("GET", "/logins/backoffice");
+    demo.expect(
+      "case 19: only main has a pending change; backoffice is up to date",
+      nineteen.exitCode === 0 &&
+        /main\s+update would succeed/.test(nineteen.output) &&
+        /backoffice\s+up to date/.test(nineteen.output) &&
+        JSON.stringify(
+          (nineteenMain.body?.updates ?? []).map((update: { resource: string }) => update.resource),
+        ) === JSON.stringify(["flow_definition/main/main-login"]) &&
+        (nineteenBackoffice.body?.updates ?? []).length === 0,
+      `exit ${nineteen.exitCode}`,
+    );
+
+    demo.step("Case 20: apply --update --all-or-nothing with one Login whose update would fail");
+    edit(work, "schemas/end-user.json", (schema) => {
+      schema.properties.company = { type: "string", description: "The user's company." };
+      schema.required.push("company");
+    });
+    edit(work, "logins/main/flows/main-login.json", (flow) => {
+      for (const step of flow.steps) {
+        if (step.name === "register" || step.name === "register-sso") {
+          step.fields.push("company");
+        }
+      }
+    });
+    const versionsBefore20 = await versions();
+    const twenty = await demo.cli(
+      ["apply", "--update", "--all-or-nothing", "--non-interactive"],
+      work,
+    );
+    demo.expect(
+      "case 20: nothing is updated, the exit is not zero, and the reason is printed",
+      twenty.exitCode !== 0 &&
+        twenty.output.includes("No Login was updated.") &&
+        twenty.output.includes("An update of backoffice would fail:") &&
+        twenty.output.includes("backoffice-login does not collect the required field company") &&
+        (await versions()) === versionsBefore20,
+      `exit ${twenty.exitCode}`,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+
+  const twins = copyOfFixture(demo);
+  try {
+    demo.step("Case 21: two Logins each with a flow file named sign-in.json");
+    // The folder holds only the Logins shop and admin; main and backoffice stay on the server.
+    for (const [from, to, flow] of [
+      ["main", "shop", "main-login"],
+      ["backoffice", "admin", "backoffice-login"],
+    ] as const) {
+      const source = join(twins, ".zitadel", "logins", from);
+      const target = join(twins, ".zitadel", "logins", to);
+      cpSync(source, target, { recursive: true });
+      rmSync(source, { recursive: true, force: true });
+      cpSync(join(target, "flows", `${flow}.json`), join(target, "flows", "sign-in.json"));
+      rmSync(join(target, "flows", `${flow}.json`));
+      edit(twins, `logins/${to}/flows/sign-in.json`, (document) => {
+        document.name = "sign-in";
+      });
+      edit(twins, `logins/${to}/login.json`, (document) => {
+        document.name = to;
+      });
+    }
+    edit(twins, "applications/web.json", (document) => {
+      document.login = "shop";
+    });
+    edit(twins, "applications/office.json", (document) => {
+      document.login = "admin";
+    });
+    edit(twins, "applications/mobile.json", (document) => {
+      document.login = "shop";
+    });
+    const twentyOne = await demo.cli(["apply", "--update", "--non-interactive"], twins);
+    const shop = await demo.call("GET", "/logins/shop");
+    const admin = await demo.call("GET", "/logins/admin");
+    const onShop = await signUpOn(demo, MAIN_ORIGIN);
+    const onAdmin = await signUpOn(demo, BACKOFFICE_ORIGIN);
+    demo.expect(
+      "case 21: each Login owns a flow named sign-in, and each origin is served its own",
+      twentyOne.exitCode === 0 &&
+        JSON.stringify(shop.body?.flows) === JSON.stringify(["sign-in"]) &&
+        JSON.stringify(admin.body?.flows) === JSON.stringify(["sign-in"]) &&
+        onShop.flow === "main-login" &&
+        onAdmin.flow === "backoffice-login",
+      `exit ${twentyOne.exitCode}; web: ${shown(onShop)}; office: ${shown(onAdmin)}`,
+    );
+    demo.expect(
+      "case 21: the Logins that left the folder are listed, not deleted",
+      /On the server but not in the folder:[\s\S]*login\/backoffice[\s\S]*login\/main/.test(
+        twentyOne.output,
+      ),
+      "see above",
+    );
+    demo.expect(
+      "cli: none of the words this mode leaves out in what apply prints",
+      !wording.test(twentyOne.output),
+      "none",
+    );
+  } finally {
+    rmSync(twins, { recursive: true, force: true });
+  }
 }

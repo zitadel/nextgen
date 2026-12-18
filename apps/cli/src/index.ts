@@ -17,7 +17,6 @@ import Claim from "./cli/commands/claim";
 import Console from "./cli/commands/server/console";
 import Deploy from "./cli/commands/deploy";
 import Apply from "./cli/commands/apply";
-import LoginsCreate from "./cli/commands/logins/create";
 import LoginsList from "./cli/commands/logins/list";
 import LoginsRevert from "./cli/commands/logins/revert";
 import LoginsStatus from "./cli/commands/logins/status";
@@ -124,7 +123,6 @@ export const WORKFLOW_COMMANDS = {
   "invitation:create": InvitationCreate,
   "invitation:get": InvitationGet,
   "invitation:list": InvitationList,
-  "logins:create": LoginsCreate,
   "logins:list": LoginsList,
   "logins:revert": LoginsRevert,
   "logins:status": LoginsStatus,

@@ -91,9 +91,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateInvitationOperation: []string{
 		"role_assignment.create",
 	},
-	CreateLoginOperation: []string{
-		"project.write",
-	},
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
 	},
@@ -108,9 +105,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreatePlatformDeploymentOperation: []string{
 		"deployment.write",
-	},
-	CreatePlatformLoginOperation: []string{
-		"project.write",
 	},
 	CreatePlatformReleaseOperation: []string{
 		"release.write",
@@ -521,6 +515,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishIdpOperation: []string{
 		"idp.write",
 	},
+	PublishLoginsOperation: []string{
+		"project.write",
+	},
 	PublishPlatformApplicationOperation: []string{
 		"application.write",
 	},
@@ -532,6 +529,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	PublishPlatformIdpOperation: []string{
 		"idp.write",
+	},
+	PublishPlatformLoginsOperation: []string{
+		"project.write",
 	},
 	PublishPlatformPolicyOperation: []string{
 		"policy.write",

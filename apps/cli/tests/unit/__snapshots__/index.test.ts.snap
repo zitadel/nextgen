@@ -99,6 +99,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "verbose",
   ],
   "apply": [
+    "all-or-nothing",
     "color",
     "cwd",
     "debug",
@@ -109,6 +110,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "non-interactive",
     "server",
     "telemetry",
+    "update",
     "verbose",
   ],
   "auth-method:passkey:disable": [
@@ -697,20 +699,6 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "server",
     "telemetry",
     "timeout",
-    "verbose",
-  ],
-  "logins:create": [
-    "color",
-    "cwd",
-    "debug",
-    "dry-run",
-    "env",
-    "env-file",
-    "flow",
-    "input",
-    "non-interactive",
-    "server",
-    "telemetry",
     "verbose",
   ],
   "logins:list": [

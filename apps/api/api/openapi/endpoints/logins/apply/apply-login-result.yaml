@@ -1,0 +1,23 @@
+title: ApplyLoginResult
+type: object
+description: Where one Login stands after an apply.
+required:
+  - login
+  - created
+  - updated
+  - changed
+properties:
+  login:
+    $ref: ../login.yaml
+  created:
+    type: boolean
+    description: Whether the apply created the Login.
+  updated:
+    type: boolean
+    description: Whether the apply updated the Login. False without `update`, and for a skipped Login.
+  changed:
+    type: array
+    description: The resources the Login moved to in this apply.
+    items:
+      type: string
+      example: schema/end-user

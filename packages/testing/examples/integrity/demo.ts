@@ -5,7 +5,7 @@
  *
  * Run it with `turbo run example:integrity --filter=@zitadel/testing`.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,21 +47,15 @@ export interface Demo {
   expect(name: string, met: boolean, got: string): void;
   /** A document of the fixture, without its `$schema`. */
   // biome-ignore lint/suspicious/noExplicitAny: fixture documents are edited freely by the cases.
-  document(kind: "schemas" | "flows" | "idps" | "policies" | "applications", name: string): any;
-  /** The whole fixture as a configuration bundle. */
-  bundle(): Record<string, unknown>;
+  document(kind: "schemas" | "idps" | "policies", name: string): any;
+  /** A flow of one of the fixture's Logins, without its `$schema`. */
+  // biome-ignore lint/suspicious/noExplicitAny: fixture documents are edited freely by the cases.
+  flow(login: string, name: string): any;
 }
 
 function read(kind: string, file: string): Record<string, unknown> {
   const { $schema: _, ...document } = JSON.parse(readFileSync(join(FIXTURE, kind, file), "utf8"));
   return document;
-}
-
-function all(kind: string): Record<string, unknown>[] {
-  return readdirSync(join(FIXTURE, kind))
-    .filter((file) => file.endsWith(".json"))
-    .sort()
-    .map((file) => read(kind, file));
 }
 
 async function main(): Promise<void> {
@@ -144,12 +138,7 @@ async function main(): Promise<void> {
         console.log(`= ${met ? "PASS" : "FAIL"} ${name}: ${got}`);
       },
       document: (kind, name) => read(kind, `${name}.json`),
-      bundle: () => ({
-        schemas: all("schemas"),
-        flow_definitions: all("flows"),
-        idps: all("idps"),
-        policies: all("policies"),
-      }),
+      flow: (login, name) => read(join("logins", login, "flows"), `${name}.json`),
     };
     await demo.call("PATCH", "/variables", {
       GOOGLE_CLIENT_ID: "demo-client-id",

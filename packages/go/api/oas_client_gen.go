@@ -444,18 +444,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
-	// CreateLogin invokes createLogin operation.
-	//
-	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-	//
-	// The Login serves nothing until `updateLogin`
-	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-	// choose it before that. An application chooses it with `setApplicationLogin`
-	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-	//
-	// POST /projects/{project_id}/logins
-	CreateLogin(ctx context.Context, request *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error)
 	// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
 	//
 	// Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -690,21 +678,6 @@ type Invoker interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
-	// CreatePlatformLogin invokes createPlatformLogin operation.
-	//
-	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-	//
-	// The Login serves nothing until `updateLogin`
-	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-	// choose it before that. An application chooses it with `setApplicationLogin`
-	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-	//
-	// The platform's own `createLogin`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/logins
-	CreatePlatformLogin(ctx context.Context, request *CreatePlatformLoginReq) (CreatePlatformLoginRes, error)
 	// CreatePlatformRelease invokes createPlatformRelease operation.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -3179,6 +3152,36 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/idps
 	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
+	// PublishLogins invokes publishLogins operation.
+	//
+	// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+	// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+	// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+	// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+	// an application chooses its Login. `applications` holds each application with the live settings its
+	// file carries.
+	//
+	// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+	// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+	// resource, and nothing is saved.
+	//
+	// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+	// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+	// updated when the update of one would fail, and `updates_refused` is true.
+	//
+	// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+	// setting is reported in `applications` and the rest stays saved.
+	//
+	// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+	// does not. `dry_run` answers the same and writes nothing.
+	//
+	// POST /projects/{project_id}/logins/apply
+	PublishLogins(ctx context.Context, request *PublishLoginsReq, params PublishLoginsParams) (PublishLoginsRes, error)
 	// PublishPlatformApplication invokes publishPlatformApplication operation.
 	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -3302,6 +3305,39 @@ type Invoker interface {
 	//
 	// POST /platform/idps
 	PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	// PublishPlatformLogins invokes publishPlatformLogins operation.
+	//
+	// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+	// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+	// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+	// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+	// an application chooses its Login. `applications` holds each application with the live settings its
+	// file carries.
+	//
+	// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+	// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+	// resource, and nothing is saved.
+	//
+	// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+	// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+	// updated when the update of one would fail, and `updates_refused` is true.
+	//
+	// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+	// setting is reported in `applications` and the rest stays saved.
+	//
+	// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+	// does not. `dry_run` answers the same and writes nothing.
+	//
+	// The platform's own `publishLogins`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/apply
+	PublishPlatformLogins(ctx context.Context, request *PublishPlatformLoginsReq) (PublishPlatformLoginsRes, error)
 	// PublishPlatformPolicy invokes publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -7419,159 +7455,6 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 	return result, nil
 }
 
-// CreateLogin invokes createLogin operation.
-//
-// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-//
-// The Login serves nothing until `updateLogin`
-// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-// choose it before that. An application chooses it with `setApplicationLogin`
-// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-//
-// POST /projects/{project_id}/logins
-func (c *Client) CreateLogin(ctx context.Context, request *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error) {
-	res, err := c.sendCreateLogin(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendCreateLogin(ctx context.Context, request *CreateLoginReq, params CreateLoginParams) (res CreateLoginRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createLogin"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/logins"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreateLoginOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/logins"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreateLoginRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreateLoginOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreateLoginResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -8680,140 +8563,6 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 
 	stage = "DecodeResponse"
 	result, err := decodeCreatePlatformFlowResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// CreatePlatformLogin invokes createPlatformLogin operation.
-//
-// Creates a Login: a name and the flow definitions it serves. Only for a project whose
-// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
-//
-// The Login serves nothing until `updateLogin`
-// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
-// choose it before that. An application chooses it with `setApplicationLogin`
-// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
-//
-// The platform's own `createLogin`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/logins
-func (c *Client) CreatePlatformLogin(ctx context.Context, request *CreatePlatformLoginReq) (CreatePlatformLoginRes, error) {
-	res, err := c.sendCreatePlatformLogin(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendCreatePlatformLogin(ctx context.Context, request *CreatePlatformLoginReq) (res CreatePlatformLoginRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformLogin"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/logins"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformLoginOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/logins"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreatePlatformLoginRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreatePlatformLoginOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreatePlatformLoginResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -34942,6 +34691,177 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 	return result, nil
 }
 
+// PublishLogins invokes publishLogins operation.
+//
+// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+// an application chooses its Login. `applications` holds each application with the live settings its
+// file carries.
+//
+// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+// resource, and nothing is saved.
+//
+// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+// updated when the update of one would fail, and `updates_refused` is true.
+//
+// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+// setting is reported in `applications` and the rest stays saved.
+//
+// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+// does not. `dry_run` answers the same and writes nothing.
+//
+// POST /projects/{project_id}/logins/apply
+func (c *Client) PublishLogins(ctx context.Context, request *PublishLoginsReq, params PublishLoginsParams) (PublishLoginsRes, error) {
+	res, err := c.sendPublishLogins(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPublishLogins(ctx context.Context, request *PublishLoginsReq, params PublishLoginsParams) (res PublishLoginsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishLogins"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/logins/apply"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishLoginsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/logins/apply"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishLoginsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishLoginsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishLoginsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // PublishPlatformApplication invokes publishPlatformApplication operation.
 //
 // Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -35551,6 +35471,158 @@ func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpR
 
 	stage = "DecodeResponse"
 	result, err := decodePublishPlatformIdpResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PublishPlatformLogins invokes publishPlatformLogins operation.
+//
+// Saves the resources of a `.zitadel/` folder, or a part of it, in one transaction. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// `bundle` holds the resources every Login can use: schemas, identity providers, policies, branding
+// and the OAuth settings. Its `flow_definitions` and `applications` are not read. `logins` holds each
+// Login with the flows it owns: a Login the project lacks is created, and a flow belongs to its Login
+// only, so two Logins may each own a flow with the same name. A flow's `audience` is not used, because
+// an application chooses its Login. `applications` holds each application with the live settings its
+// file carries.
+//
+// A resource equal to the project's newest revision of it writes nothing. A resource that is refused
+// answers `422` with `integrity.would_break`, with one entry in `details.details.reasons` per refused
+// resource, and nothing is saved.
+//
+// Nothing a Login serves changes, unless `update` is set: then every Login that is behind is updated
+// after the save, and a Login whose update would fail is skipped. With `all_or_nothing` no Login is
+// updated when the update of one would fail, and `updates_refused` is true.
+//
+// An application's `login` and `origins` are applied last, as `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`) applies them. A refused
+// setting is reported in `applications` and the rest stays saved.
+//
+// Nothing is deleted. With `complete`, `not_in_folder` names what the project holds that the request
+// does not. `dry_run` answers the same and writes nothing.
+//
+// The platform's own `publishLogins`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/apply
+func (c *Client) PublishPlatformLogins(ctx context.Context, request *PublishPlatformLoginsReq) (PublishPlatformLoginsRes, error) {
+	res, err := c.sendPublishPlatformLogins(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendPublishPlatformLogins(ctx context.Context, request *PublishPlatformLoginsReq) (res PublishPlatformLoginsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishPlatformLogins"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/logins/apply"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishPlatformLoginsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/logins/apply"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishPlatformLoginsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishPlatformLoginsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishPlatformLoginsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

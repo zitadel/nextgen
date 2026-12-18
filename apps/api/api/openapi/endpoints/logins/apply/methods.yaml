@@ -1,0 +1,178 @@
+post:
+  operationId: publishLogins
+  x-zitadel-cli: apply
+  x-zitadel-availability: both
+  x-zitadel-destructive: true
+  x-zitadel-secret-only: true
+  summary: Publish a folder of Logins and shared resources
+  description: |
+    Saves the resources of a `.zitadel/` folder, or a part of it, in one
+    transaction. Only for a project whose `integrity_mode` is `pinned_logins`;
+    any other project answers `409` with `integrity.mode_mismatch`.
+
+    `bundle` holds the resources every Login can use: schemas, identity
+    providers, policies, branding and the OAuth settings. Its
+    `flow_definitions` and `applications` are not read. `logins` holds each Login with the flows it
+    owns: a Login the project lacks is created, and a flow belongs to its
+    Login only, so two Logins may each own a flow with the same name. A flow's
+    `audience` is not used, because an application chooses its Login.
+    `applications` holds each application with the live settings its file
+    carries.
+
+    A resource equal to the project's newest revision of it writes nothing.
+    A resource that is refused answers `422` with `integrity.would_break`,
+    with one entry in `details.details.reasons` per refused resource, and
+    nothing is saved.
+
+    Nothing a Login serves changes, unless `update` is set: then every Login
+    that is behind is updated after the save, and a Login whose update would
+    fail is skipped. With `all_or_nothing` no Login is updated when the update
+    of one would fail, and `updates_refused` is true.
+
+    An application's `login` and `origins` are applied last, as
+    `setApplicationLogin`
+    (`PUT /projects/{project_id}/applications/{application_id}/settings/login`)
+    applies them. A refused setting is reported in `applications` and the rest
+    stays saved.
+
+    Nothing is deleted. With `complete`, `not_in_folder` names what the project
+    holds that the request does not. `dry_run` answers the same and writes
+    nothing.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
+  security:
+    - oauth2:
+        - project.write
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            bundle:
+              $ref: ../../releases/build/configuration-bundle.yaml
+            logins:
+              type: array
+              description: The Logins, one per `.zitadel/logins/<slug>/`.
+              maxItems: 50
+              items:
+                type: object
+                required:
+                  - slug
+                  - flows
+                properties:
+                  slug:
+                    $ref: ../../../components/schemas/login-slug.yaml
+                  name:
+                    type: string
+                    description: What people call the Login. Left out keeps the name it has.
+                    maxLength: 200
+                    example: Main login
+                  flows:
+                    type: array
+                    description: The Login's flows, one per `.zitadel/logins/<slug>/flows/*.json`.
+                    maxItems: 50
+                    items:
+                      $ref: ../../../components/flows/flow-definition.yaml
+            applications:
+              type: array
+              description: The applications, one per `.zitadel/applications/<slug>.json`.
+              maxItems: 50
+              items:
+                type: object
+                required:
+                  - application
+                properties:
+                  application:
+                    $ref: ../../schemas/application.yaml
+                  login:
+                    type:
+                      - string
+                      - 'null'
+                    description: The Login the application chooses. `null` removes it; left out keeps it.
+                    example: main
+                  origins:
+                    type: array
+                    description: The origins that belong to the application. Left out keeps them.
+                    maxItems: 50
+                    items:
+                      type: string
+                      example: https://app.example.com
+            complete:
+              type: boolean
+              description: The request holds the whole folder, so the answer lists what the project holds beyond it.
+            update:
+              type: boolean
+              description: Update every Login after the save.
+            all_or_nothing:
+              type: boolean
+              description: With `update`, update no Login when the update of one would fail.
+            dry_run:
+              type: boolean
+              description: Check the apply and write nothing.
+  responses:
+    '200':
+      description: What the apply saved and where each Login stands.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - saved
+              - logins
+              - applications
+              - not_in_folder
+              - updates_refused
+            properties:
+              saved:
+                type: array
+                description: Each resource that got a new revision, as its kind and handle.
+                items:
+                  type: string
+                  example: schema/end-user
+              logins:
+                type: array
+                description: Every Login of the project, ordered by slug.
+                items:
+                  $ref: apply-login-result.yaml
+              applications:
+                type: array
+                description: Each application whose file carries live settings.
+                items:
+                  $ref: apply-application-result.yaml
+              not_in_folder:
+                type: array
+                description: What the project holds that a `complete` request does not.
+                items:
+                  type: string
+                  example: login/old
+              updates_refused:
+                type: boolean
+                description: Whether `all_or_nothing` stopped every update.
+    '400':
+      $ref: errors/publishLogins-bad-request.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: errors/publishLogins-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/publishLogins-forbidden.yaml
+    '404':
+      $ref: errors/publishLogins-not-found.yaml
+    '409':
+      $ref: errors/publishLogins-conflict.yaml
+    '422':
+      $ref: errors/publishLogins-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
