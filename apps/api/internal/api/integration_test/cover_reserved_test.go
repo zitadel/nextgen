@@ -69,10 +69,19 @@ func reservedCookie(t *testing.T, h *helpers.Harness, userID string) *http.Cooki
 // reservedCall is consoleCall against the reserved harness's server.
 func reservedCall(t *testing.T, h *helpers.Harness, cookie *http.Cookie, method, path, body string) (int, string) {
 	t.Helper()
+	return reservedCallWith(t, h, cookie, method, path, body, nil)
+}
+
+// reservedCallWith is reservedCall with the given request headers.
+func reservedCallWith(t *testing.T, h *helpers.Harness, cookie *http.Cookie, method, path, body string, headers http.Header) (int, string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, h.APIBaseURL(t)+path, strings.NewReader(body))
 	require.NoError(t, err)
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for name, values := range headers {
+		req.Header[name] = values
 	}
 	req.AddCookie(cookie)
 	if method != http.MethodGet {
