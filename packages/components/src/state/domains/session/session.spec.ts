@@ -515,6 +515,47 @@ describe("Session.signOut", () => {
     expect(signouts).toHaveLength(1);
   });
 
+  it("tells the other tabs once when a listener calls signOut() again", async ({
+    server,
+    session,
+    target,
+    otherTab: tab,
+  }) => {
+    await session.settled();
+    let tokens = 0;
+    server.use(
+      http.get("*/sessions/me/csrf", () => {
+        tokens += 1;
+        if (tokens > 1) {
+          return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+        }
+        return HttpResponse.json({ csrf_token: "csrf" });
+      }),
+    );
+    target.addEventListener(
+      "zitadel-signout",
+      () => {
+        void session.signOut({ target });
+      },
+      { once: true },
+    );
+
+    await session.signOut({ target });
+    await session.settled();
+    await tab.caughtUp();
+
+    expect(tab.heard).toEqual([{ change: "signed-out" }]);
+  });
+
+  it("keeps the same data object when a read finds the same user", async ({ session }) => {
+    await session.settled();
+    const before = session.get().data;
+
+    await session.refresh();
+
+    expect(session.get().data).toBe(before);
+  });
+
   it("shares one revoke between calls made at the same time", async ({
     server,
     session,

@@ -115,6 +115,10 @@ export class Session {
         if (!session.user_id) {
           return NOBODY;
         }
+        const held = this.store.snapshot.value?.data;
+        if (held?.user && JSON.stringify(held.user) === JSON.stringify(session)) {
+          return held;
+        }
         return Object.freeze({
           user: session,
           otherProject: false,
@@ -270,14 +274,18 @@ export class Session {
       };
       void emit(host, "zitadel-signout", detail);
     }
-    if (ended || (first && asked.data?.user)) {
+    if (ended || foundGone) {
       SessionBroadcast.shared()?.announce("signed-out");
     }
     const keepsShown =
       (!ended && asked.data?.otherProject === true) ||
       (redirectTo !== undefined && leavesDocument(redirectTo));
     const current = this.get();
-    const answerChanged = current.status !== asked.status || current.data !== asked.data;
+    const answerChanged =
+      current.status !== asked.status ||
+      current.data?.user?.user_id !== asked.data?.user?.user_id ||
+      current.data?.otherProject !== asked.data?.otherProject ||
+      (current.data === undefined) !== (asked.data === undefined);
     if (answerChanged) {
       void this.store.refresh();
     } else if (keepsShown && asked.data) {

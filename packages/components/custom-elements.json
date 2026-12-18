@@ -9607,6 +9607,15 @@
             },
             {
               "kind": "field",
+              "name": "projectOfSession",
+              "type": {
+                "text": "SessionProject | undefined"
+              },
+              "privacy": "private",
+              "description": "The project the held session was found for, so an update that resolves the same project does not\nlook the session up again."
+            },
+            {
+              "kind": "field",
               "name": "shownIdentity",
               "privacy": "private",
               "description": "The identity the host was last told about, so it hears of a change once."
@@ -13425,7 +13434,7 @@
               },
               "privacy": "private",
               "readonly": true,
-              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
+              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } const held = this.store.snapshot.value?.data; if (held?.user && JSON.stringify(held.user) === JSON.stringify(session)) { return held; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
             },
             {
               "kind": "field",

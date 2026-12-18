@@ -6,7 +6,11 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
 import { REFUSED } from "../internal/sign-out-target.js";
-import { Session, type SessionSnapshot } from "../state/domains/session/index.js";
+import {
+  Session,
+  type SessionProject,
+  type SessionSnapshot,
+} from "../state/domains/session/index.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -68,6 +72,12 @@ export class SessionController implements ReactiveController {
    * The read failure already reported, so one failure fires one `zitadel-session-error`.
    */
   private reported: unknown = null;
+
+  /**
+   * The project the held session was found for, so an update that resolves the same project does not
+   * look the session up again.
+   */
+  private projectOfSession?: SessionProject;
 
   /**
    * The identity the host was last told about, so it hears of a change once.
@@ -242,13 +252,18 @@ export class SessionController implements ReactiveController {
     if (!this.host.isConnected) {
       return;
     }
-    let session: Session;
+    let project: SessionProject;
     try {
-      session = Session.of(this.resolve().project);
+      project = this.resolve().project;
     } catch {
       return;
     }
+    if (this.session && project === this.projectOfSession) {
+      return;
+    }
+    const session = Session.of(project);
     if (session === this.session) {
+      this.projectOfSession = project;
       return;
     }
     const switched = this.session !== undefined;
@@ -257,6 +272,7 @@ export class SessionController implements ReactiveController {
       this.errorMessage = "";
     }
     this.session = session;
+    this.projectOfSession = project;
     if (switched) {
       this.announceIdentity();
     }
