@@ -1,0 +1,4 @@
+type: string
+pattern: '^idplink_[a-zA-Z0-9_-]+$'
+x-zitadel-pattern-message: "must be an identity link ID: idplink_ followed by letters, digits, _ or -"
+example: idplink_01KWH3B5Q8Z6V4N2M0X9C7R1TD

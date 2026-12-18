@@ -1246,6 +1246,36 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteMyIdentityLink implements deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
+func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteMyPasskey implements deleteMyPasskey operation.
 //
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -1284,6 +1314,39 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 //
 // DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
 func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (r DeleteMyPasskeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyPlatformIdentityLink implements deleteMyPlatformIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/me/identity_links/{identity_link_id}
+func (UnimplementedHandler) DeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (r DeleteMyPlatformIdentityLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

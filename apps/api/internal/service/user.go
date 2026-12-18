@@ -101,6 +101,14 @@ type PatchMyUserInput struct {
 	IdentifierChange func(ctx context.Context) error
 }
 
+// UnlinkMyIdentityInput is a user removing a provider account from their own
+// user.
+type UnlinkMyIdentityInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self   domain.Self
+	LinkID string
+}
+
 // DeleteMyPasskeyInput is a user removing one of their own passkeys.
 type DeleteMyPasskeyInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -252,6 +260,9 @@ type UserService interface {
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
+	// UnlinkMyIdentity removes one provider account from the caller's user,
+	// unless it is the only way they can sign in.
+	UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdentityInput) error
 	// DeleteMyPasskey removes one of the caller's passkeys, unless it is their
 	// only one, and ends their other sessions. It needs a recent sign-in, or an
 	// attempt that verifies another of their passkeys.
@@ -1284,6 +1295,30 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	// A password set for the person by someone else is how they get back an
 	// account they lost: every client connected before ends with it.
 	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
+}
+
+// UnlinkMyIdentity removes a provider account from the caller's user. The
+// schema the release pins is read before the transaction: it decides whether a
+// password and a passkey count as a way to sign in.
+func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdentityInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.UnlinkMyIdentity")
+	defer end(&err)
+
+	user, err := s.ownUser(ctx, input.Self)
+	if err != nil {
+		return err
+	}
+	methods, err := pinnedSignInMethods(ctx, s.v2Pool.Statements(), input.Self.ProjectID(), user.SchemaURL)
+	if err != nil {
+		return err
+	}
+	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
+		input.Self.ProjectID(),
+		input.Self.UserID(),
+		input.Self.SessionID(),
+		input.LinkID,
+		methods,
+	))
 }
 
 // DeleteMyPasskey implements [UserService]. The removal and the end of the

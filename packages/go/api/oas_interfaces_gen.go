@@ -145,6 +145,10 @@ type ConnectionIdentityLinkCreatedRes interface {
 	connectionIdentityLinkCreatedRes()
 }
 
+type ConnectionIdentityLinkDeletedRes interface {
+	connectionIdentityLinkDeletedRes()
+}
+
 type ConnectionUpdatedRes interface {
 	connectionUpdatedRes()
 }
@@ -269,8 +273,16 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteMyIdentityLinkRes interface {
+	deleteMyIdentityLinkRes()
+}
+
 type DeleteMyPasskeyRes interface {
 	deleteMyPasskeyRes()
+}
+
+type DeleteMyPlatformIdentityLinkRes interface {
+	deleteMyPlatformIdentityLinkRes()
 }
 
 type DeleteMyPlatformPasskeyRes interface {

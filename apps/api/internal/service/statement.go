@@ -467,6 +467,9 @@ type IDPIdentityLinkStatements interface {
 	// GetIDPIdentityLink returns the link matching filter. No match returns
 	// *database.NoRowFoundError.
 	GetIDPIdentityLink(ctx context.Context, filter database.Filter[domain.IDPIdentityLinkField]) (*domain.IDPIdentityLink, error)
+	// DeleteIDPIdentityLink removes the user's link with the given id. A link
+	// the user does not have returns *database.NoRowFoundError.
+	DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error
 	// ListIDPIdentityLinks pages the links matching filter. No match returns an
 	// empty page, so a caller needs UserExists to tell an unknown user from a
 	// user with no links.

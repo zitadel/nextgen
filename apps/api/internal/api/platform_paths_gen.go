@@ -69,6 +69,7 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/users/me/consents", Project: "/users/me/consents"},
 	{Platform: "/platform/users/me/consents/{consent_id}", Project: "/users/me/consents/{consent_id}"},
 	{Platform: "/platform/users/me/identity_links", Project: "/users/me/identity_links"},
+	{Platform: "/platform/users/me/identity_links/{identity_link_id}", Project: "/users/me/identity_links/{identity_link_id}"},
 	{Platform: "/platform/users/me/passkeys", Project: "/users/me/passkeys"},
 	{Platform: "/platform/users/me/passkeys/{passkey_id}", Project: "/users/me/passkeys/{passkey_id}"},
 	{Platform: "/platform/users/me/password", Project: "/users/me/password"},
