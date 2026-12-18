@@ -390,8 +390,9 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 // connection the user has an identity link for. The identifier is no check,
 // and neither is an external sign-in that matched the user by a unique
 // attribute without a link. Listing a user's passkeys
-// ([AuthAttempt.PreparePasskeyChallenge]) and enrolling one on an existing
-// user ([AuthAttempt.requireProvenUserForEnrollment]) ask this.
+// ([AuthAttempt.PreparePasskeyChallenge]) asks this; enrolling one on an
+// existing user ([AuthAttempt.requireProvenUserForEnrollment]) asks the same
+// of the checks completed in the attempt itself.
 //
 // The binding of such a collision records only the user factor today, but the
 // link is checked here as well, so a later writer of an unlinked SSO factor
@@ -447,15 +448,47 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 // without proving anything, and the enrolled passkey would itself count as
 // the credential that completes the sign-in: whoever typed someone's login
 // name could add their own passkey to that account and be signed in as its
-// owner. So a non-provisional enrollment takes a completed check
-// ([AuthAttempt.hasCompletedCheck]), a verified invitation redeem (ADR 086
-// user_activation: the token addressed that user), or an internal attempt,
-// whose management caller vouched for the target user.
+// owner. So a non-provisional enrollment takes a completed check, as
+// [AuthAttempt.hasCompletedCheck] counts them, a verified invitation redeem
+// (ADR 086 user_activation: the token addressed that user), or an internal
+// attempt, whose management caller vouched for the target user.
+//
+// The check must be completed in the attempt itself: one the attempt
+// inherited from its session does not count (ADR 097 §4.3, rule 1), as
+// whoever holds a signed-in browser would otherwise add a passkey without
+// proving anything. An invitation redeem counts only when it was verified
+// in this attempt, for the same reason.
 func (a *AuthAttempt) requireProvenUserForEnrollment() error {
-	if a.Internal || a.hasCompletedCheck() || a.hasVerifiedInvitation() {
+	if a.Internal {
 		return nil
 	}
-	return ErrAuthAttemptInvalidRequest().WithMessage("A passkey can be added to an existing user only after the user signed in.")
+	if invitation, ok := CheckAs[*AuthFactorInvitation](a, AuthCheckTypeInvitation); ok && a.verifiedInAttempt(invitation) {
+		return nil
+	}
+	for _, check := range a.Checks {
+		factor, ok := check.(AuthFactor)
+		if !ok || !factor.Type().IsCredential() || !a.verifiedInAttempt(factor) {
+			continue
+		}
+		if sso, isSSO := factor.(*AuthFactorSSO); isSSO && sso.LinkID == "" {
+			continue
+		}
+		return nil
+	}
+	return ErrAuthAttemptUnmetAuthenticationRequirements().WithMessage("A passkey can be added to an existing user only after the user completed a check in the same auth attempt.")
+}
+
+// verifiedInAttempt reports whether the factor was verified in the attempt
+// rather than inherited from its session. An inherited factor keeps the time
+// its session verified it, which is before the attempt was created; a check
+// verified in the attempt is stamped when it succeeds. An attempt for a
+// session without its creation time cannot tell the two apart, so none of
+// its factors count.
+func (a *AuthAttempt) verifiedInAttempt(factor AuthFactor) bool {
+	if a.SessionID == nil {
+		return true
+	}
+	return !a.CreatedAt.IsZero() && !factor.GetLastVerifiedAt().Before(a.CreatedAt)
 }
 
 // hasVerifiedInvitation reports whether the attempt redeemed an invitation
