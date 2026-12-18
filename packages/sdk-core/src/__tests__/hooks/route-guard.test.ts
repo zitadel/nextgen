@@ -312,6 +312,17 @@ describe("guardRoute() for signedOut", () => {
   });
 });
 
+describe("guardRoute() for a redirect that leads to another guard", () => {
+  it("signedOut lets the guard of the page it led to decide with its own options", async () => {
+    await answeredWith(SIGNED_IN);
+    await guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "/login" });
+
+    await expect(
+      guardRoute("signedOut", { options: { redirectTo: "/dashboard" }, url: "/home" }),
+    ).resolves.toEqual({ action: "redirect", to: "/dashboard" });
+  });
+});
+
 describe("guardRoute() after a redirect that read a signed-out answer", () => {
   it("signedOut does not read again on the page the redirect led to", async () => {
     await answeredWith(null);

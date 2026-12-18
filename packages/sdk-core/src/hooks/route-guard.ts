@@ -213,6 +213,11 @@ interface GuardRedirect {
   readonly guard: "signedIn" | "signedOut";
 
   /**
+   * The guard's kind and target, so a guard with other options is another guard.
+   */
+  readonly key: string;
+
+  /**
    * The path it redirected to, without query and fragment.
    */
   readonly path: string;
@@ -365,7 +370,7 @@ async function decideSignedIn(
   if (verdict === "sign_in") {
     const { origin } = window.location;
     const login = new URL(loginPath, origin);
-    if (pathOf(url) === login.pathname || before?.guard === "signedIn") {
+    if (pathOf(url) === login.pathname || before?.key === `signedIn:${loginPath}`) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
@@ -375,7 +380,12 @@ async function decideSignedIn(
     if (next !== undefined) {
       login.searchParams.set("next", next);
     }
-    lastRedirect = { guard: "signedIn", path: login.pathname, signedOut: true };
+    lastRedirect = {
+      guard: "signedIn",
+      key: `signedIn:${loginPath}`,
+      path: login.pathname,
+      signedOut: true,
+    };
     return { action: "redirect", to: `${login.pathname}${login.search}${login.hash}` };
   }
   throw new ZitadelRuntimeError(
@@ -408,7 +418,7 @@ async function decideSignedOut(
   if (
     hasPendingSignIn(new URL(url, origin).searchParams) ||
     pathOf(url) === target.pathname ||
-    before?.guard === "signedOut"
+    before?.key === `signedOut:${redirectTo}`
   ) {
     return { action: "open" };
   }
@@ -416,7 +426,12 @@ async function decideSignedOut(
     return rereadsHeldAnswer("signedOut", status, before?.signedOut ?? false);
   });
   if (signedOutVerdict(snapshot) === "leave") {
-    lastRedirect = { guard: "signedOut", path: target.pathname, signedOut: false };
+    lastRedirect = {
+      guard: "signedOut",
+      key: `signedOut:${redirectTo}`,
+      path: target.pathname,
+      signedOut: false,
+    };
     return { action: "redirect", to: redirectTo };
   }
   return { action: "open" };
