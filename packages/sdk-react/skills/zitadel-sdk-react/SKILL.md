@@ -195,7 +195,7 @@ independently and a hardcoded API list here would drift.
 ## Gotchas
 
 - **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
-  visitors with `signedOut()`, both from `@zitadel/sdk-react`, as the route's `loader` (`clientLoader` in React Router's framework mode). In any other
+  visitors with `signedOut()`, both from `@zitadel/sdk-react`, as the route's `loader` (`clientLoader` in React Router's framework mode, with `clientLoader.hydrate = true` when the route has a server `loader`). In any other
   app, do not write a guard. Use path routing; hash routing is not supported.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do

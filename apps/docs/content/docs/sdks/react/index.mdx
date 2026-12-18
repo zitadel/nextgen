@@ -207,7 +207,7 @@ export const router = createBrowserRouter([
 - If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
 - If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
 
-The session is read in the browser, so `signedIn()` throws on a server. In React Router's framework mode a `loader` runs on the server, so use `clientLoader` there.
+The session is read in the browser, so `signedIn()` throws on a server. In React Router's framework mode a `loader` runs on the server, so use `clientLoader` there, and set `clientLoader.hydrate = true` when the route also has a server `loader`, because React Router skips a `clientLoader` while it hydrates otherwise.
 
 A guard decides what the router shows. Your API must still authorize each request.
 
