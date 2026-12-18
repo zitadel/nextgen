@@ -746,7 +746,6 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 	if err != nil {
 		return nil, err
 	}
-
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
 	if err != nil {
 		invalidateRequestAttemptCache(ctx)
@@ -1040,6 +1039,9 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetPasswordChallenge(), nil
 
 	case PasskeyChallenge:
+		// userID is set only after a completed check: before one, the
+		// challenge lists no credentials. The user verification still follows
+		// the identified user's schema.
 		userID, err := attempt.PreparePasskeyChallenge()
 		if err != nil {
 			return nil, err
@@ -1051,7 +1053,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, userID, typ)
+		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ)
 		if err != nil {
 			return nil, err
 		}
@@ -1242,13 +1244,18 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		passkeyChallenge := challenge.(*domain.AuthChallengePasskey)
 		// userID is empty for a discoverable (usernameless) login; the user is then resolved
-		// from the assertion's user handle inside VerifyPasskeyChallenge.
+		// from the assertion's user handle inside VerifyPasskeyChallenge. An identified user
+		// on a discoverable challenge (issued before a completed check, so it listed no
+		// credentials) restricts that resolution to the identified user. The user's passkeys
+		// are loaded up front only for a challenge that listed them.
 		var (
 			userID   string
 			passkeys []*domain.UserPasskey
 		)
 		if userFactor != nil {
 			userID = userFactor.UserID
+		}
+		if userID != "" && passkeyChallenge.IsIdentified() {
 			passkeys, err = s.listUserPasskeys(ctx, attempt.ProjectID, userID)
 			if err != nil {
 				return nil, nil, nil, err
@@ -1264,7 +1271,16 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			},
 		)
 		if err != nil {
+			// A domain error is the passkey lookup failing, not the proof: it
+			// stays a server fault and is not recorded against the challenge.
+			if _, fault := errors.AsType[domain.Error](err); fault {
+				return nil, nil, nil, err
+			}
 			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+		}
+		// Fail closed: an identified attempt is signed in only by its own user's passkey.
+		if userID != "" && verification.UserID != userID {
+			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrPasskeyOtherUser)
 		}
 		// Discoverable login resolves the user cryptographically from the assertion; bind it onto
 		// the attempt — including the persisted user check row, which downstream consumers
