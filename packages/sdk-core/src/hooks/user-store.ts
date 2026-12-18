@@ -116,6 +116,8 @@ const views = new WeakMap<ZitadelSessionStore, ZitadelUserStore>();
  *
  * const store = userStoreOf(sessionStore());
  * ```
+ *
+ * @internal
  */
 export function userStoreOf(session: ZitadelSessionStore): ZitadelUserStore {
   if (session === sessionStore()) {

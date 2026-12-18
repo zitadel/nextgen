@@ -3,6 +3,8 @@ import type { ZitadelSessionSnapshot } from "./session-store.js";
 /**
  * The query parameters that open the sign-in page with work to finish: an authorization request of
  * another application, and a sign-in coming back from an identity provider.
+ *
+ * @internal
  */
 export const PENDING_SIGN_IN_PARAMS: readonly string[] = ["auth_request", "flow"];
 
@@ -16,6 +18,8 @@ export const PENDING_SIGN_IN_PARAMS: readonly string[] = ["auth_request", "flow"
  * ```ts
  * hasPendingSignIn(new URLSearchParams("flow=abc")); // true
  * ```
+ *
+ * @internal
  */
 export function hasPendingSignIn(...queries: readonly { has(name: string): boolean }[]): boolean {
   return PENDING_SIGN_IN_PARAMS.some((param) => {
@@ -46,6 +50,8 @@ export type ZitadelSignedInVerdict = "open" | "sign_in" | "unknown";
  * ```ts
  * signedInVerdict(snapshot) === "open";
  * ```
+ *
+ * @internal
  */
 export function signedInVerdict(
   snapshot: Pick<ZitadelSessionSnapshot, "status" | "error">,
@@ -77,6 +83,8 @@ export type ZitadelSignedOutVerdict = "open" | "leave";
  * ```ts
  * signedOutVerdict(snapshot) === "leave";
  * ```
+ *
+ * @internal
  */
 export function signedOutVerdict(
   snapshot: Pick<ZitadelSessionSnapshot, "status" | "error">,
@@ -102,6 +110,8 @@ export function signedOutVerdict(
  * ```ts
  * rereadsHeldAnswer("signedIn", "unauthenticated", false); // true
  * ```
+ *
+ * @internal
  */
 export function rereadsHeldAnswer(
   guard: "signedIn" | "signedOut",

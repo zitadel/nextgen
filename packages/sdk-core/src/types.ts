@@ -1143,6 +1143,8 @@ export function withDetail<Detail>(
  * ```ts
  * proxyPathAttr(""); // "/"
  * ```
+ *
+ * @internal
  */
 export function proxyPathAttr(path: string | undefined): string | undefined {
   return path === "" ? "/" : path;
@@ -1158,6 +1160,8 @@ export function proxyPathAttr(path: string | undefined): string | undefined {
  * ```ts
  * flagAttr(true); // ""
  * ```
+ *
+ * @internal
  */
 export function flagAttr(value: boolean | undefined): string | undefined {
   return value ? "" : undefined;

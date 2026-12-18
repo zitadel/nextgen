@@ -55,6 +55,8 @@ export interface ZitadelSignInOptions {
  * sameOriginPath(new URL("/reports?tab=open", "https://app.example.com"), "https://app.example.com");
  * // "/reports?tab=open"
  * ```
+ *
+ * @internal
  */
 export function sameOriginPath(url: URL, origin: string): string | undefined {
   const path = `${url.pathname}${url.search}${url.hash}`;

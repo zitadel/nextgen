@@ -199,6 +199,8 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  * ```ts
  * assertLoginPath("/login");
  * ```
+ *
+ * @internal
  */
 export function assertLoginPath(loginPath: string): void {
   if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {

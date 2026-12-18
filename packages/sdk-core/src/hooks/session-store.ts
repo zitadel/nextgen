@@ -508,6 +508,8 @@ const userViews = new WeakMap<ZitadelSessionSnapshot, ZitadelUserSnapshot>();
  *
  * @param snapshot - The snapshot of a bound resource, such as a session or a user snapshot.
  * @returns `true` for the `session.no_project` answer.
+ *
+ * @internal
  */
 export function awaitsProject(snapshot: object): boolean {
   if (!("error" in snapshot)) {
