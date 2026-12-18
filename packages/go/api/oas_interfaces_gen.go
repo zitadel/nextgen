@@ -49,6 +49,10 @@ type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
 
+type AuthFactorPasskeyEnrollmentRefusedRes interface {
+	authFactorPasskeyEnrollmentRefusedRes()
+}
+
 type AuthFactorPasskeyRemovedRes interface {
 	authFactorPasskeyRemovedRes()
 }
