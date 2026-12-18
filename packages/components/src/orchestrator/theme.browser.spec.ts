@@ -2,7 +2,7 @@ import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applyBranding } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -52,16 +52,6 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
-
 describe("<zitadel-login> theming (chromium)", () => {
   let host: HTMLDivElement;
   let project: ZitadelProject;
@@ -87,8 +77,18 @@ describe("<zitadel-login> theming (chromium)", () => {
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     await new Promise((resolve) => setTimeout(resolve, 100));
     return element;
   }
@@ -256,8 +256,18 @@ describe("<zitadel-login> theming (chromium)", () => {
     element.project = project;
     element.theme = "light";
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.dataset.theme === "light" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.dataset.theme).toBe("light");
+      },
+      { timeout: 5000 },
+    );
     expect(element.dataset.theme).toBe("light");
   });
 });

@@ -2,7 +2,7 @@ import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
@@ -31,16 +31,6 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
-
 describe("<zitadel-session> surface (chromium)", () => {
   let host: HTMLDivElement;
   let project: ZitadelProject;
@@ -67,9 +57,19 @@ describe("<zitadel-session> surface (chromium)", () => {
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-page-shell") ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     // Let the identity fetch and follow-up render settle before asserting.
-    await waitFor(() => element.shadowRoot?.querySelector(".identity"));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector(".identity")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     await new Promise((resolve) => setTimeout(resolve, 50));
     return element;
   }

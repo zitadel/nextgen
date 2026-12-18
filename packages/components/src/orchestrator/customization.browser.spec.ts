@@ -2,7 +2,7 @@ import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applyBranding, type MockBranding } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -36,17 +36,14 @@ const fontBranding: MockBranding = {
   typography: { font_family: "Inter, sans-serif", font_url: TENANT_FONT_HREF },
 };
 
-const HOST_RED = "rgb(255, 0, 0)";
+/**
+ * The same lockup in each ink, served from the test origin so the browser
+ * never requests a host the mock does not answer.
+ */
+const ON_LIGHT_LOGO = `${location.origin}/src/orchestrator/__fixtures__/on-light.svg`;
+const ON_DARK_LOGO = `${location.origin}/src/orchestrator/__fixtures__/on-dark.svg`;
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
+const HOST_RED = "rgb(255, 0, 0)";
 
 describe("<zitadel-login> host-app customisation (chromium)", () => {
   let host: HTMLDivElement;
@@ -88,8 +85,18 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     await new Promise((resolve) => setTimeout(resolve, 150));
     return element;
   }
@@ -171,16 +178,15 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   it("takes the mark from the side the widget resolved", async () => {
     // The two files are the same lockup in different ink. Painting the light
     // one on a dark card is invisible, so the side owns its own mark.
-    const ON_DARK = "https://cdn.example.com/on-dark.svg";
     const element = await mount({
       theme: {
         mode: "dark",
-        light: { logo_url: "https://cdn.example.com/on-light.svg" },
-        dark: { logo_url: ON_DARK },
+        light: { logo_url: ON_LIGHT_LOGO },
+        dark: { logo_url: ON_DARK_LOGO },
       },
     });
     const logo = element.shadowRoot?.querySelector(".zl-card-logo") as HTMLImageElement;
-    expect(logo?.getAttribute("src")).toBe(ON_DARK);
+    expect(logo?.getAttribute("src")).toBe(ON_DARK_LOGO);
   });
 
   it("keeps what was typed when the theme flips mid-step", async () => {
@@ -189,8 +195,8 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     const element = await mount({
       theme: {
         mode: "dark",
-        light: { logo_url: "https://cdn.example.com/on-light.svg" },
-        dark: { logo_url: "https://cdn.example.com/on-dark.svg" },
+        light: { logo_url: ON_LIGHT_LOGO },
+        dark: { logo_url: ON_DARK_LOGO },
       },
     });
     const field = element.shadowRoot?.querySelector("zl-field") as HTMLElement & {
@@ -318,7 +324,12 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     element.purpose = "login";
     element.project = project;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     expect(steps).toContain("identifier");
   });
 });

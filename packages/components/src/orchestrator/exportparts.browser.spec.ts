@@ -2,7 +2,7 @@ import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import { applyBranding, type MockBranding } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -23,16 +23,6 @@ import { exportpartsFor } from "./exportparts.js";
  * all is the mandatory-gates patcher's doing.
  */
 const buttonlessTemplate = `<div>{% for f in fields %}<zl-field name="{{ f.name }}" label="{{ f.text_key | t }}" type="{{ f.type }}"></zl-field>{% endfor %}{% mandatory_gates %}</div>`;
-
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
 
 describe("<zitadel-login> ::part() forwarding (chromium)", () => {
   let host: HTMLDivElement;
@@ -73,8 +63,18 @@ describe("<zitadel-login> ::part() forwarding (chromium)", () => {
     element.purpose = "login";
     element.project = project;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
@@ -94,9 +94,14 @@ describe("<zitadel-login> ::part() forwarding (chromium)", () => {
 
   it("forwarding covers atoms appended by the mandatory-gates patcher", async () => {
     const element = await mount({ layout: "centered", liquid_template: buttonlessTemplate });
-    const button = (await waitFor(() =>
-      element.shadowRoot?.querySelector('zl-button[hierarchy="primary"]'),
-    )) as HTMLElement & { updateComplete: Promise<unknown> };
+    const button = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector('zl-button[hierarchy="primary"]');
+        expect(found).toBeTruthy();
+        return found as HTMLElement & { updateComplete: Promise<unknown> };
+      },
+      { timeout: 5000 },
+    );
     expect(button.getAttribute("exportparts")).toBe(exportpartsFor("zl-button"));
     await button.updateComplete;
     const root = button.shadowRoot?.querySelector('[part="root"]') as HTMLElement;

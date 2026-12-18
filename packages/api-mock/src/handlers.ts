@@ -82,16 +82,6 @@ export type MockHandle = {
   reset: () => void;
   /** Return captured request bodies for test assertions. */
   getCaptured: () => readonly CapturedRequest[];
-  /**
-   * Answer every flow response with the given steps, in order, and repeat the last one.
-   *
-   * The actor still runs each submit, so the flow walks the mock's own states underneath, and only
-   * the step a response shows is replaced. Use it for a step shape the mock's fixtures do not serve.
-   * Cleared by `reset()`.
-   *
-   * @param steps - The steps to answer with, in order.
-   */
-  serveSteps: (steps: readonly CreateFlow201[]) => void;
   /** Reject one submit with a step error, without advancing the flow. */
   rejectNextSubmit: (errorKey: string) => void;
   /** Hold one captured submit until the test releases it; callers must settle the promise. */
@@ -419,37 +409,10 @@ export function setupMockHandlers(
     return undefined;
   }
 
-  let served: readonly CreateFlow201[] = [];
-  let servedNext = 0;
-
-  /**
-   * Replaces the steps the flow responses show, starting again from the first.
-   *
-   * @param steps - The steps to answer with, in order.
-   */
-  function serveSteps(steps: readonly CreateFlow201[]): void {
-    served = steps;
-    servedNext = 0;
-  }
-
-  /**
-   * The served step the next response shows, or undefined when none is served.
-   *
-   * @returns The served step, the last one once the list is exhausted.
-   */
-  function servedStep(): CreateFlow201 | undefined {
-    if (served.length === 0) {
-      return undefined;
-    }
-    return served[Math.min(servedNext, served.length - 1)];
-  }
-
   function reset(): void {
     actor = startFlowActor();
     pendingStepError = null;
     captured = [];
-    served = [];
-    servedNext = 0;
     submitError = undefined;
     submitDelay = undefined;
     exchangeFails = false;
@@ -623,21 +586,7 @@ export function setupMockHandlers(
    * can start a sign-in. Both are off unless a caller opted in.
    */
   async function currentResponse(): Promise<CreateFlow201> {
-    const forced = servedStep();
-    if (forced !== undefined) {
-      servedNext += 1;
-      return takeStepError(withOverlays(forced));
-    }
     return takeStepError(withOverlays(await renderCurrentStep()));
-  }
-
-  /**
-   * The step a response would show now, without answering it: the served step, or the mock's own.
-   *
-   * @returns The step the next response shows.
-   */
-  async function peekStep(): Promise<CreateFlow201> {
-    return servedStep() ?? (await renderCurrentStep());
   }
 
   /**
@@ -810,12 +759,12 @@ export function setupMockHandlers(
         returnTarget = acceptedTarget;
       }
       const fields = (body.fields ?? {}) as Record<string, string>;
-      const declared = (await peekStep()).step.fields ?? [];
+      const declared = (await renderCurrentStep()).step.fields ?? [];
       const missing = declared
         .filter((field) => field.required === true && (fields[field.name] ?? "") === "")
         .map((field) => `error.${field.name}_required`);
       if (body.action === "submit" && missing.length > 0) {
-        const response = withOverlays(await peekStep());
+        const response = withOverlays(await renderCurrentStep());
         return HttpResponse.json(
           { ...response, step: { ...response.step, error: missing.join("; ") } },
           { status: 400 },
@@ -1084,7 +1033,6 @@ export function setupMockHandlers(
     handlers,
     reset,
     getCaptured,
-    serveSteps,
     registerCredential,
     returnFromProvider,
     openAuthRequest: (request) => {
