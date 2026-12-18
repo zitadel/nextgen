@@ -495,12 +495,12 @@ describe("setupMockHandlers", () => {
   });
 
   test("routes invite through redeem and password setup to done", async () => {
-    const start = await createFlow(client, { purpose: "invite", project_id: PROJECT_ID });
+    const start = await createFlow(client, PROJECT_ID, { purpose: "invite" });
     expect(start.step).toMatchObject({ name: "invite", purpose: "invite" });
     expect(start.step.fields?.map((f) => f.name)).toEqual([INVITATION_FIELD]);
     expect(start.step.fields?.[0]?.type).toBe("hidden");
 
-    const passwordStep = await submitFlowStep(client, start.id, {
+    const passwordStep = await submitFlowStep(client, PROJECT_ID, start.id, {
       session_token: start.session_token,
       action: "submit",
       fields: { [INVITATION_FIELD]: "tok_invite" },
@@ -511,7 +511,7 @@ describe("setupMockHandlers", () => {
     });
     expect(passwordStep.step.fields?.map((f) => f.name)).toEqual([PASSWORD_FIELD]);
 
-    const done = await submitFlowStep(client, passwordStep.id, {
+    const done = await submitFlowStep(client, PROJECT_ID, passwordStep.id, {
       session_token: passwordStep.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "hunter2" },
