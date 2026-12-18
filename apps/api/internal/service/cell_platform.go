@@ -184,6 +184,29 @@ func (s *CellCallService) ProjectHolders(ctx context.Context, callingCell string
 	return holders, nil
 }
 
+// CellState is callingCell's state and the cells new projects are created
+// in, the platform's active ones (ADR 103 §11): a cell that is not one of
+// them takes no new project.
+func (s *CellCallService) CellState(ctx context.Context, callingCell string) (_ *cell.CellStateResponse, err error) {
+	ctx, end := startSpan(ctx, "CellCallService.CellState")
+	defer end(&err)
+
+	cells, err := s.db.Statements().ListCells(ctx)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the cells")
+	}
+	answer := &cell.CellStateResponse{CellID: callingCell, Residencies: []string{}}
+	for _, c := range cells {
+		if c.ID == callingCell {
+			answer.State = c.State
+		}
+		if c.State == cell.CellActive {
+			answer.Residencies = append(answer.Residencies, c.ID)
+		}
+	}
+	return answer, nil
+}
+
 // checkTeamProjectLimit is where the platform checks a team's limits before
 // it holds one more project (ADR 103 §11). No limit on the projects a team
 // holds exists yet, so it allows every claim.
