@@ -876,3 +876,11 @@ func assertProjectResponse(t *testing.T, want, got any) {
 		assert.Fail(t, "unexpected response type", helpers.MustMarshal(t, got))
 	}
 }
+
+func (s *stubAuthAttemptService) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, nil
+}
+
+func (s *stubAuthAttemptService) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, nil
+}
