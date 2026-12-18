@@ -9,11 +9,13 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestListEventsByUser pins GET /events's user_id filter on real sign-ins:
@@ -50,7 +52,7 @@ func TestListEventsByUser(t *testing.T) {
 			InitialMembershipTeamID: &team.ID,
 			Attributes:              domain.CreateAttributes{*emailAttr},
 		}))
-		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: domain.NewHashed(encodedHash)}))
+		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: domaintest.Hashed(t, encodedHash)}))
 	}
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)

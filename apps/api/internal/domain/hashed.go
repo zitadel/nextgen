@@ -37,9 +37,19 @@ type Hashed struct {
 	hash string
 }
 
-// NewHashed wraps a hash computed elsewhere: a password hasher's output, a
-// hash from a bootstrap file, or a digest a dialect computed.
-func NewHashed(hash string) Hashed { return Hashed{hash: hash} }
+// A Hashed comes into being in four places only: [HashOf], for a digest;
+// [HashPassword] and [UserPassword.Verify], for the project's password
+// hasher; [Hashed.Scan], for a hash the storage layer reads back; and
+// [ImportedPasswordHash], for a password hash another system computed. There
+// is no constructor that wraps an arbitrary string.
+
+// ImportedPasswordHash takes a password hash computed by another system, such
+// as one a bootstrap user import carries. Its format may be one the project's
+// hasher no longer writes (bcrypt from an older system, say): the verifier
+// still checks it, and [UserPassword.Verify] moves it to the current method at
+// the user's next sign-in, so a migrated user keeps their password. It is the
+// only way in for such a hash; a new caller is a review finding.
+func ImportedPasswordHash(encoded string) Hashed { return Hashed{hash: encoded} }
 
 // HashOf is the [HashSecret] digest of plain, for a high-entropy secret the
 // server looks up or compares by its hash.

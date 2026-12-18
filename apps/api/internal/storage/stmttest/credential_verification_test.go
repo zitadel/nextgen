@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -36,7 +37,7 @@ func TestCredentialVerificationStatements(t *testing.T) {
 			Scope:      []string{"user.read"},
 			ExpiresAt:  &expiresAt,
 			Name:       "ci",
-			SecretHash: domain.NewHashed("hash_1"),
+			SecretHash: domaintest.Hashed(t, "hash_1"),
 		}
 		require.NoError(t, d.stmts.CreateToken(ctx, pat))
 

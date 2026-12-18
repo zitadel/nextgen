@@ -15,12 +15,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // The clients of the sign-in fixture's application: the project's own, and
@@ -83,7 +85,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 	hash, err := harness.EnsureHasher(t).Hash(t.Context(), f.password)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
-		ProjectID: project.ID, UserID: f.userID, EncodedHash: domain.NewHashed(hash),
+		ProjectID: project.ID, UserID: f.userID, EncodedHash: domaintest.Hashed(t, hash),
 	}))
 
 	f.client, err = helpers.NewApiClient(harness.EnsureTestServer(t).URL)
