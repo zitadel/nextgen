@@ -30,7 +30,7 @@ This package targets **Qwik 2**.
 pnpm add @zitadel/sdk-qwik@latest
 ```
 
-The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-beta.45`),
+The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-rc.6`),
 so the host app must be on **Qwik 2**. TypeScript ≥ 5.0 is required — the
 published types re-export with `export type *`, a 5.0 feature.
 
@@ -66,9 +66,8 @@ export default component$(() => {
   the browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
-  in place updates every component by itself: the stock session and logout
-  components fire their sign-out event after the server cleared the session, and
-  the hook reads again on it. It does not read again on the flow-complete event,
+  in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
@@ -78,6 +77,7 @@ export default component$(() => {
   component that renders the header. A mounted hook reads again when
   `configureZitadel()` stores a configuration for the first time. The README has
   the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-qwik`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it. Do not put a `<Slot />` inside them: Qwik writes the slotted content into the page source while it is not shown. The component that you write them in must not need a value that exists only on the server, such as one from `useServerData`. Do not pass them to another component in a prop: Qwik cannot serialize them, and the server render fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden `<script>` element next to each of them, so sibling styles such as `:first-child`, `:last-child` and `:nth-child` count it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook, which takes no options. It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
@@ -190,8 +190,11 @@ Confirm the current surface before wiring — do not rely on memory:
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client.
-- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-beta.45` and imports
+- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-rc.6` and imports
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not
   satisfy the peer range.
 - **Proxying is same-origin.** The widgets call `${proxyPath}/…` same-origin

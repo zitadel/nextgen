@@ -132,7 +132,7 @@ properties:
     description: |
       Slugs of the identity providers (external sign-ins such as Google) this
       step offers, in display order. Each names the `slug` of a connection
-      document under `.zitadel/idps/`; the document carries the display name
+      document under `.zitadel/connections/`; the document carries the display name
       and template, so a rename there reaches every step without editing the
       flow. The rendered step the client receives carries the resolved
       `{id, name, template}` objects instead. A step offers at most 20

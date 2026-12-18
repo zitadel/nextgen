@@ -1,10 +1,7 @@
-import { atom, onMount } from "nanostores";
+import { refreshOn, Store, type StoreSnapshot } from "@zitadel/components/session";
+import { onMount } from "nanostores";
 
-import {
-  ZITADEL_CONFIGURED_EVENT,
-  ZITADEL_SESSION_CHANGED_EVENT,
-  type ZitadelProject,
-} from "../config.js";
+import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 
 /**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
@@ -22,12 +19,9 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
- * reads again only on `refresh()`; on sign-out, when another tab of the site signs in or out with
- * the components and when the Back button restores the page, unless its definition opts out; and
- * once `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
- * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
- * subscribes, and its next subscriber reads again. Other tabs and the Back button reach it only
- * on a page that loads `@zitadel/components`, which fires the event it reads on.
+ * reads again only on `refresh()` and once `configureZitadel()` supplies the project it lacked. A
+ * failed read is an answer too: a later subscriber does not read again. A store whose definition
+ * sets `mounted` is released once nothing subscribes, and its next subscriber reads again.
  *
  * @typeParam S - The snapshot the store holds.
  * @internal
@@ -84,7 +78,7 @@ export interface ZitadelStoreSource {
    */
   readonly config: () => ZitadelProject | null;
   /**
-   * Where the sign-out, session change and configuration events arrive.
+   * Where the configuration event arrives.
    */
   readonly events: EventTarget;
 }
@@ -141,14 +135,6 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly failed: (previous: S, failure: ZitadelStoreFailure) => S;
   /**
-   * Builds the snapshot to show while a read runs over an earlier answer. Unset, the store shows the
-   * earlier answer unchanged; returning `previous` itself publishes nothing.
-   *
-   * @param previous - The answer the store holds.
-   * @returns The snapshot to publish while the read runs.
-   */
-  readonly refreshing?: (previous: S) => S;
-  /**
    * Shapes a snapshot before it is published, for example to keep an unchanged part of the previous
    * snapshot by reference. Unset, the snapshot is published as it is. The result is frozen.
    *
@@ -157,13 +143,6 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    * @returns The snapshot to publish.
    */
   readonly published?: (previous: S, next: S) => S;
-  /**
-   * Whether the store reads again on `zitadel-signout` and `zitadel-session-changed`. Unset, it does,
-   * as the session store does. A store that follows the session store instead sets it to `false`.
-   *
-   * @defaultValue `true`
-   */
-  readonly readsOnSessionChange?: boolean;
   /**
    * Called when the store gains its first subscriber, and returns the function called when it is
    * released. Set, the store is released through nanostores' `onMount` once it has had no
@@ -175,31 +154,6 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    * @returns The function called when the store is released.
    */
   readonly mounted?: () => () => void;
-}
-
-/**
- * A promise that settles when a newer read replaces the running one, so a caller waiting on the
- * running read moves on to the newer read, even when the running one never answers.
- */
-type Replaced = {
-  promise: Promise<void>;
-  wake: () => void;
-};
-
-/**
- * Creates the signal for the reads that start before the next one replaces them.
- *
- * @returns A pending promise and the function that settles it.
- */
-function replacedSignal(): Replaced {
-  const signal: Replaced = {
-    promise: Promise.resolve(),
-    wake: () => {},
-  };
-  signal.promise = new Promise<void>((resolve) => {
-    signal.wake = resolve;
-  });
-  return signal;
 }
 
 /**
@@ -253,6 +207,47 @@ export function loadingStore<S extends ZitadelStoreSnapshot>(loading: S): Zitade
 }
 
 /**
+ * What a store's read throws when `configureZitadel()` has not run yet.
+ */
+class NoProjectError extends Error {
+  /**
+   * Names the error, so a log line says what it is.
+   */
+  constructor() {
+    super("configureZitadel() has not run on this page.");
+    this.name = "NoProjectError";
+  }
+}
+
+/**
+ * Whether two snapshots of the underlying store hold the same answer, ignoring whether it is being
+ * read again.
+ *
+ * @param a - One snapshot.
+ * @param b - The other.
+ * @returns `true` for the same status, data and error.
+ */
+function sameAnswer<T>(a: StoreSnapshot<T>, b: StoreSnapshot<T>): boolean {
+  return a.status === b.status && a.data === b.data && a.error === b.error;
+}
+
+/**
+ * Says why a read gave no answer.
+ *
+ * @param error - What the read threw.
+ * @returns The failure a definition shapes into a snapshot.
+ */
+function failureOf(error: unknown): ZitadelStoreFailure {
+  if (error instanceof NoProjectError) {
+    return { reason: "no_project" };
+  }
+  return {
+    reason: "read_failed",
+    error,
+  };
+}
+
+/**
  * Builds a store: one answer, read when something first subscribes and kept for the store's life.
  * Every shared browser read, the session and each account read, is a store built here.
  *
@@ -279,230 +274,88 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   definition: ZitadelStoreDefinition<S>,
   source: ZitadelStoreSource,
 ): ZitadelStore<S> {
-  /**
-   * The store's answer. Only a release, for a definition that sets `mounted`, drops it.
-   */
-  const $state = atom<S>(definition.loading);
-
-  /**
-   * Returns the snapshot the store holds. It reads the atom's value without `get()`, which would
-   * count as a subscriber for a moment and so start the atom's mount and unmount.
-   *
-   * @returns The current snapshot.
-   */
-  function held(): S {
-    return $state.value ?? definition.loading;
-  }
-
-  /**
-   * The newest read.
-   *
-   * `generation` moves on with every read; a read publishes its answer only while its generation is
-   * still the current one, so the newest read always wins. `current` is the newest read while it
-   * runs. `awaitingProject` is whether the answer held is that no project was known.
-   */
-  const reads: {
-    generation: number;
-    current?: Promise<void>;
-    replaced: Replaced;
-    awaitingProject: boolean;
-  } = {
-    generation: 0,
-    replaced: replacedSignal(),
-    awaitingProject: false,
-  };
-
-  /**
-   * Whether the store has started listening for the events that change its answer.
-   */
-  const lifecycle: { started: boolean } = { started: false };
-
-  /**
-   * Publishes a snapshot to every subscriber, shaped and frozen so no subscriber can change what
-   * every other one reads.
-   *
-   * @param snapshot - The new snapshot.
-   */
-  function publish(snapshot: S): void {
-    const previous = held();
-    const shaped = definition.published ? definition.published(previous, snapshot) : snapshot;
-    try {
-      $state.set(Object.freeze({ ...shaped }));
-    } catch (error) {
-      // A subscriber threw. That is the subscriber's failure, not the read's: the answer stands, and
-      // the read, `refresh()` and `settled()` go on as if it had not.
-      console.error("[zitadel] a store subscriber threw:", error);
+  const store = new Store<S>(async () => {
+    const project = source.config();
+    if (!project?.projectId) {
+      throw new NoProjectError();
     }
+    return definition.read(project);
+  });
+  let shown: { readonly from: StoreSnapshot<S>; readonly view: S } | null = null;
+
+  function current(): S {
+    const from = store.snapshot.value;
+    if (from === undefined) {
+      return definition.loading;
+    }
+    if (shown === null || !sameAnswer(shown.from, from)) {
+      shown = {
+        from,
+        view: viewOf(from, shown?.view ?? definition.loading),
+      };
+    }
+    return shown.view;
   }
 
-  /**
-   * Starts a read for the configured project. It replaces any read still running, whose answer is
-   * then dropped, and wakes every caller waiting on the replaced read.
-   */
-  function read(): void {
-    reads.generation += 1;
-    const generation = reads.generation;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    const answer = (snapshot: () => S, awaitingProject: boolean): void => {
-      if (generation === reads.generation) {
-        reads.awaitingProject = awaitingProject;
-        publish(snapshot());
+  function viewOf(from: StoreSnapshot<S>, previous: S): S {
+    if (from.status === "loading") {
+      return definition.loading;
+    }
+    let answer: S;
+    if (from.status === "ready") {
+      answer = from.data;
+    } else {
+      answer = definition.failed(previous, failureOf(from.error));
+    }
+    const shaped = definition.published ? definition.published(previous, answer) : answer;
+    Object.freeze(shaped);
+    return shaped;
+  }
+
+  refreshOn(store, (signal) => {
+    const onConfigured = (): void => {
+      if (store.snapshot.value?.error instanceof NoProjectError) {
+        signal();
       }
     };
-    const previous = held();
-    // The read starts a microtask later, so it is registered as the newest read before any
-    // subscriber hears of it, and a `settled()` called from that notification waits for its answer.
-    const current: Promise<void> = Promise.resolve()
-      .then(async (): Promise<void> => {
-        try {
-          const project = source.config();
-          if (!project?.projectId) {
-            answer(() => definition.failed(held(), { reason: "no_project" }), true);
-            return;
-          }
-          const snapshot = await definition.read(project);
-          answer(() => snapshot, false);
-        } catch (error) {
-          answer(() => definition.failed(held(), { reason: "read_failed", error }), false);
-        }
-      })
-      .finally(() => {
-        if (reads.current === current) {
-          reads.current = undefined;
-        }
-      });
-    reads.current = current;
-    if (previous.status !== "loading" && definition.refreshing) {
-      const marked = definition.refreshing(previous);
-      if (marked !== previous) {
-        publish(marked);
-      }
-    }
-  }
-
-  /**
-   * Resolves once no read runs any more, so with the answer of the newest read, however many reads
-   * replace one another meanwhile.
-   *
-   * @returns The current snapshot once the newest read has answered. It never rejects.
-   */
-  async function newestAnswer(): Promise<S> {
-    while (reads.current) {
-      await Promise.race([reads.current, reads.replaced.promise]);
-    }
-    return held();
-  }
-
-  /**
-   * Reads again once a project is known, when the store holds the answer that none was. A store that
-   * started after `configureZitadel()` already read with the project, so the event, which fires a
-   * moment after the call, would only repeat that read.
-   */
-  function readOnceConfigured(): void {
-    if (reads.awaitingProject) {
-      read();
-    }
-  }
-
-  /**
-   * Whether the store reads again on `zitadel-signout` and `zitadel-session-changed`.
-   */
-  const readsOnSessionChange = definition.readsOnSessionChange ?? true;
-
-  /**
-   * The events that mean the server's session changed. `zitadel-signout` fires once a sign-out in
-   * this tab ended the session, and `zitadel-session-changed` once another tab signed in or out.
-   * The components fire both on the document.
-   */
-  const sessionEvents = ["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT] as const;
-
-  /**
-   * Starts listening, once per store, for the events that change the answer. A sign-out fires once
-   * the server has ended the session, a session change once another tab signed in or out, and the
-   * configuration event once a project is known.
-   * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
-   * session cookie, so a read then would answer signed out. The listeners stay until the store is
-   * released, and a store that is never released keeps them for its life, so a sign-out is seen
-   * even while nothing subscribes.
-   */
-  function listenForChanges(): void {
-    if (lifecycle.started) {
-      return;
-    }
-    lifecycle.started = true;
-    if (readsOnSessionChange) {
-      for (const type of sessionEvents) {
-        source.events.addEventListener(type, read);
-      }
-    }
-    source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
-  }
-
-  /**
-   * Releases the store: it stops hearing the page's events, drops any read still running, so that
-   * read's answer is never published, wakes every caller waiting on it, and goes back to `loading`,
-   * so its next subscriber reads again as a new store would.
-   */
-  function release(): void {
-    if (lifecycle.started) {
-      lifecycle.started = false;
-      for (const type of sessionEvents) {
-        source.events.removeEventListener(type, read);
-      }
-      source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
-    }
-    reads.generation += 1;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    reads.current = undefined;
-    reads.awaitingProject = false;
-    $state.set(definition.loading);
-  }
-
-  const mounted = definition.mounted;
-  if (mounted) {
-    onMount($state, () => {
+    source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, onConfigured);
+    return () => {
+      source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, onConfigured);
+    };
+  });
+  if (definition.mounted) {
+    const mounted = definition.mounted;
+    onMount(store.snapshot, () => {
       const released = mounted();
       return () => {
-        release();
+        store.reset();
         released();
       };
     });
   }
 
-  /**
-   * Resolves with an answer, reading only when the store has never had one and no read runs. A
-   * failed read is an answer: only `refresh()`, a sign-out, another tab's sign-in or sign-out, a
-   * page the Back button restores or the configuration reads again.
-   *
-   * @returns The newest snapshot. It never rejects.
-   */
-  function ensureAnswer(): Promise<S> {
-    listenForChanges();
-    const answered = held().status !== "loading";
-    if (!answered && !reads.current) {
-      read();
-    }
-    return newestAnswer();
-  }
-
   return {
-    getSnapshot: () => held(),
+    getSnapshot: current,
     getServerSnapshot: () => definition.loading,
     subscribe: (listener) => {
-      const stop = $state.listen(listener);
-      handOver(listener, held());
-      void ensureAnswer();
+      let told = current();
+      const stop = store.snapshot.listen(() => {
+        const next = current();
+        if (next !== told) {
+          told = next;
+          handOver(listener, next);
+        }
+      });
+      handOver(listener, told);
       return stop;
     },
-    refresh: () => {
-      listenForChanges();
-      read();
-      return newestAnswer();
+    refresh: async () => {
+      await store.refresh();
+      return current();
     },
-    settled: () => {
-      return ensureAnswer();
+    settled: async () => {
+      await store.settled();
+      return current();
     },
   };
 }

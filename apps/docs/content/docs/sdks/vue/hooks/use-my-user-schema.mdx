@@ -3,7 +3,7 @@ title: useMyUserSchema
 description: Read the user schema that describes the signed-in user's profile fields from Vue components.
 ---
 
-`useMyUserSchema()` reads the user schema that describes the signed-in user's profile fields, for your own account UI. It calls `GET /users/me/schema`. Components that call it with the same options share one read.
+`useMyUserSchema()` reads the user schema that describes the signed-in user's profile fields, for your own account UI. It calls `GET /projects/{project_id}/users/me/schema`. Components that call it with the same options share one read.
 
 ## Usage
 
@@ -24,7 +24,7 @@ const { status, data } = useMyUserSchema();
 
 ## Options
 
-The hook takes an optional `{ project_id }`. Leave it out to read the project from `configureZitadel()`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes an optional `{ project_id }`. Leave it out to read the project that the `zitadel()` plugin registers. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

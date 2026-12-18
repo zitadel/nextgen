@@ -45,6 +45,7 @@ to be a fast answer to "can I build flow X right now?"
 - Step error path: validation failures and password rejection re-render the current step with `Error` set; the state machine does **not** advance.
 - Terminal-step handoff: when a user has been resolved, calls `auth-attempt.Handoff` and returns the token + expiry on `flowengine.StepResult`.
 - Field pre-fill: `CollectedData` is propagated into resolved fields before every step render so re-renders carry the user's previous input.
+- Refused handoff: when the authentication policy refuses the handoff, the flow stays on the step of the action with `error.unmet_authentication_requirements` and returns no token. A created user stays. A verified check stays too, unless the step has an identifier field: that step continues on a new auth attempt and the user identifies again. A step whose action cannot be undone offers no back.
 
 ### SSO redirect
 
@@ -54,7 +55,7 @@ to be a fast answer to "can I build flow X right now?"
 ### Passkey ceremony (two-phase)
 
 - `passkey` (login) and `passkey_register` (signup) actions trigger an **issue → client signs → verify** ceremony that short-circuits the field-shaped dispatch.
-- **Phase 1 (issue)** — the step emits a `challenge` on the response (`method`, `challenge_id`, `options`). For login, identifier dispatch runs first so `PreparePasskeyChallenge` can populate `allowCredentials` with the resolved user's credential IDs. For registration, the attempt service mints a provisional user handle (carried as `_user_id`; the persisted challenge is authoritative for provisional-or-not) so the WebAuthn `user.id` stays stable across phases.
+- **Phase 1 (issue)** — the step emits a `challenge` on the response (`method`, `challenge_id`, `options`). For login, identifier dispatch runs first so the ceremony is bound to the resolved user; `PreparePasskeyChallenge` lists that user's credential IDs in `allowCredentials` only after a completed check (password, passkey, or SSO with an identity link), and before one the verification accepts only a discoverable passkey of that user. For registration, the attempt service mints a provisional user handle (carried as `_user_id`; the persisted challenge is authoritative for provisional-or-not) so the WebAuthn `user.id` stays stable across phases.
 - **Phase 2 (verify)** — the submit carries `challenge_response.proof`. Registration verify is atomic in the attempt service (ADR 056): for a provisional ceremony the user row, the credential, the verified user factor, and the check success land in one transaction; a lost uniqueness race routes `user_already_exists` after pinning the conflicting owner.
 - RPID derivation: `WithRequestHostMiddleware` injects effective proto+host into the request context so handlers can derive the WebAuthn RPID when the browser omits `Origin` on same-origin fetches.
 
@@ -124,7 +125,7 @@ Without writing any new code, the engine supports:
 - **Pure password signin** with identifier + password on separate steps, routing via `user_not_found`.
 - **Pure password signup** when the identifier and the password live on the same `create_user` step. Multi-step signup needs the dispatch generalization in [ADR 017](../../adrs/017-flow-engine-auth-attempt-dispatch.md).
 - **Combined login + register** when the entry step declares `user_not_found` and routes to the registration branch.
-- **Passkey login** — discoverable credentials or allow-list per resolved user; the issue leg runs identifier dispatch first so `allowCredentials` is populated.
+- **Passkey login** — discoverable credentials, bound to the resolved user once identifier dispatch ran; `allowCredentials` lists that user's credentials only after a completed check, so a non-discoverable key works only as a second check.
 - **Passkey signup** — single step with the `passkey_register` action; the provisional user is created inside the verify transaction together with the credential.
 - **Terminal `show` flows** for self-service registration without an OIDC auth request.
 - **Terminal `redirect` flows** when `redirect_uri` is set at `Start` (the OIDC handshake itself is not yet wired).

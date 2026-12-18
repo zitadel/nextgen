@@ -84,7 +84,7 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 		EarlyCheck: true,
 	}); err != nil {
 		if derr, ok := errors.AsType[domain.Error](err); ok && errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
-			if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 				return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 			}
 		}
@@ -104,6 +104,7 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 	recordFactorsAction := &recordAttemptFactorsAction{
 		projectID: in.ProjectID,
 		attemptID: in.State.AuthAttemptID,
+		userID:    userID,
 		factors: []domain.AuthFactor{
 			&domain.AuthFactorPassword{},
 		},
@@ -122,7 +123,7 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 	if err != nil {
 		if errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
 			if derr, ok := errors.AsType[domain.Error](err); ok {
-				if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+				if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 					return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 				}
 			}

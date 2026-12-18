@@ -115,7 +115,7 @@ func (f *ssoResolverFixture) expectNoRevisionOrLinkRead() {
 
 func (f *ssoResolverFixture) expectNoFactorWrites() {
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 }
 
 // expectParked wires the reads LoadParked makes up to the link lookup.
@@ -313,8 +313,10 @@ func TestFlowSSOIdentityResolver_LoadParked_DeadAttemptRestarts(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		attempt    *domain.AuthAttempt
+		readErr    error
 		resolvedID string
 	}{
+		"deleted":              {readErr: domain.ErrAuthAttemptNotFound()},
 		"bound and handed off": {attempt: handedOffAttempt(boundAttempt())},
 		"bound and expired":    {attempt: expiredAttempt(boundAttempt())},
 		"parked and expired":   {attempt: expiredAttempt(parkedAttempt(parkedResult()))},
@@ -325,7 +327,7 @@ func TestFlowSSOIdentityResolver_LoadParked_DeadAttemptRestarts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newSSOResolverFixture(t)
-			f.expectAttempt(tc.attempt)
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(tc.attempt, tc.readErr)
 			f.expectNoRevisionOrLinkRead()
 
 			in := loadInput()
@@ -580,6 +582,10 @@ func TestFlowSSOIdentityResolver_LoadCollected_NothingToCollectIsNil(t *testing.
 func TestFlowSSOIdentityResolver_LoadCollected_CannotCreateRestarts(t *testing.T) {
 	t.Parallel()
 	for name, expect := range map[string]func(*ssoResolverFixture){
+		"deleted attempt": func(f *ssoResolverFixture) {
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(nil, domain.ErrAuthAttemptNotFound())
+			f.expectNoRevisionOrLinkRead()
+		},
 		// A failed ceremony left nothing to create from.
 		"error row": func(f *ssoResolverFixture) {
 			f.expectAttempt(parkedAttempt(&domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled}))
@@ -617,7 +623,9 @@ func TestFlowSSOIdentityResolver_BindLinked_WritesBothFactorsAndDeletes(t *testi
 		return "ch-new", nil
 	}
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, projectID, attemptID string, factor domain.AuthFactor, _ string) (string, error) {
+		return record(ctx, projectID, attemptID, factor)
+	})
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(2)
 
 	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
@@ -644,18 +652,22 @@ func TestFlowSSOIdentityResolver_BindLinked_StaleRowAbortsBeforeWrites(t *testin
 // Nothing is written, and the deleted row rolls back with the transaction.
 func TestFlowSSOIdentityResolver_BindLinked_RefusesAttempt(t *testing.T) {
 	t.Parallel()
-	for name, attempt := range map[string]*domain.AuthAttempt{
-		"another user bound": parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-a"}),
+	for name, tc := range map[string]struct {
+		attempt *domain.AuthAttempt
+		readErr error
+	}{
+		"deleted":            {readErr: domain.ErrAuthAttemptNotFound()},
+		"another user bound": {attempt: parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-a"})},
 		// The attempt expired between the load and the bind.
-		"expired":    expiredAttempt(parkedAttempt(parkedResult())),
-		"handed off": handedOffAttempt(parkedAttempt(parkedResult())),
+		"expired":    {attempt: expiredAttempt(parkedAttempt(parkedResult()))},
+		"handed off": {attempt: handedOffAttempt(parkedAttempt(parkedResult()))},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newSSOResolverFixture(t)
 			f.inTransaction(t)
 			f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil)
-			f.expectAttempt(attempt)
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(tc.attempt, tc.readErr)
 			f.expectNoFactorWrites()
 
 			err := f.resolver.BindLinked(t.Context(), bindInput())
@@ -678,7 +690,7 @@ func TestFlowSSOIdentityResolver_BindLinked_ConcurrentBindRestartsWithoutReread(
 		f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).
 			Return("", database.NewUniqueError("checks", "", nil)),
 	)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Times(0)
 
 	err := f.resolver.BindLinked(t.Context(), bindInput())
@@ -700,7 +712,7 @@ func TestFlowSSOIdentityResolver_BindLinked_SameUserAlreadyBoundSkipsUserFactor(
 	)
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID,
-		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID}).Return("ch-sso", nil)
+		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID}, gomock.Any()).Return("ch-sso", nil)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 
 	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
@@ -726,7 +738,7 @@ func TestFlowSSOIdentityResolver_BindCollision_WritesUserFactorOnlyAndKeepsRow(t
 	)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 	f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 	require.NoError(t, f.resolver.BindCollision(t.Context(), collisionInput("user-9")))
 	assert.Equal(t, []domain.AuthFactor{&domain.AuthFactorUser{UserID: "user-9"}}, written)
@@ -813,7 +825,9 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 						return nil
 					}),
 				f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record),
-				f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).DoAndReturn(record),
+				f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, projectID, attemptID string, factor domain.AuthFactor, _ string) (string, error) {
+					return record(ctx, projectID, attemptID, factor)
+				}),
 			)
 			gomock.InOrder(calls...)
 
@@ -997,7 +1011,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_EmitsIdentityLinkCreated(t *testin
 	f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil)
 	f.expectAttempt(parkedAttempt(parkedResult()))
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).Return("ch-user", nil)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).Return("ch-sso", nil)
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any(), gomock.Any()).Return("ch-sso", nil)
 
 	_, err := f.resolver.CreateLinked(t.Context(), createInput())
 	require.NoError(t, err)
@@ -1005,7 +1019,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_EmitsIdentityLinkCreated(t *testin
 	ev := f.event(domain.EventTypeIDPIdentityLinkCreated)
 	require.NotNil(t, ev)
 	assert.Equal(t, domain.EventCategoryEntity, ev.Category)
-	assert.Equal(t, "idp_identity_link", *ev.EntityType)
+	assert.Equal(t, "identity_link", *ev.EntityType)
 	assert.Equal(t, "idplink-new", *ev.EntityID)
 	assert.JSONEq(t, `{"connection_id":"idp-1","user_id":"user_new"}`, string(ev.Payload))
 	assert.NotContains(t, string(ev.Payload), "sub-1")

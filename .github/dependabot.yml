@@ -60,7 +60,9 @@ updates:
   # The actions the workflows use, majors included: they are pinned by major
   # tag, so nothing else proposes a new one.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/cloud-images
     schedule:
       interval: weekly
     cooldown:

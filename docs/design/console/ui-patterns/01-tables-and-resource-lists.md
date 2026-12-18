@@ -4,7 +4,7 @@
 
 ## 1. Purpose & Scope
 
-Canonical specification for **reusable table and resource-list anatomy, visual geometry, row navigation, configurable-column controls, sticky row actions and responsive behavior**. It applies wherever the respective table variant is used. **Individual screen column sets, labels, data values, exact routes, toolbars and one-off UI defects belong in later screen-level polishing tickets, not here.** Do not change existing table widths or column widths.
+Canonical specification for **reusable table and resource-list anatomy, visual geometry, column sizing, row navigation, configurable-column controls, sticky row actions and responsive behavior**. It applies wherever the respective table variant is used. **Individual screen column sets, labels, data values, exact routes, toolbars and one-off UI defects belong in later screen-level polishing tickets, not here.**
 
 Link appearance is owned by UI-02, ID typography by UI-03, state semantics by UI-06. Global Page Layout and Navigation are separate and deferred; see the central decisions register.
 
@@ -14,7 +14,7 @@ Link appearance is owned by UI-02, ID typography by UI-03, state semantics by UI
 
 **EXISTING — primary list action placement (historical D19):** The list’s primary Create/Add action stays in `ResourceTitle`’s `action` slot beside the page title at every supported breakpoint. Do not stretch it to full width, move it below the title, or substitute a new layout merely because filters wrap. Filters remain in their separate `filter` slot. This restates the existing Console list contract; it does not prescribe screen-specific button labels.
 
-**PRESERVE baseline layout contracts from `styling.md`:** page gutter 16px (24px at `sm` with panel inset), page top 20px at `lg` / 16px below, list header gutter 24px at `lg` / 16px below, title row 36px, table top gap 20px at `lg` / 16px below, body cell height **56px** and horizontal inset 24px. Header cells retain the existing **24px leading / 16px trailing** insets. Preserve existing screen toolbar composition and per-table column layout.
+**PRESERVE baseline layout contracts from `styling.md`:** page gutter 24px at `lg` / 16px below, page top 20px at `lg` / 16px below, the list header flush with its table, title row 36px, table top gap 20px at `lg` / 16px below, body cell height **56px** and horizontal inset 24px. Header cells retain the existing **24px leading / 16px trailing** insets. Preserve existing screen toolbar composition; column widths follow section 5.
 
 Resource identity cells should display meaningful, nonduplicated identity information; when an identifier has its own column, do not unnecessarily repeat it within the main identity cell. **The exact fields and columns of each screen are not defined here.**
 
@@ -38,13 +38,22 @@ Standard values use `foreground`; genuinely absent values may use a muted `—`.
 
 ## 5. Variants & Exceptions
 
-**APPROVED — NO TABLE-SIZING CHANGES:** Preserve every table's existing overall width, individual column widths, fixed/flexible grid rules, sticky start/end behavior, horizontal scroll, responsive breakpoints and current pinned columns **exactly as implemented**. Do not standardize grids, rebalance columns, change scroll thresholds or introduce a new universal width cap. Preserve existing D20/D21/D23 behavior except the Users-table provisions expressly amended by D48. The approved 44px resource-list header is a **height/color change only**; panel-table headers remain distinct.
+**APPROVED — column sizing (all Console tables):** This is the only place these rules are kept; `styling.md` records how the code applies them.
+
+- **Table width:** a table fills the width of its page layout (Default, Narrow or Full width), not the viewport.
+- **Flexible columns** fill the remaining width, with a minimum set by their content. They need not grow equally: width follows content, hierarchy and usability. The **identifying column** (name, user, member) stays the widest.
+- **Fixed columns:** Status and row actions are always fixed, and the row-action column is as wide as its menu cell. Data columns with short, predictable content (IDs, dates, roles, badges) may be fixed when that width fits.
+- **Alignment:** a column's header and body share their width and their start. Long values truncate with an ellipsis; UI-03 owns how IDs are cut.
+- **Narrow layouts:** columns keep their widths and never shrink below their minimum; the table scrolls horizontally inside its card.
+- **No widths per breakpoint.** Pixel widths in a design frame are a visual reference for that one viewport.
+
+Preserve the sticky start/end columns and the Users table's pinned columns (D23, as amended by D48). Panel-table headers remain distinct from the 44px resource-list header.
 
 Table variants differ in their data, filters, optional columns, icons and valid detail destinations. Their **concrete column names/counts, resource-specific actions, routing targets, helper copy and screen-level exceptions are outside this reusable pattern specification**. Preserve existing product behavior unless a reviewed screen-level ticket authorizes a change.
 
 ## 6. States & Responsive Behavior
 
-Differentiate initial loading, true zero data, filtered/no-results, fetch error and missing cell values; UI-06 owns their meanings and feedback. Do not render an empty state before loading resolves. Preserve accessible hover/focus/touch semantics and existing horizontal scrolling. Verify that the right-pinned action column stays fixed **both with and without overflow** and does not obscure data. Do not squeeze or alter columns to make a particular screenshot fit.
+Differentiate initial loading, true zero data, filtered/no-results, fetch error and missing cell values; UI-06 owns their meanings and feedback. Do not render an empty state before loading resolves. Preserve accessible hover/focus/touch semantics and existing horizontal scrolling. Verify that the right-pinned action column stays fixed **both with and without overflow** and does not obscure data. Do not squeeze columns to make a particular screenshot fit.
 
 ## 7. Design & Implementation References
 
@@ -55,7 +64,9 @@ Differentiate initial loading, true zero data, filtered/no-results, fetch error 
 - [ ] The primary Create/Add action remains beside the list title at every breakpoint; filters may wrap independently without relocating the action (D19).
 - [ ] Cursor-backed lists preserve `LoadMore` with no fabricated page numbers or total counts; the control tracks the actual next-page response (D5).
 - [ ] Change only the **resource-list** header from 56px/`foreground` to **44px/`muted-foreground`**; retain 56px body rows, existing insets, typography and unrelated panel heads.
-- [ ] Existing tables and every column retain current widths, grids, scrolling, pinned behavior and breakpoints (D20/D21/D23).
+- [ ] Each table fills its page layout; the identifying column is the widest, and Status and row actions are fixed (section 5).
+- [ ] Header labels start where the body content of their column starts.
+- [ ] At narrow widths columns keep their minimum and the table scrolls inside its card; sticky and pinned columns behave as before (D23).
 - [ ] Every existing row-action menu stays in the **right-pinned column**, including when no overflow is visible; no new menus are fabricated.
 - [ ] Navigable rows require valid destinations; nested controls, real links, Copy, selection, keyboard, modifier keys and touch remain independent and accessible.
 - [ ] Configuration-directory icon treatment differs from meaningful resource icons; existing 16px/1.5-stroke role and secondary icons preserved.

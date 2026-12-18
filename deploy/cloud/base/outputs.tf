@@ -10,6 +10,8 @@ output "service_accounts" {
     tf_plan           = google_service_account.tf_plan.email
     tf_apply          = google_service_account.tf_apply.email
     preview_run       = google_service_account.preview_run.email
+    gh_staging_deploy = google_service_account.gh_staging_deploy.email
+    staging_run       = google_service_account.staging_run.email
   }
 }
 
@@ -19,4 +21,13 @@ output "registry" {
 
 output "preview_sql_connection_name" {
   value = google_sql_database_instance.preview.connection_name
+}
+
+output "staging_sql_connection_name" {
+  value = google_sql_database_instance.staging.connection_name
+}
+
+# staging.zitadel.io's A record points here.
+output "staging_address" {
+  value = google_compute_global_address.staging.address
 }

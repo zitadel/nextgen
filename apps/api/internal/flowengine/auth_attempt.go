@@ -21,11 +21,12 @@ import (
 // [State.PendingChallenge].
 type AuthAttemptService interface {
 	Start(ctx context.Context, in CreateAttemptInput) (attemptID string, err error)
-	// Usable reports whether the attempt still takes submissions: it has
-	// neither expired nor been handed off.
+	// Usable reports whether the attempt still takes submissions: it exists,
+	// has not expired and has not been handed off.
 	Usable(ctx context.Context, projectID, attemptID string) (bool, error)
 	// Completed reports whether the attempt has proven who the person is: it
-	// is usable, and a handoff of it would succeed.
+	// is usable, and a handoff of it would succeed. It returns
+	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	// HasCompletedCheck reports whether the attempt verified anything beyond
 	// identifier binding (password, passkey, SSO, invitation). Enrollment
@@ -64,6 +65,7 @@ type CreateAttemptInput struct {
 	ProjectID      string
 	FlowID         string
 	SessionID      *string
+	NewSession     bool
 	RequiredChecks []domain.AuthCheckType
 }
 

@@ -325,12 +325,12 @@ a loopback http dev server.
   library calls later will not change the public API.
 - **Bootstrap** is the server-side half of `zitadel project create`, no files:
   `POST /projects` (unauthenticated; returns the `project_secret` used as
-  bearer for everything else) → `POST /schemas` (server assigns the schema id)
-  → `POST /flow_definitions` (default login flow pinned to that schema id).
+  bearer for everything else) → `POST /projects/{project_id}/schemas` (server assigns the schema id)
+  → `POST /projects/{project_id}/flow_definitions` (default login flow pinned to that schema id).
   Templates come from `@zitadel/config/defaults`.
-- **Seeding** is `POST /users` (the body names the schema in `schema` and puts
+- **Seeding** is `POST /projects/{project_id}/users` (the body names the schema in `schema` and puts
   the schema-defined content under `attributes`) +
-  `PUT /users/{id}/password` with the user's `password`.
+  `PUT /projects/{project_id}/users/{id}/password` with the user's `password`.
 
 ## Credentials: the boot contract
 

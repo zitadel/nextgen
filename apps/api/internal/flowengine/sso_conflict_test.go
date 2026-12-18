@@ -12,7 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
-// conflictStep is the sso-conflict step `zitadel auth-method sso enable`
+// conflictStep is the sso-conflict step `zitadel connection add`
 // writes: a password, a passkey and a way out to sign in as someone else.
 func conflictStep() domain.FlowDefinitionStep {
 	login := domain.FlowDefinitionPurposeLogin
@@ -34,8 +34,8 @@ func conflictStep() domain.FlowDefinitionStep {
 }
 
 // conflictDefinition is purposeNavDefinition with a typed registration
-// collision retargeted to the conflict step, as `zitadel auth-method sso
-// enable` does.
+// collision retargeted to the conflict step, as `zitadel connection
+// add` does.
 func conflictDefinition() *domain.FlowDefinition {
 	def := purposeNavDefinition()
 	for i := range def.Steps {
@@ -186,6 +186,23 @@ func TestFlowStateMachine_Process_BackToIdentificationDropsBankedPassword(t *tes
 	assert.Empty(t, result.State.CollectedData.AuthMethods[domain.AuthMethodPassword])
 }
 
+// A navigate action onto a step that collects the identifier drops it too.
+func TestFlowStateMachine_Process_NavigateToIdentificationDropsBankedPassword(t *testing.T) {
+	t.Parallel()
+	w, def, state := bankedRegisterPassword(t)
+	for i := range def.Steps {
+		if def.Steps[i].Name == "register-password" {
+			def.Steps[i].Actions = append(def.Steps[i].Actions, domain.FlowStepAction{Name: "change_email", Kind: domain.FlowActionKindNavigate})
+			def.Steps[i].Transitions["change_email"] = domain.FlowStepTransition{Target: "register"}
+		}
+	}
+
+	result, err := w.sm.Process(t.Context(), served(def), state, flowengine.SubmitInput{Action: "change_email"})
+	require.NoError(t, err)
+	assert.Equal(t, "register", result.State.CurrentStep)
+	assert.Empty(t, result.State.CollectedData.AuthMethods[domain.AuthMethodPassword])
+}
+
 // The bound user's password signs in, and the verified password is not kept
 // in the flow state afterwards.
 func TestFlowStateMachine_Process_ConflictPasswordSignsInAndDropsPassword(t *testing.T) {
@@ -249,7 +266,7 @@ func TestFlowStateMachine_Process_ConflictPasskeySignsInBoundUser(t *testing.T) 
 }
 
 // ssoConflictWorld is ssoRenderWorld whose sign-in step routes a collision to
-// a conflict step shaped like the one `zitadel auth-method sso enable` writes:
+// a conflict step shaped like the one `zitadel connection add` writes:
 // a password, a passkey, and both providers.
 func ssoConflictWorld(t *testing.T) (*flowTestWorld, *domain.FlowDefinition, *flowengine.State) {
 	t.Helper()

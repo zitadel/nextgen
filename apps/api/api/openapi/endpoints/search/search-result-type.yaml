@@ -8,7 +8,7 @@ description: |
     and its `objectType`
   - `flow_definition`: a flow definition at its newest revision, matched on
     its name
-  - `idp`: an identity provider connection, matched on its `slug` and its
+  - `connection`: a connection, matched on its `slug` and its
     `display_name`
   - `application`: an application, matched on its `slug` and its `name`
 enum:
@@ -16,5 +16,5 @@ enum:
   - team
   - schema
   - flow_definition
-  - idp
+  - connection
   - application

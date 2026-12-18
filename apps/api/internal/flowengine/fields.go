@@ -125,11 +125,35 @@ func collectStepFields(state *State, resolved domain.FlowResolvedFields, values 
 	return nil
 }
 
+type preloadedUserSchemaKey struct{}
+
+type preloadedUserSchemaEntry struct {
+	projectID string
+	schemaURL string
+	raw       []byte
+}
+
+func withPreloadedUserSchema(ctx context.Context, projectID, schemaURL string, raw []byte) context.Context {
+	return context.WithValue(ctx, preloadedUserSchemaKey{}, preloadedUserSchemaEntry{
+		projectID: projectID,
+		schemaURL: schemaURL,
+		raw:       raw,
+	})
+}
+
+func preloadedUserSchema(ctx context.Context, projectID, schemaURL string) []byte {
+	entry, ok := ctx.Value(preloadedUserSchemaKey{}).(preloadedUserSchemaEntry)
+	if !ok || entry.projectID != projectID || entry.schemaURL != schemaURL {
+		return nil
+	}
+	return entry.raw
+}
+
 func (r *Runtime) resolveStepFields(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (domain.FlowResolvedFields, error) {
 	if len(step.Fields) == 0 {
 		return domain.FlowResolvedFields{}, nil
 	}
-	schema, err := r.schemas.Resolve(ctx, r.schemaStore, state.ProjectID, state.UserSchemaURL, nil)
+	schema, err := r.schemas.Resolve(ctx, r.schemaStore, state.ProjectID, state.UserSchemaURL, preloadedUserSchema(ctx, state.ProjectID, state.UserSchemaURL))
 	if err != nil {
 		return domain.FlowResolvedFields{}, fmt.Errorf("flow state machine: load user schema on step %q: %w", step.Name, err)
 	}

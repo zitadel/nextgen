@@ -12,6 +12,7 @@ describe("the zitadel library's dependencies", () => {
       .filter((found) => {
         return (
           found.target.startsWith("lib/") &&
+          found.target !== "lib/lib-error" &&
           found.target !== LAYER &&
           !found.target.startsWith(`${LAYER}/`)
         );

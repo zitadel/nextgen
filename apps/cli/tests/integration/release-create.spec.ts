@@ -33,11 +33,11 @@ describe("release create", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+ returned 404/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build returned 404/,
           ),
           details: {
             status: 404,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -60,7 +60,7 @@ describe("release create", () => {
           message: "down",
           details: {
             status: 503,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: { code: "unavailable", message: "down" },
           },
         });
@@ -111,6 +111,18 @@ describe("release create", () => {
     });
 
     describe("--json", () => {
+      it("warns about a route mfa_enabled would refuse", async () => {
+        const app = await aSetUpApp();
+        await app.requireMfa();
+
+        const result = await createRelease(app);
+
+        expect(app.envelopeOf(result)).toMatchObject({
+          status: "ok",
+          warnings: [expect.stringContaining("default-login.json")],
+        });
+      });
+
       it("builds a release from the config without deploying it", async () => {
         const app = await aSetUpApp();
 

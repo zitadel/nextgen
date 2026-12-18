@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/pressly/goose/v3"
+
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 //go:embed sql/*.sql
@@ -45,6 +47,28 @@ func Migrate(ctx context.Context, db *sql.DB) (err error) {
 	}
 	_, err = p.Up(ctx)
 	return err
+}
+
+// CheckCurrent returns [database.ErrSchemaBehind] when db lacks a migration
+// this build embeds. It is goose's own check, which takes no migration lock,
+// so a server may call it while a release job migrates, and only reads a
+// database that was migrated before. Versions in db that the build does not
+// know are fine: they are a newer release's, and the previous release keeps
+// serving on them. On a database nothing migrated goose tries to create its
+// version table first, and the check fails either way.
+func CheckCurrent(ctx context.Context, db *sql.DB) error {
+	p, err := newProvider(db)
+	if err != nil {
+		return err
+	}
+	pending, err := p.HasPending(ctx)
+	if err != nil {
+		return fmt.Errorf("check the applied migrations: %w", err)
+	}
+	if pending {
+		return database.ErrSchemaBehind
+	}
+	return nil
 }
 
 // newProvider builds the goose provider over the embedded migrations. Shared

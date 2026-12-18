@@ -1,7 +1,7 @@
 import type { Admitted, BaseCommand } from "@/cli/core/base";
 import { Destructive } from "@/cli/core/destructive";
 import { Previewable } from "@/cli/core/previewable";
-import { article, capitalize, dryRunResult, idArg, idValue } from "@/cli/core/crud/shared";
+import { article, capitalize, dryRunResult, idArg, idValue, spoken } from "@/cli/core/crud/shared";
 import type { DeleteSpec, Json } from "@/cli/core/crud/types";
 import { deletedData, mutatedData } from "@/cli/core/envelope";
 import { prose } from "@/lib/oclif/rendering";
@@ -40,7 +40,7 @@ export abstract class DeleteOperation<Ctx> extends Destructive(Previewable(Resou
 
     return {
       description: `${capitalize(verb)} ${article(resource.singular)} ${resource.singular} by id.`,
-      examples: [`<%= config.bin %> ${topic} ${verb} <id> --force --json`],
+      examples: [`<%= config.bin %> ${spoken(topic)} ${verb} <id> --force --json`],
       force: `${capitalize(verb)} the ${resource.singular} without the confirmation prompt. Required when non-interactive.`,
       flags: {
         ...options.flags,
@@ -94,9 +94,7 @@ export abstract class DeleteOperation<Ctx> extends Destructive(Previewable(Resou
       verb,
       name: `${verb} ${resource.singular} ${id}`,
       message: async () => {
-        const { projectId, server } = await this.connect();
-
-        return `${capitalize(verb)} ${resource.singular} ${id} in project ${projectId} on ${server.replace(/^https?:\/\//, "")}?`;
+        return `${capitalize(verb)} ${resource.singular} ${id} in ${await this.projectOnServer()}?`;
       },
       prepare: () => {
         return this.context<Ctx>();
