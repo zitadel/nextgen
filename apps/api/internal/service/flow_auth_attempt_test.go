@@ -287,6 +287,15 @@ func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
 	}
 }
 
+// An attempt deleted under a running flow, by a passkey removal or a password
+// change, restarts the flow when a step that offers passkey_register renders.
+func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck_DeletedAttemptRestarts(t *testing.T) {
+	flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, nil, domain.ErrAuthAttemptNotFound()), nil, nil)
+
+	_, err := flowAttempts.PasskeyEnrollmentNeedsPasskeyCheck(t.Context(), "proj", "att-1")
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
+}
+
 func TestFlowAuthAttempts_SubmitIdentifier_HappyPath(t *testing.T) {
 	fake := &fakeAuthAttempts{
 		issueAttempt:  attemptWithUserChallenge("ch-user"),

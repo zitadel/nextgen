@@ -109,6 +109,11 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 // the visitor has only identified.
 func (a *FlowAuthAttempts) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal or a password change deletes the person's attempts in
+	// progress: the step a reload renders restarts the flow, as a submit would.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
