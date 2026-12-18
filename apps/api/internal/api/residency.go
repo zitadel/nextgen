@@ -26,6 +26,18 @@ type CellPlacement struct {
 	// Builtin is the platform's built-in cell, the residency of a team that
 	// names none, for the residencies the platform lists.
 	Builtin string
+	// Gate says whether Self still takes new projects, which an anonymous
+	// create asks: no credential brings the platform's list of the cells it
+	// creates in. Nil takes every one.
+	Gate CellGate
+}
+
+// CellGate says whether this cell takes new projects: it is active on the
+// platform (cphttp.Client.TakesNewProjects). residencies are the cells the
+// platform creates new projects in. An error comes with takes true: the
+// platform could not say, and the create goes on.
+type CellGate interface {
+	TakesNewProjects(ctx context.Context) (takes bool, residencies []string, err error)
 }
 
 // WithCellPlacement has the handler create projects as a server of a
@@ -67,6 +79,9 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		if named {
 			return nil, false, domain.ErrProjectResidencyAnonymous()
 		}
+		if err := h.placement.refuseClosed(ctx); err != nil {
+			return nil, false, err
+		}
 		project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 		return project, false, err
 	}
@@ -99,6 +114,23 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		slog.WarnContext(ctx, "a project was created but its claim was not completed on the platform", slog.String("project_id", project.ID), slogctx.Err(err))
 		return project, false, nil
 	}
+}
+
+// refuseClosed refuses an anonymous create while this cell takes no new
+// projects (a draining or retired cell). A person's create is held to the
+// platform's list of residencies by refuseElsewhere instead.
+func (p CellPlacement) refuseClosed(ctx context.Context) error {
+	if p.Gate == nil {
+		return nil
+	}
+	takes, residencies, err := p.Gate.TakesNewProjects(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "the platform could not say whether this cell takes new projects; creating the project", slogctx.Err(err))
+	}
+	if takes {
+		return nil
+	}
+	return domain.ErrProjectCellClosed(p.Self, residencies)
 }
 
 // refuseElsewhere refuses a person's create this cell does not serve: a

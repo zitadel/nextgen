@@ -436,3 +436,37 @@ func assertClaimDeadline(t *testing.T, got answer) {
 	require.NoError(t, err)
 	assert.Equal(t, created.Add(domain.ClaimWindow), at)
 }
+
+// ADR 103 §11: a cell the platform drains takes no new project, not even an
+// anonymous one, which names no residency and brings no credential: the
+// cell asks the platform about itself.
+func TestADrainingCellTakesNoAnonymousProject(t *testing.T) {
+	ctx := t.Context()
+	platform, platformServer := startRole(t, map[string]string{
+		"NEXTGEN_ROLE":                       "platform",
+		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
+	})
+	_, joinToken, err := service.NewCellService(platform.db, domain.PlatformProjectID).Create(ctx, "us1", "us", "https://us1.example.com")
+	require.NoError(t, err)
+	_, us1Server := startRole(t, map[string]string{
+		"NEXTGEN_ROLE":              "cell",
+		"NEXTGEN_CELL_ID":           "us1",
+		"NEXTGEN_CELL_PLATFORM_URL": platformServer.URL,
+		"NEXTGEN_CELL_JOIN_TOKEN":   joinToken,
+	})
+	// The cell asks about itself at its first anonymous create, so it is
+	// drained before that one: it keeps the answer for 10 s.
+	drained, err := platform.db.Statements().SetCellState(ctx, "us1", cell.CellActive, cell.CellDraining, time.Now())
+	require.NoError(t, err)
+	require.True(t, drained)
+
+	got := call(t, us1Server, http.MethodPost, "/api/v1/projects", "", `{"name":"`+unique("a project")+`","seed_defaults":false}`)
+	require.Equal(t, http.StatusBadRequest, got.status, got.body)
+	assert.Equal(t, "proj.residency_unknown", got.body["code"])
+	assert.Contains(t, got.body["message"], "us1, takes no new projects")
+	assert.Contains(t, got.body["message"], "eu1")
+
+	// The platform's own cell, active, still takes them.
+	got = call(t, platformServer, http.MethodPost, "/api/v1/projects", "", `{"name":"`+unique("a project")+`","seed_defaults":false}`)
+	require.Equal(t, http.StatusCreated, got.status, got.body)
+}

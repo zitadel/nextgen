@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/cell"
@@ -34,6 +35,9 @@ type CellCalls interface {
 	// ProjectHolders is the team holding each project of projectIDs a team
 	// holds, each of which the calling cell's id names.
 	ProjectHolders(ctx context.Context, cellID string, projectIDs []string) ([]cell.ProjectHolder, error)
+	// CellState is the calling cell's state and the cells new projects are
+	// created in.
+	CellState(ctx context.Context, cellID string) (*cell.CellStateResponse, error)
 }
 
 // placedAuthorizeHandler is /_cp/v1/authorize on the platform: it answers
@@ -160,6 +164,22 @@ func (h deletionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeNoContent(w)
+}
+
+type cellStateHandler struct{ cells CellCalls }
+
+func (h cellStateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var empty struct{}
+	if !decode(w, r, &empty) {
+		return
+	}
+	state, err := h.cells.CellState(r.Context(), caller)
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
 }
 
 type eventsHandler struct{ cells CellCalls }
@@ -370,4 +390,42 @@ func (c *Client) SendEvents(ctx context.Context, events []cell.Event) error {
 
 func projectPath(pattern, projectID string) string {
 	return strings.Replace(pattern, "{project_id}", projectID, 1)
+}
+
+// cellStateFor is how long a cell keeps the platform's answer about its own
+// state: a cell set draining stops taking new projects within it.
+const cellStateFor = 10 * time.Second
+
+// cellState is the platform's last answer about the cell itself.
+type cellState struct {
+	mu     sync.Mutex
+	answer *cell.CellStateResponse
+	at     time.Time
+}
+
+// TakesNewProjects reports whether the platform still has the cell take new
+// projects (ADR 103 §11): it is active. residencies are the cells the
+// platform creates new projects in. The answer is kept [cellStateFor]; when
+// the platform cannot answer, the last answer stands, however old, and a
+// cell that never got one takes projects, as an outage of the platform
+// stops no create of a project nobody holds yet: takes is then true, and err
+// the platform's failure, for the caller to log. A platform that refuses the
+// cell's assertion (a retired cell) is a no.
+func (c *Client) TakesNewProjects(ctx context.Context) (takes bool, residencies []string, err error) {
+	c.state.mu.Lock()
+	defer c.state.mu.Unlock()
+	now := c.now()
+	if c.state.answer == nil || now.Sub(c.state.at) >= cellStateFor {
+		var answer cell.CellStateResponse
+		err := c.call(ctx, c.timeout, cell.PathCellState, struct{}{}, &answer)
+		switch refused, isCallError := errors.AsType[*CallError](err); {
+		case err == nil:
+			c.state.answer, c.state.at = &answer, now
+		case isCallError && refused.Status == http.StatusUnauthorized && refused.Code == cell.ErrCodeAssertionRefused:
+			return false, nil, nil
+		case c.state.answer == nil:
+			return true, nil, err
+		}
+	}
+	return c.state.answer.State == cell.CellActive, c.state.answer.Residencies, nil
 }
