@@ -1140,9 +1140,7 @@ describe("SDK exports ↔ the default condition", () => {
       if (typeof conditions === "string") {
         return [];
       }
-      const hasImport = "import" in conditions;
-      const hasDefault = "default" in conditions || "require" in conditions;
-      return hasImport && !hasDefault ? [entry] : [];
+      return "import" in conditions && !("default" in conditions) ? [entry] : [];
     });
     expect(withoutDefault).toEqual([]);
   });
