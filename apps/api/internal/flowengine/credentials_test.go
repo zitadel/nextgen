@@ -73,7 +73,7 @@ func expectEnrollment(w *flowTestWorld, password, passkey bool, linked []string)
 func startAtPassword(t *testing.T, w *flowTestWorld, def *domain.FlowDefinition, userID string) *flowengine.State {
 	t.Helper()
 	expectDefaultSchema(t, w)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return(userID, nil)
@@ -120,7 +120,7 @@ func TestFlowStateMachine_Process_IdentifierAloneKeepsAuthoredChooser(t *testing
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
 	expectDefaultSchema(t, w)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Any()).
 		Return("user-passkey", nil)
@@ -306,7 +306,7 @@ func TestFlowStateMachine_Process_InvitePurposeDoesNotNarrowEnrollment(t *testin
 	expectDefaultSchema(t, w)
 	// Bound invitee with IdP/passkey but no password yet must still set one.
 	expectEnrollment(w, false, true, []string{"idp-1"})
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoProviders.EXPECT().
 		Resolve(gomock.Any(), testProjectID, []string{"google"}).
 		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google", ConnectionID: "idp-1"}}, nil).
