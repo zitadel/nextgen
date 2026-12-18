@@ -1,11 +1,13 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
 import {
   ApplicationRef,
+  Component,
   createEnvironmentInjector,
   EnvironmentInjector,
   runInInjectionContext,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
@@ -160,3 +162,64 @@ describe("bindResource()", () => {
     late.destroy();
   });
 });
+
+describe("bindResource() outside a component", () => {
+  it("returns one shared binding to every call in an environment injection context", () => {
+    const first = TestBed.runInInjectionContext(() => bindResource("useThing", "session"));
+    const second = TestBed.runInInjectionContext(() => bindResource("useThing", "session"));
+
+    expect(second).toBe(first);
+  });
+
+  it("stops following the store when the environment injector that asked is destroyed", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const bound = runInInjectionContext(injector, () => bindResource("useThing", "session"));
+    await vi.waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      expect(bound.status()).toBe("authenticated");
+    });
+
+    injector.destroy();
+    applySession(null);
+    await sessionStore().refresh();
+
+    expect(bound.status()).toBe("authenticated");
+  });
+
+  it.each(["session", "user", "mySessions"] as const)(
+    "adds no subscription per navigation when a route guard reads %s",
+    async (kind) => {
+      const bound: object[] = [];
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: ":page",
+              component: Page,
+              runGuardsAndResolvers: "always",
+              canActivate: [
+                () => {
+                  bound.push(bindResource("useThing", kind));
+                  return true;
+                },
+              ],
+            },
+          ]),
+        ],
+      });
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl("/one");
+      await router.navigateByUrl("/two");
+      await router.navigateByUrl("/three");
+
+      expect(bound).toHaveLength(3);
+      expect(new Set(bound).size).toBe(1);
+    },
+  );
+});
+
+@Component({ template: "" })
+class Page {}

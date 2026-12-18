@@ -358,7 +358,7 @@ func TestSearchTeamScopedPartialView(t *testing.T) {
 			api.SearchResultTypeTeam,
 			api.SearchResultTypeSchema,
 			api.SearchResultTypeFlowDefinition,
-			api.SearchResultTypeIdp,
+			api.SearchResultTypeConnection,
 		},
 	}, api.SearchParams{})
 	assert.Equal(t, []string{inScope.ID}, searchResultIDs(got.Results))
@@ -410,7 +410,7 @@ func TestSearchConfiguration(t *testing.T) {
 	config := []api.SearchResultType{
 		api.SearchResultTypeSchema,
 		api.SearchResultTypeFlowDefinition,
-		api.SearchResultTypeIdp,
+		api.SearchResultTypeConnection,
 	}
 	search := func(t *testing.T, req *api.SearchRequest) *api.SearchResponse {
 		t.Helper()
@@ -439,7 +439,7 @@ func TestSearchConfiguration(t *testing.T) {
 			Subtitle:  api.NewOptString("login"),
 		}, got.Results[1])
 		assert.Equal(t, api.SearchResult{
-			Type:      api.SearchResultTypeIdp,
+			Type:      api.SearchResultTypeConnection,
 			ID:        idpID,
 			ProjectID: f.projectID(),
 			Title:     "Partner Portal",

@@ -91,17 +91,17 @@ func (h *Handler) RevokeDelegation(ctx context.Context, params api.RevokeDelegat
 // delegationToAPI answers a delegation, active as of now.
 func delegationToAPI(d *domain.Delegation, now time.Time) api.Delegation {
 	resp := api.Delegation{
-		ID:        api.DelegationID(d.ID),
-		ProjectID: d.ProjectID,
-		Type:      api.DelegationType(d.Type),
-		UserID:    d.UserID,
-		ClientID:  d.ClientID,
-		Grantor:   d.Grantor,
-		IdpID:     d.IDPConnectionID,
-		Scopes:    slices.Clone(d.Scopes),
-		CreatedAt: d.CreatedAt,
-		ExpiresAt: d.ExpiresAt,
-		Active:    d.Active(now),
+		ID:           api.DelegationID(d.ID),
+		ProjectID:    d.ProjectID,
+		Type:         api.DelegationType(d.Type),
+		UserID:       d.UserID,
+		ClientID:     d.ClientID,
+		Grantor:      d.Grantor,
+		ConnectionID: d.IDPConnectionID,
+		Scopes:       slices.Clone(d.Scopes),
+		CreatedAt:    d.CreatedAt,
+		ExpiresAt:    d.ExpiresAt,
+		Active:       d.Active(now),
 	}
 	if resp.Scopes == nil {
 		resp.Scopes = []string{}

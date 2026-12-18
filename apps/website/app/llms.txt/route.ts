@@ -45,7 +45,7 @@ The CLI adds no code to the app. To add the login, follow the SDK page for the f
 - [Flows and schemas](/docs/concepts/flows-and-schemas.md): how login flows, user schemas and the generated UI relate
 - [Edit the login flow](/docs/guides/edit-login-flow.md): change what the login asks for and which flow an app runs
 - [Deploy](/docs/guides/deploy.md): edit the local configuration, preview it and deploy it as a release
-- [Add social sign-in](/docs/guides/social-sign-in.md): "Sign in with Google" or any OpenID Connect provider, with \`zitadel auth-method sso enable\`
+- [Add social sign-in](/docs/guides/social-sign-in.md): "Sign in with Google" or any OpenID Connect provider, with \`zitadel connection add\`
 - [Customize the login design](/docs/guides/customize-design.md): the stable tokens and CSS parts, or a starter design with your branding, published as a revision
 - [Docs MCP server](/docs/api/mcp): the tools search, list_pages and get_page
 

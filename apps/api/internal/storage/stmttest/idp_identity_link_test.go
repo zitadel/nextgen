@@ -279,3 +279,26 @@ func TestIDPIdentityLinkStatements_ListUnlinkedUserIsEmpty(t *testing.T) {
 		assert.Empty(t, got.NextCursor)
 	})
 }
+
+// The list names each link by the display name of its connection's newest
+// revision, so a person sees the provider rather than its ID.
+func TestIDPIdentityLinkStatements_ListNamesTheConnection(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		connection := createIDPConnection(t, d.stmts, f.projectID, "google-"+uniqueSuffix(t),
+			[]byte(`{"display_name":"Google","protocol":"oidc","issuer":"https://accounts.example.com","subject_claim":"sub"}`))
+		link := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: connection.ID, Subject: "subject-named", UserID: f.userID}
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), link))
+
+		got, err := d.stmts.ListIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
+			),
+		})
+		require.NoError(t, err)
+		require.Len(t, got.Items, 1)
+		assert.Equal(t, link.ID, got.Items[0].ID)
+		assert.Equal(t, "Google", got.Items[0].ConnectionName)
+	})
+}

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
@@ -391,6 +393,32 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 		Name:            name,
 		VerifiedAt:      &now,
 	}, nil
+}
+
+// NormalizePasskeyName is the rule of a passkey rename: the name without its
+// surrounding spaces. As at registration, its length has no limit. A blank name,
+// which includes one of only format characters, or one with a control character
+// or a bidirectional control, is refused. Other format characters are allowed:
+// emoji sequences and some scripts need them, such as the zero-width joiner.
+//
+// @param name the name as the caller sent it.
+// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
+// holds a control character or a bidirectional control.
+func NormalizePasskeyName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	visible := func(r rune) bool {
+		return !unicode.IsSpace(r) && !unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	}
+	control := func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	}
+	if !utf8.ValidString(trimmed) || strings.ContainsFunc(trimmed, control) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not contain control characters.")
+	}
+	if !strings.ContainsFunc(trimmed, visible) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not be blank.")
+	}
+	return trimmed, nil
 }
 
 // Fallback passkey names, used when registration carries no caller-supplied

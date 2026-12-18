@@ -18,9 +18,10 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-// containerImage pins Postgres to the public ECR mirror of the official image.
-// CI pre-pulls it, falling back to Docker Hub if the mirror limits downloads.
-const containerImage = "public.ecr.aws/docker/library/postgres:18.3"
+// containerImage pins Postgres to Google's mirror of the official Docker Hub
+// image, pulled without signing in. CI pre-pulls it, falling back to
+// AWS's public mirror and then Docker Hub under the same name.
+const containerImage = "mirror.gcr.io/library/postgres:18.3"
 
 const containerStartAttempts = 3
 
