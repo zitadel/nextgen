@@ -34,7 +34,7 @@
 | Dialect | `internal/storage/dialect/*/error.go` | Driver → `database.*Error` normalization |
 | Service | `internal/service/*` | Ad-hoc `errors.AsType` mapping from storage to domain |
 | API | `internal/api/error_handler.go` | Prefix/code routing → HTTP status + `ErrorDetails` |
-| Instrumentation | `internal/instrumentation/config.go`, `zlog/` | GCP log formatting, optional masking, `ErrorConfig` knobs |
+| Instrumentation | `internal/instrumentation/config.go`, `zlog/` | GCP log formatting, `ErrorConfig` knobs |
 
 There is no single decision that defines:
 
@@ -89,7 +89,7 @@ line".
 
 - **Handlers:** `LogFormatGCPErrorReporting` uses `sloggcp.NewErrorReportingHandler`; `ReplaceErrKeys` renames the `err` attribute key to `sloggcp.ErrorKey` (`"error"`).
 - **Context:** `ExtractErrCause` logs `context.Cause(ctx)` when present.
-- **Masking:** `MaskConfig` redacts configured attribute keys/groups in log output.
+- **Secrets in values:** stored hashes are `domain.Hashed`, which prints, logs and marshals as `[redacted]` whatever path it takes; no log handler masks by attribute key. The "Secrets in logs" rule in `apps/api/REVIEW.md` keeps new fields on the type.
 - **Config:** `ErrorConfig.ReportLocation` and `ErrorConfig.StackTrace` exist but are **not read anywhere** yet.
 - **Request logging:** `middleware.WithLogging` (wired in `cmd/server/server.go`) logs every request on entry (`method`, `url`, `uri`) and on exit. Responses with status ≥ 400 are logged at **`Error`** with the **full serialized response body** and `operation_id`; otherwise at `Info`.
 - **Gap:** `domain.Error.Location` is not attached to structured log records.
@@ -302,9 +302,9 @@ Forbidden: credential material, full storage error strings, rows/records contain
 #### Logging
 
 - **`Details` is not logged by default.** `domain.Error`'s `LogValue` (Decision 5) emits `code`, `message`, and `parent` but not `Details`, because `Details` is the client face — its contents are governed by producer discipline, not log-safety. A specific details type may opt into logging by implementing `slog.LogValuer` (emitting only named, non-sensitive attributes); otherwise it stays out of logs.
-- **Wrapped causes must be log-safe at the source.** A `Parent` is logged by default (it is the diagnostic payload), but key-masking cannot reach inside a free-form `Error()` string. Error types that may wrap value-bearing driver errors — notably `database.*Error` — must implement `slog.LogValuer` emitting typed fields (`integrity_type`, `table`, `constraint`) and must **not** surface the raw driver cause (for example `pgconn.PgError.Detail`, which embeds the offending row — for the unique-attribute schema that is the `value_hash`, a salt-less SHA-256 that stays sensitive because it is reversible for low-entropy identifiers). The offending value never enters a log through an error; if a discriminator is needed it is logged deliberately at the call site (see worked example).
-- Apply `instrumentation.log.mask.keys` to attribute names such as `password`, `token`, `secret`, `authorization`, `cookie`, `session`, and nested groups that carry credentials.
-- When logging `ErrInternal`, log the unwrapped `Parent` chain server-side; mask attribute keys that appear in structured args.
+- **Wrapped causes must be log-safe at the source.** A `Parent` is logged by default (it is the diagnostic payload), but a type that redacts a field cannot reach inside a free-form `Error()` string. Error types that may wrap value-bearing driver errors — notably `database.*Error` — must implement `slog.LogValuer` emitting typed fields (`integrity_type`, `table`, `constraint`) and must **not** surface the raw driver cause (for example `pgconn.PgError.Detail`, which embeds the offending row — for the unique-attribute schema that is the `value_hash`, a salt-less SHA-256 that stays sensitive because it is reversible for low-entropy identifiers). The offending value never enters a log through an error; if a discriminator is needed it is logged deliberately at the call site (see worked example).
+- Keep credential material out of attributes by type, not by key name: a stored hash is a `domain.Hashed`, which logs as `[redacted]`, and the "Secrets in logs" rule in `apps/api/REVIEW.md` flags an attribute that names a secret (`password`, `token`, `secret`, `authorization`, `cookie`) and passes its value.
+- When logging `ErrInternal`, log the unwrapped `Parent` chain server-side; a structured arg that carries a secret carries it as a `domain.Hashed`, never as a string.
 
 #### Worked example: debugging a unique-attribute conflict
 
@@ -333,16 +333,16 @@ This keeps both the value and its hash out of logs without losing debuggability:
 
 #### Masking limits for schema-driven data
 
-`MaskConfig` (Inventory → Logging) is a **static deny-list of attribute key names** (`password`, `token`, …) applied per slog attribute. It is a backstop, not the mechanism for user/schema-driven data, for two structural reasons:
+The server does not mask log attributes by key name. Credential material is kept out by type: a stored hash is a `domain.Hashed`, which prints, logs and marshals as `[redacted]`, and the "Secrets in logs" rule in `apps/api/REVIEW.md` keeps new fields on it. That does not cover user/schema-driven data, for two structural reasons:
 
 - **Keys are open-ended.** User attributes are EAV, defined per tenant by JSON Schemas (`api/openapi/endpoints/schemas`). The sensitive key set (`ssn`, `date_of_birth`, custom fields) cannot be enumerated in a global list ahead of time.
-- **Values land in opaque blobs.** Key masking matches attribute *keys*; it cannot reach inside a serialized JSON body. The old request-logging middleware, which logged the full response body string, was exactly this case; the request line no longer logs bodies (Decision 5).
+- **Values land in opaque blobs.** A type or a key rule acts on a field; it cannot reach inside a serialized JSON body. The old request-logging middleware, which logged the full response body string, was exactly this case; the request line no longer logs bodies (Decision 5).
 
 Policy:
 
 1. **Default-sensitive: do not log user/schema attribute payloads or raw request/response bodies.** Log the structured domain error (`code` + safe `message` + a few named, safe attributes), never the serialized body. This removes the blob problem at the source.
 2. **Declare sensitivity in the schema, enforce at the boundary.** Sensitivity is a property of the JSON Schema (`writeOnly`, `format: password`, or an `x-zitadel-sensitive` extension), consulted by the attribute-handling code — not guessed by the generic slog layer.
-3. **Keep static key masking as defense-in-depth** for fixed-name credential attributes that appear in structured args.
+3. **Keep credentials typed.** A fixed-name credential that appears in structured args is a `domain.Hashed`, so it logs as `[redacted]` under any key.
 4. **URLs are safe-to-log by construction, not by redaction.** Path and query params are already logged everywhere downstream (proxies, load balancers, access logs, browser history, `Referer`), so the rule is the inverse of redaction: **no secret or PII may be carried in a path or query parameter**; those belong in headers or the request body. The server's own request line keeps the path and omits the query and the body (Decision 5); the rule stands because systems downstream still log the full URL.
 
 #### Known current leaks to remediate
@@ -407,7 +407,7 @@ The canonical mapper (`domainErrorDetails` → only `Code` + `Message`) is clean
 - `internal/domain/error.go` — canonical domain error type
 - `internal/storage/database/integrity_errors.go` — storage error taxonomy
 - `internal/api/error_handler.go` — API mapping and `OgenErrorHandler`
-- `internal/instrumentation/config.go` — log format, masking, error reporting config
+- `internal/instrumentation/config.go` — log format, error reporting config
 - `api/openapi/components/error-details.yaml` — public wire shape
 - `github.com/zitadel/sloggcp` — `ReportLocationError`, `StackTraceError`, `NewReportLocation` consumed by the GCP handler
 - `github.com/zitadel/zitadel` `internal/zerrors` — reference implementation of gated capture, parent inheritance, and `LogValuer`

@@ -12,15 +12,17 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
-	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
-	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
-	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/passwap/argon2"
 	"github.com/zitadel/passwap/bcrypt"
 	api "go.zitadel.com/zitadel/v5/api"
+
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
+	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // actionNames returns the names of the given step actions in order, useful
@@ -598,7 +600,7 @@ func TestProjectPasswordHashPolicyGovernsHashing(t *testing.T) {
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
 		))
 		require.NoError(t, err)
-		return stored.EncodedHash
+		return domaintest.RawHash(t, stored.EncodedHash)
 	}
 
 	setPassword := func(t *testing.T, projectID string) (userID, encodedHash string) {
