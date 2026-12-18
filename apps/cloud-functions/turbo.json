@@ -18,10 +18,9 @@
       "dependsOn": ["build"],
       "inputs": ["$TURBO_EXTENDS$", "!app/.well-known/workflow/**"]
     },
-    // The specs import @zitadel/api's dist/, as Next does, and answer the Zitadel API from
-    // @zitadel/api-mock's dist/.
+    // The specs import @zitadel/api's dist/, as Next does.
     "test": {
-      "dependsOn": ["@zitadel/api#build", "@zitadel/api-mock#build"],
+      "dependsOn": ["@zitadel/api#build"],
       "inputs": ["$TURBO_EXTENDS$", "!app/.well-known/workflow/**"]
     },
     // `next dev` resolves @zitadel/api to its dist/, as the build does. The

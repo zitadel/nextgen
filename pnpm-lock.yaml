@@ -1023,15 +1023,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
-      '@zitadel/api-mock':
-        specifier: workspace:*
-        version: link:../../packages/api-mock
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../../packages/vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2520,9 +2514,6 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       next:
         specifier: 'catalog:'
         version: 16.4.6(@babel/core@8.0.5)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.1)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.104.1)
@@ -2605,9 +2596,6 @@ importers:
       h3:
         specifier: ^1.15.3
         version: 1.15.11
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       nuxt:
         specifier: 'catalog:'
         version: 4.7.1(2f3aacdbb61c39b0ab22d5a0d194f58d)
@@ -2727,9 +2715,6 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -2928,9 +2913,6 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -3056,9 +3038,6 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -3126,9 +3105,6 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      msw:
-        specifier: 'catalog:'
-        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       playwright:
         specifier: 'catalog:'
         version: 1.65.1

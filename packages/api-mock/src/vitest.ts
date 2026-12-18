@@ -18,9 +18,6 @@
  * one test reaches the next. Requests the mock does not serve are errors rather than reaching the
  * network. jsdom gives the suite a `location`, so a relative `proxyPath` resolves as it would in a
  * browser.
- *
- * The `requests` fixture lists a copy of every request the server received during the test, in
- * arrival order, so a test asserts what an SDK sent without replacing the handler that answers it.
  */
 import { setupServer, type SetupServer } from "msw/node";
 import { test as base } from "vitest";
@@ -46,14 +43,6 @@ export interface MockFixtures {
  */
 export interface MockFileFixtures {
   server: SetupServer;
-}
-
-/**
- * The per-test fixture: a copy of every request the server received during the test, in the order
- * it arrived. A copy, so reading its body does not consume the request the handler reads.
- */
-export interface MockRequestFixtures {
-  requests: Request[];
 }
 
 /**
@@ -97,16 +86,7 @@ function fileServer(): SetupServer {
 /**
  * `test` extended with the `server` (per file) and `mock` (per test) fixtures.
  */
-export const test = base.extend<MockFixtures & MockFileFixtures & MockRequestFixtures>({
-  requests: async ({ server }, use) => {
-    const received: Request[] = [];
-    const record = (event: { readonly request: Request }) => {
-      received.push(event.request.clone());
-    };
-    server.events.on("request:start", record);
-    await use(received);
-    server.events.removeListener("request:start", record);
-  },
+export const test = base.extend<MockFixtures & MockFileFixtures>({
   server: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {

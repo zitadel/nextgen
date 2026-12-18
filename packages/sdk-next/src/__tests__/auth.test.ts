@@ -14,8 +14,7 @@
 
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession, clearSession } from "@zitadel/api-mock";
-import { it, type SetupServer } from "@zitadel/api-mock/vitest";
-import { HttpResponse, http } from "msw";
+import { it } from "@zitadel/api-mock/vitest";
 import { generateKeyPairSync, createSign } from "node:crypto";
 import { describe, expect, vi, beforeEach, afterEach } from "vitest";
 
@@ -74,6 +73,13 @@ function ts(offsetSeconds: number): number {
   return Math.floor(Date.now() / 1000) + offsetSeconds;
 }
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 const mockHeadersMap = new Map<string, string>();
 
 vi.mock("next/headers", () => ({
@@ -84,18 +90,23 @@ vi.mock("next/headers", () => ({
   ),
 }));
 
+const fetchMock = vi.fn<typeof fetch>();
+
 /**
- * Answers the JWKS read of the test with a key set holding the test public key under `kid`.
- *
- * @param server - The mock server of the running test.
- * @param kid - The key ID the key set publishes the test key under.
+ * Routes JWKS requests to a key set containing the test public key under
+ * `kid`; everything else falls through to `sessionsMe`.
  */
-function serveKeys(server: SetupServer, kid: string): void {
-  server.use(
-    http.get(`${ISSUER}/auth/keys`, () =>
-      HttpResponse.json({ keys: [{ ...PUBLIC_KEY_JWK, kid, alg: "RS256", use: "sig" }] }),
-    ),
-  );
+function routeFetch(kid: string, sessionsMe: (url: string) => Response | Promise<Response>) {
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockImplementation((input) => {
+    const url = String(input);
+    if (url === `${ISSUER}/auth/keys`) {
+      return Promise.resolve(
+        jsonResponse({ keys: [{ ...PUBLIC_KEY_JWK, kid, alg: "RS256", use: "sig" }] }),
+      );
+    }
+    return Promise.resolve(sessionsMe(url));
+  });
 }
 
 async function importAuth() {
@@ -105,11 +116,13 @@ async function importAuth() {
 
 beforeEach(() => {
   mockHeadersMap.clear();
+  fetchMock.mockReset();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.resetModules();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -130,9 +143,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
 
   // ── JWT path: verification, not decoding ─────────────────────────────
 
-  it("rejects a forged JWT-shaped header (bogus signature)", async ({ server }) => {
+  it("rejects a forged JWT-shaped header (bogus signature)", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeForgedJwt({ sub: "attacker", iss: ISSUER, exp: ts(3600) }, kid),
@@ -145,9 +158,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("failed JWT verification"));
   });
 
-  it("accepts a correctly signed JWT and maps its claims", async ({ server }) => {
+  it("accepts a correctly signed JWT and maps its claims", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     const token = makeSignedJwt(
       {
         sub: "user-abc",
@@ -176,9 +189,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     });
   });
 
-  it("nulls identifier and display when the signed JWT omits the claims", async ({ server }) => {
+  it("nulls identifier and display when the signed JWT omits the claims", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-xyz", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),
@@ -194,9 +207,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     }
   });
 
-  it("rejects a correctly signed JWT without a sub claim", async ({ server }) => {
+  it("rejects a correctly signed JWT without a sub claim", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeSignedJwt({ email: "nosub@example.com", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),
@@ -207,9 +220,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     expect(await auth(OPTIONS)).toEqual({ isAuthenticated: false, session: null });
   });
 
-  it("rejects an expired signed JWT", async ({ server }) => {
+  it("rejects an expired signed JWT", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-late", iss: ISSUER, aud: PROJECT, exp: ts(-3600) }, kid),
@@ -312,9 +325,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     expect(result.isAuthenticated).toBe(true);
   });
 
-  it("verifies a JWT against a backend url given with a trailing slash", async ({ server }) => {
+  it("verifies a JWT against a backend url given with a trailing slash", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     const token = makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid);
     mockHeadersMap.set("x-zitadel-auth-token", token);
 
@@ -336,9 +349,9 @@ describe("getAuth()", { timeout: 30_000 }, () => {
 
   // ── Project binding: a session counts only in the app's own project ──
 
-  it("rejects a correctly signed JWT issued for another project", async ({ server }) => {
+  it("rejects a correctly signed JWT issued for another project", async () => {
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: OTHER_PROJECT, exp: ts(3600) }, kid),
@@ -383,11 +396,11 @@ describe("getAuth()", { timeout: 30_000 }, () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("HTTP 403"));
   });
 
-  it("signs no one in, and says why, when no project is configured", async ({ server }) => {
+  it("signs no one in, and says why, when no project is configured", async () => {
     vi.stubEnv("ZITADEL_PROJECT_ID", "");
     vi.stubEnv("NEXT_PUBLIC_ZITADEL_PROJECT_ID", "");
     const kid = nextKid();
-    serveKeys(server, kid);
+    routeFetch(kid, () => jsonResponse({}, 500));
     mockHeadersMap.set(
       "x-zitadel-auth-token",
       makeSignedJwt({ sub: "user-abc", iss: ISSUER, aud: PROJECT, exp: ts(3600) }, kid),

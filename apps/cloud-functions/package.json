@@ -31,9 +31,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "@zitadel/api-mock": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
-    "msw": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
