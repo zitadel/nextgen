@@ -10,6 +10,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
 import {
+  awaitsProject,
   createSessionStore,
   sessionGate,
   sessionStore,
@@ -630,5 +631,16 @@ describe("sessionGate()", () => {
     ],
   ])("answers %s", (_name, snapshot, expected) => {
     expect(sessionGate(snapshot)).toBe(expected);
+  });
+});
+
+describe("awaitsProject()", () => {
+  it.each([
+    ["the no project answer", { status: "error", error: { code: "session.no_project" } }, true],
+    ["another failed read", { status: "error", error: { code: "session.read_failed" } }, false],
+    ["a read that did not fail", { status: "authenticated", error: null }, false],
+    ["a snapshot without an error field", { status: "loading" }, false],
+  ])("answers %s", (_name, snapshot, expected) => {
+    expect(awaitsProject(snapshot)).toBe(expected);
   });
 });

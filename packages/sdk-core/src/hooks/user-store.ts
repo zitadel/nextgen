@@ -97,6 +97,40 @@ export function createUserStore(session: ZitadelSessionStore): ZitadelUserStore 
 }
 
 /**
+ * The user stores made for session stores other than the page's, one per session store.
+ */
+const views = new WeakMap<ZitadelSessionStore, ZitadelUserStore>();
+
+/**
+ * The user view of a session store, the same object for the same store.
+ *
+ * The page's session store has the page's user store, so a framework that lets an application
+ * provide its own session store reads the same user store as everything else on the page.
+ *
+ * @param session - The session store to view.
+ * @returns Its user store.
+ *
+ * @example
+ * ```ts
+ * import { sessionStore, userStoreOf } from "@zitadel/sdk-core/session";
+ *
+ * const store = userStoreOf(sessionStore());
+ * ```
+ */
+export function userStoreOf(session: ZitadelSessionStore): ZitadelUserStore {
+  if (session === sessionStore()) {
+    return userStore();
+  }
+  const known = views.get(session);
+  if (known) {
+    return known;
+  }
+  const view = createUserStore(session);
+  views.set(session, view);
+  return view;
+}
+
+/**
  * The page's one browser user store, built the first time a browser asks for it.
  */
 const page: { store?: ZitadelUserStore } = {};

@@ -11,6 +11,7 @@ import {
   signal,
 } from "@angular/core";
 import {
+  awaitsProject,
   type ZitadelBindableStore,
   createResourceBinding,
   type ZitadelResourceRefresh,
@@ -44,25 +45,6 @@ export function boundResource<S extends object>(
     });
   }
   return result;
-}
-
-/**
- * Whether a snapshot says no more than that no project is configured yet.
- *
- * @param snapshot - A snapshot of any bound resource.
- * @returns `true` for the session's and the user's `session.no_project` answer.
- */
-function awaitsProject(snapshot: object): boolean {
-  if (!("error" in snapshot)) {
-    return false;
-  }
-  const { error } = snapshot;
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "session.no_project"
-  );
 }
 
 /**

@@ -366,7 +366,7 @@ class SessionView implements ZitadelSessionStore {
     const project = this.source.config();
     if (!project?.projectId) {
       const { snapshot } = this.shown;
-      if (snapshot.error?.code !== "session.no_project") {
+      if (!awaitsProject(snapshot)) {
         this.shown = {
           state: null,
           snapshot: Object.freeze(failedSession(snapshot, { reason: "no_project" })),
@@ -499,6 +499,28 @@ export type ZitadelUserSnapshot = Omit<ZitadelSessionSnapshot, "session"> & {
  * same user snapshot.
  */
 const userViews = new WeakMap<ZitadelSessionSnapshot, ZitadelUserSnapshot>();
+
+/**
+ * Whether a snapshot says no more than that no project is configured yet.
+ *
+ * It is a misconfiguration once the application has started, and only a wait before: an app
+ * initializer can still call `configureZitadel()`, after which the store reads by itself.
+ *
+ * @param snapshot - The snapshot of a bound resource, such as a session or a user snapshot.
+ * @returns `true` for the `session.no_project` answer.
+ */
+export function awaitsProject(snapshot: object): boolean {
+  if (!("error" in snapshot)) {
+    return false;
+  }
+  const { error } = snapshot;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "session.no_project"
+  );
+}
 
 /**
  * The user view of a session snapshot: the same answer, with the user in place of the session.

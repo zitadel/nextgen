@@ -14,6 +14,7 @@ export type {
   ZitadelClientSession,
 } from "./middleware.js";
 export {
+  awaitsProject,
   createSessionStore,
   sessionGate,
   sessionStore,
