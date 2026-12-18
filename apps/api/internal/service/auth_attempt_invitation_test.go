@@ -42,7 +42,7 @@ func TestAuthAttemptService_VerifyProof_Invitation(t *testing.T) {
 			UserActivation: &domain.InvitationUserActivation{UserID: userID},
 			Status:         domain.InvitationStatusPending,
 			ExpiresAt:      time.Now().Add(time.Hour),
-			TokenHash:      domain.HashSecret(token),
+			TokenHash:      domain.HashOf(token),
 		}
 	}
 
@@ -77,7 +77,7 @@ func TestAuthAttemptService_VerifyProof_Invitation(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), projectID, attemptID).Return(newInvitationChallengeAttempt(), nil)
-		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashSecret(token)).Return(pendingInvite(), nil)
+		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashOf(token)).Return(pendingInvite(), nil)
 		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(activeUser(schemaV1), nil)
 		expectSameSchema(stmts, schemaV1, schemaV2)
 		expectInactiveSignIn(stmts)
@@ -98,7 +98,7 @@ func TestAuthAttemptService_VerifyProof_Invitation(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), projectID, attemptID).Return(newInvitationChallengeAttempt(), nil)
-		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashSecret(token)).Return(pendingInvite(), nil)
+		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashOf(token)).Return(pendingInvite(), nil)
 		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 			ProjectID: projectID,
 			ID:        userID,
@@ -120,7 +120,7 @@ func TestAuthAttemptService_VerifyProof_Invitation(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), projectID, attemptID).Return(newInvitationChallengeAttempt(), nil)
-		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashSecret(token)).Return(pendingInvite(), nil)
+		stmts.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashOf(token)).Return(pendingInvite(), nil)
 		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(activeUser(otherSch), nil)
 		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, otherSch).
 			Return(&domain.JSONSchema{URL: otherSch, ObjectType: new("machine-user")}, nil)

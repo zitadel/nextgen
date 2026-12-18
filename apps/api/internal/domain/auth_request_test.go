@@ -17,7 +17,7 @@ func TestNewAuthCode(t *testing.T) {
 	raw, err := base64.RawURLEncoding.DecodeString(random)
 	require.NoError(t, err)
 	assert.Len(t, raw, 32)
-	assert.Equal(t, HashSecret(code), hash, "the hash covers the whole code")
+	assert.Equal(t, HashOf(code), hash, "the hash covers the whole code")
 	assert.Equal(t, "dep_1", AuthCodeDeploymentID(code))
 
 	other, _, err := NewAuthCode("dep_1")
@@ -33,7 +33,7 @@ func TestNewAuthCodeWithoutDeployment(t *testing.T) {
 	raw, err := base64.RawURLEncoding.DecodeString(code)
 	require.NoError(t, err)
 	assert.Len(t, raw, 32)
-	assert.Equal(t, HashSecret(code), hash)
+	assert.Equal(t, HashOf(code), hash)
 	assert.Empty(t, AuthCodeDeploymentID(code))
 }
 
