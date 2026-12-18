@@ -40,6 +40,8 @@ import { Route as AuthedTeamsIndexRouteImport } from './routes/_authed/teams/ind
 import { Route as AuthedTeamsTeamIdRouteRouteImport } from './routes/_authed/teams/$teamId/route'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
+import { Route as AuthedWebhooksIndexRouteImport } from './routes/_authed/webhooks/index'
+import { Route as AuthedWebhooksWebhookIdRouteImport } from './routes/_authed/webhooks/$webhookId'
 import { Route as AuthedAuthenticationConnectionsConnectionIdRouteImport } from './routes/_authed/authentication/connections/$connectionId'
 import { Route as AuthedTeamsTeamIdIndexRouteImport } from './routes/_authed/teams/$teamId/index'
 import { Route as AuthedTeamsTeamIdSettingsRouteImport } from './routes/_authed/teams/$teamId/settings'
@@ -203,6 +205,16 @@ const AuthedUsersUserIdRoute = AuthedUsersUserIdRouteImport.update({
   path: '/users/$userId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedWebhooksIndexRoute = AuthedWebhooksIndexRouteImport.update({
+  id: '/webhooks/',
+  path: '/webhooks/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedWebhooksWebhookIdRoute = AuthedWebhooksWebhookIdRouteImport.update({
+  id: '/webhooks/$webhookId',
+  path: '/webhooks/$webhookId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedAuthenticationConnectionsConnectionIdRoute =
   AuthedAuthenticationConnectionsConnectionIdRouteImport.update({
     id: '/authentication/connections/$connectionId',
@@ -243,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
+  '/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/account/': typeof AuthedAccountIndexRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
   '/authentication/': typeof AuthedAuthenticationIndexRoute
@@ -257,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/system/': typeof AuthedSystemIndexRoute
   '/teams/': typeof AuthedTeamsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
+  '/webhooks/': typeof AuthedWebhooksIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
@@ -276,6 +290,7 @@ export interface FileRoutesByTo {
   '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
+  '/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/account': typeof AuthedAccountIndexRoute
   '/applications': typeof AuthedApplicationsIndexRoute
   '/authentication': typeof AuthedAuthenticationIndexRoute
@@ -290,6 +305,7 @@ export interface FileRoutesByTo {
   '/system': typeof AuthedSystemIndexRoute
   '/teams': typeof AuthedTeamsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
+  '/webhooks': typeof AuthedWebhooksIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
@@ -314,6 +330,7 @@ export interface FileRoutesById {
   '/_authed/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/_authed/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
+  '/_authed/webhooks/$webhookId': typeof AuthedWebhooksWebhookIdRoute
   '/_authed/account/': typeof AuthedAccountIndexRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/authentication/': typeof AuthedAuthenticationIndexRoute
@@ -328,6 +345,7 @@ export interface FileRoutesById {
   '/_authed/system/': typeof AuthedSystemIndexRoute
   '/_authed/teams/': typeof AuthedTeamsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
+  '/_authed/webhooks/': typeof AuthedWebhooksIndexRoute
   '/_authed/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/_authed/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/_authed/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
@@ -352,6 +370,7 @@ export interface FileRouteTypes {
     | '/releases/$releaseId'
     | '/schemas/$schemaId'
     | '/users/$userId'
+    | '/webhooks/$webhookId'
     | '/account/'
     | '/applications/'
     | '/authentication/'
@@ -366,6 +385,7 @@ export interface FileRouteTypes {
     | '/system/'
     | '/teams/'
     | '/users/'
+    | '/webhooks/'
     | '/authentication/connections/$connectionId'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
@@ -385,6 +405,7 @@ export interface FileRouteTypes {
     | '/releases/$releaseId'
     | '/schemas/$schemaId'
     | '/users/$userId'
+    | '/webhooks/$webhookId'
     | '/account'
     | '/applications'
     | '/authentication'
@@ -399,6 +420,7 @@ export interface FileRouteTypes {
     | '/system'
     | '/teams'
     | '/users'
+    | '/webhooks'
     | '/authentication/connections/$connectionId'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
@@ -422,6 +444,7 @@ export interface FileRouteTypes {
     | '/_authed/releases/$releaseId'
     | '/_authed/schemas/$schemaId'
     | '/_authed/users/$userId'
+    | '/_authed/webhooks/$webhookId'
     | '/_authed/account/'
     | '/_authed/applications/'
     | '/_authed/authentication/'
@@ -436,6 +459,7 @@ export interface FileRouteTypes {
     | '/_authed/system/'
     | '/_authed/teams/'
     | '/_authed/users/'
+    | '/_authed/webhooks/'
     | '/_authed/authentication/connections/$connectionId'
     | '/_authed/teams/$teamId/settings'
     | '/_authed/teams/$teamId/users'
@@ -668,6 +692,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedUsersUserIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/webhooks/': {
+      id: '/_authed/webhooks/'
+      path: '/webhooks'
+      fullPath: '/webhooks/'
+      preLoaderRoute: typeof AuthedWebhooksIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/webhooks/$webhookId': {
+      id: '/_authed/webhooks/$webhookId'
+      path: '/webhooks/$webhookId'
+      fullPath: '/webhooks/$webhookId'
+      preLoaderRoute: typeof AuthedWebhooksWebhookIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/authentication/connections/$connectionId': {
       id: '/_authed/authentication/connections/$connectionId'
       path: '/authentication/connections/$connectionId'
@@ -756,6 +794,7 @@ interface AuthedRouteChildren {
   AuthedReleasesReleaseIdRoute: typeof AuthedReleasesReleaseIdRoute
   AuthedSchemasSchemaIdRoute: typeof AuthedSchemasSchemaIdRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
+  AuthedWebhooksWebhookIdRoute: typeof AuthedWebhooksWebhookIdRoute
   AuthedAccountIndexRoute: typeof AuthedAccountIndexRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedAuthenticationIndexRoute: typeof AuthedAuthenticationIndexRoute
@@ -768,6 +807,7 @@ interface AuthedRouteChildren {
   AuthedSystemIndexRoute: typeof AuthedSystemIndexRoute
   AuthedTeamsIndexRoute: typeof AuthedTeamsIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
+  AuthedWebhooksIndexRoute: typeof AuthedWebhooksIndexRoute
   AuthedAuthenticationConnectionsConnectionIdRoute: typeof AuthedAuthenticationConnectionsConnectionIdRoute
 }
 
@@ -783,6 +823,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedReleasesReleaseIdRoute: AuthedReleasesReleaseIdRoute,
   AuthedSchemasSchemaIdRoute: AuthedSchemasSchemaIdRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
+  AuthedWebhooksWebhookIdRoute: AuthedWebhooksWebhookIdRoute,
   AuthedAccountIndexRoute: AuthedAccountIndexRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedAuthenticationIndexRoute: AuthedAuthenticationIndexRoute,
@@ -795,6 +836,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSystemIndexRoute: AuthedSystemIndexRoute,
   AuthedTeamsIndexRoute: AuthedTeamsIndexRoute,
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,
+  AuthedWebhooksIndexRoute: AuthedWebhooksIndexRoute,
   AuthedAuthenticationConnectionsConnectionIdRoute:
     AuthedAuthenticationConnectionsConnectionIdRoute,
 }
