@@ -1,0 +1,138 @@
+import { createHash, createPublicKey, pbkdf2Sync, verify } from "node:crypto";
+
+import { describe, expect, it } from "vitest";
+
+import { SoftwareAuthenticator } from "../../src/authenticator";
+import { solveSignupPow } from "../../src/pow";
+import { Persona, generate, makePassword } from "../../src/values";
+
+describe("generate", () => {
+  const persona = { email: "ada@outcome.example.com" };
+
+  it("answers what the field's rules allow", () => {
+    expect(
+      generate({ name: "plan", type: "select", validation: { enum: ["free", "pro"] } }, persona),
+    ).toBe("free");
+    expect(
+      generate({ name: "terms", type: "checkbox", validation: { const: true } }, persona),
+    ).toBe(true);
+    expect(generate({ name: "email", type: "email" }, persona)).toBe(persona.email);
+    expect(
+      String(
+        generate(
+          { name: "nick", type: "text", validation: { min_length: 20, max_length: 25 } },
+          persona,
+        ),
+      ),
+    ).toHaveLength(20);
+  });
+
+  it("gives a persona the same answer each time a step asks", () => {
+    const person = new Persona("p");
+    const field = { name: "company", type: "text" };
+    expect(person.valueFor(field)).toBe(person.valueFor(field));
+    const password = { name: "x-auth-methods#password", type: "password" };
+    expect(person.valueFor(password)).toBe(person.valueFor(password));
+  });
+
+  it("makes a password as long as the step demands, or exactly that long", () => {
+    const strict = {
+      name: "x-auth-methods#password",
+      type: "password",
+      validation: { min_length: 40 },
+    };
+    expect(String(new Persona("long").valueFor(strict)).length).toBeGreaterThanOrEqual(40);
+    expect(new Persona("short", { shortestPassword: true }).valueFor(strict)).toHaveLength(40);
+    expect(makePassword(15, true)).toMatch(
+      /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{15}$/,
+    );
+  });
+});
+
+describe("solveSignupPow", () => {
+  it("finds the counter the server picked", async () => {
+    const salt = "00112233445566778899aabbccddeeff";
+    const nonce = "ffeeddccbbaa99887766554433221100";
+    const input = Buffer.alloc(20);
+    Buffer.from(nonce, "hex").copy(input);
+    input.writeUInt32BE(7, 16);
+    const derived = pbkdf2Sync(input, Buffer.from(salt, "hex"), 5000, 32, "sha256");
+    const proof = await solveSignupPow({
+      protocol: "zitadel_pow_poc_v1",
+      challenge_id: "ch_1",
+      profile_id: "pbkdf2_sha256_5000_l1",
+      salt,
+      nonce,
+      key_prefix: derived.subarray(0, 16).toString("hex"),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    expect(JSON.parse(proof)).toEqual({
+      protocol: "zitadel_pow_poc_v1",
+      challenge_id: "ch_1",
+      derived_key: derived.toString("hex"),
+    });
+  });
+
+  it("stops when its signal is aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("cancelled"));
+    await expect(
+      solveSignupPow(
+        {
+          protocol: "zitadel_pow_poc_v1",
+          challenge_id: "ch_1",
+          profile_id: "pbkdf2_sha256_5000_l1",
+          salt: "00112233445566778899aabbccddeeff",
+          nonce: "ffeeddccbbaa99887766554433221100",
+          key_prefix: "ffffffffffffffffffffffffffffffff",
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        },
+        controller.signal,
+      ),
+    ).rejects.toThrow("cancelled");
+  });
+});
+
+describe("SoftwareAuthenticator", () => {
+  it("signs an assertion over authenticator data and the client data hash", () => {
+    const authenticator = new SoftwareAuthenticator("http://localhost:3000");
+    const created = authenticator.create({
+      publicKey: { challenge: "c1", rp: { id: "localhost" }, user: { id: "dXNlcg" } },
+    }) as { id: string; response: { attestationObject: string } };
+    expect(authenticator.hasCredential()).toBe(true);
+
+    const asserted = authenticator.get({
+      publicKey: { challenge: "c2", allowCredentials: [{ id: created.id }] },
+    }) as {
+      response: {
+        authenticatorData: string;
+        clientDataJSON: string;
+        signature: string;
+        userHandle: string;
+      };
+    };
+    const { authenticatorData, clientDataJSON, signature, userHandle } = asserted.response;
+    expect(userHandle).toBe("dXNlcg");
+    expect(JSON.parse(Buffer.from(clientDataJSON, "base64url").toString())).toMatchObject({
+      type: "webauthn.get",
+      challenge: "c2",
+      origin: "http://localhost:3000",
+    });
+    // The COSE key sits at the end of the attested data: x and y are the
+    // two 32-byte strings after their 0x58 0x20 headers.
+    const attestation = Buffer.from(created.response.attestationObject, "base64url");
+    const y = attestation.subarray(attestation.length - 32);
+    const x = attestation.subarray(attestation.length - 32 - 3 - 32, attestation.length - 32 - 3);
+    const key = createPublicKey({
+      key: { kty: "EC", crv: "P-256", x: x.toString("base64url"), y: y.toString("base64url") },
+      format: "jwk",
+    });
+    const data = Buffer.from(authenticatorData, "base64url");
+    const clientHash = createHash("sha256")
+      .update(Buffer.from(clientDataJSON, "base64url"))
+      .digest();
+    expect(
+      verify("sha256", Buffer.concat([data, clientHash]), key, Buffer.from(signature, "base64url")),
+    ).toBe(true);
+  });
+});

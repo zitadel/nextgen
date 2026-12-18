@@ -96,6 +96,82 @@ export class StagingArea {
   }
 
   /**
+   * Starts holding only `tree`, at `place` in the repository (`apps/web/.zitadel/`).
+   *
+   * The tree is read where its folder lives in the repository, not at the
+   * root, for two reasons. {@link writeOut} writes what is under the directory
+   * git runs in, so a tree read at the root of a repository opened on
+   * `apps/web` would write nothing at all. And `.gitattributes` are looked up
+   * by path, so only there do the files get the line endings and filters the
+   * checkout gives them.
+   *
+   * A plain `read-tree` takes every file of the tree, in a sparse checkout
+   * too: it is the merging forms (`-m`, `-u`) that mark files outside what
+   * the developer checked out as not to be written, so neither is used.
+   *
+   * @param tree - The id of a tree object.
+   * @param place - Where the tree goes, from the repository's root, ending in `/`.
+   * @returns Once the staging area holds the tree.
+   * @throws {RepositoryError} When git cannot read the tree.
+   */
+  async startFromTree(tree: string, place: string): Promise<void> {
+    await this.git.run(["read-tree", `--prefix=${place}`, tree]);
+  }
+
+  /**
+   * Writes every file it holds under the directory into `folder`, each at its place in the repository.
+   *
+   * `checkout-index` with a prefix writes there and nowhere else, so the
+   * developer's working tree is never touched, whatever it holds at the same
+   * paths. `folder` is given as an absolute path: git prepends the prefix as
+   * written, from the top of the working tree rather than from the directory.
+   *
+   * @param folder - An absolute path to the folder to write under.
+   * @returns Once the files are written.
+   * @throws {RepositoryError} When git cannot write a file.
+   */
+  async writeOut(folder: string): Promise<void> {
+    await this.git.run(["checkout-index", "--all", `--prefix=${folder}/`]);
+  }
+
+  /**
+   * Starts holding every entry of `commit`, without touching the working tree.
+   *
+   * Used when writing out specific files from `commit` ({@link writePathsOut})
+   * whose paths are known from the directory git runs in.
+   *
+   * @param commit - Any name git resolves to a commit.
+   * @returns Once the staging area holds the commit's tree.
+   * @throws {RepositoryError} When git cannot read the commit.
+   */
+  async startFromCommit(commit: string): Promise<void> {
+    await this.git.run(["read-tree", commit]);
+  }
+
+  /**
+   * Writes those of `paths` that exist in the staging area into `folder`, each at its place in the repository.
+   *
+   * Missing paths are ignored (git exits 1 under `--quiet` when a path is not
+   * in the index), so a reference to a file the commit lacks is left for the
+   * caller's own validation to report rather than failing git itself.
+   *
+   * The paths are given as they are: `checkout-index` takes file names, not
+   * pathspecs, so a `:(literal)` in front would name a file no commit holds
+   * and nothing would be written.
+   *
+   * @param folder - An absolute path to the folder to write under.
+   * @param paths - Paths relative to the directory git runs in.
+   * @returns Once any matching files are written.
+   * @throws {RepositoryError} When git cannot write a file.
+   */
+  async writePathsOut(folder: string, paths: readonly string[]): Promise<void> {
+    if (paths.length === 0) {
+      return;
+    }
+    await this.git.run(["checkout-index", "--quiet", `--prefix=${folder}/`, "--", ...paths], [1]);
+  }
+
+  /**
    * Stages everything under the directory but what `except` matches, as `git add --all -- .` would.
    *
    * The changed and untracked files are listed first to find the ones

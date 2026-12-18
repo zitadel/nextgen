@@ -1,0 +1,332 @@
+---
+title: Check a login change
+description: Check that people can still sign up and sign in after a change to .zitadel/, before you deploy it.
+---
+
+`zitadel check` signs people up and signs them in under the configuration in `.zitadel/`. It reports who can no longer get in, why, and what to change. It derives the checks from your schemas, flows, policies and connection files, so you write no test. The checks run without a browser, on a local runtime the command starts for the run. Nothing is deployed to your project.
+
+<Callout title="Preview" type="warn">
+  `check` is a preview. Its checks, its output and the format of `.zitadel/checks.json` can change in any release.
+</Callout>
+
+## Before you start
+
+- **A `.zitadel/` folder.** `project create` writes it ([Quickstart](/docs/get-started/quickstart)). `check` reads the files only. It needs no credentials and no running local runtime.
+- **A git checkout**, to compare a change with a commit. Commit `.zitadel/` first.
+
+`check` runs the `@zitadel/server` npm binary that comes with the CLI, in a temporary folder and on a free port. It stops the runtime when the checks end. It needs no Docker, and it runs beside a local runtime you started with `start`. That runtime reads none of your server settings: no `NEXTGEN_*` variable and no `nextgen.yaml`, so its data stays in the temporary folder, whatever database they name.
+
+## Check the configuration
+
+Run it in the directory that holds `.zitadel/`:
+
+```sh
+npx @zitadel/cli@latest check
+```
+
+For the configuration `project create` writes, it prints:
+
+```text
+✓ Apply the change
+✓ A new person can sign up with a password
+✓ …and sign in again
+✓ Someone who holds only a password can sign in
+
+4 passed
+
+The checks ran on a local server started for them and stopped again. Your project was not touched.
+```
+
+Each line is one check:
+
+- **Apply the change** deploys a copy of `.zitadel/` to a project the run creates, the way `deploy` does. A configuration that `deploy` refuses fails this check with the message `deploy` gives.
+- **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
+- **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
+- **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enabled` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
+
+A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
+
+Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider.
+
+## See what a run checks
+
+`--list` prints every check a run with the same flags would make, and what each one asserts. It reads the files only. Nothing runs, and no runtime is started:
+
+```sh
+npx @zitadel/cli@latest check --list
+```
+
+For the configuration `project create` writes, it prints:
+
+```text
+Apply the change (apply:change)
+  - The server takes the configuration, as it would on a deploy.
+    A refusal ends the run here, and cannot be accepted.
+    What the deploy warns about is shown under it.
+
+A new person can sign up with a password (signup:password)
+  - They get a session, proven with a password.
+  - The user holds a value for every property .zitadel/schemas/default-human-user.json requires: email.
+
+…and sign in again (signin:password)
+  - They get a session, proven with a credential they hold by then: their password, or a passkey they created on the way.
+  - The session is for the account they signed up with, not for another one.
+  - The user holds a value for every property .zitadel/schemas/default-human-user.json requires: email.
+    Runs when the sign-up before it got in.
+
+Someone who holds only a password can sign in (profile:password)
+  - They get a session, proven with their password.
+  - The session is for the account the run made for them, not for another one.
+    The run creates them through the API, holding only a password.
+    Not verified when the API cannot create them.
+    Warns, and still passes, when the user lacks a property the schema requires (email) and no step asks for it.
+
+4 login checks listed
+
+Nothing ran: the list is read from the files. A dash marks what a check asserts, and the lines under it say who the person is and when the check runs.
+```
+
+Read a listed check like this:
+
+- The first line is the check's title, then the ID that `--accept` takes.
+- A line with a dash is an assertion. The check fails when it does not hold.
+- The lines under the dashes say who the person is, when the check runs, and what it only warns about.
+
+The assertions use the names in your files: the properties your schema requires, and every claim a connection maps, with the property it must arrive in. Change a file and the list changes with it.
+
+`--list` follows the other flags. With `--baseline` it adds the checks for people from before the change, and with `--revert` the checks of the way back. A promise is listed with the checks it is read from. `--list` cannot be combined with `--accept`, and it ignores `--server`.
+
+## Compare with the configuration before the change
+
+Without a baseline, `check` tests the configuration as it is. With one, people sign up under the configuration from before your edit first. The run then shows whether those people still get in. Compare your working tree with the last commit:
+
+```sh
+npx @zitadel/cli@latest check --baseline git:HEAD
+```
+
+```text
+✓ Apply the configuration before the change
+✓ Apply the change
+✓ A new person can sign up with a password
+✓ …and sign in again
+✓ Someone who signed up with a password before the change can still sign in
+✓ Someone who holds only a password can still sign in
+
+6 passed
+
+The checks ran on a local server started for them and stopped again. Your project was not touched.
+```
+
+`--baseline` takes one of two forms:
+
+- `git:<ref>` reads `.zitadel/` as a commit has it. `<ref>` is any name git resolves: `HEAD`, a branch such as `origin/main`, a tag or a commit ID. The command never switches your working tree to that commit.
+- A path to a folder that holds the `.zitadel/` folder from before the change, such as `../before`.
+
+The change is always the `.zitadel/` folder in your working tree, uncommitted edits included.
+
+## Read a failure
+
+This project has a `google` connection. The change turns MFA on and sends every sign-in to a `passkey` step. The step lets people use a passkey and gives them no way to create one:
+
+```text
+Error: 4 of 9 login checks failed (E_VALIDATION)
+✓ Apply the configuration before the change
+✓ Apply the change
+  ! on deploy: .zitadel/flows/default-login.json: with mfa_enabled, "skip" on step "passkey" and "skip" on step "register-passkey" each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced
+✓ A new person can sign up with a password
+✓ …and sign in again
+✗ A new person can sign up with google
+
+  Step "passkey" asks for a passkey. This person has none, and the step offers no way to create one. MFA is on, so the server refuses to finish the sign-in without it (error.unmet_authentication_requirements).
+
+  Suggested fix: Add an action of kind "passkey_register" to step "passkey" in .zitadel/flows/default-login.json, with a transition for it, so that someone without a passkey can create one there.
+  If the change means this, pass --accept signup:google
+
+✗ Someone who signed up with a password before the change can still sign in
+
+  For the same reason as "A new person can sign up with google" above. The same fix applies.
+  If the change means this, pass --accept existing:password
+
+✗ Someone who signed up with google before the change can still sign in
+
+  For the same reason as "A new person can sign up with google" above. The same fix applies.
+  If the change means this, pass --accept existing:google
+
+✗ Someone who holds only a password can still sign in
+
+  For the same reason as "A new person can sign up with google" above. The same fix applies.
+  If the change means this, pass --accept profile:password
+
+✓ Nobody gets in on one factor when MFA is on (tries the skip link)
+
+5 passed, 4 failed
+
+The checks ran on a local server started for them and stopped again. Your project was not touched.
+```
+
+Under a check that did not pass you find what happened, a suggested fix where the checks know one, and the flag that accepts the check. Several checks that fail for one reason explain it once. Apply the fix and run `check` again until it exits with 0.
+
+`--verbose` shows the steps each person took, and repeats every explanation in full.
+
+### What a result means
+
+| Mark | Status | Meaning |
+| --- | --- | --- |
+| `✓` | `passed` | The check ran, and what its title says holds. |
+| `✗` | `failed` | The check ran, and it does not hold. |
+| `?` | `unverified` | The check reached no verdict. For example, nobody could sign up to try it with. It says nothing either way. |
+| `~` | `accepted` | The check failed or was unverified, and you named it with `--accept`. |
+
+The command exits with 0 when every check passed or was accepted. Any other run fails with `E_VALIDATION` and exit code 3. A pass never rests on a check that did not run.
+
+## Accept a check the change means to break
+
+Some changes take something away on purpose: you remove a connection, or you turn MFA off. Name the check with `--accept` and its ID, which the line under the failed check shows:
+
+```sh
+npx @zitadel/cli@latest check --baseline git:HEAD --accept connection-off:google
+```
+
+The run marks an accepted check with `~` and still says what it found. Repeat `--accept` for several checks.
+
+- An accept that covers no failed or unverified check fails the run. An accept left behind in a script cannot hide a later failure.
+- `Apply the change` cannot be accepted. Fix the configuration instead.
+- Turning MFA off fails as `mfa-off`. Removing a connection fails as `connection-off:<slug>`. The change removed the check that tested each, so the run reports the removal itself.
+
+## Check that you can go back
+
+`--revert` deploys the baseline again after the change, on the same project. Everyone with an account by then must still get in: people from before the change, and people who signed up under it.
+
+```sh
+npx @zitadel/cli@latest check --baseline git:HEAD --revert
+```
+
+A change that adds a connection fails this check as `revert:new:<slug>`. People who signed up through the new connection are locked out once it is gone. Accept it by ID when you mean it.
+
+## Returning users, by what they hold
+
+Comparing with the last commit covers the people that commit's sign-up produces. A project also has users who hold less: they signed up several changes ago, came from an import, or were created through the API. So the run also creates one user per credential state, through the API, and signs each in:
+
+| Check ID | Who | Assumed when |
+| --- | --- | --- |
+| `profile:password` | Holds only a password | The user schema allows passwords |
+| `profile:password+passkey` | Holds a password and a passkey | A step also lets people create a passkey |
+| `profile:passkey` | Holds only a passkey | Sign-up can finish without a password |
+
+With a baseline, the states come from the configuration before the change, and each kind of user also signs in before the change:
+
+- A user who got in before and is locked out now fails the check.
+- A user who was locked out before as well passes with a warning. The change did not cause it.
+
+Without a baseline, a profile that cannot sign in fails.
+
+## Promise what must stay true
+
+Derived checks prove that the configuration is consistent. They cannot know what you meant. Write that down as promises in `.zitadel/checks.json`. A promise says who, doing what, and how it must end. It names no step and no field, so it survives a redesign of the flow:
+
+```json title=".zitadel/checks.json"
+{
+  "promises": [
+    { "name": "password-holders-can-enroll", "who": "password", "ends": "signed_in", "enrolls": "passkey" },
+    { "name": "google-fills-first-name", "who": "new", "with": "google", "from_provider": ["first_name"] },
+    { "name": "two-factors", "who": "everyone", "factors": 2 },
+    { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }
+  ]
+}
+```
+
+| Key | Says | Values |
+| --- | --- | --- |
+| `name` | What the check is called: `promise:<name>` | Lowercase letters, digits, `-` and `_` |
+| `who` | Whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug |
+| `does` | What a new person does | `sign_up` (the default) or `sign_in` (again, after signing up) |
+| `with` | The way in a new person takes | `password` or a connection's slug. Every way in when left out |
+| `ends` | How it must end | `signed_in` or `refused` |
+| `enrolls` | What the person must create on the way in | `passkey` or `password` |
+| `from_provider` | Properties the IdP must fill without a step asking for them | Property names |
+| `factors` | The fewest factor types a session may hold | `1` or `2` |
+| `after` | Read the promise after the way back instead | `revert`, which needs `--revert` |
+
+A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors`. An unknown key is an error, so a typo cannot weaken a promise.
+
+- Each promise is a check of its own, `promise:<name>`. Accepting another check does not accept it.
+- A promise that nobody could be tried for is unverified.
+- Promises are read from the baseline too. A promise the change removes fails as `promise:<name>`, even while it still holds, until you accept it by that ID, which a reviewer sees. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`.
+- A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
+- A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.
+
+`deploy` ignores `.zitadel/checks.json`. Keep the file in source control.
+
+## Run it in CI
+
+Check every pull request that touches `.zitadel/` against its base branch. `fetch-depth: 0` fetches the base branch's history, which `git:origin/<branch>` needs:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths: [".zitadel/**"]
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the login
+        env:
+          BASE: ${{ github.base_ref }}
+          DESCRIPTION: ${{ github.event.pull_request.body }}
+        run: |
+          accepts=$(printf '%s\n' "$DESCRIPTION" | tr -d '\r' |
+            sed -n 's/^zitadel-accept: *\([a-z0-9:_+-][a-z0-9:_+-]*\) *$/--accept \1/p')
+          npx @zitadel/cli@latest check --baseline "git:origin/$BASE" --revert $accepts
+```
+
+The job needs no secret. Keep accepts out of the workflow file: an accept belongs to one change. Here it lives in the pull request description, one line per check the change means to break:
+
+```text
+zitadel-accept: revert:new:entra
+```
+
+The reviewer reads the line beside the diff. Once the check passes again, the stale accept fails the run until you remove the line.
+
+### Read the result as JSON
+
+`--json` returns one envelope on stdout. On a pass, `data` holds:
+
+- `verdict`: `passed`.
+- `counts`: how many checks ended as `passed`, `failed`, `unverified` and `accepted`.
+- `checks`: one entry per check, with `id`, `group`, `title`, `status`, `trail`, `notes` and `warnings`. A check that did not pass also has `explanation`, and `suggested_fix` where the checks know one.
+- `accepted`: the IDs you accepted.
+- `baseline`, `server`, `throwaway_server` and `duration_ms`: what the run compared with, and where and how long it ran.
+
+A run that did not pass is an error envelope with `code` `E_VALIDATION`. Its `details` holds the same fields. `details.verdict` is `failed` when a check failed. It is `unverified` when none failed and at least one could not be verified.
+
+With `--list`, each entry of `data.checks` holds `id`, `group`, `title`, `asserts` and `notes` instead, in the order a run makes the checks. `data.baseline` and `data.revert` say what the listed run compares with, and whether it checks the way back.
+
+A coding agent that edits `.zitadel/` runs `check --baseline git:HEAD --json` after each edit and works until `verdict` is `passed`. It names any `--accept` it needs in the pull request, so a person sees what the change takes away.
+
+## Recover from a refusal
+
+These refusals stop the command before any check runs. Each exits with 3 and `E_VALIDATION`, unless stated otherwise:
+
+- "This directory holds no .zitadel/ folder to check": run the command in your app's directory, or name it with `--cwd <dir>`. Without a configuration, start with `project create`.
+- "The baseline cannot be read": the message says why. The folder holds no `.zitadel/`, the directory is in no git repository, or the commit does not exist or holds no `.zitadel/`. Name a commit that has the folder, such as `git:HEAD`.
+- "The checks cannot read `<file>`": the file is not valid JSON, or `.zitadel/checks.json` breaks a rule above. Fix the file the message names.
+- "The checks run only on a server of this machine": you passed `--server` with a remote URL. Leave `--server` out.
+- "The checks could not start a server to run on" (`E_NETWORK`): the local runtime did not come up. With `--json`, `details.log_tail` holds the end of its log. Run `start` to see the problem on its own, then `check --server local`.
+
+## What the checks do not cover
+
+- **Real providers.** The stand-in IdP proves Zitadel's side of a connection only.
+- **Remote servers.** The checks need a project of their own, which only a runtime on your machine lets them create. `check` never runs against your hosted project.
+- **States no compared configuration produces.** A credential state from several changes ago is tried only when a promise names it. Users who hold both an IdP link and a password are not created.
+- **How many users a failure affects.** Only a running project knows how many users are in each state.
+
+`--server local` runs the checks on the local runtime you started with `start`, instead of a new one. Each run leaves one project named `outcome-check-<time>` there. A runtime started with `--runtime docker` cannot reach the stand-in IdP, so connection checks fail on it.
+
+`deploy` does not run the checks, and it does not require a passed run. Run `check` before you [deploy](/docs/guides/deploy).

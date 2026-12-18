@@ -10,6 +10,7 @@ import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";
 import { ZitadelError, type ZitadelLibError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { IdpError } from "@/lib/idp";
+import { ChecksError } from "@/lib/checks";
 import { ProjectError, type ProjectReason } from "@/lib/project";
 import { PublishError, type PublishReason } from "@/lib/publish/errors";
 import { ServerUrlError } from "@/lib/server";
@@ -574,6 +575,61 @@ describe("index", () => {
       ["a wizard definition", new WizardDefinitionError("why").reason],
     ] as const)("words the reason of %s", (_label, reason) => {
       expect(WORDINGS[reason]).toEqual({});
+    });
+  });
+});
+
+describe("checks", () => {
+  describe("WORDINGS", () => {
+    it.each([
+      {
+        reason: "checks-no-baseline" as const,
+        hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit that has it as git:<ref>, such as git:HEAD.",
+      },
+      {
+        reason: "checks-unreadable" as const,
+        hint: "Fix the file and run the checks again. A file of a commit cannot be fixed, so compare with another baseline.",
+      },
+    ])("advises on $reason", ({ reason, hint }) => {
+      expect(WORDINGS[reason]).toEqual({ hint });
+    });
+  });
+
+  describe("wordedError", () => {
+    it("points a folder with no configuration at the command that writes one", () => {
+      const worded = wordedError(
+        new ChecksError(
+          "checks-no-configuration",
+          "This directory holds no .zitadel/ folder to check",
+        ),
+      ) as ZitadelError;
+
+      expect(worded).toMatchObject({
+        code: "E_VALIDATION",
+        message: "This directory holds no .zitadel/ folder to check",
+        hint: "Run the checks in the directory of a project, or name it with --cwd. Creating a project writes its .zitadel/ folder.",
+      });
+      expect(worded.nextCommands).toMatchObject([
+        { id: "project:create", flags: { origin: "<url>" } },
+      ]);
+    });
+
+    it("points a server that did not start at a start and at the run on that server", () => {
+      const retry = "zitadel check --server local" as SuggestedCommand;
+
+      const worded = wordedError(
+        new ChecksError("checks-no-server", "The checks could not start a server", {
+          reason: "server-exited",
+          log_tail: "boom",
+        }).given({ retry }),
+      ) as ZitadelError;
+
+      expect(worded).toMatchObject({
+        code: "E_NETWORK",
+        hint: "Start a local server in this directory to see why, then run the checks on it.",
+        details: { reason: "server-exited", log_tail: "boom" },
+      });
+      expect(worded.nextCommands).toMatchObject([{ id: "start" }, retry]);
     });
   });
 });

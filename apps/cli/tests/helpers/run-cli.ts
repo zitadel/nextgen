@@ -234,3 +234,28 @@ export async function runCommand(
     }
   }
 }
+
+/**
+ * Runs one command class on its own, as {@link runCommand} does, and reads the
+ * run the way {@link runCliForTest} reads one of the built CLI: by its exit
+ * code and what it printed. The CLI's matchers then hold for a command a test
+ * built, such as one whose collaborator the test answers for.
+ *
+ * @param command - The command class.
+ * @param id - The id oclif names it by (`variable:rm`).
+ * @param argv - The command line after the command.
+ * @returns The run's exit code, and what it printed to stdout and to stderr.
+ */
+export async function runCommandForTest(
+  command: new (argv: string[], config: Config) => Command,
+  id: string,
+  argv: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const output = captureStreams();
+  const exitCode = await runCommand(command, id, argv)
+    .then(() => 0, exitCodeOf)
+    .finally(() => {
+      output.restore();
+    });
+  return { exitCode, ...output.read() };
+}

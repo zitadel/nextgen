@@ -13,9 +13,13 @@ import { scratchDir } from "@tests/fixtures/scratch";
  * exits at once (the child is detached from it, or the launcher would wait for
  * it), which leaves the server running with nothing to answer for the pid the CLI
  * recorded, as when a launcher is killed. `logging` is the server, writing
- * {@link LOGGED_LINES} to its log as it starts.
+ * {@link LOGGED_LINES} to its log as it starts. `dying` is a server that says
+ * {@link DYING_WORDS} and exits before it listens.
  */
-export type ServerShape = "plain" | "orphaned" | "logging";
+export type ServerShape = "plain" | "orphaned" | "logging" | "dying";
+
+/** What the `dying` server logs as the reason it does not start. */
+export const DYING_WORDS = "no database";
 
 /** What the `logging` server logs, in the real one's format: a sign-in provider it could not reach, and a failed request. */
 export const LOGGED_LINES = {
@@ -32,8 +36,23 @@ export const LOGGED_LINES = {
 const WRITE_LOGGED_LINES = `process.stderr.write(${JSON.stringify(`${Object.values(LOGGED_LINES).join("\n")}\n`)});
 `;
 
+/**
+ * The variable that names the file a stand-in server appends its process id to: a `daemon`
+ * fixture's `pidLog()`, for a server the code under test starts in a folder of its own, where no
+ * record can be read to end it with the test.
+ */
+export const FAKE_SERVER_PID_LOG = "ZITADEL_FAKE_SERVER_PID_LOG";
+
+/** The `dying` server, after its `#!` line. */
+const DYING_SERVER = `console.error(${JSON.stringify(DYING_WORDS)});
+process.exit(1);
+`;
+
 /** The stand-in server, after its `#!` line. */
 const PLAIN_SERVER = `const http = require("node:http");
+if (process.env.${FAKE_SERVER_PID_LOG}) {
+  require("node:fs").appendFileSync(process.env.${FAKE_SERVER_PID_LOG}, String(process.pid) + "\\n");
+}
 const port = Number((process.env.NEXTGEN_SERVER_ADDRESS || ":8080").split(":").at(-1));
 const server = http.createServer((req, res) => {
   res.writeHead(req.url === "/readyz" ? 200 : 404).end("ok");
@@ -55,10 +74,11 @@ export async function aFakeServerBinary(shape: ServerShape): Promise<string> {
   // The run that made this server, so a later run can tell it from one left behind.
   await writeFile(join(dir, "owner"), String(process.pid));
   const server = join(dir, "nextgen");
-  await writeFile(
-    server,
-    `#!/usr/bin/env node\n${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`,
-  );
+  const body =
+    shape === "dying"
+      ? DYING_SERVER
+      : `${shape === "logging" ? WRITE_LOGGED_LINES : ""}${PLAIN_SERVER}`;
+  await writeFile(server, `#!/usr/bin/env node\n${body}`);
   await chmod(server, 0o755);
   if (shape !== "orphaned") {
     return server;

@@ -17,6 +17,7 @@ export {
   type OperationName,
   pagedFunctions,
   responseFailure,
+  translateFailure,
   type ZitadelClient,
 } from "./client";
 export {

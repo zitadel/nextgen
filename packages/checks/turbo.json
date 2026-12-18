@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // tsc reads @zitadel/api's source (the `@zitadel/source` condition); this
+    // edge puts it in the task's hash.
+    "typecheck": {
+      "dependsOn": ["@zitadel/api#build"]
+    },
+    "build": {
+      "dependsOn": ["@zitadel/api#build"]
+    },
+    // Vitest loads @zitadel/api's built entries.
+    "test": {
+      "dependsOn": ["@zitadel/api#build"]
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "$schema": "../meta/flow-definition.json",
+  "name": "default-login",
+  "purposes": {
+    "login": "identifier",
+    "register": "register"
+  },
+  "steps": [
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "identifier.action.continue"
+        },
+        {
+          "kind": "navigate",
+          "name": "register",
+          "primary": false,
+          "text_key": "identifier.action.register.link"
+        }
+      ],
+      "fields": [
+        "email"
+      ],
+      "name": "identifier",
+      "sso_providers": [
+        "google"
+      ],
+      "transitions": {
+        "register": {
+          "purpose": "register"
+        },
+        "sso_authenticated": {
+          "target": "done"
+        },
+        "sso_user_not_found": {
+          "target": "register-sso"
+        },
+        "submit": {
+          "target": "password"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        },
+        "user_not_found": {
+          "target": "register"
+        }
+      }
+    },
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "password.action.signin"
+        }
+      ],
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "name": "password",
+      "sso_providers": [
+        "google"
+      ],
+      "transitions": {
+        "sso_authenticated": {
+          "target": "done"
+        },
+        "sso_user_not_found": {
+          "target": "register-sso"
+        },
+        "submit": {
+          "target": "done"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "register.action.password"
+        },
+        {
+          "kind": "navigate",
+          "name": "sign_in",
+          "primary": false,
+          "text_key": "register.action.sign_in.link"
+        }
+      ],
+      "fields": [
+        "email"
+      ],
+      "name": "register",
+      "sso_providers": [
+        "google"
+      ],
+      "transitions": {
+        "sign_in": {
+          "purpose": "login"
+        },
+        "sso_authenticated": {
+          "target": "done"
+        },
+        "sso_user_not_found": {
+          "target": "register-sso"
+        },
+        "submit": {
+          "target": "register-password"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "register-password.action.submit"
+        }
+      ],
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "name": "register-password",
+      "on_success": "create_user",
+      "transitions": {
+        "submit": {
+          "target": "done"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "register-sso.action.submit"
+        }
+      ],
+      "fields": [
+        "email"
+      ],
+      "name": "register-sso",
+      "on_success": "create_user_with_sso",
+      "transitions": {
+        "submit": {
+          "target": "done"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "actions": [
+        {
+          "kind": "submit",
+          "name": "submit",
+          "primary": true,
+          "text_key": "sso-conflict.action.submit"
+        },
+        {
+          "kind": "passkey",
+          "name": "passkey",
+          "primary": false,
+          "text_key": "sso-conflict.action.passkey"
+        },
+        {
+          "kind": "navigate",
+          "name": "sign_in",
+          "primary": false,
+          "text_key": "sso-conflict.action.sign_in"
+        }
+      ],
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "name": "sso-conflict",
+      "sso_providers": [
+        "google"
+      ],
+      "transitions": {
+        "passkey": {
+          "target": "done"
+        },
+        "sign_in": {
+          "purpose": "login",
+          "target": "identifier"
+        },
+        "sso_authenticated": {
+          "target": "done"
+        },
+        "sso_user_not_found": {
+          "target": "register-sso"
+        },
+        "submit": {
+          "target": "done"
+        },
+        "user_already_exists": {
+          "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "complete": "show",
+      "name": "done"
+    }
+  ],
+  "user_schema": "human-user"
+}

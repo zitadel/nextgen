@@ -1,0 +1,435 @@
+/**
+ * The checks a run would make and what each one asserts, read from the files
+ * alone: no server is started and nobody is walked. It answers "what does
+ * this check, exactly?" before a run, in the configuration's own names: the
+ * properties its schema requires, the claims its connections map.
+ *
+ * The names come from `catalog.ts`, which the run uses too. The sentences
+ * say what `judge`, `floorCheck` and `judgePromise` read; change one and the
+ * other together.
+ */
+import {
+  applyName,
+  existingName,
+  floorName,
+  profileName,
+  promiseName,
+  revertExistingName,
+  revertNewName,
+  revertProfileName,
+  signInAgainName,
+  signUpName,
+  type ApplyId,
+  type CheckName,
+} from "./catalog";
+import {
+  fromBaseline,
+  readConfigFacts,
+  type ConfigFacts,
+  type ConnectionInfo,
+} from "./configuration";
+import { deriveProfiles, type Profile } from "./profiles";
+import {
+  absent,
+  declaredPromises,
+  endOf,
+  expectedRefusals,
+  promisedProfiles,
+  promisesInForce,
+  readPromises,
+  subjectsOf,
+  type DeclaredPromise,
+} from "./promises";
+import { sendsOnlyItsOwnClaims } from "./checks";
+import { MFA_REFUSAL, removals } from "./rules";
+
+/** A check before it has run: what it is called and what it holds the login to. */
+export interface ListedCheck extends CheckName {
+  /**
+   * What must hold for the check to pass, a sentence each, in the
+   * configuration's own names. The check fails when one of them does not.
+   */
+  asserts: string[];
+  /**
+   * What else there is to know about it: who the person is, when the check
+   * runs, what it only warns about.
+   */
+  notes: string[];
+}
+
+/** Which checks to list: the ones a run with the same options would make. */
+export interface ListOptions {
+  /** The folder holding the `.zitadel/` to check: the change. */
+  configDir: string;
+  /** The folder holding the `.zitadel/` as it was before the change. */
+  baselineDir?: string;
+  /** Also list the checks of the way back. Needs `baselineDir`. */
+  revert?: boolean;
+}
+
+/**
+ * List the checks a run of the same configuration would make, in the order
+ * it makes them, each with what it asserts. Nothing runs: the list is read
+ * from the two `.zitadel/` folders.
+ *
+ * A check that depends on an earlier one says so in its notes: nobody signs
+ * in again when the sign-up before it did not get in, and a configuration the
+ * server refuses ends the run at its apply.
+ *
+ * @throws {ConfigurationError} When a file of either configuration cannot be read.
+ * @example
+ * const checks = await listChecks({ configDir: ".", baselineDir: "../before" });
+ * // checks[2] → { id: "signup:password", asserts: ["They get a session, …"], … }
+ */
+export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
+  const promisedBefore = options.baselineDir
+    ? await fromBaseline(readPromises(options.baselineDir))
+    : undefined;
+  const promisedNow = await readPromises(options.configDir);
+  const promises = declaredPromises(promisedBefore, promisedNow);
+  const before = options.baselineDir
+    ? await fromBaseline(readConfigFacts(options.baselineDir))
+    : undefined;
+  const facts = await readConfigFacts(options.configDir);
+  const revert = options.revert === true && before !== undefined;
+  // Returning users are made before the change where there is one, so the
+  // states come from that configuration, as in a run.
+  const profiles = deriveProfiles(
+    (before ?? facts).methods,
+    promisedProfiles(promises.map(({ promise }) => promise)),
+  );
+  const removed = before ? removals(before, facts) : [];
+  const listed: ListedCheck[] = [];
+
+  if (before) {
+    listed.push(applied("apply:before"));
+  }
+  listed.push(applied("apply:change"));
+
+  listed.push({
+    ...signUpName("password"),
+    asserts: walked(facts, { proven: "with a password" }),
+    notes: [],
+  });
+  listed.push({
+    ...signInAgainName("password"),
+    asserts: walked(facts, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+    notes: [AFTER_SIGN_UP],
+  });
+  for (const connection of facts.connections) {
+    listed.push({
+      ...signUpName(connection.slug),
+      asserts: walked(facts, { proven: through(connection), claims: connection }),
+      notes: [standIn(connection)],
+    });
+    listed.push({
+      ...signInAgainName(connection.slug),
+      asserts: walked(facts, { proven: through(connection), sameAccount: SIGNED_UP }),
+      notes: [AFTER_SIGN_UP],
+    });
+  }
+
+  if (before) {
+    const gone = new Set(removed.map((removal) => removal.connection));
+    listed.push({
+      ...existingName("password"),
+      asserts: returning(facts, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      notes: [
+        "They sign up under the configuration before the change, with the shortest password its policy allows, and sign in under the change.",
+        NOBODY_BEFORE,
+        ...missingProperty(facts),
+      ],
+    });
+    for (const connection of before.connections) {
+      listed.push({
+        ...existingName(connection.slug),
+        asserts: returning(facts, { proven: through(connection), sameAccount: SIGNED_UP }),
+        notes: [
+          `They sign up with ${connection.slug} under the configuration before the change, and sign in under the change.`,
+          NOBODY_BEFORE,
+          ...(gone.has(connection.slug)
+            ? [`Accepting connection-off:${connection.slug} accepts this check too.`]
+            : []),
+          ...missingProperty(facts),
+        ],
+      });
+    }
+  }
+
+  for (const profile of profiles) {
+    listed.push({
+      ...profileName(profile, before !== undefined),
+      asserts: returning(facts, { proven: holding(profile), sameAccount: MADE }),
+      notes: [
+        `The run creates them through the API${
+          before ? ", under the configuration before the change" : ""
+        }, holding ${profile.phrase}.`,
+        ...(before ? [AS_BEFORE] : []),
+        "Not verified when the API cannot create them.",
+        ...missingProperty(facts),
+      ],
+    });
+  }
+
+  if (facts.mfa) {
+    listed.push({
+      ...floorName(),
+      asserts: [
+        `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
+      ],
+      notes: [
+        "Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a password tries it at sign-in.",
+        "Not verified when the sign-in stops for any other reason.",
+      ],
+    });
+  }
+
+  for (const removal of removed) {
+    listed.push({
+      id: removal.id,
+      group: "removed",
+      title: removal.title,
+      asserts: [
+        removal.connection
+          ? `The ${removal.connection} connection is still there. The files show the change removes it, so this check fails until it is accepted by name.`
+          : "MFA is still required. The files show the change turns it off, so this check fails until it is accepted by name.",
+      ],
+      notes: ["Nobody is walked for it: it is read from the two configurations."],
+    });
+  }
+
+  if (revert && before) {
+    listed.push(applied("apply:revert"));
+    const kept = new Set(before.connections.map((connection) => connection.slug));
+    const back = "once the configuration before the change is applied again";
+    listed.push({
+      ...revertExistingName("password"),
+      asserts: walked(before, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      notes: [`The person of existing:password signs in ${back}.`, IF_SIGNED_UP_BEFORE],
+    });
+    for (const connection of before.connections) {
+      listed.push({
+        ...revertExistingName(connection.slug),
+        asserts: walked(before, { proven: through(connection), sameAccount: SIGNED_UP }),
+        notes: [`The person of existing:${connection.slug} signs in ${back}.`, IF_SIGNED_UP_BEFORE],
+      });
+    }
+    for (const profile of profiles) {
+      listed.push({
+        ...revertProfileName(profile),
+        asserts: walked(before, { proven: ANY_CREDENTIAL, sameAccount: MADE }),
+        notes: [
+          `The person of profile:${profile.key} signs in ${back}.`,
+          AS_BEFORE,
+          "Runs when the API could create them.",
+        ],
+      });
+    }
+    listed.push({
+      ...revertNewName("password"),
+      asserts: walked(before, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      notes: [`The person of signup:password signs in ${back}.`, AFTER_SIGN_UP_UNDER_CHANGE],
+    });
+    for (const connection of facts.connections) {
+      listed.push({
+        ...revertNewName(connection.slug),
+        asserts: walked(before, { proven: through(connection), sameAccount: SIGNED_UP }),
+        notes: [
+          `The person of signup:${connection.slug} signs in ${back}.`,
+          AFTER_SIGN_UP_UNDER_CHANGE,
+          ...(kept.has(connection.slug)
+            ? []
+            : [
+                `The configuration before the change has no ${connection.slug} connection, so the revert locks them out, and this check fails until it is accepted by name.`,
+              ]),
+        ],
+      });
+    }
+  }
+
+  // A promise in force that says someone must be refused turns their derived
+  // check around, as in a run.
+  const refusals = expectedRefusals(promisesInForce(promisedBefore, promisedNow), listed);
+  for (const check of listed) {
+    const name = refusals.get(check.id);
+    if (name) {
+      check.notes.push(
+        `The promise "${name}" says they must be refused. Refused, this check passes under a title that says so. When they get in, the promise fails.`,
+      );
+    }
+    const [, way] = /^existing:(.+)$/.exec(check.id) ?? [];
+    const closed = way ? refusals.get(`signup:${way}`) : undefined;
+    if (closed) {
+      check.notes.push(
+        `Left out when nobody could sign up that way before the change: the promise "${closed}" says sign-up is closed.`,
+      );
+    }
+  }
+
+  const walks = listed.map(({ id }) => ({ id }));
+  for (const declared of promises) {
+    listed.push(promised(declared, walks, revert));
+  }
+  return listed;
+}
+
+/** They got in with something that is theirs, whatever they hold by then. */
+const OWN_CREDENTIAL =
+  "with a credential they hold by then: their password, or a passkey they created on the way";
+const ANY_CREDENTIAL = "with a credential they hold by then";
+const SIGNED_UP = "they signed up with";
+const MADE = "the run made for them";
+const AFTER_SIGN_UP = "Runs when the sign-up before it got in.";
+const AFTER_SIGN_UP_UNDER_CHANGE = "Runs when their sign-up under the change got in.";
+const IF_SIGNED_UP_BEFORE = "Runs when they could sign up before the change.";
+const NOBODY_BEFORE = "Not verified when nobody could sign up that way before the change either.";
+const AS_BEFORE =
+  "Someone who holds the same also tries before the change. Locked out there in the same way, they pass with a warning: the change did not cause it. A walk that broke on either side leaves the check not verified.";
+
+const through = (connection: ConnectionInfo): string => `through ${connection.slug}`;
+
+const holding = (profile: Profile): string =>
+  profile.holds.password && profile.holds.passkey
+    ? "with their password or their passkey"
+    : profile.holds.password
+      ? "with their password"
+      : "with their passkey";
+
+/** One of the applies a run makes. */
+function applied(id: ApplyId): ListedCheck {
+  return {
+    ...applyName(id),
+    asserts: ["The server takes the configuration, as it would on a deploy."],
+    notes: [
+      "A refusal ends the run here, and cannot be accepted.",
+      "What the deploy warns about is shown under it.",
+    ],
+  };
+}
+
+/** What a walk is held to; `judge` reads the same of the walk it is given. */
+interface Held {
+  /** How the session must have been proven, as the sentence says it. */
+  proven: string;
+  /** Whose account the session must be for, when the person had one already. */
+  sameAccount?: string;
+  /** The connection whose mapped claims must all have landed: what a sign-up shows. */
+  claims?: ConnectionInfo;
+}
+
+/**
+ * What a walk under `facts` asserts, where a missing required property
+ * fails the check: someone new, and everyone on the way back.
+ */
+function walked(facts: ConfigFacts, held: Held): string[] {
+  const required = [...facts.required];
+  return [
+    ...returning(facts, held),
+    ...(required.length > 0
+      ? [
+          `The user holds a value for every property ${
+            facts.places.schema ?? "the schema"
+          } requires: ${required.join(", ")}.`,
+        ]
+      : []),
+    ...(held.claims && Object.keys(held.claims.claimMapping).length > 0
+      ? [
+          `Every claim ${held.claims.file} maps is stored where it says: ${Object.entries(
+            held.claims.claimMapping,
+          )
+            .map(([property, claim]) => `${property} from ${claim}`)
+            .join(", ")}.`,
+        ]
+      : []),
+  ];
+}
+
+/**
+ * What a walk under `facts` asserts of someone who had an account before the
+ * change. A property the schema has come to require is not held against
+ * them: {@link missingProperty} says what the check does about it.
+ */
+function returning(facts: ConfigFacts, held: Held): string[] {
+  return [
+    `They get a session, proven ${held.proven}.`,
+    ...(held.sameAccount
+      ? [`The session is for the account ${held.sameAccount}, not for another one.`]
+      : []),
+    ...(facts.mfa
+      ? ["The session holds two factor types, because the authentication policy sets mfa_enabled."]
+      : []),
+  ];
+}
+
+/** What a returning user's check says of a required property they lack. */
+function missingProperty(facts: ConfigFacts): string[] {
+  const required = [...facts.required];
+  return required.length > 0
+    ? [
+        `Warns, and still passes, when the user lacks a property the schema requires (${required.join(
+          ", ",
+        )}) and no step asks for it.`,
+      ]
+    : [];
+}
+
+/** What the provider's stand-in sends for a connection. */
+function standIn(connection: ConnectionInfo): string {
+  return sendsOnlyItsOwnClaims(connection)
+    ? `A stand-in answers for ${connection.slug}. It sends only the claims ${connection.template} sends, for the scopes the connection asks for, so a mapping to a claim it never sends fails.`
+    : `A stand-in answers for ${connection.slug}, and sends every claim the mapping names.`;
+}
+
+/** A promise of `checks.json` as a check: what it is read against, and what it asks of them. */
+function promised(
+  declared: DeclaredPromise,
+  walks: readonly { id: string }[],
+  revert: boolean,
+): ListedCheck {
+  const { promise, origin, dropped } = declared;
+  const ends = endOf(promise);
+  const asserts: string[] = [];
+  if (ends === "refused") {
+    asserts.push("None of them gets a session.");
+  }
+  if (ends === "signed_in") {
+    asserts.push("Each of them gets in, and the check they are read from holds.");
+  }
+  if (promise.enrolls) {
+    asserts.push(`Each of them creates a ${promise.enrolls} on the way in.`);
+  }
+  if (promise.from_provider) {
+    asserts.push(
+      `The provider fills ${promise.from_provider.join(", ")}, and no step asks the person for it.`,
+    );
+  }
+  if (promise.factors) {
+    asserts.push(
+      `Every session holds at least ${promise.factors === 1 ? "one factor type" : "two factor types"}.`,
+    );
+    if (promise.who === "everyone" && promise.factors === 2 && promise.after !== "revert") {
+      asserts.push("The skip-link check (mfa) holds too, so MFA has to be on.");
+    }
+  }
+  const subjects = subjectsOf(promise, walks);
+  const notes: string[] = [];
+  if (promise.after === "revert" && !revert) {
+    notes.push("Not verified without the way back: it is read after a revert.");
+  } else if (subjects.length > 0) {
+    notes.push(`Read from what these checks' walks came to: ${subjects.join(", ")}.`);
+  } else {
+    notes.push(
+      `Nobody in this list stands for them (${absent(promise)}), so it ${
+        ends === "refused" ? "is not verified" : "fails"
+      }.`,
+    );
+  }
+  if (dropped) {
+    notes.push(
+      "The change removes this promise from checks.json. It is still checked, and fails until it is accepted by name, even while it holds.",
+    );
+  } else if (origin) {
+    notes.push(`Checked ${origin}.`);
+  }
+  return { ...promiseName(declared), asserts, notes };
+}
