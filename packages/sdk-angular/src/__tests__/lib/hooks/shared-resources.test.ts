@@ -216,7 +216,7 @@ describe("SharedResources", () => {
     });
 
     try {
-      expect(duringStartup).toEqual(["loading"]);
+      expect(duringStartup).toEqual(["error"]);
       const bound = appRef.injector.get(SharedResources).bind(store);
       await vi.waitFor(() => {
         expect(bound.status()).toBe("authenticated");

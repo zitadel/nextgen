@@ -135,8 +135,8 @@ export class SharedResources {
    * server never connects.
    *
    * A binding can be made before an app initializer has called `configureZitadel()`, and the store
-   * then answers `session.no_project`. Until the initializers have finished, that answer shows as `loading`; the
-   * store reads again by itself once the project is configured.
+   * then answers `session.no_project`, as in every SDK. The store reads again by itself once the
+   * project is configured.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @param owner - The environment injector that asks. The application's own, if left out.
@@ -169,11 +169,7 @@ export class SharedResources {
         },
       );
     }
-    const shown = computed(() => {
-      const snapshot = state();
-      return !this.initialized() && awaitsProject(snapshot) ? binding.initial : snapshot;
-    });
-    const result = boundResource(shown, binding.fields, binding.refresh);
+    const result = boundResource(state, binding.fields, binding.refresh);
     bindings.set(store, result);
     return result;
   }
