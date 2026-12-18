@@ -121,6 +121,7 @@ which ships in this package.
 * [`zitadel application create`](#zitadel-application-create)
 * [`zitadel application get ID`](#zitadel-application-get-id)
 * [`zitadel application list`](#zitadel-application-list)
+* [`zitadel apply [FILE]`](#zitadel-apply-file)
 * [`zitadel autocomplete`](#zitadel-autocomplete)
 * [`zitadel branding eject`](#zitadel-branding-eject)
 * [`zitadel branding get ID`](#zitadel-branding-get-id)
@@ -484,6 +485,58 @@ EXAMPLES
   $ zitadel application list --all --json
 
   $ zitadel application list --filter slug=equals:<value> --sort slug:desc
+```
+
+## `zitadel apply [FILE]`
+
+Save your local configuration and make it live.
+
+```
+USAGE
+  $ zitadel apply [FILE] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [-e <value>] [--env-file <value>] [--dry-run] [--telemetry] [--strict] [--force]
+
+ARGUMENTS
+  [FILE]  One resource file to save. Without it, the whole .zitadel/ folder.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --force             Overwrite what was changed through the API or the console since your files last saved it.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --strict            Refuse the save on a warning too: when it leaves another resource unfit, or the authentication
+                          policy unmet.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Save your local configuration and make it live.
+
+  Saves .zitadel/, or the one file you name, to the project, and it is live at once. Nothing the folder does not hold is
+  removed. The save is refused only for what is wrong with the files it saves; what it leaves wrong elsewhere comes back
+  as a warning, and --strict refuses on those too. It never overwrites what was changed through the API or the console
+  since your files last saved it, unless you pass --force. Use --dry-run to check without saving.
+
+EXAMPLES
+  $ zitadel apply
+
+  $ zitadel apply .zitadel/schemas/end-user.json
+
+  $ zitadel apply --dry-run
+
+  $ zitadel apply --strict
 ```
 
 ## `zitadel autocomplete`
@@ -3553,8 +3606,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
-    [--integrity-mode off|validate_on_save|pinned_logins] [--data <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
+    <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3579,13 +3632,11 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
-OPTIONAL FIELD FLAGS
-  --integrity-mode=<option>  How the project keeps its sign-in configuration consistent.
-                             <options: off|validate_on_save|pinned_logins>
-  --name=<value>             The name of the project.
-
 GLOBAL FLAGS
   --json  Format output as json.
+
+OPTIONAL FIELD FLAGS
+  --name=<value>  The name of the project.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

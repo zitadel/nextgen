@@ -11,17 +11,27 @@ import { fileURLToPath } from "node:url";
 
 import { runCli } from "../../src/cli";
 import { bootLocalServer } from "../../src/lifecycle";
-import { cases, mode } from "./cases";
+import { cases } from "./cases";
 
 export const MAIN_ORIGIN = "http://main.localhost:3000";
 export const BACKOFFICE_ORIGIN = "http://backoffice.localhost:3000";
 
 const FIXTURE = fileURLToPath(new URL("./base/.zitadel", import.meta.url));
 
+/** One rule the live configuration breaks, as the server names it. */
+export interface Failure {
+  resource: string;
+  rule: string;
+  field?: string;
+  message: string;
+}
+
 export interface Answer {
   status: number;
   // biome-ignore lint/suspicious/noExplicitAny: the demo prints whatever the server answers.
   body: any;
+  /** What an accepted save warns about: the apply answer's, or a single save's header. */
+  warnings: Failure[];
 }
 
 export interface Demo {
@@ -43,7 +53,7 @@ export interface Demo {
   expect(name: string, met: boolean, got: string): void;
   /** A document of the fixture, without its `$schema`. */
   // biome-ignore lint/suspicious/noExplicitAny: fixture documents are edited freely by the cases.
-  document(kind: "schemas" | "flows" | "idps" | "policies", name: string): any;
+  document(kind: "schemas" | "flows" | "connections" | "policies", name: string): any;
   /** The whole fixture as a configuration bundle. */
   bundle(): Record<string, unknown>;
 }
@@ -81,7 +91,13 @@ async function main(): Promise<void> {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const text = await response.text();
-      const answer = { status: response.status, body: text === "" ? undefined : JSON.parse(text) };
+      const parsed = text === "" ? undefined : JSON.parse(text);
+      const header = response.headers.get("zitadel-warnings");
+      const answer: Answer = {
+        status: response.status,
+        body: parsed,
+        warnings: header === null ? (parsed?.warnings ?? []) : JSON.parse(header),
+      };
       console.log(`\n> ${method} ${url}`);
       if (body !== undefined) {
         console.log(indent(JSON.stringify(body, null, 2), "> "));
@@ -90,6 +106,9 @@ async function main(): Promise<void> {
       const version = response.headers.get("zitadel-version");
       if (version !== null) {
         console.log(`< zitadel-version: ${version}`);
+      }
+      if (header !== null) {
+        console.log(`< zitadel-warnings: ${header}`);
       }
       if (answer.body !== undefined) {
         console.log(indent(JSON.stringify(redact(answer.body), null, 2), "< "));
@@ -136,7 +155,7 @@ async function main(): Promise<void> {
       bundle: () => ({
         schemas: all("schemas"),
         flow_definitions: all("flows"),
-        idps: all("idps"),
+        connections: all("connections"),
         policies: all("policies"),
       }),
     };
@@ -144,9 +163,6 @@ async function main(): Promise<void> {
       GOOGLE_CLIENT_ID: "demo-client-id",
       GOOGLE_CLIENT_SECRET: { value: "demo-client-secret", secret: true },
     });
-    if (mode !== "off") {
-      await request(secret, "PATCH", `/projects/${projectId}`, { integrity_mode: mode });
-    }
     await cases(demo);
   } finally {
     await server.stop();

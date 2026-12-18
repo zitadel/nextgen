@@ -17,7 +17,7 @@
 > }
 < 201
 < {
-<   "id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
+<   "id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
 <   "name": "integrity-demo",
 <   "project_secret": "<redacted>",
 <   "preview_secret": "<redacted>",
@@ -31,10 +31,10 @@
 <       "kind": "primary"
 <     }
 <   ],
-<   "created_at": "2026-12-17T11:55:02Z"
+<   "created_at": "2026-12-18T21:48:44Z"
 < }
 
-> PATCH /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/variables
+> PATCH /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/variables
 > {
 >   "GOOGLE_CLIENT_ID": "demo-client-id",
 >   "GOOGLE_CLIENT_SECRET": {
@@ -55,34 +55,9 @@
 <   }
 < }
 
-> PATCH /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W
-> {
->   "integrity_mode": "validate_on_save"
-> }
-< 200
-< {
-<   "id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
-<   "name": "integrity-demo",
-<   "origins": [
-<     {
-<       "pattern": "http://main.localhost:3000",
-<       "kind": "primary"
-<     },
-<     {
-<       "pattern": "http://backoffice.localhost:3000",
-<       "kind": "primary"
-<     }
-<   ],
-<   "created_at": "2026-12-17T11:55:02Z",
-<   "updated_at": "2026-12-17T11:55:02Z",
-<   "password_hash": null,
-<   "owning_team_id": null,
-<   "integrity_mode": "validate_on_save"
-< }
-
 # Setup: apply the fixture folder
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -507,7 +482,7 @@
 >         ]
 >       }
 >     ],
->     "idps": [
+>     "connections": [
 >       {
 >         "slug": "google",
 >         "protocol": "oidc",
@@ -558,7 +533,7 @@
 > }
 < 200
 < {
-<   "version": "dep_01MA1XP5DYK6J7YBVN16B4XBPR",
+<   "version": "dep_01MA5J1ZANHKBC4P1MC1N8HF93",
 <   "live": true,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -567,13 +542,14 @@
 <     "policy/authentication",
 <     "policy/factor_enrollment",
 <     "schema/end-user"
-<   ]
+<   ],
+<   "warnings": []
 < }
 = PASS setup: the fixture is live: 200
 
-# Case 1: add required field company to end-user
+# Case 1: add required field company to end-user, strict
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/schemas?strict=true
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -641,11 +617,117 @@
 <     }
 <   }
 < }
-= PASS case 1: 422, both flows, required_field_not_collected: 422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company
+= PASS case 1, strict: 422, both flows, required_field_not_collected: 422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company
 
-# Case 2: add company as optional
+# Case 1: add required field company to end-user
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name",
+>     "company"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 201
+< zitadel-version: dep_01MA5J1ZB3QK1YPK82FH59G735
+< zitadel-warnings: [{"resource":"flow_definition/backoffice-login","rule":"required_field_not_collected","field":"company","message":"no step collects the required field company"},{"resource":"flow_definition/main-login","rule":"required_field_not_collected","field":"company","message":"no step collects the required field company"}]
+< {
+<   "id": "sch_01MA5J1ZB1XHNYWJAKEFYS9J9C",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "format": "email",
+<         "description": "The user's email address.",
+<         "type": "string"
+<       },
+<       "name": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's name."
+<       },
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
+<       }
+<     },
+<     "description": "The users of the integrity example.",
+<     "required": [
+<       "email",
+<       "name",
+<       "company"
+<     ],
+<     "title": "EndUser",
+<     "type": "object"
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-18T21:48:44Z"
+<   }
+< }
+= PASS case 1: saved, warning about both flows, required_field_not_collected: 201 warns flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company
+
+# Case 2: make company optional
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -690,9 +772,9 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01MA1XP5E6BXGP82YKE1QH5DDD
+< zitadel-version: dep_01MA5J1ZBBS979XFS7AMD55FJ4
 < {
-<   "id": "sch_01MA1XP5E5PGYHA712M6TXQ92R",
+<   "id": "sch_01MA5J1ZB9NT09TSRVVJVY6K8D",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -714,6 +796,11 @@
 <     },
 <     "x-identifier": "email",
 <     "properties": {
+<       "company": {
+<         "x-audit": false,
+<         "description": "The user's company.",
+<         "type": "string"
+<       },
 <       "email": {
 <         "x-unique": "project",
 <         "x-audit": false,
@@ -725,30 +812,25 @@
 <         "x-audit": false,
 <         "type": "string",
 <         "description": "The user's name."
-<       },
-<       "company": {
-<         "x-audit": false,
-<         "type": "string",
-<         "description": "The user's company."
 <       }
 <     },
-<     "type": "object",
-<     "description": "The users of the integrity example.",
 <     "required": [
 <       "email",
 <       "name"
 <     ],
-<     "title": "EndUser"
+<     "title": "EndUser",
+<     "type": "object",
+<     "description": "The users of the integrity example."
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-17T11:55:02Z"
+<     "created_at": "2026-12-18T21:48:44Z"
 <   }
 < }
-= PASS case 2: saved: 201
+= PASS case 2: saved, no warning: 201
 
 # Case 3: add company to the sign-up step of both flows, one save each
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flow_definitions
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -972,10 +1054,10 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01MA1XP5E9MEAGPF5VRGEA4N98
+< zitadel-version: dep_01MA5J1ZC0897S3NHTM1S43Q40
 < {
-<   "id": "flowdef_01MA1XP5E9MEAGPF5VR9F9MPVA",
-<   "project_id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
+<   "id": "flowdef_01MA5J1ZBYZT7YG5YQWT32923N",
+<   "project_id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
 <   "flow_definition": {
 <     "name": "main-login",
 <     "user_schema": "end-user",
@@ -1007,9 +1089,6 @@
 <           "google"
 <         ],
 <         "transitions": {
-<           "register": {
-<             "purpose": "register"
-<           },
 <           "sso_authenticated": {
 <             "target": "done"
 <           },
@@ -1024,6 +1103,9 @@
 <           },
 <           "user_not_found": {
 <             "target": "register"
+<           },
+<           "register": {
+<             "purpose": "register"
 <           }
 <         }
 <       },
@@ -1082,9 +1164,6 @@
 <           "google"
 <         ],
 <         "transitions": {
-<           "sign_in": {
-<             "purpose": "login"
-<           },
 <           "sso_authenticated": {
 <             "target": "done"
 <           },
@@ -1096,6 +1175,9 @@
 <           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
 <           }
 <         }
 <       },
@@ -1169,13 +1251,6 @@
 <           "google"
 <         ],
 <         "transitions": {
-<           "sign_in": {
-<             "target": "identifier",
-<             "purpose": "login"
-<           },
-<           "sso_authenticated": {
-<             "target": "done"
-<           },
 <           "sso_user_not_found": {
 <             "target": "register-sso"
 <           },
@@ -1184,6 +1259,13 @@
 <           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
+<           },
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
 <           }
 <         }
 <       },
@@ -1193,12 +1275,12 @@
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-17T11:55:02Z",
-<   "updated_at": "2026-12-17T11:55:02Z"
+<   "created_at": "2026-12-18T21:48:44Z",
+<   "updated_at": "2026-12-18T21:48:44Z"
 < }
 = PASS case 3: saved for main-login: 201
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flow_definitions
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -1366,10 +1448,10 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01MA1XP5EGJ0RS3BPCQZ4X8NFQ
+< zitadel-version: dep_01MA5J1ZCPAXYAY12NT7BFX8A1
 < {
-<   "id": "flowdef_01MA1XP5EF95S7538AT5XQYQK9",
-<   "project_id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
+<   "id": "flowdef_01MA5J1ZCM8GFTTYK4SRV521DQ",
+<   "project_id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
 <   "flow_definition": {
 <     "name": "backoffice-login",
 <     "user_schema": "end-user",
@@ -1398,14 +1480,14 @@
 <           }
 <         ],
 <         "transitions": {
-<           "register": {
-<             "purpose": "register"
-<           },
 <           "submit": {
 <             "target": "password"
 <           },
 <           "user_not_found": {
 <             "target": "register"
+<           },
+<           "register": {
+<             "purpose": "register"
 <           }
 <         }
 <       },
@@ -1449,14 +1531,14 @@
 <           }
 <         ],
 <         "transitions": {
-<           "submit": {
-<             "target": "register-password"
-<           },
 <           "user_already_exists": {
 <             "target": "password"
 <           },
 <           "sign_in": {
 <             "purpose": "login"
+<           },
+<           "submit": {
+<             "target": "register-password"
 <           }
 <         }
 <       },
@@ -1529,14 +1611,14 @@
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-17T11:55:02Z",
-<   "updated_at": "2026-12-17T11:55:02Z"
+<   "created_at": "2026-12-18T21:48:44Z",
+<   "updated_at": "2026-12-18T21:48:44Z"
 < }
 = PASS case 3: saved for backoffice-login: 201
 
 # Case 4: make company required
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -1582,9 +1664,9 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01MA1XP5EPVTKKEEHF7MJZ5Z3Q
+< zitadel-version: dep_01MA5J1ZCX7F63BAVK66JPANXT
 < {
-<   "id": "sch_01MA1XP5ENDWH5P6M39XRB583P",
+<   "id": "sch_01MA5J1ZB1XHNYWJAKEFYS9J9C",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1609,47 +1691,47 @@
 <       "email": {
 <         "x-unique": "project",
 <         "x-audit": false,
+<         "description": "The user's email address.",
 <         "type": "string",
-<         "format": "email",
-<         "description": "The user's email address."
+<         "format": "email"
 <       },
 <       "name": {
 <         "x-audit": false,
-<         "description": "The user's name.",
-<         "type": "string"
+<         "type": "string",
+<         "description": "The user's name."
 <       },
 <       "company": {
 <         "x-audit": false,
-<         "description": "The user's company.",
-<         "type": "string"
+<         "type": "string",
+<         "description": "The user's company."
 <       }
 <     },
-<     "description": "The users of the integrity example.",
 <     "required": [
 <       "email",
 <       "name",
 <       "company"
 <     ],
 <     "title": "EndUser",
-<     "type": "object"
+<     "type": "object",
+<     "description": "The users of the integrity example."
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-17T11:55:02Z"
+<     "created_at": "2026-12-18T21:48:44Z"
 <   }
 < }
-= PASS case 4: saved: 201
+= PASS case 4: saved, no warning: 201
 
 # Case 9: after case 4, start a sign-up on each origin
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flows
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/flows
 > {
 >   "purpose": "register",
 >   "flow_definition_name": "main-login"
 > }
 < 201
 < {
-<   "id": "flow_01MA1XP5ESHGNKQEW8H8DC6VSC",
-<   "session_id": "sess_01MA1XP5ESHGNKQEW8HA4772T7",
+<   "id": "flow_01MA5J1ZD15VMK0TTBQJ1W96VT",
+<   "session_id": "sess_01MA5J1ZD15VMK0TTBQNQWFP0F",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1710,15 +1792,15 @@
 < }
 = PASS case 9: the sign-up step on http://main.localhost:3000 asks for company: 201
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flows
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/flows
 > {
 >   "purpose": "register",
 >   "flow_definition_name": "backoffice-login"
 > }
 < 201
 < {
-<   "id": "flow_01MA1XP5EWWSQYD53PGB50DNZ0",
-<   "session_id": "sess_01MA1XP5EWWSQYD53PGEVS3Z28",
+<   "id": "flow_01MA5J1ZD483JCFJKKH8YXG6CS",
+<   "session_id": "sess_01MA5J1ZD483JCFJKKHA56ZC9J",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1772,9 +1854,9 @@
 < }
 = PASS case 9: the sign-up step on http://backoffice.localhost:3000 asks for company: 201
 
-# Case 5: set mfa_enabled: true
+# Case 5: set mfa_enabled: true, strict
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/policies
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/policies?strict=true
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -1797,11 +1879,58 @@
 <     }
 <   }
 < }
-= PASS case 5: 422, main-login only: 422 flow_definition/main-login:second_factor_missing
+= PASS case 5, strict: 422, main-login only, second_factor_missing: 422 flow_definition/main-login:second_factor_missing
+
+# Case 5: set mfa_enabled: true
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/policies
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": true
+>   }
+> }
+< 201
+< zitadel-version: dep_01MA5J1ZDDSJDJ1RMQY90SEMQN
+< zitadel-warnings: [{"resource":"flow_definition/main-login","rule":"second_factor_missing","message":"add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enabled: true needs it"}]
+< {
+<   "policy": "authentication",
+<   "id": "pol_01MA5J1ZAKBDC7WK3DJC87JBNN",
+<   "revision_id": "polrev_01MA5J1ZDCNFNHG249VZC85GEQ",
+<   "project_id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
+<   "config": {
+<     "mfa_enabled": true
+<   },
+<   "created_at": "2026-12-18T21:48:44Z",
+<   "updated_at": "2026-12-18T21:48:44Z"
+< }
+= PASS case 5: saved, warning about main-login only, second_factor_missing: 201 warns flow_definition/main-login:second_factor_missing
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/policies
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": false
+>   }
+> }
+< 201
+< zitadel-version: dep_01MA5J1ZDKCP6SZ20GHF25P2R7
+< {
+<   "policy": "authentication",
+<   "id": "pol_01MA5J1ZAKBDC7WK3DJC87JBNN",
+<   "revision_id": "polrev_01MA5J1ZDH8KYE9ZPVDSJGETDV",
+<   "project_id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
+<   "config": {
+<     "mfa_enabled": false
+<   },
+<   "created_at": "2026-12-18T21:48:44Z",
+<   "updated_at": "2026-12-18T21:48:44Z"
+< }
+= PASS case 5: set back, no warning: 201
 
 # Case 6: remove name from the schema
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -1841,6 +1970,284 @@
 >     }
 >   }
 > }
+< 201
+< zitadel-version: dep_01MA5J1ZDV709KKA6R7N5HEX4A
+< zitadel-warnings: [{"resource":"flow_definition/backoffice-login","rule":"unknown_field","field":"name","message":"step \"register\": flow field: not a property in the user schema: \"name\""},{"resource":"flow_definition/main-login","rule":"unknown_field","field":"name","message":"step \"register\": flow field: not a property in the user schema: \"name\""}]
+< {
+<   "id": "sch_01MA5J1ZDRSS3BMZQHSK1HJ729",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "type": "string",
+<         "format": "email",
+<         "description": "The user's email address."
+<       },
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
+<       }
+<     },
+<     "type": "object",
+<     "description": "The users of the integrity example.",
+<     "required": [
+<       "email",
+<       "company"
+<     ],
+<     "title": "EndUser"
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-18T21:48:44Z"
+<   }
+< }
+= PASS case 6: saved, warning about both flows, unknown_field: 201 warns flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name
+
+# Case 6b: save a flow that collects a field its schema does not have
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "main-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-sso",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-sso.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user_with_sso",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "sso-conflict",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "sso-conflict.action.submit"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "sso-conflict.action.sign_in"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sign_in": {
+>             "target": "identifier",
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
 < 422
 < {
 <   "code": "integrity.would_break",
@@ -1848,12 +2255,6 @@
 <   "details": {
 <     "details": {
 <       "failures": [
-<         {
-<           "resource": "flow_definition/backoffice-login",
-<           "rule": "unknown_field",
-<           "field": "name",
-<           "message": "step \"register\": flow field: not a property in the user schema: \"name\""
-<         },
 <         {
 <           "resource": "flow_definition/main-login",
 <           "rule": "unknown_field",
@@ -1864,11 +2265,11 @@
 <     }
 <   }
 < }
-= PASS case 6: 422, both flows, unknown_field: 422 flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name
+= PASS case 6b: 422, its own broken link refuses even without strict: 422 flow_definition/main-login:unknown_field:name
 
 # Case 7: apply a folder that adds a required field and collects it in both flows
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -2309,7 +2710,525 @@
 >         ]
 >       }
 >     ],
->     "idps": [
+>     "connections": [
+>       {
+>         "slug": "google",
+>         "protocol": "oidc",
+>         "template": "google",
+>         "display_name": "Google",
+>         "subject_claim": "sub",
+>         "claim_mapping": {
+>           "email": "email",
+>           "name": "name"
+>         },
+>         "verified_claims": {
+>           "email": "email_verified"
+>         },
+>         "provisioning": {
+>           "creation": "auto"
+>         },
+>         "oidc": {
+>           "issuer": "https://accounts.google.com",
+>           "client_id": "${{ GOOGLE_CLIENT_ID }}",
+>           "client_secret": "${{ GOOGLE_CLIENT_SECRET }}",
+>           "scopes": [
+>             "openid",
+>             "profile",
+>             "email"
+>           ],
+>           "static_authorize_parameters": {
+>             "prompt": "select_account"
+>           }
+>         }
+>       }
+>     ],
+>     "policies": [
+>       {
+>         "policy": "authentication",
+>         "config": {
+>           "mfa_enabled": false
+>         }
+>       },
+>       {
+>         "policy": "factor_enrollment",
+>         "config": {
+>           "first_enrollment": "none",
+>           "factor_enrollment_link_seconds": 86400
+>         }
+>       }
+>     ]
+>   }
+> }
+< 409
+< {
+<   "code": "integrity.would_overwrite",
+<   "message": "The change was not saved: it would overwrite changes made outside an apply.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "flow_definition/backoffice-login",
+<           "rule": "changed_outside_apply",
+<           "message": "changed through the API or the console since your files last saved it; the save would overwrite that change"
+<         },
+<         {
+<           "resource": "flow_definition/main-login",
+<           "rule": "changed_outside_apply",
+<           "message": "changed through the API or the console since your files last saved it; the save would overwrite that change"
+<         },
+<         {
+<           "resource": "schema/end-user",
+<           "rule": "changed_outside_apply",
+<           "message": "changed through the API or the console since your files last saved it; the save would overwrite that change"
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 7: 409, the saves of cases 1 to 6 were made outside the files: 409 flow_definition/backoffice-login:changed_outside_apply, flow_definition/main-login:changed_outside_apply, schema/end-user:changed_outside_apply
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/apply
+> {
+>   "bundle": {
+>     "schemas": [
+>       {
+>         "title": "EndUser",
+>         "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>         "objectType": "end-user",
+>         "kind": "user-schema",
+>         "type": "object",
+>         "x-identifier": "email",
+>         "description": "The users of the integrity example.",
+>         "x-auth-methods": {
+>           "password": {
+>             "enabled": true
+>           },
+>           "passkey": {
+>             "enabled": true
+>           },
+>           "sso": {
+>             "enabled": true,
+>             "providers": [
+>               "google"
+>             ]
+>           }
+>         },
+>         "required": [
+>           "email",
+>           "name",
+>           "company",
+>           "department"
+>         ],
+>         "properties": {
+>           "email": {
+>             "type": "string",
+>             "format": "email",
+>             "x-unique": "project",
+>             "description": "The user's email address."
+>           },
+>           "name": {
+>             "type": "string",
+>             "description": "The user's name."
+>           },
+>           "company": {
+>             "type": "string",
+>             "description": "The user's company."
+>           },
+>           "department": {
+>             "type": "string",
+>             "description": "The user's department."
+>           }
+>         }
+>       }
+>     ],
+>     "flow_definitions": [
+>       {
+>         "name": "main-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-sso",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-sso.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user_with_sso",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "sso-conflict",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "sso-conflict.action.submit"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "sso-conflict.action.sign_in"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sign_in": {
+>                 "target": "identifier",
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       },
+>       {
+>         "name": "backoffice-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "passkey"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-passkey"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               }
+>             }
+>           },
+>           {
+>             "name": "passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey",
+>                 "kind": "passkey",
+>                 "primary": true,
+>                 "text_key": "passkey.action.passkey"
+>               },
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": false,
+>                 "text_key": "passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey": {
+>                 "target": "done"
+>               },
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": true,
+>                 "text_key": "register-passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       }
+>     ],
+>     "connections": [
 >       {
 >         "slug": "google",
 >         "protocol": "oidc",
@@ -2357,11 +3276,12 @@
 >       }
 >     ]
 >   },
->   "dry_run": true
+>   "dry_run": true,
+>   "force": true
 > }
 < 200
 < {
-<   "version": "dep_01MA1XP5EPVTKKEEHF7MJZ5Z3Q",
+<   "version": "dep_01MA5J1ZDV709KKA6R7N5HEX4A",
 <   "live": false,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -2370,11 +3290,12 @@
 <     "policy/authentication",
 <     "policy/factor_enrollment",
 <     "schema/end-user"
-<   ]
+<   ],
+<   "warnings": []
 < }
-= PASS case 7: the dry run passes and writes nothing: 200
+= PASS case 7: the forced dry run passes and writes nothing: 200
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -2815,7 +3736,7 @@
 >         ]
 >       }
 >     ],
->     "idps": [
+>     "connections": [
 >       {
 >         "slug": "google",
 >         "protocol": "oidc",
@@ -2862,11 +3783,12 @@
 >         }
 >       }
 >     ]
->   }
+>   },
+>   "force": true
 > }
 < 200
 < {
-<   "version": "dep_01MA1XP5FCS4HCF915GACBK3GY",
+<   "version": "dep_01MA5J1ZETEP801Q0T59JQX9YS",
 <   "live": true,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -2875,13 +3797,14 @@
 <     "policy/authentication",
 <     "policy/factor_enrollment",
 <     "schema/end-user"
-<   ]
+<   ],
+<   "warnings": []
 < }
-= PASS case 7: 200: 200
+= PASS case 7: 200 with force, no warning: 200
 
 # Case 8: save with a stale expected_version
 
-> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/policies?expected_version=dep_01MA1XP5DYK6J7YBVN16B4XBPR
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/policies?expected_version=dep_01MA5J1ZANHKBC4P1MC1N8HF93
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -2894,7 +3817,7 @@
 <   "message": "The configuration changed since expected_version.",
 <   "details": {
 <     "details": {
-<       "version": "dep_01MA1XP5FCS4HCF915GACBK3GY"
+<       "version": "dep_01MA5J1ZETEP801Q0T59JQX9YS"
 <     }
 <   }
 < }
@@ -2902,22 +3825,71 @@
 
 # CLI: one file. zitadel apply <file> adds a required field to the schema alone
 
-$ zitadel apply .zitadel/schemas/end-user.json --non-interactive
+$ zitadel apply .zitadel/schemas/end-user.json --strict --non-interactive
   Error: Not saved. It would break:
     flow_definition/backoffice-login: no step collects the required field team (required_field_not_collected)
     flow_definition/main-login: no step collects the required field team (required_field_not_collected) (E_VALIDATION)
-  Fix what is listed, or save the resources it names in the same apply.
+  Fix what is listed, or save the resources it names in the same npx @zitadel/cli@0.11.0 apply.
   
-  project proj_01MA1XP5DAZG205HN1RZXNSM4W on 127.0.0.1:62523
+  project proj_01MA5J1Z9ZCMMN23HJZDZVXYK9 on 127.0.0.1:36667
   (exit 3)
-= PASS cli: apply <file> is refused: no flow collects the field yet: exit 3
+= PASS cli: apply <file> --strict is refused: no flow collects the field yet: exit 3
+
+$ zitadel apply .zitadel/schemas/end-user.json --non-interactive
+  Saved. Live now.
+  Warning: flow_definition/backoffice-login: no step collects the required field team (required_field_not_collected)
+  Warning: flow_definition/main-login: no step collects the required field team (required_field_not_collected)
+  (exit 0)
+= PASS cli: apply <file> saves it and warns that no flow collects the field yet: exit 0
 
 # CLI: the whole folder. zitadel apply sends the same schema with flows that collect the field
 
-$ zitadel apply --non-interactive
+$ zitadel apply --strict --non-interactive
   Saved. Live now.
   (exit 0)
-= PASS cli: apply on the folder is accepted: the files are checked together and saved together: exit 0
+= PASS cli: apply --strict on the folder is accepted: the files are checked together and saved together: exit 0
+
+# CLI: a console edit, then zitadel apply on the folder
+
+> POST /projects/proj_01MA5J1Z9ZCMMN23HJZDZVXYK9/policies
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": true
+>   }
+> }
+< 201
+< zitadel-version: dep_01MA5J221CBW9WZMBNNG9NJAV3
+< zitadel-warnings: [{"resource":"flow_definition/main-login","rule":"second_factor_missing","message":"add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enabled: true needs it"}]
+< {
+<   "policy": "authentication",
+<   "id": "pol_01MA5J1ZAKBDC7WK3DJC87JBNN",
+<   "revision_id": "polrev_01MA5J221AX78BYT09JSHTAEWY",
+<   "project_id": "proj_01MA5J1Z9ZCMMN23HJZDZVXYK9",
+<   "config": {
+<     "mfa_enabled": true
+<   },
+<   "created_at": "2026-12-18T21:48:44Z",
+<   "updated_at": "2026-12-18T21:48:47Z"
+< }
+= PASS cli: the console edit is saved: 201 warns flow_definition/main-login:second_factor_missing
+
+$ zitadel apply --non-interactive
+  Error: Not saved. It would overwrite what was changed through the API or the console:
+    policy/authentication (E_CONFLICT)
+  Copy those changes into your files and apply again, or overwrite them with --force.
+  
+  Next:
+    $ npx @zitadel/cli@0.11.0 apply --force --cwd /tmp/integrity-demo-rsvVj5
+  
+  project proj_01MA5J1Z9ZCMMN23HJZDZVXYK9 on 127.0.0.1:36667
+  (exit 5)
+= PASS cli: apply refuses to overwrite the console edit and names the policy: exit 5
+
+$ zitadel apply --force --non-interactive
+  Saved. Live now.
+  (exit 0)
+= PASS cli: apply --force overwrites it: exit 0
 
 # CLI: zitadel apply --dry-run, then zitadel apply, on the fixture folder
 
@@ -2963,8 +3935,8 @@ $ zitadel --help
     logout                 Forget your sign-in at a Zitadel server on this machine
   
   Sign-in
-    auth-method            Configure how users sign in
-    idp                    Manage identity provider connections
+    connection             Connect sign-in providers such as Google or Claude
+    sign-in                Turn password and passkey sign-in on or off
     schema                 View user schemas
     branding               Manage the login branding
     flow-definition        View login flows
@@ -2981,8 +3953,11 @@ $ zitadel --help
     settings               Change the project's protocol settings
   
   Releases
+    deploy                 Apply your local configuration to Zitadel
     preview                Deploy and manage pull-request preview URLs
     pull                   Rebuild your .zitadel/ files from a release
+    release                Build and manage releases
+    deployment             Deploy releases and roll them back
   
   API and events
     event                  View events
@@ -3008,24 +3983,33 @@ $ zitadel --help
     $ zitadel project create --origin http://localhost:3000
     $ zitadel doctor
   (exit 0)
-= PASS cli: help lists apply and leaves deploy, release and deployment out: see above
+= PASS cli: help lists apply: see above
 
 # Summary
 PASS  setup: the fixture is live  (200)
-PASS  case 1: 422, both flows, required_field_not_collected  (422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company)
-PASS  case 2: saved  (201)
+PASS  case 1, strict: 422, both flows, required_field_not_collected  (422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company)
+PASS  case 1: saved, warning about both flows, required_field_not_collected  (201 warns flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company)
+PASS  case 2: saved, no warning  (201)
 PASS  case 3: saved for main-login  (201)
 PASS  case 3: saved for backoffice-login  (201)
-PASS  case 4: saved  (201)
+PASS  case 4: saved, no warning  (201)
 PASS  case 9: the sign-up step on http://main.localhost:3000 asks for company  (201)
 PASS  case 9: the sign-up step on http://backoffice.localhost:3000 asks for company  (201)
-PASS  case 5: 422, main-login only  (422 flow_definition/main-login:second_factor_missing)
-PASS  case 6: 422, both flows, unknown_field  (422 flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name)
-PASS  case 7: the dry run passes and writes nothing  (200)
-PASS  case 7: 200  (200)
+PASS  case 5, strict: 422, main-login only, second_factor_missing  (422 flow_definition/main-login:second_factor_missing)
+PASS  case 5: saved, warning about main-login only, second_factor_missing  (201 warns flow_definition/main-login:second_factor_missing)
+PASS  case 5: set back, no warning  (201)
+PASS  case 6: saved, warning about both flows, unknown_field  (201 warns flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name)
+PASS  case 6b: 422, its own broken link refuses even without strict  (422 flow_definition/main-login:unknown_field:name)
+PASS  case 7: 409, the saves of cases 1 to 6 were made outside the files  (409 flow_definition/backoffice-login:changed_outside_apply, flow_definition/main-login:changed_outside_apply, schema/end-user:changed_outside_apply)
+PASS  case 7: the forced dry run passes and writes nothing  (200)
+PASS  case 7: 200 with force, no warning  (200)
 PASS  case 8: 409 naming the current version  (409)
-PASS  cli: apply <file> is refused: no flow collects the field yet  (exit 3)
-PASS  cli: apply on the folder is accepted: the files are checked together and saved together  (exit 0)
+PASS  cli: apply <file> --strict is refused: no flow collects the field yet  (exit 3)
+PASS  cli: apply <file> saves it and warns that no flow collects the field yet  (exit 0)
+PASS  cli: apply --strict on the folder is accepted: the files are checked together and saved together  (exit 0)
+PASS  cli: the console edit is saved  (201 warns flow_definition/main-login:second_factor_missing)
+PASS  cli: apply refuses to overwrite the console edit and names the policy  (exit 5)
+PASS  cli: apply --force overwrites it  (exit 0)
 PASS  cli: apply --dry-run validates and writes nothing  (exit 0)
 PASS  cli: apply prints Saved. Live now.  (exit 0)
-PASS  cli: help lists apply and leaves deploy, release and deployment out  (see above)
+PASS  cli: help lists apply  (see above)

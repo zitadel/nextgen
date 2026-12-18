@@ -1,5 +1,5 @@
 {
-  "$schema": "../meta/idp-connection.json",
+  "$schema": "../meta/connection.json",
   "slug": "google",
   "protocol": "oidc",
   "template": "google",

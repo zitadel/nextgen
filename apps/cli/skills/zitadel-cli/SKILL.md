@@ -217,16 +217,19 @@ connected to it always reads the ones that match the server.
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
-- **A project whose `integrity_mode` is `validate_on_save` has no `deploy`.**
-  `project get` shows the mode when it is not `off`. In that mode run `apply`
-  (the whole `.zitadel/`) or `apply <file>` (one resource): the change is
-  checked against everything else that is live, then it is live at once
-  (`Saved. Live now.`) or refused with `E_VALIDATION`, whose
-  `details.failures` name each `resource`, `rule`, `field` and `message`.
-  `apply --dry-run` checks and saves nothing. `deploy`, `release` and
-  `deployment` are left out of `--help` and `commands` there, and running one
-  fails with `E_VALIDATION` naming `apply`. In any other mode `apply` fails
-  with `integrity.mode_mismatch`.
+- **`apply` saves and makes it live in one step.** `apply` sends the whole
+  `.zitadel/`, `apply <file>` one resource; nothing the folder does not hold is
+  removed. It ends `Saved. Live now.`, or is refused with `E_VALIDATION` only
+  for what is wrong with the files it saves (a broken document, a link to a
+  field or resource that is not there); `details.failures` name each
+  `resource`, `rule`, `field` and `message`. What the save leaves wrong with
+  a resource it does not save, and the authentication policy's requirements,
+  do not stop it: they come back as warnings, and in `data.warnings` with the
+  same fields. `--strict` refuses on those too. A save that would change a
+  resource changed through the API or the console since your files last saved
+  it is refused with `E_CONFLICT`, naming each resource; copy the change into
+  the files, or rerun with `--force` to overwrite it. `--dry-run` checks and
+  saves nothing.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where

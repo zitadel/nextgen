@@ -247,8 +247,8 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // `release create`), looked up and revoked by id. The registry serves
   // `release list`/`get`; the acts of building and revoking are these.
   releases: ["deploy", "release/create", "release/revoke"],
-  // A project in the validate_on_save mode saves `.zitadel/` and makes it live
-  // in one request.
+  // `apply` saves `.zitadel/`, or one file of it, and makes it live in one
+  // request.
   apply: ["apply"],
   // A deployment is an act, not a file: `deploy` and `deployment create` make a
   // release live, `deployment list`/`get` read the history, `deployment

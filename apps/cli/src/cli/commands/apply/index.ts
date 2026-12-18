@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
-import { Args } from "@oclif/core";
+import { Args, Flags } from "@oclif/core";
 
 import { BackendError } from "@/lib/backend";
 import { ChangeCommand } from "@/cli/commands/bases";
@@ -17,7 +17,7 @@ import { DiskStore, ZitadelConfig } from "@/lib/zitadel";
 const KIND_OF_FOLDER = {
   schemas: "schemas",
   flows: "flow_definitions",
-  idps: "idps",
+  connections: "connections",
   policies: "policies",
   applications: "applications",
   branding: "branding",
@@ -27,7 +27,14 @@ const KIND_OF_FOLDER = {
 /** The bundle the API takes. */
 type Bundle = Parameters<ZitadelClient["publishConfiguration"]>[1]["bundle"];
 
-/** One resource a change would break, as the server names it. */
+/** How a save is sent, from the command's flags. */
+interface SaveOptions {
+  readonly dryRun: boolean;
+  readonly strict: boolean;
+  readonly force: boolean;
+}
+
+/** One resource a change would break, or breaks, as the server names it. */
 interface Failure {
   readonly resource: string;
   readonly rule: string;
@@ -39,7 +46,16 @@ interface Failure {
 const NOT_SAVED_REFUSAL = {
   code: "E_VALIDATION",
   message: "Not saved. {problems}",
-  hint: "Fix what is listed, or save the resources it names in the same `apply`.",
+  hint: "Fix what is listed, or save the resources it names in the same `zitadel apply`.",
+} as const satisfies Refusal;
+
+/** How a save that would overwrite changes made outside your files is refused. */
+const OVERWRITE_REFUSAL = {
+  code: "E_CONFLICT",
+  message:
+    "Not saved. It would overwrite what was changed through the API or the console:{problems}",
+  hint: "Copy those changes into your files and apply again, or overwrite them with --force.",
+  next: ["{next}"],
 } as const satisfies Refusal;
 
 /** How a write on top of a configuration that changed meanwhile is reported. */
@@ -53,19 +69,18 @@ const CHANGED_MEANWHILE_REFUSAL = {
 const NOT_A_RESOURCE_REFUSAL = {
   code: "E_VALIDATION",
   message: "{file} is not a resource file under .zitadel/",
-  hint: "Name a file in .zitadel/schemas, flows, idps, policies, applications, branding or oauth.",
+  hint: "Name a file in .zitadel/schemas, flows, connections, policies, applications, branding or oauth.",
 } as const satisfies Refusal;
 
 /**
  * The `apply` command: saves the configuration in `.zitadel/`, or one file of it,
- * and makes it live in the same step. The server checks the change against
- * everything else that is live and refuses one that would break something.
+ * and makes it live in the same step. The server refuses a change only for what
+ * is wrong with the files it saves, and warns about what the change leaves
+ * wrong elsewhere.
  */
 export default class Apply extends Telemetered(ChangeCommand) {
   static override description =
-    "Save your local configuration and make it live.\n\nSaves .zitadel/, or the one file you name, to the project. The change is checked against everything else that is live: it is live at once, or refused with what it would break. Use --dry-run to check without saving.";
-  // Listed only for a project in the validate_on_save mode, by the integrity-mode hook.
-  static override hidden = true;
+    "Save your local configuration and make it live.\n\nSaves .zitadel/, or the one file you name, to the project, and it is live at once. Nothing the folder does not hold is removed. The save is refused only for what is wrong with the files it saves; what it leaves wrong elsewhere comes back as a warning, and --strict refuses on those too. It never overwrites what was changed through the API or the console since your files last saved it, unless you pass --force. Use --dry-run to check without saving.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 7;
 
@@ -73,10 +88,22 @@ export default class Apply extends Telemetered(ChangeCommand) {
     "<%= config.bin %> apply",
     "<%= config.bin %> apply .zitadel/schemas/end-user.json",
     "<%= config.bin %> apply --dry-run",
+    "<%= config.bin %> apply --strict",
   ];
   static override args = {
     file: Args.string({
       description: "One resource file to save. Without it, the whole .zitadel/ folder.",
+    }),
+  };
+
+  static override flags = {
+    strict: Flags.boolean({
+      description:
+        "Refuse the save on a warning too: when it leaves another resource unfit, or the authentication policy unmet.",
+    }),
+    force: Flags.boolean({
+      description:
+        "Overwrite what was changed through the API or the console since your files last saved it.",
     }),
   };
 
@@ -86,8 +113,8 @@ export default class Apply extends Telemetered(ChangeCommand) {
    * @param input - The flags and arguments the command accepts.
    * @returns The envelope of the dry run.
    */
-  protected async preview({ args }: Admitted<typeof Apply>): Promise<CommandResult> {
-    return this.send(args.file, true);
+  protected async preview({ args, flags }: Admitted<typeof Apply>): Promise<CommandResult> {
+    return this.send(args.file, { dryRun: true, strict: flags.strict, force: flags.force });
   }
 
   /**
@@ -96,19 +123,19 @@ export default class Apply extends Telemetered(ChangeCommand) {
    * @param input - The flags and arguments the command accepts.
    * @returns The envelope of the run.
    */
-  protected async apply({ args }: Admitted<typeof Apply>): Promise<CommandResult> {
-    return this.send(args.file, false);
+  protected async apply({ args, flags }: Admitted<typeof Apply>): Promise<CommandResult> {
+    return this.send(args.file, { dryRun: false, strict: flags.strict, force: flags.force });
   }
 
   /**
    * Sends the folder, or the one file, as a bundle.
    *
    * @param file - The one file to save, undefined for the folder.
-   * @param dryRun - Whether to check only.
+   * @param options - Whether to check only, refuse on warnings, and overwrite.
    * @returns The envelope.
    * @throws {ZitadelError} When the server refuses the change.
    */
-  private async send(file: string | undefined, dryRun: boolean): Promise<CommandResult> {
+  private async send(file: string | undefined, options: SaveOptions): Promise<CommandResult> {
     const bundle = await this.bundleOf(file);
     const { client, projectId } = await this.connect();
     const count = Object.values(bundle).reduce((total: number, entry) => {
@@ -117,18 +144,29 @@ export default class Apply extends Telemetered(ChangeCommand) {
     try {
       const applied = await client.publishConfiguration(projectId, {
         bundle: bundle as Bundle,
-        dry_run: dryRun,
+        dry_run: options.dryRun,
+        strict: options.strict,
+        force: options.force,
       });
-      const title = dryRun ? "Valid. Nothing was saved." : "Saved. Live now.";
+      const title = options.dryRun ? "Valid. Nothing was saved." : "Saved. Live now.";
 
       return {
         status: "ok",
-        data: { title, version: applied.version, live: applied.live, resources: count },
+        data: {
+          title,
+          version: applied.version,
+          live: applied.live,
+          resources: count,
+          warnings: applied.warnings,
+        },
+        warnings: applied.warnings.map((warning) => {
+          return `${escapeControlCharacters(warning.resource)}: ${escapeControlCharacters(warning.message)} (${warning.rule})`;
+        }),
         summary: { title, sections: [] },
         next: { commands: [] },
       };
     } catch (error) {
-      throw this.refused(error);
+      throw await this.refused(error);
     }
   }
 
@@ -138,7 +176,7 @@ export default class Apply extends Telemetered(ChangeCommand) {
    * @param error - What the request threw.
    * @returns The refusal, or the error itself when the server said something else.
    */
-  private refused(error: unknown): unknown {
+  private async refused(error: unknown): Promise<unknown> {
     if (!(error instanceof BackendError) || typeof error.body !== "object" || error.body === null) {
       return error;
     }
@@ -155,6 +193,17 @@ export default class Apply extends Telemetered(ChangeCommand) {
       return refusalError(
         { ...NOT_SAVED_REFUSAL, details: { failures: details.failures } },
         { problems: `It would break:${problems.join("")}` },
+      );
+    }
+    if (body.code === "integrity.would_overwrite" && details?.failures !== undefined) {
+      const problems = details.failures.map((failure) => {
+        return `\n  ${escapeControlCharacters(failure.resource)}`;
+      });
+
+      return refusalError(
+        { ...OVERWRITE_REFUSAL, details: { failures: details.failures } },
+        { problems: problems.join("") },
+        { next: await this.again("apply", { with: { force: true } }) },
       );
     }
     if (body.code === "integrity.version_conflict") {
