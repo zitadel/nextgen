@@ -639,12 +639,6 @@ function aProject(
 const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, ";
 
 /**
- * The end of the warning about one route.
- */
-const SUFFIX_ONE =
-  " ends the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced";
-
-/**
  * The end of the warning about several routes.
  */
 const SUFFIX =
@@ -656,9 +650,14 @@ const SUFFIX =
 const SIGN_UP_ROUTE = '"submit" on step "register-password"';
 
 /**
- * Both routes a password alone ends on.
+ * The route an invitation's password setup ends on.
  */
-const PASSWORD_ROUTES = `"submit" on step "password" and ${SIGN_UP_ROUTE}`;
+const INVITE_ROUTE = '"submit" on step "invite-password"';
+
+/**
+ * Every route a password alone ends on.
+ */
+const PASSWORD_ROUTES = `"submit" on step "password", ${SIGN_UP_ROUTE}, and ${INVITE_ROUTE}`;
 
 /**
  * The reference of a schema held elsewhere.
@@ -846,7 +845,7 @@ describe("FLOW_RULES", () => {
         });
 
       expect(warnings).toEqual([
-        `${PREFIX}"sso_authenticated" on step "passkey-first", "sso_authenticated" on step "identifier", "submit" on step "password", "sso_authenticated" on step "password", "sso_authenticated" on step "register", "submit" on step "register-password", "submit" on step "register-sso", "submit" on step "sso-conflict", and "sso_authenticated" on step "sso-conflict"${SUFFIX}`,
+        `${PREFIX}"sso_authenticated" on step "passkey-first", "sso_authenticated" on step "identifier", "submit" on step "password", "sso_authenticated" on step "password", "sso_authenticated" on step "register", "submit" on step "register-password", "submit" on step "invite-password", "submit" on step "register-sso", "submit" on step "sso-conflict", and "sso_authenticated" on step "sso-conflict"${SUFFIX}`,
       ]);
     });
 
@@ -926,7 +925,7 @@ describe("FLOW_RULES", () => {
           return `${issue.file}: ${issue.message}`;
         });
 
-      expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE}${SUFFIX_ONE}`]);
+      expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE} and ${INVITE_ROUTE}${SUFFIX}`]);
     });
 
     it("judges a flow whose schema is a pointer to one held elsewhere", () => {
