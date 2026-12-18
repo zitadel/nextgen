@@ -178,7 +178,7 @@ func TestAnEscapedPlatformProjectPathIsRefused(t *testing.T) {
 	assert.Empty(t, got)
 
 	var routed []string
-	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, client.PathPrefix, "proj_platform")
+	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, client.PathPrefix, "proj_platform", "local")
 	for _, path := range []string{"/api/v1/platform/flows", "/api/v1/%70latform/flows", "/api/v1/projects/proj%5Fplatform/flows"} {
 		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
 	}
@@ -271,13 +271,13 @@ func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
 	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		project, _ := PathProject(r.Context())
 		served = append(served, r.URL.Path+" "+project)
-	}), "proj_platform")
+	}), "proj_platform", "local")
 
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/platform/users/query", nil))
 	assert.Equal(t, http.StatusOK, w.Code)
 	w = httptest.NewRecorder()
-	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_acme/users/query", nil))
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_local_acme/users/query", nil))
 	assert.Equal(t, http.StatusOK, w.Code)
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_platform/users/query", nil))
@@ -286,30 +286,31 @@ func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
 
 	assert.Equal(t, []string{
 		"/api/v1/projects/proj_platform/users/query proj_platform",
-		"/api/v1/projects/proj_acme/users/query proj_acme",
+		"/api/v1/projects/proj_local_acme/users/query proj_local_acme",
 	}, served)
 }
 
 // TestAPathBelowProjectsQueryNamesAProject: /projects/query lists projects
 // and names none, but a path below it names "query" as its project like any
-// other id, so the checks held to the path's project still run: a project
-// secret is refused there, and a lookup finds nothing in a project that does
-// not exist, instead of falling back to the credential's project.
+// other id, so the checks held to the path's project still run: "query"
+// names no cell, so nothing serves the path (req.not_found), instead of falling
+// back to the credential's project.
 func TestAPathBelowProjectsQueryNamesAProject(t *testing.T) {
 	var served []string
 	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		project, ok := PathProject(r.Context())
 		served = append(served, fmt.Sprintf("%s %s %t", r.URL.Path, project, ok))
-	}), "proj_platform")
+	}), "proj_platform", "local")
 
+	codes := map[string]int{}
 	for _, path := range []string{"/api/v1/projects/query", "/api/v1/projects/query/users/usr_1", "/api/v1/projects/query/users/query"} {
-		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+		codes[path] = rec.Code
 	}
-	assert.Equal(t, []string{
-		"/api/v1/projects/query  false",
-		"/api/v1/projects/query/users/usr_1 query true",
-		"/api/v1/projects/query/users/query query true",
-	}, served)
+	assert.Equal(t, []string{"/api/v1/projects/query  false"}, served)
+	assert.Equal(t, http.StatusNotFound, codes["/api/v1/projects/query/users/usr_1"])
+	assert.Equal(t, http.StatusNotFound, codes["/api/v1/projects/query/users/query"])
 }
 
 // TestPlatformPathsWithoutAPlatformProject: a server with no platform

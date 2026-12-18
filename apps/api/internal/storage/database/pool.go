@@ -23,4 +23,10 @@ type Pool interface {
 	// that was migrated before, so a server can check at start while a
 	// release job migrates.
 	CheckSchema(ctx context.Context) error
+	// BindCell makes cellID the cell the ids of new projects name (ADR 103
+	// §11). The first server to start on a database stores its cell there;
+	// every later start refuses a cell that is not the stored one, with
+	// domain.ErrCellIDMismatch. Call it once, after the schema is current
+	// and before the pool serves.
+	BindCell(ctx context.Context, cellID string) error
 }

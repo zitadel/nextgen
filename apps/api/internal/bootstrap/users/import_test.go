@@ -58,7 +58,7 @@ func TestImport_loadAndSkip(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	userID := "user_" + suffix
 	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
 
@@ -134,7 +134,7 @@ func TestImport_concurrentReplicas(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	userID := "user_" + suffix
 	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
 
@@ -168,7 +168,7 @@ func TestImport_teamPlaceholderNameTaken(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	teamID := "team_" + suffix
 
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
@@ -204,7 +204,7 @@ func TestImport_refusesADeactivatedTeam(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	teamID := "team_" + suffix
 	userID := "user_" + suffix
 
@@ -244,7 +244,7 @@ func TestImport_skipsAnExistingUserOfADeactivatedTeam(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	teamID := "team_" + suffix
 
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
@@ -270,7 +270,7 @@ func TestImport_uniqueAttributesFollowSchema(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	userID := "user_" + suffix
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
 		ID:      projectID,
@@ -313,7 +313,7 @@ func TestImport_assertsFormatOnNewUsersOnly(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
 		ID:      projectID,
 		Name:    "project-" + projectID,
@@ -367,7 +367,7 @@ func TestImport_legacySchemaURLUsesSeededRow(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	userID := "user_" + suffix
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
 		ID:      projectID,
@@ -424,7 +424,7 @@ func TestImport_defaultSchemaURLUsesTheDeployedSchema(t *testing.T) {
 	stmts := v2Pool.Statements()
 
 	suffix := rand.Text()
-	projectID := "proj_" + suffix
+	projectID := "proj_local_" + suffix
 	userID := "user_" + suffix
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
 		ID:      projectID,

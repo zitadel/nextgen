@@ -21,6 +21,12 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 | `server.trusted_proxy_hops` | `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` | `0` | How many `X-Forwarded-For` entries the proxies in front of the server append, counted from the right. The caller's address is that entry, so one a client sent itself is ignored. `0` takes the first entry, for an edge that overwrites the header, such as Vercel's; behind a Google load balancer, which appends the client's address and its own, set `2`. Behind a proxy of your own in front of that balancer, the address recorded is that proxy's. |
 
+## Cell
+
+| YAML key  | Environment       | Default | Description |
+| --------- | ----------------- | ------- | ----------- |
+| `cell.id` | `NEXTGEN_CELL_ID` | `local` | The server's cell ([ADR 103](../adrs/103-cells-ask-the-platform-who-is-calling.md#11-amendment-2026-12-16-what-the-prototype-builds)): a lowercase letter, then 1 to 15 lowercase letters or digits. Every project id the server mints names it (`proj_<cell>_<ulid>`), and a project path whose id names another cell, or none, answers `404` like a project that does not exist. The database stores the cell on the first start; a later start with another `cell.id` is refused with `cell.id_mismatch`. |
+
 ## Console
 
 | YAML key                    | Environment                          | Default | Description |

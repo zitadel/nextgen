@@ -60,7 +60,7 @@ type assertionClaims struct {
 // issuer answers unsupported_grant_type. The library calls this without
 // authenticating a client.
 func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileGrantRequest]) (_ *op.Response, err error) {
-	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
+	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled, s.cellID)
 	if err != nil || !platform || s.assertions == nil || s.issuerKeys == nil ||
 		s.platformAPI == nil || s.platformAPI.Asserted == "" {
 		return s.UnimplementedServer.JWTProfile(ctx, r)

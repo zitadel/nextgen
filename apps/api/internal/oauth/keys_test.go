@@ -61,15 +61,15 @@ func keyIDs(set jose.JSONWebKeySet) []string {
 func TestKeysServeOnlyTheirProjectsKeys(t *testing.T) {
 	t.Parallel()
 	keys := &signingKeys{keys: map[string][]jose.JSONWebKey{
-		"proj_app":   {newPublicKey(t, "sig_key_app"), newPublicKey(t, "sig_key_queued")},
-		"proj_other": {newPublicKey(t, "sig_key_other")},
+		"proj_local_app":   {newPublicKey(t, "sig_key_app"), newPublicKey(t, "sig_key_queued")},
+		"proj_local_other": {newPublicKey(t, "sig_key_other")},
 	}}
 	mux := newMux(t, Config{SigningKeys: keys})
 
-	assert.Equal(t, []string{"sig_key_app", "sig_key_queued"}, keyIDs(fetchJWKS(t, mux, "/oauth/proj_app/jwks")),
+	assert.Equal(t, []string{"sig_key_app", "sig_key_queued"}, keyIDs(fetchJWKS(t, mux, "/oauth/proj_local_app/jwks")),
 		"a queued key is published before it signs")
-	assert.Equal(t, []string{"sig_key_other"}, keyIDs(fetchJWKS(t, mux, "/oauth/proj_other/jwks")))
-	assert.Equal(t, []string{"proj_app", "proj_other"}, keys.asked)
+	assert.Equal(t, []string{"sig_key_other"}, keyIDs(fetchJWKS(t, mux, "/oauth/proj_local_other/jwks")))
+	assert.Equal(t, []string{"proj_local_app", "proj_local_other"}, keys.asked)
 }
 
 // The set depends on the tenant alone, so a shared cache may keep it for
@@ -78,15 +78,15 @@ func TestKeysServeOnlyTheirProjectsKeys(t *testing.T) {
 func TestKeysAreCacheableAndTheSameAtEveryOrigin(t *testing.T) {
 	t.Parallel()
 	key := newPublicKey(t, "sig_key_app")
-	keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_app": {key}}}
+	keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_local_app": {key}}}
 	mux := newMux(t, Config{SigningKeys: keys, JWKSMaxAge: 90 * time.Second, Admission: &admission{err: domain.ErrOriginNotFound()}})
 
-	direct := send(t, mux, http.MethodGet, "/oauth/proj_app/jwks", "api.example.com", https)
+	direct := send(t, mux, http.MethodGet, "/oauth/proj_local_app/jwks", "api.example.com", https)
 	require.Equal(t, http.StatusOK, direct.Code)
 	assert.Equal(t, "public, max-age=90", direct.Header().Get("Cache-Control"))
 	assert.Equal(t, "application/json", direct.Header().Get("Content-Type"))
 
-	proxiedRec := send(t, mux, http.MethodGet, "/oauth/proj_app/jwks", "internal:8080", proxied)
+	proxiedRec := send(t, mux, http.MethodGet, "/oauth/proj_local_app/jwks", "internal:8080", proxied)
 	require.Equal(t, http.StatusOK, proxiedRec.Code)
 	assert.JSONEq(t, direct.Body.String(), proxiedRec.Body.String())
 }
@@ -108,13 +108,13 @@ func TestKeysOfThePlatformProject(t *testing.T) {
 // that turns OAuth off leaves the tokens it issued verifiable.
 func TestKeysIgnoreTheOAuthSettings(t *testing.T) {
 	t.Parallel()
-	keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_app": {newPublicKey(t, "sig_key_app")}}}
+	keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_local_app": {newPublicKey(t, "sig_key_app")}}}
 
 	for name, source := range map[string]SettingsSource{
 		"oauth off":                   settings{},
 		"the settings cannot be read": settings{err: domain.ErrUnavailable()},
 	} {
-		set := fetchJWKS(t, newMux(t, Config{SigningKeys: keys, Settings: source}), "/oauth/proj_app/jwks")
+		set := fetchJWKS(t, newMux(t, Config{SigningKeys: keys, Settings: source}), "/oauth/proj_local_app/jwks")
 		assert.Equal(t, []string{"sig_key_app"}, keyIDs(set), name)
 	}
 }
@@ -130,7 +130,7 @@ func TestKeysRefusals(t *testing.T) {
 		status    int
 		readsKeys bool
 	}{
-		{name: "a project that does not exist", path: "/oauth/proj_unknown/jwks", keys: &signingKeys{}, status: http.StatusNotFound, readsKeys: true},
+		{name: "a project that does not exist", path: "/oauth/proj_local_unknown/jwks", keys: &signingKeys{}, status: http.StatusNotFound, readsKeys: true},
 		{name: "a tenant that is no project ID", path: "/oauth/evil/jwks", keys: &signingKeys{}, status: http.StatusNotFound},
 		{name: "a tenant with a NUL", path: "/oauth/proj_%00/jwks", keys: &signingKeys{}, status: http.StatusNotFound},
 		{name: "a tenant that is not UTF-8", path: "/oauth/proj_%ff/jwks", keys: &signingKeys{}, status: http.StatusNotFound},
@@ -142,7 +142,7 @@ func TestKeysRefusals(t *testing.T) {
 		},
 		{
 			name:      "a fault reading the keys",
-			path:      "/oauth/proj_app/jwks",
+			path:      "/oauth/proj_local_app/jwks",
 			keys:      &signingKeys{err: domain.ErrUnavailable()},
 			status:    http.StatusInternalServerError,
 			readsKeys: true,

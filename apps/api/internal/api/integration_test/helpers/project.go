@@ -91,6 +91,11 @@ func cleanupProject(t testing.TB, stmts service.AllStatements, projectID string)
 		if _, err := stmts.DeleteProjectByID(context.Background(), projectID); err != nil {
 			t.Errorf("cleanup: unable to delete project %s: %v", projectID, err)
 		}
+		// The registry of projects has no foreign key to the project: on the
+		// platform it lists projects other cells hold.
+		if _, err := stmts.DeleteProjectRegistryEntry(context.Background(), projectID); err != nil {
+			t.Errorf("cleanup: unable to remove project %s from the registry: %v", projectID, err)
+		}
 	})
 }
 

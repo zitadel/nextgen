@@ -5,6 +5,8 @@ package dbtest
 import (
 	"context"
 
+	"github.com/zitadel/nextgen/internal/domain"
+
 	v2postgres "github.com/zitadel/nextgen/internal/storage/dialect/postgres"
 	"github.com/zitadel/nextgen/internal/storage/testdb"
 )
@@ -30,6 +32,13 @@ func Postgres(ctx context.Context) (Pool, func(), error) {
 		return nil, nil, err
 	}
 	if err := pool.Migrate(ctx); err != nil {
+		_ = pool.Close(ctx)
+		stop()
+		return nil, nil, err
+	}
+	// Every test database belongs to the default cell, as an `all` server's
+	// does, so the projects tests create carry its id.
+	if err := pool.BindCell(ctx, domain.DefaultCellID); err != nil {
 		_ = pool.Close(ctx)
 		stop()
 		return nil, nil, err

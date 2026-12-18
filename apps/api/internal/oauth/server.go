@@ -22,9 +22,12 @@ type Config struct {
 	// PlatformEnabled says whether the deployment has a platform project,
 	// whose issuer is the empty tenant.
 	PlatformEnabled bool
-	Admission       Admission
-	Settings        SettingsSource
-	Clients         ClientResolver
+	// CellID is the server's cell, domain.DefaultCellID when empty: an issuer
+	// of a project of another cell, or of none, is not found (ADR 103 §11).
+	CellID    string
+	Admission Admission
+	Settings  SettingsSource
+	Clients   ClientResolver
 	// ClientDocuments says whether a project's issuer admits clients that
 	// present a client ID metadata document, which its metadata then says
 	// too. Nil, none does.
@@ -66,6 +69,7 @@ type Handlers struct {
 // server holds what the issuer middleware shares between the handlers.
 type server struct {
 	platformEnabled bool
+	cellID          string
 	publicBase      *url.URL
 	admission       Admission
 }
@@ -75,6 +79,7 @@ type server struct {
 type opServer struct {
 	op.UnimplementedServer
 	platformEnabled bool
+	cellID          string
 	settings        SettingsSource
 	clients         ClientResolver
 	authRequests    AuthRequestStore
@@ -91,7 +96,11 @@ type opServer struct {
 // issuer middleware, so a request to an issuer's well-known path and one
 // to its endpoints derive the same issuer.
 func New(cfg Config) *Handlers {
-	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
+	cellID := cfg.CellID
+	if cellID == "" {
+		cellID = domain.DefaultCellID
+	}
+	s := &server{platformEnabled: cfg.PlatformEnabled, cellID: cellID, publicBase: cfg.PublicBase, admission: cfg.Admission}
 	metadata := op.RegisterMetadataServer(
 		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
 		op.WithTenantPrefix(Prefix),
@@ -100,6 +109,7 @@ func New(cfg Config) *Handlers {
 	)
 	ops := opServer{
 		platformEnabled: cfg.PlatformEnabled,
+		cellID:          cellID,
 		settings:        cfg.Settings,
 		clients:         cfg.Clients,
 		authRequests:    cfg.AuthRequests,

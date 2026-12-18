@@ -38,7 +38,7 @@ func TestCreateFlowDefinitionUnauthenticated(t *testing.T) {
 			},
 			Steps: validSteps(),
 		},
-	}, api.PublishFlowDefinitionParams{ProjectID: "proj_1234"})
+	}, api.PublishFlowDefinitionParams{ProjectID: "proj_local_1234"})
 	assertFlowDefinitionResponse(t, &api.ErrorDetailsStatusCode{
 		StatusCode: http.StatusUnauthorized,
 		Response: api.ErrorDetails{
@@ -397,7 +397,7 @@ func TestGetFlowDefinitionUnauthenticated(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 
-	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: "proj_unauthenticated",
+	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: "proj_local_unauthenticated",
 		FlowDefinitionID: "flowDef_1234",
 	})
 
@@ -504,7 +504,7 @@ func TestListFlowDefinitionsUnauthenticated(t *testing.T) {
 	require.NoError(t, err)
 
 	getResp, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
-		ProjectID: "proj_1234",
+		ProjectID: "proj_local_1234",
 	})
 	require.NoError(t, err)
 

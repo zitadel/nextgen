@@ -1,6 +1,6 @@
 {
   "header": {
-    "project_id": "proj_demo",
+    "project_id": "proj_local_demo",
     "team_id": "team_demo",
     "schema_url": "https://schemas.zitadel.dev/demo/user/v1.json",
     "id": "user_demo_admin"

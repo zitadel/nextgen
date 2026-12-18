@@ -389,7 +389,7 @@ func TestLoadConfigReadsConsoleOriginsFromEnv(t *testing.T) {
 
 // TestRunLogsTheErrorItReturns pins #1409. run's deferred "run error" record
 // did not fire for the early returns that declare err in an if's scope, among
-// them the bootstrap return this test drives, so such a failed start was only
+// them the cell binding's return this test drives, so such a failed start was only
 // visible through main's log.Fatal, which slog.SetDefault bridges in at INFO.
 // The failure here is the report's own, a data dir that was never migrated,
 // and the record has to come out at ERROR, past a warn level, carrying the
@@ -398,8 +398,8 @@ func TestRunLogsTheErrorItReturns(t *testing.T) {
 	_, configPath := tempServerConfig(t)
 	cfg, err := loadConfig(configPath)
 	require.NoError(t, err)
-	// Fails at a return that shadows err: the bootstrap needs the tables that
-	// nothing created in this data dir.
+	// Fails at a return that shadows err: binding the server's cell, the
+	// first step that needs the tables nothing created in this data dir.
 	cfg.Platform.BootstrapProject = true
 	cfg.Instrumentation.Log.Level = zlog.LevelWarning
 	// With no format, setUpLogging builds on the slog default installed when
@@ -423,7 +423,7 @@ func TestRunLogsTheErrorItReturns(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	err = run(ctx, cfg, nil, phases{seed: true, serve: true})
-	require.ErrorContains(t, err, "failed to bootstrap platform project")
+	require.ErrorContains(t, err, "bind the server's cell")
 
 	var runError map[string]any
 	for line := range strings.SplitSeq(strings.TrimSpace(records.String()), "\n") {

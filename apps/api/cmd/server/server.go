@@ -280,6 +280,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return fmt.Errorf("check the database schema: %w", err)
 		}
 	}
+	// The database remembers the cell it was first started as, and every
+	// project id it mints names it (ADR 103 §11): a start as another cell is
+	// refused before anything is served or written.
+	if err := pool.BindCell(ctx, cfg.Cell.ID); err != nil {
+		_ = pool.Close(ctx)
+		return fmt.Errorf("bind the server's cell: %w", err)
+	}
 	sfs.Add(func(ctx context.Context) error {
 		if err := pool.Close(ctx); err != nil {
 			return fmt.Errorf("failed to close database pool: %w", err)
@@ -766,6 +773,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// The platform answers at /platform, never at its project path.
 	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
+	// A project path names a project of this server's cell, or none it holds.
+	apiServers.CellID = cfg.Cell.ID
 	// The platform project has no admins of its own (ADR 099 §3): without
 	// platform admins nobody deletes its users or sets their credentials.
 	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID && len(cfg.Platform.Admins()) == 0 {
@@ -801,6 +810,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
+			CellID:          cfg.Cell.ID,
 			Admission:       oauth.NewProjectAdmission(projectService, consoleHosts),
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
 			Clients:         clientDirectory,
@@ -1152,6 +1162,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	if err != nil {
 		return Config{}, err
 	}
+	// The cell of an `all` server that names none (ADR 103 §11).
+	v.SetDefault("cell.id", domain.DefaultCellID)
 	v.SetDefault("server.address", ":8080")
 	v.SetDefault("server.data_dir", dataDir)
 	v.SetDefault("server.console_enabled", true)
@@ -1691,7 +1703,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			// endpoint is taken on these calls and on no other.
 			// The path's project goes into the context as the API's mount
 			// puts it there (api.PathProject).
-			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID))),
+			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID, servers.CellID))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.

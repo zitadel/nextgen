@@ -64,6 +64,7 @@ func doubleServers(t *testing.T, serve func(mount string) http.HandlerFunc) api.
 		API:    double(servers.API, "api"),
 		Probes: double(servers.Probes, "probes"),
 		Root:   double(servers.Root, "root"),
+		CellID: servers.CellID,
 	}
 }
 
@@ -159,32 +160,32 @@ func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
 		deprecated          bool
 		reaches             string // the path the mount receives, when not path
 	}{
-		{method: http.MethodGet, path: "/api/v1/projects/proj_1/users/me", mount: "api"},
-		{method: http.MethodPost, path: "/api/v1/projects/proj_1/flows", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_local_1/users/me", mount: "api"},
+		{method: http.MethodPost, path: "/api/v1/projects/proj_local_1/flows", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/platform/users/me/projects", mount: "api"},
-		{method: http.MethodGet, path: "/api/v1/projects/proj_1/flow_definitions", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_local_1/flow_definitions", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/livez", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/nope", mount: "api"},
-		{method: http.MethodOptions, path: "/api/v1/projects/proj_1/users/me", mount: "api"},
+		{method: http.MethodOptions, path: "/api/v1/projects/proj_local_1/users/me", mount: "api"},
 
 		{method: http.MethodGet, path: "/livez", mount: "probes"},
 		{method: http.MethodGet, path: "/readyz", mount: "probes"},
 		{method: http.MethodPost, path: "/livez", mount: "probes"},
 
-		{method: http.MethodGet, path: "/projects/proj_1/users/me", mount: "root", deprecated: true},
-		{method: http.MethodPost, path: "/projects/proj_1/flows", mount: "root", deprecated: true},
-		{method: http.MethodGet, path: "/projects/proj_1/sessions/me", mount: "root", deprecated: true},
-		{method: http.MethodOptions, path: "/projects/proj_1/users/me", mount: "root"},
-		{method: http.MethodPost, path: "/projects/proj_1/sessions/me/csrf", mount: "root"},
+		{method: http.MethodGet, path: "/projects/proj_local_1/users/me", mount: "root", deprecated: true},
+		{method: http.MethodPost, path: "/projects/proj_local_1/flows", mount: "root", deprecated: true},
+		{method: http.MethodGet, path: "/projects/proj_local_1/sessions/me", mount: "root", deprecated: true},
+		{method: http.MethodOptions, path: "/projects/proj_local_1/users/me", mount: "root"},
+		{method: http.MethodPost, path: "/projects/proj_local_1/sessions/me/csrf", mount: "root"},
 		// The paths before the project moved into them are no operation.
 		{method: http.MethodGet, path: "/users/me", mount: "root"},
 		{method: http.MethodPost, path: "/flow", mount: "root"},
 		{method: http.MethodGet, path: "/nope", mount: "root"},
 		{method: http.MethodGet, path: "/livez/", mount: "root"},
 		{method: http.MethodGet, path: "/api/flow", mount: "root"},
-		{method: http.MethodGet, path: "/api/v2/projects/proj_1/users/me", mount: "root"},
+		{method: http.MethodGet, path: "/api/v2/projects/proj_local_1/users/me", mount: "root"},
 		// With oauth.enabled off, the OAuth server's paths are nobody's.
 		{method: http.MethodGet, path: "/.well-known/oauth-authorization-server/oauth/proj_123", mount: "root"},
 		{method: http.MethodGet, path: "/oauth/proj_123/.well-known/openid-configuration", mount: "root"},

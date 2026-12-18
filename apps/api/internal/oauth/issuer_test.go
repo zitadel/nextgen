@@ -31,34 +31,34 @@ func TestDeriveIssuer(t *testing.T) {
 	}{
 		{
 			name:    "direct request",
-			tenant:  "proj_123",
+			tenant:  "proj_local_123",
 			host:    "app.example.com",
 			headers: map[string]string{"X-Forwarded-Proto": "https"},
-			want:    Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "https://app.example.com/oauth/proj_123")},
+			want:    Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "https://app.example.com/oauth/proj_local_123")},
 		},
 		{
 			name:   "through the SDK proxy",
-			tenant: "proj_123",
+			tenant: "proj_local_123",
 			host:   "api.internal",
 			headers: map[string]string{
 				"X-Forwarded-Proto":  "https",
 				"X-Forwarded-Host":   "app.example.com",
 				"X-Forwarded-Prefix": httputil.ProxyPrefix,
 			},
-			want: Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_123")},
+			want: Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "https://app.example.com/__nextgen/oauth/proj_local_123")},
 		},
 		{
 			name:    "origin is normalized",
-			tenant:  "proj_123",
+			tenant:  "proj_local_123",
 			host:    "App.Example.COM",
 			headers: map[string]string{"X-Forwarded-Proto": "HTTPS"},
-			want:    Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "https://app.example.com/oauth/proj_123")},
+			want:    Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "https://app.example.com/oauth/proj_local_123")},
 		},
 		{
 			name:   "loopback keeps its port",
-			tenant: "proj_123",
+			tenant: "proj_local_123",
 			host:   "localhost:3000",
-			want:   Issuer{ProjectID: "proj_123", URL: mustParseURL(t, "http://localhost:3000/oauth/proj_123")},
+			want:   Issuer{ProjectID: "proj_local_123", URL: mustParseURL(t, "http://localhost:3000/oauth/proj_local_123")},
 		},
 		{
 			name:            "empty tenant with a platform project",
@@ -128,22 +128,36 @@ func TestDeriveIssuer(t *testing.T) {
 			wantErr: domain.ErrProjectNotFound(),
 		},
 		{
-			name:    "forged prefix",
+			name:    "a project of another cell is not this server's",
+			tenant:  "proj_eu1_123",
+			host:    "app.example.com",
+			headers: map[string]string{"X-Forwarded-Proto": "https"},
+			wantErr: domain.ErrProjectNotFound(),
+		},
+		{
+			name:    "a project id with no cell is no project",
 			tenant:  "proj_123",
+			host:    "app.example.com",
+			headers: map[string]string{"X-Forwarded-Proto": "https"},
+			wantErr: domain.ErrProjectNotFound(),
+		},
+		{
+			name:    "forged prefix",
+			tenant:  "proj_local_123",
 			host:    "app.example.com",
 			headers: map[string]string{"X-Forwarded-Prefix": "/evil"},
 			wantErr: domain.ErrOriginInvalid(),
 		},
 		{
 			name:    "wildcard host",
-			tenant:  "proj_123",
+			tenant:  "proj_local_123",
 			host:    "*.example.com",
 			headers: map[string]string{"X-Forwarded-Proto": "https"},
 			wantErr: domain.ErrOriginInvalid(),
 		},
 		{
 			name:    "no host",
-			tenant:  "proj_123",
+			tenant:  "proj_local_123",
 			wantErr: domain.ErrOriginInvalid(),
 		},
 	} {
@@ -154,7 +168,7 @@ func TestDeriveIssuer(t *testing.T) {
 			for k, v := range tt.headers {
 				r.Header.Set(k, v)
 			}
-			s := &server{platformEnabled: tt.platformEnabled, publicBase: mustParseURL(t, cmp.Or(tt.publicBase, "https://api.example.com"))}
+			s := &server{platformEnabled: tt.platformEnabled, cellID: domain.DefaultCellID, publicBase: mustParseURL(t, cmp.Or(tt.publicBase, "https://api.example.com"))}
 			got, err := s.deriveIssuer(r, tt.tenant)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
