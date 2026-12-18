@@ -13408,11 +13408,11 @@
               "kind": "field",
               "name": "store",
               "type": {
-                "text": "Store<SessionData, SessionChange>"
+                "text": "Store<SessionData>"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "new Store<SessionData, SessionChange>({ fetch: async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true }); } return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY; } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } }, plugins: [ Store.broadcast<SessionChange>({ listen: (listener) => { events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener); return () => { events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener); }; }, send: (message) => { SessionBroadcast.shared()?.announce(message); }, }), ], })"
+              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true }); } return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY; } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
             },
             {
               "kind": "field",
@@ -13586,6 +13586,14 @@
       "exports": [
         {
           "kind": "js",
+          "name": "refreshOn",
+          "declaration": {
+            "name": "refreshOn",
+            "module": "./refresh-on.js"
+          }
+        },
+        {
+          "kind": "js",
           "name": "Store",
           "declaration": {
             "name": "Store",
@@ -13596,75 +13604,42 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/state/store/plugin.ts",
-      "declarations": [],
-      "exports": []
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/state/store/plugins/broadcast.ts",
+      "path": "src/state/store/refresh-on.ts",
       "declarations": [
         {
-          "kind": "class",
-          "description": "Keeps a store in step with the other tabs: a mutation's message is sent to them, and a message from\nthem makes the store read again.",
-          "name": "BroadcastPlugin",
-          "members": [
-            {
-              "kind": "field",
-              "name": "transport",
-              "type": {
-                "text": "Transport<M>"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "transport"
-            },
-            {
-              "kind": "method",
-              "name": "start",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "refresh",
-                  "type": {
-                    "text": "() => void"
-                  },
-                  "description": "Makes the store read its data again."
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "changed",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "message",
-                  "type": {
-                    "text": "M"
-                  },
-                  "description": "Sent to the other tabs."
-                }
-              ]
+          "kind": "function",
+          "name": "refreshOn",
+          "return": {
+            "type": {
+              "text": "void"
             }
-          ]
+          },
+          "parameters": [
+            {
+              "name": "store",
+              "type": {
+                "text": "Store<T>"
+              },
+              "description": "The store to refresh."
+            },
+            {
+              "name": "listen",
+              "type": {
+                "text": "(signal: () => void) => () => void"
+              },
+              "description": "Starts listening for the signal and returns the function that stops it."
+            }
+          ],
+          "description": "Makes a store read again whenever a signal arrives, for as long as the store has a subscriber."
         }
       ],
       "exports": [
         {
           "kind": "js",
-          "name": "BroadcastPlugin",
+          "name": "refreshOn",
           "declaration": {
-            "name": "BroadcastPlugin",
-            "module": "src/state/store/plugins/broadcast.ts"
+            "name": "refreshOn",
+            "module": "src/state/store/refresh-on.ts"
           }
         }
       ]
@@ -13675,61 +13650,44 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "A generic store of one piece of remote data. It knows how to read, share and re-read the data, and\nnothing about what the data is. Abilities such as talking to other tabs are added as plugins.",
+          "description": "A store of one piece of remote data, as one nanostores atom. It reads the data when the first\nsubscriber arrives, shares one read between callers, and lets only the newest read publish.",
           "name": "Store",
           "members": [
             {
               "kind": "field",
-              "name": "state",
+              "name": "atom",
               "privacy": "private",
               "readonly": true
             },
             {
               "kind": "field",
-              "name": "fetcher",
+              "name": "fetch",
               "type": {
                 "text": "() => Promise<T>"
               },
               "privacy": "private",
-              "readonly": true
+              "readonly": true,
+              "default": "fetch"
             },
             {
               "kind": "field",
-              "name": "plugins",
+              "name": "latest",
               "type": {
-                "text": "readonly Plugin<M>[]"
+                "text": "number"
               },
               "privacy": "private",
-              "readonly": true
+              "default": "0",
+              "description": "Counts the reads started. A read publishes only while its number is still the latest."
             },
             {
               "kind": "field",
-              "name": "request",
+              "name": "running",
               "type": {
-                "text": "Promise<T> | null"
+                "text": "Promise<void> | null"
               },
               "privacy": "private",
-              "default": "null"
-            },
-            {
-              "kind": "method",
-              "name": "broadcast",
-              "static": true,
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "transport",
-                  "type": {
-                    "text": "Transport<M>"
-                  },
-                  "description": "The line to the other tabs."
-                }
-              ],
-              "description": "The plugin that keeps a store in step with the other tabs."
+              "default": "null",
+              "description": "The read that is running, or `null`."
             },
             {
               "kind": "field",
@@ -13748,7 +13706,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Reads the data, or joins the read that is already running. It does not show that it reads, and a\nretry of a read that never succeeded changes nothing if it fails again. It never rejects."
+              "description": "Reads the data, or joins the read that is already running. It does not show that it reads. It\nnever rejects."
             },
             {
               "kind": "method",
@@ -13758,18 +13716,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Reads the data again and shows that it does. A read that is already running is dropped, because\nits answer is old. It never rejects."
-            },
-            {
-              "kind": "method",
-              "name": "idle",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              },
-              "description": "Waits until no read is running, however many reads replace one another meanwhile."
+              "description": "Reads the data again and shows that it does. The answer of a read that is already running is\nold, so it is dropped. It resolves once no read runs. It never rejects."
             },
             {
               "kind": "method",
@@ -13779,12 +13726,11 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Waits until no read is running, and reads if nothing was ever read successfully. It never\nrejects."
+              "description": "Resolves once no read runs, and reads first if nothing was ever answered. It never rejects."
             },
             {
               "kind": "method",
-              "name": "set",
-              "privacy": "private",
+              "name": "show",
               "return": {
                 "type": {
                   "text": "void"
@@ -13799,7 +13745,7 @@
                   "description": "The new data."
                 }
               ],
-              "description": "Shows `data` as the answer. A read that is running is dropped."
+              "description": "Shows `data` as the answer, without a read. A read that is running is dropped."
             },
             {
               "kind": "method",
@@ -13809,34 +13755,70 @@
                   "text": "void"
                 }
               },
-              "description": "Forgets the answer, so nothing is shown until the next read."
+              "description": "Forgets the answer, so nothing is shown until the next read. A read that is running is dropped."
+            },
+            {
+              "kind": "field",
+              "name": "current",
+              "type": {
+                "text": "Snapshot<T>"
+              },
+              "privacy": "private",
+              "description": "What the store shows now.",
+              "readonly": true
             },
             {
               "kind": "method",
-              "name": "mutate",
+              "name": "drop",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Makes the answer of the running read count for nothing."
+            },
+            {
+              "kind": "method",
+              "name": "read",
+              "privacy": "private",
               "return": {
                 "type": {
                   "text": ""
                 }
               },
+              "description": "Starts a read that replaces every read before it."
+            },
+            {
+              "kind": "method",
+              "name": "fail",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
               "parameters": [
                 {
-                  "name": "action",
+                  "name": "error",
                   "type": {
-                    "text": "() => Promise<R>"
+                    "text": "unknown"
                   },
-                  "description": "The change."
-                },
-                {
-                  "name": "options",
-                  "default": "{}",
-                  "type": {
-                    "text": "MutateOptions<T, M>"
-                  },
-                  "description": "What to tell the plugins, and what to show."
+                  "description": "Why the read failed."
                 }
               ],
-              "description": "Runs an action that changes the data on the server, then reads the data again, unless\n`options.result` already knows it."
+              "description": "Shows that a read failed. The same failure of a first read shows nothing new."
+            },
+            {
+              "kind": "method",
+              "name": "idle",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Waits until no read runs, however many reads replace one another meanwhile."
             }
           ]
         }

@@ -59,7 +59,11 @@ export class Store<T> {
   constructor(fetch: () => Promise<T>) {
     this.fetch = fetch;
     onMount(this.atom, () => {
-      void this.load();
+      queueMicrotask(() => {
+        if (!this.running) {
+          void this.load();
+        }
+      });
     });
   }
 
@@ -122,7 +126,7 @@ export class Store<T> {
    */
   reset(): void {
     this.drop();
-    this.atom.set(LOADING);
+    this.atom.set(Object.freeze({ ...LOADING }));
   }
 
   /**

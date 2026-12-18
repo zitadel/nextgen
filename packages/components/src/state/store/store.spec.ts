@@ -240,6 +240,26 @@ describe("Store", () => {
     expect(store.snapshot.value).toMatchObject({ status: "loading", data: undefined });
   });
 
+  it("makes a new snapshot on reset, even while it is loading", () => {
+    const store = new Store<string>(() => new Promise<string>(() => {}));
+    const before = store.snapshot.value;
+
+    store.reset();
+
+    expect(store.snapshot.value).not.toBe(before);
+  });
+
+  it("makes one read when a refresh follows the first subscriber at once", async () => {
+    const reads: number[] = [];
+    const store = new Store(() => Promise.resolve(reads.push(1)));
+    const stop = store.snapshot.listen(() => {});
+
+    await store.refresh();
+    stop();
+
+    expect(reads).toHaveLength(1);
+  });
+
   it("drops the answer of a read that is running when it resets", async () => {
     const slow = gate<string>();
     const store = new Store<string>(() => slow.promise);

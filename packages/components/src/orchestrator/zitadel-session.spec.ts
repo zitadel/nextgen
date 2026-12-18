@@ -689,6 +689,7 @@ describe("<zitadel-session>", () => {
   it("tells the other tabs nothing when the session belongs to another project", async ({
     otherTab,
   }) => {
+    sessionStatus = 403;
     revokeStatus = 403;
     const element = mount();
     await flush(element);
