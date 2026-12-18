@@ -102,8 +102,7 @@ const SERVER = "https://api.zitadel.example";
  * Matched rather than compared byte-for-byte: a Ctrl-U the keyboard helper
  * sends to clear a text field can linger in the drawn frame.
  */
-const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR =
-  /Create an invitation for .*John Doe as editor\?$/;
+const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR = /Create an invitation for .*John Doe as editor\?$/;
 
 /** An invitation as the API answers a read of one, in the status a test needs. */
 function stored(
