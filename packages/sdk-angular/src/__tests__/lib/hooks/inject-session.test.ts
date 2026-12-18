@@ -1,5 +1,9 @@
+import { provideLocationMocks } from "@angular/common/testing";
+import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
+import { provideRouter, withEnabledBlockingInitialNavigation } from "@angular/router";
+import { FIRST_STATUSES, ROUTED, RoutedRoot } from "./routed-harness.component";
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
 import {
   afterNextRender,
@@ -14,9 +18,14 @@ import { TestBed } from "@angular/core/testing";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
-import { injectSession, type ZitadelSessionResult } from "../../../public-api";
+import {
+  injectSession,
+  ZITADEL_SESSION_STORE,
+  ZitadelSessionService,
+  type ZitadelSessionResult,
+} from "../../../public-api";
 
 const PROJECT_ID = "angular-session";
 
@@ -173,6 +182,84 @@ describe("injectSession()", () => {
       expect([...names].map((el: Element) => el.textContent)).toEqual(["Bob", "Bob", "Bob"]);
     });
   });
+
+  it("shares its signals with ZitadelSessionService in an environment injection context", () => {
+    const service = TestBed.inject(ZitadelSessionService);
+    const hook = TestBed.runInInjectionContext(() => injectSession());
+
+    expect(hook.status).toBe(service.status);
+  });
+
+  it("reads the store the application provides for ZITADEL_SESSION_STORE", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ZITADEL_SESSION_STORE,
+          useFactory: () => {
+            return createSessionStore({
+              config: () => {
+                return null;
+              },
+              events: new EventTarget(),
+            });
+          },
+        },
+      ],
+    });
+    const { fixture } = await render(Status);
+
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("status").textContent).toBe("error");
+    });
+  });
+
+  it.for([
+    { navigation: "non-blocking", features: [] },
+    { navigation: "blocking", features: [withEnabledBlockingInitialNavigation()] },
+  ])(
+    "leaves injectSession() at loading in a page that a $navigation initial navigation hydrates",
+    async ({ features }) => {
+      const rendered = new DOMParser().parseFromString(
+        await commands.renderRoutedServer(),
+        "text/html",
+      );
+      document.body.replaceChildren(...rendered.body.childNodes);
+      const serverRendered = document.body.querySelector("routed-harness span");
+      expect(serverRendered?.textContent).toBe("loading");
+      applySession(null);
+      await sessionStore().refresh();
+      const first: string[] = [];
+
+      const appRef = await bootstrapApplication(RoutedRoot, {
+        providers: [
+          provideClientHydration(),
+          provideLocationMocks(),
+          provideRouter(ROUTED, ...features),
+          {
+            provide: FIRST_STATUSES,
+            useValue: (value: string) => {
+              first.push(value);
+            },
+          },
+        ],
+      });
+
+      try {
+        await vi.waitFor(() => {
+          expect(document.body.querySelector("routed-harness span")?.textContent).toBe(
+            "unauthenticated",
+          );
+        });
+        expect(first).toEqual(["loading"]);
+      } finally {
+        appRef.destroy();
+        document.body.replaceChildren();
+      }
+    },
+  );
 
   it("renders the loading status on the server", async () => {
     const html = await commands.renderServer("<bind-harness />");

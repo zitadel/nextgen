@@ -5,7 +5,6 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -120,8 +119,7 @@ func TestCreateSchema(t *testing.T) {
 
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		})
 
 		t.Run("duplicates are not allowed", func(t *testing.T) {
@@ -168,8 +166,7 @@ func TestCreateSchema(t *testing.T) {
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
 
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusConflict, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaConflict{}, resp, helpers.MustMarshal(t, resp))
 		})
 
 		t.Run("password without a designated identifier is rejected with the rule named", func(t *testing.T) {
@@ -199,8 +196,7 @@ func TestCreateSchema(t *testing.T) {
 				UserSchema: apiSchema,
 			}, api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)})
 			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaBadRequest{}, resp, helpers.MustMarshal(t, resp))
 			// The rule text must reach the client, not vanish into an
 			// unserialized Parent.
 			assert.Contains(t, helpers.MustMarshal(t, resp), "x-identifier")
@@ -238,7 +234,7 @@ func TestGetSchema(t *testing.T) {
 			schemaID := harness.CreateUserSchema(t, project, string(schemaJSON))
 			require.True(t, strings.HasPrefix(schemaID, "sch_"), "want managed sch_* id, got %q", schemaID)
 
-			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{
+			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: client.ProjectID(t),
 				SchemaID: schemaID,
 			})
 			assert.NoError(t, err)
@@ -279,27 +275,26 @@ func TestGetSchema(t *testing.T) {
 			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 			require.NoError(t, err)
 
-			// The project's own secret may read the schema, but not as part of
-			// another project.
+			// The project's own secret may read the schema, but not on another
+			// project's path.
 			resp, err := ownerClient.GetSchema(t.Context(), api.GetSchemaParams{
 				SchemaID:  schemaID,
-				ProjectID: api.NewOptProjectID(api.ProjectID(other.ID)),
+				ProjectID: api.ProjectID(other.ID),
 			})
 			assert.NoError(t, err)
-			require.IsType(t, &api.GetSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCode).StatusCode)
+			assertProjectMismatch(t, resp)
 		})
 
 		t.Run("schema not found", func(t *testing.T) {
 			t.Parallel()
 
 			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{
-				SchemaID: "does-not-exist",
+				ProjectID: api.ProjectID(project.ID),
+				SchemaID:  "does-not-exist",
 			})
 			assert.NoError(t, err)
 
-			require.IsType(t, &api.GetSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
 		})
 	})
 }
@@ -533,7 +528,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	assert.NotEmpty(t, created.ID)
 	assert.False(t, created.Metadata.CreatedAt.IsZero(), "the answer carries when the schema was created")
 
-	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: created.ID})
+	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: created.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))

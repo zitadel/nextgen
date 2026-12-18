@@ -79,7 +79,7 @@ func TestPublishApplication(t *testing.T) {
 
 		resp := f.put(t, shopApplication(webClient("web", "")))
 		require.IsType(t, &api.PublishApplicationBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationFieldImmutable(nil).Code), resp.(*api.PublishApplicationBadRequest).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationFieldImmutable(nil).Code), api.ErrorCode(resp.(*api.PublishApplicationBadRequest).Type))
 
 		after := f.get(t, created.ID).(*api.ApplicationResponse)
 		assert.Equal(t, before.RevisionID, after.RevisionID)
@@ -88,7 +88,7 @@ func TestPublishApplication(t *testing.T) {
 	t.Run("a client_id another application holds is client_id_taken", func(t *testing.T) {
 		resp := f.put(t, api.Application{Slug: "blog", Name: "Blog", Clients: []api.ApplicationClient{webClient("web", "shop-admin")}})
 		require.IsType(t, &api.PublishApplicationConflict{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationClientIDTaken().Code), resp.(*api.PublishApplicationConflict).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationClientIDTaken().Code), api.ErrorCode(resp.(*api.PublishApplicationConflict).Type))
 	})
 
 	t.Run("an unknown id is app.not_found", func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestPublishApplication(t *testing.T) {
 		noRedirect.RedirectUris = nil
 		resp := f.put(t, api.Application{Slug: "cli", Name: "CLI", Clients: []api.ApplicationClient{noRedirect}})
 		require.IsType(t, &api.PublishApplicationBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), resp.(*api.PublishApplicationBadRequest).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), api.ErrorCode(resp.(*api.PublishApplicationBadRequest).Type))
 	})
 }
 
@@ -109,15 +109,14 @@ func TestApplicationAccess(t *testing.T) {
 	owner := newApplicationFixture(t)
 	app := owner.create(t, shopApplication(webClient("web", "")))
 
-	t.Run("a caller without access to the project gets 404", func(t *testing.T) {
+	t.Run("another project's secret on the project's path is refused before any lookup", func(t *testing.T) {
 		outsider := newApplicationFixture(t)
 		// The outsider's own secret, pointed at the owner's project.
 		outsider.project = owner.project
 
-		notFound := domain.ErrApplicationNotFound().Code
-		assertAuthzError(t, outsider.put(t, shopApplication(webClient("web", ""))), notFound)
-		assertAuthzError(t, outsider.get(t, app.ID), notFound)
-		assertAuthzError(t, outsider.query(t, &api.QueryApplicationsRequest{}), notFound)
+		assertProjectMismatch(t, outsider.put(t, shopApplication(webClient("web", ""))))
+		assertProjectMismatch(t, outsider.get(t, app.ID))
+		assertProjectMismatch(t, outsider.query(t, &api.QueryApplicationsRequest{}))
 	})
 
 	t.Run("a viewer reads but cannot write", func(t *testing.T) {
@@ -132,7 +131,7 @@ func TestApplicationAccess(t *testing.T) {
 
 		denied := viewer.put(t, shopApplication(webClient("web", "")))
 		require.IsType(t, &api.PublishApplicationForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationPermissionDenied().Code), denied.(*api.PublishApplicationForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishApplicationForbidden).Type))
 	})
 
 	// The Console holds only its session cookie: the grant on the project is
@@ -349,7 +348,7 @@ func TestPublishApplicationIdempotencyKey(t *testing.T) {
 
 		resp := keyed.put(t, app)
 		require.IsType(t, &api.PublishApplicationUnprocessableEntity{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrApplicationIdempotencyKeyReused().Code), resp.(*api.PublishApplicationUnprocessableEntity).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrApplicationIdempotencyKeyReused().Code), api.ErrorCode(resp.(*api.PublishApplicationUnprocessableEntity).Type))
 		got := f.get(t, first.ID).(*api.ApplicationResponse)
 		assert.Equal(t, first.RevisionID, got.RevisionID)
 	})

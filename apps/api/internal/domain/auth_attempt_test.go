@@ -432,6 +432,41 @@ func TestAuthAttempt_PreparePasswordChallenge(t *testing.T) {
 	})
 }
 
+// A passkey challenge lists the identified user's credential IDs only after a
+// completed check; the identifier alone must not reveal whether, how many or
+// which passkeys the user has.
+func TestAuthAttempt_PreparePasskeyChallenge(t *testing.T) {
+	user := &domain.AuthFactorUser{UserID: "user-1"}
+
+	tests := []struct {
+		name     string
+		internal bool
+		checks   []domain.AuthCheck
+		wantUser string
+	}{
+		{name: "no user is discoverable"},
+		// Also covers an external sign-in that matched the user by a unique
+		// attribute without an identity link: it records only the user factor.
+		{name: "identifier alone lists nothing", checks: []domain.AuthCheck{user}},
+		{name: "password lists the user's passkeys", checks: []domain.AuthCheck{user, &domain.AuthFactorPassword{}}, wantUser: "user-1"},
+		{name: "passkey lists the user's passkeys", checks: []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: "user-1"}}, wantUser: "user-1"},
+		{name: "linked sso lists the user's passkeys", checks: []domain.AuthCheck{user, &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"}}, wantUser: "user-1"},
+		{name: "sso without an identity link lists nothing", checks: []domain.AuthCheck{user, &domain.AuthFactorSSO{ConnectionID: "c"}}},
+		// An internal attempt carries an enrollment, never a sign-in: its
+		// identifier alone lists nothing either.
+		{name: "internal attempt with the identifier alone lists nothing", internal: true, checks: []domain.AuthCheck{user}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", Internal: tt.internal, Checks: tt.checks}
+
+			userID, err := attempt.PreparePasskeyChallenge()
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantUser, userID)
+		})
+	}
+}
+
 func TestAuthAttempt_SetChallenge(t *testing.T) {
 	attempt := &domain.AuthAttempt{}
 
@@ -611,6 +646,17 @@ func TestAuthAttempt_PrepareHandoff(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotCompleted())
 	})
 
+	t.Run("fails when the policy denied the verified checks", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			CreatedAt:         time.Now(),
+			TimeToLive:        &ttl,
+			Checks:            []domain.AuthCheck{domain.SetAuthFactorUser(time.Now()), domain.SetAuthFactorPassword(time.Now())},
+			RequirementsUnmet: true,
+		}
+		assert.False(t, attempt.IsCompleted())
+		assert.ErrorIs(t, attempt.PrepareHandoff(), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
 	t.Run("fails when already handed off", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			CreatedAt:      time.Now(),
@@ -690,7 +736,7 @@ func TestAuthAttempt_SSOCallbackIsIgnored(t *testing.T) {
 		AuthAttemptID: "att-1",
 		Result: &domain.SSOCallbackResult{
 			Subject:              "sub-1",
-			ConnectionRevisionID: "idprev_1",
+			ConnectionRevisionID: "connrev_1",
 		},
 	}
 	passwordFactor := domain.SetAuthFactorPassword(time.Now())

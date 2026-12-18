@@ -187,6 +187,12 @@ func TestApplicationStatements_DeclaredAndPinnedRevisions(t *testing.T) {
 		assert.True(t, pinned.UpdatedAt.Equal(first.UpdatedAt))
 		assert.JSONEq(t, string(applicationDocument(slug, web)), string(pinned.Document))
 
+		pinnedByID, err := d.stmts.ListApplicationRevisionsByID(t.Context(), projectID, []string{first.RevisionID, "apprev_unknown"})
+		require.NoError(t, err)
+		require.Len(t, pinnedByID, 1, "a revision no row holds is left out")
+		assert.Equal(t, first.RevisionID, pinnedByID[0].RevisionID)
+		assert.JSONEq(t, string(applicationDocument(slug, web)), string(pinnedByID[0].Document), "the batch reads the pinned revision, not the newest")
+
 		newest, err := d.stmts.GetApplicationRevision(t.Context(), projectID, declared.RevisionID)
 		require.NoError(t, err)
 		assert.JSONEq(t, string(applicationDocument(slug, web, api)), string(newest.Document))

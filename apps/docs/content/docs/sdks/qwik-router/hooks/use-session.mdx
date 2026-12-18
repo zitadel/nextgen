@@ -23,6 +23,42 @@ export const AccountMenu = component$(() => {
 
 The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
 
+## Show content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-qwik-router/components";
+
+export const Header = component$(() => (
+  <>
+    <ZitadelSignedIn>
+      <a href="/profile">Profile</a>
+    </ZitadelSignedIn>
+    <ZitadelSignedOut>
+      <a href="/login">Sign in</a>
+    </ZitadelSignedOut>
+  </>
+));
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
+Do not put a `<Slot />` inside either component: Qwik writes the slotted content into the page source while it is not shown, and a slotted table row is visible there.
+
+Qwik renders the component that you write them in again in the browser, so that component must not need a value that exists only on the server, such as one from `useServerData`.
+
+Do not pass them to another component in a prop: Qwik cannot serialize them, and the server render fails. A `<Slot />` in that component works.
+
+On a server-rendered page, Qwik adds a hidden `<script>` element next to each of them, so sibling styles such as `:first-child`, `:last-child` and `:nth-child` count it.
+
 ## Setup
 
 The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/qwik-router#wire-the-sdks-into-your-app).

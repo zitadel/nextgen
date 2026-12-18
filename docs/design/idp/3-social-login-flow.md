@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 3 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This document defines how a user signs up and signs in using external identity
 providers like Google or a company's own OIDC provider, detailing the OIDC redirect ceremony,
@@ -513,9 +515,11 @@ user_already_exists → authored step: "an account with this email already exist
   visitor typed on the flow; an unverified claim names nothing.
   It leaves out the provider whose sign-in collided, since choosing it again
   collides again.
-  It offers a passkey only to an account that has one: the ceremony for a
-  bound user lists that user's passkeys as `allowCredentials`, so choosing
-  the action already tells the visitor as much.
+  It offers a passkey only to an account that has one. This tells the
+  visitor whether the account has a passkey, which the ceremony itself does
+  not: a collision is no completed check, so the challenge lists no
+  credentials. The visitor reached the account through their own external
+  sign-in, and the trade-off is accepted (nextgen#3460).
 
 ### Navigation Mechanics: `switch` vs. `pivot`
 

@@ -29,6 +29,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 
 	deleteAuthAttemptByIDStmt = `DELETE FROM auth_attempts WHERE project_id = ? AND id = ?`
+	// The user check names an attempt's user; idx_checks_user serves the
+	// subquery.
+	deleteUserAuthAttemptsStmt = `DELETE FROM auth_attempts WHERE project_id = ?1 AND id IN (` +
+		`SELECT auth_attempt_id FROM checks` +
+		` WHERE project_id = ?1 AND type = ?3 AND auth_attempt_id IS NOT NULL AND json_extract(factor_payload, '$.UserID') = ?2)`
 
 	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
 
@@ -37,8 +42,32 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		` DO UPDATE SET id = excluded.id, last_challenged_at = EXCLUDED.last_challenged_at, challenge_payload = EXCLUDED.challenge_payload, failure_count = 0, last_failed_at = NULL` +
 		` RETURNING id`
 
-	setAuthAttemptFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
+	// The attempt's user guard (service.AuthAttemptStatements.AuthAttemptChallengeSucceeded).
+	// Writers are serialized (BEGIN IMMEDIATE on one connection), so a
+	// subquery reads the state the write applies to.
+	//
+	// authAttemptUserGuard is the user row's condition, with checks as that
+	// row; its one argument is the user being written.
+	authAttemptUserGuard = `((checks.last_verified_at IS NOT NULL AND json_extract(checks.factor_payload, '$.UserID') = ?)` +
+		` OR NOT EXISTS (SELECT 1 FROM checks f WHERE f.project_id = checks.project_id` +
+		` AND f.auth_attempt_id = checks.auth_attempt_id AND f.type <> checks.type AND f.last_verified_at IS NOT NULL))`
+
+	// authAttemptUserBound holds when the attempt's verified user factor names
+	// the user; its arguments are project, attempt, the user check type and
+	// the user.
+	authAttemptUserBound = `EXISTS (SELECT 1 FROM checks u WHERE u.project_id = ? AND u.auth_attempt_id = ? AND u.type = ?` +
+		` AND u.last_verified_at IS NOT NULL AND json_extract(u.factor_payload, '$.UserID') = ?)`
+
+	setAuthAttemptUserFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
 		` VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT (project_id, auth_attempt_id, type)` +
+		` DO UPDATE SET last_verified_at = EXCLUDED.last_verified_at, factor_payload = EXCLUDED.factor_payload,` +
+		` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
+		` WHERE ` + authAttemptUserGuard +
+		` RETURNING id`
+
+	setAuthAttemptFactorStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_verified_at, factor_payload, failure_count)` +
+		` SELECT ?, ?, ?, ?, ?, ?, 0 WHERE ` + authAttemptUserBound +
+		` ON CONFLICT (project_id, auth_attempt_id, type)` +
 		` DO UPDATE SET last_verified_at = EXCLUDED.last_verified_at, factor_payload = EXCLUDED.factor_payload,` +
 		` challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0, last_failed_at = NULL` +
 		` RETURNING id`
@@ -52,8 +81,23 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		` WHERE checks.last_verified_at IS NULL` +
 		` RETURNING id`
 
+	authAttemptUserChallengeSucceededStmt = `UPDATE checks SET last_verified_at = ?, factor_payload = ?, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
+		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ? AND ` + authAttemptUserGuard
+
 	authAttemptChallengeSucceededStmt = `UPDATE checks SET last_verified_at = ?, factor_payload = ?, challenge_payload = NULL, last_challenged_at = NULL, failure_count = 0` +
-		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?`
+		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ? AND ` + authAttemptUserBound
+
+	// authAttemptUserChangeRefusedStmt tells a refused user write from a
+	// stale challenge: another factor is verified and the user is not the
+	// one being written. Arguments: project, attempt, user check type, user.
+	authAttemptUserChangeRefusedStmt = `SELECT EXISTS (SELECT 1 FROM checks f WHERE f.project_id = ?1 AND f.auth_attempt_id = ?2` +
+		` AND f.type <> ?3 AND f.last_verified_at IS NOT NULL)` +
+		` AND NOT EXISTS (SELECT 1 FROM checks u WHERE u.project_id = ?1 AND u.auth_attempt_id = ?2 AND u.type = ?3` +
+		` AND u.last_verified_at IS NOT NULL AND json_extract(u.factor_payload, '$.UserID') = ?4)`
+
+	// authAttemptUserBoundStmt tells a factor refused for its user from a
+	// stale challenge.
+	authAttemptUserBoundStmt = `SELECT ` + authAttemptUserBound
 
 	issueSSOStateStmt = `INSERT INTO checks (project_id, auth_attempt_id, type, id, last_challenged_at, challenge_payload, lookup_hash, failure_count, last_failed_at)` +
 		` VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL) ON CONFLICT (project_id, auth_attempt_id, type)` +
@@ -199,30 +243,44 @@ func (as authAttemptStatements) GetAuthAttemptByID(ctx context.Context, projectI
 
 // GetAuthAttemptByHandoffToken implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error) {
+	attempt, _, err := as.getAuthAttemptForExchange(ctx, projectID, handoffToken)
+	return attempt, err
+}
+
+func (as authAttemptStatements) getAuthAttemptForExchange(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
 	var c statementCompiler
 	c.WriteString(authAttemptGetSelect)
 	c.WriteString(" WHERE aa.project_id = ")
 	c.WriteArg(projectID)
 	c.WriteString(" AND aa.handoff_token = ")
 	c.WriteArg(handoffToken)
-	return as.getAttempt(ctx, c.String(), c.args...)
+	return as.getAttemptWithChecks(ctx, c.String(), c.args...)
 }
 
 func (as authAttemptStatements) getAttempt(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, error) {
+	attempt, _, err := as.getAttemptWithChecks(ctx, query, args...)
+	return attempt, err
+}
+
+func (as authAttemptStatements) getAttemptWithChecks(ctx context.Context, query string, args ...any) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
 	rows, err := as.client.Query(ctx, query, args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, nil, wrapError(err)
 	}
 	defer rows.Close()
 	attempt := new(domain.AuthAttempt)
-	if err := scanAuthAttemptRows(rows, attempt); err != nil {
-		return nil, err
+	verified, err := scanAuthAttemptRows(rows, attempt)
+	if err != nil {
+		return nil, nil, err
 	}
-	return attempt, nil
+	return attempt, verified, nil
 }
 
-func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
-	var found bool
+func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2session.StoredCheck, error) {
+	var (
+		found    bool
+		verified []v2session.StoredCheck
+	)
 	for rows.Next() {
 		found = true
 		var (
@@ -254,7 +312,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 			&checkID, &lastChallengedNano, &verifiedAtNano, &lastFailedAtNano, &failureCount,
 			&challengePayload, &factorPayload,
 		); err != nil {
-			return fmt.Errorf("failed to scan auth attempt: %w", err)
+			return nil, fmt.Errorf("failed to scan auth attempt: %w", err)
 		}
 		attempt.ID = attemptID
 		attempt.CreatedAt = timeFromUnixNano(createdNano)
@@ -275,7 +333,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 		if attempt.RequiredChecks == nil && requiredChecksJSON.Valid {
 			var reqInts []int64
 			if err := json.Unmarshal([]byte(requiredChecksJSON.String), &reqInts); err != nil {
-				return fmt.Errorf("failed to unmarshal required_checks: %w", err)
+				return nil, fmt.Errorf("failed to unmarshal required_checks: %w", err)
 			}
 			attempt.RequiredChecks = make([]domain.AuthCheckType, len(reqInts))
 			for i, c := range reqInts {
@@ -328,24 +386,39 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 			json.RawMessage(nullJSONBytes(factorPayload)),
 		)
 		if err != nil {
-			return fmt.Errorf("failed to unmarshal auth check: %w", err)
+			return nil, fmt.Errorf("failed to unmarshal auth check: %w", err)
 		}
 		for _, checker := range checks {
 			attempt.SetCheck(checker)
+			if f, ok := checker.(domain.AuthFactor); ok && verifiedAtNano.Valid {
+				verified = append(verified, v2session.StoredCheckFromFactor(
+					checkID.String,
+					domain.AuthCheckType(checkType.Int64),
+					verifiedAt,
+					true,
+					f,
+				))
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return wrapError(err)
+		return nil, wrapError(err)
 	}
 	if !found {
-		return domain.ErrAuthAttemptNotFound()
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
-	return nil
+	return verified, nil
 }
 
 // DeleteAuthAttemptByID implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error {
 	_, err := as.client.Exec(ctx, deleteAuthAttemptByIDStmt, projectID, authAttemptID)
+	return wrapError(err)
+}
+
+// DeleteUserAuthAttempts implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error {
+	_, err := as.client.Exec(ctx, deleteUserAuthAttemptsStmt, projectID, userID, domain.AuthCheckTypeUser)
 	return wrapError(err)
 }
 
@@ -412,8 +485,16 @@ func (as authAttemptStatements) SetAuthAttemptChallenge(ctx context.Context, pro
 }
 
 // SetAuthAttemptFactor implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
-	return as.writeAuthAttemptFactor(ctx, setAuthAttemptFactorStmt, projectID, authAttemptID, factor)
+func (as authAttemptStatements) SetAuthAttemptFactor(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, userID string) (string, error) {
+	stmt, args := setAuthAttemptFactorStmt, []any{projectID, authAttemptID, int64(domain.AuthCheckTypeUser), userID}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, args = setAuthAttemptUserFactorStmt, []any{userID}
+	}
+	id, err := as.writeAuthAttemptFactor(ctx, stmt, projectID, authAttemptID, factor, args...)
+	if _, noRow := errors.AsType[*database.NoRowFoundError](err); noRow {
+		return "", database.NewGuardError(database.GuardAuthAttemptUser)
+	}
+	return id, err
 }
 
 // AddAuthAttemptFactor implements [service.AuthAttemptStatements].
@@ -425,7 +506,7 @@ func (as authAttemptStatements) AddAuthAttemptFactor(ctx context.Context, projec
 	return id, err
 }
 
-func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor) (string, error) {
+func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt, projectID, authAttemptID string, factor domain.AuthFactor, extra ...any) (string, error) {
 	now := time.Now().UTC()
 	payloadStr, err := authattempt.MarshalPayloadString(factor.Payload())
 	if err != nil {
@@ -440,9 +521,8 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 		payloadArg = *payloadStr
 	}
 	var returnedID string
-	if err := as.client.QueryRow(ctx, stmt,
-		projectID, authAttemptID, checkID, int64(factor.Type()), now.UnixNano(), payloadArg,
-	).Scan(&returnedID); err != nil {
+	args := append([]any{projectID, authAttemptID, checkID, int64(factor.Type()), now.UnixNano(), payloadArg}, extra...)
+	if err := as.client.QueryRow(ctx, stmt, args...).Scan(&returnedID); err != nil {
 		return "", fmt.Errorf("failed to set factor: %w", wrapError(err))
 	}
 	factor.SetLastVerifiedAt(now)
@@ -450,7 +530,7 @@ func (as authAttemptStatements) writeAuthAttemptFactor(ctx context.Context, stmt
 }
 
 // AuthAttemptChallengeSucceeded implements [service.AuthAttemptStatements].
-func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID string) error {
+func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Context, projectID, authAttemptID string, factor domain.AuthFactor, challengeID, userID string) error {
 	now := time.Now().UTC()
 	factorStr, err := authattempt.MarshalPayloadString(factor.Payload())
 	if err != nil {
@@ -460,12 +540,35 @@ func (as authAttemptStatements) AuthAttemptChallengeSucceeded(ctx context.Contex
 	if factorStr != nil {
 		factorArg = *factorStr
 	}
-	n, err := execAffected(ctx, as.client, authAttemptChallengeSucceededStmt,
-		now.UnixNano(), factorArg, projectID, authAttemptID, int64(factor.Type()), challengeID)
+	userType := int64(domain.AuthCheckTypeUser)
+	args := []any{now.UnixNano(), factorArg, projectID, authAttemptID, int64(factor.Type()), challengeID}
+	// refusedStmt runs only when nothing was written, to tell the guard from
+	// a stale challenge.
+	stmt, refusedStmt, refusedArgs := authAttemptChallengeSucceededStmt, authAttemptUserBoundStmt, []any{projectID, authAttemptID, userType, userID}
+	if factor.Type() == domain.AuthCheckTypeUser {
+		stmt, refusedStmt = authAttemptUserChallengeSucceededStmt, authAttemptUserChangeRefusedStmt
+		args = append(args, userID)
+	} else {
+		args = append(args, projectID, authAttemptID, userType, userID)
+	}
+	n, err := execAffected(ctx, as.client, stmt, args...)
 	if err != nil {
 		return fmt.Errorf("failed to set challenge succeeded: %w", err)
 	}
 	if n == 0 {
+		var holds bool
+		if err := as.client.QueryRow(ctx, refusedStmt, refusedArgs...).Scan(&holds); err != nil {
+			return fmt.Errorf("failed to set challenge succeeded: %w", wrapError(err))
+		}
+		// For a user factor the statement asks whether the change is refused,
+		// for any other whether the user is bound.
+		refused := holds
+		if factor.Type() != domain.AuthCheckTypeUser {
+			refused = !holds
+		}
+		if refused {
+			return database.NewGuardError(database.GuardAuthAttemptUser)
+		}
 		return domain.ErrAuthAttemptStaleChallenge()
 	}
 	factor.SetLastVerifiedAt(now)

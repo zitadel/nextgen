@@ -3,8 +3,6 @@
 package sqlite
 
 import (
-	"context"
-	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -17,41 +15,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	"github.com/zitadel/nextgen/internal/storage/events"
 )
-
-// eventQueryRecorder keeps the events query a statement compiles, so the test
-// explains the real statement instead of a copy of it.
-type eventQueryRecorder struct {
-	db
-	// prefix is what the statement to keep starts with.
-	prefix string
-	query  string
-	args   []any
-}
-
-func (r *eventQueryRecorder) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if strings.HasPrefix(query, r.prefix) {
-		r.query, r.args = query, args
-	}
-	return r.db.Query(ctx, query, args...)
-}
-
-// explainEvents is SQLite's plan for the statement rec kept, a line per step.
-func explainEvents(t *testing.T, rec *eventQueryRecorder) []string {
-	t.Helper()
-	require.NotEmpty(t, rec.query)
-	rows, err := testPool.sqlDB.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+rec.query, rec.args...)
-	require.NoError(t, err)
-	defer rows.Close()
-	var plan []string
-	for rows.Next() {
-		var id, parent, unused int
-		var detail string
-		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
-		plan = append(plan, detail)
-	}
-	require.NoError(t, rows.Err())
-	return plan
-}
 
 // The ranges a list is read as (EventService.List) must each be a range of an
 // index, newest first, with nothing left to sort: a page then costs its own
@@ -164,10 +127,10 @@ func TestListEvents_FilterPlans(t *testing.T) {
 					opts.Pagination.Cursor = pagination.New(order, events.Schema.ValuesFrom(last, order.Columns)).Marshal()
 				}
 
-				rec := &eventQueryRecorder{db: db{sqlDB: testPool.sqlDB}, prefix: eventQuery}
+				rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{eventQuery}}
 				_, err := newEventStatements(rec).ListEvents(t.Context(), opts)
 				require.NoError(t, err)
-				plan := explainEvents(t, rec)
+				plan := explainQueryPlan(t, rec.last(t))
 
 				require.Len(t, plan, 1, "one index range and nothing after it: %v", plan)
 				assert.Contains(t, plan[0], tt.search)
@@ -254,10 +217,10 @@ func TestScanEvents_Plans(t *testing.T) {
 					opts.Pagination.Cursor = pagination.New(order, events.Schema.ValuesFrom(last, order.Columns)).Marshal()
 				}
 
-				rec := &eventQueryRecorder{db: db{sqlDB: testPool.sqlDB}, prefix: eventScanSelect}
+				rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{eventScanSelect}}
 				_, err := newEventStatements(rec).ScanEvents(t.Context(), opts, tt.match)
 				require.NoError(t, err)
-				plan := explainEvents(t, rec)
+				plan := explainQueryPlan(t, rec.last(t))
 
 				require.Len(t, plan, 1, "one index range and nothing after it: %v", plan)
 				assert.Contains(t, plan[0], tt.search)
@@ -269,7 +232,7 @@ func TestScanEvents_Plans(t *testing.T) {
 // The events of a page a scan chose are loaded by id (EventService.List): a
 // lookup in the primary key per event, never a walk.
 func TestListEvents_ByIDsPlan(t *testing.T) {
-	rec := &eventQueryRecorder{db: db{sqlDB: testPool.sqlDB}, prefix: eventQuery}
+	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{eventQuery}}
 	_, err := newEventStatements(rec).ListEvents(t.Context(), &database.ListOptions[domain.EventField]{
 		Filter: database.And(
 			database.Equal(database.Col(domain.EventFieldProjectID), "proj-plan"),
@@ -281,9 +244,28 @@ func TestListEvents_ByIDsPlan(t *testing.T) {
 		),
 	})
 	require.NoError(t, err)
-	plan := explainEvents(t, rec)
+	plan := explainQueryPlan(t, rec.last(t))
 
 	// SQLite reads an OR over one column as a list of keys to look up.
 	require.Len(t, plan, 1, "a lookup in the primary key and nothing else: %v", plan)
 	assert.Equal(t, "SEARCH events USING INDEX sqlite_autoindex_events_1 (project_id=? AND id=?)", plan[0])
+}
+
+// Multi-value reads (ListEventsByValues) combine one ordered, limited index
+// range per value in a single UNION ALL query so every arm stays on its index
+// and never falls back to a table scan.
+func TestListEventsByValues_Plan(t *testing.T) {
+	opts := events.ListOptions("proj-plan", 25)
+	opts.Pagination.OrderBy = events.CreatedAtDesc()
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldUserID), "user_2"))
+
+	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{"SELECT * FROM ("}}
+	_, err := newEventStatements(rec).ListEventsByValues(t.Context(), opts, domain.EventFieldCategory, []string{"auth", "entity"})
+	require.NoError(t, err)
+	plan := explainQueryPlan(t, rec.last(t))
+
+	joined := strings.Join(plan, "\n")
+	assert.Equal(t, 2, strings.Count(joined, "SEARCH events USING INDEX idx_events_project_user_category (project_id=? AND user_id=? AND category=?"),
+		"each UNION ALL arm must stay on the leading user+category index: %v", plan)
+	assert.NotContains(t, joined, "SCAN events", "no arm may fall back to scanning events: %v", plan)
 }

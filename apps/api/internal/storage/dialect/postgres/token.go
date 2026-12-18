@@ -35,6 +35,27 @@ const tokenQuery = `SELECT project_id, token_id, user_id, token_type,
 	scope, expires_at, created_at, name, secret_hash, client_id
 FROM zitadel_nextgen.tokens`
 
+const getTokenForVerificationStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	COALESCE(u.status = 'active', FALSE)
+FROM zitadel_nextgen.tokens t
+LEFT JOIN zitadel_nextgen.users u
+	ON u.project_id = t.project_id AND u.id = t.user_id
+WHERE t.project_id = $1 AND t.token_id = $2`
+
+const getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	s.id, s.token_id, s.expires_at,
+	COALESCE(u.status = 'active', FALSE)
+FROM zitadel_nextgen.tokens t
+LEFT JOIN zitadel_nextgen.sessions s
+	ON s.project_id = t.project_id AND s.id = t.session_id
+LEFT JOIN zitadel_nextgen.users u
+	ON u.project_id = t.project_id AND u.id = t.user_id
+WHERE t.project_id = $1 AND t.token_id = $2`
+
 type tokenStatements struct{ statement }
 
 func newTokenStatements(client queryExecutor) tokenStatements {
@@ -158,7 +179,72 @@ func (ts tokenStatements) ListTokens(ctx context.Context, filter *database.ListO
 	}, nil
 }
 
+// GetTokenForVerification implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenForVerification(ctx context.Context, projectID, tokenID string) (*domain.Token, bool, error) {
+	rows, err := ts.client.Query(ctx, getTokenForVerificationStmt, projectID, tokenID)
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	type result struct {
+		token       *domain.Token
+		ownerActive bool
+	}
+	got, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (result, error) {
+		var ownerActive bool
+		token, err := ts.scanTokenWith(row, &ownerActive)
+		return result{token: token, ownerActive: ownerActive}, err
+	})
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	return got.token, got.ownerActive, nil
+}
+
+// GetTokenWithSession implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	rows, err := ts.client.Query(ctx, getTokenWithSessionStmt, projectID, tokenID)
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	type result struct {
+		token  *domain.Token
+		status service.SessionTokenStatus
+	}
+	got, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (result, error) {
+		var (
+			sessionID        *string
+			sessionTokenID   *string
+			sessionExpiresAt *time.Time
+			userActive       bool
+		)
+		token, err := ts.scanTokenWith(row, &sessionID, &sessionTokenID, &sessionExpiresAt, &userActive)
+		if err != nil {
+			return result{}, err
+		}
+		var status service.SessionTokenStatus
+		if sessionID != nil {
+			status.Exists = true
+			if sessionTokenID != nil {
+				status.CurrentTokenID = *sessionTokenID
+			}
+			if sessionExpiresAt != nil {
+				status.ExpiresAt = *sessionExpiresAt
+			}
+			status.UserActive = userActive
+		}
+		return result{token: token, status: status}, nil
+	})
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	return got.token, got.status, nil
+}
+
 func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, error) {
+	return ts.scanTokenWith(row)
+}
+
+func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*domain.Token, error) {
 	token := new(domain.Token)
 	var (
 		userID                           *string
@@ -167,7 +253,7 @@ func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, erro
 		expiresAt                        *time.Time
 		name, secretHash, clientID       *string
 	)
-	if err := row.Scan(
+	if err := row.Scan(append([]any{
 		&token.ProjectID,
 		&token.TokenID,
 		&userID,
@@ -181,7 +267,7 @@ func (ts tokenStatements) scanToken(row pgx.CollectableRow) (*domain.Token, erro
 		&name,
 		&secretHash,
 		&clientID,
-	); err != nil {
+	}, extra...)...); err != nil {
 		return nil, err
 	}
 	if userID != nil {

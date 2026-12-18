@@ -1,4 +1,9 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import {
+  ApiError,
+  HttpBadRequestError,
+  HttpClientError,
+  HttpConflictError,
+} from "@zitadel/api/runtime/fetch";
 import { Check, ChevronRight, History, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -68,17 +73,18 @@ function shownValue(value: unknown): string {
  * also comes with a message; anything else stops the move.
  */
 async function dryRunMove(
+  projectId: string,
   userId: string,
   schema: string,
 ): Promise<{ refused: string[]; message?: string }> {
   try {
-    await api.updateUser(userId, { schema, dry_run: true });
+    await api.updateUser(projectId, userId, { schema, dry_run: true });
     return { refused: [] };
   } catch (cause) {
     const refused = errorFieldNames(cause);
     if (!(cause instanceof ApiError) || refused.length === 0) throw cause;
-    if (cause.status === 400) return { refused };
-    if (cause.status === 409) {
+    if (cause instanceof HttpBadRequestError) return { refused };
+    if (cause instanceof HttpConflictError) {
       return { refused, message: describeError(cause, "A value is already taken.") };
     }
     throw cause;
@@ -182,7 +188,7 @@ function RevisionForm({
   useEffect(() => {
     if (!targetId) return;
     let cancelled = false;
-    Promise.all([api.getSchema(targetId, { project_id: projectId }), dryRunMove(userId, targetId)])
+    Promise.all([api.getSchema(projectId, targetId), dryRunMove(projectId, userId, targetId)])
       .then(([body, answer]) => {
         if (cancelled) return;
         setLoaded({ id: targetId, schema: body.schema as UserSchema, refused: answer.refused });
@@ -236,13 +242,13 @@ function RevisionForm({
     );
     setLeftUnchanged(false);
     try {
-      await api.updateUser(userId, {
+      await api.updateUser(projectId, userId, {
         schema: targetId,
         ...(Object.keys(patch).length > 0 ? { attributes: patch } : {}),
       });
     } catch (cause) {
       // A refusal changes nothing. Past that, such as a lost connection, it may have.
-      setLeftUnchanged(cause instanceof ApiError && cause.status < 500);
+      setLeftUnchanged(cause instanceof HttpClientError);
       const declared = new Set(root.fields.map((entry) => entry.key));
       setNamed(
         (previous) =>

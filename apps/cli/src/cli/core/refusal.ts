@@ -180,7 +180,7 @@ export function interpolate(template: string, values: Placeholders): string {
  * A string that is one placeholder and nothing else, which takes its value as
  * it is rather than as text. {@link WholeName} reads a literal the same way.
  */
-const WHOLE_PLACEHOLDER = /^\{([\w-]+)\}$/;
+export const WHOLE_PLACEHOLDER = /^\{([\w-]+)\}$/;
 
 /**
  * The name `Entry` is filled from when it is one placeholder and nothing else,

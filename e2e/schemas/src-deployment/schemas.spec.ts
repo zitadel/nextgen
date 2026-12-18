@@ -47,15 +47,17 @@ test("a name that is no built-in schema is a 404 of the schemas service", async 
   expect(response.status()).toBe(404);
 });
 
-test("the API answers /schemas and /schemas/{schema_id} under /api/v1, and at the root until 1.0.0", async ({
+test("the API answers a project's schemas under /api/v1, and at the root until 1.0.0", async ({
   request,
 }) => {
   // The API lives under /api/v1 (ADR 077), and until 1.0.0 also answers its
-  // root paths, with a Deprecation header. The schemas service takes what
-  // lies below /schemas/v1/ only; a schema id never holds a slash, so
-  // /schemas and /schemas/<id> (here the id "v1") stay the server's on both
+  // root paths, with a Deprecation header. A project's schemas are below its
+  // path, the platform's below /platform (ADR 101); the schemas service takes
+  // what lies below /schemas/v1/ only, so /platform/schemas and
+  // /platform/schemas/<id> (here the id "v1") stay the server's on both
   // spellings. Signed out, it answers them with its JSON error.
-  for (const route of ["/api/v1/schemas", `/api/v1${path}`, "/schemas", path]) {
+  const platform = ["/platform/schemas", `/platform${path}`];
+  for (const route of [...platform.map((route) => `/api/v1${route}`), ...platform]) {
     const response = await request.get(route);
     expect(response.headers()["content-type"], route).toContain("application/json");
     expect(await response.json(), route).toMatchObject({ code: expect.any(String) });
@@ -65,5 +67,12 @@ test("the API answers /schemas and /schemas/{schema_id} under /api/v1, and at th
     } else {
       expect(deprecation, route).toMatch(/^@\d+$/);
     }
+  }
+  // /schemas and /schemas/v1 name no project: the server's 404, not a
+  // document of the schemas service.
+  for (const route of ["/schemas", path]) {
+    const response = await request.get(route);
+    expect(response.status(), route).toBe(404);
+    expect(await response.json(), route).toMatchObject({ code: "req.not_found" });
   }
 });

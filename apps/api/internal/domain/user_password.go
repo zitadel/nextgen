@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"unicode/utf8"
 
@@ -23,6 +24,45 @@ func ErrUserPasswordInvalid() Error {
 	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
 }
 
+// ErrUserSignInRequired refuses a change to the caller's own account that
+// needs a recent sign-in, such as removing a passkey: their session last
+// proved a credential longer ago than [PersonalAccessTokenSignInWindow], or
+// before their current password was set (ADR 095 §5). The session itself
+// stays valid, so this is no 401.
+func ErrUserSignInRequired() Error {
+	return newError("user.sign_in_required", "Sign in again, then retry.", nil, nil)
+}
+
+// UserSignInRequiredDetails tells a client why the sign-in does not hold and,
+// for the window, how recent it must be.
+type UserSignInRequiredDetails struct {
+	Reason        string `json:"reason"`
+	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
+}
+
+// UserSignInRequired is [ErrUserSignInRequired] as a refused request answers
+// it, with reason ([SignInTooOld] or [SignInBeforePassword]) and, for
+// [SignInTooOld], the window in its details.
+func UserSignInRequired(reason string) Error {
+	if reason == SignInBeforePassword {
+		return ErrUserSignInRequired().
+			WithMessage("Sign in again, then retry: your password was set after this sign-in.").
+			WithDetails(UserSignInRequiredDetails{Reason: reason})
+	}
+	return ErrUserSignInRequired().
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a sign-in within the last %d minutes.", int(PersonalAccessTokenSignInWindow/time.Minute))).
+		WithDetails(UserSignInRequiredDetails{
+			Reason:        SignInTooOld,
+			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
+		})
+}
+
+// ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
+// not have, whether it never existed or belongs to someone else.
+func ErrUserPasskeyNotFound() Error {
+	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
+}
+
 func ErrUserPasswordEmpty() Error {
 	return newError("user.password_empty", "The password must not be empty.", nil, nil)
 }
@@ -39,20 +79,13 @@ func ErrUserPasswordHashingBusy() Error {
 	return newError("user.password_hashing_busy", "The server is hashing too many passwords right now. Try again in a moment.", nil, nil)
 }
 
-// PasswordPolicyViolations is the client-facing detail of
-// [ErrUserPasswordPolicyViolation]: every failed rule keyed by name with the
-// value of the setting it reads, e.g. {"min_length": 12}, the same shape as a
-// flow field's validation.
-type PasswordPolicyViolations struct {
-	Violations map[string]any `json:"violations"`
-}
-
 // ErrUserPasswordPolicyViolation rejects a password that breaks the project's
-// password policy or the server's length cap (ADR 066).
+// password policy or the server's length cap (ADR 066), with
+// [PolicyDenialDetails] naming the rules.
 func ErrUserPasswordPolicyViolation(violations map[string]any) Error {
 	var details any
 	if violations != nil {
-		details = PasswordPolicyViolations{Violations: violations}
+		details = PolicyDenialDetails{Policy: PolicyPassword, Operation: OperationPasswordSet, Violations: violations}
 	}
 	return newError("user.password_policy_violation", "The password does not meet the password policy.", details, nil)
 }

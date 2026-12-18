@@ -49,7 +49,7 @@ function lookup(overrides: Record<string, unknown> = {}) {
     project_id: "proj_acme",
     project_name: "acme-app",
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     created_by: "user_admin",
     created_by_type: "human",
     expires_at: IN_TWO_DAYS,
@@ -64,7 +64,7 @@ function finished(status: "accepted" | "rejected") {
     id: "inv_1",
     project_id: "proj_acme",
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     metadata: null,
     status,
     created_at: "2026-11-04T10:00:00Z",
@@ -83,7 +83,7 @@ const NOT_FOUND = () =>
 function stubLookup(answer: () => Response = () => HttpResponse.json(lookup())) {
   const tokens: unknown[] = [];
   server.use(
-    http.post(`${API}/invitations/lookup`, async ({ request }) => {
+    http.post(`${API}/platform/invitations/lookup`, async ({ request }) => {
       tokens.push(((await request.json()) as { token?: unknown }).token);
       return answer();
     }),
@@ -95,7 +95,7 @@ function stubLookup(answer: () => Response = () => HttpResponse.json(lookup())) 
 function stubVerb(verb: "accept" | "reject", answer: () => Response) {
   const tokens: unknown[] = [];
   server.use(
-    http.post(`${API}/invitations/${verb}`, async ({ request }) => {
+    http.post(`${API}/platform/invitations/${verb}`, async ({ request }) => {
       tokens.push(((await request.json()) as { token?: unknown }).token);
       return answer();
     }),
@@ -231,7 +231,7 @@ describe("invitation page", () => {
     let finishAccept: () => void = () => undefined;
     stubVerb("accept", () => NOT_FOUND());
     server.use(
-      http.post(`${API}/invitations/accept`, async () => {
+      http.post(`${API}/platform/invitations/accept`, async () => {
         await new Promise<void>((resolve) => (finishAccept = resolve));
         return NOT_FOUND();
       }),
@@ -385,7 +385,7 @@ describe("invitation page", () => {
       HttpResponse.json(
         // The server's own wording, which starts in lower case.
         { code: "inv.self_accept", message: "the inviter cannot accept their own invitation" },
-        { status: 409 },
+        { status: 403 },
       ),
     );
     await openLink();
@@ -403,7 +403,7 @@ describe("invitation page", () => {
 
   it("tells someone who already has access so, and offers neither answer", async () => {
     // MSW fails the test if an accept or a decline goes out: none is stubbed.
-    stubLookup(() => HttpResponse.json(lookup({ membership: { relation: "admin" } })));
+    stubLookup(() => HttpResponse.json(lookup({ membership: { role: "admin" } })));
     await openLink();
 
     expect(
@@ -434,7 +434,7 @@ describe("invitation page", () => {
           {
             code: "inv.already_member",
             message: "you already have access to this project",
-            details: { details: { relation: "viewer" } },
+            details: { details: { role: "viewer" } },
           },
           { status: 409 },
         ),
@@ -463,7 +463,7 @@ describe("invitation page", () => {
           code: "inv.inviter_not_admin",
           message: "the inviter no longer administers the project",
         },
-        { status: 409 },
+        { status: 403 },
       ),
     );
     await openLink();

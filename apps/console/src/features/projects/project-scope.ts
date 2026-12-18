@@ -1,7 +1,8 @@
-import { useRouter, useSearch } from "@tanstack/react-router";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { type SearchMiddleware, useRouter, useSearch } from "@tanstack/react-router";
+import { HttpForbiddenError, HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
+import { knownPlatformAccess } from "@/features/platform/access";
 import { useAsync } from "@/hooks/use-async";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
@@ -24,6 +25,12 @@ import { listMyProjectsCached, useMyProjects } from "./my-projects";
  * such a screen to Projects with the requested location in `?next=`
  * (`useSelectProjectTarget`), which asks for a project before going on there.
  * The sidebar lists it either way (`use-nav-items.ts`, D22).
+ *
+ * No `?project=` is the root (D44). For someone who may act on the reserved
+ * platform project, the root is that project (D42), so `/users` is the
+ * platform's Users: `validateProjectScopeSearch` fills it in, and
+ * `leavePlatformOutOfUrl` keeps it out of every URL the console builds. A
+ * customer's project is always named, `/users?project=proj_…`.
  */
 
 /** The search param that carries the selected project id. */
@@ -83,7 +90,7 @@ export interface SelectedProject {
 
 /** A read refused for good: no such project (404), or not this person's to see (403). */
 function isRefusal(cause: unknown): boolean {
-  return cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
+  return cause instanceof HttpForbiddenError || cause instanceof HttpNotFoundError;
 }
 
 /**
@@ -102,18 +109,39 @@ export function isRootPath(path: string): boolean {
   );
 }
 
-/** `validateSearch` for the `_authed` layout: an id, or nothing. */
+/**
+ * `validateSearch` for the `_authed` layout: the id `?project=` names, else
+ * the root (D44): the reserved platform project for someone the last read
+ * said may act on it (`knownPlatformAccess`), and nothing for anyone else.
+ * Before that first read nothing is filled in; the `_authed` guard reads it
+ * and loads the same URL again.
+ */
 export function validateProjectScopeSearch(search: Record<string, unknown>): ProjectScopeSearch {
   const project = search[PROJECT_SCOPE_PARAM];
-  return typeof project === "string" && project.trim() !== "" ? { project: project.trim() } : {};
+  if (typeof project === "string" && project.trim() !== "") return { project: project.trim() };
+  const root = knownPlatformAccess();
+  return root ? { project: root } : {};
 }
 
 /**
- * Whether `?project=` names the reserved platform project, the console's root
- * (D42). It is never offered as a project to choose; its screens are the
- * root's, which the root's sidebar opens by selecting it. The `_authed` guard
- * lets that selection stand only for someone who may act on the project
- * (`readPlatformAccess`), and drops it for anyone else.
+ * A search middleware that leaves the reserved platform project out of every
+ * URL the console builds (D44): it is the root, which no `?project=` stands
+ * for, so the platform's Users is `/users`, never `/users?project=…`. It
+ * wraps the one that retains `?project=`, so a retained root is left out too.
+ */
+export const leavePlatformOutOfUrl: SearchMiddleware<ProjectScopeSearch> = ({ search, next }) => {
+  const result = next(search);
+  const platform = getPlatformProjectId();
+  if (!platform || result.project !== platform) return result;
+  const { project: _platform, ...rest } = result;
+  return rest;
+};
+
+/**
+ * Whether a URL's own `?project=` names the reserved platform project, the
+ * console's root (D42). The root is never named in a URL (D44), so the
+ * `_authed` guard takes it out: for someone who may act on the project the
+ * screen stays the root's, and for anyone else it goes on without it.
  */
 export function selectsPlatformProject(search: Record<string, unknown>): boolean {
   const platform = getPlatformProjectId();

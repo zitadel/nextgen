@@ -50,10 +50,17 @@ WHERE catalog_kind = 'system' AND owner_id = $1 AND status = 'active'`,
 			{"project", "viewer"},
 			{"project", "editor"},
 			{"project", "admin"},
-			// ADR 075: the platform operator and the implied tupleset it
-			// reaches every project through.
-			{"platform", "operator"},
+			// ADR 075 and ADR 099 §1: the platform object's roles and the
+			// implied tuplesets they reach every team and project through.
+			{"platform", "admin"},
+			{"platform", "editor"},
+			{"platform", "viewer"},
 			{"project", "platform"},
+			{"team", "platform"},
+			// ADR 099 §1: the team's roles.
+			{"team", "admin"},
+			{"team", "editor"},
+			{"team", "viewer"},
 			// ADR 094: the session, whose project and user are implied by
 			// its row.
 			{"session", "project"},
@@ -81,30 +88,32 @@ WHERE catalog_id = $1 ORDER BY object_type, relation`, domain.SystemCatalogID)
 		require.NoError(t, testPool.pool.QueryRow(ctx, `
 SELECT COUNT(*) FROM zitadel_nextgen.authz_expression_edges
 WHERE catalog_id = $1`, domain.SystemCatalogID).Scan(&edgeCount))
-		// team.member, project.team, platform.operator, project.platform,
-		// session.project and session.user direct; direct + one rewrite on
-		// each of viewer (→ editor) and editor (→ admin); direct + two on
-		// admin (TTU on project.team and on project.platform); and on each of
-		// session.reader and session.revoker, the session's user and admin
-		// from its project.
-		assert.Equal(t, 17, edgeCount)
+		// Direct: team.member, team.platform, project.team, project.platform,
+		// session.project, session.user (6). Platform: admin direct, editor
+		// and viewer direct + one rewrite (5). Team: admin direct + from
+		// platform, editor and viewer direct + one rewrite + from platform
+		// (8). Project: admin direct + from team + from platform, editor and
+		// viewer direct + one rewrite + from team + from platform (11).
+		// Session reader and revoker: the session's user and admin from its
+		// project (4).
+		assert.Equal(t, 34, edgeCount)
 
 		var refCount int
 		require.NoError(t, testPool.pool.QueryRow(ctx, `
 SELECT COUNT(*) FROM zitadel_nextgen.authz_relation_references
 WHERE catalog_id = $1`, domain.SystemCatalogID).Scan(&refCount))
-		// team.member←user, project.team←team, platform.operator←user,
+		// team.member←user, team.platform←platform, project.team←team,
 		// project.platform←platform, session.project←project,
-		// session.user←user, and user + team#member on each of viewer, editor
-		// and admin.
-		assert.Equal(t, 12, refCount)
+		// session.user←user, user on each platform and team role, and user +
+		// team#member on each project role.
+		assert.Equal(t, 18, refCount)
 
 		var identityCount int
 		require.NoError(t, testPool.pool.QueryRow(ctx, `
 SELECT COUNT(*) FROM zitadel_nextgen.authz_relation_closure
 WHERE catalog_id = $1 AND from_object_type = to_object_type AND from_relation = to_relation AND depth = 0`,
 			domain.SystemCatalogID).Scan(&identityCount))
-		assert.Equal(t, 11, identityCount)
+		assert.Equal(t, 17, identityCount)
 
 		// Roles are monotonic (ADR 054 §5): admin closes to editor and viewer,
 		// editor to viewer, and nothing closes upward. An exact match of the

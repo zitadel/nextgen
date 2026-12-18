@@ -29,37 +29,44 @@
     ".": {
       "@zitadel/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./types": {
       "@zitadel/source": "./src/types.ts",
       "types": "./dist/types.d.mts",
-      "import": "./dist/types.mjs"
+      "import": "./dist/types.mjs",
+      "default": "./dist/types.mjs"
     },
     "./jwt": {
       "@zitadel/source": "./src/jwt.ts",
       "types": "./dist/jwt.d.mts",
-      "import": "./dist/jwt.mjs"
+      "import": "./dist/jwt.mjs",
+      "default": "./dist/jwt.mjs"
     },
     "./middleware": {
       "@zitadel/source": "./src/middleware.ts",
       "types": "./dist/middleware.d.mts",
-      "import": "./dist/middleware.mjs"
+      "import": "./dist/middleware.mjs",
+      "default": "./dist/middleware.mjs"
     },
     "./session": {
       "@zitadel/source": "./src/session.ts",
       "types": "./dist/session.d.mts",
-      "import": "./dist/session.mjs"
+      "import": "./dist/session.mjs",
+      "default": "./dist/session.mjs"
     },
     "./config": {
       "@zitadel/source": "./src/config.ts",
       "types": "./dist/config.d.mts",
-      "import": "./dist/config.mjs"
+      "import": "./dist/config.mjs",
+      "default": "./dist/config.mjs"
     },
     "./me": {
       "@zitadel/source": "./src/me.ts",
       "types": "./dist/me.d.mts",
-      "import": "./dist/me.mjs"
+      "import": "./dist/me.mjs",
+      "default": "./dist/me.mjs"
     }
   },
   "publishConfig": {
@@ -67,6 +74,7 @@
   },
   "dependencies": {
     "@zitadel/api": "workspace:*",
+    "@zitadel/components": "workspace:*",
     "nanostores": "catalog:",
     "ufo": "catalog:"
   },
@@ -77,7 +85,6 @@
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api-mock": "workspace:*",
-    "@zitadel/components": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",
     "playwright": "catalog:",

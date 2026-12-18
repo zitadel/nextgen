@@ -502,11 +502,11 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, tt.sessionErr)
 			}
 			if tt.reach >= reachUser {
-				stmts.EXPECT().GetUser(gomock.Any(), database.And(
-					database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
-					database.Equal(database.Col(domain.UserFieldID), "user_1"),
-					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-				), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, tt.userErr)
+				if _, inactive := errors.AsType[*database.NoRowFoundError](tt.userErr); inactive {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(false, nil)
+				} else {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(tt.userErr == nil, tt.userErr)
+				}
 			}
 			var events []*domain.Event
 			insertEvent := func() {

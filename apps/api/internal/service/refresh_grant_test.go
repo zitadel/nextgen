@@ -111,6 +111,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 		// wantRotated is whether the grant gets a new current token.
 		wantRotated bool
 		wantScopes  []string
+		// wantNextScopes is what the next token holds, when not what the
+		// fixture's defined scopes leave.
+		wantNextScopes []string
 		// wantAccessScope is the access token's scope claim.
 		wantAccessScope string
 		wantErr         error
@@ -174,6 +177,20 @@ func TestRefreshService_Refresh(t *testing.T) {
 			wantScopes: []string{"user.read", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read",
 		},
 		{
+			// A token sealed before grants became role assignments keeps
+			// that access under the new names, also when it asks for it.
+			name: "scope_renamed",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.Scopes = []string{"user.read", "grant.read", oidc.ScopeOfflineAccess}
+				in.Defined = []string{"user.read", "role_assignment.read"}
+				in.Requested = []string{"grant.read"}
+			},
+			reach: stepIssue, wantRotated: true,
+			wantScopes:      []string{"role_assignment.read", oidc.ScopeOfflineAccess},
+			wantNextScopes:  []string{"user.read", "role_assignment.read", oidc.ScopeOfflineAccess},
+			wantAccessScope: "role_assignment.read",
+		},
+		{
 			// RFC 6749 §6: this answer's access token is narrowed, the
 			// grant keeps what it holds.
 			name:   "narrowed",
@@ -228,11 +245,11 @@ func TestRefreshService_Refresh(t *testing.T) {
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 			stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, tt.grantErr)
 			if tt.reach >= stepUser {
-				stmts.EXPECT().GetUser(gomock.Any(), database.And(
-					database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
-					database.Equal(database.Col(domain.UserFieldID), "user_1"),
-					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-				), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, tt.userErr)
+				if _, inactive := errors.AsType[*database.NoRowFoundError](tt.userErr); inactive {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(false, nil)
+				} else {
+					stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(tt.userErr == nil, tt.userErr)
+				}
 			}
 			var events []*domain.Event
 			insertEvent := func() {
@@ -310,6 +327,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 			want.Scopes = []string{"user.read", "user.write", oidc.ScopeOfflineAccess}
 			if len(input.Defined) == 1 {
 				want.Scopes = []string{"user.read", oidc.ScopeOfflineAccess}
+			}
+			if tt.wantNextScopes != nil {
+				want.Scopes = tt.wantNextScopes
 			}
 			assert.Equal(t, &want, next, "the next token keeps what the grant is for")
 
@@ -447,7 +467,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(fixture.grant, nil),
 		stmts.EXPECT().GetRefreshGrant(gomock.Any(), "proj_1", "refresh_1").Return(&won, nil),
 	)
-	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil).Times(2)
+	stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(true, nil).Times(2)
 	gomock.InOrder(
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_loser", nil),
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil),
@@ -629,7 +649,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				CodeExpiresAt: new(time.Now().Add(domain.AuthCodeTTL)),
 			}, nil)
 			stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, nil)
-			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), service.UserQueryOptions{}).Return(&domain.User{ID: "user_1"}, nil)
+			stmts.EXPECT().UserActive(gomock.Any(), "proj_1", "user_1").Return(true, nil)
 			// The grant starts first, so the access token can name it.
 			gomock.InOrder(
 				stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_refresh", nil),
@@ -643,10 +663,10 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			})
 			var events []*domain.Event
 			if tt.createErr == nil {
-				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-					events = append(events, ev)
+				stmts.EXPECT().InsertEvents(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, evs []*domain.Event) error {
+					events = append(events, evs...)
 					return nil
-				}).Times(2)
+				}).Times(1)
 			}
 
 			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{

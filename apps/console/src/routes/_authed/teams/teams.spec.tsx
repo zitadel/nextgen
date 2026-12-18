@@ -16,7 +16,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const TEAMS_URL = "http://localhost/api/v1/teams/query";
+const TEAMS_URL = `http://localhost/api/v1/projects/:projectId/teams/query`;
 
 /** The same locale-derived string the screen renders, rather than one locale's output. */
 function expectedDate(value: string): string {
@@ -93,19 +93,40 @@ describe("teams screen", () => {
     expect(table.queryByText("Deactivated")).not.toBeInTheDocument();
   });
 
-  it("says so when there are no teams", async () => {
+  it("explains how to create the first team, beside the button that adds one", async () => {
     server.use(http.post(TEAMS_URL, () => HttpResponse.json({ teams: [] })));
     await renderTeams();
 
-    expect(await screen.findByText("No active teams yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No teams yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("code")).toHaveTextContent(
+      'npx @zitadel/cli@latest team create --name "My team"',
+    );
+    const docs = screen.getByRole("link", { name: "Read documentation" });
+    expect(docs).toHaveAttribute("href", "https://preview.zitadel.com/docs/reference/api/teams");
+    expect(docs).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("button", { name: "Add team" })).toBeEnabled();
+  });
+
+  it("keeps the table, with one line, when no team is inactive", async () => {
+    server.use(http.post(TEAMS_URL, () => HttpResponse.json({ teams: [] })));
+    await renderTeams("/teams?status=deactivated");
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("No inactive teams.")).toBeInTheDocument();
+    expect(screen.queryByText("No teams yet")).not.toBeInTheDocument();
   });
 
   it("opens the team when the row is clicked", async () => {
     server.use(
       http.post(TEAMS_URL, () => HttpResponse.json({ teams: [team()] })),
       // The click opens the team's page, whose loader reads the team and its members.
-      http.get(`http://localhost/api/v1/teams/${team().id}`, () => HttpResponse.json(team())),
-      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+      http.get(`http://localhost/api/v1/projects/:projectId/teams/${team().id}`, () =>
+        HttpResponse.json(team()),
+      ),
+      http.post("*/api/v1/projects/:project_id/users/query", () =>
+        HttpResponse.json({ users: [] }),
+      ),
     );
     const router = await renderTeams();
 
@@ -117,7 +138,7 @@ describe("teams screen", () => {
     // its team, rather than with that read still in flight.
     expect(await screen.findByRole("heading", { name: "Acme Web" })).toBeInTheDocument();
     await waitFor(() =>
-      expect(router.state.resolvedLocation?.pathname).toBe(`/teams/${team().id}`),
+      expect(router.state.resolvedLocation?.pathname).toBe(`/teams/${team().id}/users`),
     );
   });
 
@@ -134,7 +155,7 @@ describe("teams screen", () => {
     const created: unknown[] = [];
     server.use(
       http.post(TEAMS_URL, () => HttpResponse.json({ teams: [] })),
-      http.post("http://localhost/api/v1/teams", async ({ request }) => {
+      http.post(`http://localhost/api/v1/projects/:projectId/teams`, async ({ request }) => {
         created.push(await request.json());
         return HttpResponse.json(team());
       }),

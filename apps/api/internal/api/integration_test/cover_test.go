@@ -35,9 +35,10 @@ func coverRefusal(t *testing.T, status int, body string) (code, reason string) {
 // TestCoverCheck closes ADR 094's escalation paths 2 to 5 end to end: a write
 // that can take over or lock out a user, or a membership that confers a
 // project role, needs the caller to hold at least what the target holds or
-// would gain. Customer accounts live in the platform project and own customer
-// projects through their teams; an admin of the platform project is not an
-// operator and holds none of those projects.
+// would gain. Customer accounts live in the platform project and hold customer
+// projects as admins of their teams (ADR 099 §2); an admin of the platform
+// project is not an operator and holds none of those projects, and changes no
+// member of a team that holds one.
 func TestCoverCheck(t *testing.T) {
 	t.Parallel()
 
@@ -55,13 +56,13 @@ func TestCoverCheck(t *testing.T) {
 	platformAdmin := platformSessionCookie(t, adminID)
 
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	operator := platformSessionCookie(t, operatorID)
 
 	owner := platformSessionCookie(t, ownerID)
 
 	t.Run("an admin of the platform project does not delete a customer's account", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/users/"+ownerID, "")
+		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/platform/users/"+ownerID, "")
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
@@ -73,7 +74,7 @@ func TestCoverCheck(t *testing.T) {
 	})
 
 	t.Run("an admin of the platform project does not change a customer's identifier", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/users/"+ownerID,
+		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/platform/users/"+ownerID,
 			`{"attributes":{"email":"taken-over-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
@@ -86,35 +87,35 @@ func TestCoverCheck(t *testing.T) {
 		editor := platformSessionCookie(t, editorID)
 		plainID := platformUser(t)
 
-		status, body := consoleCall(t, editor, http.MethodPatch, "/users/"+plainID,
+		status, body := consoleCall(t, editor, http.MethodPatch, "/platform/users/"+plainID,
 			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
 		assert.Equal(t, http.StatusForbidden, status, "an identifier change asks admin: %s", body)
 
-		status, body = consoleCall(t, editor, http.MethodPatch, "/users/"+plainID, `{"dry_run":true,"attributes":{"email":"renamed@example.com"}}`)
+		status, body = consoleCall(t, editor, http.MethodPatch, "/platform/users/"+plainID, `{"dry_run":true,"attributes":{"email":"renamed@example.com"}}`)
 		assert.Equal(t, http.StatusForbidden, status, "a dry run answers what the write would: %s", body)
 	})
 
 	t.Run("an admin changes the identifier of a user who holds nothing elsewhere", func(t *testing.T) {
 		plainID := platformUser(t)
-		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/users/"+plainID,
+		status, body := consoleCall(t, platformAdmin, http.MethodPatch, "/platform/users/"+plainID,
 			`{"attributes":{"email":"renamed-`+helpers.RandString(6)+`@example.com"}}`)
 		assert.Equal(t, http.StatusOK, status, body)
 	})
 
 	t.Run("an admin of the platform project does not add to a customer's owning team", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships",
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships",
 			`{"user_id":"`+platformUser(t)+`"}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
 	t.Run("an admin of the platform project does not create a user into a customer's owning team", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/users?project_id="+platform.ID+"&team_id="+owningTeam.ID,
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/users?team_id="+owningTeam.ID,
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
 	// The cover check counts teams of the platform project only, so it must
@@ -125,34 +126,34 @@ func TestCoverCheck(t *testing.T) {
 		harness.SeedProjectAdmin(t, customer.ID, outsiderID)
 		outsider := platformSessionCookie(t, outsiderID)
 
-		status, body := consoleCall(t, outsider, http.MethodPost, "/users?project_id="+customer.ID+"&team_id="+owningTeam.ID,
+		status, body := consoleCall(t, outsider, http.MethodPost, "/projects/"+customer.ID+"/users"+"?team_id="+owningTeam.ID,
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		require.Equal(t, http.StatusBadRequest, status, body)
 		assert.Contains(t, body, `"code":"user.invalid"`)
 	})
 
-	t.Run("a member of the owning team adds a co-owner", func(t *testing.T) {
+	t.Run("the owning team's admin adds a member", func(t *testing.T) {
 		coOwnerID := platformUser(t)
-		status, body := consoleCall(t, owner, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
+		status, body := consoleCall(t, owner, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
-	t.Run("an admin of the platform project does not remove a customer's co-owner, a member does", func(t *testing.T) {
+	t.Run("an admin of the platform project does not remove a customer's team member, the team's admin does", func(t *testing.T) {
 		coOwnerID := platformUser(t)
-		status, body := consoleCall(t, owner, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
+		status, body := consoleCall(t, owner, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
 		require.Equal(t, http.StatusCreated, status, body)
 
-		status, body = consoleCall(t, platformAdmin, http.MethodDelete, "/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
+		status, body = consoleCall(t, platformAdmin, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "removing a co-owner locks them out of the customer's projects")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "removing a member ends the team roles they hold")
 
-		status, body = consoleCall(t, owner, http.MethodDelete, "/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
+		status, body = consoleCall(t, owner, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
 
 	t.Run("an operator adds to an owning team and deletes a customer's account", func(t *testing.T) {
-		status, body := consoleCall(t, operator, http.MethodPost, "/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		status, body := consoleCall(t, operator, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
 
 		otherOwnerID := platformMember(t, platform.ID)
@@ -161,31 +162,30 @@ func TestCoverCheck(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		harness.SeedOwningTeam(t, other.ID, otherTeam.ID)
-		status, body = consoleCall(t, operator, http.MethodDelete, "/users/"+otherOwnerID, "")
+		status, body = consoleCall(t, operator, http.MethodDelete, "/platform/users/"+otherOwnerID, "")
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
 
-	// Until #1261 brings ADR 054 §8's recovery path, an owning team left with
-	// no active member takes one from an operator alone. platform.operators
-	// names one on any deployment that has owning teams, since both need its
-	// platform project.
-	t.Run("an owning team with no active member takes a member from an operator only", func(t *testing.T) {
+	// A team that holds a project and has no admin left takes a member from a
+	// platform admin alone (ADR 099 §2, §3: no recovery by the platform
+	// project's admins).
+	t.Run("an owning team with no admin takes a member from an operator only", func(t *testing.T) {
 		ownerless := createLastOwnerTeam(t, platform.ID)
 		cleanupPlatformTeam(t, platform.ID, ownerless.ID)
 		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		harness.SeedOwningTeam(t, owned.ID, ownerless.ID)
 
-		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 
-		status, body = consoleCall(t, operator, http.MethodPost, "/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
+		status, body = consoleCall(t, operator, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
 	t.Run("an operator's account is an operator's to touch", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/users/"+operatorID, "")
+		status, body := consoleCall(t, platformAdmin, http.MethodDelete, "/platform/users/"+operatorID, "")
 		_, reason := coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "the target's operator is a role the caller must hold")
 	})
@@ -210,23 +210,23 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 	setPassword := func(t *testing.T, userID string) api.SetUserPasswordRes {
 		t.Helper()
 		resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-			api.SetUserPasswordParams{UserID: api.UserID(userID)})
+			api.SetUserPasswordParams{ProjectID: client.ProjectID(t), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		return resp
 	}
 
 	// What this pins for the plain user is that the cover check let the
 	// write by, whatever the password policy then answers.
-	if answered, ok := setPassword(t, platformUser(t)).(*api.SetUserPasswordErrorResponseStatusCode); ok {
-		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, helpers.MustMarshal(t, answered))
+	if answered, forbidden := setPassword(t, platformUser(t)).(*api.SetUserPasswordForbidden); forbidden {
+		assert.Fail(t, "the cover check refused the write", helpers.MustMarshal(t, answered))
 	}
 
 	grantee := platformUser(t)
 	harness.SeedProjectViewer(t, elsewhere.ID, grantee)
 	resp := setPassword(t, grantee)
-	denied, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
+	denied, ok := resp.(*api.SetUserPasswordForbidden)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	code, reason := coverRefusal(t, denied.StatusCode, string(helpers.MustMarshal(t, denied.Response)))
+	code, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, denied)))
 	assert.Equal(t, "user.permission_denied", code)
 	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 }
@@ -257,12 +257,12 @@ func TestCoverCheckCountsAnInactiveTargetAsAdmin(t *testing.T) {
 	_, err = harness.EnsureServiceDB(t).Statements().DeactivateTeam(t.Context(), platform.ID, lifecycleTeamID)
 	require.NoError(t, err)
 
-	status, body := consoleCall(t, admin, http.MethodPatch, "/users/"+inactiveID,
+	status, body := consoleCall(t, admin, http.MethodPatch, "/platform/users/"+inactiveID,
 		`{"attributes":{"email":"inactive-`+helpers.RandString(6)+`@example.com"}}`)
 	_, reason := coverRefusal(t, status, body)
 	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "a viewer does not re-identify a user who comes back as admin")
 
-	status, body = consoleCall(t, admin, http.MethodDelete, "/users/"+inactiveID, "")
+	status, body = consoleCall(t, admin, http.MethodDelete, "/platform/users/"+inactiveID, "")
 	_, reason = coverRefusal(t, status, body)
 	assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason, "nor delete them")
 }

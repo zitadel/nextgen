@@ -592,6 +592,7 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 		wantPrompt    []string
 		wantMaxAge    *time.Duration
 		wantLoginHint string
+		wantIDPHint   string
 	}{
 		{name: "nothing", set: map[string]string{}},
 		{
@@ -612,6 +613,20 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 		{name: "login_hint", set: map[string]string{"login_hint": "alice@example.com"}, wantLoginHint: "alice@example.com"},
 		{name: "a_login_hint_too_long_is_ignored", set: map[string]string{"login_hint": strings.Repeat("a", 255)}},
 		{name: "a_login_hint_with_nul_is_ignored", set: map[string]string{"login_hint": "alice\x00"}},
+		// Claude's Continue with Claude, and any other connection's slug.
+		{name: "idp_hint", set: map[string]string{"idp_hint": "claude"}, wantIDPHint: "claude"},
+		{name: "an_idp_hint_no_slug_matches_is_ignored", set: map[string]string{"idp_hint": "Claude Code"}},
+		{name: "an_idp_hint_too_long_is_ignored", set: map[string]string{"idp_hint": strings.Repeat("a", 65)}},
+		// ChatGPT's Continue with ChatGPT names the flow, with the email as login_hint.
+		{
+			name:          "target_flow_chatgpt_siwc",
+			set:           map[string]string{"target_flow": "chatgpt_siwc", "login_hint": "alice@example.com"},
+			wantLoginHint: "alice@example.com",
+			wantIDPHint:   "chatgpt",
+		},
+		{name: "an_unknown_target_flow_is_ignored", set: map[string]string{"target_flow": "something_else"}},
+		{name: "idp_hint_wins_over_target_flow", set: map[string]string{"idp_hint": "openai", "target_flow": "chatgpt_siwc"}, wantIDPHint: "openai"},
+		{name: "an_invalid_idp_hint_leaves_target_flow", set: map[string]string{"idp_hint": "Claude Code", "target_flow": "chatgpt_siwc"}, wantIDPHint: "chatgpt"},
 		// The project's own client is asked no consent unless the request
 		// says so, which the flow reads from the stored prompt.
 		{
@@ -636,6 +651,7 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 			assert.Equal(t, tt.wantPrompt, stored.Prompt)
 			assert.Equal(t, tt.wantMaxAge, stored.MaxAge)
 			assert.Equal(t, tt.wantLoginHint, stored.LoginHint)
+			assert.Equal(t, tt.wantIDPHint, stored.IDPHint)
 		})
 	}
 }

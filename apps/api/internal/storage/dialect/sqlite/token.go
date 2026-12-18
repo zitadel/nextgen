@@ -30,6 +30,27 @@ const (
 	session_id, oidc_session_id, saml_session_id,
 	scope, expires_at, created_at, name, secret_hash, client_id
 FROM tokens`
+
+	getTokenForVerificationStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	COALESCE(u.status = 'active', 0)
+FROM tokens t
+LEFT JOIN users u
+	ON u.project_id = t.project_id AND u.id = t.user_id
+WHERE t.project_id = ? AND t.token_id = ?`
+
+	getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
+	t.session_id, t.oidc_session_id, t.saml_session_id,
+	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
+	s.id, s.token_id, s.expires_at,
+	COALESCE(u.status = 'active', 0)
+FROM tokens t
+LEFT JOIN sessions s
+	ON s.project_id = t.project_id AND s.id = t.session_id
+LEFT JOIN users u
+	ON u.project_id = t.project_id AND u.id = t.user_id
+WHERE t.project_id = ? AND t.token_id = ?`
 )
 
 type tokenStatements struct{ statement }
@@ -156,7 +177,74 @@ func (ts tokenStatements) ListTokens(ctx context.Context, filter *database.ListO
 	return &database.ListResult[*domain.Token]{Items: tokens, NextCursor: nextCursor}, nil
 }
 
+// GetTokenForVerification implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenForVerification(ctx context.Context, projectID, tokenID string) (*domain.Token, bool, error) {
+	rows, err := ts.client.Query(ctx, getTokenForVerificationStmt, projectID, tokenID)
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	defer rows.Close()
+	type result struct {
+		token       *domain.Token
+		ownerActive bool
+	}
+	got, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (result, error) {
+		var ownerActive bool
+		token, err := scanTokenWith(rows, &ownerActive)
+		return result{token: token, ownerActive: ownerActive}, err
+	})
+	if err != nil {
+		return nil, false, wrapError(err)
+	}
+	return got.token, got.ownerActive, nil
+}
+
+// GetTokenWithSession implements [service.TokenStatements].
+func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, tokenID string) (*domain.Token, service.SessionTokenStatus, error) {
+	rows, err := ts.client.Query(ctx, getTokenWithSessionStmt, projectID, tokenID)
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	defer rows.Close()
+	type result struct {
+		token  *domain.Token
+		status service.SessionTokenStatus
+	}
+	got, err := collectExactlyOneRow(rows, func(rows *sql.Rows) (result, error) {
+		var (
+			sessionID        sql.NullString
+			sessionTokenID   sql.NullString
+			sessionExpiresAt sql.NullInt64
+			userActive       bool
+		)
+		token, err := scanTokenWith(rows, &sessionID, &sessionTokenID, &sessionExpiresAt, &userActive)
+		if err != nil {
+			return result{}, err
+		}
+		var status service.SessionTokenStatus
+		if sessionID.Valid {
+			status.Exists = true
+			if sessionTokenID.Valid {
+				status.CurrentTokenID = sessionTokenID.String
+			}
+			if sessionExpiresAt.Valid {
+				status.ExpiresAt = timeFromUnixNano(sessionExpiresAt.Int64)
+			}
+			status.UserActive = userActive
+		}
+		return result{token: token, status: status}, nil
+	})
+	if err != nil {
+		return nil, service.SessionTokenStatus{}, wrapError(err)
+	}
+	return got.token, got.status, nil
+}
+
 func scanToken(rows *sql.Rows) (*domain.Token, error) {
+	return scanTokenWith(rows)
+}
+
+func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 	token := new(domain.Token)
 	var (
 		userID                           sql.NullString
@@ -167,7 +255,7 @@ func scanToken(rows *sql.Rows) (*domain.Token, error) {
 		createdNano                      int64
 		name, secretHash, clientID       sql.NullString
 	)
-	if err := rows.Scan(
+	if err := rows.Scan(append([]any{
 		&token.ProjectID,
 		&token.TokenID,
 		&userID,
@@ -181,7 +269,7 @@ func scanToken(rows *sql.Rows) (*domain.Token, error) {
 		&name,
 		&secretHash,
 		&clientID,
-	); err != nil {
+	}, extra...)...); err != nil {
 		return nil, err
 	}
 	if err := token.Type.Scan(tokenType); err != nil {

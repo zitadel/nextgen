@@ -93,7 +93,12 @@ type AuthRequest struct {
 	MaxAge *time.Duration
 	// LoginHint is the identifier the login pre-fills, empty for none
 	// (ADR 081 §8.5).
-	LoginHint    string
+	LoginHint string
+	// IDPHint names the sign-in the client asked the login to start without
+	// a click: a connection's slug or catalog template, such as `claude`,
+	// empty for none. Claude sends `idp_hint`, ChatGPT `target_flow`. It
+	// proves nothing about the person or the client: it only picks a button.
+	IDPHint      string
 	Issuer       string
 	DeploymentID string
 	ReleaseID    string

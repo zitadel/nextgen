@@ -46,6 +46,13 @@ const (
 	decomposed = "café-au-lait" // e + combining acute accent
 )
 
+func TestUserSignInRequired_namesTheWindow(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Sign in again, then retry: this change needs a sign-in within the last 15 minutes.",
+		UserSignInRequired(SignInTooOld).Message)
+}
+
 func TestNormalizePassword(t *testing.T) {
 	t.Parallel()
 

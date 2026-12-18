@@ -3,16 +3,16 @@ package authz
 import "github.com/zitadel/nextgen/internal/domain"
 
 // WriteProjectsOwnedThroughMember emits the projects, ordered by project id,
-// whose owning team has userID as an active member, limited to the projects
-// teamID owns when teamID is set. WriteProjectsLosingLastOwner is the same
-// query restricted to projects where userID is the owning team's only active
-// member.
+// whose team (project.team) has userID as an active admin (ADR 099 §2),
+// limited to the projects teamID holds when teamID is set.
+// WriteProjectsLosingLastOwner is the same query restricted to projects where
+// userID is that team's only active admin.
 //
-// An active member is a membership edge in the team's home project: removing
-// a membership or deactivating the user drops the edge. The active
-// owning-team assignment (relation team, not revoked) names the team. Admin
-// grants, platform operators and the project secret are not owners. A project
-// whose owning team has no active member is not returned.
+// An active admin holds an unrevoked, unexpired team.admin assignment on the
+// team in the team's home project and is an active user there. The active
+// owning-team assignment (relation team, not revoked) names the team. Project
+// admin grants, platform admins and the project secret are not owners. A
+// project whose team has no active admin is not returned.
 func WriteProjectsOwnedThroughMember(w ArgWriter, env Env, userID, teamID string) {
 	writeOwnerProjects(w, env, userID, teamID, false)
 }
@@ -26,7 +26,7 @@ func WriteProjectsLosingLastOwner(w ArgWriter, env Env, userID, teamID string) {
 func writeOwnerProjects(w ArgWriter, env Env, userID, teamID string, losing bool) {
 	w.WriteString(`
 WITH owners AS (
-  SELECT o.project_id, e.member_id AS user_id
+  SELECT o.project_id, e.principal_id AS user_id
   FROM `)
 	writeTable(w, env, "authz_assignments")
 	w.WriteString(` o
@@ -36,9 +36,16 @@ WITH owners AS (
 	w.WriteArg(string(domain.ResourceKindTeam))
 	w.WriteString(`
   JOIN `)
-	writeTable(w, env, "authz_membership_edges")
-	w.WriteString(` e ON `)
-	writeMembershipEdgeMatchIn(w, "r.project_id", "", "o.principal_id", "", "", "")
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` e ON e.project_id = r.project_id AND e.object_type = 'team' AND e.relation = 'admin'
+    AND e.scope_kind = 'team' AND e.scope_team_id = o.principal_id AND e.principal_type = 'user'
+    AND e.revoked_at IS NULL AND `)
+	writeExpiresActive(w, env, "e")
+	w.WriteString(`
+  JOIN `)
+	writeTable(w, env, "users")
+	w.WriteString(` u ON u.project_id = e.project_id AND u.id = e.principal_id AND u.status = `)
+	w.WriteArg(domain.UserStatusActive.String())
 	w.WriteString(`
   WHERE o.object_type = 'project' AND o.relation = 'team' AND o.revoked_at IS NULL`)
 	if teamID != "" {

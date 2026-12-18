@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	authRequestColumns    = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id, resource, prompt, max_age, login_hint`
+	authRequestColumns    = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint`
 	createAuthRequestStmt = `INSERT INTO zitadel_nextgen.auth_requests` +
-		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt, max_age, login_hint)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING created_at`
+		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING created_at`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND id = $2`
 	setAuthRequestCodeStmt = `UPDATE zitadel_nextgen.auth_requests SET code_hash = $3, user_id = $4, session_id = $5, code_expires_at = $6, scopes = $8` +
 		` WHERE project_id = $1 AND id = $2 AND code_hash IS NULL AND expires_at > $7`
@@ -62,6 +62,7 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
 		maxAgeSecondsArg(request.MaxAge),
 		authattempt.EmptyStringArg(request.LoginHint),
+		authattempt.EmptyStringArg(request.IDPHint),
 	).Scan(&request.CreatedAt); err != nil {
 		return wrapError(err)
 	}
@@ -150,7 +151,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		request                     domain.AuthRequest
 		codeHash, userID, sessionID *string
 		correlationID, resource     *string
-		prompt, loginHint           *string
+		prompt, loginHint, idpHint  *string
 		maxAgeSeconds               *int64
 	)
 	if err := row.Scan(
@@ -176,6 +177,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		&prompt,
 		&maxAgeSeconds,
 		&loginHint,
+		&idpHint,
 	); err != nil {
 		return nil, err
 	}
@@ -183,6 +185,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		request.MaxAge = new(time.Duration(*maxAgeSeconds) * time.Second)
 	}
 	request.LoginHint = gu.Value(loginHint)
+	request.IDPHint = gu.Value(idpHint)
 	request.CorrelationID = gu.Value(correlationID)
 	request.Resource = gu.Value(resource)
 	if prompt != nil {

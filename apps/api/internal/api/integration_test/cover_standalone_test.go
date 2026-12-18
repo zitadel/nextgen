@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"net/http"
 	"sync"
 	"testing"
 
@@ -56,31 +55,31 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	homeClient, outsiderClient := clientOf(home), clientOf(outsider)
 
 	userID := h.CreateUserWithTeam(t, home.ID)
-	granted, err := outsiderClient.CreateGrant(t.Context(), userIDGrant(userID, api.CreateGrantRequestRelationAdmin),
-		api.CreateGrantParams{ProjectID: api.ProjectID(outsider.ID)})
+	granted, err := outsiderClient.CreateRoleAssignment(t.Context(), userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin),
+		api.CreateRoleAssignmentParams{ProjectID: api.ProjectID(outsider.ID)})
 	require.NoError(t, err)
-	_, ok := granted.(*api.Grant)
+	_, ok := granted.(*api.RoleAssignment)
 	require.True(t, ok, "the outsider grants its own project's admin to the home project's user: %s", helpers.MustMarshal(t, granted))
 
 	patch := &api.PatchUserRequest{}
 	require.NoError(t, patch.UnmarshalJSON([]byte(helpers.MustMarshal(t, map[string]any{
 		"attributes": map[string]any{"email": "re-identified-" + helpers.RandString(6) + "@example.com"},
 	}))))
-	patched, err := homeClient.UpdateUser(t.Context(), patch, api.UpdateUserParams{UserID: api.UserID(userID)})
+	patched, err := homeClient.UpdateUser(t.Context(), patch, api.UpdateUserParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	_, ok = patched.(*api.User)
 	assert.True(t, ok, "the home project re-identifies its user: %s", helpers.MustMarshal(t, patched))
 
 	set, err := homeClient.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-		api.SetUserPasswordParams{UserID: api.UserID(userID)})
+		api.SetUserPasswordParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
-	if answered, ok := set.(*api.SetUserPasswordErrorResponseStatusCode); ok {
+	if _, forbidden := set.(*api.SetUserPasswordForbidden); forbidden {
 		// The project has no deployment, so the password policy is not
 		// found: what this pins is that no permission check refused it.
-		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, "the home project resets its user's password: %s", helpers.MustMarshal(t, set))
+		assert.Fail(t, "the home project resets its user's password", helpers.MustMarshal(t, set))
 	}
 
-	deleted, err := homeClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+	deleted, err := homeClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(home.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	_, ok = deleted.(*api.DeleteUserNoContent)
 	assert.True(t, ok, "the home project deletes its user: %s", helpers.MustMarshal(t, deleted))

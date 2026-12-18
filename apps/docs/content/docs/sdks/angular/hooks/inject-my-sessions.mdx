@@ -3,7 +3,7 @@ title: injectMySessions
 description: Read the signed-in user's sessions from Angular components.
 ---
 
-`injectMySessions()` reads the signed-in user's sessions, for your own account UI. It calls `GET /users/me/sessions`. Components that call it with the same options share one read.
+`injectMySessions()` reads the signed-in user's sessions, for your own account UI. It calls `GET /projects/{project_id}/users/me/sessions`. Components that call it with the same options share one read.
 
 ## Usage
 
@@ -30,11 +30,11 @@ export class SessionList {
 }
 ```
 
-Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `data` and `error` are read-only signals, so you read them as `sessions.status()`.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `data` and `error` are read-only signals, so you read them as `sessions.status()`.
 
 ## Options
 
-The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. Page through a list in a component. In a route guard, a resolver or a root service, each new `page_token` adds a subscription that stays for the life of the app and reads again on every sign-out. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

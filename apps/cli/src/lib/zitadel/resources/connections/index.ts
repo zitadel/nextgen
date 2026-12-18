@@ -1,5 +1,5 @@
 /**
- * Identity-provider connections under `.zitadel/idps/`, and offering them as a
+ * Identity-provider connections under `.zitadel/connections/`, and offering them as a
  * way to sign in.
  */
 export { Connections } from "@/lib/zitadel/resources/connections/collection";

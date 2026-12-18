@@ -42,7 +42,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 	body, err := json.Marshal(map[string]string{"handoff_token": handoffToken})
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+projectID, bytes.NewReader(body))
+		harness.APIBaseURL(t)+helpers.ProjectPath(projectID, "/sessions/exchange"), bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectSecret)
@@ -129,15 +129,9 @@ func TestClaimHappyPath(t *testing.T) {
 	require.IsType(t, &api.ClaimStatusResponse{}, statusResp, helpers.MustMarshal(t, statusResp))
 	assert.True(t, statusResp.(*api.ClaimStatusResponse).IsClaimStatusPending(), helpers.MustMarshal(t, statusResp))
 
-	// The human on the platform project: their earliest active membership is
+	// The human on the platform project: the team sign-in made for them is
 	// the personal team the claim lands on.
 	platform := harness.EnsurePlatformProject(t)
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platform.ID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	userID := "user_" + helpers.RandString(8)
 	userEmail := helpers.RandString(8) + "@example.com"
@@ -146,12 +140,12 @@ func TestClaimHappyPath(t *testing.T) {
 	emailAttr, err := domain.NewCreateAttribute("email", userEmail, domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platform.ID,
-		SchemaURL:               schemaURL,
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platform.ID,
+		SchemaURL:  schemaURL,
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	encodedHash, err := harness.EnsureHasher(t).Hash(t.Context(), userPass)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
@@ -166,17 +160,15 @@ func TestClaimHappyPath(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, platClient, platform)
 
 	defResp, err := platClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(platform.ID),
 		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(platform.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, platform.ID)
 	createResp, err := platClient.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(platform.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(platform.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -188,7 +180,7 @@ func TestClaimHappyPath(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
 	idOK := idResp.(*api.FlowResponseHeaders)
@@ -200,7 +192,7 @@ func TestClaimHappyPath(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)
@@ -252,7 +244,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	var granted bool
 	for _, ev := range inChain.Items {
-		granted = granted || ev.EventType == domain.EventTypeAuthzGranted
+		granted = granted || ev.EventType == domain.EventTypeRoleAssignmentCreated
 	}
 	assert.True(t, granted, "the claim's grant is not in the claim's chain: %d events", len(inChain.Items))
 }
@@ -390,8 +382,8 @@ func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 	assert.Equal(t, "claim.no_personal_team", body.GetCode())
 }
 
-// TestCompleteClaimPersonalTeamNotActive: the session user's only team was
-// deactivated, which cascades their membership to removed. The resolver refuses
+// TestCompleteClaimPersonalTeamNotActive: the session user's personal team,
+// the only team they admin, was deactivated, which cascades their membership to removed. The resolver refuses
 // the claim exactly as it does for a user with no team at all, but the code
 // must differ: no sign-in will provision around this one, so the client has to
 // be told an administrator is needed. Proves the second 403 variant survives
@@ -409,22 +401,16 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 	initOK := mustInitClaim(t, client, project.ID)
 
 	platformID := harness.EnsurePlatformProject(t).ID
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platformID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	userID := "user_" + helpers.RandString(8)
 	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:               platformID,
-		SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		ID:                      userID,
-		InitialMembershipTeamID: &team.ID,
-		Attributes:              domain.CreateAttributes{*emailAttr},
+		ProjectID:  platformID,
+		SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+		ID:         userID,
+		Attributes: domain.CreateAttributes{*emailAttr},
 	}))
+	team := harness.CreatePersonalTeam(t, platformID, userID)
 
 	// Deactivating the team cascades every membership it owns to removed, which
 	// is how this state arises in practice.
@@ -480,7 +466,9 @@ func TestClaimStatusBearerMismatch(t *testing.T) {
 		ChallengeID: initOK.ChallengeID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.ProjPermissionDenied{}, statusResp, helpers.MustMarshal(t, statusResp))
+	forbidden, ok := statusResp.(*api.GetProjectClaimStatusForbidden)
+	require.True(t, ok, helpers.MustMarshal(t, statusResp))
+	assert.Equal(t, api.ProjPermissionDeniedGetProjectClaimStatusForbidden, forbidden.Type, "the secret of the same project that did not start the claim")
 }
 
 // TestCompleteClaimConcurrent races two completes of the same challenge:

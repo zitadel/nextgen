@@ -1,12 +1,15 @@
 get:
   operationId: getAuthAttempt
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Get an authentication attempt by ID
   description: |
     Returns the current state of an authentication attempt, one sign-in round.
 
-    The response holds the attempt's state, available factors for the next
-    challenge, challenges issued so far, and any errors preventing progress.
+    The response holds the attempt's state, the factors verified and the
+    challenges issued so far. While the `authentication` policy refuses the
+    verified factors, `required_factors` names the methods that can complete
+    the attempt.
 
     Use it to poll during long-running factor verifications, for example waiting
     for a federated identity provider (IdP) callback or a device flow.
@@ -16,6 +19,7 @@ get:
     - oauth2:
         - auth_attempt.read
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/attempt-id.yaml
   responses:
     '200':
@@ -24,5 +28,23 @@ get:
         application/json:
           schema:
             $ref: ../auth-attempt-response.yaml
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '404':
+      $ref: errors/getAuthAttempt-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/getAuthAttempt-forbidden.yaml
     default:
-      $ref: getAuthAttempt-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

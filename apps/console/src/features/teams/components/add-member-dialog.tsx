@@ -1,4 +1,5 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useId, useState } from "react";
+import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
@@ -18,36 +19,38 @@ interface Named {
 }
 
 /**
- * Adds an existing user of the project to a team (#3413), where Add user
- * creates a new one in it.
+ * Adds an existing user of the project to a team (#3413), where the Add user
+ * drawer creates a new one in it.
  *
  * The picker leaves out the team's members where it can tell them apart.
  * `POST /teams/{team_id}/memberships` is idempotent: a user who is already a
  * member is answered with their membership, so one who slips through is no
- * error. The
- * server decides who may add a member, and its refusal is shown as it words
- * it (ADR 030): the console has no read of what the caller may do.
+ * error. The server decides who may add a member, and its refusal is shown as
+ * it words it (ADR 030): the console has no read of what the caller may do.
  */
 export function AddMemberDialog({
-  children,
   team,
+  open,
+  onOpenChange,
   onAdded,
+  returnFocus,
 }: {
-  /** The button that opens the dialog. */
-  children: ReactNode;
-  team: { id: string; name: string };
+  team: Named;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Runs after the user was added. */
   onAdded: () => void | Promise<void>;
+  /** The menu button that opened it, focused again on close. */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
-  const [open, setOpen] = useState(false);
   return (
     <FormDialog
       open={open}
-      onOpenChange={setOpen}
-      trigger={children}
-      title="Add member"
-      description={`Add a user of this project to ${team.name}.`}
+      onOpenChange={onOpenChange}
+      title="Add existing user"
+      description={`Add a user of this project to ${team.name} as an active member.`}
       width="sm"
+      returnFocus={returnFocus}
     >
       <MembershipForm
         label="User"
@@ -55,7 +58,7 @@ export function AddMemberDialog({
         picker={(props) => <UserPicker {...props} excludeTeamId={team.id} />}
         membership={(user) => ({ team, user })}
         onAdded={onAdded}
-        onClose={() => setOpen(false)}
+        onClose={() => onOpenChange(false)}
       />
     </FormDialog>
   );
@@ -120,13 +123,14 @@ function MembershipForm({
   onClose: () => void;
 }) {
   const fieldId = useId();
+  const projectId = useRequiredProjectScope();
   const [picked, setPicked] = useState<PickerItem>();
   const add = useSubmit(async () => {
     // Unreachable from the form, whose submit is disabled until something is
     // picked; it narrows the type.
     if (picked === undefined) return;
     const { team, user } = membership(picked);
-    await api.createTeamMembership(team.id, { user_id: user.id });
+    await api.createTeamMembership(projectId, team.id, { user_id: user.id });
     toast.success(`${user.name} added to ${team.name}`);
     await onAdded();
     onClose();

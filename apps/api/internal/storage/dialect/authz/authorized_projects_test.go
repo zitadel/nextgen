@@ -33,6 +33,12 @@ func TestWriteAuthorizedProjectIDs(t *testing.T) {
 	assert.Contains(t, sql, "zitadel_nextgen.authz_membership_edges")
 	assert.Contains(t, sql, "e.set_type = 'team'")
 
+	// The project's team is no grant of its own (ADR 099 §2).
+	assert.Contains(t, sql, "a.relation <> 'team'")
+	// Fourth arm: a role on the project's team, held in the home project.
+	assert.Contains(t, sql, "tr.object_type = 'team'")
+	assert.Contains(t, sql, "ts.principal_id   = tr.scope_team_id")
+
 	// Third arm: the bounded tuple-to-userset path, catalog driven.
 	assert.Contains(t, sql, "zitadel_nextgen.authz_expression_edges")
 	assert.Contains(t, sql, "zitadel_nextgen.authz_relation_closure")
@@ -52,6 +58,8 @@ func TestWriteAuthorizedProjectIDs(t *testing.T) {
 	want = append(want, "proj_platform", "user_a")
 	want = append(want, catalogArgs...)
 	want = append(want, user, "user_a", "proj_platform", "user_a")
+	want = append(want, catalogArgs...)
+	want = append(want, "proj_platform", user, "user_a")
 	assert.Equal(t, want, w.args)
 	assert.Contains(t, w.args, "system", "the catalog pin must bind the system kind")
 }
@@ -108,8 +116,8 @@ func TestWriteAuthorizedProjectIDsIsNotCorrelated(t *testing.T) {
 	sql := w.b.String()
 
 	require.Equal(t, 2, strings.Count(sql, "SELECT a.project_id"), "both principal arms must select project ids")
-	require.Equal(t, 1, strings.Count(sql, "SELECT ts.project_id"), "the tuple-to-userset arm must select the tupleset row's project")
-	assert.Equal(t, 2, strings.Count(sql, "\nUNION ALL\n"), "three arms are joined by two UNION ALL")
+	require.Equal(t, 2, strings.Count(sql, "SELECT ts.project_id"), "the tuple-to-userset and team role arms must select the tupleset row's project")
+	assert.Equal(t, 3, strings.Count(sql, "\nUNION ALL\n"), "four arms are joined by three UNION ALL")
 	assert.Contains(t, sql, "UNION ALL",
 		"SQLite rejects UNION DISTINCT and Spanner rejects a bare UNION")
 	// ts.project_id = a.project_id joins the two assignment rows to each other,

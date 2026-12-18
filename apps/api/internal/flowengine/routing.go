@@ -3,6 +3,7 @@ package flowengine
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -41,6 +42,11 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		return StepResult{}, fmt.Errorf("%w: transition target %q missing from definition", domain.ErrFlowIntegrity(), target)
 	}
 
+	// Kept for a handoff the authentication policy refuses: the flow then
+	// stays on the step of the action. The copy is shallow, which holds
+	// because routing only appends to or replaces the state's slices. What
+	// the action stored stays: a verified check, a created user.
+	before := *pc.state
 	// Snapshot purpose before the flip so back can restore it.
 	prevPurpose := pc.state.CurrentPurpose
 	applyOutcomeFlip(pc.state, outcome)
@@ -87,10 +93,55 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		pc.state.ClearBackStack()
 	}
 	if nextStep.Complete != nil {
-		return r.completeFlow(pc, *nextStep.Complete)
+		result, err := r.completeFlow(pc, *nextStep.Complete)
+		if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
+			*pc.state = before
+			// The step that created the user offers no back.
+			if irreversible {
+				pc.state.ClearBackStack()
+			}
+			// A navigate action resolves no fields.
+			if resolved.Fields == nil {
+				if resolved, err = r.resolveInputs(pc); err != nil {
+					return StepResult{}, err
+				}
+			}
+			// The attempt takes no second identifier, so a step that asks
+			// for one starts over on a new attempt.
+			if slices.ContainsFunc(resolved.Fields, func(f domain.FlowField) bool {
+				return f.Challenge == domain.FlowFieldChallengeIdentifier
+			}) {
+				if err := r.dropResolvedUser(pc, "unmet authentication requirements"); err != nil {
+					return StepResult{}, err
+				}
+			}
+			return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, nil))
+		}
+		return result, err
 	}
 
-	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
+	nextResolved, err := r.resolveStepFields(pc.ctx, pc.state, nextStep)
+	if err != nil {
+		return StepResult{}, err
+	}
+	// The attempt takes no second identifier, so navigating to a step that
+	// asks for one starts on a new attempt, as back to it does. Only a
+	// navigate action does: an outcome of the engine, such as
+	// user_already_exists, routes to the step that verifies the held user.
+	if outcome == pc.in.Action && stepActionKind(pc.currentStep, outcome) == domain.FlowActionKindNavigate &&
+		slices.ContainsFunc(nextResolved.Fields, func(f domain.FlowField) bool {
+			return f.Challenge == domain.FlowFieldChallengeIdentifier
+		}) {
+		if err := r.dropResolvedUser(pc, "forward to identification"); err != nil {
+			return StepResult{}, err
+		}
+		// The password goes with the identity, as on back.
+		delete(pc.state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+	}
+	if err := r.prefillStep(pc.ctx, pc.state, nextStep, &nextResolved); err != nil {
+		return StepResult{}, err
+	}
+	step, err := r.buildStep(pc.ctx, pc.state, nextStep, nextResolved, nil, nil, nil)
 	if err != nil {
 		return StepResult{}, err
 	}
@@ -128,7 +179,9 @@ func (r *Runtime) dropResolvedUser(pc *processCtx, reason string) error {
 		sid := pc.state.SessionID
 		attemptInput.SessionID = &sid
 	}
-	attemptID, err := r.authAttempts.Start(pc.ctx, attemptInput)
+	// The new attempt carries the same session, so the user Start reports
+	// is the SessionUserID the flow already holds.
+	attemptID, _, err := r.authAttempts.Start(pc.ctx, attemptInput)
 	if err != nil {
 		return fmt.Errorf("flow state machine: rotate auth attempt on %s: %w", reason, err)
 	}
@@ -154,7 +207,7 @@ var challengeDispatchOrder = []domain.FlowFieldChallenge{
 
 // identifierFieldsOnly keeps just the identifier-challenge entries of a
 // submission. A passkey login leg consumes exactly one value — the identifier
-// that scopes allowCredentials — but browsers post the whole form, so the
+// that binds the ceremony to a user — but browsers post the whole form, so the
 // step's other fields ride along with the action. Choosing "sign in with a
 // passkey" is not a submission of those fields: validating them fails the leg
 // on an empty required password, and dispatching them verifies that password
@@ -240,29 +293,46 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 			if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
 				continue
 			}
-			// A sign-in password is checked, not stored: [mergeCollected]
-			// has already banked it, so it is dropped here rather than
-			// carried into whatever the flow resolves next. The only
-			// on_success a login step can run is create_user, which would
-			// store it on a new account rather than the one it verified.
-			delete(state.CollectedData.AuthMethods, domain.AuthMethodPassword)
-			if state.CollectedData.UserID == "" {
-				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorSignInFirst, nil)}, nil
-			}
-			err := r.authAttempts.SubmitPassword(ctx, SubmitPasswordInput{
-				ProjectID: state.ProjectID,
-				AttemptID: state.AuthAttemptID,
-				Plain:     value,
-			})
-			if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
-				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorInvalidCredentials, err)}, nil
-			}
-			if err != nil {
-				return dispatchResult{}, fmt.Errorf("flow state machine: submit password: %w", err)
+			failure, err := r.verifySignInPassword(pc, value)
+			if err != nil || failure != nil {
+				return dispatchResult{StepError: failure}, err
 			}
 		}
 	}
 	return dispatchResult{}, nil
+}
+
+// verifySignInPassword checks a sign-in password against the flow's user, or
+// else the user of the session the flow was started for, and makes that user
+// the flow's user once it matches. A failure is the step error to render.
+//
+// A sign-in password is checked, not stored: [mergeCollected] has already
+// banked it, so it is dropped here rather than carried into whatever the flow
+// resolves next. The only on_success a login step can run is create_user,
+// which would store it on a new account rather than the one it verified.
+func (r *Runtime) verifySignInPassword(pc *processCtx, password string) (*domain.FlowStepFailure, error) {
+	state := pc.state
+	delete(state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+	userID := state.CollectedData.UserID
+	if userID == "" {
+		userID = state.SessionUserID
+	}
+	if userID == "" {
+		return domain.FlowStepFailed(StepErrorSignInFirst, nil), nil
+	}
+	err := r.authAttempts.SubmitPassword(pc.ctx, SubmitPasswordInput{
+		ProjectID: state.ProjectID,
+		AttemptID: state.AuthAttemptID,
+		Plain:     password,
+	})
+	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
+		return domain.FlowStepFailed(StepErrorInvalidCredentials, err), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("flow state machine: submit password: %w", err)
+	}
+	recordResolvedUser(state, userID)
+	return nil, nil
 }
 
 // uniqueFieldValues returns every uniquely-keyed field with a collected

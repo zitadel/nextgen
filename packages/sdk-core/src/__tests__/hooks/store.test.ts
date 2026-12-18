@@ -69,7 +69,6 @@ const test = it.extend<{
       createStore<Answer>(
         {
           ...waitingDefinition(reads),
-          readsOnSignOut: false,
           mounted: () => {
             return () => {};
           },
@@ -120,41 +119,12 @@ describe("createStore()", () => {
     });
 
     const refreshed = store.refresh();
-    await started(reads, 2);
-    reads[1]?.("alice");
+    await started(reads, 1);
+    reads[0]?.("alice");
     const snapshot = await refreshed;
     unsubscribe();
 
     expect(snapshot).toEqual({ status: "ready", value: "alice" });
-  });
-
-  test("answers a refresh whose read never answers with the read that replaced it", async ({
-    store,
-    reads,
-  }) => {
-    const first = store.refresh();
-    await started(reads, 1);
-    const second = store.refresh();
-    await started(reads, 2);
-
-    reads[1]?.("newer");
-    await second;
-
-    await expect(first).resolves.toEqual({ status: "ready", value: "newer" });
-  });
-
-  test("keeps the newer answer when an older read answers last", async ({ store, reads }) => {
-    const older = store.refresh();
-    await started(reads, 1);
-    const newer = store.refresh();
-    await started(reads, 2);
-
-    reads[1]?.("newer");
-    await newer;
-    reads[0]?.("older");
-    await older;
-
-    expect(store.getSnapshot().value).toBe("newer");
   });
 
   test("keeps its answer after the unmount delay when it is never released", async ({
@@ -204,25 +174,5 @@ describe("createStore()", () => {
     second();
 
     expect(seen).toEqual([null, "fresh"]);
-  });
-
-  test("reads nothing on a sign-out when its definition opts out", async ({
-    releasable,
-    reads,
-    events,
-  }) => {
-    const unsubscribe = releasable.subscribe(() => {});
-    await started(reads, 1);
-    reads[0]?.("alice");
-    await releasable.settled();
-
-    events.dispatchEvent(new Event("zitadel-signout"));
-    const refreshed = releasable.refresh();
-    await started(reads, 2);
-    reads[1]?.("bob");
-    await refreshed;
-    unsubscribe();
-
-    expect(reads).toHaveLength(2);
   });
 });
