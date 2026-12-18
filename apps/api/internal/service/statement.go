@@ -361,8 +361,12 @@ type IDPConnectionStatements interface {
 	// even when a newer one exists. Revision ids are unique per project. An
 	// unknown revision returns *database.NoRowFoundError. It serves both the
 	// auth attempt reading its pinned revision and the public
-	// `GET /idps/revisions/{revision_id}` read (#1252).
+	// `GET /connections/revisions/{revision_id}` read (#1252).
 	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error)
 	ListIDPConnections(ctx context.Context, filter *database.ListOptions[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 	// ListIDPConnectionRevisions pages one connection's revisions newest first.
 	// The endpoint offers no filter or sort, so page carries only the limit and
@@ -406,6 +410,10 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplicationRevisionsByID returns, in one read, the application at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error)
 	// ListApplications returns a list of applications, with each application
 	// at its newest revision. The caller should set the sort order.
 	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
@@ -1148,6 +1156,10 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// ListStoredClients returns, in one read, each stored client whose
+	// client ID is one of clientIDs, with the newest revision document of its
+	// application. A client no application of projectID holds is left out.
+	ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error)
 	// RevokeConsent deletes the consent id of userID, every refresh grant its
 	// client holds for userID, and every authorization request of the client
 	// for userID whose code is not redeemed yet, and returns the consent. One that is

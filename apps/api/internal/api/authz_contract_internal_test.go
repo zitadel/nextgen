@@ -212,14 +212,14 @@ var gateRows = []gateRow{
 	{op: "RevokeDelegation", relation: admin, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
 
 	// Identity provider connections.
-	{op: "PublishIdp", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
-	{op: "QueryIdps", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: idpCodes.readMiss},
-	{op: "GetIdp", cookie: true, relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
-	{op: "ListIdpRevisions", relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
+	{op: "PublishConnection", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
+	{op: "QueryConnections", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: idpCodes.readMiss},
+	{op: "GetConnection", cookie: true, relation: viewer, target: onResource, idField: "ConnectionID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
+	{op: "ListConnectionRevisions", relation: viewer, target: onResource, idField: "ConnectionID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
 	// The revision is read before the gate: a found revision is checked on
 	// its connection, an unknown one on its own id as the target (#2112).
 	{
-		op: "GetIdpRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
+		op: "GetConnectionRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
 		idField: "RevisionID", kind: domain.ResourceKindIDPConnection, rsiID: "idp_of_revision",
 		denied: idpCodes.denied, miss: idpCodes.readMiss,
 		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
@@ -227,7 +227,7 @@ var gateRows = []gateRow{
 		},
 	},
 	{
-		op: "GetIdpRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
+		op: "GetConnectionRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
 		idField: "RevisionID", denied: idpCodes.denied, miss: idpCodes.readMiss,
 		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
 			f.idps.EXPECT().GetRevision(gomock.Any(), c.project, c.id).Return(nil, domain.ErrIDPConnectionNotFound())
@@ -297,7 +297,7 @@ var gateRows = []gateRow{
 	// admin of its project and operators; listed to the project's admins.
 	{op: "QuerySessions", relation: admin, why: whySessionList, target: onProject, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
 	{op: "GetSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionReader, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
-	{op: "RevokeSession", object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionRevoker, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
+	{op: "RevokeSession", cookie: true, object: domain.AuthzObjectTypeSession, relation: domain.AuthzRelationSessionRevoker, target: onResource, idField: "SessionID", kind: domain.ResourceKindSession, denied: sessionCodes.denied, miss: sessionCodes.readMiss},
 
 	// Teams. A refused delete is team.permission_denied, whatever the Check
 	// answered (requireTeamDelete).

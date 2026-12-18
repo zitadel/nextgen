@@ -156,11 +156,18 @@ describe("zitadel api as the person signed in", () => {
   it("calls an operation of another project as you", async ({ dir }) => {
     await signedIn(dir);
 
-    const envelope = await api(dir, "getIdp", "idp_1", "--project", "proj_other", "--dry-run");
+    const envelope = await api(
+      dir,
+      "getConnection",
+      "idp_1",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/projects/proj_other/idps/idp_1" },
+      data: { url: "http://localhost:8080/api/v1/projects/proj_other/connections/idp_1" },
     });
   });
 
@@ -200,15 +207,15 @@ describe("zitadel api as the person signed in", () => {
     await signedIn(dir);
     const cwd = await makeProject(dir);
 
-    expect(await failed(cwd, "getIdp", "idp_1", "--dry-run")).toMatchObject({
+    expect(await failed(cwd, "getConnection", "idp_1", "--dry-run")).toMatchObject({
       status: "error",
       code: "E_VALIDATION",
       message:
         "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
     });
-    expect(await apiIn(cwd, "getPlatformIdp", "idp_1", "--dry-run")).toMatchObject({
+    expect(await apiIn(cwd, "getPlatformConnection", "idp_1", "--dry-run")).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/platform/idps/idp_1" },
+      data: { url: "http://localhost:8080/api/v1/platform/connections/idp_1" },
     });
   });
 

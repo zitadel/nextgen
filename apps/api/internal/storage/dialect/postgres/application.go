@@ -47,6 +47,10 @@ JOIN zitadel_nextgen.application_revisions r
 		` AND newer.application_id = r.application_id` +
 		` AND newer.created_at > r.created_at)`
 
+	// listApplicationRevisionsByIDStmt reads pinned revisions by their primary
+	// key. No newest-revision conjunct: a pinned read must reach a superseded row.
+	listApplicationRevisionsByIDStmt = applicationQuery + ` WHERE r.project_id = $1 AND r.id = ANY($2)`
+
 	applicationClientColumns = `SELECT project_id, application_id, id, slug, client_id, created_at` +
 		` FROM zitadel_nextgen.application_clients`
 
@@ -235,6 +239,19 @@ func (s applicationStatements) ListApplications(ctx context.Context, opts *datab
 		return nil, err
 	}
 	return &database.ListResult[*domain.Application]{Items: items, NextCursor: nextCursor}, nil
+}
+
+// ListApplicationRevisionsByID implements [service.ApplicationStatements].
+func (s applicationStatements) ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error) {
+	rows, err := s.client.Query(ctx, listApplicationRevisionsByIDStmt, projectID, revisionIDs)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	applications, err := pgx.CollectRows(rows, scanApplication)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return applications, nil
 }
 
 // ListApplicationRevisions implements [service.ApplicationStatements].

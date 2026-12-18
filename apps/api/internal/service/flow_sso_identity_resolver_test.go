@@ -1019,7 +1019,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_EmitsIdentityLinkCreated(t *testin
 	ev := f.event(domain.EventTypeIDPIdentityLinkCreated)
 	require.NotNil(t, ev)
 	assert.Equal(t, domain.EventCategoryEntity, ev.Category)
-	assert.Equal(t, "idp_identity_link", *ev.EntityType)
+	assert.Equal(t, "identity_link", *ev.EntityType)
 	assert.Equal(t, "idplink-new", *ev.EntityID)
 	assert.JSONEq(t, `{"connection_id":"idp-1","user_id":"user_new"}`, string(ev.Payload))
 	assert.NotContains(t, string(ev.Payload), "sub-1")

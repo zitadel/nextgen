@@ -63,7 +63,7 @@ describe("validateConnections", () => {
 
     expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
-      message: expect.stringContaining(".zitadel/idps/acme-workspace.json"),
+      message: expect.stringContaining(".zitadel/connections/acme-workspace.json"),
     });
   });
 
@@ -89,7 +89,7 @@ describe("validateConnections", () => {
     expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       message: expect.stringContaining(
-        ".zitadel/idps/b-okta.json: client_secret names the variable OKTA_CLIENT_SECRET",
+        ".zitadel/connections/b-okta.json: client_secret names the variable OKTA_CLIENT_SECRET",
       ),
     });
   });

@@ -364,7 +364,8 @@ function TeamSwitcher({ projectId, teamId }: { projectId: string; teamId: string
   // Switching team keeps the page of the team's list (Console ADR 0005 §2),
   // and on Users the relation it shows.
   const onUsers = useMatch({ from: "/_authed/teams/$teamId/users", shouldThrow: false });
-  const to = onUsers ? "/teams/$teamId/users" : "/teams/$teamId";
+  const onSettings = useMatch({ from: "/_authed/teams/$teamId/settings", shouldThrow: false });
+  const to = onSettings ? "/teams/$teamId/settings" : "/teams/$teamId/users";
   const search = onUsers?.search.relation ? { relation: onUsers.search.relation } : undefined;
 
   return (

@@ -425,7 +425,7 @@ describe("diffStep", () => {
     it("shows a variable reference as written", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
       await write(dir, {
-        ".zitadel/idps/google.json": '{ "client_secret": "${{ GOOGLE_CLIENT_SECRET }}" }\n',
+        ".zitadel/connections/google.json": '{ "client_secret": "${{ GOOGLE_CLIENT_SECRET }}" }\n',
       });
 
       const report = await diffStep.run(
@@ -441,7 +441,7 @@ describe("diffStep", () => {
     it("never shows the value a variable reference resolves to", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
       await write(dir, {
-        ".zitadel/idps/google.json": '{ "client_secret": "${{ GOOGLE_CLIENT_SECRET }}" }\n',
+        ".zitadel/connections/google.json": '{ "client_secret": "${{ GOOGLE_CLIENT_SECRET }}" }\n',
       });
 
       const report = await diffStep.run(

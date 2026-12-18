@@ -81,7 +81,7 @@ func newProvider(t *testing.T) *provider {
 // connection is a connection to the fake provider with every endpoint
 // overridden, so no discovery runs.
 func (p *provider) connection(authMethod TokenEndpointAuthMethod, pkce, idTokenMapping bool) Connection {
-	return Connection{RevisionID: "idprev_1", SubjectClaim: "sub", OIDC: OIDCConnection{
+	return Connection{RevisionID: "connrev_1", SubjectClaim: "sub", OIDC: OIDCConnection{
 		Issuer:                  p.srv.URL,
 		ClientID:                "client",
 		Scopes:                  []string{"openid"},
@@ -728,7 +728,7 @@ func TestCallback(t *testing.T) {
 		Subject:    "user-1",
 		Claims:     map[string]any{"email": "ada@example.test", "givenName": "Ada"},
 		Verified:   map[string]bool{"email": true, "givenName": true},
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 	}
 
 	tests := []struct {
@@ -750,7 +750,7 @@ func TestCallback(t *testing.T) {
 				conn.ClaimMapping, conn.VerifiedClaims = mapping, verified
 				return conn
 			},
-			req:  CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:  CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			want: wantIdentity,
 		},
 		{
@@ -760,7 +760,7 @@ func TestCallback(t *testing.T) {
 				conn.ClaimMapping, conn.VerifiedClaims = mapping, verified
 				return conn
 			},
-			req:  CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_1", ClientSecret: "the-secret"},
+			req:  CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", ClientSecret: "the-secret"},
 			want: wantIdentity,
 		},
 		{
@@ -770,7 +770,7 @@ func TestCallback(t *testing.T) {
 				conn.SubjectClaim = "oid"
 				return conn
 			},
-			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			wantErr:      domain.ErrIDPSubjectInvalid(nil),
 			wantCauseMsg: "subject claim oid is absent",
 		},
@@ -783,7 +783,7 @@ func TestCallback(t *testing.T) {
 					_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 				}
 			},
-			req:     CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:     CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			wantErr: domain.ErrIDPExchangeFailed(nil),
 		},
 		{
@@ -791,7 +791,7 @@ func TestCallback(t *testing.T) {
 			conn: func(p *provider) Connection { return p.connection(ClientSecretBasic, true, true) },
 			// No handler: the provider fails the test on any request.
 			handler:      func(p *provider) http.HandlerFunc { return nil },
-			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: "https://other.example.test/callback", RevisionID: "idprev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: "https://other.example.test/callback", RevisionID: "connrev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			wantErr:      domain.ErrInternal(nil),
 			wantCauseMsg: "callback: client redirect uri differs from the one in the authorize request",
 		},
@@ -799,14 +799,14 @@ func TestCallback(t *testing.T) {
 			name:         "a client built from another revision is a wiring error",
 			conn:         func(p *provider) Connection { return p.connection(ClientSecretBasic, true, true) },
 			handler:      func(p *provider) http.HandlerFunc { return nil },
-			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_2", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:          CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_2", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			wantErr:      domain.ErrInternal(nil),
 			wantCauseMsg: "callback: client revision differs from the one in the authorize request",
 		},
 		{
 			name:         "an empty code is a wiring error",
 			conn:         func(p *provider) Connection { return p.connection(ClientSecretBasic, true, true) },
-			req:          CallbackRequest{Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "idprev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
+			req:          CallbackRequest{Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", PKCEVerifier: "the-verifier", ClientSecret: "the-secret"},
 			wantErr:      domain.ErrInternal(nil),
 			wantCauseMsg: "callback: code is empty",
 		},
@@ -967,7 +967,7 @@ func TestCallbackLeaksNothing(t *testing.T) {
 		email    = "planted@example.test"
 		query    = "tenant=planted-query"
 	)
-	req := CallbackRequest{Code: code, Nonce: nonce, RedirectURI: redirectURI, RevisionID: "idprev_1", PKCEVerifier: verifier, ClientSecret: secret}
+	req := CallbackRequest{Code: code, Nonce: nonce, RedirectURI: redirectURI, RevisionID: "connrev_1", PKCEVerifier: verifier, ClientSecret: secret}
 	// attempt is the fixture's id_token claim set with this attempt's nonce.
 	attempt := func(p *provider) map[string]any {
 		claims := p.claims()

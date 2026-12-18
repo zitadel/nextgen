@@ -64,13 +64,13 @@ describe("a provider selection", () => {
     const selection: ProviderSelection = { kind: "custom", connection: acme };
 
     expect(selection).toEqual({ kind: "custom", connection: acme });
-    expect(selection && selectionName(selection)).toBe("custom");
+    expect(selection && selectionName(selection)).toBe("oidc");
     expect(selection && providerOf(selection).slug).toBe("acme-sso");
     expect(selection && providerOf(selection).displayName).toBe("Acme SSO");
   });
 
   it("is not a custom provider without the settings that describe it", () => {
-    expect(parseProviderSelection("custom")).toBeUndefined();
+    expect(parseProviderSelection("oidc")).toBeUndefined();
   });
 
   it("is nothing for a name no provider answers to", () => {

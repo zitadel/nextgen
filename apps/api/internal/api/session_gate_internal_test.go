@@ -17,8 +17,9 @@ import (
 // sessions are listed to its admins only. The gate contract pins the Checks
 // each asks; this runs the session's-own-user arm the contract's principals
 // cannot reach (no Console principal is homed in the session's project) and
-// what each answer lets through. The handlers are called directly: the spec
-// still admits only the project secret to them (ADR 094 §12 opens them later).
+// what each answer lets through. The handlers are called directly. The spec
+// admits a project secret and a person's token to all three, and the session
+// cookie to revokeSession only.
 func TestSessionGates(t *testing.T) {
 	t.Parallel()
 

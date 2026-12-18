@@ -1837,7 +1837,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), idp_id (equals), issuer (equals), active (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), connection_id (equals), issuer (equals), active (equals).",
           "type": "option",
           "multiple": true
         },
@@ -2181,7 +2181,7 @@
     {
       "id": "login",
       "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
       "args": [],
       "flags": [
         {
@@ -2381,223 +2381,40 @@
       ]
     },
     {
-      "id": "auth-method passkey disable",
+      "id": "connection add",
       "group": "Sign-in",
-      "description": "Disable passkey sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method passkey disable"
-        },
-        {
-          "command": "auth-method passkey disable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method passkey enable",
-      "group": "Sign-in",
-      "description": "Enable passkey sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method passkey enable"
-        },
-        {
-          "command": "auth-method passkey enable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method password disable",
-      "group": "Sign-in",
-      "description": "Disable password sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method password disable"
-        },
-        {
-          "command": "auth-method password disable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method password enable",
-      "group": "Sign-in",
-      "description": "Enable password sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method password enable"
-        },
-        {
-          "command": "auth-method password enable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method sso disable",
-      "group": "Sign-in",
-      "description": "Remove an identity provider from a user schema.",
-      "args": [],
-      "flags": [
+      "description": "Add a sign-in connection from the catalog, or any OpenID Connect provider, and offer it on the login.",
+      "args": [
         {
           "name": "provider",
-          "description": "Identity provider to remove.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method sso disable --provider google"
-        },
-        {
-          "command": "auth-method sso disable --provider google --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method sso enable",
-      "group": "Sign-in",
-      "description": "Add an identity provider to a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "provider",
-          "description": "Identity provider to enable, or \"custom\" for a custom OpenID Connect (OIDC) provider.",
-          "type": "option",
+          "description": "Provider to connect, or \"oidc\" for any other OpenID Connect provider.",
           "options": [
             "google",
             "claude",
             "chatgpt",
-            "custom"
+            "oidc"
           ]
-        },
+        }
+      ],
+      "flags": [
         {
           "name": "slug",
-          "description": "Name of the custom connection. Schemas and flows refer to it by this.",
+          "description": "With oidc: name of the connection. Schemas and flows refer to it by this.",
           "type": "option"
         },
         {
           "name": "display-name",
-          "description": "Name shown on the custom connection's sign-in button.",
+          "description": "With oidc: name shown on the connection's sign-in button.",
           "type": "option"
         },
         {
           "name": "issuer",
-          "description": "Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.",
+          "description": "With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.",
           "type": "option"
         },
         {
           "name": "scopes",
-          "description": "Scopes the custom connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
+          "description": "With oidc: scopes the connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
           "type": "option"
         },
         {
@@ -2635,31 +2452,214 @@
       ],
       "examples": [
         {
-          "command": "auth-method sso enable --provider google"
+          "command": "connection add google"
         },
         {
-          "command": "auth-method sso enable --provider google --schema customers"
+          "command": "connection add google --schema customers"
         },
         {
-          "command": "auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt"
+          "command": "connection add google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt"
         },
         {
-          "command": "auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example"
+          "command": "connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example"
         },
         {
-          "command": "auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt"
+          "command": "connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt"
         }
       ]
     },
     {
-      "id": "idp create",
+      "id": "connection remove",
       "group": "Sign-in",
-      "description": "Create an identity provider connection.",
+      "description": "Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.",
+      "args": [
+        {
+          "name": "provider",
+          "description": "Slug of the connection to take off the login, such as google."
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "connection remove google"
+        },
+        {
+          "command": "connection remove google --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in passkey disable",
+      "group": "Sign-in",
+      "description": "Disable passkey sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in passkey disable"
+        },
+        {
+          "command": "sign-in passkey disable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in passkey enable",
+      "group": "Sign-in",
+      "description": "Enable passkey sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in passkey enable"
+        },
+        {
+          "command": "sign-in passkey enable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in password disable",
+      "group": "Sign-in",
+      "description": "Disable password sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in password disable"
+        },
+        {
+          "command": "sign-in password disable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in password enable",
+      "group": "Sign-in",
+      "description": "Enable password sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in password enable"
+        },
+        {
+          "command": "sign-in password enable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "connection create",
+      "group": "Sign-in",
+      "description": "Create a connection.",
       "args": [],
       "flags": [
         {
           "name": "slug",
-          "description": "(required) Stable identifier of the identity provider.",
+          "description": "(required) Stable identifier of the connection.",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
@@ -2869,24 +2869,24 @@
       ],
       "examples": [
         {
-          "command": "idp create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json"
+          "command": "connection create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json"
         },
         {
-          "command": "idp create --data '{...}' --json"
+          "command": "connection create --data '{...}' --json"
         },
         {
-          "command": "idp create --file ./identity-provider-connection.json"
+          "command": "connection create --file ./connection.json"
         }
       ]
     },
     {
-      "id": "idp get",
+      "id": "connection get",
       "group": "Sign-in",
-      "description": "Get one identity provider connection by id.",
+      "description": "Get one connection by id.",
       "args": [
         {
           "name": "id",
-          "description": "identity provider connection id",
+          "description": "connection id",
           "required": true
         }
       ],
@@ -2921,17 +2921,17 @@
       ],
       "examples": [
         {
-          "command": "idp get <id>"
+          "command": "connection get <id>"
         },
         {
-          "command": "idp get <id> --json"
+          "command": "connection get <id> --json"
         }
       ]
     },
     {
-      "id": "idp list",
+      "id": "connection list",
       "group": "Sign-in",
-      "description": "List identity provider connections.",
+      "description": "List connections.",
       "args": [],
       "flags": [
         {
@@ -3001,13 +3001,13 @@
       ],
       "examples": [
         {
-          "command": "idp list --json"
+          "command": "connection list --json"
         },
         {
-          "command": "idp list --all --json"
+          "command": "connection list --all --json"
         },
         {
-          "command": "idp list --filter slug=equals:<value> --sort slug:desc"
+          "command": "connection list --filter slug=equals:<value> --sort slug:desc"
         }
       ]
     },

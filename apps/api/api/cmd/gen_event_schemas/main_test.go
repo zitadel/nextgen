@@ -204,10 +204,10 @@ func TestWebhookYAML(t *testing.T) {
 func TestWebhookOperationID(t *testing.T) {
 	t.Parallel()
 	for et, want := range map[string]string{
-		"user.created":              "userCreated",
-		"request.api":               "requestApi",
-		"auth.attempt.handed_off":   "authAttemptHandedOff",
-		"idp.identity_link.created": "idpIdentityLinkCreated",
+		"user.created":                     "userCreated",
+		"request.api":                      "requestApi",
+		"auth.attempt.handed_off":          "authAttemptHandedOff",
+		"connection.identity_link.created": "connectionIdentityLinkCreated",
 	} {
 		assert.Equal(t, want, webhookOperationID(et), et)
 	}
