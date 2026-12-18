@@ -238,9 +238,13 @@ function sameAnswer<T>(a: StoreSnapshot<T>, b: StoreSnapshot<T>): boolean {
  * @returns The failure a definition shapes into a snapshot.
  */
 function failureOf(error: unknown): ZitadelStoreFailure {
-  return error instanceof NoProjectError
-    ? { reason: "no_project" }
-    : { reason: "read_failed", error };
+  if (error instanceof NoProjectError) {
+    return { reason: "no_project" };
+  }
+  return {
+    reason: "read_failed",
+    error,
+  };
 }
 
 /**
@@ -285,7 +289,10 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       return definition.loading;
     }
     if (shown === null || !sameAnswer(shown.from, from)) {
-      shown = { from, view: viewOf(from, shown?.view ?? definition.loading) };
+      shown = {
+        from,
+        view: viewOf(from, shown?.view ?? definition.loading),
+      };
     }
     return shown.view;
   }
@@ -294,8 +301,12 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     if (from.status === "loading") {
       return definition.loading;
     }
-    const answer =
-      from.status === "ready" ? from.data : definition.failed(previous, failureOf(from.error));
+    let answer: S;
+    if (from.status === "ready") {
+      answer = from.data;
+    } else {
+      answer = definition.failed(previous, failureOf(from.error));
+    }
     const shaped = definition.published ? definition.published(previous, answer) : answer;
     Object.freeze(shaped);
     return shaped;

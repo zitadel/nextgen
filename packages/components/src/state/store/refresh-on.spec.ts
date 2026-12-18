@@ -11,7 +11,9 @@ import { Store } from "./store.js";
 function build() {
   const tab = new EventTarget();
   const answers = ["alice", "bob"].values();
-  const store = new Store<string | undefined>(() => Promise.resolve(answers.next().value));
+  const store = new Store<string | undefined>(() => {
+    return Promise.resolve(answers.next().value);
+  });
   let listening = 0;
   refreshOn(store, (signal) => {
     tab.addEventListener("change", signal);
@@ -21,7 +23,13 @@ function build() {
       listening -= 1;
     };
   });
-  return { store, tab, listeners: () => listening };
+  return {
+    store,
+    tab,
+    listeners: () => {
+      return listening;
+    },
+  };
 }
 
 describe("refreshOn", () => {
@@ -55,7 +63,15 @@ describe("refreshOn", () => {
       stop();
       await vi.advanceTimersByTimeAsync(1000);
 
-      expect({ before, during, after: listeners() }).toEqual({ before: 0, during: 1, after: 0 });
+      expect({
+        before,
+        during,
+        after: listeners(),
+      }).toEqual({
+        before: 0,
+        during: 1,
+        after: 0,
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -339,9 +339,11 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   override render() {
     if (!this.session.userId) {
-      return this.session.refusedRedirect && !this.templateMode
-        ? html`<div class="error-bar" role="alert">${this.session.errorMessage}</div>`
-        : nothing;
+      const showRefused = this.session.refusedRedirect && !this.templateMode;
+      if (showRefused) {
+        return html`<div class="error-bar" role="alert">${this.session.errorMessage}</div>`;
+      }
+      return nothing;
     }
     if (this.templateMode) {
       // Rendering happens into the light DOM via `projectTemplate`. The

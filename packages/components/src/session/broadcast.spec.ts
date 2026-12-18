@@ -244,7 +244,10 @@ describe("SessionBroadcast", () => {
   });
 
   it.for([
-    { when: "absent", channel: undefined },
+    {
+      when: "absent",
+      channel: undefined,
+    },
     {
       when: "refused by the browser",
       channel: class {

@@ -214,7 +214,10 @@ export class SessionController implements ReactiveController {
       await Session.of(this.resolve().project).signOut({
         redirectTo: allowed ? redirectTo : undefined,
         target: this.host,
-        detail: { display: this.display, identifier: this.identifier },
+        detail: {
+          display: this.display,
+          identifier: this.identifier,
+        },
         always: true,
       });
     } catch (error) {

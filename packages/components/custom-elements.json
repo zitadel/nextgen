@@ -13425,7 +13425,7 @@
               },
               "privacy": "private",
               "readonly": true,
-              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true }); } return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY; } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
+              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
             },
             {
               "kind": "field",

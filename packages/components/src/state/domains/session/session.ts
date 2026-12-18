@@ -48,7 +48,12 @@ export type SignOutOptions = {
   /**
    * The detail of `zitadel-signout`.
    */
-  readonly detail?: { readonly display: string; readonly identifier: string } | undefined;
+  readonly detail?:
+    | {
+        readonly display: string;
+        readonly identifier: string;
+      }
+    | undefined;
   /**
    * Fires `zitadel-signout` also when there was no session to end, as the sign-out buttons do.
    */
@@ -95,9 +100,18 @@ export class Session {
       try {
         const session = await getSession(this.client, project);
         if (session === null) {
-          return Object.freeze({ user: null, otherProject: true });
+          return Object.freeze({
+            user: null,
+            otherProject: true,
+          });
         }
-        return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY;
+        if (!session.user_id) {
+          return NOBODY;
+        }
+        return Object.freeze({
+          user: session,
+          otherProject: false,
+        });
       } catch (error) {
         if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) {
           return NOBODY;
@@ -229,8 +243,14 @@ export class Session {
     const { target } = options;
     const removed = target !== undefined && target instanceof Node && !target.isConnected;
     const wanted = options.redirectTo || undefined;
-    const redirectTo = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
-    const host = target === undefined || removed ? document : target;
+    let redirectTo: string | undefined = wanted;
+    if (removed || (wanted && !Session.allows(wanted))) {
+      redirectTo = undefined;
+    }
+    let host: EventTarget = document;
+    if (target !== undefined && !removed) {
+      host = target;
+    }
     if (ended || (options.always && first)) {
       const shown = asked.data?.user?.user;
       const detail = options.detail ?? {

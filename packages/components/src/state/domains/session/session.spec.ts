@@ -43,7 +43,10 @@ const it = test.extend<
     async ({}, use) => {
       const server = setupServer(
         http.get("*/sessions/me", () => {
-          return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "alice" });
+          return HttpResponse.json({
+            project_id: PROJECT.projectId,
+            user_id: "alice",
+          });
         }),
         http.get("*/sessions/me/csrf", () => {
           return HttpResponse.json({ csrf_token: "csrf" });
@@ -83,7 +86,10 @@ describe("Session", () => {
 
     await session.settled();
 
-    expect(session.get().data).toEqual({ user: null, otherProject: false });
+    expect(session.get().data).toEqual({
+      user: null,
+      otherProject: false,
+    });
   });
 
   it.for(["", null])(
@@ -91,20 +97,38 @@ describe("Session", () => {
     async (userId, { server, session }) => {
       server.use(
         http.get("*/sessions/me", () => {
-          return HttpResponse.json({ project_id: PROJECT.projectId, user_id: userId });
+          return HttpResponse.json({
+            project_id: PROJECT.projectId,
+            user_id: userId,
+          });
         }),
       );
 
       await session.settled();
 
-      expect(session.get().data).toEqual({ user: null, otherProject: false });
+      expect(session.get().data).toEqual({
+        user: null,
+        otherProject: false,
+      });
     },
   );
 
   it.for([
-    { answer: "a 404 of another route", status: 404, body: '{"code":"route.not_found"}' },
-    { answer: "a 403 for CSRF", status: 403, body: '{"code":"auth.csrf_invalid"}' },
-    { answer: "a 404 HTML page", status: 404, body: "<!DOCTYPE html><h1>404</h1>" },
+    {
+      answer: "a 404 of another route",
+      status: 404,
+      body: '{"code":"route.not_found"}',
+    },
+    {
+      answer: "a 403 for CSRF",
+      status: 403,
+      body: '{"code":"auth.csrf_invalid"}',
+    },
+    {
+      answer: "a 404 HTML page",
+      status: 404,
+      body: "<!DOCTYPE html><h1>404</h1>",
+    },
   ])("does not read $answer as signed out", async ({ status, body }, { server, session }) => {
     server.use(
       http.get("*/sessions/me", () => {
@@ -139,7 +163,10 @@ describe("Session", () => {
       await session.settled();
       server.use(
         http.get("*/sessions/me", () => {
-          return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+          return HttpResponse.json({
+            project_id: PROJECT.projectId,
+            user_id: "bob",
+          });
         }),
       );
 
@@ -169,7 +196,12 @@ describe("Session", () => {
   });
 
   it.for([
-    { answer: "404 sess.not_found", status: 404, code: "sess.not_found", otherProject: false },
+    {
+      answer: "404 sess.not_found",
+      status: 404,
+      code: "sess.not_found",
+      otherProject: false,
+    },
     {
       answer: "403 sess.project_mismatch",
       status: 403,
@@ -181,13 +213,22 @@ describe("Session", () => {
     async ({ status, code, otherProject }, { server, session }) => {
       server.use(
         http.get("*/sessions/me", () => {
-          return HttpResponse.json({ code, message: code }, { status });
+          return HttpResponse.json(
+            {
+              code,
+              message: code,
+            },
+            { status },
+          );
         }),
       );
 
       await session.settled();
 
-      expect(session.get().data).toEqual({ user: null, otherProject });
+      expect(session.get().data).toEqual({
+        user: null,
+        otherProject,
+      });
     },
   );
 
@@ -197,20 +238,29 @@ describe("Session", () => {
   }) => {
     server.use(
       http.get("*/sessions/me", () => {
-        return HttpResponse.json({ project_id: "another", user_id: "alice" });
+        return HttpResponse.json({
+          project_id: "another",
+          user_id: "alice",
+        });
       }),
     );
 
     await session.settled();
 
-    expect(session.get().data).toEqual({ user: null, otherProject: true });
+    expect(session.get().data).toEqual({
+      user: null,
+      otherProject: true,
+    });
   });
 
   it("shows the new user after a sign-in", async ({ server, session }) => {
     await session.settled();
     server.use(
       http.get("*/sessions/me", () => {
-        return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+        return HttpResponse.json({
+          project_id: PROJECT.projectId,
+          user_id: "bob",
+        });
       }),
     );
 
@@ -231,7 +281,11 @@ describe("Session", () => {
     await session.settled();
     const before = session.get();
 
-    await expect(session.signIn(() => Promise.reject(new Error("refused")))).rejects.toThrow();
+    await expect(
+      session.signIn(() => {
+        return Promise.reject(new Error("refused"));
+      }),
+    ).rejects.toThrow();
 
     expect(session.get()).toBe(before);
   });
@@ -239,23 +293,48 @@ describe("Session", () => {
 
 describe("Session.of", () => {
   it.for([
-    { other: "the same project", project: {}, same: true },
+    {
+      other: "the same project",
+      project: {},
+      same: true,
+    },
     {
       other: "a trailing slash on the proxy path",
       project: { proxyPath: `${PROJECT.proxyPath}/` },
       same: true,
     },
-    { other: "another project id", project: { projectId: "another" }, same: false },
+    {
+      other: "another project id",
+      project: { projectId: "another" },
+      same: false,
+    },
     {
       other: "another proxy path",
       project: { proxyPath: "http://localhost/elsewhere" },
       same: false,
     },
-    { other: "another publishable key", project: { publishableKey: "pk_other" }, same: false },
-    { other: "the platform session", project: { platform: true }, same: false },
-    { other: "another url", project: { url: "https://elsewhere.test.invalid" }, same: false },
+    {
+      other: "another publishable key",
+      project: { publishableKey: "pk_other" },
+      same: false,
+    },
+    {
+      other: "the platform session",
+      project: { platform: true },
+      same: false,
+    },
+    {
+      other: "another url",
+      project: { url: "https://elsewhere.test.invalid" },
+      same: false,
+    },
   ])("returns the same session for $other: $same", ({ project, same }) => {
-    expect(Session.of({ ...PROJECT, ...project }) === Session.of(PROJECT)).toBe(same);
+    expect(
+      Session.of({
+        ...PROJECT,
+        ...project,
+      }) === Session.of(PROJECT),
+    ).toBe(same);
   });
 });
 
@@ -265,12 +344,23 @@ describe("Session.signOut", () => {
 
     await expect(session.signOut()).resolves.toBe(true);
 
-    expect(session.get().data).toEqual({ user: null, otherProject: false });
+    expect(session.get().data).toEqual({
+      user: null,
+      otherProject: false,
+    });
   });
 
   it.for([
-    { found: "a session to end", status: 200, body: { csrf_token: "csrf" } },
-    { found: "no session left to end", status: 401, body: { code: "auth.unauthorized" } },
+    {
+      found: "a session to end",
+      status: 200,
+      body: { csrf_token: "csrf" },
+    },
+    {
+      found: "no session left to end",
+      status: 401,
+      body: { code: "auth.unauthorized" },
+    },
   ])(
     "keeps showing nobody, without reading again, once it finds $found",
     async ({ status, body }, { server, session }) => {
@@ -284,7 +374,10 @@ describe("Session.signOut", () => {
       await session.signOut();
       await session.settled();
 
-      expect(session.get().data).toEqual({ user: null, otherProject: false });
+      expect(session.get().data).toEqual({
+        user: null,
+        otherProject: false,
+      });
     },
   );
 
@@ -295,7 +388,10 @@ describe("Session.signOut", () => {
 
     await session.signOut({ redirectTo: "javascript:void(0)" });
 
-    expect(session.get().data).toEqual({ user: null, otherProject: false });
+    expect(session.get().data).toEqual({
+      user: null,
+      otherProject: false,
+    });
   });
 
   it("fires zitadel-signout with the detail it was given", async ({
@@ -303,9 +399,15 @@ describe("Session.signOut", () => {
     target,
     signouts,
   }) => {
-    const detail = { display: "Alice", identifier: "alice@example.com" };
+    const detail = {
+      display: "Alice",
+      identifier: "alice@example.com",
+    };
 
-    await session.signOut({ target, detail });
+    await session.signOut({
+      target,
+      detail,
+    });
 
     expect(signouts).toEqual([detail]);
   });
@@ -321,7 +423,10 @@ describe("Session.signOut", () => {
         return HttpResponse.json({
           project_id: PROJECT.projectId,
           user_id: "alice",
-          user: { display: "Alice", identifier: "alice@example.com" },
+          user: {
+            display: "Alice",
+            identifier: "alice@example.com",
+          },
         });
       }),
     );
@@ -329,7 +434,12 @@ describe("Session.signOut", () => {
 
     await session.signOut({ target });
 
-    expect(signouts).toEqual([{ display: "Alice", identifier: "alice@example.com" }]);
+    expect(signouts).toEqual([
+      {
+        display: "Alice",
+        identifier: "alice@example.com",
+      },
+    ]);
   });
 
   it("fires while the user is still shown, so a listener on screen hears it", async ({
@@ -352,8 +462,14 @@ describe("Session.signOut", () => {
   });
 
   it.for([
-    { always: false, fired: 0 },
-    { always: true, fired: 1 },
+    {
+      always: false,
+      fired: 0,
+    },
+    {
+      always: true,
+      fired: 1,
+    },
   ])(
     "fires $fired time(s) without a session to end when always is $always",
     async ({ always, fired }, { server, session, target, signouts }) => {
@@ -363,7 +479,12 @@ describe("Session.signOut", () => {
         }),
       );
 
-      await expect(session.signOut({ target, always })).resolves.toBe(false);
+      await expect(
+        session.signOut({
+          target,
+          always,
+        }),
+      ).resolves.toBe(false);
 
       expect(signouts).toHaveLength(fired);
     },
@@ -390,7 +511,10 @@ describe("Session.signOut", () => {
 
     const ended = await Promise.all([session.signOut({ target }), session.signOut({ target })]);
 
-    expect({ ended, fired: signouts.length }).toEqual({
+    expect({
+      ended,
+      fired: signouts.length,
+    }).toEqual({
       ended: [true, false],
       fired: 1,
     });
@@ -402,8 +526,14 @@ describe("Session.signOut", () => {
     signouts,
   }) => {
     await Promise.all([
-      session.signOut({ target, always: true }),
-      session.signOut({ target, always: true }),
+      session.signOut({
+        target,
+        always: true,
+      }),
+      session.signOut({
+        target,
+        always: true,
+      }),
     ]);
 
     expect(signouts).toHaveLength(1);
@@ -415,7 +545,10 @@ describe("Session.signOut", () => {
       http.delete("*/sessions/me", async () => {
         server.use(
           http.get("*/sessions/me", () => {
-            return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+            return HttpResponse.json({
+              project_id: PROJECT.projectId,
+              user_id: "bob",
+            });
           }),
         );
         await session.refresh();
@@ -445,7 +578,13 @@ describe("Session.signOut", () => {
 
     await expect(session.signOut({ target })).rejects.toThrow();
 
-    expect({ same: session.get() === before, signouts }).toEqual({ same: true, signouts: [] });
+    expect({
+      same: session.get() === before,
+      signouts,
+    }).toEqual({
+      same: true,
+      signouts: [],
+    });
   });
 
   it("asks the server again after a revoke that failed", async ({ server, session }) => {
@@ -500,8 +639,14 @@ describe("Session.signOut", () => {
   });
 
   it.for([
-    { connected: true, hash: "#left" },
-    { connected: false, hash: "" },
+    {
+      connected: true,
+      hash: "#left",
+    },
+    {
+      connected: false,
+      hash: "",
+    },
   ])(
     "ends on hash '$hash' when the target is connected: $connected",
     async ({ connected, hash }, { session }) => {
@@ -511,7 +656,10 @@ describe("Session.signOut", () => {
       }
 
       try {
-        await session.signOut({ target: element, redirectTo: "#left" });
+        await session.signOut({
+          target: element,
+          redirectTo: "#left",
+        });
 
         expect(window.location.hash).toBe(hash);
       } finally {
@@ -528,13 +676,19 @@ describe("Session.signOut", () => {
     server.use(
       http.get("*/sessions/me", () => {
         return HttpResponse.json(
-          { code: "sess.project_mismatch", message: "sess.project_mismatch" },
+          {
+            code: "sess.project_mismatch",
+            message: "sess.project_mismatch",
+          },
           { status: 403 },
         );
       }),
       http.get("*/sessions/me/csrf", () => {
         return HttpResponse.json(
-          { code: "sess.project_mismatch", message: "sess.project_mismatch" },
+          {
+            code: "sess.project_mismatch",
+            message: "sess.project_mismatch",
+          },
           { status: 403 },
         );
       }),
@@ -543,7 +697,10 @@ describe("Session.signOut", () => {
 
     await expect(session.signOut()).resolves.toBe(false);
 
-    expect(session.get().data).toEqual({ user: null, otherProject: true });
+    expect(session.get().data).toEqual({
+      user: null,
+      otherProject: true,
+    });
   });
 
   it("tells the other tabs once it ended the session", async ({ session, otherTab: tab }) => {
@@ -621,7 +778,10 @@ describe("Session.signOut", () => {
       http.get("*/sessions/me/csrf", async () => {
         server.use(
           http.get("*/sessions/me", () => {
-            return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+            return HttpResponse.json({
+              project_id: PROJECT.projectId,
+              user_id: "bob",
+            });
           }),
         );
         await session.refresh();
@@ -727,6 +887,10 @@ describe("Session.signOut", () => {
 
     const results = await Promise.allSettled([session.signOut(), session.signOut()]);
 
-    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    expect(
+      results.map((result) => {
+        return result.status;
+      }),
+    ).toEqual(["rejected", "rejected"]);
   });
 });

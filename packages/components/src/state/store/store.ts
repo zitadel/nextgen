@@ -96,7 +96,12 @@ export class Store<T> {
     const held = this.current;
     void this.read();
     if (held.status !== "loading") {
-      this.atom.set(Object.freeze({ ...held, refreshing: true }));
+      this.atom.set(
+        Object.freeze({
+          ...held,
+          refreshing: true,
+        }),
+      );
     }
     await this.idle();
   }
@@ -123,7 +128,14 @@ export class Store<T> {
     if (held.status === "ready" && held.data === data && !held.refreshing) {
       return;
     }
-    this.atom.set(Object.freeze({ status: "ready", data, error: undefined, refreshing: false }));
+    this.atom.set(
+      Object.freeze({
+        status: "ready",
+        data,
+        error: undefined,
+        refreshing: false,
+      }),
+    );
   }
 
   /**
@@ -198,7 +210,14 @@ export class Store<T> {
     if (held.status === "failed" && held.data === undefined && !held.refreshing) {
       return;
     }
-    this.atom.set(Object.freeze({ status: "failed", data: held.data, error, refreshing: false }));
+    this.atom.set(
+      Object.freeze({
+        status: "failed",
+        data: held.data,
+        error,
+        refreshing: false,
+      }),
+    );
   }
 
   /**

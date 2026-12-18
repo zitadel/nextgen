@@ -217,28 +217,39 @@ function snapshotOf(
   }
   const user = state.data?.user ?? null;
   const isRefreshing = state.refreshing;
-  const answer: ZitadelSessionSnapshot = user?.user_id
-    ? {
-        status: "authenticated",
-        session: {
-          userId: user.user_id,
-          identifier: user.user?.identifier ?? null,
-          identifierProperty: user.user?.identifier_property ?? null,
-          display: user.user?.display ?? null,
-        },
-        error: null,
-        isRefreshing,
-      }
-    : {
-        status: state.data === undefined ? "error" : "unauthenticated",
-        session: null,
-        error: null,
-        isRefreshing,
-      };
-  const next =
-    state.status !== "failed"
-      ? answer
-      : { ...failedSession(answer, { reason: "read_failed", error: state.error }), isRefreshing };
+  let answer: ZitadelSessionSnapshot;
+  if (user?.user_id) {
+    answer = {
+      status: "authenticated",
+      session: {
+        userId: user.user_id,
+        identifier: user.user?.identifier ?? null,
+        identifierProperty: user.user?.identifier_property ?? null,
+        display: user.user?.display ?? null,
+      },
+      error: null,
+      isRefreshing,
+    };
+  } else {
+    answer = {
+      status: state.data === undefined ? "error" : "unauthenticated",
+      session: null,
+      error: null,
+      isRefreshing,
+    };
+  }
+  let next: ZitadelSessionSnapshot;
+  if (state.status !== "failed") {
+    next = answer;
+  } else {
+    next = {
+      ...failedSession(answer, {
+        reason: "read_failed",
+        error: state.error,
+      }),
+      isRefreshing,
+    };
+  }
   return Object.freeze(publishedSession(previous, next));
 }
 
@@ -360,10 +371,12 @@ class SessionView implements ZitadelSessionStore {
       }
       return null;
     }
-    const store =
-      this.source.events === document
-        ? Session.of(project)
-        : new Session(project, this.source.events);
+    let store: Session;
+    if (this.source.events === document) {
+      store = Session.of(project);
+    } else {
+      store = new Session(project, this.source.events);
+    }
     this.session = store;
     store.subscribe(() => {
       this.tell(this.getSnapshot());

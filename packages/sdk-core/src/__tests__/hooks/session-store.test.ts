@@ -91,9 +91,15 @@ describe("sessionStore()", () => {
 describe("createSessionStore()", () => {
   it("tells a subscriber the answer a widget read before it subscribed", async () => {
     applySession(BOB);
-    const project = { projectId: "sess-proj", proxyPath: "/__nextgen" };
+    const project = {
+      projectId: "sess-proj",
+      proxyPath: "/__nextgen",
+    };
     await Session.of(project).refresh();
-    const store = createSessionStore({ config: () => project, events: document });
+    const store = createSessionStore({
+      config: () => project,
+      events: document,
+    });
     const seen: string[] = [];
 
     const unsubscribe = store.subscribe((snapshot) => {
@@ -105,10 +111,19 @@ describe("createSessionStore()", () => {
   });
 
   it("tells subscribers about a change that another reader saw first", async () => {
-    const project = { projectId: "outside-read", proxyPath: "/__nextgen" };
-    applySession({ project_id: "outside-read", user_id: "user-1" });
+    const project = {
+      projectId: "outside-read",
+      proxyPath: "/__nextgen",
+    };
+    applySession({
+      project_id: "outside-read",
+      user_id: "user-1",
+    });
     const session = Session.of(project);
-    const store = createSessionStore({ config: () => project, events: document });
+    const store = createSessionStore({
+      config: () => project,
+      events: document,
+    });
     const outsider = session.subscribe(() => {
       store.getSnapshot();
     });
@@ -234,20 +249,41 @@ describe("createSessionStore()", () => {
   test.for([
     {
       attributes: "every attribute",
-      user: { display: "Bob", identifier: "bob@example.com", identifier_property: "email" },
-      shown: { display: "Bob", identifier: "bob@example.com", identifierProperty: "email" },
+      user: {
+        display: "Bob",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+      },
+      shown: {
+        display: "Bob",
+        identifier: "bob@example.com",
+        identifierProperty: "email",
+      },
     },
     {
       attributes: "no attributes",
       user: {},
-      shown: { display: null, identifier: null, identifierProperty: null },
+      shown: {
+        display: null,
+        identifier: null,
+        identifierProperty: null,
+      },
     },
   ])("shows a user with $attributes", async ({ user, shown }, { store }) => {
-    applySession({ ...BOB, user: { user_id: "user-1", ...user } });
+    applySession({
+      ...BOB,
+      user: {
+        user_id: "user-1",
+        ...user,
+      },
+    });
 
     const snapshot = await store.refresh();
 
-    expect(snapshot.session).toEqual({ userId: "user-1", ...shown });
+    expect(snapshot.session).toEqual({
+      userId: "user-1",
+      ...shown,
+    });
   });
 
   test("keeps the same session object when a refresh finds the same user", async ({ store }) => {

@@ -5,7 +5,11 @@ import { Store } from "./store.js";
 /**
  * A promise that waits until the test answers or fails it.
  */
-type Gate<T> = { promise: Promise<T>; open: (value: T) => void; fail: (error: Error) => void };
+type Gate<T> = {
+  promise: Promise<T>;
+  open: (value: T) => void;
+  fail: (error: Error) => void;
+};
 
 /**
  * Builds a promise that waits until the test lets it go.
@@ -19,7 +23,11 @@ function gate<T>(): Gate<T> {
     open = resolve;
     fail = reject;
   });
-  return { promise, open, fail };
+  return {
+    promise,
+    open,
+    fail,
+  };
 }
 
 describe("Store", () => {
@@ -38,11 +46,17 @@ describe("Store", () => {
 
   it("shows the error of a first read that failed", async () => {
     const error = new Error("offline");
-    const store = new Store<string>(() => Promise.reject(error));
+    const store = new Store<string>(() => {
+      return Promise.reject(error);
+    });
 
     await store.settled();
 
-    expect(store.snapshot.value).toMatchObject({ status: "failed", data: undefined, error });
+    expect(store.snapshot.value).toMatchObject({
+      status: "failed",
+      data: undefined,
+      error,
+    });
   });
 
   it("shows the error of a fetch that throws before it returns a promise", async () => {
@@ -53,7 +67,10 @@ describe("Store", () => {
 
     await store.settled();
 
-    expect(store.snapshot.value).toMatchObject({ status: "failed", error });
+    expect(store.snapshot.value).toMatchObject({
+      status: "failed",
+      error,
+    });
   });
 
   it("tells nobody when a quiet read finds the same data", async () => {
@@ -71,7 +88,9 @@ describe("Store", () => {
   });
 
   it("keeps the same snapshot when a first read fails again", async () => {
-    const store = new Store<string>(() => Promise.reject(new Error("offline")));
+    const store = new Store<string>(() => {
+      return Promise.reject(new Error("offline"));
+    });
     await store.settled();
     const failed = store.snapshot.value;
     const heard: unknown[] = [];
@@ -82,41 +101,64 @@ describe("Store", () => {
     await store.load();
     stop();
 
-    expect({ same: store.snapshot.value === failed, heard }).toEqual({ same: true, heard: [] });
+    expect({
+      same: store.snapshot.value === failed,
+      heard,
+    }).toEqual({
+      same: true,
+      heard: [],
+    });
   });
 
   it("keeps the data when a later read fails", async () => {
     const answers = [Promise.resolve("alice"), Promise.reject(new Error("offline"))].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     await store.settled();
 
     await store.refresh();
 
-    expect(store.snapshot.value).toMatchObject({ status: "failed", data: "alice" });
+    expect(store.snapshot.value).toMatchObject({
+      status: "failed",
+      data: "alice",
+    });
   });
 
   it("stops showing that it refreshes when the refresh of a failed first read fails", async () => {
-    const store = new Store<string>(() => Promise.reject(new Error("offline")));
+    const store = new Store<string>(() => {
+      return Promise.reject(new Error("offline"));
+    });
     await store.settled();
 
     await store.refresh();
 
-    expect(store.snapshot.value).toMatchObject({ status: "failed", refreshing: false });
+    expect(store.snapshot.value).toMatchObject({
+      status: "failed",
+      refreshing: false,
+    });
   });
 
   it("reads again on settled after a first read that failed", async () => {
     const answers = [Promise.reject(new Error("offline")), Promise.resolve("alice")].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     await store.settled();
 
     await store.settled();
 
-    expect(store.snapshot.value).toMatchObject({ status: "ready", data: "alice" });
+    expect(store.snapshot.value).toMatchObject({
+      status: "ready",
+      data: "alice",
+    });
   });
 
   it("joins a read that is already running", async () => {
     const reads: number[] = [];
-    const store = new Store(() => Promise.resolve(reads.push(1)));
+    const store = new Store(() => {
+      return Promise.resolve(reads.push(1));
+    });
 
     await Promise.all([store.load(), store.load()]);
 
@@ -125,7 +167,9 @@ describe("Store", () => {
 
   it("reads nothing once it has an answer", async () => {
     const reads: number[] = [];
-    const store = new Store(() => Promise.resolve(reads.push(1)));
+    const store = new Store(() => {
+      return Promise.resolve(reads.push(1));
+    });
     await store.settled();
 
     await store.settled();
@@ -156,11 +200,16 @@ describe("Store", () => {
 
   it("does not mark a first read as refreshing", async () => {
     const first = gate<string>();
-    const store = new Store(() => first.promise);
+    const store = new Store(() => {
+      return first.promise;
+    });
 
     const refreshing = store.refresh();
 
-    expect(store.snapshot.value).toMatchObject({ status: "loading", refreshing: false });
+    expect(store.snapshot.value).toMatchObject({
+      status: "loading",
+      refreshing: false,
+    });
     first.open("alice");
     await refreshing;
   });
@@ -168,7 +217,9 @@ describe("Store", () => {
   it("drops the answer of a read that a refresh replaced", async () => {
     const slow = gate<string>();
     const answers = [slow.promise, Promise.resolve("new")].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     const first = store.load();
     await Promise.resolve();
 
@@ -182,7 +233,9 @@ describe("Store", () => {
   it("drops the failure of a read that a refresh replaced", async () => {
     const slow = gate<string>();
     const answers = [slow.promise, Promise.resolve("new")].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     const first = store.load();
     await Promise.resolve();
 
@@ -190,13 +243,18 @@ describe("Store", () => {
     slow.fail(new Error("late"));
     await first;
 
-    expect(store.snapshot.value).toMatchObject({ status: "ready", data: "new" });
+    expect(store.snapshot.value).toMatchObject({
+      status: "ready",
+      data: "new",
+    });
   });
 
   it("resolves a refresh only once the read that replaced its own has finished", async () => {
     const second = gate<string>();
     const answers = [Promise.resolve("alice"), Promise.resolve("bob"), second.promise].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     await store.settled();
     const first = store.refresh();
 
@@ -210,7 +268,9 @@ describe("Store", () => {
   it("lets a refresh go when its own read never answers and a newer read answers", async () => {
     const never = gate<string>();
     const answers = [never.promise, Promise.resolve("newer")].values();
-    const store = new Store<string>(() => answers.next().value ?? Promise.resolve(""));
+    const store = new Store<string>(() => {
+      return answers.next().value ?? Promise.resolve("");
+    });
     const first = store.refresh();
     await Promise.resolve();
 
@@ -229,12 +289,20 @@ describe("Store", () => {
 
     store.show("bob");
 
-    expect({ data: store.snapshot.value?.data, reads }).toEqual({ data: "bob", reads: [] });
+    expect({
+      data: store.snapshot.value?.data,
+      reads,
+    }).toEqual({
+      data: "bob",
+      reads: [],
+    });
   });
 
   it("drops the answer of a read that is running when it shows data", async () => {
     const slow = gate<string>();
-    const store = new Store<string>(() => slow.promise);
+    const store = new Store<string>(() => {
+      return slow.promise;
+    });
     const loading = store.load();
 
     store.show("bob");
@@ -250,11 +318,16 @@ describe("Store", () => {
 
     store.reset();
 
-    expect(store.snapshot.value).toMatchObject({ status: "loading", data: undefined });
+    expect(store.snapshot.value).toMatchObject({
+      status: "loading",
+      data: undefined,
+    });
   });
 
   it("makes a new snapshot on reset, even while it is loading", () => {
-    const store = new Store<string>(() => new Promise<string>(() => {}));
+    const store = new Store<string>(() => {
+      return new Promise<string>(() => {});
+    });
     const before = store.snapshot.value;
 
     store.reset();
@@ -264,7 +337,9 @@ describe("Store", () => {
 
   it("makes one read when a refresh follows the first subscriber at once", async () => {
     const reads: number[] = [];
-    const store = new Store(() => Promise.resolve(reads.push(1)));
+    const store = new Store(() => {
+      return Promise.resolve(reads.push(1));
+    });
     const stop = store.snapshot.listen(() => {});
 
     await store.refresh();
@@ -275,13 +350,18 @@ describe("Store", () => {
 
   it("drops the answer of a read that is running when it resets", async () => {
     const slow = gate<string>();
-    const store = new Store<string>(() => slow.promise);
+    const store = new Store<string>(() => {
+      return slow.promise;
+    });
     const loading = store.load();
 
     store.reset();
     slow.open("old");
     await loading;
 
-    expect(store.snapshot.value).toMatchObject({ status: "loading", data: undefined });
+    expect(store.snapshot.value).toMatchObject({
+      status: "loading",
+      data: undefined,
+    });
   });
 });
