@@ -1478,13 +1478,12 @@ export interface ZitadelClientAuthState {
 /**
  * The union of the client-safe auth states.
  *
- * The client session reads return it, such as `getSession` in `@zitadel/sdk-core/session` and the
- * helpers that the framework SDKs re-export. The token is absent on purpose: use the server-side
+ * It is what a framework SDK hands to browser code after a server-side read. The token is absent on purpose: use the server-side
  * helpers when the raw token is needed.
  *
  * @example
  * ```ts
- * const auth: ZitadelClientAuthResult = await getSession();
+ * const auth: ZitadelClientAuthResult = { isAuthenticated: false, session: null };
  * if (!auth.isAuthenticated) {
  *   showSignInButton();
  * }

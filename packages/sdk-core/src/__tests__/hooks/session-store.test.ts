@@ -5,6 +5,7 @@ import {
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { Session } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
@@ -85,20 +86,82 @@ describe("sessionStore()", () => {
   it("returns the same store to every caller", () => {
     expect(sessionStore()).toBe(sessionStore());
   });
-
-  it("reads again on a sign-out dispatched on the document", async () => {
-    applySession(BOB);
-    await sessionStore().refresh();
-
-    applySession(null);
-    document.dispatchEvent(new Event("zitadel-signout"));
-    const snapshot = await sessionStore().settled();
-
-    expect(snapshot.status).toBe("unauthenticated");
-  });
 });
 
 describe("createSessionStore()", () => {
+  it("tells a subscriber the answer a widget read before it subscribed", async () => {
+    applySession(BOB);
+    const project = {
+      projectId: "sess-proj",
+      proxyPath: "/__nextgen",
+    };
+    await Session.of(project).refresh();
+    const store = createSessionStore({
+      config: () => project,
+      events: document,
+    });
+    const seen: string[] = [];
+
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+    unsubscribe();
+
+    expect(seen).toEqual(["authenticated"]);
+  });
+
+  it("tells subscribers about a change that another reader saw first", async () => {
+    const project = {
+      projectId: "outside-read",
+      proxyPath: "/__nextgen",
+    };
+    applySession({
+      project_id: "outside-read",
+      user_id: "user-1",
+    });
+    const session = Session.of(project);
+    const store = createSessionStore({
+      config: () => project,
+      events: document,
+    });
+    const outsider = session.subscribe(() => {
+      store.getSnapshot();
+    });
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+    await store.settled();
+
+    applySession(null);
+    await store.refresh();
+    unsubscribe();
+    outsider();
+
+    expect(seen.at(-1)).toBe("unauthenticated");
+  });
+
+  test("keeps telling the other subscription when the same function subscribed twice", async ({
+    store,
+  }) => {
+    applySession(BOB);
+    const seen: string[] = [];
+    const listener = (snapshot: { status: string }): void => {
+      seen.push(snapshot.status);
+    };
+    const first = store.subscribe(listener);
+    const second = store.subscribe(listener);
+    await store.settled();
+    first();
+    seen.length = 0;
+
+    applySession(null);
+    await store.refresh();
+    second();
+
+    expect(seen).toContain("unauthenticated");
+  });
+
   test("reads nothing more when a later subscriber finds a failed read", async ({
     unconfigured,
   }) => {
@@ -160,6 +223,24 @@ describe("createSessionStore()", () => {
     expect(store.getSnapshot()).toBe(store.getServerSnapshot());
   });
 
+  test("shows loading, never an error, while the first read runs", async ({ store, mock }) => {
+    applySession(BOB);
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+
+    await Promise.resolve();
+    gate.open();
+    await store.refresh();
+    unsubscribe();
+
+    expect(seen).not.toContain("error");
+    expect(store.getSnapshot().status).toBe("authenticated");
+  });
+
   test("publishes the answer of a read to its subscribers", async ({ store }) => {
     applySession(null);
     const seen: string[] = [];
@@ -184,6 +265,46 @@ describe("createSessionStore()", () => {
     unsubscribe();
 
     expect(snapshot).toMatchObject({ status: "authenticated", session: { display: "Bob" } });
+  });
+
+  test.for([
+    {
+      attributes: "every attribute",
+      user: {
+        display: "Bob",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+      },
+      shown: {
+        display: "Bob",
+        identifier: "bob@example.com",
+        identifierProperty: "email",
+      },
+    },
+    {
+      attributes: "no attributes",
+      user: {},
+      shown: {
+        display: null,
+        identifier: null,
+        identifierProperty: null,
+      },
+    },
+  ])("shows a user with $attributes", async ({ user, shown }, { store }) => {
+    applySession({
+      ...BOB,
+      user: {
+        user_id: "user-1",
+        ...user,
+      },
+    });
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot.session).toEqual({
+      userId: "user-1",
+      ...shown,
+    });
   });
 
   test("keeps the same session object when a refresh finds the same user", async ({ store }) => {
@@ -211,14 +332,14 @@ describe("createSessionStore()", () => {
     expect(store.getSnapshot().status).toBe("authenticated");
   });
 
-  test("sees a sign-out while nothing subscribes", async ({ store, events }) => {
+  test("sees another tab's sign-out while nothing subscribes", async ({ store, events }) => {
     applySession(BOB);
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
     unsubscribe();
 
     applySession(null);
-    events.dispatchEvent(new Event("zitadel-signout"));
+    events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
     const snapshot = await store.settled();
 
     expect(snapshot.status).toBe("unauthenticated");
@@ -267,7 +388,7 @@ describe("createSessionStore()", () => {
     unsubscribe();
   });
 
-  test("reads again when a sign-out lands while an earlier read is still running", async ({
+  test("reads again when another tab's change lands while an earlier read is still running", async ({
     store,
     events,
     mock,
@@ -278,7 +399,7 @@ describe("createSessionStore()", () => {
     const unsubscribe = store.subscribe(() => {});
     applySession(null);
 
-    events.dispatchEvent(new Event("zitadel-signout"));
+    events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
 
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("unauthenticated");

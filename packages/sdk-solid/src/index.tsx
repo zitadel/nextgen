@@ -486,8 +486,8 @@ export type {
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes are passed to the element with Solid's
  * `attr:` prefix, because Solid would otherwise assign them to a custom element as properties.
@@ -550,9 +550,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-logout>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
@@ -597,9 +595,7 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-session>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
