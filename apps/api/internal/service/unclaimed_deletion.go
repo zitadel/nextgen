@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -79,10 +81,14 @@ func (c UnclaimedDeletionConfig) Validate() error {
 }
 
 // UnclaimedDeletionReport is what one run of the job did: the projects it
-// deleted, or, in a dry run, would have deleted.
+// deleted, or, in a dry run, would have deleted, and the ones the platform
+// said a team holds, which the cell now records as claimed.
 type UnclaimedDeletionReport struct {
 	DryRun  bool
 	Deleted []domain.UnclaimedProject
+	// Claimed are the projects the cell believed unclaimed and a team holds
+	// on the platform: a claim whose answer the cell never got.
+	Claimed []domain.UnclaimedProject
 	// Skipped counts the projects a team came to hold, or another run
 	// deleted, between the read and the deletion.
 	Skipped int
@@ -99,13 +105,36 @@ type UnclaimedDeletionReport struct {
 // with the system as actor, and queues the deletion for the platform
 // (PlatformSync). A project deleted already is skipped, so two runs at once,
 // or one run again after a failure, delete each project once.
+//
+// Asking the platform (AskingPlatform), the job first asks it which team
+// holds each project the cell believes unclaimed, the young ones included:
+// a claim the platform recorded but whose answer the cell lost leaves the
+// cell believing so while the team works on the project. Such a project is
+// recorded claimed, never deleted; and while the platform cannot answer,
+// nothing is deleted.
 type UnclaimedDeletion struct {
-	pool   StatementPool
-	sync   PlatformSync
-	access PlatformAccess
-	cellID string
-	cfg    UnclaimedDeletionConfig
-	now    func() time.Time
+	pool     StatementPool
+	sync     PlatformSync
+	platform PlatformHolders
+	access   PlatformAccess
+	cellID   string
+	cfg      UnclaimedDeletionConfig
+	now      func() time.Time
+}
+
+// PlatformHolders is what the job asks the platform (cphttp.Client): which
+// team holds each of the cell's projects, and to forget the answers the cell
+// keeps about a project whose holder it learned.
+type PlatformHolders interface {
+	ProjectHolders(ctx context.Context, projectIDs []string) ([]cell.ProjectHolder, error)
+	ForgetProject(projectID string)
+}
+
+// AskingPlatform has the job ask platform which team holds a project before
+// it deletes it, and record the claims the cell did not know of.
+func (d *UnclaimedDeletion) AskingPlatform(platform PlatformHolders) *UnclaimedDeletion {
+	d.platform = platform
+	return d
 }
 
 // NewUnclaimedDeletion deletes the unclaimed projects of cellID in pool,
@@ -140,7 +169,13 @@ func (d *UnclaimedDeletion) Perform(ctx context.Context) (_ *UnclaimedDeletionRe
 	defer end(&err)
 
 	now := d.now()
-	createdBefore := now.Add(-d.cfg.Window)
+	expired := now.Add(-d.cfg.Window)
+	// Asking the platform, every project the cell believes unclaimed is
+	// read, to learn of the claims it missed; only the expired are deleted.
+	createdBefore := expired
+	if d.platform != nil {
+		createdBefore = now
+	}
 	report := &UnclaimedDeletionReport{DryRun: d.cfg.DryRun}
 	var (
 		after  domain.UnclaimedProject
@@ -154,7 +189,22 @@ func (d *UnclaimedDeletion) Perform(ctx context.Context) (_ *UnclaimedDeletionRe
 		if err != nil {
 			return report, fmt.Errorf("cell.unclaimed_deletion: read the unclaimed projects: %w", err)
 		}
+		held, err := d.holders(ctx, batch)
+		if err != nil {
+			return report, fmt.Errorf("cell.unclaimed_deletion: ask the platform who holds the cell's unclaimed projects; nothing is deleted until it answers: %w", err)
+		}
 		for _, project := range batch {
+			if holder, ok := held[project.ProjectID]; ok {
+				if err := d.recordClaim(ctx, holder); err != nil {
+					failed = append(failed, fmt.Errorf("record the claim of %s: %w", project.ProjectID, err))
+					continue
+				}
+				report.Claimed = append(report.Claimed, project)
+				continue
+			}
+			if !project.CreatedAt.Before(expired) {
+				continue
+			}
 			if d.cfg.DryRun {
 				slog.InfoContext(ctx, "cell.unclaimed_deletion: would delete an unclaimed project (dry run)",
 					slog.String("project_id", project.ProjectID), slog.Time("created_at", project.CreatedAt),
@@ -181,12 +231,55 @@ func (d *UnclaimedDeletion) Perform(ctx context.Context) (_ *UnclaimedDeletionRe
 	}
 	slog.InfoContext(ctx, "cell.unclaimed_deletion: done",
 		slog.Bool("dry_run", d.cfg.DryRun), slog.Int("deleted", len(report.Deleted)),
-		slog.Int("skipped", report.Skipped), slog.Int("failed", len(failed)),
+		slog.Int("skipped", report.Skipped), slog.Int("claimed", len(report.Claimed)), slog.Int("failed", len(failed)),
 		slog.Duration("window", d.cfg.Window))
 	if len(failed) > 0 {
 		return report, fmt.Errorf("cell.unclaimed_deletion: %w", errors.Join(failed...))
 	}
 	return report, nil
+}
+
+// holders is the platform's answer about batch: the holder of each project
+// of it a team holds. Nil, and no error, without a platform to ask.
+func (d *UnclaimedDeletion) holders(ctx context.Context, batch []domain.UnclaimedProject) (map[string]cell.ProjectHolder, error) {
+	if d.platform == nil || len(batch) == 0 {
+		return nil, nil
+	}
+	held := make(map[string]cell.ProjectHolder)
+	for chunk := range slices.Chunk(batch, cell.MaxProjectHolders) {
+		ids := make([]string, len(chunk))
+		for i, project := range chunk {
+			ids[i] = project.ProjectID
+		}
+		holders, err := d.platform.ProjectHolders(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, holder := range holders {
+			held[holder.ProjectID] = holder
+		}
+	}
+	return held, nil
+}
+
+// recordClaim records in the cell's registry that holder's team holds the
+// project, as a claim's completion does (markClaimedHere), and drops what
+// the cell kept of the platform's answers about it. In a dry run it only
+// logs.
+func (d *UnclaimedDeletion) recordClaim(ctx context.Context, holder cell.ProjectHolder) error {
+	slog.InfoContext(ctx, "cell.unclaimed_deletion: a team holds a project the cell believed unclaimed; recording the claim",
+		slog.String("project_id", holder.ProjectID), slog.String("team_id", holder.TeamID),
+		slog.Time("claimed_at", holder.ClaimedAt), slog.Bool("dry_run", d.cfg.DryRun))
+	if d.cfg.DryRun {
+		return nil
+	}
+	err := d.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return markClaimedHere(ctx, tx.Statements(), &cell.ClaimCompleteResponse{
+			ProjectID: holder.ProjectID, TeamID: holder.TeamID, ClaimedAt: holder.ClaimedAt,
+		})
+	})
+	d.platform.ForgetProject(holder.ProjectID)
+	return err
 }
 
 // delete deletes project unless a team came to hold it or it is gone

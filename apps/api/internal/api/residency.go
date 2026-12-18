@@ -102,17 +102,21 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 }
 
 // refuseElsewhere refuses a person's create this cell does not serve: a
-// residency the platform offers none of (answer.Residencies), or one, named
-// or their team's default (answer.Principal.DefaultResidency), of another
-// cell, 421 naming it.
+// residency, named or their team's default (answer.Principal.DefaultResidency),
+// that is not one of the cells the platform takes new projects in
+// (answer.Residencies: its active cells, so not a draining one), or one of
+// another cell, 421 naming it.
 func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, named bool) error {
 	target := residency
 	if answer != nil {
-		if named && len(answer.Residencies) > 0 && !slices.Contains(answer.Residencies, residency) {
-			return domain.ErrProjectResidencyNotOneOf(answer.Residencies)
-		}
 		if !named {
 			target = answer.Principal.DefaultResidency
+		}
+		if target != "" && len(answer.Residencies) > 0 && !slices.Contains(answer.Residencies, target) {
+			if named {
+				return domain.ErrProjectResidencyNotOneOf(answer.Residencies)
+			}
+			return domain.ErrProjectDefaultResidencyClosed(target, answer.Residencies)
 		}
 	}
 	if target == "" || target == p.Self {
