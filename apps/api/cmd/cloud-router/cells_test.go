@@ -70,6 +70,8 @@ func TestCellsRouterSendsEachPathWhereTheRulesSay(t *testing.T) {
 	}{
 		// 1. The platform's paths, a us1 project's access included.
 		{"GET", "/api/v1/platform/residencies", nil, "platform"},
+		{"POST", "/api/v1/platform/search", nil, "platform"},
+		{"POST", "/api/v1/platform/search?project_id=" + eu, nil, "platform"},
 		{"PATCH", "/api/v1/platform/teams/team_1", nil, "platform"},
 		{"GET", "/api/v1/platform/users/me/teams", nil, "platform"},
 		{"GET", "/api/v1/platform/users/me/projects", nil, "platform"},
@@ -97,6 +99,8 @@ func TestCellsRouterSendsEachPathWhereTheRulesSay(t *testing.T) {
 		{"PUT", "/_cell/v1/projects/" + us, nil, "refused Not Found"},
 		// 2. A us1 project's paths.
 		{"GET", "/api/v1/projects/" + us, nil, remoteCell},
+		{"POST", "/api/v1/platform/search?project_id=" + us, nil, remoteCell},
+		{"POST", "/platform/search?project_id=" + us + "&limit_per_type=5", nil, remoteCell},
 		{"GET", "/api/v1/projects/" + us + "/users?page_size=1", nil, remoteCell},
 		{"GET", "/api/v1/projects/" + us + "/claim/window", nil, remoteCell},
 		{"POST", "/api/v1/projects/" + us + "/claim/complete", nil, remoteCell},

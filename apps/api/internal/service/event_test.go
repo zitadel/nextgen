@@ -40,6 +40,7 @@ func TestEventService_List_preClaimEmpty(t *testing.T) {
 
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	stmts.EXPECT().GetProjectRegistryEntry(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1"})
 	require.NoError(t, err)
@@ -52,6 +53,7 @@ func TestEventService_Get_preClaimNotFound(t *testing.T) {
 
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	stmts.EXPECT().GetProjectRegistryEntry(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 
 	_, err := svc.Get(context.Background(), "proj_1", "evt_1", nil)
 	require.Error(t, err)
@@ -85,6 +87,7 @@ func TestEventService_unclaimedCustomerProjectHiddenBesidePlatform(t *testing.T)
 
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).Times(2)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil)).Times(2)
+	stmts.EXPECT().GetProjectRegistryEntry(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1"})
 	require.NoError(t, err)
@@ -102,6 +105,7 @@ func TestEventService_noPlatformProjectGatesEveryProject(t *testing.T) {
 
 	stmts.EXPECT().GetProjectByID(gomock.Any(), domain.PlatformProjectID).Return(&domain.Project{ID: domain.PlatformProjectID}, nil).Times(2)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), domain.PlatformProjectID).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
+	stmts.EXPECT().GetProjectRegistryEntry(gomock.Any(), domain.PlatformProjectID).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: domain.PlatformProjectID})
 	require.NoError(t, err)
@@ -126,6 +130,7 @@ func operatorAnswers(operator bool, err error) (service.PlatformAdminCheck, *int
 func expectUnclaimed(stmts *servicemocks.MockAllStatements, projectID string, times int) {
 	stmts.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil).Times(times)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), projectID).Return(nil, database.NewNoRowFoundError(nil)).Times(times)
+	stmts.EXPECT().GetProjectRegistryEntry(gomock.Any(), projectID).Return(nil, database.NewNoRowFoundError(nil)).Times(times)
 }
 
 // A platform admin reads a project nobody has claimed: list and get each

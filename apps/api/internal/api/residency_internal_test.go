@@ -13,7 +13,8 @@ import (
 
 // ADR 103 §11: a cell creates a person's project only when its residency,
 // named or their team's default, is the cell's own; another cell's is 421
-// naming it, and one the platform does not offer is 400.
+// naming it, and one the platform does not offer (a draining cell included)
+// is 400.
 func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 	t.Parallel()
 	us1 := CellPlacement{Self: "us1"}
@@ -27,12 +28,27 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 		named     bool
 		wantCell  string
 		wantCode  string
+		// wantNamed is what the refusal names, "eu1, us1" when empty.
+		wantNamed string
 	}{
 		{name: "named, this cell", answer: answer("eu1"), residency: "us1", named: true},
 		{name: "named, another cell", answer: answer("us1"), residency: "eu1", named: true, wantCell: "eu1"},
 		{name: "named, no cell the platform offers", answer: answer("us1"), residency: "ap1", named: true, wantCode: domain.ErrProjectResidencyUnknown().Code},
 		{name: "the team's default, this cell", answer: answer("us1")},
 		{name: "the team's default, another cell", answer: answer("eu1"), wantCell: "eu1"},
+		{
+			name:      "the team's default, a cell that takes no new projects",
+			answer:    &cell.Answer{Principal: cell.Principal{DefaultResidency: "us1"}, Residencies: []string{"eu1"}},
+			wantCode:  domain.ErrProjectResidencyUnknown().Code,
+			wantNamed: "us1, takes no new projects. Name one of eu1",
+		},
+		{
+			name:      "named, a cell that takes no new projects",
+			answer:    &cell.Answer{Principal: cell.Principal{DefaultResidency: "eu1"}, Residencies: []string{"eu1"}},
+			residency: "us1", named: true,
+			wantCode:  domain.ErrProjectResidencyUnknown().Code,
+			wantNamed: "Choose one of: eu1.",
+		},
 		{name: "no answer about where the person creates", answer: nil},
 		{name: "no answer, named another cell", answer: nil, residency: "eu1", named: true, wantCell: "eu1"},
 	}
@@ -50,7 +66,11 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 				de, ok := err.(domain.Error)
 				require.True(t, ok, "%v", err)
 				assert.Equal(t, tt.wantCode, de.Code)
-				assert.Contains(t, de.Message, "eu1, us1", "the refusal names the residencies offered")
+				named := tt.wantNamed
+				if named == "" {
+					named = "eu1, us1"
+				}
+				assert.Contains(t, de.Message, named, "the refusal names the residencies offered")
 			default:
 				assert.NoError(t, err)
 			}

@@ -22,11 +22,15 @@ const (
 type claimStateStatements interface {
 	GetProjectByID(ctx context.Context, id string) (*domain.Project, error)
 	GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error)
+	GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error)
 }
 
 // loadProjectClaim reads a project's claim state (ADR 046 / 049): claimed once
-// a team holds it, the active owning-team grant the platform's access store
-// keeps (ADR 054 §2, ADR 103 §4).
+// a team holds it. Where the platform's access store is in the same
+// database (`all`, the platform and its built-in cell) that is its active
+// owning-team grant (ADR 054 §2, ADR 103 §4); a remote cell has no grants,
+// and reads the holding team the platform answered its claim with from its
+// registry of projects (ADR 103 §11).
 func loadProjectClaim(ctx context.Context, stmts claimStateStatements, projectID string) (projectClaim, error) {
 	if _, err := stmts.GetProjectByID(ctx, projectID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -34,13 +38,24 @@ func loadProjectClaim(ctx context.Context, stmts claimStateStatements, projectID
 		}
 		return projectGone, domain.ErrInternal(err).WithMessage("failed to load project claim state")
 	}
-	if _, err := NewPlatformAccess(domain.PlatformProjectID).HoldingTeam(ctx, stmts, projectID); err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return projectUnclaimed, nil
-		}
+	_, err := NewPlatformAccess(domain.PlatformProjectID).HoldingTeam(ctx, stmts, projectID)
+	if err == nil {
+		return projectClaimed, nil
+	}
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return projectGone, domain.ErrInternal(err).WithMessage("failed to load project claim state")
 	}
-	return projectClaimed, nil
+	entry, err := stmts.GetProjectRegistryEntry(ctx, projectID)
+	switch {
+	case err == nil && entry.HoldingTeamID != "":
+		return projectClaimed, nil
+	case err == nil:
+		return projectUnclaimed, nil
+	}
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return projectUnclaimed, nil
+	}
+	return projectGone, domain.ErrInternal(err).WithMessage("failed to load project claim state")
 }
 
 // projectIsClaimed reports whether a project exists and has completed claim.

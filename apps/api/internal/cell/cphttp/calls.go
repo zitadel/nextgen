@@ -31,6 +31,9 @@ type CellCalls interface {
 	DeleteProject(ctx context.Context, cellID string, deletion cell.ProjectDeletion) error
 	// StoreEvents stores request.api events of platform people.
 	StoreEvents(ctx context.Context, cellID string, events []cell.Event) error
+	// ProjectHolders is the team holding each project of projectIDs a team
+	// holds, each of which the calling cell's id names.
+	ProjectHolders(ctx context.Context, cellID string, projectIDs []string) ([]cell.ProjectHolder, error)
 }
 
 // placedAuthorizeHandler is /_cp/v1/authorize on the platform: it answers
@@ -178,6 +181,38 @@ func (h eventsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeNoContent(w)
 }
 
+// holdersHandler is /_cp/v1/projects/holders: which team holds each of the
+// calling cell's projects the question names. A project another cell's id
+// names is refused, as every call about a project is.
+type holdersHandler struct{ cells CellCalls }
+
+func (h holdersHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var req cell.ProjectHoldersRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if len(req.ProjectIDs) > cell.MaxProjectHolders {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the question names too many projects")
+		return
+	}
+	for _, id := range req.ProjectIDs {
+		if named, ok := domain.ProjectCell(id); !ok || named != caller {
+			writeError(w, http.StatusForbidden, cell.ErrCodeNotPlaced, "a project is not placed on the calling cell")
+			return
+		}
+	}
+	holders, err := h.cells.ProjectHolders(r.Context(), caller, req.ProjectIDs)
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	if holders == nil {
+		holders = []cell.ProjectHolder{}
+	}
+	writeJSON(w, http.StatusOK, cell.ProjectHoldersResponse{Holders: holders})
+}
+
 // writeCallError answers err: the platform's refusal of the credential is
 // 401, a refusal of the call (an error that is no server fault) a 4xx with
 // its code, and a server fault what writeFault answers (internal/AGENTS.md,
@@ -313,6 +348,19 @@ func (c *Client) SendSummary(ctx context.Context, summary cell.ProjectSummary) e
 // SendDeletion tells the platform a project is gone.
 func (c *Client) SendDeletion(ctx context.Context, deletion cell.ProjectDeletion) error {
 	return c.call(ctx, callTimeout, projectPath(cell.PathProjectDeletion, deletion.ProjectID), deletion, nil)
+}
+
+// ProjectHolders asks the platform which team holds each of projectIDs, the
+// cell's own projects, at most cell.MaxProjectHolders: the answer lists the
+// ones a team holds. A platform that does not answer is
+// domain.ErrPlatformUnavailable; the cell then knows nothing more, and
+// deletes nothing.
+func (c *Client) ProjectHolders(ctx context.Context, projectIDs []string) ([]cell.ProjectHolder, error) {
+	var answer cell.ProjectHoldersResponse
+	if err := c.call(ctx, callTimeout, cell.PathProjectHolders, cell.ProjectHoldersRequest{ProjectIDs: projectIDs}, &answer); err != nil {
+		return nil, err
+	}
+	return answer.Holders, nil
 }
 
 // SendEvents sends a batch of request.api events of platform people.

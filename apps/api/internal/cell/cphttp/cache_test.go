@@ -164,6 +164,66 @@ func TestTheCacheKeepsARefusalForOneSecond(t *testing.T) {
 	assert.Equal(t, int32(2), p.asked.Load())
 }
 
+// An answer that gives no grant on its project says "no access", and a claim
+// ends it: it is kept no longer than a refusal, so a person who just claimed
+// a project is not answered 404 for 10 s.
+func TestTheCacheKeepsAnAnswerWithoutAGrantForOneSecond(t *testing.T) {
+	c := newClock()
+	p := newFakePlatform(t, func(cell.AuthorizeRequest) (*cell.Answer, error) {
+		return &cell.Answer{Principal: cell.Principal{UserID: "user_1", Active: true, TokenType: "pat"}}, nil
+	})
+	client := cachingClient(p, c)
+	ctx := t.Context()
+
+	answer, err := client.Authorize(ctx, question("zpat_a"))
+	require.NoError(t, err)
+	assert.Empty(t, answer.Grants)
+	_, err = client.Authorize(ctx, question("zpat_a"))
+	require.NoError(t, err)
+	assert.Equal(t, int32(1), p.asked.Load(), "kept within 1 s")
+
+	p.set(answering("user_1", time.Now().Add(time.Hour)))
+	c.advance(cphttp.RefusalFor)
+	answer, err = client.Authorize(ctx, question("zpat_a"))
+	require.NoError(t, err)
+	assert.Len(t, answer.Grants, 1, "the grant is seen once the second has passed")
+	assert.Equal(t, int32(2), p.asked.Load())
+
+	// A question about no project has no grants to give: kept 10 s.
+	none := question("zpat_b")
+	none.ProjectID = ""
+	_, err = client.Authorize(ctx, none)
+	require.NoError(t, err)
+	c.advance(cphttp.AnswerFor - time.Second)
+	_, err = client.Authorize(ctx, none)
+	require.NoError(t, err)
+	assert.Equal(t, int32(3), p.asked.Load())
+}
+
+// ForgetProject drops every answer about the project, whoever asked, and no
+// other: the next question about it is asked again.
+func TestForgetProjectAsksAgainAboutTheProject(t *testing.T) {
+	c := newClock()
+	p := newFakePlatform(t, answering("user_1", time.Now().Add(time.Hour)))
+	client := cachingClient(p, c)
+	ctx := t.Context()
+
+	other := question("zpat_a")
+	other.ProjectID = "proj_eu1_2"
+	for _, q := range []cell.AuthorizeRequest{question("zpat_a"), question("zpat_b"), other} {
+		_, err := client.Authorize(ctx, q)
+		require.NoError(t, err)
+	}
+	require.Equal(t, int32(3), p.asked.Load())
+
+	client.ForgetProject("proj_eu1_1")
+	for _, q := range []cell.AuthorizeRequest{question("zpat_a"), question("zpat_b"), other} {
+		_, err := client.Authorize(ctx, q)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, int32(5), p.asked.Load(), "both answers about proj_eu1_1 asked again, the other kept")
+}
+
 func TestTheCacheNeverKeepsAnAnswerPastItsExpiry(t *testing.T) {
 	t.Run("the answer's", func(t *testing.T) {
 		c := newClock()

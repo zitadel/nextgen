@@ -63,7 +63,7 @@ func sideOf(cfg ServerConfig) func(*http.Request) api.Side {
 		if path == consoleRuntimePath || (consolePath != "" && (path == consolePath || strings.HasPrefix(path, consolePath+"/"))) {
 			return api.SidePlatform
 		}
-		return api.SideOfPath(path)
+		return api.SideOfRequest(r)
 	}
 }
 
@@ -140,7 +140,8 @@ func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys
 		return nil, err
 	}
 	unclaimedCfg := service.ApplyUnclaimedDeletionDefaults(cellCfg.UnclaimedDeletion)
-	deletion := service.NewUnclaimedDeletion(db, service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}, cellCfg.ID, unclaimedCfg)
+	deletion := service.NewUnclaimedDeletion(db, service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}, cellCfg.ID, unclaimedCfg).
+		AskingPlatform(client)
 	if err := engine.RegisterWorker("cell-unclaimed-deletion", service.JobNameUnclaimedDeletion, func(ctx context.Context, _ jobs.Work) error {
 		_, err := deletion.Perform(ctx)
 		return err
@@ -190,6 +191,13 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
 	}
 	return client.CompleteClaim(ctx, req)
+}
+
+// ForgetProject implements [service.PlatformClaimer].
+func (p *platformClaimer) ForgetProject(projectID string) {
+	if client := p.client.Load(); client != nil {
+		client.ForgetProject(projectID)
+	}
 }
 
 // cellPlacement is where a server of cfg's role creates projects (ADR 103
