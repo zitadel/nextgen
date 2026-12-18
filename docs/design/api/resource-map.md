@@ -181,7 +181,7 @@ was part of the same sketch. Detail in [`credentials.md`](credentials.md).
 
 ```http
 /applications/{application_id}              # registered applications with their OAuth clients
-/idps/{idp_id}
+/connections/{connection_id}
 /role_assignments/{role_assignment_id}
 /app_groups/{id}                # what used to be called "project" (the authz container)
 ```

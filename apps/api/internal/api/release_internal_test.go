@@ -169,7 +169,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		Branding: api.NewOptBranding(api.Branding{
 			Layout: api.NewOptBrandingLayout(api.BrandingLayoutCentered),
 		}),
-		Idps: []api.IdpConnection{{Slug: "google"}},
+		Connections: []api.Connection{{Slug: "google"}},
 	}
 
 	t.Run("project.write covers every kind", func(t *testing.T) {
@@ -190,8 +190,8 @@ func TestRequireBuildKindScopes(t *testing.T) {
 				Limited:       true,
 			})
 		}
-		require.NoError(t, requireBuildKindScopes(person("release.write", "idp.write", "branding.write"), bundle))
-		err := requireBuildKindScopes(person("release.write", "idp.write"), bundle)
+		require.NoError(t, requireBuildKindScopes(person("release.write", "connection.write", "branding.write"), bundle))
+		err := requireBuildKindScopes(person("release.write", "connection.write"), bundle)
 		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
 		assert.Contains(t, err.Error(), "branding.write")
 	})
@@ -208,7 +208,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 	t.Run("missing branding.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
-			Scope:     []string{"release.write", "idp.write"},
+			Scope:     []string{"release.write", "connection.write"},
 		})
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
@@ -216,7 +216,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "branding.write")
 	})
 
-	t.Run("missing idp.write is named", func(t *testing.T) {
+	t.Run("missing connection.write is named", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
 			Scope:     []string{"release.write", "branding.write"},
@@ -224,7 +224,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		err := requireBuildKindScopes(ctx, bundle)
 		require.Error(t, err)
 		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
-		assert.Contains(t, err.Error(), "idp.write")
+		assert.Contains(t, err.Error(), "connection.write")
 	})
 
 	t.Run("missing policy.write is named", func(t *testing.T) {

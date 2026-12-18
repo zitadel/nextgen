@@ -570,8 +570,8 @@ func encodePublishBrandingRequest(
 	return nil
 }
 
-func encodePublishFlowDefinitionRequest(
-	req *CreateFlowDefinitionRequest,
+func encodePublishConnectionRequest(
+	req *PublishConnectionRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -584,8 +584,8 @@ func encodePublishFlowDefinitionRequest(
 	return nil
 }
 
-func encodePublishIdpRequest(
-	req *CreateIdpRequest,
+func encodePublishFlowDefinitionRequest(
+	req *CreateFlowDefinitionRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -626,8 +626,8 @@ func encodePublishPlatformBrandingRequest(
 	return nil
 }
 
-func encodePublishPlatformFlowDefinitionRequest(
-	req *CreateFlowDefinitionRequest,
+func encodePublishPlatformConnectionRequest(
+	req *PublishConnectionRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -640,8 +640,8 @@ func encodePublishPlatformFlowDefinitionRequest(
 	return nil
 }
 
-func encodePublishPlatformIdpRequest(
-	req *CreateIdpRequest,
+func encodePublishPlatformFlowDefinitionRequest(
+	req *CreateFlowDefinitionRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -724,8 +724,8 @@ func encodeQueryApplicationsRequest(
 	return nil
 }
 
-func encodeQueryDelegationsRequest(
-	req *QueryDelegationsRequest,
+func encodeQueryConnectionsRequest(
+	req *QueryConnectionsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -738,8 +738,8 @@ func encodeQueryDelegationsRequest(
 	return nil
 }
 
-func encodeQueryIdpsRequest(
-	req *QueryIdpsRequest,
+func encodeQueryDelegationsRequest(
+	req *QueryDelegationsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -766,8 +766,8 @@ func encodeQueryPlatformApplicationsRequest(
 	return nil
 }
 
-func encodeQueryPlatformDelegationsRequest(
-	req *QueryDelegationsRequest,
+func encodeQueryPlatformConnectionsRequest(
+	req *QueryConnectionsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -780,8 +780,8 @@ func encodeQueryPlatformDelegationsRequest(
 	return nil
 }
 
-func encodeQueryPlatformIdpsRequest(
-	req *QueryIdpsRequest,
+func encodeQueryPlatformDelegationsRequest(
+	req *QueryDelegationsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -1144,6 +1144,34 @@ func encodeSubmitFlowStepRequest(
 
 func encodeSubmitPlatformFlowStepRequest(
 	req *FlowSubmitRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateMyPasskeyRequest(
+	req *UpdateMyPasskeyRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateMyPlatformPasskeyRequest(
+	req *UpdateMyPasskeyRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

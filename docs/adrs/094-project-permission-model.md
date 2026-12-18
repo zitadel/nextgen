@@ -25,6 +25,16 @@
 
 > **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): the catalog gains `platform.editor/viewer`, `team.admin/editor/viewer` and their edges to projects (§2); nobody is given a role on the platform project, so its admins no longer stand in for a platform admin (§7); the `owning_team` source becomes `team_admin` (§10).
 
+> **Amendment (2026-12-14, proposed):** [ADR 102](102-team-connections.md):
+> a registration through a team connection is one more way to a team
+> membership (§7), and to a user that the team owns. No caller's role is
+> checked there. In place of that check,
+> the registration is refused when the Team owns a project or holds a role on
+> one. For a team connection, `publishIdp` takes the provider's client secret
+> and gets the mark `x-zitadel-takes-secret` (§5). The mark is on the
+> operation, so `idp.write` becomes a secret scope for every `publishIdp`
+> call.
+
 ## Context
 
 Zitadel's workload lives in projects: each one holds its own users, teams,

@@ -33,13 +33,13 @@ import (
 type ssoResolutionFixture struct {
 	idpFixture
 	team       *domain.Team
-	connection api.IdpResponse
+	connection api.ConnectionResponse
 	// definitionName selects the definition flows start on; empty resolves
 	// by audience.
 	definitionName string
 }
 
-func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoResolutionFixture {
+func newSSOResolutionFixture(t *testing.T, connection api.Connection) *ssoResolutionFixture {
 	t.Helper()
 	f := newIdpFixture(t)
 	created := f.create(t, connection)
@@ -557,8 +557,8 @@ func TestSSOResolutionCollisionWithOwnerOnOlderSchemaRevisionBinds(t *testing.T)
 
 func TestSSOResolutionCreationDisabledRerendersWithError(t *testing.T) {
 	connection := helpers.OIDCConnection("google")
-	connection.Provisioning = api.NewOptIdpConnectionProvisioning(api.IdpConnectionProvisioning{
-		Creation: api.NewOptIdpConnectionProvisioningCreation(api.IdpConnectionProvisioningCreationDisabled),
+	connection.Provisioning = api.NewOptConnectionProvisioning(api.ConnectionProvisioning{
+		Creation: api.NewOptConnectionProvisioningCreation(api.ConnectionProvisioningCreationDisabled),
 	})
 	f := newSSOResolutionFixture(t, connection)
 	flow := f.startFlow(t, nil)

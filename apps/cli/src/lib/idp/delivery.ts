@@ -101,7 +101,7 @@ export class CredentialDelivery {
    * @remarks
    * A client id the connection holds as a value has no variable to go to,
    * which is said instead. A client secret held as a value never reaches here:
-   * `auth-method` refuses it first.
+   * `connection add` refuses it first.
    *
    * @param given - The credentials.
    * @param publish - Where they go, or `undefined` when there is no project.

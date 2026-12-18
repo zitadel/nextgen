@@ -95,9 +95,8 @@
   both are given. On the server the same props are written as attributes, together with
   `publishable-key`, and an empty `postSignOutUrl` writes no attribute.
 
-  `onSignout` receives the element's `zitadel-signout` event. A callback may return a promise. The
-  component registers it on the `waitUntil` of the event detail, so the widget waits for it, for
-  at most two seconds, before it navigates. Only `zitadel-signout` carries `waitUntil`.
+  `onSignout` receives the element's `zitadel-signout` event. A callback may return a promise.
+  Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`.
 
   Use it to show the current user, for example on a profile or dashboard page. Props are typed by
   {@link ZitadelSessionProps}. `getElement()` returns the underlying element, or `undefined`

@@ -83,10 +83,9 @@ const Base = defineComponent({
      * The callback that runs with the {@link ZitadelSignoutDetail} when the sign-out completes.
      *
      * A template binds it as the listener `@signout="onSignout"`, which Vue hands the component as
-     * this prop. The component registers whatever the callback returns on the detail's `waitUntil`,
-     * so an `async` callback finishes, for at most two seconds, before the widget navigates to
-     * {@link ZitadelLogoutProps.postSignOutUrl}. Work the callback starts after it returns still
-     * needs `waitUntil` by hand.
+     * this prop. Nothing waits for what the callback returns, because the sign-out event carries no `waitUntil`.
+     * The widget may navigate to {@link ZitadelLogoutProps.postSignOutUrl} first, so finish any work the callback
+     * starts before it returns.
      *
      * @example
      * ```html
@@ -144,9 +143,8 @@ const Base = defineComponent({
         // attribute is simply removed.
         [`${attr}theme`]: props.theme,
         // The callback is a prop, not an `emits` list: `withDetail` hands the
-        // detail to the callback and registers what it returns on the detail's
-        // `waitUntil`, which an `emit` cannot do because it drops the handler's
-        // return value.
+        // detail to the callback. The sign-out event carries no `waitUntil`, so
+        // nothing waits for what it returns.
         onZitadelSignout: (event: Event) =>
           withDetail(event, handlerFor("onSignout", props.onSignout)),
         onZitadelSessionError: (event: Event) =>
@@ -169,8 +167,7 @@ const Base = defineComponent({
  * {@link ZitadelSignoutDetail} as its argument. A template writes it as the listener
  * `@signout="onSignout"`, which Vue hands the component as the `onSignout` prop; a render function
  * passes the prop itself. The component declares no `emits`, so the callback is called directly and
- * what it returns is registered on the detail's `waitUntil`: an `async` handler finishes before the
- * widget navigates, for at most two seconds. Unset
+ * nothing waits for what it returns, because the event carries no `waitUntil`. Unset
  * string props are bound as attributes on the client and removed, so the element keeps its own
  * default, and a server render writes plain attributes. The kebab-case attributes are the form the
  * widget reads when it upgrades before Vue hydrates.

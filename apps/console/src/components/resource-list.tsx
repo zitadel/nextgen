@@ -25,8 +25,7 @@ import { MONO_VALUE, PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
  *
  * | Region        | Value                                              |
  * | ------------- | -------------------------------------------------- |
- * | Page          | `Page` (`layout.tsx`) — 16px gutter, 20px top at `lg` |
- * | Header gutter | 24px at `lg` — the page gutter plus 8px; 16px below  |
+ * | Page          | `Page` (`layout.tsx`): 24px gutter and 20px top at `lg`, 16px below |
  * | Title row     | 36px with or without the Add button (`PAGE_TITLE_ROW`) |
  * | Table top     | 20px under the title row at `lg`, 16px below        |
  * | Table head    | 44px tall, 24px leading / 16px trailing inset       |
@@ -34,17 +33,24 @@ import { MONO_VALUE, PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
  * | Head label    | display face, 12/16, 0.72px tracking, `muted-foreground` |
  * | Row icon      | 16px, stroke 1.5, `muted-foreground`, 10px to label |
  *
- * Column widths stay with each screen: Teams is a fixed 248px grid, while the
- * Users and Projects tables let their ID column take the slack
- * (`ResourceIdCell`); Users takes the properties a viewer pins, so it has no
- * fixed grid to share.
+ * Columns: the one a row is known by has no width, so it takes what the others
+ * leave (`RESOURCE_CELL_LEAD` where the table is not `table-fixed`). A column
+ * of short, predictable values is the same width in every table:
+ * `RESOURCE_COLUMN`, `ResourceIdCell`, and the row menu, as wide as its cell
+ * (`ResourceMenuHead`). What is left is each screen's, and stays narrower than
+ * the column a row is known by.
  */
 
 /**
- * Title row. The page header block insets 24px at `lg` (the page gutter plus
- * 8px) and 16px below it, where it sits flush with the table.
+ * The widths of the columns every table shares, for their `ResourceHeadCell`.
+ * The minimum holds them where a table is not `table-fixed` and runs wide.
  */
-export const RESOURCE_HEADER = "px-0 lg:px-2";
+export const RESOURCE_COLUMN = {
+  /** 160px: the longest status badge (`Pending purge`) in the cell's inset. */
+  status: "w-40 min-w-40",
+  /** 180px: a date (`formatDate`), or the head label over it. */
+  date: "w-45 min-w-45",
+} as const;
 
 /** The table's distance from the title row. */
 export const RESOURCE_TABLE_TOP = "mt-4 lg:mt-5";
@@ -52,7 +58,10 @@ export const RESOURCE_TABLE_TOP = "mt-4 lg:mt-5";
 /** A resource table's text: 12px, which a cell raises where the design does. */
 export const RESOURCE_TABLE = "text-xs";
 
-/** The width a name or value cell clamps at before it truncates: 280px. */
+/**
+ * The most a name or value cell asks of its column before it truncates: 280px.
+ * A column that takes the spare width may still be wider.
+ */
 export const RESOURCE_CLAMP = "max-w-70";
 
 /**
@@ -67,12 +76,6 @@ export const RESOURCE_TITLE = PAGE_TITLE;
 
 /** Controls on a row of the title's own: 8px apart, wrapping among themselves. */
 const TITLE_ROW_CONTROLS = "flex min-w-0 basis-full flex-wrap items-center gap-2";
-
-/**
- * A row under the title at every width (`filterBelow`, `below`): out of the
- * header's 8px inset, flush with the table under it.
- */
-const TITLE_ROW_BELOW = `${TITLE_ROW_CONTROLS} lg:-mx-2 lg:basis-[calc(100%+1rem)]`;
 
 /**
  * The title row of a list screen: the heading with, where the screen has one,
@@ -111,10 +114,10 @@ export function ResourceTitle({
    */
   below?: ReactNode;
 }) {
-  const belowRow = below && <div className={cn(TITLE_ROW_BELOW, "order-4")}>{below}</div>;
+  const belowRow = below && <div className={cn(TITLE_ROW_CONTROLS, "order-4")}>{below}</div>;
   if (!filter) {
     return (
-      <div className={cn(RESOURCE_HEADER, PAGE_TITLE_ROW, "flex-wrap gap-x-2 gap-y-4")}>
+      <div className={cn(PAGE_TITLE_ROW, "flex-wrap gap-x-2 gap-y-4")}>
         <h1 className={RESOURCE_TITLE}>{children}</h1>
         <div className="order-2 ml-auto sm:order-3 sm:ml-0">{action}</div>
         {belowRow}
@@ -122,19 +125,13 @@ export function ResourceTitle({
     );
   }
   return (
-    <div
-      className={cn(
-        RESOURCE_HEADER,
-        PAGE_TITLE_ROW,
-        "@container/title-row flex-wrap gap-x-2 gap-y-4",
-      )}
-    >
+    <div className={cn(PAGE_TITLE_ROW, "@container/title-row flex-wrap gap-x-2 gap-y-4")}>
       <h1 className={RESOURCE_TITLE}>{children}</h1>
       <div
         className={cn(
           "order-3",
           filterBelow
-            ? TITLE_ROW_BELOW
+            ? TITLE_ROW_CONTROLS
             : `${TITLE_ROW_CONTROLS} @3xl/title-row:order-2 @3xl/title-row:grow @3xl/title-row:basis-0 @3xl/title-row:justify-end`,
         )}
       >
@@ -271,22 +268,27 @@ const RESOURCE_MENU_CELL_NARROW =
 export const RESOURCE_CELL_MUTED =
   "text-muted-foreground h-[var(--resource-row,3.5rem)] truncate px-6 py-[var(--resource-row-pad,0.5rem)] text-sm";
 
-// The row's copy button rests hidden and shows on the row's hover or its own
-// focus, so a keyboard reaches it; where there is no hover it always shows.
-// The row needs the `group` class for the hover.
+// A copy button beside a value rests hidden and shows on the hover of the row
+// or the value it belongs to, or on its own focus, so a keyboard reaches it;
+// where there is no hover it always shows. That row or value needs the
+// `group` class for the hover.
 export const ROW_COPY =
   "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
 /**
- * A row's ID cell. It takes whatever width the other columns leave
- * (`w-full max-w-0`) and is cut in the middle inside it (`IdText`), so a
- * table of a few short columns fits a 1024px window without scrolling. The
- * tooltip keeps the whole id, and the copy button copies it however much of it
- * shows.
+ * The column a row is known by (a name, a user): it takes the width the other
+ * columns leave, so a wide table grows where its longest values are.
+ */
+export const RESOURCE_CELL_LEAD = "w-full";
+
+/**
+ * A row's ID cell: 200px, with the id cut in the middle inside it (`IdText`).
+ * `max-w-0` keeps a long id from widening the column. The tooltip keeps the
+ * whole id, and the copy button copies it however much of it shows.
  */
 export function ResourceIdCell({ id, name }: { id: string; name: string }) {
   return (
-    <TableCell className={`${RESOURCE_CELL} w-full max-w-0 min-w-40`}>
+    <TableCell className={`${RESOURCE_CELL} w-50 max-w-0 min-w-50`}>
       <span className="flex items-center gap-1">
         <IdText id={id} title={id} className={`${MONO_VALUE} text-foreground`} />
         <CopyButton value={id} label={`Copy the ID of ${name}`} className={ROW_COPY} />
@@ -353,15 +355,17 @@ export function ResourceHeadCell({
  * The header cell over the row menus: blank on screen, "Actions" to a screen
  * reader, so the menu cells have a column header like every other cell.
  * Pinned to the card's right edge, as the {@link ResourceMenuCell}s under it.
- * `narrow` for a column that is the menu's button and no wider, with
- * `ResourceMenuCell narrow` beneath.
+ * As wide as that cell: the button (36px, or the density's) and the cells'
+ * 24px either side, or 8px when `narrow`, with `ResourceMenuCell narrow`
+ * beneath.
  */
 export function ResourceMenuHead({
-  className,
   narrow = false,
 }: {
-  className?: string;
-  /** `"phone"`: narrow below `sm` only, for a column the design gives a width. */
+  /**
+   * `"phone"`: narrow below `sm` only, where the pinned column would cover the
+   * cells it scrolls over.
+   */
   narrow?: boolean | "phone";
 }) {
   return (
@@ -369,11 +373,9 @@ export function ResourceMenuHead({
       className={cn(
         "h-[var(--resource-head,2.75rem)]",
         RESOURCE_STICKY_END,
-        // Narrow: the menu's button (36px, or the density's) and 8px either side.
-        narrow === true ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
-        className,
-        // After `className`, so a phone drops the width the caller gives the column:
-        // pinned, a wide menu column would cover the cells it scrolls over.
+        narrow === true
+          ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2"
+          : "w-[calc(var(--resource-menu,2.25rem)+3rem)] px-6",
         narrow === "phone" && "max-sm:w-[calc(var(--resource-menu,2.25rem)+1rem)] max-sm:px-2",
       )}
     >

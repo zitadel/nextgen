@@ -701,7 +701,7 @@ func TestAuthAttempt_SSOCallbackIsIgnored(t *testing.T) {
 		AuthAttemptID: "att-1",
 		Result: &domain.SSOCallbackResult{
 			Subject:              "sub-1",
-			ConnectionRevisionID: "idprev_1",
+			ConnectionRevisionID: "connrev_1",
 		},
 	}
 	passwordFactor := domain.SetAuthFactorPassword(time.Now())
