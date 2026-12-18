@@ -39,7 +39,7 @@ import { thrownBy } from "@tests/helpers/thrown-value";
 /**
  * The directory connections sit in.
  */
-const IDPS = ".zitadel/idps";
+const IDPS = ".zitadel/connections";
 
 /**
  * The file of the `customers` schema.
@@ -355,7 +355,7 @@ describe("Connections.enable", () => {
       [
         "password",
         withStepChanged(aLoginFlow({ userSchema: "customers" }), "password", HAND_EDIT),
-        "Add google to its sso_providers, and route sso_authenticated to the step a sign-in ends on, sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
+        "Add google to its sso_providers, and route sso_authenticated to done, sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
       ],
       [
         "sso-conflict",
@@ -694,7 +694,7 @@ describe("Connections.disable", () => {
 
       expect(change.notices).toContainEqual({
         severity: "info",
-        message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you enable.`,
+        message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you add.`,
       });
     });
 
@@ -706,7 +706,7 @@ describe("Connections.disable", () => {
       expect(change.notices).toContainEqual({
         severity: "info",
         message:
-          `${GOOGLE_FILE} and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so enabling google again does not ask for its credentials. ` +
+          `${GOOGLE_FILE} and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so adding google again does not ask for its credentials. ` +
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       });
@@ -714,7 +714,7 @@ describe("Connections.disable", () => {
   });
 
   describe("when no generated step stays behind", () => {
-    const STEPS_STAY = "for the next provider you enable.";
+    const STEPS_STAY = "for the next provider you add.";
 
     /**
      * The messages the disabling of `google` gives.
@@ -850,14 +850,14 @@ describe("Connections.disable", () => {
         }),
         {
           message: "customers has no provider named gogle",
-          hint: "customers offers: github. Connections under .zitadel/idps/: github.",
+          reason: "no-provider",
           details: { requested: "gogle", offered: ["github"], connections: ["github"] },
         },
       ],
       [
         "says so when the schema offers none and no connection exists",
         aConfig(CUSTOMERS_PROJECT),
-        { hint: "customers offers: none. Connections under .zitadel/idps/: none." },
+        { reason: "no-provider", details: { offered: [], connections: [] } },
       ],
     ])("%s", (_claim, config, fields) => {
       const error = thrownBy(() => {
@@ -1054,24 +1054,16 @@ describe("Connections.resolveExisting", () => {
         },
       });
 
-      it("points the refusal at the file and the schemas and flows, not at a flag", () => {
+      it("refuses it as a slug another connection's file already uses", () => {
         const error = thrownBy(() => {
           return config.connections.resolveExisting(GOOGLE);
         });
 
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
-          hint: expect.stringContaining("in the schemas and flows that name it"),
+          reason: "slug-taken-elsewhere",
+          details: { file: ".zitadel/connections/google.json", slug: "google" },
         });
-      });
-
-      it("names no flag in the refusal's hint", () => {
-        const error = thrownBy(() => {
-          return config.connections.resolveExisting(GOOGLE);
-        });
-
-        expect(error).toBeInstanceOf(ConflictError);
-        expect(error).toMatchObject({ hint: expect.not.stringContaining("--") });
       });
     });
   });
@@ -1219,7 +1211,7 @@ describe("Connections.resolveExisting", () => {
     });
 
     describe("when the slug belongs to a connection to another issuer", () => {
-      it("points the refusal at another slug, because an applied connection keeps its issuer", () => {
+      it("refuses a slug an applied connection keeps for another issuer", () => {
         const config = aConfig({ connections: { "acme-sso.json": anAcmeSsoConnection() } });
         const candidate = Connection.forProvider(
           anAcmeSsoProvider({ issuer: issuer("https://sso.other.example") }),
@@ -1231,12 +1223,15 @@ describe("Connections.resolveExisting", () => {
         });
 
         expect(error).toBeInstanceOf(ConflictError);
-        expect(error).toMatchObject({ hint: expect.stringContaining("Choose another slug") });
+        expect(error).toMatchObject({
+          reason: "slug-taken",
+          details: { file: ".zitadel/connections/acme-sso.json", slug: "acme-sso" },
+        });
       });
     });
 
     describe("when the file the connection would go to is taken", () => {
-      it("asks for another slug, naming no flag", () => {
+      it("refuses the slug as held by a file that is not that connection", () => {
         const config = aConfig({
           connections: { "acme-sso.json": anAcmeSsoConnection({ slug: "something-else" }) },
         });
@@ -1247,13 +1242,14 @@ describe("Connections.resolveExisting", () => {
 
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
-          hint: "Rename or remove that file, or choose another slug, then run the command again.",
+          reason: "slug-taken-by-file",
+          details: { file: ".zitadel/connections/acme-sso.json", slug: "acme-sso" },
         });
       });
     });
 
     describe("when the file a catalog provider's connection would go to is taken", () => {
-      it("asks to move the file, not to choose another slug", () => {
+      it("refuses the file as taken by a connection under another slug", () => {
         const config = aConfig({
           connections: {
             "google.json": aGoogleConnection({
@@ -1270,7 +1266,8 @@ describe("Connections.resolveExisting", () => {
 
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
-          hint: "Rename or remove that file, then run the command again.",
+          reason: "slug-taken-by-catalog-file",
+          details: { file: ".zitadel/connections/google.json", slug: "something-else" },
         });
       });
     });

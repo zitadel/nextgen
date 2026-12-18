@@ -500,7 +500,7 @@ export function schemaSsoProviders(schema: UserSchema): string[] {
 /**
  * `"Passkey + SSO (google, github)"` — the enabled methods as one line, for the
  * schemas list. The slugs are shown raw: resolving them to connection names
- * needs `idp.read`, which the schema screens do not assume.
+ * needs `connection.read`, which the schema screens do not assume.
  */
 export function schemaSignInSummary(schema: UserSchema): string {
   return schemaAuthMethods(schema)

@@ -1,4 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
@@ -62,6 +70,7 @@ export function AddUserSheet({
   open,
   onOpenChange,
   onCreated,
+  returnFocus,
 }: {
   /** The trigger — the Users toolbar's `Add` button. Without one, `open` opens it. */
   children?: ReactNode;
@@ -71,9 +80,11 @@ export function AddUserSheet({
   onOpenChange?: (open: boolean) => void;
   /** Called with the new user after a successful create, so the caller can refresh or open them. */
   onCreated: (user: { id: string }) => void | Promise<void>;
+  /** The menu button that opened it, focused again on close. */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   return (
-    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange}>
+    <FormSheet trigger={children} open={open} onOpenChange={onOpenChange} returnFocus={returnFocus}>
       {(close) => <AddUserForm team={team} onCreated={onCreated} onClose={close} />}
     </FormSheet>
   );
@@ -146,11 +157,9 @@ function AddUserForm({
     let user: { id: string } & Record<string, unknown>;
     try {
       user = await api.createUser(
+        projectId,
         { schema: selected.id, attributes },
-        {
-          project_id: projectId,
-          ...(team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : {}),
-        },
+        team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : undefined,
       );
     } catch (cause) {
       form.applyServerError(cause);

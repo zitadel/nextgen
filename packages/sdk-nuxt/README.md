@@ -110,7 +110,7 @@ The module loads the widget elements in the browser for you, through a
 client-only plugin, and provides the business copy overlay as
 `useNuxtApp().$zitadelBusinessLocales`. There is nothing to install or register
 beyond `@zitadel/sdk-nuxt`; do not import `@zitadel/components` yourself.
-The typed Vue wrappers `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` come from
+The typed Vue wrappers `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` come from
 `@zitadel/sdk-nuxt/components`, so the same one package covers them too.
 
 Render `<zitadel-login>` inside `<ClientOnly>`, binding the project
@@ -135,7 +135,8 @@ To call the Zitadel API from your own code, use the auto-imported `useZitadelApi
 
 ```ts
 onMounted(async () => {
-  const session = await useZitadelApi().getMySession();
+  const { zitadelProjectId } = useRuntimeConfig().public;
+  const session = await useZitadelApi().getMySession(zitadelProjectId);
 });
 ```
 
@@ -199,7 +200,7 @@ A list option that arrives as a plain string from `NUXT_ZITADEL_*`, such as `/a,
 | `allowedTokenTypes` | `string[]`           | `["JWT", "at+JWT"]`      | Accepted `typ` header values (case-insensitive). Set to `[]` to disable this check                                         |
 | `clockSkewMs`       | `number`             | `5000`                   | Clock skew tolerance in ms for `exp`, `nbf`, `iat`                                                                         |
 | `jwksTimeoutMs`     | `number`             | `5000`                   | Timeout in ms for JWKS endpoint requests. Token is rejected if the fetch exceeds this window                               |
-| `opaqueTokenTimeoutMs` | `number`          | `5000`                   | Timeout in ms for opaque (non-JWT) session validation via `GET /sessions/me`                                               |
+| `opaqueTokenTimeoutMs` | `number`          | `5000`                   | Timeout in ms for opaque (non-JWT) session validation via `GET /projects/{project_id}/sessions/me`                                               |
 | `proxyTimeoutMs`    | `number`             | `5000`                   | Timeout in ms for upstream proxy requests; requests exceeding it abort with a network error                                |
 | `audience`          | `string \| string[]` | not validated            | Expected `aud` claim value(s). When omitted, audience is not checked                                                       |
 
@@ -221,7 +222,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 `useSession` from `@zitadel/sdk-nuxt/components` is the hook that `sdk-vue` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, when another tab of the site signs in or out with the components or `signOut()`, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and it shows a sign-out by `signOut()` or the stock components at once.
 
 ```vue
 <script setup lang="ts">
@@ -254,11 +255,54 @@ The project and proxy path come from `configureZitadel()`, and the proxy path fa
 
 On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
 `ZitadelSession` here is the Vue wrapper from `@zitadel/sdk-nuxt/components`, so its sign-out event is the `@signout` listener; a raw `<zitadel-session>` element takes `@zitadel-signout` instead.
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
+
+## Signing in and signing out
+
+Reading the session is a hook, and doing something with it is a function. `signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. They are not hooks and need no component. On a server `signIn` throws and `signOut` rejects.
+
+```ts
+import { signIn, signOut } from "@zitadel/sdk-nuxt/components";
+
+signIn({ redirectTo: "/reports" });
+
+await signOut({ redirectTo: "/" });
+```
+
+`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
+
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
+
+## Showing content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```vue
+<script setup lang="ts">
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-nuxt/components';
+</script>
+
+<template>
+  <ZitadelSignedIn>
+    <a href="/profile">Profile</a>
+  </ZitadelSignedIn>
+  <ZitadelSignedOut>
+    <a href="/login">Sign in</a>
+  </ZitadelSignedOut>
+</template>
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
 ## Reading the signed-in user in components
 

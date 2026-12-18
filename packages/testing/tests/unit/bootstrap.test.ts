@@ -37,21 +37,21 @@ const server = setupServer(
       { status: 201 },
     );
   }),
-  http.post(`${BASE}/api/v1/schemas`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/schemas`, async ({ request }) => {
     captured.schemaBody = (await request.json()) as Record<string, unknown>;
     captured.schemaAuth = request.headers.get("authorization");
     return HttpResponse.json({ id: "sch_1" }, { status: 201 });
   }),
-  http.post(`${BASE}/api/v1/flow_definitions`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/flow_definitions`, async ({ request }) => {
     captured.flowBody = (await request.json()) as Record<string, unknown>;
     captured.flowAuth = request.headers.get("authorization");
     return HttpResponse.json({ id: "flowdef_1" }, { status: 201 });
   }),
-  http.post(`${BASE}/api/v1/releases`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/releases`, async ({ request }) => {
     captured.releaseBody = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: "rel_1" }, { status: 201 });
   }),
-  http.post(`${BASE}/api/v1/deployments`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/deployments`, async ({ request }) => {
     captured.deploymentBody = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: "dep_1" }, { status: 201 });
   }),
@@ -95,7 +95,6 @@ describe("bootstrapProject", () => {
 
     const flowDefinition = captured.flowBody?.flow_definition as Record<string, unknown>;
     expect(captured.flowBody).toMatchObject({
-      project_id: "proj_1",
       schema_uri: DEFAULT_FLOW_SCHEMA_URI,
     });
     expect(flowDefinition.user_schema).toBe("human-user");

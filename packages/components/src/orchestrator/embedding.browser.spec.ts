@@ -1,7 +1,9 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyBranding, type MockBranding } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import "./zitadel-login.js";
@@ -108,141 +110,99 @@ const WIDE_ASSET = `${location.origin}/src/orchestrator/__fixtures__/wide-banner
 const TALL_ASSET = `${location.origin}/src/orchestrator/__fixtures__/tall-logo-asset.svg`;
 
 /** The shipped split design carried as tenant branding, logo-less. */
-const splitHeroOnlyStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    hero_url: LOADABLE_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitHeroOnlyBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  hero_url: LOADABLE_ASSET,
+};
 
 /** Same design, pointed at the two hero shapes the height cap has to separate. */
-const splitSquareHeroStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    hero_url: SQUARE_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitSquareHeroBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  hero_url: SQUARE_ASSET,
+};
 
-const splitWideHeroStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    hero_url: WIDE_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitWideHeroBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  hero_url: WIDE_ASSET,
+};
 
-const splitTallLogoStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    logo_url: TALL_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitTallLogoBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  logo_url: TALL_ASSET,
+};
 
 /** Both assets at once — the pane stacks them, so the caps share one budget. */
-const splitBothAssetsStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    logo_url: TALL_ASSET,
-    hero_url: SQUARE_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitBothAssetsBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  logo_url: TALL_ASSET,
+  hero_url: SQUARE_ASSET,
+};
 
 /** The shipped split design with a logo: the compact fallback is a capped <img>. */
-const splitLogoStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    logo_url: LOADABLE_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitLogoBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  logo_url: LOADABLE_ASSET,
+};
 
 /** Same design, pointed at a host that does not resolve. */
-const splitBrokenLogoStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-    logo_url: BROKEN_ASSET,
-  },
-} as unknown as CreateFlow201;
+const splitBrokenLogoBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+  logo_url: BROKEN_ASSET,
+};
 
 /** The shipped split designs with no assets exercise the decorative placeholder. */
-const splitNoAssetsStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate,
-  },
-} as unknown as CreateFlow201;
+const splitNoAssetsBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate,
+};
 
-const splitRightNoAssetsStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitRightTemplate,
-  },
-} as unknown as CreateFlow201;
+const splitRightNoAssetsBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitRightTemplate,
+};
 
 /** An eject from before the mark moved into the form column: no anchor, so the
  *  orchestrator falls back to the page-shell footer slot. */
-const splitNoAnchorStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate.replace("<div data-zl-attribution-anchor></div>", ""),
-  },
-} as unknown as CreateFlow201;
+const splitNoAnchorBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate.replace("<div data-zl-attribution-anchor></div>", ""),
+};
 
-const splitCustomColumnsStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: splitTemplate.replace(
-      "<zl-page-shell data-zl-template-root>",
-      '<zl-page-shell data-zl-template-root style="--zl-split-columns: 7fr 5fr">',
-    ),
-  },
-} as unknown as CreateFlow201;
+const splitCustomColumnsBranding: MockBranding = {
+  layout: "split",
+  liquid_template: splitTemplate.replace(
+    "<zl-page-shell data-zl-template-root>",
+    '<zl-page-shell data-zl-template-root style="--zl-split-columns: 7fr 5fr">',
+  ),
+};
 
 /** The hero design, logo-less: its compact fallback is a <p>, not an <img>. */
-const heroNoLogoStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: heroTemplate,
-  },
-} as unknown as CreateFlow201;
+const heroNoLogoBranding: MockBranding = {
+  layout: "split",
+  liquid_template: heroTemplate,
+};
 
 /** A configured hero logo whose request fails must recover both authored fallbacks. */
-const heroBrokenLogoStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "split",
-    liquid_template: heroTemplate,
-    logo_url: BROKEN_ASSET,
-  },
-} as unknown as CreateFlow201;
+const heroBrokenLogoBranding: MockBranding = {
+  layout: "split",
+  liquid_template: heroTemplate,
+  logo_url: BROKEN_ASSET,
+};
 
 /** The shipped minimal design: fields straight on the page, no card. The
  * wire `layout` enum is `centered | split` (ADR 040) — richer designs ride
  * in `liquid_template`, and the shipped ones carry `centered`. */
-const minimalStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    layout: "centered",
-    liquid_template: minimalTemplate,
-  },
-} as unknown as CreateFlow201;
+const minimalBranding: MockBranding = {
+  layout: "centered",
+  liquid_template: minimalTemplate,
+};
 
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
@@ -254,6 +214,12 @@ const TRANSPARENT = "rgba(0, 0, 0, 0)";
  */
 const DEFAULT_VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 
+/**
+ * Replaces `fetch` for one test and answers each flow request with the next
+ * of the given responses, repeating the last one. Use it when the step shape
+ * is one the api-mock server cannot produce. `restore` puts the original
+ * `fetch` back.
+ */
 function installFlowFetchStub(responses: readonly CreateFlow201[]): { restore: () => void } {
   let cursor = 0;
   const fetchStub = vi.fn(async (): Promise<Response> => {
@@ -282,25 +248,19 @@ function centerY(rect: DOMRect): number {
   return (rect.top + rect.bottom) / 2;
 }
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
-
 /**
  * Asset-sizing assertions are meaningless against a pending `<img>`: the
  * intrinsic dimensions the layout derives from only exist once it has decoded.
  */
 async function loadedImage(element: ZitadelLogin, selector: string): Promise<HTMLImageElement> {
-  return waitFor(() => {
-    const img = element.shadowRoot?.querySelector(selector) as HTMLImageElement | null;
-    return img?.complete && img.naturalWidth > 0 ? img : null;
-  });
+  return vi.waitFor(
+    () => {
+      const img = element.shadowRoot?.querySelector(selector) as HTMLImageElement | null;
+      expect(img?.complete && img.naturalWidth > 0).toBe(true);
+      return img as HTMLImageElement;
+    },
+    { timeout: 5000 },
+  );
 }
 
 describe("<zitadel-login> widget-first embedding (chromium)", () => {
@@ -334,6 +294,39 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   async function mount(
+    branding?: MockBranding,
+    configure?: (el: ZitadelLogin) => void,
+  ): Promise<ZitadelLogin> {
+    applyBranding(branding);
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = project;
+    configure?.(element);
+    host.appendChild(element);
+    await vi.waitFor(
+      () => {
+        expect(
+          element.shadowRoot?.querySelector("zl-field, zl-select, zl-checkbox, zl-button"),
+        ).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
+    // Let hydrate (values + focus pass) settle before asserting.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return element;
+  }
+
+  /**
+   * Mounts `<zitadel-login>` on a flow response served by `installFlowFetchStub`,
+   * for the tests whose step shape the api-mock server cannot produce.
+   */
+  async function mountStep(
     response: CreateFlow201,
     configure?: (el: ZitadelLogin) => void,
   ): Promise<ZitadelLogin> {
@@ -343,19 +336,27 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() =>
-      element.shadowRoot?.querySelector("zl-field, zl-select, zl-checkbox, zl-button")
-        ? element
-        : null,
+    await vi.waitFor(
+      () => {
+        expect(
+          element.shadowRoot?.querySelector("zl-field, zl-select, zl-checkbox, zl-button"),
+        ).toBeTruthy();
+      },
+      { timeout: 5000 },
     );
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     // Let hydrate (values + focus pass) settle before asserting.
     await new Promise((resolve) => setTimeout(resolve, 150));
     return element;
   }
 
   it("widget default: content-sized, and transparent through every layer", async () => {
-    const element = await mount(identifierStep);
+    const element = await mount();
     expect(element.getAttribute("variant")).toBe("widget");
 
     const rect = element.getBoundingClientRect();
@@ -392,7 +393,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   it("keeps an ejected template's account row inside the card for a long address", async () => {
     const address = `${"a".repeat(64)}@${"b".repeat(40)}.example`;
-    const element = await mount({
+    const element = await mountStep({
       ...identifierStep,
       step: {
         ...identifierStep.step,
@@ -410,8 +411,13 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
       },
       branding: { liquid_template: ejectedAccountRowTemplate },
     });
-    const value = await waitFor(() =>
-      element.shadowRoot?.querySelector<HTMLElement>(".zl-card-account__value"),
+    const value = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector<HTMLElement>(".zl-card-account__value");
+        expect(found).toBeTruthy();
+        return found as HTMLElement;
+      },
+      { timeout: 5000 },
     );
     const card = element.shadowRoot?.querySelector("zl-card") as HTMLElement;
     expect(value.textContent).toBe(address);
@@ -423,45 +429,67 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("widget default: does not steal focus on initial load", async () => {
-    const element = await mount(identifierStep);
+    const element = await mount();
     expect(element.shadowRoot?.activeElement).toBeNull();
     expect(document.activeElement).toBe(document.body);
   });
 
   it("variant=page restores the full-page shape and initial focus", async () => {
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       el.variant = "page";
     });
     const mountNode = element.shadowRoot?.querySelector(".zl-mount") as HTMLElement;
     expect(mountNode.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight - 1);
     expect(getComputedStyle(element).backgroundColor).not.toBe(TRANSPARENT);
     const field = element.shadowRoot?.querySelector("zl-field");
-    await waitFor(() => (element.shadowRoot?.activeElement === field ? field : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.activeElement).toBe(field);
+      },
+      { timeout: 5000 },
+    );
     expect(element.shadowRoot?.activeElement).toBe(field);
   });
 
   it("variant=page keeps its initial focus when mounted in a preview state", async () => {
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       el.variant = "page";
       el.previewState = "validation_error";
     });
-    const field = await waitFor(() => element.shadowRoot?.querySelector("zl-field[invalid]"));
-    await waitFor(() => (element.shadowRoot?.activeElement === field ? field : null));
+    const field = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector("zl-field[invalid]");
+        expect(found).toBeTruthy();
+        return found as Element;
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.activeElement).toBe(field);
+      },
+      { timeout: 5000 },
+    );
     expect(element.shadowRoot?.activeElement).toBe(field);
   });
 
   it("variant=page focuses a select when it is the first field", async () => {
-    const element = await mount(selectOnlyStep, (el) => {
+    const element = await mountStep(selectOnlyStep, (el) => {
       el.variant = "page";
     });
     const select = element.shadowRoot?.querySelector("zl-select");
     expect(select).toBeTruthy();
-    await waitFor(() => (element.shadowRoot?.activeElement === select ? select : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.activeElement).toBe(select);
+      },
+      { timeout: 5000 },
+    );
     expect(element.shadowRoot?.activeElement).toBe(select);
   });
 
   it("variant=page leaves a fieldless initial step unfocused", async () => {
-    const element = await mount(fieldlessStep, (el) => {
+    const element = await mountStep(fieldlessStep, (el) => {
       el.variant = "page";
     });
     expect(element.shadowRoot?.querySelector("zl-button")).toBeTruthy();
@@ -469,7 +497,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("--zl-page-min-height still overrides the widget default", async () => {
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       el.style.setProperty("--zl-page-min-height", "40rem");
     });
     const mountNode = element.shadowRoot?.querySelector(".zl-mount") as HTMLElement;
@@ -481,7 +509,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // chrome — in widget mode it must collapse exactly like the shell's
     // padding did, or a minimal-layout tenant gets 52px dead space above
     // and below the fields inside an embedder's own container.
-    const element = await mount(minimalStep);
+    const element = await mount(minimalBranding);
     const rect = element.getBoundingClientRect();
     const minimal = element.shadowRoot?.querySelector(".zl-minimal") as HTMLElement;
     expect(minimal).toBeTruthy();
@@ -495,7 +523,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("minimal design keeps its page padding in page mode", async () => {
-    const element = await mount(minimalStep, (el) => {
+    const element = await mount(minimalBranding, (el) => {
       el.variant = "page";
     });
     const minimal = element.shadowRoot?.querySelector(".zl-minimal") as HTMLElement;
@@ -508,7 +536,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // widget mode would smash the design against the widget edge with no
     // host-CSS recourse — it lives inside the shadow chrome. Pinned so a
     // future "widgets never pad" sweep has to argue with this test first.
-    const element = await mount(splitHeroOnlyStep);
+    const element = await mount(splitHeroOnlyBranding);
     const form = element.shadowRoot?.querySelector(".zl-split__form") as HTMLElement;
     expect(form).toBeTruthy();
     expect(getComputedStyle(form).padding).toBe("16px");
@@ -520,7 +548,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   it("wide split placeholder and attribution stay centred on the form track", async () => {
     host.style.width = "1200px";
-    const element = await mount(splitNoAssetsStep, (el) => {
+    const element = await mount(splitNoAssetsBranding, (el) => {
       el.variant = "page";
     });
     const placeholder = element.shadowRoot?.querySelector(".zl-split__placeholder") as HTMLElement;
@@ -533,7 +561,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   it("wide split-right attribution stays centred on the mirrored form track", async () => {
     host.style.width = "1200px";
-    const element = await mount(splitRightNoAssetsStep, (el) => {
+    const element = await mount(splitRightNoAssetsBranding, (el) => {
       el.variant = "page";
     });
     const form = element.shadowRoot?.querySelector(".zl-split__form") as HTMLElement;
@@ -543,7 +571,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   it("custom split column tracks also carry through to the attribution row", async () => {
     host.style.width = "1200px";
-    const element = await mount(splitCustomColumnsStep, (el) => {
+    const element = await mount(splitCustomColumnsBranding, (el) => {
       el.variant = "page";
     });
     const form = element.shadowRoot?.querySelector(".zl-split__form") as HTMLElement;
@@ -555,7 +583,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // The design draws a badge beside the mark, but the widget has nothing
     // true to put there — so it exposes the position and a host fills it. The
     // console's claim page is the first, with the project's claim window.
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       const badge = document.createElement("span");
       badge.slot = "attribution-trailing";
       badge.id = "trailing-probe";
@@ -581,7 +609,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // A slot is display:contents, so it is not a flex item and cannot add the
     // row's gap to the end of the mark. Every embed that ignores the slot has
     // to render exactly as it did before it existed.
-    const element = await mount(identifierStep);
+    const element = await mount();
     const row = element.shadowRoot?.querySelector(".zl-attribution") as HTMLElement;
     const mark = element.shadowRoot?.querySelector(".zl-trustmark__mark") as HTMLElement;
     expect(Math.round(row.getBoundingClientRect().width)).toBe(
@@ -596,7 +624,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // column so the mark keeps the same 24px the centred design gives it, at
     // any card height and whatever the tenant's assets do to the brand pane.
     host.style.width = "1200px";
-    const element = await mount(splitNoAssetsStep, (el) => {
+    const element = await mount(splitNoAssetsBranding, (el) => {
       el.variant = "page";
     });
     const card = element.shadowRoot?.querySelector("zl-card") as HTMLElement;
@@ -613,7 +641,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // one the mark goes back to the footer, where the track-mirroring rules
     // keep it under the form column rather than under the seam.
     host.style.width = "1200px";
-    const element = await mount(splitNoAnchorStep, (el) => {
+    const element = await mount(splitNoAnchorBranding, (el) => {
       el.variant = "page";
     });
     const form = element.shadowRoot?.querySelector(".zl-split__form") as HTMLElement;
@@ -626,7 +654,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
 
   it("collapsed no-asset split keeps the form and attribution at the container width", async () => {
     host.style.width = "600px";
-    const element = await mount(splitNoAssetsStep, (el) => {
+    const element = await mount(splitNoAssetsBranding, (el) => {
       el.variant = "page";
     });
     const split = element.shadowRoot?.querySelector(".zl-split") as HTMLElement;
@@ -641,7 +669,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // 360px host on the (wide) test viewport: a viewport media query would
     // keep two columns and hide the compact fallback — the container query
     // must collapse to one column and reveal it.
-    const element = await mount(splitHeroOnlyStep);
+    const element = await mount(splitHeroOnlyBranding);
     const brand = element.shadowRoot?.querySelector(".zl-split__brand") as HTMLElement;
     expect(brand).toBeTruthy();
     expect(getComputedStyle(brand).display).toBe("none");
@@ -656,7 +684,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // The hero design's compact fallback is a <p>, and its copy is meant to
     // be edited — a fixed height cap inherited from the <img> case would clip
     // any brand name that wraps. Images keep the cap; text must not have one.
-    const element = await mount(heroNoLogoStep);
+    const element = await mount(heroNoLogoBranding);
     const compact = element.shadowRoot?.querySelector(".zl-split__compact") as HTMLElement;
     expect(compact.tagName).toBe("P");
     expect(getComputedStyle(compact).display).not.toBe("none");
@@ -672,12 +700,12 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // is held to 2.5rem, the hero banner to 6rem. Both rules are `img`-
     // qualified so source order decides — an unqualified banner rule would
     // lose to the qualified logo rule on specificity and silently shrink.
-    const withLogo = await mount(splitLogoStep);
+    const withLogo = await mount(splitLogoBranding);
     const logo = withLogo.shadowRoot?.querySelector(".zl-split__compact") as HTMLElement;
     expect(logo.tagName).toBe("IMG");
     expect(getComputedStyle(logo).maxHeight).toBe("40px");
 
-    const withHero = await mount(splitHeroOnlyStep);
+    const withHero = await mount(splitHeroOnlyBranding);
     const banner = withHero.shadowRoot?.querySelector(".zl-split__compact") as HTMLElement;
     expect(banner.tagName).toBe("IMG");
     expect(getComputedStyle(banner).maxHeight).toBe("96px");
@@ -690,7 +718,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // content-sized, so that became the page height (1028px at a 900px
     // viewport) and pushed the attribution below the fold.
     host.style.width = "1200px";
-    const element = await mount(splitSquareHeroStep, (el) => {
+    const element = await mount(splitSquareHeroBranding, (el) => {
       el.variant = "page";
     });
 
@@ -719,7 +747,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // banner's height never reaches the cap, so it keeps its own ratio and
     // `object-fit` stays a no-op — the tenant sees the whole asset.
     host.style.width = "1200px";
-    const element = await mount(splitWideHeroStep, (el) => {
+    const element = await mount(splitWideHeroBranding, (el) => {
       el.variant = "page";
     });
 
@@ -734,7 +762,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // pane instead. Its `width: 100%` is what makes the 6rem cap bite — without
     // it the same asset would square itself off the form pane's width and wall
     // off the card.
-    const element = await mount(splitSquareHeroStep);
+    const element = await mount(splitSquareHeroBranding);
     const banner = await loadedImage(element, "img.zl-split__compact--hero");
     const rect = banner.getBoundingClientRect();
     expect(rect.width).toBeGreaterThan(100);
@@ -747,7 +775,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // 1024px tall and handed that to the content-sized pane. A square asset
     // does not reproduce this — the width cap already squares it off at 256.
     host.style.width = "1200px";
-    const element = await mount(splitTallLogoStep, (el) => {
+    const element = await mount(splitTallLogoBranding, (el) => {
       el.variant = "page";
     });
 
@@ -779,7 +807,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     await page.viewport(1200, 800);
     expect(window.innerHeight).toBe(800);
     host.style.width = "1200px";
-    const element = await mount(splitBothAssetsStep, (el) => {
+    const element = await mount(splitBothAssetsBranding, (el) => {
       el.variant = "page";
     });
 
@@ -807,7 +835,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     resetViewport = true;
     await page.viewport(1200, 420);
     host.style.width = "1200px";
-    const element = await mount(splitBothAssetsStep, (el) => {
+    const element = await mount(splitBothAssetsBranding, (el) => {
       el.variant = "page";
     });
 
@@ -821,7 +849,7 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // 100%`, which upscales a small asset; the logo must not inherit that —
     // a 64px brand mark blown up to a 536px pane is a blurry mess.
     host.style.width = "1200px";
-    const element = await mount(splitLogoStep, (el) => {
+    const element = await mount(splitLogoBranding, (el) => {
       el.variant = "page";
     });
 
@@ -837,34 +865,56 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     // own placeholder is keyed on "no asset configured", so the brand pane
     // was left blank with nothing in the console.
     host.style.width = "1200px";
-    const element = await mount(splitBrokenLogoStep, (el) => {
+    const element = await mount(splitBrokenLogoBranding, (el) => {
       el.variant = "page";
     });
 
-    const logo = await waitFor(() =>
-      element.shadowRoot?.querySelector("img.zl-split__logo[data-zl-asset-broken]"),
+    const logo = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector("img.zl-split__logo[data-zl-asset-broken]");
+        expect(found).toBeTruthy();
+        return found as HTMLElement;
+      },
+      { timeout: 5000 },
     );
     // The recovery has to be scripted: DOMPurify strips inline `onerror`, so
     // no template could do this for itself.
     expect(getComputedStyle(logo).display).toBe("none");
 
-    const placeholder = await waitFor(() =>
-      element.shadowRoot?.querySelector(".zl-split__placeholder"),
+    const placeholder = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector(".zl-split__placeholder");
+        expect(found).toBeTruthy();
+        return found as HTMLElement;
+      },
+      { timeout: 5000 },
     );
     expect(placeholder.getBoundingClientRect().width).toBeGreaterThan(0);
   });
 
   it("a broken hero logo restores the compact text fallback at narrow widths", async () => {
-    const element = await mount(heroBrokenLogoStep);
-    await waitFor(() =>
-      element.shadowRoot?.querySelector("img.zl-split__compact[data-zl-asset-broken]"),
+    const element = await mount(heroBrokenLogoBranding);
+    await vi.waitFor(
+      () => {
+        expect(
+          element.shadowRoot?.querySelector("img.zl-split__compact[data-zl-asset-broken]"),
+        ).toBeTruthy();
+      },
+      { timeout: 5000 },
     );
 
     const brandPane = element.shadowRoot?.querySelector(".zl-split__brand") as HTMLElement;
     expect(getComputedStyle(brandPane).display).toBe("none");
 
-    const fallback = await waitFor(() =>
-      element.shadowRoot?.querySelector(".zl-split__form > .zl-hero__compact-brand:not([hidden])"),
+    const fallback = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector(
+          ".zl-split__form > .zl-hero__compact-brand:not([hidden])",
+        );
+        expect(found).toBeTruthy();
+        return found as HTMLElement;
+      },
+      { timeout: 5000 },
     );
     expect(getComputedStyle(fallback).display).not.toBe("none");
     expect(fallback.textContent).toContain("Your brand");

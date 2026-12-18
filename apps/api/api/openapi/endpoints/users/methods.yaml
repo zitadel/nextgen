@@ -1,6 +1,7 @@
 post:
   operationId: createUser
   x-zitadel-cli: user create
+  x-zitadel-availability: both
   summary: Create a user
   description: |
     Creates a user whose attributes satisfy the user schema named in the request.
@@ -13,14 +14,16 @@ post:
 
     With `team_id`, the new user joins that team, which confers its roles: the
     team rule of `createTeamMembership` applies, answering
-    `403 user.permission_denied` when the caller does not pass it.
+    `403 user.permission_denied` when the caller does not pass it. A personal
+    team of the platform project holds its owner alone: nobody but a platform
+    admin creates a user into it (reason `personal_team`).
 
     With `lifecycle_owner_team_id`, that team also owns the user's lifecycle:
     deactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)
     deactivates the user. The user joins the team too, so the rule above
-    applies. In the deployment's platform project only an operator creates a
+    applies. In the deployment's platform project only a platform admin creates a
     user a team owns, the other callers answering `403 user.permission_denied`
-    with `details.details.reason` `operators_only`.
+    with `details.details.reason` `platform_admins_only`.
   tags:
     - Users
   security:
@@ -28,7 +31,7 @@ post:
         - user.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.

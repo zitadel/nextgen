@@ -102,8 +102,8 @@ func TestFlowCreateUserWithPassword_PreMintsSharedUserID(t *testing.T) {
 	f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj_1", "att-1").
 		Return(&domain.AuthAttempt{ProjectID: "proj_1", ID: "att-1"}, nil)
 	var recordedFactors []domain.AuthFactor
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj_1", "att-1", gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor) (string, error) {
+	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj_1", "att-1", gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) (string, error) {
 			recordedFactors = append(recordedFactors, factor)
 			return "ch-" + factor.Type().String(), nil
 		}).

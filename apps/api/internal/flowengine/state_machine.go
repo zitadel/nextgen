@@ -81,6 +81,10 @@ const (
 	// StepErrorInvalidInvitation reports a missing, expired, finished, or
 	// wrong-type invitation redeem token on the invite purpose.
 	StepErrorInvalidInvitation = "error.invalid_invitation"
+	// StepErrorUnmetAuthenticationRequirements reports an action that would
+	// complete the flow while the verified checks do not meet the
+	// authentication policy. The flow stays on the step of the action.
+	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not
@@ -153,9 +157,14 @@ type StartInput struct {
 	Definition    *domain.FlowDefinition
 	Purpose       domain.FlowDefinitionPurpose
 	Session       SessionRef
+	NewSession    bool
 	AuthRequest   *AuthRequestRef
 	RedirectURI   *string
 	UserSchemaURL string
+	// UserSchemaRaw carries the already-loaded JSON schema bytes for
+	// UserSchemaURL so Start can resolve the first step's fields without a
+	// redundant schema store lookup. Never persisted in State.
+	UserSchemaRaw []byte
 	// DeploymentID and ReleaseID are what the request resolved to; the state
 	// keeps them for every later request of the flow.
 	DeploymentID string
@@ -432,7 +441,7 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	if r.authAttempts == nil {
 		return StepResult{}, fmt.Errorf("%w: auth-attempt service not wired", domain.ErrFlowIntegrity())
 	}
-	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID}
+	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID, NewSession: in.NewSession}
 	if state.SessionID != "" {
 		sid := state.SessionID
 		attemptInput.SessionID = &sid
@@ -443,6 +452,9 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	}
 	state.AuthAttemptID = attemptID
 
+	if len(in.UserSchemaRaw) > 0 {
+		ctx = withPreloadedUserSchema(ctx, state.ProjectID, state.UserSchemaURL, in.UserSchemaRaw)
+	}
 	step, err := r.renderStep(ctx, in.Definition, state)
 	if err != nil {
 		return StepResult{}, err

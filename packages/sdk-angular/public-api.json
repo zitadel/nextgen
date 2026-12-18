@@ -18,11 +18,24 @@
         "injectMyPasskeys",
         "injectMyPasswordState",
         "injectMyProfile",
-        "injectMyProjects",
         "injectMySessionDetails",
         "injectMySessions",
         "injectMyTeams",
-        "injectMyUserSchema"
+        "injectMyUserSchema",
+        "provideZitadel",
+        "ZITADEL_SESSION_STORE",
+        "ZitadelSessionService",
+        "ZitadelUserService"
+      ]
+    },
+    "./router": {
+      "source": "src/router/public-api.ts",
+      "kind": "other",
+      "extras": [
+        "signedIn",
+        "signedOut",
+        "ZitadelSignedInOptions",
+        "ZitadelSignedOutOptions"
       ]
     }
   }

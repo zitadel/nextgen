@@ -9,8 +9,9 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import type { JSX } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { sessionGate } from "@zitadel/sdk-core/session";
 
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
@@ -20,6 +21,7 @@ import {
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr } from "@zitadel/sdk-core/types";
 
 import type {
   ZitadelFlowCompleteDetail,
@@ -31,6 +33,7 @@ import type {
   ZitadelSessionErrorDetail,
   ZitadelWidgetAttributes,
 } from "./types.js";
+import { useSession } from "./hooks/session.js";
 import type {
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,
@@ -285,16 +288,6 @@ function projectAttributes(props: {
 }
 
 /**
- * Maps a boolean prop to the value of a boolean attribute.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
-/**
  * The props of {@link ZitadelLogin}: the widget props from `@zitadel/sdk-core`, the standard HTML
  * attributes and a `ref`.
  *
@@ -431,6 +424,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export {
@@ -444,7 +444,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export { useUser } from "./hooks/user.js";
 export type { ZitadelUserResult } from "./hooks/types.js";
@@ -478,8 +477,8 @@ export type {
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes are passed to the element with Solid's
  * `attr:` prefix, because Solid would otherwise assign them to a custom element as properties.
@@ -515,12 +514,12 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}
-      attr:force-post-sign-in-url={flag(props.forcePostSignInUrl)}
+      attr:force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
-      attr:suppress-password-toggle={flag(props.suppressPasswordToggle)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
+      attr:suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
       on:zitadel-flow-step={(event) => withDetail(event, props.onFlowStep)}
       on:zitadel-flow-input={(event) => withDetail(event, props.onFlowInput)}
       on:zitadel-flow-complete={(event) => withDetail(event, props.onFlowComplete)}
@@ -542,9 +541,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-logout>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
@@ -589,9 +586,7 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-session>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
@@ -620,9 +615,91 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       logout-label={props.logoutLabel}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
   );
+}
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedIn } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedIn>
+ *       <a href="/profile">Profile</a>
+ *     </ZitadelSignedIn>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedIn(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
+  const session = useSession();
+  const shown = () => {
+    return sessionGate(session) === "signed-in";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
+}
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedOut } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedOut>
+ *       <a href="/login">Sign in</a>
+ *     </ZitadelSignedOut>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedOut(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
+  const session = useSession();
+  const shown = () => {
+    return sessionGate(session) === "signed-out";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
 }

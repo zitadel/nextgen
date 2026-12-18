@@ -3,7 +3,7 @@ title: injectMyUserSchema
 description: Read the user schema that describes the signed-in user's profile fields from Angular components.
 ---
 
-`injectMyUserSchema()` reads the user schema that describes the signed-in user's profile fields, for your own account UI. It calls `GET /users/me/schema`. Components that call it with the same options share one read.
+`injectMyUserSchema()` reads the user schema that describes the signed-in user's profile fields, for your own account UI. It calls `GET /projects/{project_id}/users/me/schema`. Components that call it with the same options share one read.
 
 ## Usage
 
@@ -26,11 +26,11 @@ export class ProfileSchema {
 }
 ```
 
-Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `data` and `error` are read-only signals, so you read them as `schema.status()`.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `data` and `error` are read-only signals, so you read them as `schema.status()`.
 
 ## Options
 
-The hook takes an optional `{ project_id }`. Leave it out to read the project from `configureZitadel()`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes an optional `{ project_id }`. Leave it out to read the project that `provideZitadel()` registers in `app.config.ts`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

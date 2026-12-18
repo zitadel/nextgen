@@ -47,27 +47,27 @@ describe("zitadel resources", () => {
       }
     ).data.items;
 
-    const grants = resources.find((resource) => resource.topic === "grant");
-    expect(grants?.create_fields?.[0]).toMatchObject({
-      name: "relation",
-      flag: "--relation",
+    const roleAssignments = resources.find((resource) => resource.topic === "role-assignment");
+    expect(roleAssignments?.create_fields?.[0]).toMatchObject({
+      name: "role",
+      flag: "--role",
       kind: "enum",
       required: true,
       options: ["viewer", "editor", "admin"],
     });
     // The principal is a nested object, and each of its leaves is a field.
-    expect(grants?.create_fields?.map((field) => [field.name, field.flag, field.required])).toEqual(
-      [
-        ["relation", "--relation", true],
-        ["expires_at", "--expires-at", false],
-        ["user.user_id", "--user-user-id", false],
-        ["user.identifier", "--user-identifier", false],
-        ["team.team_id", "--team-team-id", false],
-        ["team.name", "--team-name", false],
-      ],
-    );
-    // Grants have no update endpoint, so nothing claims otherwise.
-    expect(grants?.update_fields).toBeUndefined();
+    expect(
+      roleAssignments?.create_fields?.map((field) => [field.name, field.flag, field.required]),
+    ).toEqual([
+      ["role", "--role", true],
+      ["expires_at", "--expires-at", false],
+      ["user.user_id", "--user-user-id", false],
+      ["user.identifier", "--user-identifier", false],
+      ["team.team_id", "--team-team-id", false],
+      ["team.name", "--team-name", false],
+    ]);
+    // Role assignments have no update endpoint, so nothing claims otherwise.
+    expect(roleAssignments?.update_fields).toBeUndefined();
 
     const teams = resources.find((resource) => resource.topic === "team");
     expect(teams?.create_fields?.find((field) => field.flag === "--name")?.required).toBe(true);
@@ -82,11 +82,11 @@ describe("zitadel resources", () => {
           items: Array<{ topic: string; document_root?: string; create_fields?: Json[] }>;
         };
       }
-    ).data.items.find((resource) => resource.topic === "idp");
+    ).data.items.find((resource) => resource.topic === "connection");
     const field = (name: string) => idps?.create_fields?.find((entry) => entry.name === name);
 
-    // The fields are the connection's own, as `.zitadel/idps/<slug>.json` spells them.
-    expect(idps?.document_root).toBe("idp");
+    // The fields are the connection's own, as `.zitadel/connections/<slug>.json` spells them.
+    expect(idps?.document_root).toBe("connection");
     expect(idps?.create_fields).toHaveLength(23);
     expect(field("oidc.issuer")).toMatchObject({
       flag: "--oidc-issuer",

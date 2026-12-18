@@ -885,6 +885,36 @@ func TestUserStatements_GetUser_UniqueAttributesOnly(t *testing.T) {
 	})
 }
 
+// SkipAttributes drops hydration only: the unique attribute match still
+// narrows the read to the user holding the value.
+func TestUserStatements_UniqueAttributesOnly_SkipAttributes(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+
+		alice := newTestUser(t, projectID, schemaURL, "user_skip_alice", "alice-skip@example.com", "Alice")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), alice))
+		bob := newTestUser(t, projectID, schemaURL, "user_skip_bob", "bob-skip@example.com", "Bob")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), bob))
+
+		projectFilter := database.Equal(database.Col(domain.UserFieldProjectID), projectID)
+		opts := service.UserQueryOptions{
+			Attributes:           []domain.Attribute{{Key: "email", Value: "bob-skip@example.com"}},
+			UniqueAttributesOnly: true,
+			SkipAttributes:       true,
+		}
+
+		got, err := d.stmts.GetUser(t.Context(), projectFilter, opts)
+		require.NoError(t, err)
+		assert.Equal(t, bob.ID, got.ID)
+		assert.Empty(t, got.Attributes)
+
+		list, err := d.stmts.ListUsers(unfilteredListCtx(t), &database.ListOptions[domain.UserField]{Filter: projectFilter}, opts)
+		require.NoError(t, err)
+		require.Equal(t, []string{bob.ID}, userIDs(list.Items))
+		assert.Empty(t, list.Items[0].Attributes)
+	})
+}
+
 func TestUserStatements_UniqueAttributes_CaseInsensitive(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)

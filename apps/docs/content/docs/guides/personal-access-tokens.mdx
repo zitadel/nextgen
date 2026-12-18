@@ -29,10 +29,10 @@ zitadel personal-access-token create --server "$ZITADEL_URL" --name "Deploy from
 
 ## Create a PAT through the API
 
-Call `createMyPersonalAccessToken` (`POST /users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
+Call `createMyPersonalAccessToken` (`POST /platform/users/me/personal_access_tokens`) with a name, the scopes, and when it expires:
 
 ```sh
-curl -X POST "$ZITADEL_URL/api/v1/users/me/personal_access_tokens" \
+curl -X POST "$ZITADEL_URL/api/v1/platform/users/me/personal_access_tokens" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Deploy from CI","scopes":["project.read","deployment.read"],"expires_at":"2027-03-02T10:00:00Z"}'
@@ -59,19 +59,20 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 ## List and revoke your PATs
 
-`listMyPersonalAccessTokens` (`GET /users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
+`listMyPersonalAccessTokens` (`GET /platform/users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
 
-`revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
+`revokeMyPersonalAccessToken` (`DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
 
 If a PAT leaks, revoke it at once. Deactivating your account ends all of them.
 
-## A new password ends your PATs
+## A new password or a removed passkey ends your PATs
 
-When your password is set, every PAT of yours that has not expired stops working at once. Someone who got into your account and created a PAT loses it when you get a new password.
+When your password is set, every PAT of yours that has not expired stops working at once. Removing a passkey does the same, also when you have other ways to sign in.
 
-**This also stops every CI job and agent that uses one of your PATs.** Their next call answers `401`. After a password change, create a new PAT for each job and store it in the job's secret store. An `auth.token.revoked` event with `reason` `password_set` and a `count` records how many ended.
+**This also stops every CI job and agent that uses one of your PATs.** Their next call answers `401`. After either change, create a new PAT for each job and store it in the job's secret store. An `auth.token.revoked` event with `reason` `password_set` or `passkey_removed` and a `count` records how many ended.
 
 - Today only `setUserPassword` sets a password, and it takes a project secret, which the platform project has only if an operator created one. The server has no page yet where you change or reset your own password; those will end your PATs the same way. Until then, revoke a PAT you no longer trust yourself.
 - A new password does not end your sessions or the access an agent you signed in already holds, but neither can create a PAT any more: they answer `403` with `tkn.pat_sign_in_required` until you sign in again with the new password. Create the replacement PATs after that sign-in.
+- You remove a passkey with `deleteMyPasskey`. The removal also ends your other sessions. The session you remove it in stays, and can create a new PAT.
 - Signing out does not end your PATs: a PAT is meant to outlive the session that created it.
-- If you sign in with a passkey or an identity provider and have no password, nothing ends your PATs for you. After a lost device or a taken-over provider account, list your PATs and revoke any you did not create.
+- After a lost device or a taken-over provider account, list your PATs and revoke any you did not create. If you sign in with an identity provider and have no password or passkey, nothing ends your PATs for you.

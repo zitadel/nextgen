@@ -24,7 +24,7 @@ import (
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
-	audit.BindPublicRequest(ctx, string(req.ProjectID), "", "")
+	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
 
 	purpose, err := domain.FlowDefinitionPurposeString(string(req.Purpose))
 	if err != nil {
@@ -35,7 +35,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin)
+	ctx, err = h.resolveRuntime(ctx, string(params.ProjectID), origin)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		// The request is answered only from the browser that started it, on
 		// the origin it was sent to: the service compares both.
 		admit := service.AdmitAuthRequestInput{
-			ProjectID: string(req.ProjectID),
+			ProjectID: string(params.ProjectID),
 			ID:        id,
 			Binding:   authRequestBinding(ctx, id),
 		}
@@ -74,7 +74,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 			token, err := h.tokenService.IntrospectToken(ctx, raw)
 			switch {
 			case err == nil:
-				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(req.ProjectID) && token.UserID != "" {
+				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(params.ProjectID) && token.UserID != "" {
 					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
 				}
 			case !isRejectedToken(err):
@@ -84,7 +84,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 
 	resolveReq := service.ResolveFlowRequest{
-		ProjectID: string(req.ProjectID),
+		ProjectID: string(params.ProjectID),
 		Purpose:   purpose,
 		Hint:      buildResolveHint(req.Hint),
 	}
@@ -168,7 +168,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		s := redirectURI.String()
 		startReq.RedirectURI = &s
 	}
-	sessionID, err := h.provenSessionID(ctx, string(req.ProjectID),
+	sessionID, err := h.provenSessionID(ctx, string(params.ProjectID),
 		req.SessionID.Or(""), string(req.SessionToken.Or("")),
 		domain.ErrRequestInvalid)
 	if err != nil {
@@ -201,6 +201,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 
 	resp := h.buildFlowResponse(ctx, result, false)
+	// Only the response that starts the flow carries the hint: a page that
+	// comes back to the flow, after a refused or failed sign-in, offers the
+	// usual choice instead of sending the person to the provider again.
+	if startReq.AuthRequest != nil && result.Step != nil {
+		if id := ssoHintFor(startReq.AuthRequest.IDPHint, result.Step.SSOProviders); id != "" {
+			resp.Step.SSOHint = api.NewOptString(id)
+		}
+	}
 	return &api.FlowResponseHeaders{
 		SetCookie:    startFlowSetCookies(ctx, result.State.ID, cookieValue),
 		CacheControl: api.NewOptString(sessionStateCacheControl),
@@ -222,7 +230,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		return nil, normalizeFlowError(err)
 	}
 	bindFlowRequest(ctx, state)
-	if state.ID != params.FlowID {
+	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return nil, domain.ErrFlowNotFound()
 	}
 	// Admit Origin before reading the sealed release: a project that refuses
@@ -394,7 +402,8 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 		return mapFlowGetError(ctx, err)
 	}
 	bindFlowRequest(ctx, state)
-	if state.ID != params.FlowID {
+	// A flow is its project's: on another project's path it is not found.
+	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return mapFlowGetError(ctx, domain.ErrFlowNotFound())
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
@@ -748,6 +757,30 @@ func toFlowStepActions(actions []flowengine.StepAction) []api.FlowStepAction {
 		}
 	}
 	return out
+}
+
+// ssoHintFor is the id of the provider among a step's that an authorization
+// request's hint names: the one whose id is the hint, else the one whose
+// catalog template is, so `idp_hint=claude` finds a Claude connection under
+// any slug. Two providers of that template leave the choice to the person,
+// and so does a hint the step offers no provider for.
+func ssoHintFor(hint string, providers []domain.FlowSSOProvider) string {
+	if hint == "" {
+		return ""
+	}
+	byTemplate := ""
+	for _, p := range providers {
+		if p.ID == hint {
+			return p.ID
+		}
+		if p.Template == hint {
+			if byTemplate != "" {
+				return ""
+			}
+			byTemplate = p.ID
+		}
+	}
+	return byTemplate
 }
 
 func toFlowStepSSOProviders(providers []domain.FlowSSOProvider) []api.SSOProvider {

@@ -1,0 +1,155 @@
+import { dirname, join } from "node:path";
+
+import { EnvironmentError } from "@/lib/environment/errors";
+import { File, Folder } from "@/lib/folder";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
+
+/** The project `zitadel project use` chose, and the server it is on. */
+export type ChosenProject = Readonly<{
+  /** The server's origin. */
+  server: string;
+  project_id: string;
+  /** ISO 8601. */
+  chosen_at: string;
+}>;
+
+type DefaultProjectFile = {
+  version: 1;
+  project: ChosenProject;
+};
+
+/**
+ * The project a person chose to act on by default with `zitadel project use`,
+ * as `gcloud config set project` keeps one: one per machine and person, in the
+ * CLI's config directory beside the sign-ins, never in a project tree. It is
+ * the last place a project command looks for its project, after `--project`,
+ * the process environment and the folder's own files, so a folder linked to a
+ * project always acts on that one.
+ */
+export class DefaultProject {
+  private readonly path: string;
+
+  private constructor(path: string) {
+    this.path = path;
+  }
+
+  /**
+   * The default project of the person running the CLI.
+   *
+   * @param env - The run's environment, which says where the config directory is.
+   * @returns The default project, or undefined when the machine has no config directory.
+   */
+  static of(env: NodeJS.ProcessEnv): DefaultProject | undefined {
+    const dir = telemetryConfigDir(env);
+    return dir === undefined ? undefined : new DefaultProject(join(dir, "project.json"));
+  }
+
+  /**
+   * The default project of the person running the CLI, where one must be kept.
+   *
+   * @param env - The run's environment, which says where the config directory is.
+   * @returns The default project.
+   * @throws {EnvironmentError} When the machine has no config directory to keep one in.
+   */
+  static required(env: NodeJS.ProcessEnv): DefaultProject {
+    const found = DefaultProject.of(env);
+    if (found === undefined) {
+      throw new EnvironmentError("There is no config directory to keep the project in", {
+        code: "E_VALIDATION",
+        reason: "environment-config-dir-missing",
+      });
+    }
+    return found;
+  }
+
+  /**
+   * Where the choice is kept.
+   *
+   * @returns The file's path.
+   */
+  get location(): string {
+    return this.path;
+  }
+
+  /**
+   * The project chosen, if one was.
+   *
+   * @returns The choice, or undefined.
+   */
+  async read(): Promise<ChosenProject | undefined> {
+    const text = await File.of(this.path)
+      .readIfExists()
+      .catch(() => {
+        // Unreadable, the file chooses nothing: a command that never needed
+        // the choice must not stop for it.
+        return undefined;
+      });
+    if (text === undefined) {
+      return undefined;
+    }
+    try {
+      const parsed = JSON.parse(text) as Partial<DefaultProjectFile> | null;
+      const project = parsed?.version === 1 ? parsed.project : undefined;
+      if (
+        typeof project?.server === "string" &&
+        typeof project.project_id === "string" &&
+        project.project_id.trim() !== "" &&
+        isWebOrigin(project.server)
+      ) {
+        return project;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Chooses `projectId` on `server`, in place of any earlier choice, in a
+   * file only its owner reads, in the private config directory.
+   *
+   * @param server - The server's URL.
+   * @param projectId - The project's id.
+   * @returns What was kept.
+   */
+  async choose(server: string, projectId: string): Promise<ChosenProject> {
+    const project: ChosenProject = {
+      server: new URL(server).origin,
+      project_id: projectId,
+      chosen_at: new Date().toISOString(),
+    };
+    const file: DefaultProjectFile = { version: 1, project };
+    await Folder.create(dirname(this.path), { private: true });
+    await File.of(this.path).writeText(`${JSON.stringify(file, null, 2)}\n`, { sensitive: true });
+    return project;
+  }
+
+  /**
+   * Forgets the choice.
+   *
+   * @returns What was chosen, if anything was.
+   */
+  async forget(): Promise<ChosenProject | undefined> {
+    const chosen = await this.read();
+    await File.of(this.path).remove({ force: true });
+    return chosen;
+  }
+}
+
+/**
+ * Whether a kept server is an http or https origin, as `choose` writes one; a
+ * hand-edited one that is not chooses nothing.
+ *
+ * @param server - The kept value.
+ * @returns Whether it is one.
+ */
+function isWebOrigin(server: string): boolean {
+  try {
+    const url = new URL(server);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === server;
+  } catch {
+    return false;
+  }
+}

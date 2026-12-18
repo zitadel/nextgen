@@ -1,10 +1,12 @@
 import { TeamService, UserService } from "@/lib/backend";
-import { CommandGroups } from "@/cli/commands/groups";
+import { type CommandGroup, CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ChangeCommand } from "@/cli/commands/bases";
+import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
  * `zitadel team member add <team> <user>` — add an existing user of the
@@ -14,9 +16,9 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * Adding a member again changes nothing, and adding a removed one makes them
  * active again.
  */
-export default class TeamMemberAdd extends Telemetered(ChangeCommand) {
+export default class TeamMemberAdd extends Telemetered(OnAProject(ChangeCommand)) {
   static override description = "Add an existing user to a team.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group: CommandGroup = CommandGroups.usersAndAccess;
   static override groupOrder = 2;
 
   static override examples = [
@@ -35,6 +37,12 @@ export default class TeamMemberAdd extends Telemetered(ChangeCommand) {
   };
 
   /**
+   * Whose teams the command acts on: a project's (`team …`), or the
+   * platform's (`platform team …`), which the platform's command sets.
+   */
+  protected readonly family: TeamFamily = "team";
+
+  /**
    * Says which user would join which team, without connecting or adding them.
    *
    * @param input - The flags and arguments of the run.
@@ -43,7 +51,7 @@ export default class TeamMemberAdd extends Telemetered(ChangeCommand) {
   protected async preview({ args }: Admitted<typeof TeamMemberAdd>): Promise<CommandResult> {
     return dryRunResult({
       verb: "add",
-      topic: "team member",
+      topic: `${this.family} member`,
       noun: "user",
       id: args.user,
       clause: `to team ${args.team}`,
@@ -61,7 +69,7 @@ export default class TeamMemberAdd extends Telemetered(ChangeCommand) {
     const teamService = await this.service(TeamService);
     const userService = await this.service(UserService);
     const team = await teamService.get(args.team);
-    const user = await userService.get(args.user);
+    const user = await userService.member(args.user);
     const membership = await teamService.addMember(team.id, user.id);
 
     const title = `Added ${escapeControlCharacters(user.identifier ?? user.id)} to team ${escapeControlCharacters(team.name)}`;

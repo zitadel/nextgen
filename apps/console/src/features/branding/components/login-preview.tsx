@@ -7,6 +7,7 @@ import type { Ground } from "./preview-stage";
 
 import { apiBase } from "@/api/zitadel";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
+import { getPlatformProjectId } from "@/runtime/runtime";
 
 export type PreviewJourney = "register" | "login";
 
@@ -86,9 +87,15 @@ export function LoginPreview({
 
   const projectId = useRequiredProjectScope();
   // Stable per project: a fresh object every render would re-set the element
-  // property and miss the SDK's per-handle client cache.
+  // property and miss the SDK's per-handle client cache. The platform's flows
+  // are its own, under `/platform` (ADR 101), which `platform` tells the element.
   const project = useMemo<ZitadelProject>(
-    () => Object.freeze({ projectId, proxyPath: apiBase }),
+    () =>
+      Object.freeze({
+        projectId,
+        proxyPath: apiBase,
+        platform: projectId === getPlatformProjectId(),
+      }),
     [projectId],
   );
 

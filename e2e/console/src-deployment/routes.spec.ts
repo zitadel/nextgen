@@ -58,8 +58,9 @@ test("/api/v1/* is the server's API, and its root paths say they are deprecated"
   // vercel.json sends /api/* to the server ahead of every other service
   // (ADR 077). Until 1.0.0 the server also answers the API's root paths,
   // through one rule for its resources' names, with a Deprecation header.
-  // Signed out, both spellings refuse GET /users/me with the API's envelope.
-  for (const route of ["/api/v1/users/me", "/users/me"]) {
+  // Signed out, both spellings refuse a person's own account, GET
+  // /platform/users/me, with the API's envelope.
+  for (const route of ["/api/v1/platform/users/me", "/platform/users/me"]) {
     const response = await request.get(route, { headers: { accept: "application/json" } });
     expect(response.status(), route).toBe(401);
     expect(await response.json(), route).toMatchObject({ code: "auth.unauthorized" });

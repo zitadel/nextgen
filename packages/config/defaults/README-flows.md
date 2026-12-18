@@ -110,11 +110,11 @@ Each needs a transition with the action's name:
 ```
 
 A step offers social sign-in through `sso_providers`, which
-`zitadel auth-method sso enable` writes.
+`zitadel connection add` writes.
 
 The schema must enable the method as well: run
-`zitadel auth-method password|passkey enable`. Before
-`zitadel auth-method password|passkey disable`, remove the method from
+`zitadel sign-in password|passkey enable`. Before
+`zitadel sign-in password|passkey disable`, remove the method from
 the flow: the steps that collect `x-auth-methods#password` (removing only
 the field leaves a step that signs nobody in), or the passkey actions.
 Retarget every transition that targets a removed step, or remove it
@@ -153,20 +153,27 @@ user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
 both steps.
 
-`zitadel auth-method sso enable` ends every provider sign-in on `done`, so
-those users skip the passkey step. To send them to it, change the target
-`done` to the passkey step on these transitions: `sso_authenticated` on
-each step with `sso_providers`, `submit` on `register-sso` (a new user who
-filled in the fields the provider did not supply), and `submit` and
-`sso_authenticated` on `sso-conflict` (an existing account matched by email,
-signed in with its password or a provider). After such a match, a user who
-has no passkey does not see "Use a passkey"; the server hides it. Other
-provider users see it, including a new user, who has no passkey to use.
+In a flow from `--preset password-passkey`, `zitadel connection add`
+sends provider sign-ins to the passkey steps:
 
-After this change, `auth-method sso enable` treats `password`, `register-sso`
-and `sso-conflict` as edited by hand and leaves them alone. When you enable
-another provider, add it to the `sso_providers` of `password` and
-`sso-conflict` yourself, and keep `sso_authenticated` on the passkey step.
+| The user | Step and outcome | Goes to |
+| --- | --- | --- |
+| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
+| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
+| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
+| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
+
+The `passkey` action on `identifier` keeps going to `done`. After an account
+match, a user who has no passkey does not see "Use a passkey"; the server
+hides it. Other provider users see it, even when they have no passkey.
+
+The command recognizes the preset by its `passkey` step: the `submit` of
+`password`, or a provider sign-in, goes to it. A new user goes to
+`register-passkey` when the flow has that step. In any other flow the command
+ends every provider sign-in on `done`. It does the same in a flow whose
+provider sign-ins already end on `done`, with none on `passkey`, and rewrites
+none of its routes. To change such a flow, set the targets in the table by
+hand.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next
@@ -251,7 +258,7 @@ error instead (`error.user_not_found`, `error.user_already_exists`); the
 warns about a removed one and still deploys, except on a step that
 offers a provider that creates users: there a provider's sign-in raises
 `user_already_exists` too, so `deploy` requires it (and
-`sso_user_not_found`), and `auth-method sso enable` points it at the
+`sso_user_not_found`), and `connection add` points it at the
 step that resolves the collision. To serve only one purpose, list only
 it in `purposes`.
 
@@ -269,6 +276,17 @@ example a kiosk login). See
 [Multiple flow definitions](#multiple-flow-definitions) for how it gets
 selected at runtime, and give it an `audience` before its first deploy
 unless it should become the project default.
+
+## Warnings when MFA is required
+
+With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
+`deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow
+with a transition that ends it without a passkey action. The warning names the
+step and the action or outcome, such as `"skip" on step "passkey"`. The command
+still succeeds. Only that last transition is checked: a user who used a passkey
+earlier is not refused, but a user who has not used one by then is, once the
+policy is enforced. To close such a route, remove its `skip` action or send it
+to a step that offers `passkey` or `passkey_register`.
 
 ## Multiple flow definitions
 

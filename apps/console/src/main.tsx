@@ -8,6 +8,11 @@ import { watchPageViews } from "./analytics/page-views";
 import { RuntimeUnavailable } from "./components/runtime-unavailable";
 import { createAppRouter } from "./router";
 import { type ConsoleRuntimeResult, initRuntime, retryRuntime } from "./runtime/runtime";
+import { reloadOnStaleChunks } from "./runtime/stale-chunks";
+
+// A tab left open across a deploy reloads instead of failing on chunks the
+// new server no longer has.
+reloadOnStaleChunks();
 
 const router = createAppRouter();
 // Sends nothing unless the server's runtime document says analytics is on

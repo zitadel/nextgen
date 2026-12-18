@@ -27,6 +27,7 @@ type dialectOpener struct {
 	insertUserPasswordAt   func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error
 	reactivateUser         func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error
 	setCatalogStatus       func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error
+	getJob                 func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error)
 	schemaNullability      []schematest.ColumnNullability
 	liveNullability        func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
 }
@@ -44,6 +45,7 @@ func registerDialect(
 	insertUserPasswordAt func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error,
 	reactivateUser func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error,
 	setCatalogStatus func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error,
+	getJob func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error),
 	schemaNullability []schematest.ColumnNullability,
 	liveNullability func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error),
 ) {
@@ -54,6 +56,7 @@ func registerDialect(
 		insertUserPasswordAt:   insertUserPasswordAt,
 		reactivateUser:         reactivateUser,
 		setCatalogStatus:       setCatalogStatus,
+		getJob:                 getJob,
 		schemaNullability:      schemaNullability, liveNullability: liveNullability,
 	})
 }
@@ -82,7 +85,10 @@ type dialect struct {
 	reactivateUser func(ctx context.Context, projectID, userID string) error
 	// setCatalogStatus sets an authz catalog's status, which lets a test
 	// stage a database with no active system catalog.
-	setCatalogStatus  func(ctx context.Context, catalogID string, status domain.AuthzCatalogStatus) error
+	setCatalogStatus func(ctx context.Context, catalogID string, status domain.AuthzCatalogStatus) error
+	// getJob reads a jobs row in any status: no product statement reads a
+	// settled job back.
+	getJob            func(ctx context.Context, id string) (*domain.Job, error)
 	schemaNullability []schematest.ColumnNullability
 	liveNullability   func(ctx context.Context) (map[string]map[string]bool, error)
 }
@@ -127,6 +133,7 @@ func run(m *testing.M) int {
 		insertUserPasswordAt := opener.insertUserPasswordAt
 		reactivateUser := opener.reactivateUser
 		setCatalogStatus := opener.setCatalogStatus
+		getJob := opener.getJob
 		liveNullability := opener.liveNullability
 		dialects = append(dialects, dialect{
 			name:  opener.name,
@@ -152,6 +159,9 @@ func run(m *testing.M) int {
 			},
 			setCatalogStatus: func(ctx context.Context, catalogID string, status domain.AuthzCatalogStatus) error {
 				return setCatalogStatus(ctx, pool, catalogID, status)
+			},
+			getJob: func(ctx context.Context, id string) (*domain.Job, error) {
+				return getJob(ctx, pool, id)
 			},
 			schemaNullability: opener.schemaNullability,
 			liveNullability: func(ctx context.Context) (map[string]map[string]bool, error) {
