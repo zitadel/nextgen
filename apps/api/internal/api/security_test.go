@@ -77,10 +77,10 @@ func TestHandleOAuth2(t *testing.T) {
 
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(tc.token, nil)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(tc.token, nil)
 
 			handler := NewSecurityHandler(tokenService)
-			ctx, err := handler.HandleOAuth2(t.Context(), api.CreateProjectClaimOperation, api.OAuth2{Token: "raw-bearer"})
+			ctx, err := handler.HandleOAuth2(t.Context(), api.CreateProjectClaimOperation, api.OAuth2{Token: rawBearer})
 			require.NoError(t, err)
 
 			got, ok := GetScopeContext(ctx)
@@ -89,7 +89,7 @@ func TestHandleOAuth2(t *testing.T) {
 			require.Equal(t, domain.AuthzPrincipalTypeSKProj, got.PrincipalType)
 			require.Equal(t, tc.token.ProjectID, got.PrincipalID)
 			require.Equal(t, tc.token.Scope, got.Scope)
-			require.Equal(t, domain.HashSecret("raw-bearer"), got.SecretHash)
+			require.Equal(t, domain.HashSecret(rawBearer), got.SecretHash)
 		})
 	}
 
@@ -104,10 +104,10 @@ func TestHandleOAuth2(t *testing.T) {
 		}
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(token, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(token, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+		ctx, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: rawBearer})
 		require.NoError(t, err)
 
 		got, ok := GetScopeContext(ctx)
@@ -129,10 +129,10 @@ func TestHandleOAuth2(t *testing.T) {
 
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(nil, tc.err)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(nil, tc.err)
 
 			handler := NewSecurityHandler(tokenService)
-			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: rawBearer})
 			require.Equal(t, tc.err, err)
 		})
 	}
@@ -143,10 +143,10 @@ func TestHandleOAuth2(t *testing.T) {
 		unclassified := errors.New("connection refused")
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(nil, unclassified)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(nil, unclassified)
 
 		handler := NewSecurityHandler(tokenService)
-		_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+		_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: rawBearer})
 		require.NotErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		require.ErrorIs(t, err, domain.ErrInternal(nil))
 		require.ErrorIs(t, err, unclassified)
@@ -158,10 +158,10 @@ func TestHandleOAuth2(t *testing.T) {
 
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(nil, tc.err)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(nil, tc.err)
 
 			handler := NewSecurityHandler(tokenService)
-			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: rawBearer})
 			require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		})
 	}
@@ -181,10 +181,10 @@ func TestHandleOAuth2(t *testing.T) {
 			token := &domain.Token{Type: tc.tokenType, ProjectID: "project-1"}
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(token, nil)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(token, nil)
 
 			handler := NewSecurityHandler(tokenService)
-			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+			_, err := handler.HandleOAuth2(t.Context(), api.GetProjectOperation, api.OAuth2{Token: rawBearer})
 			require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		})
 	}
@@ -205,10 +205,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(token, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 
 		got, ok := sessionTokenFromContext(ctx)
@@ -242,10 +242,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 				mock := gomock.NewController(t)
 				tokenService := mocks.NewMockTokenService(mock)
-				tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(token, nil)
+				tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 
 				handler := NewSecurityHandler(tokenService)
-				ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+				ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 				require.NoError(t, err)
 
 				scope, ok := GetScopeContext(ctx)
@@ -283,10 +283,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(token, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.QueryUsersOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.QueryUsersOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 
 		scope, ok := GetScopeContext(ctx)
@@ -337,10 +337,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 				mock := gomock.NewController(t)
 				tokenService := mocks.NewMockTokenService(mock)
-				tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(token, nil)
+				tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 
 				handler := NewSecurityHandler(tokenService)
-				ctx, err := handler.HandleSessionCookie(safeRequestContext(t), op, api.SessionCookie{APIKey: "raw-cookie"})
+				ctx, err := handler.HandleSessionCookie(safeRequestContext(t), op, api.SessionCookie{APIKey: rawCookie})
 				require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity)
 				_, ok := GetScopeContext(ctx)
 				require.False(t, ok)
@@ -354,10 +354,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(nil, tc.err)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, tc.err)
 
 			handler := NewSecurityHandler(tokenService)
-			_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+			_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 			require.Equal(t, tc.err, err)
 		})
 	}
@@ -368,10 +368,10 @@ func TestHandleSessionCookie(t *testing.T) {
 		unclassified := errors.New("connection refused")
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, unclassified)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, unclassified)
 
 		handler := NewSecurityHandler(tokenService)
-		_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "garbage"})
+		_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NotErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		require.ErrorIs(t, err, domain.ErrInternal(nil))
 		require.ErrorIs(t, err, unclassified)
@@ -383,10 +383,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(nil, tc.err)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, tc.err)
 
 			handler := NewSecurityHandler(tokenService)
-			_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+			_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 			require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 		})
 	}
@@ -402,14 +402,14 @@ func TestHandleSessionCookie(t *testing.T) {
 		}
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(project, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(project, nil)
 		// No expectation for the cookie: a Bearer that satisfied the operation
 		// is the credential, and the cookie is not consulted.
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryUsersOperation, api.OAuth2{Token: "raw-bearer"})
+		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryUsersOperation, api.OAuth2{Token: rawBearer})
 		require.NoError(t, err)
-		ctx, err = handler.HandleSessionCookie(ctx, api.QueryUsersOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		ctx, err = handler.HandleSessionCookie(ctx, api.QueryUsersOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 
 		scope, ok := GetScopeContext(ctx)
@@ -443,12 +443,12 @@ func TestHandleSessionCookie(t *testing.T) {
 
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(project, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(project, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleOAuth2(t.Context(), api.CreateTeamOperation, api.OAuth2{Token: "raw-bearer"})
+		ctx, err := handler.HandleOAuth2(t.Context(), api.CreateTeamOperation, api.OAuth2{Token: rawBearer})
 		require.NoError(t, err)
-		ctx, err = handler.HandleSessionCookie(ctx, api.CreateTeamOperation, api.SessionCookie{APIKey: "garbage"})
+		ctx, err = handler.HandleSessionCookie(ctx, api.CreateTeamOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 
 		scope, ok := GetScopeContext(ctx)
@@ -467,12 +467,12 @@ func TestHandleSessionCookie(t *testing.T) {
 		}
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(project, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(project, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryUsersOperation, api.OAuth2{Token: "raw-bearer"})
+		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryUsersOperation, api.OAuth2{Token: rawBearer})
 		require.NoError(t, err)
-		ctx, err = handler.HandleSessionCookie(ctx, api.QueryUsersOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		ctx, err = handler.HandleSessionCookie(ctx, api.QueryUsersOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 
 		scope, ok := GetScopeContext(ctx)
@@ -495,10 +495,10 @@ func TestHandleSessionCookie(t *testing.T) {
 
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(token, nil)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 
 		handler := NewSecurityHandler(tokenService)
-		_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 		require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 	})
 }

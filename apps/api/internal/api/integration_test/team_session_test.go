@@ -19,7 +19,9 @@ import (
 // TestQueryTeamsSessionAuthorization pins what an omitted project_id adds for a
 // Console session, against the real resolver and list predicate: the default
 // follows the session's grants as they change, and a grant on another project
-// does not widen it. That the default and an explicit home ID check and list
+// does not widen it, nor reach that project: the session of a customer
+// project's user is refused on another project's path before it is read
+// (ADR 103 §5). That the default and an explicit home ID check and list
 // the same project is TestQueryTeams_ProjectScope's.
 func TestQueryTeamsSessionAuthorization(t *testing.T) {
 	t.Parallel()
@@ -57,13 +59,16 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 		return ids
 	}
 
-	t.Run("a foreign grant needs an explicit target and does not widen the default", func(t *testing.T) {
+	t.Run("a foreign grant neither reaches the other project nor widens the default", func(t *testing.T) {
 		grant := harness.SeedProjectViewer(t, foreign.ID, userID)
 		t.Cleanup(func() {
 			require.NoError(t, stmts.RevokeAuthzAssignment(context.Background(), grant.ProjectID, grant.ID))
 		})
-		assert.Equal(t, []string{foreignTeam.ID}, listTeams(t, &api.QueryTeamsRequest{},
-			api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
+		resp, err := client.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.QueryTeamsForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrAuthProjectMismatch().Code), api.ErrorCode(resp.(*api.QueryTeamsForbidden).Type))
+		assert.NotContains(t, helpers.MustMarshal(t, resp), foreignTeam.ID)
 		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(home.ID)}))
 	})
 

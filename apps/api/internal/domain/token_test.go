@@ -127,7 +127,7 @@ func TestParseAndValidateToken(t *testing.T) {
 	t.Parallel()
 
 	const kid = "enc_key_01JAAAAAAAAAAAAAAAAAAAAAAA"
-	crypter := op.NewAES256GCMCrypto([32]byte{1}, kid)
+	crypter := domain.NewProjectCrypter([32]byte{1}, kid, "proj_1")
 
 	t.Run("decrypts a token sealed by a stored key", func(t *testing.T) {
 		t.Parallel()
@@ -142,6 +142,29 @@ func TestParseAndValidateToken(t *testing.T) {
 			})
 		require.NoError(t, err)
 		require.Equal(t, "proj_1", got.ProjectID)
+	})
+
+	t.Run("refuses a token that names no project without looking up a key", func(t *testing.T) {
+		t.Parallel()
+		// Sealed by the same key, without the header: what a token sealed
+		// before ADR 103 looked like.
+		sealed, err := (&domain.Token{ProjectID: "proj_1", Type: domain.TokenTypeProjectToken}).JWE(op.NewAES256GCMCrypto([32]byte{1}, kid))
+		require.NoError(t, err)
+		_, err = domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) {
+				t.Error("the key lookup must not see a token that names no project")
+				return nil, domain.ErrInternal(nil)
+			})
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	})
+
+	t.Run("refuses a token whose header names another project than its payload", func(t *testing.T) {
+		t.Parallel()
+		sealed, err := (&domain.Token{ProjectID: "proj_2", Type: domain.TokenTypeProjectToken}).JWE(crypter)
+		require.NoError(t, err)
+		_, err = domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return crypter, nil })
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
 	})
 
 	for _, tc := range storedKeyHeaderRefusals {

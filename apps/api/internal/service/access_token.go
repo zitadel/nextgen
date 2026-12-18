@@ -103,6 +103,9 @@ type AccessTokenVerifier interface {
 	// ended is [domain.ErrTokenRevoked]. Any other error is a server fault: the
 	// verifier could not decide.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
+	// Issuer is the exact `iss` the tokens it verifies carry. A signed token
+	// naming another issuer is refused before it is verified (ADR 103 §5).
+	Issuer() string
 }
 
 type accessTokenVerifier struct {
@@ -120,6 +123,9 @@ type accessTokenVerifier struct {
 func NewAccessTokenVerifier(keys KeyService, db StatementPool, projectID, issuer string) AccessTokenVerifier {
 	return &accessTokenVerifier{keys: keys, db: db, projectID: projectID, issuer: issuer, now: time.Now}
 }
+
+// Issuer implements [AccessTokenVerifier].
+func (v *accessTokenVerifier) Issuer() string { return v.issuer }
 
 // accessTokenClaims are the claims the token endpoint signs
 // ([AuthRequestService.RedeemCode]).

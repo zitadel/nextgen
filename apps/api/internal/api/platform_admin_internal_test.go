@@ -31,14 +31,14 @@ func TestHandleSessionCookie_PlatformProject(t *testing.T) {
 
 	scopeOf := func(t *testing.T, handler *SecurityHandler, tokens *servicemocks.MockTokenService, homeProjectID string) ScopeContext {
 		t.Helper()
-		tokens.EXPECT().IntrospectToken(gomock.Any(), "raw-cookie").Return(&domain.Token{
+		tokens.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(&domain.Token{
 			ProjectID: homeProjectID,
 			TokenID:   "token-1",
 			UserID:    "user-1",
 			Type:      domain.TokenTypeSessionToken,
 			SessionID: new("session-1"),
 		}, nil)
-		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: "raw-cookie"})
+		ctx, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 		require.NoError(t, err)
 		scope, ok := GetScopeContext(ctx)
 		require.True(t, ok)
@@ -68,14 +68,14 @@ func TestHandleSessionCookie_PlatformProject(t *testing.T) {
 	t.Run("a project secret of the platform project never does", func(t *testing.T) {
 		t.Parallel()
 		tokens := servicemocks.NewMockTokenService(gomock.NewController(t))
-		tokens.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(&domain.Token{
+		tokens.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(&domain.Token{
 			ProjectID: testPlatformProject,
 			TokenID:   "token-1",
 			Type:      domain.TokenTypeProjectToken,
 			Scope:     []string{"project.write", "project.read"},
 		}, nil)
 		handler := NewSecurityHandler(tokens).WithPlatformProject(testPlatformProject)
-		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryProjectsOperation, api.OAuth2{Token: "raw-bearer"})
+		ctx, err := handler.HandleOAuth2(t.Context(), api.QueryProjectsOperation, api.OAuth2{Token: rawBearer})
 		require.NoError(t, err)
 		scope, ok := GetScopeContext(ctx)
 		require.True(t, ok)
