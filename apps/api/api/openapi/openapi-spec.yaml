@@ -559,6 +559,10 @@ paths:
     $ref: endpoints/platform/delegations/by_id/methods.yaml
   /platform/delegations/{delegation_id}/revoke:
     $ref: endpoints/platform/delegations/by_id/revoke/methods.yaml
+  /platform/invitations:
+    $ref: endpoints/platform/invitations/methods.yaml
+  /platform/invitations/{invitation_id}:
+    $ref: endpoints/platform/invitations/by_id/methods.yaml
   /platform/events:
     $ref: endpoints/platform/events/methods.yaml
   /platform/events/{event_id}:

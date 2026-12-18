@@ -1738,7 +1738,9 @@ func TestPlatformToolsAreListedWhereTheURLNamesThem(t *testing.T) {
 	for _, name := range []string{"queryPlatformUsers", "listPlatformDeployments", "getMyPlatformUser", "queryUsers"} {
 		assert.Contains(t, named, name)
 	}
-	for _, name := range []string{"queryPlatformRoleAssignments", "listPlatformMembers", "createPlatformInvitation"} {
+	assert.Contains(t, named, "createPlatformInvitation", "invitations are available on the platform too")
+	assert.NotContains(t, plain, "createPlatformInvitation")
+	for _, name := range []string{"queryPlatformRoleAssignments", "listPlatformMembers"} {
 		assert.NotContains(t, named, name, "available on projects only, so the platform has none")
 	}
 

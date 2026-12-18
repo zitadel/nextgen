@@ -57,7 +57,7 @@ The platform's operations are served under `/api/v1/platform/…`, not at
 
 | Value | Served at | Example |
 |---|---|---|
-| `both` | `/projects/{project_id}/…` and a twin at `/platform/…` | users, teams, sessions, flows, auth attempts, releases, deployments, variables, origins, previews |
+| `both` | `/projects/{project_id}/…` and a twin at `/platform/…` | users, teams, sessions, flows, auth attempts, releases, deployments, variables, origins, previews, invitations |
 | `project` | `/projects/{project_id}/…` only | role assignments, project members |
 | `platform` | `/platform/…` only | `search`, `invitations/{lookup,accept,reject}`, `users/me/projects`, `users/me/personal_access_tokens` |
 
