@@ -142,7 +142,7 @@ function invitePasswordDisableRefusal(cwd: string): ErrorEnvelope {
   return {
     status: "error",
     cli_version: cliVersion.version,
-    command: "auth-method:password:disable",
+    command: "sign-in:password:disable",
     source: "",
     code: "E_VALIDATION",
     message:
@@ -153,7 +153,7 @@ function invitePasswordDisableRefusal(cwd: string): ErrorEnvelope {
       "    Left with no field or sign-in method. Targeted by invite.submit.",
     hint:
       "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. " +
-      "Delete a step left with no field or sign-in method: retarget the transitions listed for it. " +
+      "If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. " +
       `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
     next_commands: [expectedPublicCliCommand(`deploy --dry-run --cwd ${cwd}`)],
     details: {
@@ -201,7 +201,7 @@ function invitePasskeyDisableRefusal(cwd: string): ErrorEnvelope {
   return {
     status: "error",
     cli_version: cliVersion.version,
-    command: "auth-method:passkey:disable",
+    command: "sign-in:passkey:disable",
     source: "",
     code: "E_VALIDATION",
     message:
@@ -210,7 +210,7 @@ function invitePasskeyDisableRefusal(cwd: string): ErrorEnvelope {
       "    Left with no field or sign-in method. Targeted by invite.submit.",
     hint:
       "Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. " +
-      "Delete a step left with no field or sign-in method: retarget the transitions listed for it. " +
+      "If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. " +
       `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
     next_commands: [expectedPublicCliCommand(`deploy --dry-run --cwd ${cwd}`)],
     details: {
@@ -687,7 +687,7 @@ describe("sign-in password and passkey", () => {
       it("refuses with invite-password among the broken steps", async ({ dir }) => {
         await writeProject(dir, aProject(BOTH, flowWithInvitePassword));
 
-        const result = await runCliForTest(authMethodJson(dir, "password", "disable"));
+        const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
 
         expect(parseJson(result.stdout)).toEqual(invitePasswordDisableRefusal(dir));
       });
@@ -769,7 +769,7 @@ describe("sign-in password and passkey", () => {
       it("names invite-passkey in the refusal", async ({ dir }) => {
         await writeProject(dir, aProject(BOTH, flowWithInvitePasskey));
 
-        const result = await runCliForTest(authMethodJson(dir, "passkey", "disable"));
+        const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
 
         expect(parseJson(result.stdout)).toEqual(invitePasskeyDisableRefusal(dir));
       });
