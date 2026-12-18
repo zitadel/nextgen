@@ -72,6 +72,7 @@ export class SharedResources {
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly initialized = signal(false);
+  private readonly finished: Promise<void>;
 
   /**
    * Waits for the application's initializers to finish, whether they succeed or not.
@@ -85,14 +86,17 @@ export class SharedResources {
     inject(DestroyRef).onDestroy(() => {
       lifetime.destroyed = true;
     });
-    queueMicrotask(() => {
-      if (lifetime.destroyed) {
-        return;
-      }
-      const finished = (): void => {
-        this.initialized.set(true);
-      };
-      void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
+    this.finished = new Promise<void>((resolve) => {
+      queueMicrotask(() => {
+        if (lifetime.destroyed) {
+          return;
+        }
+        const finished = (): void => {
+          this.initialized.set(true);
+          resolve();
+        };
+        void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
+      });
     });
   }
 
@@ -103,7 +107,8 @@ export class SharedResources {
    * initializer may be about to call `configureZitadel()`, as it does when the first navigation is
    * blocking and a guard asks. This waits for the store's next answer then, which the store reads
    * by itself once the project is configured. After the initializers have finished, it returns the
-   * answer as it is.
+   * answer as it is. An initializer that awaits this call is one of the initializers it waits
+   * for, so it only gets an answer once another initializer has configured the project.
    *
    * @param store - The store to wait for, such as `sessionStore()`.
    * @returns The newest snapshot of the store.
@@ -121,6 +126,10 @@ export class SharedResources {
             stop();
           });
         }
+      });
+      void this.finished.then(() => {
+        resolve();
+        stop();
       });
     });
     return store.settled();

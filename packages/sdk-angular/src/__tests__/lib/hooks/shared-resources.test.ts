@@ -264,6 +264,44 @@ describe("SharedResources", () => {
     }
   });
 
+  it("answers with the no_project error when the initializers finish without a project", async () => {
+    const store = createSessionStore({
+      config: () => {
+        return null;
+      },
+      events: new EventTarget(),
+    });
+    const answers: string[] = [];
+    document.body.replaceChildren(document.createElement("app-root"));
+
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        provideEnvironmentInitializer(() => {
+          void inject(SharedResources)
+            .settled(store)
+            .then((snapshot) => {
+              answers.push(snapshot.status);
+            });
+        }),
+        provideAppInitializer(async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+        }),
+      ],
+    });
+
+    try {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      expect(answers).toEqual(["error"]);
+    } finally {
+      appRef.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
   it("can be injected by the factory of an APP_INITIALIZER", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();

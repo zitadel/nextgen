@@ -88,10 +88,10 @@ export function signedOutVerdict(
  * Whether a guard reads the session once more instead of trusting the answer the store holds.
  *
  * The store keeps its answer for the page's life, but a session can begin or end without a page
- * load. A guard reads again for the answer that would turn the visitor away: a signed-out answer
- * for a guard of signed-in pages, and a signed-in answer for a guard of signed-out pages. It does
- * not read again after it just redirected on a signed-out answer, because the page it came back to
- * would otherwise loop.
+ * load. A guard of signed-in pages reads again for a signed-out answer. A guard of signed-out pages
+ * reads again for a signed-in answer, and for a signed-out answer too, because the visitor may have
+ * signed in since. Neither reads again after a redirect that just read a signed-out answer, because
+ * the page it came back to would otherwise loop.
  *
  * @param guard - Which kind of guard asks.
  * @param status - The status of the answer the store holds.

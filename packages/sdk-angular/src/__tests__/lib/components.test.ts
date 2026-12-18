@@ -265,8 +265,7 @@ describe("ZitadelLogin", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail, bubbles: true, composed: true }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },
@@ -318,8 +317,7 @@ describe("ZitadelLogout", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail, bubbles: true, composed: true }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },
@@ -337,13 +335,10 @@ describe("ZitadelLogout", () => {
           }),
       },
     });
-    const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
     await new Promise((resolve) => {
-      el?.dispatchEvent(
+      container.dispatchEvent(
         new CustomEvent("zitadel-signout", {
           detail: { waitUntil: resolve },
-          bubbles: true,
-          composed: true,
         }),
       );
     });
@@ -412,8 +407,7 @@ describe("ZitadelSession", () => {
         },
       });
       document.body.append(output);
-      const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
-      el?.dispatchEvent(new CustomEvent(eventName, { detail, bubbles: true, composed: true }));
+      container.dispatchEvent(new CustomEvent(eventName, { detail }));
       expect(output.textContent).toBe(JSON.stringify(detail));
       output.remove();
     },
