@@ -1,0 +1,264 @@
+# Plan: route cells with Google's global load balancer
+
+**Status: plan, to try out.** It lives on its own branch on top of the cells
+prototype (PR 13, `claude/project-thread-vzrkr8-pr13`). Nothing here goes into
+the stack's branches until the try-out says it works. ADR 103 is not
+amended yet.
+
+## Goal
+
+Adding a region (a cell, ADR 103) should be one entry in one list, then one
+apply. Today it means hand-editing eight order-sensitive rules in
+`deploy/cells/router.json`, naming the cell in `ROUTER_SERVICES` (a rewrite
+to a service the router does not run is skipped silently), and touching
+Compose, the bootstrap, preview cleanup and the tests.
+
+On Google Cloud, the global external Application Load Balancer already does
+what the router does at the edge: clients enter at the nearest Google
+edge, requests go straight to the region that holds the project, and an
+unhealthy region fails over. This plan routes cells with the load
+balancer's URL map. The URL map is generated from one list of cells, and
+the router stays only to run the same rules locally.
+
+## What the URL map can match
+
+Staging's load balancer is `EXTERNAL_MANAGED` with global scope
+(`deploy/cloud/base/staging-lb.tf`). Per the Compute API v1
+(`HttpRouteRuleMatch`, `HttpHeaderMatch`, `HttpQueryParameterMatch`):
+
+- Paths: `prefixMatch`, `fullPathMatch` and `pathTemplateMatch`
+  (`*`, `**`, `{var}`, at most 5 operators).
+- Headers: `exactMatch`, `prefixMatch`, `suffixMatch` and `presentMatch`.
+  `:method` is matched as a header.
+- Query parameters: `exactMatch` and `presentMatch`.
+- **No `regexMatch`.** Regular expressions are only for regional external,
+  internal and Traffic Director schemes. Every rule below is a prefix, a
+  template or an exact value.
+- `headerAction.requestHeadersToRemove` takes exact names only.
+- A route can abort with a status (fault injection, 100 %). This is not
+  supported on the classic load balancer, and staging is not classic.
+
+How each `router.json` rule maps:
+
+| `router.json` rule | URL map form |
+| --- | --- |
+| `/_cp/…`, `/_cell/…` → 404 | prefix → abort 404 |
+| `/platform/search?project_id=proj_us1_…` → us1 | **not expressible** (query regex): replaced by a project search path (step 2) |
+| `/projects/query` with a us1 secret (`bearer_project`) → us1 | full path + header `Authorization` prefix `Bearer zs_us1_` (step 1) |
+| a us1 project's `members`/`role_assignments`/`invitations` with a us1 secret → us1 | template `/api/v1/projects/*/members/**` (etc.) + the same header prefix |
+| platform paths, access paths, `/console/…` → platform | prefix and template, priority above the cell prefixes |
+| `/api/v1/projects/proj_us1_[^/_]+/…` → us1 | prefix `/api/v1/projects/proj_us1_` |
+| `/oauth/…proj_us1_…`, `/.well-known/…proj_us1_…` → us1 | one prefix per known shape (`/oauth/proj_us1_`, `/.well-known/oauth-authorization-server/oauth/proj_us1_`, …) |
+| `POST /projects?residency=us1` → us1 | full path + `:method` exact `POST` + query exact |
+| `POST /projects?residency=<other>` → platform | full path + `:method` + query present |
+| `POST /projects` with `X-Client-Region` matching `us` → us1 | **dropped**: a create without a residency goes to the `cells-nearest` backend service, which holds every active cell's NEG, and the load balancer picks the nearest healthy one |
+| everything else → platform | default service |
+
+Each cell needs three route rules (secret on access paths, project paths,
+create with residency), each with a few match rules. The rules every cell
+shares are written once.
+
+Two behaviours change from the router:
+
+- `proj_us1_a_b` (a name with no valid cell) used to go to the platform.
+  The prefix now sends it to us1, which answers 404. Either way the answer
+  is 404.
+- An unknown cell (`proj_ap1_…` before ap1 exists) still falls through to
+  the platform, which answers 404 or `421` naming a known cell.
+
+## Target shape
+
+- **One Cloud Run service per region**, holding only the server. The
+  platform's service, in `europe-west3`, is `NEXTGEN_ROLE=platform` with
+  the built-in `eu1`. Every other cell is `NEXTGEN_ROLE=cell`, with its own
+  Cloud SQL, service account and secrets. Ingress is
+  `internal-and-cloud-load-balancing`.
+- **One global load balancer.** Each cell has a serverless NEG in its region
+  and a backend service of its own. `cells-nearest` holds every active
+  cell's NEG, eu1's included. The URL map is generated from the cells list.
+- **Cells reach the platform's `/_cp/v1` directly**, never through the load
+  balancer, which aborts `/_cp` with 404:
+  - the platform's `run.app` URL;
+  - Direct VPC egress from the cell;
+  - `roles/run.invoker` for the cell's service account;
+  - a Google ID token in `X-Serverless-Authorization`, so the request's own
+    `Authorization` and the cell assertion pass through untouched.
+- **Local and Compose:** `nextgen-router` executes the same generated URL
+  map. One rule set has two executors, and `pnpm e2e:cells` tests the rules
+  production uses.
+
+## Steps
+
+Each step is one commit on this branch, with its own tests.
+
+### 1. Sealed project secrets name their cell in clear text
+
+The load balancer cannot read the JWE protected header (base64 JSON), so it
+cannot route `bearer_project`. Give the cell a clear-text prefix.
+
+- Format: `zs_<cell>_<jwe>`. Cell ids are `[a-z][a-z0-9]{1,15}` with no
+  `_`, and a compact JWE starts with `eyJ`, so the split is unambiguous.
+- Scope: only `TokenTypeProjectToken` and `TokenTypeProjectPreview`. These
+  are the credentials that reach the platform's access paths and search by
+  bearer. Cookies, refresh tokens and OIDC tokens are routed by their path
+  already.
+- `domain.Token.JWE` adds the prefix when `domain.ProjectCell(projectID)`
+  names a cell. A project with no cell gets no prefix.
+- One `domain.SplitSealedToken(raw) (cell, jwe string)` is used by
+  `classifyCredential` (`internal/api/credential_sort.go`) and
+  `ParseAndValidateToken` (`internal/domain/token.go`). A prefix whose cell
+  is not the protected header's project's cell is refused with 401, before
+  any key is read. The prefix is not in the AAD; this check binds it to the
+  authenticated header.
+- A cell project's secret without the prefix is refused. The prototype
+  starts from an empty database (PR 2's rule).
+- Tests: a table in `credential_sort_test.go` (prefix matches; prefix
+  names another cell; prefix on a cell-less project; missing prefix on a
+  cell project), `TestSealedTokensNameTheirProject` extended, and the cmd/server
+  subtest from PR 11 ("a us1 secret on members …") run with the prefix.
+- Check that no SDK or the CLI parses a project secret. `sdk-core/jwt.ts`
+  splits three-part JWTs only. Expect no client change.
+
+### 2. A project's search is served at the project's own path
+
+ADR 103 §8 already says a project's search is served by its cell at
+`/api/v1/projects/{id}/search`. The router fakes it with a query regex,
+which the URL map cannot do.
+
+- OpenAPI: add `searchProject` at `/projects/{project_id}/search` (same
+  request and response as `search`) and regenerate. `search` with
+  `project_id` naming another cell's project answers
+  `421 cell.misdirected` naming the cell and the new path.
+- `api.SideOfRequest` loses its query case. `SideOfPath` covers it.
+- Console and CLI call the project path when they search one project.
+- A project secret calling `/platform/search` without `project_id` is
+  routed by its prefix (step 1), like `/projects/query`.
+- Tests: the PR 11 subtest ("creates a team in a us1 project, finds it
+  through us1's search") moves to the new path. The 421 case stays.
+
+### 3. One cells list, and the URL map generated from it
+
+- `deploy/cells/cells.json`, read by both Go and OpenTofu (`jsondecode`):
+  - `platform`: `{ "region": "europe-west3", "builtin_cell": "eu1" }`
+  - `cells`: `[{ "id", "jurisdiction", "region", "nearest": true|false }]`
+  - `nearest` puts the cell in `cells-nearest`. A new cell stays `false`
+    until it is verified and `active` on the platform.
+- `cmd/cloud-router`:
+  - `urlmap` gains a `cells` mode. It writes the route rules above from
+    `cells.json` plus a fixed table of platform paths (moved out of
+    `router.json`). The output adds `priority`, `headers` (exact, prefix,
+    present, `:method`), `query` (exact, present) and `abort`.
+  - The test evaluator `URLMap.decide` (`urlmap_test.go`) learns
+    priorities, header and query matches and aborts.
+  - `buildURLMap` refuses anything the global scheme cannot match
+    (regex, header removal by prefix), as it refuses `has` today.
+- Agreement tests, ported from `cells_test.go` to the generated map:
+  - the 63-case table, minus the `X-Client-Region` and `project_id` query
+    cases, plus the new search path and the prefixed secrets;
+  - `TestCellsRouterAgreesWithSideOfPath`: every operation in the
+    embedded OpenAPI document × 6 kinds of id, at `/api/v1` and at the root,
+    must reach the side `api.SideOfPath` and `domain.ProjectCell` say;
+  - the same with **two** remote cells in the list (`us1`, `ap1`), so a
+    second cell is tested without anyone writing its rules.
+- A golden file `deploy/cells/urlmap.json`, regenerated with
+  `go test ./cmd/cloud-router -update` and checked for drift, as
+  `staging-routes.json` is today.
+
+### 4. The same rules locally
+
+- `nextgen-router` takes `ROUTER_URLMAP=/etc/nextgen/urlmap.json` as an
+  alternative to `ROUTER_CONFIG`. It executes the URL map with the
+  evaluator from step 3, moved out of the test file. Services come from
+  `ROUTER_SERVICES`.
+- The router refuses to start when the URL map names a backend that
+  `ROUTER_SERVICES` lacks. That silent skip is the friction this plan
+  removes.
+- `cells-nearest` locally is the first cell in the list, since there is
+  no geography in Compose.
+- The router removes the exact header names the URL map's
+  `requestHeadersToRemove` lists: `X-Zitadel-Cell-Assertion` and
+  `X-Zitadel-Cell-Vouch`. The servers already verify both (the assertion's
+  signature, and `vouch_sha256` in it) and never take `X-Zitadel-Invoked-By`
+  from a header, so this is defence in depth, not the boundary.
+- Compose mounts `urlmap.json`. `pnpm e2e:cells` passes unchanged except for
+  `X-Client-Region` creates, which now go to the first cell.
+- `router.json` is deleted.
+
+### 5. Google wiring, in a sandbox root
+
+All of this is in a new OpenTofu root, `deploy/cloud/cells-trial/`, against
+the preview project. `base/` and staging are untouched until the try-out is
+done.
+
+- `cphttp`: an opt-in transport (`NEXTGEN_CELL_PLATFORM_AUTH=google`) that
+  fetches an ID token for the platform URL from the metadata server and
+  sets `X-Serverless-Authorization`. It wraps the signing transport, so the
+  assertion still covers method, path and body. Tests use a stand-in
+  metadata server.
+- `cells-trial/`, with `for_each` over `cells.json`:
+  - per cell: a Cloud SQL instance (smallest tier), a service account, a
+    secret for the database URL, the master key and the join token, a
+    serverless NEG and a backend service;
+  - the global address, the certificate (or the `run.app`-less IP for the
+    trial), the URL map from `urlmap.json`, the HTTPS proxy and the
+    forwarding rule;
+  - a VPC with a subnet per region for Direct VPC egress, and invoker
+    grants for every cell's account on the platform's service.
+- Cloud Run services stay with the deploy scripts (`deploy/cloud/AGENTS.md`):
+  a `cells-trial/deploy.sh` renders `release/services/cell.yaml` once per
+  cell and `platform.yaml` once.
+
+### 6. Try it
+
+Manual and in the preview project. It needs your go-ahead, because it
+creates billable resources.
+
+1. `tofu apply` in `cells-trial/` with `cells.json` = platform + `us1`
+   (`us-east4`).
+2. Create `us1` on the platform, store its join token in its secret, and
+   deploy both services.
+3. Run `pnpm e2e:cells` with `CELLS_URL` pointed at the load balancer.
+4. **Add `ap1`** (`asia-southeast1`): one list entry, `tofu apply`,
+   `zitadel platform cell` create, and deploy. Then run the e2e against ap1
+   too. This is the experiment: count the steps and the files touched.
+5. `tofu destroy`.
+
+Done when the e2e passes through the load balancer for us1 and ap1, and
+adding ap1 touched only `cells.json` plus the join token.
+
+## Folding back into the stack
+
+| Step | Lands in |
+| --- | --- |
+| 1 prefix | PR 2 (sealed tokens name their project) |
+| 2 project search | PR 11, or a new PR before it |
+| 3 list and URL map | PR 11 (replaces `router.json`) |
+| 4 router runs the URL map | PR 11 and PR 12 (Compose) |
+| 5 `cphttp` Google ID token | PR 7 (cell role); the OpenTofu goes in a new PR after 13 |
+| ADR 103 §8 and §11 amendment | PR 0 |
+
+## Out of scope
+
+- Self-describing join tokens and `zitadel platform cell add`. They are
+  wanted, but separate.
+- IdP callbacks that name the project (`/idp/{project_id}/…`). They are
+  still not built, so a cell project's IdP sign-in still goes to the
+  platform.
+- Vercel. Production's edge is `vercel.json` rewrites. This plan is for the
+  Google deployment (`CLOUD_PRODUCTION`).
+- Moving `eu1` into a database of its own.
+
+## Open decisions
+
+1. **A GCP project per cell, or one project?** ADR 103 §9 wants each
+   production cell isolated with only its own secrets. On Google that
+   means a project per cell and a Shared VPC for egress. The trial uses one
+   project.
+2. **The prefix on every sealed bearer, or only project secrets?** Project
+   secrets alone are enough for routing today.
+3. **Keep `nextgen-router` at all?** With step 4 it is a local stand-in
+   for the load balancer. Compose could instead use Envoy with the same
+   rules, but that is a second translation to keep in step.
+4. **URL map size.** Each cell adds three route rules plus their match
+   rules. Check the path matcher's route rule quota before the list grows
+   past a handful of cells.
