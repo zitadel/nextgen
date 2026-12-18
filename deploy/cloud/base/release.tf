@@ -8,10 +8,10 @@
 # preview's deployer writes from any branch, so staging and production can
 # run only what a main build produced. Tags never move.
 #
-# Production's deployer, when it exists, reads images here and adds tags
-# (prod-<commit>, below), and writes nothing else: the reader role plus a
-# custom role with artifactregistry.tags.create on this repository, for the
-# identity federated for the `production` environment only.
+# Production's deployer reads images here and adds tags (prod-<commit>,
+# below), and writes nothing else: the reader role plus a custom role with
+# artifactregistry.tags.create on this repository, for the identity
+# federated for the `production` environment only.
 
 resource "google_artifact_registry_repository" "release" {
   project       = local.infra.id
@@ -84,4 +84,39 @@ resource "google_artifact_registry_repository_iam_member" "release_reader_stagin
   member     = "serviceAccount:service-${local.staging.number}@serverless-robot-prod.iam.gserviceaccount.com"
 
   depends_on = [google_project_service.staging]
+}
+
+resource "google_artifact_registry_repository_iam_member" "release_reader_production_run_agent" {
+  project    = local.infra.id
+  location   = local.region
+  repository = google_artifact_registry_repository.release.repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:service-${local.production.number}@serverless-robot-prod.iam.gserviceaccount.com"
+
+  depends_on = [google_project_service.production]
+}
+
+resource "google_artifact_registry_repository_iam_member" "release_reader_production_deploy" {
+  project    = local.infra.id
+  location   = local.region
+  repository = google_artifact_registry_repository.release.repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.gh_production_deploy.member
+}
+
+# Adds a tag; cannot move or delete one, nor push an image.
+resource "google_project_iam_custom_role" "release_tagger" {
+  project     = local.infra.id
+  role_id     = "releaseTagger"
+  title       = "Release tagger"
+  description = "Adds prod- tags to images main built (release.tf)"
+  permissions = ["artifactregistry.tags.create"]
+}
+
+resource "google_artifact_registry_repository_iam_member" "release_tagger_production_deploy" {
+  project    = local.infra.id
+  location   = local.region
+  repository = google_artifact_registry_repository.release.repository_id
+  role       = google_project_iam_custom_role.release_tagger.id
+  member     = google_service_account.gh_production_deploy.member
 }

@@ -1,11 +1,7 @@
 # The hashed, immutable web assets of every main build, kept so a tab that
 # loaded an older deploy still finds its chunks after a rollout (version
-# skew). The load balancer serves these prefixes from the bucket, through
-# Cloud CDN:
-#
-#   /_next/static/        website (Next.js)
-#   /docs/_next/static/   docs (Next.js, basePath /docs)
-#   /console/assets/      console (Vite)
+# skew). The load balancer serves local.asset_prefixes (lb.tf) from the
+# bucket, through Cloud CDN.
 #
 # Every environment has a bucket of its own in its own project (a backend
 # bucket must live in its bucket's project), and cloud-staging.yml uploads
@@ -16,10 +12,6 @@
 # name is its content, so uploads never overwrite (create only). Objects are
 # never deleted on a timer: an asset that stays unchanged for months is
 # still part of the live deploy, and a few MB per build cost cents.
-
-locals {
-  asset_prefixes = ["/_next/static/", "/docs/_next/static/", "/console/assets/"]
-}
 
 resource "google_storage_bucket" "staging_assets" {
   project                     = local.staging.id
@@ -63,6 +55,6 @@ resource "google_compute_backend_bucket" "staging_assets" {
   custom_response_headers = [
     "X-Cache-Status: {cdn_cache_status}",
     "X-Cache-Id: {cdn_cache_id}",
-    local.staging_hsts,
+    local.hsts,
   ]
 }

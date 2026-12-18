@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Fills an environment's secrets (preview.tf, staging.tf) in Secret Manager.
+# Fills an environment's secrets (preview.tf, staging.tf, production.tf) in
+# Secret Manager.
 # OpenTofu never sees the values, so the state holds none of them.
 #
-#   ADMIN_PASSWORD=... deploy/cloud/base/set-secrets.sh preview|staging [--email ADDR] [--only db|app|admin]
+#   ADMIN_PASSWORD=... deploy/cloud/base/set-secrets.sh preview|staging|production [--email ADDR] [--only db|app|admin]
 #
 #   db     the `migrator` login on the environment's instance, with a new
-#          password, and its URL (preview-db-migrator-url, staging-db-url)
+#          password, and its URL (preview-db-migrator-url, staging-db-url,
+#          production-db-url and production-db-migrator-url)
 #   app    a new master key (<env>-master-key, <env>-master-key-id) and the
 #          root admin
 #   admin  the root admin's bootstrap document only (<env>-admin-user, a
@@ -13,10 +15,13 @@
 #
 # Without --only it does all three: run it so once after the first apply.
 # After that rotate one part at a time. A new master key makes the existing
-# databases unreadable: staging keeps its data, and preview databases have
-# to be dropped (launcher drop-preview). A server imports the root admin
+# databases unreadable: staging and production keep their data, and preview
+# databases have to be dropped (launcher drop-preview). A server imports the root admin
 # only while that user does not exist, so a new document reaches new
-# databases only. Previews pick a new database URL up on their next deploy.
+# databases only. Previews pick a new database URL up on their next deploy;
+# production pins every secret's version (deploy/cloud/production/env.sh),
+# so a rotation there also needs that file changed. Give production a root
+# admin password of its own: leave ADMIN_PASSWORD unset.
 #
 # ADMIN_PASSWORD is the root admin's password; without it the script makes
 # one and prints where it wrote it.
@@ -29,16 +34,17 @@ set -euo pipefail
 umask 077
 
 usage() {
-  echo "usage: $0 preview|staging [--email ADDR] [--only db|app|admin]" >&2
+  echo "usage: $0 preview|staging|production [--email ADDR] [--only db|app|admin]" >&2
   exit 64
 }
 
-# The database the migrator's URL names, and the secret that holds the URL.
+# The database the migrator's URL names, and the secrets that hold the URL.
 # A preview's migrator creates a database per pull request, so its URL names
 # the instance's own.
 case "${1:-}" in
-  preview) database=postgres db_secret=preview-db-migrator-url ;;
-  staging) database=zitadel db_secret=staging-db-url ;;
+  preview) database=postgres db_secrets=(preview-db-migrator-url) ;;
+  staging) database=zitadel db_secrets=(staging-db-url) ;;
+  production) database=zitadel db_secrets=(production-db-url production-db-migrator-url) ;;
   *) usage ;;
 esac
 environment="$1"
@@ -85,8 +91,10 @@ if [ -z "$only" ] || [ "$only" = db ]; then
   # Cloud Run mounts the instance's socket under /cloudsql; with managed
   # pooling on, that path lands on the pooler (session mode).
   printf 'postgres://migrator:%s@/%s?host=/cloudsql/%s' "$password" "$database" "$connection" >"$out/db-url"
-  add "$db_secret" "$out/db-url"
-  echo "migrator login set and its URL stored in $db_secret"
+  for secret in "${db_secrets[@]}"; do
+    add "$secret" "$out/db-url"
+  done
+  echo "migrator login set and its URL stored in ${db_secrets[*]}"
 fi
 
 if [ -z "$only" ] || [ "$only" = app ]; then
