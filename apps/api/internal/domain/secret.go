@@ -59,10 +59,8 @@ func (s Secret) Hash() Hashed {
 // String implements [fmt.Stringer].
 func (s Secret) String() string { return s.redacted() }
 
-// GoString implements [fmt.GoStringer], for %#v.
-func (s Secret) GoString() string { return s.redacted() }
-
-// Format implements [fmt.Formatter], so every verb prints [Redacted].
+// Format implements [fmt.Formatter], so every verb, %#v included, prints
+// [Redacted].
 func (s Secret) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, s.redacted()) }
 
 // LogValue implements [slog.LogValuer].

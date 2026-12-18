@@ -58,6 +58,15 @@ is a security hole, and no test sees it.
 - New fields: a new field, parameter or column that holds such a hash takes
   `domain.Hashed`, and one that holds such a plain secret takes
   `domain.Secret`. A plain string for either is Important.
+- Exceptions: a hash inside a payload persisted as JSON stays a `string`,
+  because `domain.Hashed` marshals to `[redacted]`. The known ones are
+  `SSOStatePayload.BindingNonceHash` (JSON) and, not yet moved,
+  `SSOCallbackCheck.StateHash`, `AuthRequest.BindingHash` and
+  `HandoffToken.TokenHash` (`[]byte`). Keep such a field off logs by hand.
+- Holders: fmt cannot call the methods of an unexported field, so `%+v` of a
+  struct with an unexported `domain.Hashed` prints the hash. A `Hashed` field
+  is exported, or its struct has its own `LogValue` and `Format`. A
+  `domain.Secret` keeps its value behind a pointer, so fmt prints an address.
 - Cursors: never give a hash column an `Accessor` in its storage schema. A
   cursor is JSON a client holds, so a column with one can back an order and
   put the hash in it.

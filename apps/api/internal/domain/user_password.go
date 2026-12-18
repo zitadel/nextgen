@@ -61,30 +61,30 @@ func NormalizePassword(password string) string {
 	return norm.NFC.String(password)
 }
 
-func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (string, error) {
+func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (Hashed, error) {
 	normalized := NormalizePassword(password)
 	if normalized == "" {
-		return "", ErrUserPasswordEmpty()
+		return Hashed{}, ErrUserPasswordEmpty()
 	}
 	// The password gate reports this as a max_length violation before a
 	// password gets here; the check stays as the backstop no path can skip.
 	if utf8.RuneCountInString(normalized) > MaxPasswordLength {
-		return "", ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 64 characters.")
+		return Hashed{}, ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 64 characters.")
 	}
 	hash, err := hasher.Hash(ctx, normalized)
 	if errors.Is(err, crypto.ErrPasswordTooLong) {
 		// bcrypt takes 72 bytes, fewer than 64 code points can need.
-		return "", ErrUserPasswordTooLong().
+		return Hashed{}, ErrUserPasswordTooLong().
 			WithMessage("The password is too long for the project's password hashing method. Choose a shorter password.").
 			WithParent(err)
 	}
 	if errors.Is(err, crypto.ErrHashingBusy) {
-		return "", ErrUserPasswordHashingBusy().WithParent(err)
+		return Hashed{}, ErrUserPasswordHashingBusy().WithParent(err)
 	}
 	if err != nil {
-		return "", ErrInternal(err).WithMessage("failed to hash password")
+		return Hashed{}, ErrInternal(err).WithMessage("failed to hash password")
 	}
-	return hash, nil
+	return NewHashed(hash), nil
 }
 
 type UserPassword struct {
