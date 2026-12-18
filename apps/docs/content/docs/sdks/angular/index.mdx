@@ -300,8 +300,6 @@ Import `ZitadelSession` from `@zitadel/sdk-angular` into the profile page's `imp
 
 The signals of `ZitadelSessionService` and `ZitadelUserService` are shared by the whole application, so a page that the initial navigation hydrates can show the answer in its first render. If a page must hydrate with the server's `loading` markup, use `injectSession()` or `injectUser()` in its component.
 
-The signals of `ZitadelSessionService` and `ZitadelUserService` are shared by the whole application, so a page that the initial navigation hydrates can show the answer in its first render. If a page must hydrate with the server's `loading` markup, use `injectSession()` or `injectUser()` in its component.
-
 ## Check that sign-in works
 
 1. Run `npm start`, which writes `src/app/zitadel-project.ts` first.
