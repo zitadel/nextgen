@@ -360,6 +360,20 @@ func encodeCreatePlatformUserPasskeyRegistrationRequest(
 	return nil
 }
 
+func encodeCreatePlatformWebhookRequest(
+	req *CreateWebhookRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateProjectRequest(
 	req *CreateProjectRequest,
 	r *http.Request,
@@ -460,6 +474,20 @@ func encodeCreateUserRequest(
 
 func encodeCreateUserPasskeyRegistrationRequest(
 	req *BeginUserPasskeyRegistrationRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateWebhookRequest(
+	req *CreateWebhookRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -1254,6 +1282,20 @@ func encodeUpdatePlatformUserRequest(
 	return nil
 }
 
+func encodeUpdatePlatformWebhookRequest(
+	req *UpdateWebhookRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeUpdateProjectRequest(
 	req *PatchProjectRequest,
 	r *http.Request,
@@ -1284,6 +1326,20 @@ func encodeUpdateTeamRequest(
 
 func encodeUpdateUserRequest(
 	req *PatchUserRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdateWebhookRequest(
+	req *UpdateWebhookRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

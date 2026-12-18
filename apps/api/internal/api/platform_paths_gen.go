@@ -87,6 +87,9 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/users/{user_id}/teams", Project: "/users/{user_id}/teams"},
 	{Platform: "/platform/variables", Project: "/variables"},
 	{Platform: "/platform/variables/{variable_name}", Project: "/variables/{variable_name}"},
+	{Platform: "/platform/webhooks", Project: "/webhooks"},
+	{Platform: "/platform/webhooks/{webhook_id}", Project: "/webhooks/{webhook_id}"},
+	{Platform: "/platform/webhooks/{webhook_id}/rotate_secret", Project: "/webhooks/{webhook_id}/rotate_secret"},
 }
 
 // platformOwnPaths are the /platform paths written by hand, which no

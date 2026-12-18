@@ -466,7 +466,7 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 		"flow_definitions", "invitations",
 		"oauth_settings", "platform", "platform_accounts", "policies", "previews", "projects", "releases",
 		"role_assignments", "schemas", "search", "sessions", "teams", "users",
-		"variables",
+		"variables", "webhooks",
 	}, sets)
 	for _, op := range embeddedCatalog(t).operations {
 		if op.offered() {
@@ -513,7 +513,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "publishPlatformApplication", "rotateApplicationClientSecret", "rotatePlatformApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createPlatformWebhook", "createProject", "createProjectClaim", "createWebhook", "publishApplication", "publishPlatformApplication", "rotateApplicationClientSecret", "rotatePlatformApplicationClientSecret", "rotatePlatformWebhookSecret", "rotateWebhookSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

@@ -262,6 +262,13 @@ type CreateUserPasskeyRegistrationParams struct {
 	UserID UserID
 }
 
+// CreateWebhookParams is parameters of createWebhook operation.
+type CreateWebhookParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // DeactivatePlatformTeamParams is parameters of deactivatePlatformTeam operation.
 type DeactivatePlatformTeamParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
@@ -351,6 +358,14 @@ type DeletePlatformVariableParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// DeletePlatformWebhookParams is parameters of deletePlatformWebhook operation.
+type DeletePlatformWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+}
+
 // DeleteRoleAssignmentParams is parameters of deleteRoleAssignment operation.
 type DeleteRoleAssignmentParams struct {
 	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
@@ -405,6 +420,17 @@ type DeleteVariableParams struct {
 	VariableName VariableName
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
+}
+
+// DeleteWebhookParams is parameters of deleteWebhook operation.
+type DeleteWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // EvaluatePolicyParams is parameters of evaluatePolicy operation.
@@ -768,6 +794,14 @@ type GetPlatformVariableParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// GetPlatformWebhookParams is parameters of getPlatformWebhook operation.
+type GetPlatformWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+}
+
 // GetPolicyParams is parameters of getPolicy operation.
 type GetPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -913,6 +947,17 @@ type GetVariableParams struct {
 	VariableName VariableName
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
+}
+
+// GetWebhookParams is parameters of getWebhook operation.
+type GetWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // ListBrandingParams is parameters of listBranding operation.
@@ -1494,6 +1539,16 @@ type ListPlatformVariablesParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// ListPlatformWebhooksParams is parameters of listPlatformWebhooks operation.
+type ListPlatformWebhooksParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListPoliciesParams is parameters of listPolicies operation.
 type ListPoliciesParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -1660,6 +1715,19 @@ type ListVariablesParams struct {
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
+}
+
+// ListWebhooksParams is parameters of listWebhooks operation.
+type ListWebhooksParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
 // PublishApplicationParams is parameters of publishApplication operation.
@@ -1929,6 +1997,25 @@ type RotatePlatformApplicationClientSecretParams struct {
 	ApplicationID string
 }
 
+// RotatePlatformWebhookSecretParams is parameters of rotatePlatformWebhookSecret operation.
+type RotatePlatformWebhookSecretParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+}
+
+// RotateWebhookSecretParams is parameters of rotateWebhookSecret operation.
+type RotateWebhookSecretParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // SearchParams is parameters of search operation.
 type SearchParams struct {
 	// The project to search, by the `id` that `createProject` (`POST /projects`) returns. Omit it to
@@ -2054,6 +2141,14 @@ type UpdatePlatformUserParams struct {
 	UserID UserID
 }
 
+// UpdatePlatformWebhookParams is parameters of updatePlatformWebhook operation.
+type UpdatePlatformWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+}
+
 // UpdateProjectParams is parameters of updateProject operation.
 type UpdateProjectParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2079,6 +2174,17 @@ type UpdateUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// UpdateWebhookParams is parameters of updateWebhook operation.
+type UpdateWebhookParams struct {
+	// The webhook ID (`hook_<opaque>`): the `id` that `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) returns or `listWebhooks`
+	// (`GET /projects/{project_id}/webhooks`) lists.
+	WebhookID WebhookID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // VerifyAuthAttemptChallengeParams is parameters of verifyAuthAttemptChallenge operation.
