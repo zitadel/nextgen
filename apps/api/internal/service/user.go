@@ -1789,7 +1789,7 @@ type SetPasswordUserAction struct {
 	hashers ProjectHasherResolver
 	gate    PasswordGate
 
-	hash  string
+	hash  domain.Hashed
 	check PasswordCheck
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.

@@ -80,6 +80,34 @@ func encodeBuildReleaseRequest(
 	return nil
 }
 
+func encodeCompleteMyPasskeyRegistrationRequest(
+	req *CompleteMyPasskeyRegistrationRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCompleteMyPlatformPasskeyRegistrationRequest(
+	req *CompleteMyPasskeyRegistrationRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCompletePlatformUserPasskeyRegistrationRequest(
 	req *FinishUserPasskeyRegistrationRequest,
 	r *http.Request,
@@ -192,8 +220,36 @@ func encodeCreateInvitationRequest(
 	return nil
 }
 
+func encodeCreateMyPasskeyRegistrationRequest(
+	req *CreateMyPasskeyRegistrationRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateMyPersonalAccessTokenRequest(
 	req *CreatePersonalAccessTokenRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateMyPlatformPasskeyRegistrationRequest(
+	req *CreateMyPasskeyRegistrationRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

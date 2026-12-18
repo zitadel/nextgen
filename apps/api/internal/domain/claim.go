@@ -148,7 +148,7 @@ type ClaimChallenge struct {
 	ProjectID string
 	// InitiatingSecretHash is the SHA-256 of the project secret that initiated
 	// the claim; it proves possession on claim/status (see Claim E1).
-	InitiatingSecretHash string
+	InitiatingSecretHash Hashed
 	Status               ClaimChallengeStatus
 	ExpiresAt            time.Time
 	CreatedAt            time.Time
@@ -162,8 +162,8 @@ type ClaimChallenge struct {
 // NewClaimChallenge builds a pending claim challenge. Unlike managed resources
 // the ID is not minted here: it is the externally computed SHA-256 hash of the
 // challenge token (handoff-token pattern, ADR 046 §3).
-func NewClaimChallenge(id, projectID, initiatingSecretHash string, expiresAt time.Time) (*ClaimChallenge, error) {
-	if id == "" || projectID == "" || initiatingSecretHash == "" {
+func NewClaimChallenge(id, projectID string, initiatingSecretHash Hashed, expiresAt time.Time) (*ClaimChallenge, error) {
+	if id == "" || projectID == "" || initiatingSecretHash.IsZero() {
 		return nil, ErrClaimChallengeInvalid()
 	}
 	return &ClaimChallenge{

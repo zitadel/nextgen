@@ -196,7 +196,7 @@ func NewPersonalAccessToken(input NewPersonalAccessTokenInput, now time.Time) (*
 		Name:       name,
 		Scope:      held,
 		ExpiresAt:  &expires,
-		SecretHash: HashSecret(secret),
+		SecretHash: HashOf(secret),
 		ClientID:   input.ClientID,
 	}, secret, nil
 }
@@ -235,8 +235,7 @@ func ParsePersonalAccessToken(token string) (tokenID, secret string, err error) 
 // PersonalAccessTokenSecretMatches reports, in constant time, whether secret
 // is the one whose hash a PAT's record stores.
 func PersonalAccessTokenSecretMatches(record *Token, secret string) bool {
-	return record.SecretHash != "" &&
-		subtle.ConstantTimeCompare([]byte(record.SecretHash), []byte(HashSecret(secret))) == 1
+	return record.SecretHash.Matches(secret)
 }
 
 // personalAccessTokenChecksum is the CRC-32 of body in fixed-width base62.

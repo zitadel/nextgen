@@ -71,6 +71,8 @@ var runtimePlaneOperations = []runtimeRow{
 var selfServiceOperations = []string{
 	"DeleteMyIdentityLink",
 	"DeleteMyPasskey",
+	"CreateMyPasskeyRegistration",
+	"CompleteMyPasskeyRegistration",
 	"UpdateMyPasskey",
 	"GetMySession",
 	"GetMySessionCsrfToken",

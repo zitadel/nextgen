@@ -125,6 +125,14 @@ type ClaimCompletedRes interface {
 	claimCompletedRes()
 }
 
+type CompleteMyPasskeyRegistrationRes interface {
+	completeMyPasskeyRegistrationRes()
+}
+
+type CompleteMyPlatformPasskeyRegistrationRes interface {
+	completeMyPlatformPasskeyRegistrationRes()
+}
+
 type CompletePlatformUserPasskeyRegistrationRes interface {
 	completePlatformUserPasskeyRegistrationRes()
 }
@@ -177,8 +185,16 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateMyPasskeyRegistrationRes interface {
+	createMyPasskeyRegistrationRes()
+}
+
 type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
+}
+
+type CreateMyPlatformPasskeyRegistrationRes interface {
+	createMyPlatformPasskeyRegistrationRes()
 }
 
 type CreatePlatformAdminRes interface {

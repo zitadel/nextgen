@@ -71,6 +71,8 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/users/me/identity_links", Project: "/users/me/identity_links"},
 	{Platform: "/platform/users/me/identity_links/{identity_link_id}", Project: "/users/me/identity_links/{identity_link_id}"},
 	{Platform: "/platform/users/me/passkeys", Project: "/users/me/passkeys"},
+	{Platform: "/platform/users/me/passkeys/registrations", Project: "/users/me/passkeys/registrations"},
+	{Platform: "/platform/users/me/passkeys/registrations/{registration_id}", Project: "/users/me/passkeys/registrations/{registration_id}"},
 	{Platform: "/platform/users/me/passkeys/{passkey_id}", Project: "/users/me/passkeys/{passkey_id}"},
 	{Platform: "/platform/users/me/password", Project: "/users/me/password"},
 	{Platform: "/platform/users/me/schema", Project: "/users/me/schema"},
