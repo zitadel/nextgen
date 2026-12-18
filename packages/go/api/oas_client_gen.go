@@ -4457,6 +4457,17 @@ type Invoker interface {
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
+	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
@@ -4527,6 +4538,17 @@ type Invoker interface {
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
 	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
@@ -43363,6 +43385,17 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // auth attempt, so the user identifies again there. The refusal is recorded as a
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 //
+// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+// count. Without such a check, the response is the step of the action with
+// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+// completes a check and asks again.
+//
+// A login flow started for a session checks a password against the session's user, when the flow's
+// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+// in the flow.
+//
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
@@ -43577,6 +43610,17 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
 // auth attempt, so the user identifies again there. The refusal is recorded as a
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+//
+// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+// count. Without such a check, the response is the step of the action with
+// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+// completes a check and asks again.
+//
+// A login flow started for a session checks a password against the session's user, when the flow's
+// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+// in the flow.
 //
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
