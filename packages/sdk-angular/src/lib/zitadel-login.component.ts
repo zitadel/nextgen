@@ -71,6 +71,13 @@ import "@zitadel/components";
   selector: "zitadel-auth-login",
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  host: {
+    "(zitadel-flow-step)": "forwardFlowStep($event)",
+    "(zitadel-flow-input)": "forwardFlowInput($event)",
+    "(zitadel-flow-complete)": "forwardFlowComplete($event)",
+    "(zitadel-flow-redirect)": "forwardFlowRedirect($event)",
+    "(zitadel-flow-error)": "forwardFlowError($event)",
+  },
   template: `<zitadel-login
     #el
     [project]="project()"
@@ -91,11 +98,6 @@ import "@zitadel/components";
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
     [attr.suppress-password-toggle]="suppressPasswordToggle() ? '' : null"
-    (zitadel-flow-step)="forwardFlowStep($event)"
-    (zitadel-flow-input)="forwardFlowInput($event)"
-    (zitadel-flow-complete)="forwardFlowComplete($event)"
-    (zitadel-flow-redirect)="forwardFlowRedirect($event)"
-    (zitadel-flow-error)="forwardFlowError($event)"
   ></zitadel-login>`,
 })
 export class ZitadelLogin {
@@ -409,7 +411,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-step` DOM event's detail to {@link ZitadelLogin.onFlowStep}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -420,7 +422,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-input` DOM event's detail to {@link ZitadelLogin.onFlowInput}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -432,7 +434,7 @@ export class ZitadelLogin {
    * Hands a `zitadel-flow-complete` DOM event's detail to {@link ZitadelLogin.onFlowComplete},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -444,7 +446,7 @@ export class ZitadelLogin {
    * Hands a `zitadel-flow-redirect` DOM event's detail to {@link ZitadelLogin.onFlowRedirect},
    * and registers what the callback returns on the detail's `waitUntil`.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -455,7 +457,7 @@ export class ZitadelLogin {
   /**
    * Hands a `zitadel-flow-error` DOM event's detail to {@link ZitadelLogin.onFlowError}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */

@@ -41,6 +41,10 @@ import "@zitadel/components";
   selector: "zitadel-auth-session",
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  host: {
+    "(zitadel-signout)": "forwardSignout($event)",
+    "(zitadel-session-error)": "forwardSessionError($event)",
+  },
   template: `<zitadel-session
     #el
     [project]="project()"
@@ -56,8 +60,6 @@ import "@zitadel/components";
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
-    (zitadel-signout)="forwardSignout($event)"
-    (zitadel-session-error)="forwardSessionError($event)"
   ></zitadel-session>`,
 })
 export class ZitadelSession {
@@ -241,7 +243,7 @@ export class ZitadelSession {
    * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelSession.onSignout}. The widget does not wait
    * for what the callback returns.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -252,7 +254,7 @@ export class ZitadelSession {
   /**
    * Hands a `zitadel-session-error` DOM event's detail to {@link ZitadelSession.onSessionError}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
