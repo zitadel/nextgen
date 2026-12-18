@@ -1,5 +1,6 @@
 import {
   guardRoute,
+  ZitadelRuntimeError,
   type ZitadelSignedInOptions,
   type ZitadelSignedOutOptions,
 } from "@zitadel/sdk-core/session";
@@ -7,19 +8,39 @@ import {
 /**
  * The part of a Vue Router route location that the guards read.
  *
- * A route location has both properties, so `vue-router` stays out of this package's dependencies.
+ * A route location has this property, so `vue-router` stays out of this package's dependencies.
  */
 interface ZitadelRouteLocation {
   /**
-   * The path, query and fragment of the location, without the router's base path.
+   * The path of the location, which every route location has. The guard does not read it: it
+   * makes the type a shape that a route location fits.
    */
-  readonly fullPath: string;
+  readonly path: string;
 
   /**
    * The full URL of the location, with the router's base path. The router sets it on the location
-   * a guard receives, but its type for a route's `beforeEnter` leaves it out.
+   * a guard receives, but its type for a route's `beforeEnter` leaves it out, so the guard throws
+   * when it is missing.
    */
   readonly href?: string;
+}
+
+/**
+ * The full URL of a route location, with the router's base path.
+ *
+ * @param to - The location the router passes to a guard.
+ * @returns Its `href`.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_CONFIG` when the location has no `href`, because a URL
+ *   without the base path would send the visitor back to the wrong page.
+ */
+function hrefOf(to: ZitadelRouteLocation): string {
+  if (to.href === undefined) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_CONFIG",
+      "The route guard needs the href of the route location, which this version of the router does not set.",
+    );
+  }
+  return to.href;
 }
 
 /**
@@ -60,7 +81,7 @@ export function signedIn(
   options: ZitadelSignedInOptions = {},
 ): (to: ZitadelRouteLocation) => Promise<true | string> {
   return async (to) => {
-    const result = await guardRoute("signedIn", { options, url: to.href ?? to.fullPath });
+    const result = await guardRoute("signedIn", { options, url: hrefOf(to) });
     return result.action === "redirect" ? result.to : true;
   };
 }
@@ -95,7 +116,7 @@ export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): (to: ZitadelRouteLocation) => Promise<true | string> {
   return async (to) => {
-    const result = await guardRoute("signedOut", { options, url: to.href ?? to.fullPath });
+    const result = await guardRoute("signedOut", { options, url: hrefOf(to) });
     return result.action === "redirect" ? result.to : true;
   };
 }

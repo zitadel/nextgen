@@ -63,6 +63,10 @@ async function answeredWith(session: typeof SIGNED_IN | null): Promise<void> {
   await sessionStore().refresh();
 }
 
+/*
+ * The page's session store keeps its first answer for the whole file, so the case of a session
+ * that was never answered comes first. Do not move it below a case that answers the session.
+ */
 describe("signedIn() and signedOut()", () => {
   it("signedIn() fails the navigation and does not redirect when the session cannot be read", async ({
     worker,

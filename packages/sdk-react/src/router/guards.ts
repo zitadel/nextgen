@@ -33,6 +33,8 @@ interface ZitadelLoaderArgs {
  * skips a `clientLoader` while it hydrates otherwise. The guard
  * decides what the router shows and protects no data: the API still authorizes every request.
  *
+ * The page to return to carries its path and query but not its fragment, because a loader's request has none.
+ *
  * Use path routing; hash routing is not supported.
  *
  * @param options - Where the sign-in route is.

@@ -226,7 +226,18 @@ interface GuardRedirect {
    * Whether it had just read a signed-out answer.
    */
   readonly signedOut: boolean;
+
+  /**
+   * When it was made, in milliseconds. A redirect that nobody followed stops counting after
+   * {@link REDIRECT_MEMORY_MS}.
+   */
+  readonly at: number;
 }
+
+/**
+ * How long a redirect is remembered, which is far more than a router needs to ask a guard again.
+ */
+const REDIRECT_MEMORY_MS = 2000;
 
 /**
  * The last redirect of a guard, read by the next guard call and then forgotten, because the
@@ -248,6 +259,24 @@ function pathOf(url: string): string {
     end -= 1;
   }
   return path.slice(0, end);
+}
+
+/**
+ * Makes sure that an option is a router path, which starts with a single slash.
+ *
+ * @param name - The option's name, for the error.
+ * @param value - The option's value.
+ * @returns The value.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is a full URL or `//host`.
+ */
+function routerPath(name: "loginPath" | "redirectTo", value: string): string {
+  if (!value.startsWith("/") || value.startsWith("//")) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_NAVIGATION_REFUSED",
+      `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
+    );
+  }
+  return value;
 }
 
 /**
@@ -329,7 +358,13 @@ export async function guardRoute(
   },
 ): Promise<ZitadelGuardResult> {
   const { options, url } = input;
-  const before = lastRedirect && isAt(url, lastRedirect.path) ? lastRedirect : undefined;
+  const visited = url.startsWith("#") ? url.slice(1) : url;
+  const before =
+    lastRedirect &&
+    Date.now() - lastRedirect.at < REDIRECT_MEMORY_MS &&
+    isAt(visited, lastRedirect.path)
+      ? lastRedirect
+      : undefined;
   lastRedirect = undefined;
   const server = !onPage();
   if (kind === "signedIn") {
@@ -365,7 +400,7 @@ async function decideSignedIn(
       "signedIn() does not support hash routing, because <zitadel-login> returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
     );
   }
-  const loginPath = options.loginPath ?? "/login";
+  const loginPath = routerPath("loginPath", options.loginPath ?? "/login");
   const snapshot = await answer((status) => {
     return rereadsHeldAnswer("signedIn", status, before?.signedOut ?? false);
   });
@@ -391,6 +426,7 @@ async function decideSignedIn(
       key: `signedIn:${loginPath}`,
       path: login.pathname,
       signedOut: true,
+      at: Date.now(),
     };
     return { action: "redirect", to: `${login.pathname}${login.search}${login.hash}` };
   }
@@ -418,7 +454,7 @@ async function decideSignedOut(
   if (server) {
     return { action: "open" };
   }
-  const redirectTo = options.redirectTo ?? "/";
+  const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/");
   const { origin } = window.location;
   const visited = url.startsWith("#") ? url.slice(1) : url;
   const target = new URL(redirectTo, origin);
@@ -438,6 +474,7 @@ async function decideSignedOut(
       key: `signedOut:${redirectTo}`,
       path: target.pathname,
       signedOut: false,
+      at: Date.now(),
     };
     return { action: "redirect", to: redirectTo };
   }
