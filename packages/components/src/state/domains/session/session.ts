@@ -250,6 +250,9 @@ export class Session {
    */
   async signOut(options: SignOutOptions = {}): Promise<boolean> {
     if (this.firing) {
+      if (options.redirectTo && Session.allows(options.redirectTo)) {
+        window.location.href = options.redirectTo;
+      }
       return false;
     }
     const asked = this.get();
@@ -288,10 +291,8 @@ export class Session {
       (redirectTo !== undefined && leavesDocument(redirectTo));
     const current = this.get();
     const answerChanged =
-      current.status !== asked.status ||
       current.data?.user?.user_id !== asked.data?.user?.user_id ||
-      current.data?.otherProject !== asked.data?.otherProject ||
-      (current.data === undefined) !== (asked.data === undefined);
+      current.data?.otherProject !== asked.data?.otherProject;
     if (answerChanged) {
       void this.store.refresh();
     } else if (keepsShown && asked.data) {
