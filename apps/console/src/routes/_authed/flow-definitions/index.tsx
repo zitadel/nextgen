@@ -19,12 +19,14 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { CLI_DEPLOY, CliCommand } from "@/components/cli-hint";
 import { ResourceEmpty } from "@/components/resource-empty";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { formatDate } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import {
   type FlowDefinition,
   type FlowDefinitionEntry,
@@ -135,16 +137,16 @@ function LoginFlowsScreen() {
             </span>
           </ResourceEmpty>
         ) : (
-          // The same resource table as the other directories (D17): four
-          // equal data columns and the row menu.
+          // The same resource table as the other directories (D17). 56rem keeps
+          // Name the widest; below it the table scrolls.
           <ResourceScrollCard>
-            <Table className={RESOURCE_TABLE_FIXED}>
+            <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[56rem]")}>
               <TableHeader>
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
-                  <ResourceHeadCell>Purpose</ResourceHeadCell>
-                  <ResourceHeadCell>User schema</ResourceHeadCell>
-                  <ResourceHeadCell>Last change</ResourceHeadCell>
+                  <ResourceHeadCell className="w-1/5">Purpose</ResourceHeadCell>
+                  <ResourceHeadCell className="w-1/4">User schema</ResourceHeadCell>
+                  <ResourceHeadCell className={RESOURCE_COLUMN.date}>Last change</ResourceHeadCell>
                   <ResourceMenuHead narrow="phone" />
                 </ResourceHeaderRow>
               </TableHeader>

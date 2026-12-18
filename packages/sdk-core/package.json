@@ -67,6 +67,7 @@
   },
   "dependencies": {
     "@zitadel/api": "workspace:*",
+    "@zitadel/components": "workspace:*",
     "nanostores": "catalog:",
     "ufo": "catalog:"
   },
@@ -77,7 +78,6 @@
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api-mock": "workspace:*",
-    "@zitadel/components": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",
     "playwright": "catalog:",

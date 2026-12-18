@@ -92,8 +92,9 @@ test("adds an existing user to a team, then removes them", async ({ page, zitade
   await expect(page.getByRole("tab", { name: "Members" })).toBeVisible();
   await expect(row).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Add member", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Add member" });
+  await page.getByRole("button", { name: "Add user", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add existing user" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add existing user" });
   await dialog.getByRole("combobox", { name: "User" }).click();
   await page.getByPlaceholder("Search by email or username").fill(colleague.email);
   await page.getByRole("option").filter({ hasText: colleague.email }).click();

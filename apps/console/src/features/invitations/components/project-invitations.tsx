@@ -130,7 +130,7 @@ function InvitationsTable({
         {/* Wider than the shared minimum: the fixed columns alone are 660px,
             so at 36rem the name column had no width left and its text ran
             under Role. This leaves it 204px before the card scrolls. */}
-        <Table className={`${RESOURCE_TABLE_FIXED} min-w-[54rem]`}>
+        <Table className={`${RESOURCE_TABLE_FIXED} min-w-[60rem]`}>
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>Name</ResourceHeadCell>
