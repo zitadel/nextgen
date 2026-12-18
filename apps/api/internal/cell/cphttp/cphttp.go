@@ -106,6 +106,8 @@ type Client struct {
 	now func() time.Time
 	// cache keeps answers; nil asks the platform every time.
 	cache *answerCache
+	// state is the platform's last answer about the cell itself.
+	state cellState
 }
 
 // Option configures a [Client].

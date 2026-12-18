@@ -193,6 +193,16 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 	return client.CompleteClaim(ctx, req)
 }
 
+// TakesNewProjects implements [api.CellGate]: before the cell joined, it
+// takes every project, as it does when the platform cannot say.
+func (p *platformClaimer) TakesNewProjects(ctx context.Context) (bool, []string, error) {
+	client := p.client.Load()
+	if client == nil {
+		return true, nil, nil
+	}
+	return client.TakesNewProjects(ctx)
+}
+
 // ForgetProject implements [service.PlatformClaimer].
 func (p *platformClaimer) ForgetProject(projectID string) {
 	if client := p.client.Load(); client != nil {
@@ -203,12 +213,12 @@ func (p *platformClaimer) ForgetProject(projectID string) {
 // cellPlacement is where a server of cfg's role creates projects (ADR 103
 // §11): an `all` server keeps every one where it runs; a cell, the
 // platform's built-in one included, creates those of its own residency.
-func cellPlacement(cfg Config) api.CellPlacement {
+func cellPlacement(cfg Config, gate api.CellGate) api.CellPlacement {
 	switch cfg.Role {
 	case RolePlatform:
-		return api.CellPlacement{Self: cfg.Cell.ID, Builtin: cfg.Cell.ID}
+		return api.CellPlacement{Self: cfg.Cell.ID, Builtin: cfg.Cell.ID, Gate: gate}
 	case RoleCell:
-		return api.CellPlacement{Self: cfg.Cell.ID}
+		return api.CellPlacement{Self: cfg.Cell.ID, Gate: gate}
 	}
 	return api.CellPlacement{}
 }

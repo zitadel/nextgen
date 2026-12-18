@@ -885,7 +885,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		WithInvitationService(invitationService).
 		WithRootAccount(cfg.Platform.RootAccount()).
 		WithPersonalAccessTokenService(personalAccessTokens).
-		WithCellPlacement(cellPlacement(cfg)).
+		WithCellPlacement(cellPlacement(cfg, platformClaims)).
 		WithReadinessCheck(pool)
 	newServers := func(security *api.SecurityHandler, placement api.ProjectPlacement) (api.Servers, error) {
 		servers, err := api.NewServers(apiHandler, security,
