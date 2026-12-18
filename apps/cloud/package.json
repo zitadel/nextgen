@@ -10,7 +10,8 @@
     "seed": "cd ../.. && apps/cloud/dist/nextgen-launcher seed",
     "deploy": "sh deploy.sh",
     "schemas": "node ../../scripts/render-builtin-schemas.mjs",
-    "dev": "node ../../scripts/run-cloud.mjs"
+    "dev": "node ../../scripts/run-cloud.mjs",
+    "test:checks": "node checks/run.mjs"
   },
   "dependencies": {
     "@zitadel/config": "workspace:*"
