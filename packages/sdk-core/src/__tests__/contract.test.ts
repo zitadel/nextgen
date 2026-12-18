@@ -1125,3 +1125,25 @@ describe("server SDK sources ↔ the default backend URL", () => {
     }
   });
 });
+
+/**
+ * Next's webpack build and other bundlers that do not set the `import` condition
+ * resolve a package through `default`, so an `exports` entry that lists only `import`
+ * fails there with "Package path is not exported".
+ */
+describe("SDK exports ↔ the default condition", () => {
+  it.each(EXPECTED_SDK_DIRS)("%s gives every import target a default", (dir) => {
+    const manifest = JSON.parse(readFileSync(`${PACKAGES_ROOT}/${dir}/package.json`, "utf8")) as {
+      exports: Record<string, string | Record<string, unknown>>;
+    };
+    const withoutDefault = Object.entries(manifest.exports).flatMap(([entry, conditions]) => {
+      if (typeof conditions === "string") {
+        return [];
+      }
+      const hasImport = "import" in conditions;
+      const hasDefault = "default" in conditions || "require" in conditions;
+      return hasImport && !hasDefault ? [entry] : [];
+    });
+    expect(withoutDefault).toEqual([]);
+  });
+});
