@@ -18,7 +18,7 @@ import (
 func TestBuildHTTPMuxRefusesAConsoleTheBinaryLeftOut(t *testing.T) {
 	mux, err := buildHTTPMux(uiConfig(true), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, nil, nil)
+		nil, nil, nil)
 
 	require.ErrorContains(t, err, "the binary was built with -tags noconsole")
 	assert.Nil(t, mux)

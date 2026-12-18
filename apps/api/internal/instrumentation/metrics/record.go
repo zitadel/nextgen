@@ -43,6 +43,7 @@ type instruments struct {
 	flowTransitions    metric.Int64Counter
 	auditDuration      metric.Float64Histogram
 	auditEvents        metric.Int64Counter
+	webhookDeliveries  metric.Int64Counter
 	mcpCalls           metric.Int64Counter
 	mcpConfirmations   metric.Int64Counter
 
@@ -115,6 +116,7 @@ func newInstruments(m metric.Meter) (*instruments, error) {
 		flowTransitions:     counter(FlowStepTransitions, "{transition}"),
 		auditDuration:       duration(AuditInsertDuration),
 		auditEvents:         counter(AuditEventsWritten, "{event}"),
+		webhookDeliveries:   counter(WebhookDeliveries, "{delivery}"),
 		mcpCalls:            counter(MCPToolCalls, "{call}"),
 		mcpConfirmations:    counter(MCPConfirmations, "{call}"),
 		jobsTaken:           counter(JobsTaken, "{job}"),
@@ -160,6 +162,7 @@ var (
 	revocationResults = closed(ResultKey, RevocationActive, RevocationRevoked, RevocationError)
 	keyKinds          = closed(KeyKindKey, KeyKindMaster, KeyKindProject)
 	auditSources      = closed(SourceKey, AuditRequest, AuditEvent)
+	webhookResults    = closed(ResultKey, WebhookDelivered, WebhookFailed)
 	mcpConfirmations  = closed(ResultKey, MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)
 )
 
@@ -276,6 +279,12 @@ func RecordAuditEvents(ctx context.Context, eventType string, n int) {
 		return
 	}
 	global.auditEvents.Add(ctx, int64(n), metric.WithAttributes(EventTypeKey.String(eventType)))
+}
+
+// RecordWebhookDelivery counts one attempt to deliver an event to a
+// project's webhook.
+func RecordWebhookDelivery(ctx context.Context, result WebhookDeliveryResult) {
+	global.webhookDeliveries.Add(ctx, 1, webhookResults.of(result))
 }
 
 // RecordMCPToolCall counts one tool call on the MCP endpoint, by what became
