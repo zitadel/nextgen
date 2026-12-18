@@ -31,12 +31,16 @@ export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js"
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
+  guardRoute,
   hasPendingSignIn,
   PENDING_SIGN_IN_PARAMS,
   rereadsHeldAnswer,
   signedInVerdict,
   signedOutVerdict,
+  type ZitadelGuardResult,
+  type ZitadelSignedInOptions,
   type ZitadelSignedInVerdict,
+  type ZitadelSignedOutOptions,
   type ZitadelSignedOutVerdict,
 } from "./hooks/route-guard.js";
 export { ZitadelRuntimeError } from "./runtime-error.js";

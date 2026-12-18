@@ -189,6 +189,30 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyAccessTokens`](/docs/sdks/react/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/react/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 
+## Protect routes
+
+`signedIn()` and `signedOut()` are route guards. Use them as the `loader` of a route in React Router.
+
+```tsx
+import { signedIn, signedOut } from "@zitadel/sdk-react";
+import { createBrowserRouter } from "react-router";
+
+export const router = createBrowserRouter([
+  { path: "login", Component: LoginPage, loader: signedOut({ redirectTo: "/profile" }) },
+  { path: "profile", Component: ProfilePage, loader: signedIn() },
+]);
+```
+
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
+
+The session is read in the browser, so `signedIn()` throws on a server. In React Router's framework mode a `loader` runs on the server, so use `clientLoader` there.
+
+A guard decides what the router shows. Your API must still authorize each request.
+
+Use path routing; hash routing is not supported.
+
 ## How requests reach Zitadel
 
 <Steps>
