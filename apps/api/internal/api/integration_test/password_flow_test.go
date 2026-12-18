@@ -8,14 +8,16 @@ import (
 
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestPasswordLoginFlow exercises the example 01 (password-login) JSON
@@ -63,7 +65,7 @@ func TestPasswordLoginFlow(t *testing.T) {
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   project.ID,
 		UserID:      userID,
-		EncodedHash: hashFixture(encodedHash),
+		EncodedHash: domaintest.Hashed(t, encodedHash),
 	}))
 
 	server := harness.EnsureTestServer(t)

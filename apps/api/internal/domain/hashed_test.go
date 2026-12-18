@@ -21,7 +21,7 @@ const hashedCanary = "argon2id$v=19$m=65536,t=3,p=4$canary-hash"
 // JSON document: every way a value can be printed prints Redacted.
 func TestHashed_NeverPrintsItsHash(t *testing.T) {
 	t.Parallel()
-	h := hashFixture(hashedCanary)
+	h := Hashed{hash: hashedCanary}
 	type holder struct {
 		Hash Hashed
 		Ptr  *Hashed
@@ -63,10 +63,10 @@ func TestHashed_ZeroPrintsEmpty(t *testing.T) {
 
 func TestHashed_Equal(t *testing.T) {
 	t.Parallel()
-	assert.True(t, hashFixture("a").Equal(hashFixture("a")))
-	assert.False(t, hashFixture("a").Equal(hashFixture("b")))
+	assert.True(t, Hashed{hash: "a"}.Equal(Hashed{hash: "a"}))
+	assert.False(t, Hashed{hash: "a"}.Equal(Hashed{hash: "b"}))
 	assert.False(t, Hashed{}.Equal(Hashed{}), "a missing hash matches nothing")
-	assert.False(t, hashFixture("a").Equal(Hashed{}))
+	assert.False(t, Hashed{hash: "a"}.Equal(Hashed{}))
 }
 
 func TestHashed_Matches(t *testing.T) {
@@ -84,7 +84,7 @@ func TestHashed_Verify(t *testing.T) {
 	verifier.EXPECT().VerifyHash(gomock.Any(), hashedCanary, "pw").Return(nil)
 	verifier.EXPECT().VerifyHash(gomock.Any(), hashedCanary, "wrong").Return(crypto.ErrHashMismatch)
 
-	h := hashFixture(hashedCanary)
+	h := Hashed{hash: hashedCanary}
 	assert.NoError(t, h.Verify(t.Context(), "pw", verifier))
 	assert.ErrorIs(t, h.Verify(t.Context(), "wrong", verifier), crypto.ErrHashMismatch)
 }
@@ -92,7 +92,7 @@ func TestHashed_Verify(t *testing.T) {
 // The storage layer binds the hash itself and scans it back.
 func TestHashed_ValueAndScan(t *testing.T) {
 	t.Parallel()
-	v, err := hashFixture(hashedCanary).Value()
+	v, err := Hashed{hash: hashedCanary}.Value()
 	require.NoError(t, err)
 	assert.Equal(t, hashedCanary, v)
 
@@ -103,16 +103,13 @@ func TestHashed_ValueAndScan(t *testing.T) {
 	for name, src := range map[string]any{"string": hashedCanary, "bytes": []byte(hashedCanary)} {
 		var h Hashed
 		require.NoError(t, h.Scan(src), name)
-		assert.Equal(t, hashFixture(hashedCanary), h, name)
+		assert.Equal(t, Hashed{hash: hashedCanary}, h, name)
 	}
-	h := hashFixture("stale")
+	h := Hashed{hash: "stale"}
 	require.NoError(t, h.Scan(nil))
 	assert.True(t, h.IsZero(), "NULL scans as no hash")
 	assert.Error(t, h.Scan(42), "a column that holds no text is refused")
 }
-
-// hashFixture is a stored hash h, for a test that needs one from a literal.
-func hashFixture(h string) Hashed { return Hashed{hash: h} }
 
 // A hash another system computed, in a format the project's hasher may no
 // longer write, reaches the verifier as it was imported.

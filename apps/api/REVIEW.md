@@ -51,7 +51,9 @@ is a security hole, and no test sees it.
   the storage layer and its tests. A `Hashed` comes from `HashOf`,
   `HashPassword`, `Scan` (storage) or `ImportedPasswordHash` (a password hash
   another system computed); flag a new caller of `ImportedPasswordHash` and a
-  `Scan` outside storage and tests.
+  `Scan` outside storage and tests. A test builds one from a literal with
+  `domaintest.Hashed` and reads one back with `domaintest.RawHash`; flag an
+  import of `domaintest` from a non-test file and a new local copy of either.
 - New fields: a new field, parameter or column that holds such a hash takes
   `domain.Hashed`. A plain string for one is Important.
 - Exceptions: a hash inside a payload persisted as JSON stays a `string`,

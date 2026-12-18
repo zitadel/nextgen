@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto"
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 )
@@ -33,7 +34,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
 		},
 	}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: hashFixture("encoded")}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
 	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashingBusy)
 	// No AuthAttemptChallengeFailed: recording one here fails the test.
 
@@ -52,7 +53,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 // set is answered busy, not failed closed as an internal error.
 func TestPasswordPolicy_HistoryBusyPassesThrough(t *testing.T) {
 	f := newHistoryFixture(t, 2)
-	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: hashFixture("current")}, nil)
+	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: domaintest.Hashed(t, "current")}, nil)
 	f.stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "p", "u").Return(nil, nil)
 	f.verifier.EXPECT().VerifyHash(gomock.Any(), "current", gomock.Any()).Return(crypto.ErrHashingBusy)
 

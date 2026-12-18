@@ -15,6 +15,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -129,7 +130,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			if tt.userID != "" && tt.sessionID != "" {
 				pool.EXPECT().Statements().Return(stmts).AnyTimes()
 				stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").
-					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: hashFixture(tt.codeHash)}, tt.getErr)
+					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: domaintest.Hashed(t, tt.codeHash)}, tt.getErr)
 			}
 			refused := errors.Is(tt.wantErr, domain.ErrFlowConsentScopesInvalid()) || tt.codeHash != ""
 			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil && !refused {

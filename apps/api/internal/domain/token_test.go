@@ -8,8 +8,10 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/require"
-	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/oidc/v3/pkg/op"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 )
 
 func TestToken_ValidatePersisted(t *testing.T) {
@@ -52,11 +54,11 @@ func TestToken_ValidatePersisted(t *testing.T) {
 
 	t.Run("personal_access_token", func(t *testing.T) {
 		t.Parallel()
-		require.NoError(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: hashFixture("hash")}).ValidatePersisted())
+		require.NoError(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: domaintest.Hashed(t, "hash")}).ValidatePersisted())
 		require.Error(t, (&domain.Token{
-			Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: hashFixture("hash"), SessionID: &sess,
+			Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: domaintest.Hashed(t, "hash"), SessionID: &sess,
 		}).ValidatePersisted())
-		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, SecretHash: hashFixture("hash")}).ValidatePersisted(), "a PAT is a person's")
+		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, SecretHash: domaintest.Hashed(t, "hash")}).ValidatePersisted(), "a PAT is a person's")
 		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1"}).ValidatePersisted(), "a PAT is found by the hash of its secret")
 	})
 

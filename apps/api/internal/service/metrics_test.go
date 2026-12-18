@@ -17,6 +17,7 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto"
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics/metricstest"
@@ -160,7 +161,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			hashers := mocks.NewMockProjectHasherResolver(ctrl)
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newAttempt(), nil)
-			password := &domain.UserPassword{EncodedHash: hashFixture("encoded")}
+			password := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}
 			if tc.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, tc.passwordErr)
 			} else {
@@ -169,7 +170,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 				projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "pw").Return(tc.updated, tc.verifyErr)
 			}
 			if tc.updated != "" {
-				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, hashFixture(tc.updated)).Return(nil)
+				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, domaintest.Hashed(t, tc.updated)).Return(nil)
 			}
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:

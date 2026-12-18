@@ -18,6 +18,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -172,7 +173,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 		_, secret, err := domain.ParsePersonalAccessToken(pat.Token)
 		require.NoError(t, err)
 		assert.Equal(t, domain.HashOf(secret), record.SecretHash)
-		for _, stored := range []string{rawHash(record.SecretHash), record.Name, record.ClientID, strings.Join(record.Scope, " ")} {
+		for _, stored := range []string{domaintest.RawHash(t, record.SecretHash), record.Name, record.ClientID, strings.Join(record.Scope, " ")} {
 			assert.NotContains(t, stored, secret)
 		}
 		assert.Equal(t, pat.Name, record.Name)
@@ -720,7 +721,7 @@ func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) 
 
 	// As the create_user step does: the password, then the factors.
 	require.NoError(t, pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: hashFixture("not-a-real-hash")}); err != nil {
+		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: domaintest.Hashed(t, "not-a-real-hash")}); err != nil {
 			return err
 		}
 		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
