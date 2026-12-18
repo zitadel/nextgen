@@ -119,8 +119,8 @@ describe("createStore()", () => {
     });
 
     const refreshed = store.refresh();
-    await started(reads, 2);
-    reads[1]?.("alice");
+    await started(reads, 1);
+    reads[0]?.("alice");
     const snapshot = await refreshed;
     unsubscribe();
 

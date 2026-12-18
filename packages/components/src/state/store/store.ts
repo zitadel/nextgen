@@ -84,15 +84,15 @@ export class Store<T> {
 
   /**
    * Reads the data again and shows that it does. The answer of a read that is already running is
-   * old, so it is dropped. It resolves once no read runs. It never rejects.
+   * old, so it is dropped, and a refresh waiting on it moves on to the newest read. It resolves once no
+   * read runs. It never rejects.
    */
   async refresh(): Promise<void> {
     const held = this.current;
-    const read = this.read();
+    void this.read();
     if (held.status !== "loading") {
       this.atom.set(Object.freeze({ ...held, refreshing: true }));
     }
-    await read;
     await this.idle();
   }
 

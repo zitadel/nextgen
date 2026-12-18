@@ -13336,42 +13336,26 @@
       "exports": [
         {
           "kind": "js",
-          "name": "Session",
+          "name": "refreshOn",
           "declaration": {
-            "name": "Session",
-            "module": "./session.js"
+            "name": "refreshOn",
+            "module": "../../store/refresh-on.js"
           }
         },
         {
           "kind": "js",
-          "name": "SessionData",
+          "name": "StoreSnapshot",
           "declaration": {
-            "name": "SessionData",
-            "module": "./session.js"
+            "name": "Snapshot",
+            "module": "../../store/store.js"
           }
         },
         {
           "kind": "js",
-          "name": "SessionProject",
+          "name": "Store",
           "declaration": {
-            "name": "SessionProject",
-            "module": "./session.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionSnapshot",
-          "declaration": {
-            "name": "SessionSnapshot",
-            "module": "./session.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SignOutOptions",
-          "declaration": {
-            "name": "SignOutOptions",
-            "module": "./session.js"
+            "name": "Store",
+            "module": "../../store/store.js"
           }
         }
       ]
@@ -13716,7 +13700,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Reads the data again and shows that it does. The answer of a read that is already running is\nold, so it is dropped. It resolves once no read runs. It never rejects."
+              "description": "Reads the data again and shows that it does. The answer of a read that is already running is\nold, so it is dropped, and a refresh waiting on it moves on to the newest read. It resolves once no\nread runs. It never rejects."
             },
             {
               "kind": "method",
