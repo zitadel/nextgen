@@ -1561,9 +1561,10 @@ type ApplicationClient struct {
 	// A public client holds no secret, so it never sets this.
 	Secret OptString `json:"secret"`
 	// A first-party client belongs to the project's own product and skips consent unless the request asks
-	// for it. A client declared in a release is first-party, and one registered through the API
-	// third-party, unless this says otherwise. The server stores the value in effect, so a response always
-	// carries it.
+	// for it. A public client that returns to a loopback address is asked anyway, since any program on the
+	// device can present it. A client declared in a release is first-party, and one registered through the
+	// API third-party, unless this says otherwise. The server stores the value in effect, so a response
+	// always carries it.
 	FirstParty OptBool `json:"first_party"`
 }
 
