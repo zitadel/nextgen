@@ -3,7 +3,7 @@ import {
   PublishApplicationBody,
   PublishBrandingBody,
   PublishFlowDefinitionBody,
-  PublishIdpBody,
+  PublishConnectionBody,
   PublishSchemaBody,
   EvaluatePolicyBody,
   PublishPolicyBody,
@@ -88,12 +88,12 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
 });
 
 /**
- * One `.zitadel/idps/<slug>.json` body: the connection document `POST /idps`
+ * One `.zitadel/connections/<slug>.json` body: the connection document `POST /idps`
  * carries under `idp`. The generated Zod enforces the contract the meta-schema
  * states, including that `client_secret` is a `${{ NAME }}` reference and
  * never a literal.
  */
-export const idpConnectionConfigSchema = PublishIdpBody.shape.idp;
+export const connectionConfigSchema = PublishConnectionBody.shape.connection;
 
 const applicationBody = PublishApplicationBody.shape.application;
 const applicationClientBody = applicationBody.shape.clients.element;

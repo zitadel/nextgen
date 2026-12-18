@@ -530,3 +530,25 @@ func TestLiveApplicationClientSecrets(t *testing.T) {
 		})
 	}
 }
+
+// A client is shown by its own name, and by the application's when it has none.
+func TestApplicationDocumentClientDisplayName(t *testing.T) {
+	t.Parallel()
+
+	app := domain.ApplicationDocument{Name: "Shop"}
+	tests := []struct {
+		name   string
+		client domain.ApplicationClientDocument
+		want   string
+	}{
+		{name: "the client's own name", client: domain.ApplicationClientDocument{Slug: "web", Name: "Shop web"}, want: "Shop web"},
+		{name: "the application's name when the client has none", client: domain.ApplicationClientDocument{Slug: "api"}, want: "Shop"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, app.ClientDisplayName(tt.client))
+		})
+	}
+}

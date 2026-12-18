@@ -69,6 +69,11 @@ func (s *stubAuthAttemptService) CheckRequirements(context.Context, *domain.Auth
 	return nil
 }
 
+// ListCompletingMethods implements [service.AuthAttemptService].
+func (s *stubAuthAttemptService) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, nil
+}
+
 // GetByID implements [service.AuthAttemptService].
 func (s *stubAuthAttemptService) GetByID(ctx context.Context, projectID string, attemptID string) (*domain.AuthAttempt, error) {
 	return nil, nil

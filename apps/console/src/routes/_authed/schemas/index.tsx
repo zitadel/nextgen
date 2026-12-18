@@ -18,11 +18,13 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import {
   projectScopeDeps,
   requireProjectScope,
@@ -103,15 +105,13 @@ function SchemasScreen() {
       <ResourceTitle>User schemas</ResourceTitle>
 
       <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
-        {/* Four equal columns, as the design lays them out (D17); the trailing
-            one carries the row menu. */}
-        <Table className={RESOURCE_TABLE_FIXED}>
+        <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[50rem]")}>
           <TableHeader>
             <ResourceHeaderRow>
-              <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
-              <ResourceHeadCell className={COLUMN}>Sign-in methods</ResourceHeadCell>
-              <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-              <ResourceMenuHead narrow="phone" className={COLUMN} />
+              <ResourceHeadCell>Name</ResourceHeadCell>
+              <ResourceHeadCell className="w-1/3">Sign-in methods</ResourceHeadCell>
+              <ResourceHeadCell className={RESOURCE_COLUMN.date}>Created</ResourceHeadCell>
+              <ResourceMenuHead narrow="phone" />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -127,10 +127,6 @@ function SchemasScreen() {
     </Page>
   );
 }
-
-// Quarters from `sm` up. On a phone the pinned menu column is its button's
-// width and the three data columns share the rest.
-const COLUMN = "sm:w-1/4";
 
 /**
  * One row of the schema directory: the name, its enabled sign-in methods, when

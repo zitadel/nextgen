@@ -8,6 +8,7 @@ import type {
 import { joinURL } from "ufo";
 
 import {
+  assertLoginPath,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -603,14 +604,7 @@ export function createZitadelOnRequest(
     projectSecret: projectSecretOption,
   } = options;
 
-  // Guard against open-redirect: loginPath must be a relative path.
-  if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
-    throw new Error(
-      `[zitadel] loginPath must be a relative path starting with a single "/". ` +
-        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
-        `would allow open-redirect attacks.`,
-    );
-  }
+  assertLoginPath(loginPath);
 
   return async (ev: ZitadelQwikRequestEvent): Promise<void> => {
     const { pathname } = ev.url;

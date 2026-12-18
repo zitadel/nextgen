@@ -1,4 +1,5 @@
 import { playwright } from "@vitest/browser-playwright";
+import { apiMockPublicDir } from "@zitadel/api-mock/public-dir";
 import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
@@ -11,6 +12,7 @@ export default defineConfig({
     projects: [
       {
         cacheDir: ".vitest/browser",
+        publicDir: apiMockPublicDir,
         test: {
           name: "browser",
           globals: true,

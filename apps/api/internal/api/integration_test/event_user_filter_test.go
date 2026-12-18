@@ -214,7 +214,7 @@ func TestListEventsByUser(t *testing.T) {
 	t.Run("what someone else did to the user's session", func(t *testing.T) {
 		revoked, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{ProjectID: api.ProjectID(project.ID), SessionID: bobSession})
 		require.NoError(t, err)
-		require.IsType(t, &api.RevokeSessionNoContent{}, revoked, helpers.MustMarshal(t, revoked))
+		require.IsType(t, &api.RevokeSessionNoContent{}, revoked)
 
 		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(bob)})
 		assert.Subset(t, types(events), []string{"session.deleted", "auth.token.revoked"})

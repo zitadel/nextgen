@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
@@ -46,6 +48,15 @@ type AuthAttemptService interface {
 	//
 	// errors: domain.ErrInternal
 	CheckRequirements(ctx context.Context, attempt *domain.AuthAttempt, refusing bool) error
+
+	// ListCompletingMethods lists the methods the attempt's user has enrolled
+	// whose check, added to the attempt's checks, would meet the
+	// authentication policy (ADR 097 §3). It lists none unless
+	// CheckRequirements set attempt.RequirementsUnmet, so before a verified
+	// credential it never shows which methods a user has.
+	//
+	// errors: domain.ErrInternal
+	ListCompletingMethods(ctx context.Context, attempt *domain.AuthAttempt) ([]domain.AuthCheckType, error)
 
 	// IssueChallenge creates and returns a new challenge for the given check type.
 	// An existing challenge of the same type will be overwritten.
@@ -507,6 +518,72 @@ func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *dom
 	return nil
 }
 
+// ListCompletingMethods counts a passkey with user verification, which a
+// passkey challenge under mfa_enabled asks for, so a passkey checked without
+// it is listed again. The order is passkey, then password.
+func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt *domain.AuthAttempt) (_ []domain.AuthCheckType, err error) {
+	ctx, end := startSpan(ctx, "AuthAttemptService.ListCompletingMethods")
+	defer end(&err)
+
+	userID := attempt.ResolvedUserID()
+	if !attempt.RequirementsUnmet || attempt.IsExpired() || userID == "" {
+		return nil, nil
+	}
+	// The release CheckRequirements evaluated under; it is read again so the
+	// flows, which list no methods, do not pay for this read.
+	release, err := s.stmts.Statements().GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
+	}
+	ctx = WithRuntimeResolution(ctx, &RuntimeResolution{Release: release})
+	passkeys, err := s.stmts.Statements().ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), attempt.ProjectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+		),
+	}).WithLimit(1))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys of the user")
+	}
+	// A password the attempt holds is part of the checks just refused: trying
+	// it again gives the same checks, so it is neither read nor tried.
+	_, passwordChecked := attempt.FactorByType(domain.AuthCheckTypePassword)
+	hasPassword := false
+	if !passwordChecked {
+		_, err = s.stmts.Statements().GetUserPassword(ctx, database.And(
+			database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
+			database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
+		))
+		if err != nil && !isNoRowFound(err) {
+			return nil, domain.ErrInternal(err).WithMessage("failed to get the password of the user")
+		}
+		hasPassword = err == nil
+	}
+
+	var enrolled []domain.AuthFactor
+	if len(passkeys.Items) > 0 {
+		enrolled = append(enrolled, &domain.AuthFactorPasskey{UserID: userID, UserVerified: true})
+	}
+	if hasPassword {
+		enrolled = append(enrolled, &domain.AuthFactorPassword{})
+	}
+	var methods []domain.AuthCheckType
+	for _, factor := range enrolled {
+		// A check repeated on the attempt replaces the earlier one, as
+		// SetCheck does when the proof is verified.
+		next := domain.AuthAttempt{Checks: slices.Clone(attempt.Checks)}
+		next.SetCheck(factor)
+		decision, err := s.requirements.Check(ctx, attempt.ProjectID, userID, next.Checks, false)
+		if err != nil {
+			return nil, err
+		}
+		if decision.Allow {
+			methods = append(methods, factor.Type())
+		}
+	}
+	return methods, nil
+}
+
 type requestAttemptCacheKey struct{}
 
 // requestAttemptCache holds one auth attempt loaded during a single
@@ -908,6 +985,15 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if !mfaEnabled {
 		return challenge.UserVerification, nil
 	}
+	// A passkey check, an enrollment included, that leaves the attempt short
+	// of two factor types verified no user: another passkey helps only with
+	// user verification, and required_factors lists the passkey for that.
+	// Asking less would let the same authenticator skip it again. With a
+	// password the attempt has both types, so a step-up keeps the schema's
+	// value and a security key without a PIN still works.
+	if _, ok := attempt.FactorByClass(domain.AuthCheckTypePasskey); ok && domain.FactorTypes(attempt.Checks) < 2 {
+		return string(protocol.VerificationRequired), nil
+	}
 	schemaURL := challenge.UserSchemaURL
 	if schemaURL == "" && userID != "" {
 		user, err := stmts.GetUser(ctx, database.And(
@@ -926,19 +1012,14 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	}
 	var document *jsonschema.Schema
 	if schemaURL != "" {
-		objectType, err := userSchemaObjectType(ctx, stmts, attempt.ProjectID, schemaURL)
+		pinned, declared, err := pinnedUserSchema(ctx, stmts, release.Pins(domain.ReleasePointerKindSchema), attempt.ProjectID, schemaURL)
 		if err != nil {
-			return "", domain.ErrInternal(err).WithMessage("failed to get the user schema")
+			return "", err
 		}
-		if pin, ok := release.Pins(domain.ReleasePointerKindSchema)[objectType]; ok {
-			schema, err := stmts.GetJSONSchemaByID(ctx, attempt.ProjectID, pin.RevisionID)
-			if err != nil {
-				return "", domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
-			}
-			if document, err = schema.Document(); err != nil {
-				return "", domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
-			}
+		if !declared {
+			return "", domain.ErrInternal(domain.ErrJSONSchemaNotFound()).WithMessage("failed to get the user schema")
 		}
+		document = pinned
 	}
 	return domain.PasskeyUserVerificationUnderMFA(challenge.UserVerification, document)
 }

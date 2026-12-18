@@ -46,12 +46,12 @@ import {
 } from "@/features/branding/preview-options";
 
 export const Route = createFileRoute("/_authed/branding/")({
-  // Order 7: right after Login flows, whose screens it styles, as the design's
+  // Right after Login flows, whose screens it styles, as the design's
   // single-level sidebar places it.
   staticData: {
     view: "none",
     scope: "project",
-    nav: { label: "Branding", order: 7, icon: Paintbrush },
+    nav: { label: "Branding", order: 8, icon: Paintbrush },
   },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {

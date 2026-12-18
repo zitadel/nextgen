@@ -34,7 +34,7 @@ describe("pluralAliasOf", () => {
     ["user:list", "users:list"],
     ["policy:test", "policies:test"],
     ["flow-definition:get", "flow-definitions:get"],
-    ["auth-method:sso:enable", "auth-methods:sso:enable"],
+    ["sign-in:password:enable", "sign-ins:password:enable"],
   ])("spells %j as %j", (id, expected) => {
     expect(pluralAliasOf(id)).toBe(expected);
   });
