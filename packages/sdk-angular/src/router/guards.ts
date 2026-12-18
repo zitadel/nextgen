@@ -60,9 +60,14 @@ interface GuardRedirects {
  * The router numbers its navigations and starts a redirect as the next one, and a route's
  * `redirectTo` stays inside that navigation. The number is used instead of the URL tree, which a
  * custom `UrlHandlingStrategy` can replace, and instead of the navigation's `info`, which belongs to
- * the application.
+ * the application. The record also holds the serialized target, because another guard of the same
+ * route can still turn the redirect into a refusal: only a navigation that starts at that target
+ * came from the redirect.
  */
-const redirects = new WeakMap<Router, GuardRedirects & { readonly navigation: number }>();
+const redirects = new WeakMap<
+  Router,
+  GuardRedirects & { readonly navigation: number; readonly target: string }
+>();
 
 /**
  * The redirects of these guards that led to the navigation that is running.
@@ -73,7 +78,12 @@ const redirects = new WeakMap<Router, GuardRedirects & { readonly navigation: nu
 function redirectsSoFar(router: Router): GuardRedirects {
   const navigation = router.getCurrentNavigation();
   const known = redirects.get(router);
-  if (known && known.navigation === navigation?.id) {
+  if (
+    known &&
+    navigation &&
+    known.navigation === navigation.id &&
+    known.target === router.serializeUrl(navigation.initialUrl)
+  ) {
     return known;
   }
   return { guards: new Set(), signedOut: false };
@@ -106,6 +116,7 @@ function redirect(
   if (asked !== undefined && router.getCurrentNavigation()?.id === asked) {
     redirects.set(router, {
       navigation: asked + 1,
+      target: router.serializeUrl(target),
       guards: new Set([...before.guards, guard]),
       signedOut,
     });

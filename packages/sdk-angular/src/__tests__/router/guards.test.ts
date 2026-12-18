@@ -503,6 +503,36 @@ describe("a guard whose redirect comes back to it", () => {
     expect({ opened, reported }).toEqual(behindTheGuard);
   });
 
+  it("signedIn() redirects when another guard of the route refused the earlier visit", async () => {
+    await answeredWith(null);
+    const reported: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: "login", component: Page },
+          { path: "admin", component: Page, canActivate: [() => false, signedIn()] },
+        ]),
+        {
+          provide: ErrorHandler,
+          useValue: {
+            handleError: (error: unknown) => {
+              reported.push(error);
+            },
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await expect(router.navigateByUrl("/admin")).resolves.toBe(false);
+    await router.navigateByUrl("/admin");
+
+    expect({ url: router.url, reported }).toEqual({
+      url: "/login?next=%2Fadmin",
+      reported: [],
+    });
+  });
+
   it("signedIn() records nothing for a navigation that another one replaced", async ({
     worker,
   }) => {
