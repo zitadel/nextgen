@@ -150,6 +150,26 @@ func TestSideOfPath(t *testing.T) {
 	}
 }
 
+// A search naming a project is served by that project's cell, which holds
+// what it searches; any other search, and every other request, is its
+// path's side.
+func TestSideOfRequest(t *testing.T) {
+	t.Parallel()
+	const p = "proj_us1_01KWH1P4MYS7F0N9WD3P2E4YM5"
+	for target, want := range map[string]Side{
+		"/api/v1/platform/search?project_id=" + p:                   SideCell,
+		"/platform/search?project_id=" + p + "&limit_per_type=3":    SideCell,
+		"/api/v1/platform/search/?project_id=" + p:                  SideCell,
+		"/api/v1/platform/search":                                   SidePlatform,
+		"/api/v1/platform/search?project_id=proj_platform":          SidePlatform,
+		"/api/v1/platform/search?project_id=team_1":                 SidePlatform,
+		"/api/v1/platform/users/query?project_id=" + p:              SidePlatform,
+		"/api/v1/projects/" + p + "/users?project_id=proj_platform": SideCell,
+	} {
+		assert.Equal(t, want, SideOfRequest(httptest.NewRequest(http.MethodPost, target, nil)), target)
+	}
+}
+
 // A server of one side answers the other side's paths 421, saying who serves
 // them, before anything else reads the request.
 func TestServeSideRefusesTheOtherSide(t *testing.T) {

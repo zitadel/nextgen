@@ -91,6 +91,40 @@ func SideOfPath(path string) Side {
 	return SideAny
 }
 
+// SideOfRequest is the side that serves r: its path's (SideOfPath), except
+// that a search naming a project (/platform/search?project_id=…) is served
+// by that project's cell, which holds what it searches (ADR 103 §8). A
+// search naming no project, or the platform project, is the platform's.
+func SideOfRequest(r *http.Request) Side {
+	path := r.URL.EscapedPath()
+	if _, ok := searchedProject(r, path, client.PathPrefix); ok {
+		return SideCell
+	}
+	if _, ok := searchedProject(r, path, ""); ok {
+		return SideCell
+	}
+	return SideOfPath(path)
+}
+
+// searchPath is the search's path below the API's prefix.
+const searchPath = "/platform/search"
+
+// searchedProject is the project a search names, when r, at path under
+// prefix, is a search that names one other than the platform project.
+func searchedProject(r *http.Request, path, prefix string) (string, bool) {
+	if normalized, ok := uri.NormalizeEscapedPath(path); ok {
+		path = normalized
+	}
+	if rest, ok := strings.CutPrefix(path, prefix); !ok || strings.TrimSuffix(rest, "/") != searchPath {
+		return "", false
+	}
+	id := r.URL.Query().Get("project_id")
+	if !domain.PrefixProject.Matches(id) || id == domain.PlatformProjectID {
+		return "", false
+	}
+	return id, true
+}
+
 // hasSegmentPrefix reports whether path is prefix or below it.
 func hasSegmentPrefix(path, prefix string) bool {
 	rest, ok := strings.CutPrefix(path, prefix)

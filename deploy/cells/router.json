@@ -5,6 +5,11 @@
     { "source": "/_cp/:path(.*)?", "destination": { "status": 404 } },
     { "source": "/_cell/:path(.*)?", "destination": { "status": 404 } },
 
+    {
+      "source": "/:api(api/v1)?/platform/search",
+      "has": [{ "type": "query", "key": "project_id", "value": "proj_us1_[^/_]+" }],
+      "destination": { "service": "us1" }
+    },
     { "source": "/:api(api/v1)?/platform/:path(.*)?", "destination": { "service": "platform" } },
     { "source": "/:api(api/v1)?/mcp/:path(.*)?", "destination": { "service": "platform" } },
     { "source": "/:api(api/v1)?/projects/query", "destination": { "service": "platform" } },

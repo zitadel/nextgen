@@ -21,7 +21,9 @@ const (
 	// AnswerFor is how long an answer is used without asking again: a
 	// revocation takes effect on a cell within it.
 	AnswerFor = 10 * time.Second
-	// RefusalFor is how long a refusal is repeated without asking again.
+	// RefusalFor is how long a refusal is repeated without asking again,
+	// and how long an answer that gives no grant on its project is kept: a
+	// claim, or a role given, makes that answer wrong at once.
 	RefusalFor = time.Second
 	// StaleFor is how old an answer may be and still serve a read while the
 	// platform cannot be reached.
@@ -49,8 +51,9 @@ type entry struct {
 }
 
 // answerCache keeps the platform's answers in memory, keyed by the SHA-256
-// of the credential, the project and the endpoint. Nothing invalidates an
-// entry but time: revocations take effect when it ends.
+// of the credential, the project and the endpoint. Time ends an entry:
+// revocations take effect when it ends. The cell drops a project's entries
+// itself when it changes who holds the project (forgetProject).
 type answerCache struct {
 	mu      sync.Mutex
 	entries map[string]entry
@@ -91,6 +94,36 @@ func (c *answerCache) drop(key string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.entries, key)
+}
+
+// forgetProject drops every entry about projectID, whoever's credential it
+// was for.
+func (c *answerCache) forgetProject(projectID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key := range c.entries {
+		if keyProject(key) == projectID {
+			delete(c.entries, key)
+		}
+	}
+}
+
+// keyProject is the project of a cacheKey.
+func keyProject(key string) string {
+	_, rest, _ := strings.Cut(key, "\x00")
+	project, _, _ := strings.Cut(rest, "\x00")
+	return project
+}
+
+// ForgetProject drops what the cell keeps of the platform's answers about
+// projectID, so the next request about it asks the platform again. A cell
+// calls it once it learns that the team holding the project changed, as a
+// completed claim does: the answers it kept from before name no grant on
+// the project. Without a cache it does nothing.
+func (c *Client) ForgetProject(projectID string) {
+	if c.cache != nil && projectID != "" {
+		c.cache.forgetProject(projectID)
+	}
 }
 
 // evictLocked drops the entries that serve nothing any more, and, while the
@@ -138,7 +171,7 @@ func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest)
 		now := c.now()
 		switch {
 		case err == nil:
-			if e, keep := answerEntry(answer, req.Credential, now); keep {
+			if e, keep := answerEntry(answer, req.Credential, req.ProjectID != "", now); keep {
 				c.cache.put(key, e, now)
 			} else {
 				c.cache.drop(key)
@@ -166,14 +199,19 @@ func (c *Client) cachedAuthorize(ctx context.Context, req cell.AuthorizeRequest)
 
 // answerEntry is the entry for answer, got at now: fresh for AnswerFor, never
 // past the answer's ExpiresAt or the credential's expiry, and usable for a
-// read until StaleFor, never past the credential's expiry. keep is false for
-// an answer that is not to be kept at all.
+// read until StaleFor, never past the credential's expiry. An answer about a
+// project that gives no grant on it is fresh for RefusalFor only: it says
+// "no access" as a refusal does, and a claim or a role given ends it. keep
+// is false for an answer that is not to be kept at all.
 //
 // The expiries are the platform's wall-clock times: what is left of each,
 // read on this server's wall clock when the answer came, bounds the entry on
 // the cache's clock.
-func answerEntry(answer *cell.Answer, credential string, now time.Time) (entry, bool) {
+func answerEntry(answer *cell.Answer, credential string, onProject bool, now time.Time) (entry, bool) {
 	e := entry{answer: cloneAnswer(answer), fetched: now, fresh: now.Add(AnswerFor), stale: now.Add(StaleFor)}
+	if onProject && len(answer.Grants) == 0 {
+		e.fresh = now.Add(RefusalFor)
+	}
 	wall := time.Now()
 	if !answer.ExpiresAt.IsZero() {
 		if at := now.Add(answer.ExpiresAt.Sub(wall)); at.Before(e.fresh) {

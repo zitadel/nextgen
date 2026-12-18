@@ -33,6 +33,15 @@ func ErrProjectResidencyNotOneOf(known []string) Error {
 	return ErrProjectResidencyUnknown().WithMessage("The residency names no cell a project can be created in. Choose one of: " + strings.Join(known, ", ") + ".")
 }
 
+// ErrProjectDefaultResidencyClosed is [ErrProjectResidencyUnknown] for a
+// create that names no residency while the team's default, residency, takes
+// no new projects (a draining or retired cell): the project is not put in
+// another cell, whose jurisdiction the person did not choose. known are the
+// residencies the platform offers.
+func ErrProjectDefaultResidencyClosed(residency string, known []string) Error {
+	return ErrProjectResidencyUnknown().WithMessage("Your team's default residency, " + residency + ", takes no new projects. Name one of " + strings.Join(known, ", ") + " as the residency, or change the team's default.")
+}
+
 // ErrProjectResidencyUnsupported refuses a residency where none can be
 // chosen: on a server that keeps every project where it runs (`all`), or on
 // a team of a project other than the platform's.

@@ -646,6 +646,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_customer").Return(&domain.Project{ID: "proj_customer"}, nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_customer").Return(nil, database.NewNoRowFoundError(nil))
+				s.EXPECT().GetProjectRegistryEntry(gomock.Any(), "proj_customer").Return(nil, database.NewNoRowFoundError(nil))
 			})
 			input.ProjectID = "proj_customer"
 			input.Relation = "viewer"
