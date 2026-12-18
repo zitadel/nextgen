@@ -14,10 +14,8 @@ import { ZitadelSession } from "./orchestrator/zitadel-session.js";
  * here), so nothing else fails when an element gains a reactive property the
  * declarations don't mention. This spec closes that gap textually: every
  * public entry in each element's `elementProperties` — Lit's static reactive
- * property map — must appear in the matching declaration block of both the
- * React section (`declare module "react"`) and the Remix section
- * (`declare global`), named by its attribute where one is declared and by
- * property name otherwise.
+ * property map — must appear in the matching declaration block, named by its
+ * attribute where one is declared and by property name otherwise.
  */
 
 // Resolved from the package cwd, not `import.meta.url` — vite rewrites module
@@ -25,25 +23,16 @@ import { ZitadelSession } from "./orchestrator/zitadel-session.js";
 // directory as cwd (same convention as standalone-artifact.spec.ts).
 const declarationText = readFileSync(join(process.cwd(), "src/jsx.d.ts"), "utf-8");
 
-/** Where the Remix block starts: everything before it is the React section. */
-const REMIX_SECTION_START = "declare global {";
-
-/** One section of the declaration file: the React block or the Remix block. */
-function sectionText(section: "React" | "Remix"): string {
-  const at = declarationText.indexOf(REMIX_SECTION_START);
-  return section === "React" ? declarationText.slice(0, at) : declarationText.slice(at);
-}
-
 type Declaration = { attribute?: string | boolean; state?: boolean };
 type ElementCtor = (typeof ZitadelLogin | typeof ZitadelSession | typeof ZitadelLogout) & {
   elementProperties: Map<PropertyKey, Declaration>;
 };
 
-/** The declaration block for one element in a section: its entry up to the next element. */
-function declarationBlock(section: string, tag: string): string {
-  const start = section.indexOf(`"${tag}":`);
+/** The declaration block for one element: its entry up to the next element. */
+function declarationBlock(tag: string): string {
+  const start = declarationText.indexOf(`"${tag}":`);
   expect(start, `jsx.d.ts declares <${tag}>`).toBeGreaterThanOrEqual(0);
-  const rest = section.slice(start + `"${tag}":`.length);
+  const rest = declarationText.slice(start + `"${tag}":`.length);
   const next = rest.search(/"zitadel-[a-z]+":/);
   return next === -1 ? rest : rest.slice(0, next);
 }
@@ -66,29 +55,23 @@ function jsxSurface(ctor: ElementCtor, tag: string): string[] {
   return names;
 }
 
-describe.each(["React", "Remix"] as const)("jsx.d.ts %s declarations", (section) => {
-  it("has the section", () => {
-    expect(declarationText.indexOf(REMIX_SECTION_START)).toBeGreaterThan(0);
-  });
-
-  describe.each([
-    ["zitadel-login", ZitadelLogin],
-    ["zitadel-session", ZitadelSession],
-    ["zitadel-logout", ZitadelLogout],
-  ] as const)("for <%s>", (tag, ctor) => {
-    it("covers every public reactive property", () => {
-      const names = jsxSurface(ctor as ElementCtor, tag);
-      // Sanity: an empty surface would make the loop below pass vacuously.
-      expect(names.length).toBeGreaterThan(0);
-      const block = declarationBlock(sectionText(section), tag);
-      for (const name of names) {
-        // Entries render as `name?:` or `"kebab-name"?:`. The leading
-        // boundary keeps a short name (`url`) from matching inside a longer
-        // one (`"post-sign-out-url"`).
-        expect(block, `<${tag}> declares "${name}" in the ${section} section`).toMatch(
-          new RegExp(`(^|[^\\w"-])"?${name}"?\\?:`),
-        );
-      }
-    });
+describe.each([
+  ["zitadel-login", ZitadelLogin],
+  ["zitadel-session", ZitadelSession],
+  ["zitadel-logout", ZitadelLogout],
+] as const)("jsx.d.ts declarations for <%s>", (tag, ctor) => {
+  it("covers every public reactive property", () => {
+    const names = jsxSurface(ctor as ElementCtor, tag);
+    // Sanity: an empty surface would make the loop below pass vacuously.
+    expect(names.length).toBeGreaterThan(0);
+    const block = declarationBlock(tag);
+    for (const name of names) {
+      // Entries render as `name?:` or `"kebab-name"?:`. The leading
+      // boundary keeps a short name (`url`) from matching inside a longer
+      // one (`"post-sign-out-url"`).
+      expect(block, `<${tag}> declares "${name}"`).toMatch(
+        new RegExp(`(^|[^\\w"-])"?${name}"?\\?:`),
+      );
+    }
   });
 });
