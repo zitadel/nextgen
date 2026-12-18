@@ -320,6 +320,17 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 		if resolution.Release != nil {
 			in.ReleaseID = resolution.Release.ID
+			// POC for #3757: under mfa_enabled the engine adds a passkey
+			// action to the login entry step.
+			if pin, ok := resolution.Release.Pins(domain.ReleasePointerKindPolicy)[domain.PolicyAuthentication]; ok {
+				policy, err := s.v2Pool.Statements().GetPolicyRevision(ctx, req.Definition.ProjectID, pin.RevisionID)
+				if err != nil {
+					return flowengine.StepResult{}, domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
+				}
+				if in.MFAEnabled, err = domain.PolicyMFAEnabled(policy); err != nil {
+					return flowengine.StepResult{}, err
+				}
+			}
 		}
 	}
 

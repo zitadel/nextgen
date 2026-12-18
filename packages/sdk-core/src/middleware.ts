@@ -1884,6 +1884,12 @@ export type ZitadelOpaqueSessionCheck =
 const SESSION_NOT_FOUND = "sess.not_found";
 
 /**
+ * The error code that the backend answers `GET /projects/{project_id}/sessions/me` with when the
+ * checks of the session no longer meet the authentication policy.
+ */
+const UNMET_AUTHENTICATION_REQUIREMENTS = "att.unmet_authentication_requirements";
+
+/**
  * The error code that the backend answers a path with when no operation of its version has it.
  *
  * Seen on a session check, it means that the server is older than the SDK and does not serve the
@@ -1977,6 +1983,12 @@ export async function checkOpaqueSessionToken(options: {
     }
     if (res.status === 403 && (await errorCode(res)) === SESSION_PROJECT_MISMATCH) {
       otherProjectSessions.remember(key);
+      return { verdict: "live", session: noUser() };
+    }
+    // POC for #3757: the session is live but no longer meets the authentication
+    // policy (ADR 097 §4.1). Nobody is signed in, and the cookie stays, so the
+    // login asks only for what is missing.
+    if (res.status === 409 && (await errorCode(res)) === UNMET_AUTHENTICATION_REQUIREMENTS) {
       return { verdict: "live", session: noUser() };
     }
     if (!res.ok) {

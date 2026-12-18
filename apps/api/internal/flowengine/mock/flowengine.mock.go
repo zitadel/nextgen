@@ -144,6 +144,45 @@ func (c *MockAuthAttemptServiceCompletedCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// CompletingMethods mocks base method.
+func (m *MockAuthAttemptService) CompletingMethods(ctx context.Context, projectID, attemptID string) ([]domain.AuthCheckType, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CompletingMethods", ctx, projectID, attemptID)
+	ret0, _ := ret[0].([]domain.AuthCheckType)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CompletingMethods indicates an expected call of CompletingMethods.
+func (mr *MockAuthAttemptServiceMockRecorder) CompletingMethods(ctx, projectID, attemptID any) *MockAuthAttemptServiceCompletingMethodsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CompletingMethods", reflect.TypeOf((*MockAuthAttemptService)(nil).CompletingMethods), ctx, projectID, attemptID)
+	return &MockAuthAttemptServiceCompletingMethodsCall{Call: call}
+}
+
+// MockAuthAttemptServiceCompletingMethodsCall wrap *gomock.Call
+type MockAuthAttemptServiceCompletingMethodsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptServiceCompletingMethodsCall) Return(arg0 []domain.AuthCheckType, arg1 error) *MockAuthAttemptServiceCompletingMethodsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptServiceCompletingMethodsCall) Do(f func(context.Context, string, string) ([]domain.AuthCheckType, error)) *MockAuthAttemptServiceCompletingMethodsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptServiceCompletingMethodsCall) DoAndReturn(f func(context.Context, string, string) ([]domain.AuthCheckType, error)) *MockAuthAttemptServiceCompletingMethodsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Handoff mocks base method.
 func (m *MockAuthAttemptService) Handoff(ctx context.Context, in flowengine.HandoffInput) (flowengine.HandoffOutput, error) {
 	m.ctrl.T.Helper()

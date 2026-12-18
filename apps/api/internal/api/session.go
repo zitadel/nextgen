@@ -216,6 +216,9 @@ func (h Handler) GetMySession(ctx context.Context, params api.GetMySessionParams
 	if err != nil {
 		return nil, err
 	}
+	if err := h.checkSessionRead(ctx, session); err != nil {
+		return nil, err
+	}
 	return &api.SessionResponseHeaders{
 		CacheControl: api.NewOptString(sessionStateCacheControl),
 		Response:     *sessionToAPI(session),
@@ -613,4 +616,36 @@ func sessionErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return internalErrorResponse(err)
 
 	}
+}
+
+// WithSessionReadPolicy sets the policy a session read is compared with.
+func (h *Handler) WithSessionReadPolicy(p *service.AuthenticationPolicy) *Handler {
+	h.sessionReadPolicy = p
+	return h
+}
+
+// checkSessionRead refuses the read of a session whose checks no longer meet
+// the authentication policy (ADR 097 §4.1). POC for #3757.
+func (h Handler) checkSessionRead(ctx context.Context, session *domain.Session) error {
+	checks := make([]domain.AuthCheck, len(session.Factors))
+	for i, factor := range session.Factors {
+		checks[i] = factor
+	}
+	// As at the handoff: without a verified credential there is no sign-in to judge.
+	if h.sessionReadPolicy == nil || !(&domain.AuthAttempt{Checks: checks}).IsCompleted() {
+		return nil
+	}
+	// shortcut: the project's primary deployment, not the one of the request's origin; resolve by origin when the read carries one.
+	ctx, err := h.resolvePrimaryRuntime(ctx, session.ProjectID)
+	if err != nil {
+		return nil
+	}
+	decision, err := h.sessionReadPolicy.Check(ctx, session.ProjectID, "", checks, false)
+	if err != nil {
+		return err
+	}
+	if !decision.Allow {
+		return domain.ErrAuthAttemptUnmetAuthenticationRequirements()
+	}
+	return nil
 }

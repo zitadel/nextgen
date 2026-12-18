@@ -48,6 +48,9 @@ type AuthAttemptService interface {
 	// Handoff mints the single-use token the client exchanges for a
 	// session. Called by the state machine on the terminal step.
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
+	// CompletingMethods lists the enrolled methods whose check would complete
+	// an attempt the authentication policy refused (required_factors).
+	CompletingMethods(ctx context.Context, projectID, attemptID string) ([]domain.AuthCheckType, error)
 }
 
 // CreateAttemptInput is the bootstrap input to

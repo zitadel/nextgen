@@ -95,6 +95,12 @@ type State struct {
 	// consent step instead.
 	Consent ConsentProgress `json:",omitempty"`
 
+	// Requirements is set while the flow stands on the engine step
+	// [AuthenticationRequirementsStep].
+	Requirements *RequirementsStep `json:",omitempty"`
+	// MFAEnabled is mfa_enabled of the release the flow started under.
+	MFAEnabled bool `json:",omitempty"`
+
 	// ConsentScopes are the scopes the person granted on the consent step,
 	// which the request's code is issued for. Nil until the person accepts,
 	// and when no consent was asked.

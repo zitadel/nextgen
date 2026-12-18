@@ -123,10 +123,15 @@ const (
 	FlowStepNameAccountChoice = "account_choice"
 )
 
+// FlowStepNameAuthenticationRequirements is the step the engine shows for the
+// checks an attempt still misses (draft ADR 101, POC for #3757).
+const FlowStepNameAuthenticationRequirements = "authentication_requirements"
+
 // reservedStepNames are the step names a definition cannot use.
 var reservedStepNames = map[string]struct{}{
-	FlowStepNameConsent:       {},
-	FlowStepNameAccountChoice: {},
+	FlowStepNameConsent:                    {},
+	FlowStepNameAccountChoice:              {},
+	FlowStepNameAuthenticationRequirements: {},
 }
 
 // FlowDefinition is a customer-configured directed graph of authentication steps.

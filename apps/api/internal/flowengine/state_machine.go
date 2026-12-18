@@ -172,6 +172,8 @@ type StartInput struct {
 	CorrelationID string
 	// LoginHint is the identifier the flow pre-fills, empty for none.
 	LoginHint string
+	// MFAEnabled is mfa_enabled of the release's authentication policy.
+	MFAEnabled bool
 }
 
 // SubmitInput carries a single client submission.
@@ -452,6 +454,10 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	if len(in.UserSchemaRaw) > 0 {
 		ctx = withPreloadedUserSchema(ctx, state.ProjectID, state.UserSchemaURL, in.UserSchemaRaw)
 	}
+	// POC for #3757.
+	if result, shown, err := r.startOnAuthenticationRequirements(ctx, in.Definition, state); err != nil || shown {
+		return result, err
+	}
 	step, err := r.renderStep(ctx, in.Definition, state)
 	if err != nil {
 		return StepResult{}, err
@@ -488,6 +494,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		SessionID:      in.Session.ID,
 		SessionVersion: in.Session.Version,
 		LoginHint:      in.LoginHint,
+		MFAEnabled:     in.MFAEnabled,
 	}
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID
@@ -534,7 +541,7 @@ func (r *Runtime) Process(ctx context.Context, defs Definitions, state *State, i
 		return StepResult{}, domain.ErrFlowRestartRequired()
 	}
 
-	currentStep, ok := def.FindStep(state.CurrentStep)
+	currentStep, ok := currentStep(def, state)
 	if !ok {
 		return StepResult{}, fmt.Errorf("%w: current step %q missing from definition", domain.ErrFlowIntegrity(), state.CurrentStep)
 	}

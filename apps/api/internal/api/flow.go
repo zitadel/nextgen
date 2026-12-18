@@ -174,6 +174,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, err
 	}
+	// POC for #3757.
+	// shortcut: the browser's session cookie stands in for session_id, which the login component does not send; remove it when the component sends the session (#3483).
+	if raw := BrowserSessionCookie(ctx); sessionID == nil && startReq.AuthRequest == nil && purpose == domain.FlowDefinitionPurposeLogin && raw != "" {
+		token, err := h.tokenService.IntrospectToken(ctx, raw)
+		if err == nil && domain.ValidateSessionToken(token) == nil && token.ProjectID == string(params.ProjectID) && token.UserID != "" {
+			sessionID = token.SessionID
+		}
+	}
 	startReq.SessionID = sessionID
 	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
 		startReq.UserAgent = ua
