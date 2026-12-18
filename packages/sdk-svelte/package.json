@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "catalog:",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "catalog:",
     "@vitest/browser": "catalog:",
@@ -60,9 +60,9 @@
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",
     "playwright": "catalog:",
-    "svelte": "^5.57.3",
-    "svelte-check": "^4.7.8",
-    "svelte2tsx": "^0.7.63",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "svelte2tsx": "^0.7.64",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
