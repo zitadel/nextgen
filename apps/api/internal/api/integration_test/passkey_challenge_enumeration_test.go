@@ -135,9 +135,8 @@ type enumFlow struct {
 func startEnumFlow(t *testing.T, client *helpers.ApiClient, project *domain.Project, origin *url.URL) *enumFlow {
 	t.Helper()
 	resp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	headers := resp.(*api.FlowResponseHeaders)
@@ -150,7 +149,7 @@ func startEnumFlow(t *testing.T, client *helpers.ApiClient, project *domain.Proj
 func (f *enumFlow) submit(t *testing.T, req *api.FlowSubmitRequest) *api.FlowResponse {
 	t.Helper()
 	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), f.zflow), req,
-		api.SubmitFlowStepParams{FlowID: f.id, Origin: api.NewOptURI(*f.origin)})
+		api.SubmitFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: f.id, Origin: api.NewOptURI(*f.origin)})
 	require.NoError(t, err)
 	switch r := resp.(type) {
 	case *api.FlowResponseHeaders:
@@ -251,9 +250,8 @@ func TestPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T) {
 	origin := passkeyOrigin(t, testServer.URL)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: passkeyAfterIdentifierFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
@@ -364,7 +362,7 @@ func TestAuthAttemptPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T
 				RpID:      api.NewOptString(origin.Hostname()),
 				RpOrigins: []url.URL{*origin},
 			}),
-		}, api.CreateAuthAttemptChallengeParams{AttemptID: attemptID})
+		}, api.CreateAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID})
 		require.NoError(t, err)
 		require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
 		payload, ok := resp.(*api.ChallengeResponse).Payload.Get()
@@ -403,7 +401,7 @@ func TestAuthAttemptPasskeyProofWithMalformedUserHandleIsRejected(t *testing.T) 
 					RpID:      api.NewOptString(origin.Hostname()),
 					RpOrigins: []url.URL{*origin},
 				}),
-			}, api.CreateAuthAttemptChallengeParams{AttemptID: attemptID})
+			}, api.CreateAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID})
 			require.NoError(t, err)
 			require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
 			issued := resp.(*api.ChallengeResponse)
@@ -425,7 +423,7 @@ func TestAuthAttemptPasskeyProofWithMalformedUserHandleIsRejected(t *testing.T) 
 
 			verified, err := client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
 				OneOf: api.NewPasskeyProofVerifyChallengeRequestSum(api.PasskeyProof{Passkey: passkey}),
-			}, api.VerifyAuthAttemptChallengeParams{AttemptID: attemptID, ChallengeID: issued.ChallengeID})
+			}, api.VerifyAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID, ChallengeID: issued.ChallengeID})
 			require.NoError(t, err)
 			// Named 409 (att.proof_rejected) decodes as the operation's 409 type;
 			// the bug this pins answered a 500 instead.

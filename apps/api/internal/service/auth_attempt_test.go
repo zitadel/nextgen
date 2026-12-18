@@ -1601,6 +1601,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled), user,
 				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
 			},
 			want: "preferred",
 		},
@@ -1615,6 +1616,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled), user,
 				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
 			},
 			want: "preferred",
 		},
@@ -1797,7 +1799,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		var succeededFactor domain.AuthFactor
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
