@@ -1476,7 +1476,13 @@ export class ZitadelLogin extends ZitadelSurface {
       );
       await exchangeSession(client, cfg, { handoff_token: handoffToken });
       const destination = target();
-      if (leavesDocument(destination)) {
+      let leaves = false;
+      try {
+        leaves = leavesDocument(destination);
+      } catch {
+        leaves = false;
+      }
+      if (leaves) {
         SessionBroadcast.shared()?.announce("signed-in");
       } else {
         void Session.of(cfg).signIn();

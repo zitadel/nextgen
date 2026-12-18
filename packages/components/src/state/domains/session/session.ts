@@ -87,11 +87,10 @@ export class Session {
   private revoking: Promise<boolean> | null = null;
 
   /**
-   * The snapshot whose user was last told, by `zitadel-signout`, that the session is gone. A listener
-   * that calls `signOut()` again while the event is dispatched finds the same snapshot and does not
-   * fire the event a second time.
+   * Whether `zitadel-signout` is being dispatched. A listener that calls `signOut()` again meanwhile
+   * gets `false` at once, so it neither fires the event again nor sends another request.
    */
-  private goneTold: SessionSnapshot | null = null;
+  private firing = false;
 
   /**
    * A page uses {@link Session.of}. A test builds its own.
@@ -116,7 +115,12 @@ export class Session {
           return NOBODY;
         }
         const held = this.store.snapshot.value?.data;
-        if (held?.user && JSON.stringify(held.user) === JSON.stringify(session)) {
+        const same =
+          held?.user?.user_id === session.user_id &&
+          held.user.user?.display === session.user?.display &&
+          held.user.user?.identifier === session.user?.identifier &&
+          held.user.user?.identifier_property === session.user?.identifier_property;
+        if (held?.user && same) {
           return held;
         }
         return Object.freeze({
@@ -245,6 +249,9 @@ export class Session {
    * @throws When the session could not be ended. Nothing changes then.
    */
   async signOut(options: SignOutOptions = {}): Promise<boolean> {
+    if (this.firing) {
+      return false;
+    }
     const asked = this.get();
     const first = this.revoking === null;
     this.revoking ??= revokeSession(this.client, this.project).finally(() => {
@@ -262,17 +269,16 @@ export class Session {
     if (target !== undefined && !removed) {
       host = target;
     }
-    const foundGone = first && asked.data?.user && this.goneTold !== asked;
+    const foundGone = first && asked.data?.user;
     if (ended || (options.always && first) || foundGone) {
-      if (foundGone) {
-        this.goneTold = asked;
-      }
       const shown = asked.data?.user?.user;
       const detail = options.detail ?? {
         display: shown?.display ?? "",
         identifier: shown?.identifier ?? "",
       };
+      this.firing = true;
       void emit(host, "zitadel-signout", detail);
+      this.firing = false;
     }
     if (ended || foundGone) {
       SessionBroadcast.shared()?.announce("signed-out");

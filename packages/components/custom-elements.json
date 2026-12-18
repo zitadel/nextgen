@@ -13434,7 +13434,7 @@
               },
               "privacy": "private",
               "readonly": true,
-              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } const held = this.store.snapshot.value?.data; if (held?.user && JSON.stringify(held.user) === JSON.stringify(session)) { return held; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
+              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } const held = this.store.snapshot.value?.data; const same = held?.user?.user_id === session.user_id && held.user.user?.display === session.user?.display && held.user.user?.identifier === session.user?.identifier && held.user.user?.identifier_property === session.user?.identifier_property; if (held?.user && same) { return held; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
             },
             {
               "kind": "field",
@@ -13447,13 +13447,13 @@
             },
             {
               "kind": "field",
-              "name": "goneTold",
+              "name": "firing",
               "type": {
-                "text": "SessionSnapshot | null"
+                "text": "boolean"
               },
               "privacy": "private",
-              "default": "null",
-              "description": "The snapshot whose user was last told, by `zitadel-signout`, that the session is gone. A listener\nthat calls `signOut()` again while the event is dispatched finds the same snapshot and does not\nfire the event a second time."
+              "default": "false",
+              "description": "Whether `zitadel-signout` is being dispatched. A listener that calls `signOut()` again meanwhile\ngets `false` at once, so it neither fires the event again nor sends another request."
             },
             {
               "kind": "method",
