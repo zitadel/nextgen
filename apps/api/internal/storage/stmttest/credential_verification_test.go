@@ -36,7 +36,7 @@ func TestCredentialVerificationStatements(t *testing.T) {
 			Scope:      []string{"user.read"},
 			ExpiresAt:  &expiresAt,
 			Name:       "ci",
-			SecretHash: "hash_1",
+			SecretHash: domain.NewHashed("hash_1"),
 		}
 		require.NoError(t, d.stmts.CreateToken(ctx, pat))
 
