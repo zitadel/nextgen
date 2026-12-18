@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/cell/cphttp"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	storagedb "github.com/zitadel/nextgen/internal/storage/database"
@@ -127,6 +128,116 @@ func TestACellDeletesItsUnclaimedProjects(t *testing.T) {
 			t.Run("a second run deletes nothing again", func(t *testing.T) {
 				assert.Empty(t, run(t, 15*24*time.Hour, service.UnclaimedDeletionConfig{}))
 				assert.Empty(t, deletions(t))
+			})
+		})
+	}
+}
+
+// A remote cell has a database of its own, and learns of a claim only from
+// the platform's answer. When that answer is lost, the platform holds the
+// project for a team that works on it while the cell believes it unclaimed:
+// before it deletes, the cell asks the platform, and records the claim
+// instead. While the platform cannot answer, it deletes nothing.
+func TestARemoteCellAsksThePlatformBeforeItDeletes(t *testing.T) {
+	require.NotEmpty(t, databases)
+	for _, d := range databases {
+		t.Run(d.name, func(t *testing.T) {
+			p := newPlatform(t, d)
+			home := p.joinedCell()
+			ctx := t.Context()
+			pool, stop, err := d.open(ctx)
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				_ = pool.Close(context.Background())
+				stop()
+			})
+			cellDB := service.NewPool(pool)
+			stmts := cellDB.Statements()
+			if _, err := stmts.GetProjectByID(ctx, p.projectID); err == nil {
+				// ZITADEL_TEST_POSTGRES_URL names one database for every
+				// open: the cell would share the platform's.
+				t.Skip("the cell needs a database of its own")
+			}
+
+			// project is one of home's, in home's own database, that the
+			// cell believes unclaimed.
+			project := func(t *testing.T, name string) *domain.Project {
+				t.Helper()
+				id, err := stmts.NewManagedID(string(domain.ProjectIDPrefix(home.id)))
+				require.NoError(t, err)
+				created := &domain.Project{ID: id, Name: name, Origins: []domain.Origin{}}
+				require.NoError(t, stmts.CreateProject(ctx, created))
+				entry, err := domain.NewProjectRegistryEntry(created)
+				require.NoError(t, err)
+				require.NoError(t, stmts.PutProjectRegistryEntry(ctx, entry))
+				return created
+			}
+			lost := project(t, "claimed, answer lost")
+			orphan := project(t, "nobody's")
+
+			// The platform records the claim of lost; its answer never
+			// reaches the cell.
+			credential, _, teamID := p.teamAdmin()
+			t.Cleanup(func() {
+				_, _ = p.db.Statements().DeleteProjectByID(context.Background(), lost.ID)
+				_, _ = p.db.Statements().DeleteProjectRegistryEntry(context.Background(), lost.ID)
+			})
+			_, err = home.client.CompleteClaim(ctx, cell.ClaimCompleteRequest{Credential: credential, TeamID: teamID, Project: cell.ProjectSummary{
+				ProjectID: lost.ID, Name: lost.Name, CreatedAt: lost.CreatedAt, UpdatedAt: lost.UpdatedAt,
+			}})
+			require.NoError(t, err)
+
+			sync := service.CellOutbox{PlatformProjectID: p.projectID}
+			job := func(after time.Duration, platform service.PlatformHolders) *service.UnclaimedDeletion {
+				clock := func() time.Time { return time.Now().Add(after) }
+				return service.NewUnclaimedDeletionWithClock(cellDB, sync, home.id, service.UnclaimedDeletionConfig{}, clock).AskingPlatform(platform)
+			}
+			exists := func(t *testing.T, projectID string) bool {
+				t.Helper()
+				_, err := stmts.GetProjectByID(ctx, projectID)
+				if err == nil {
+					return true
+				}
+				require.ErrorIs(t, err, new(storagedb.NoRowFoundError))
+				return false
+			}
+
+			t.Run("a platform that cannot answer has nothing deleted", func(t *testing.T) {
+				down := cphttp.NewClient("http://127.0.0.1:1", home.signed, cphttp.WithTimeout(100*time.Millisecond))
+				report, err := job(15*24*time.Hour, down).Perform(ctx)
+				require.Error(t, err)
+				assert.Empty(t, report.Deleted)
+				assert.True(t, exists(t, lost.ID))
+				assert.True(t, exists(t, orphan.ID))
+			})
+
+			t.Run("before the window, a lost claim is recorded and nothing is deleted", func(t *testing.T) {
+				report, err := job(time.Hour, home.client).Perform(ctx)
+				require.NoError(t, err)
+				assert.Empty(t, report.Deleted)
+				require.Len(t, report.Claimed, 1)
+				assert.Equal(t, lost.ID, report.Claimed[0].ProjectID)
+				entry, err := stmts.GetProjectRegistryEntry(ctx, lost.ID)
+				require.NoError(t, err)
+				assert.Equal(t, teamID, entry.HoldingTeamID, "the cell knows it is claimed")
+			})
+
+			t.Run("after the window, only the project nobody holds goes", func(t *testing.T) {
+				report, err := job(15*24*time.Hour, home.client).Perform(ctx)
+				require.NoError(t, err)
+				require.Len(t, report.Deleted, 1)
+				assert.Equal(t, orphan.ID, report.Deleted[0].ProjectID)
+				assert.Empty(t, report.Claimed, "recorded by the run before")
+				assert.True(t, exists(t, lost.ID))
+				assert.False(t, exists(t, orphan.ID))
+			})
+
+			t.Run("the platform answers only about the calling cell's projects", func(t *testing.T) {
+				other, err := p.db.Statements().NewManagedID(string(domain.ProjectIDPrefix("zz9")))
+				require.NoError(t, err)
+				_, err = home.client.ProjectHolders(ctx, []string{other})
+				e := callError(t, err)
+				assert.Equal(t, cell.ErrCodeNotPlaced, e.Code)
 			})
 		})
 	}
