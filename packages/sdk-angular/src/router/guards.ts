@@ -15,7 +15,7 @@ import {
   UrlTree,
 } from "@angular/router";
 import { ZitadelSessionService } from "../lib/zitadel-session.service.js";
-import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import { ZitadelRuntimeError, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
 /**
  * A guard that fits both `canActivate` and `canActivateChild`.
@@ -244,7 +244,7 @@ export interface ZitadelSignedOutOptions {
  *
  * @param options - Where the sign-in route is.
  * @returns A guard for `canActivate` or `canActivateChild`.
- * @throws {Error} When the session stays unknown after a second read, on a server, and with hash
+ * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
  * @example
  * ```ts
@@ -262,12 +262,14 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
   const guard = `signedIn:${loginPath}`;
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-      throw new Error(
+      throw new ZitadelRuntimeError(
+        "E_ZITADEL_GUARD_SERVER_RENDER",
         `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts. An app without Angular's server routing has to add it, or not server-render this route.`,
       );
     }
     if (inject(LocationStrategy) instanceof HashLocationStrategy) {
-      throw new Error(
+      throw new ZitadelRuntimeError(
+        "E_ZITADEL_GUARD_HASH_ROUTING",
         "signedIn() does not support hash routing, because <zitadel-auth-login> returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on ZitadelSessionService.",
       );
     }
@@ -286,7 +288,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     if (snapshot.status === "unauthenticated" && !snapshot.error) {
       if (before.guards.has(guard)) {
         errors.handleError(
-          new Error(
+          new ZitadelRuntimeError(
+            "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
             `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${state.url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
           ),
         );
@@ -300,7 +303,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
       );
       return redirect(router, asked, target, before, guard, true);
     }
-    throw new Error(
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_GUARD_SESSION_UNKNOWN",
       `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
     );
   });
