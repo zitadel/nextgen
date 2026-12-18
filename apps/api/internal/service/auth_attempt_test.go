@@ -1545,7 +1545,7 @@ func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptC
 	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
 	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
 	require.NoError(t, err)
-	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, requirements)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, nil, requirements)
 	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
 
 	ctx := service.WithRequestAttemptCache(t.Context())

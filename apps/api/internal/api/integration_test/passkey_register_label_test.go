@@ -28,9 +28,8 @@ func TestPasskeyRegisterLabel_AfterProviderSignIn(t *testing.T) {
 	definition.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")}
 	definition.Steps = append(definition.Steps, passkeyRegisterEnrollStep())
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: definition,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	f.definitionName = definition.Name
@@ -57,9 +56,8 @@ func TestPasskeyRegisterLabel_AfterPasskeySignIn(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: passkeyThenPasskeyRegisterFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
@@ -81,9 +79,8 @@ func TestPasskeyRegisterLabel_TypedIdentifier(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: passwordThenPasskeyRegisterFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
@@ -97,9 +94,8 @@ func TestPasskeyRegisterLabel_TypedIdentifier(t *testing.T) {
 	setAttemptPassword(t, project, userID, password)
 
 	created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
 	flow := ssoFlow{id: created.(*api.FlowResponseHeaders).Response.ID, zflow: mustExtractZflow(t, created.(*api.FlowResponseHeaders).SetCookie)}
@@ -113,7 +109,7 @@ func TestPasskeyRegisterLabel_TypedIdentifier(t *testing.T) {
 			Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 				submit.field: jx.Raw(helpers.MustMarshal(t, submit.value)),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flow.id})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flow.id})
 		require.NoError(t, err)
 		require.Equal(t, submit.next, advance(t, &flow, resp).Step.Name)
 	}
@@ -216,16 +212,15 @@ func signInWithPasskey(t *testing.T, client *helpers.ApiClient, projectID, userI
 	}))
 
 	created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(projectID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
 	flow := ssoFlow{id: created.(*api.FlowResponseHeaders).Response.ID, zflow: mustExtractZflow(t, created.(*api.FlowResponseHeaders).SetCookie)}
 
 	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
-	}, api.SubmitFlowStepParams{FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(projectID), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	challenge := advance(t, &flow, issued).Step.Challenge
 	require.True(t, challenge.Set && challenge.Value.Options.Set, "expected an assertion challenge: %s", helpers.MustMarshal(t, issued))
@@ -244,7 +239,7 @@ func signInWithPasskey(t *testing.T, client *helpers.ApiClient, projectID, userI
 			Method:      api.NewOptString("passkey"),
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flow.id})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(projectID), FlowID: flow.id})
 	require.NoError(t, err)
 	require.Equal(t, "enroll", advance(t, &flow, verified).Step.Name)
 	return flow.id, flow.zflow
@@ -257,7 +252,7 @@ func issuePasskeyRegisterLabels(t *testing.T, client *helpers.ApiClient, flowID,
 	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
 	resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
-	}, api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
+	}, api.SubmitFlowStepParams{ProjectID: client.ProjectID(t), FlowID: flowID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	challenge := resp.(*api.FlowResponseHeaders).Response.Step.Challenge
