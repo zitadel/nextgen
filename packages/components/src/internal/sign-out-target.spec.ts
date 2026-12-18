@@ -1,11 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isHttpUrl } from "./sign-out-target.js";
 
 describe("isHttpUrl", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it.for([
     ["/bye", true],
     ["https://example.com/bye", true],
@@ -16,13 +12,13 @@ describe("isHttpUrl", () => {
   });
 
   it("works in a browser that has no URL.canParse", () => {
-    vi.stubGlobal(
-      "URL",
-      class extends URL {
-        static canParse = undefined;
-      },
-    );
+    const canParse = URL.canParse;
+    Reflect.deleteProperty(URL, "canParse");
 
-    expect(isHttpUrl("/bye")).toBe(true);
+    try {
+      expect(isHttpUrl("/bye")).toBe(true);
+    } finally {
+      Reflect.set(URL, "canParse", canParse);
+    }
   });
 });
