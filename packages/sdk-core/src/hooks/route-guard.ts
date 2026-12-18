@@ -242,7 +242,12 @@ let lastRedirect: GuardRedirect | undefined;
  * @returns The path.
  */
 function pathOf(url: string): string {
-  return (url.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "");
+  const path = url.split(/[?#]/, 1)[0] ?? "";
+  let end = path.length;
+  while (end > 0 && path[end - 1] === "/") {
+    end -= 1;
+  }
+  return path.slice(0, end);
 }
 
 /**
