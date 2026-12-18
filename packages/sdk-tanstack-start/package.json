@@ -69,6 +69,7 @@
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
+    "msw": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

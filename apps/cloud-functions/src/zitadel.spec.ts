@@ -1,33 +1,46 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { type SetupServer, it } from "@zitadel/api-mock/vitest";
+import { http } from "msw";
+import { afterEach, describe, expect, vi } from "vitest";
 
 import { liveDirectory } from "./zitadel";
 
 const SERVER = "https://cloud.example";
 const COOKIE = "__Host-zitadel_session=s";
 
-/** Zitadel answering by path and query: a body as JSON, a number as a bare status. */
-function serve(answers: Record<string, unknown>) {
-  const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-    const url = new URL(String(input));
-    const answer = answers[`${url.pathname}${url.search}`];
-    if (answer === undefined) return new Response(null, { status: 404 });
-    return typeof answer === "number"
-      ? new Response(null, { status: answer })
-      : Response.json(answer);
-  });
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
+/**
+ * Zitadel answering by path and query: a body as JSON, a number as a bare status. Every request it
+ * receives is kept, so a test reads what the functions sent.
+ *
+ * @param server - The test's MSW server, from the `server` fixture.
+ * @param answers - The answers, by the request's path and query.
+ * @returns The requests that arrived, oldest first.
+ */
+function serve(server: SetupServer, answers: Record<string, unknown>): Request[] {
+  const received: Request[] = [];
+  server.use(
+    http.get(`${SERVER}/api/v1/*`, ({ request }) => {
+      received.push(request.clone());
+      const url = new URL(request.url);
+      const answer = answers[`${url.pathname}${url.search}`];
+      if (answer === undefined) return new Response(null, { status: 404 });
+      return typeof answer === "number"
+        ? new Response(null, { status: answer })
+        : Response.json(answer);
+    }),
+  );
+  return received;
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
 describe("the person calling", () => {
-  it("is the one Zitadel says the cookie is, asked past a preview's protection", async () => {
+  it("is the one Zitadel says the cookie is, asked past a preview's protection", async ({
+    server,
+  }) => {
     vi.stubEnv("VERCEL_AUTOMATION_BYPASS_SECRET", "bypass");
-    const fetch = serve({
+    const [request] = serve(server, {
       "/api/v1/platform/users/me": {
         id: "user_1",
         attributes: { email: "ada@example.com", name: "Ada" },
@@ -40,18 +53,17 @@ describe("the person calling", () => {
       email: "ada@example.com",
       display: "Ada",
     });
-    const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
-    expect(headers.get("cookie")).toBe(COOKIE);
-    expect(headers.get("x-vercel-protection-bypass")).toBe("bypass");
+    expect(request?.headers.get("cookie")).toBe(COOKIE);
+    expect(request?.headers.get("x-vercel-protection-bypass")).toBe("bypass");
   });
 
-  it("is no one when Zitadel answers 401, as for an anonymous session", async () => {
-    serve({ "/api/v1/platform/users/me": 401 });
+  it("is no one when Zitadel answers 401, as for an anonymous session", async ({ server }) => {
+    serve(server, { "/api/v1/platform/users/me": 401 });
     expect(await liveDirectory(SERVER).caller(COOKIE)).toBeUndefined();
   });
 
-  it("is never taken for no one when Zitadel fails", async () => {
-    serve({ "/api/v1/platform/users/me": 500 });
+  it("is never taken for no one when Zitadel fails", async ({ server }) => {
+    serve(server, { "/api/v1/platform/users/me": 500 });
     await expect(liveDirectory(SERVER).caller(COOKIE)).rejects.toThrow(/500/);
   });
 });
@@ -74,8 +86,10 @@ function membership(
 }
 
 describe("the person's teams", () => {
-  it("are the active memberships they admin on every page, the personal one as the server names it", async () => {
-    serve({
+  it("are the active memberships they admin on every page, the personal one as the server names it", async ({
+    server,
+  }) => {
+    serve(server, {
       "/api/v1/platform/users/me/teams?limit=100": {
         teams: [
           membership("team_shared", "active", "09-01"),
@@ -98,8 +112,8 @@ describe("the person's teams", () => {
     ]);
   });
 
-  it("leave out the teams they only edit, view or hold no role on", async () => {
-    serve({
+  it("leave out the teams they only edit, view or hold no role on", async ({ server }) => {
+    serve(server, {
       "/api/v1/platform/users/me/teams?limit=100": {
         teams: [
           membership("team_editor", "active", "09-01", { role: "editor" }),
@@ -114,8 +128,8 @@ describe("the person's teams", () => {
     ]);
   });
 
-  it("are never taken for none when the server predates team roles", async () => {
-    serve({
+  it("are never taken for none when the server predates team roles", async ({ server }) => {
+    serve(server, {
       "/api/v1/platform/users/me/teams?limit=100": {
         teams: [
           {

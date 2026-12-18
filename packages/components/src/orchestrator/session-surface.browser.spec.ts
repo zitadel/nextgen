@@ -1,6 +1,7 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { applySession, it } from "@zitadel/api-mock/vitest-browser";
+import { applySession } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import "./zitadel-session.js";

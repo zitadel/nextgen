@@ -1,7 +1,31 @@
+import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { createApp, toWebHandler } from "h3";
+import { HttpResponse, delay, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { middlewareOptions } from "../../runtime/server/handler";
+
+/**
+ * `it` with the backend of the proxy tests, which answers every proxied request with an empty JSON
+ * object at `zitadel.test` or `runtime.test`, and `requests`: every request it received, in order.
+ */
+const withBackend = mockIt.extend<{ requests: Request[] }>({
+  requests: [
+    async ({ server }, use) => {
+      const requests: Request[] = [];
+      const answer = ({ request }: { request: Request }) => {
+        requests.push(request);
+        return HttpResponse.json({});
+      };
+      server.use(
+        http.all("http://zitadel.test/*", answer),
+        http.all("http://runtime.test/*", answer),
+      );
+      await use(requests);
+    },
+    { auto: true },
+  ],
+});
 
 /** The options a module that was given none stores: Nitro fills each with "". */
 const UNSET_BY_NITRO = {
@@ -35,66 +59,60 @@ async function moduleHandler(
 
 describe("module server handler", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  it("proxies to the ZITADEL_URL the server runs with when the build fixed no URL", async () => {
-    vi.stubEnv("ZITADEL_URL", "http://runtime.test");
-    const upstream = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", upstream);
-    const handle = await moduleHandler({ url: "" });
+  withBackend(
+    "proxies to the ZITADEL_URL the server runs with when the build fixed no URL",
+    async ({ requests }) => {
+      vi.stubEnv("ZITADEL_URL", "http://runtime.test");
+      const handle = await moduleHandler({ url: "" });
 
-    await handle(new Request("http://localhost:3000/__nextgen/flows"));
+      await handle(new Request("http://localhost:3000/__nextgen/flows"));
 
-    expect(upstream).toHaveBeenCalledWith("http://runtime.test/flows", expect.anything());
-  });
+      expect(requests.map((request) => request.url)).toEqual(["http://runtime.test/flows"]);
+    },
+  );
 
-  it("sends the ZITADEL_PROJECT_SECRET the server runs with on the session exchange", async () => {
-    vi.stubEnv("ZITADEL_PROJECT_SECRET", "sk_runtime");
-    const upstream = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", upstream);
-    const handle = await moduleHandler({ url: "http://zitadel.test", projectSecret: "" });
+  withBackend(
+    "sends the ZITADEL_PROJECT_SECRET the server runs with on the session exchange",
+    async ({ requests }) => {
+      vi.stubEnv("ZITADEL_PROJECT_SECRET", "sk_runtime");
+      const handle = await moduleHandler({ url: "http://zitadel.test", projectSecret: "" });
 
-    await handle(
-      new Request("http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange", {
-        method: "POST",
-      }),
-    );
+      await handle(
+        new Request("http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange", {
+          method: "POST",
+        }),
+      );
 
-    const init = upstream.mock.calls[0]?.[1] as RequestInit;
-    expect((init.headers as Headers).get("authorization")).toBe("Bearer sk_runtime");
-  });
+      expect(requests[0]?.headers.get("authorization")).toBe("Bearer sk_runtime");
+    },
+  );
 
-  it("proxies the proxyPath the module configured", async () => {
-    const upstream = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", upstream);
+  withBackend("proxies the proxyPath the module configured", async ({ requests }) => {
     const handle = await moduleHandler({ url: "http://zitadel.test", proxyPath: "/auth" });
 
     const res = await handle(new Request("http://localhost:3000/auth/flows?step=1"));
 
     expect(res.status).toBe(200);
-    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/flows?step=1", expect.anything());
+    expect(requests.map((request) => request.url)).toEqual(["http://zitadel.test/flows?step=1"]);
   });
 
-  it("leaves /__nextgen alone when another prefix is configured", async () => {
-    const upstream = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", upstream);
+  withBackend("leaves /__nextgen alone when another prefix is configured", async ({ requests }) => {
     const handle = await moduleHandler({ url: "http://zitadel.test", proxyPath: "/auth" });
 
     await handle(new Request("http://localhost:3000/__nextgen/flows"));
 
-    expect(upstream).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
   });
 
-  it("proxies /__nextgen when no proxyPath is configured", async () => {
-    const upstream = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", upstream);
+  withBackend("proxies /__nextgen when no proxyPath is configured", async ({ requests }) => {
     const handle = await moduleHandler({ url: "http://zitadel.test" });
 
     await handle(new Request("http://localhost:3000/__nextgen/flows"));
 
-    expect(upstream).toHaveBeenCalledWith("http://zitadel.test/flows", expect.anything());
+    expect(requests.map((request) => request.url)).toEqual(["http://zitadel.test/flows"]);
   });
 
   it("skips the ignoredRoutes the module configured", async () => {
@@ -108,25 +126,22 @@ describe("module server handler", () => {
     expect((await handle(new Request("http://localhost:3000/admin/health"))).status).not.toBe(302);
   });
 
-  it("keeps the default proxy timeout when Nitro stored the unset options as empty strings", async () => {
-    // Like a real fetch, fail once the request's signal has aborted: a timeout
-    // of "" would abort it at once.
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        if (init.signal?.aborted) {
-          throw init.signal.reason;
-        }
-        return new Response("{}", { status: 200 });
-      }),
-    );
-    const handle = await moduleHandler({ url: "http://zitadel.test", ...UNSET_BY_NITRO });
+  withBackend(
+    "keeps the default proxy timeout when Nitro stored the unset options as empty strings",
+    async ({ server }) => {
+      server.use(
+        http.all("http://zitadel.test/*", async () => {
+          await delay(20);
+          return HttpResponse.json({});
+        }),
+      );
+      const handle = await moduleHandler({ url: "http://zitadel.test", ...UNSET_BY_NITRO });
 
-    const res = await handle(new Request("http://localhost:3000/__nextgen/flows"));
+      const res = await handle(new Request("http://localhost:3000/__nextgen/flows"));
 
-    expect(res.status).toBe(200);
-  });
+      expect(res.status).toBe(200);
+    },
+  );
 });
 
 describe("middlewareOptions", () => {

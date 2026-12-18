@@ -2,10 +2,9 @@ import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { applyBranding, type MockBranding } from "@zitadel/api-mock";
-import { it, type SetupWorker } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page } from "vitest/browser";
-import { HttpResponse, http } from "msw";
 
 import "./zitadel-login.js";
 import minimalTemplate from "@zitadel/config/defaults/branding/minimal/login.liquid";
@@ -215,20 +214,6 @@ const TRANSPARENT = "rgba(0, 0, 0, 0)";
  */
 const DEFAULT_VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 
-/**
- * Makes the flow's first step the given one, for a test whose step shape the mock does not serve.
- * The override answers the create-flow request on the test's own `msw/browser` worker, and the
- * `mock` fixture drops it before the next test.
- *
- * @param worker - The worker the test's `worker` fixture provides.
- * @param step - The step the create-flow request answers with.
- */
-function serveFlow(worker: SetupWorker, step: CreateFlow201): void {
-  worker.use(
-    http.post("*/projects/:project_id/flows", () => HttpResponse.json(step, { status: 201 })),
-  );
-}
-
 function centerX(element: Element): number {
   const rect = element.getBoundingClientRect();
   return (rect.left + rect.right) / 2;
@@ -345,27 +330,29 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
   });
 
   it("keeps an ejected template's account row inside the card for a long address", async ({
-    worker,
+    mock,
   }) => {
     const address = `${"a".repeat(64)}@${"b".repeat(40)}.example`;
-    serveFlow(worker, {
-      ...identifierStep,
-      step: {
-        ...identifierStep.step,
-        name: "password",
-        fields: [
-          {
-            name: "password",
-            type: "password",
-            text_key: "password.field.password",
-            required: true,
-            autocomplete: "current-password",
-          },
-        ],
-        identifier: { value: address, autocomplete: "username" },
+    mock.serveSteps([
+      {
+        ...identifierStep,
+        step: {
+          ...identifierStep.step,
+          name: "password",
+          fields: [
+            {
+              name: "password",
+              type: "password",
+              text_key: "password.field.password",
+              required: true,
+              autocomplete: "current-password",
+            },
+          ],
+          identifier: { value: address, autocomplete: "username" },
+        },
+        branding: { liquid_template: ejectedAccountRowTemplate },
       },
-      branding: { liquid_template: ejectedAccountRowTemplate },
-    });
+    ]);
     const element = await mount();
     const value = await waitFor(() =>
       element.shadowRoot?.querySelector<HTMLElement>(".zl-card-account__value"),
@@ -407,8 +394,8 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     expect(element.shadowRoot?.activeElement).toBe(field);
   });
 
-  it("variant=page focuses a select when it is the first field", async ({ worker }) => {
-    serveFlow(worker, selectOnlyStep);
+  it("variant=page focuses a select when it is the first field", async ({ mock }) => {
+    mock.serveSteps([selectOnlyStep]);
     const element = await mount(undefined, (el) => {
       el.variant = "page";
     });
@@ -418,8 +405,8 @@ describe("<zitadel-login> widget-first embedding (chromium)", () => {
     expect(element.shadowRoot?.activeElement).toBe(select);
   });
 
-  it("variant=page leaves a fieldless initial step unfocused", async ({ worker }) => {
-    serveFlow(worker, fieldlessStep);
+  it("variant=page leaves a fieldless initial step unfocused", async ({ mock }) => {
+    mock.serveSteps([fieldlessStep]);
     const element = await mount(undefined, (el) => {
       el.variant = "page";
     });

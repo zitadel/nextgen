@@ -77,6 +77,7 @@
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "h3": "^1.15.3",
+    "msw": "catalog:",
     "nuxt": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",

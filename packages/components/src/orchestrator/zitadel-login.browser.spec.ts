@@ -1,8 +1,8 @@
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { it, type SetupWorker } from "@zitadel/api-mock/vitest-browser";
-import { http, HttpResponse } from "msw";
+import type { CapturedRequest, MockHandle } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { cdp } from "vitest/browser";
 
@@ -14,11 +14,10 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  * contract. Tests that need the FACE platform live here; the unit suite
  * keeps the rendering / Liquid / sanitiser specs that work in jsdom.
  *
- * The orchestrator calls the typed `@zitadel/api` client, and every request
- * reaches the `msw/browser` worker of `@zitadel/api-mock`. Each test pins its
- * exact step payloads by overriding the create, read and submit handlers on
- * that worker. `zitadel-login-submit.browser.spec.ts` drives the api-mock flow
- * walker instead.
+ * The orchestrator calls the typed `@zitadel/api` client, and every request reaches the mock
+ * flow API of `@zitadel/api-mock`. A test pins its step payloads with `mock.serveSteps`, and reads
+ * what the orchestrator sent back through `mock.getCaptured()`. `zitadel-login-submit.browser.spec.ts`
+ * drives the api-mock flow walker instead.
  */
 
 const identifierStep: CreateFlow201 = {
@@ -132,25 +131,20 @@ async function waitFor<T>(probe: () => T | null | undefined, timeout = 1500): Pr
 }
 
 /**
- * Serves a queue of pre-built `CreateFlow201` payloads from the test's `msw/browser` worker, on the
- * create, read and submit requests alike. Each request drains one entry, and the last entry is
- * replayed once the queue is exhausted.
- *
- * @param worker - The worker the test's `worker` fixture provides.
- * @param responses - The payloads to answer with, in order.
+ * One captured submit request, as the mock recorded it.
  */
-function serveFlows(worker: SetupWorker, responses: readonly CreateFlow201[]): void {
-  let cursor = 0;
-  const answer = () => {
-    const next = responses[Math.min(cursor, responses.length - 1)];
-    cursor += 1;
-    return HttpResponse.json(next, { status: 201 });
-  };
-  worker.use(
-    http.post("*/projects/:project_id/flows", answer),
-    http.get("*/projects/:project_id/flows/:flow_id", answer),
-    http.post("*/projects/:project_id/flows/:flow_id/submit", answer),
-  );
+type SubmitCapture = Extract<CapturedRequest, { kind: "submitFlowStep" }>;
+
+/**
+ * The submissions the orchestrator sent the mock, oldest first.
+ *
+ * @param mock - The mock the test's `mock` fixture provides.
+ * @returns The captured submit requests.
+ */
+function submissionsOf(mock: MockHandle): readonly SubmitCapture[] {
+  return mock
+    .getCaptured()
+    .filter((request): request is SubmitCapture => request.kind === "submitFlowStep");
 }
 
 /**
@@ -185,10 +179,10 @@ describe("<zitadel-login> form + focus (chromium)", () => {
   });
 
   async function mount(
-    worker: SetupWorker,
+    mock: MockHandle,
     steps: readonly CreateFlow201[] = [identifierStep, passkeyUpsellStep],
   ): Promise<ZitadelLogin> {
-    serveFlows(worker, steps);
+    mock.serveSteps(steps);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = testProject;
@@ -201,15 +195,15 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     return element;
   }
 
-  it("renders the step inside a real <form>", async ({ worker }) => {
-    const element = await mount(worker);
+  it("renders the step inside a real <form>", async ({ mock }) => {
+    const element = await mount(mock);
     const form = element.shadowRoot?.querySelector("form");
     expect(form).toBeTruthy();
     expect(form?.querySelectorAll("zl-field").length).toBe(2);
   });
 
-  it("walks to the next step on orchestrated submit", async ({ worker }) => {
-    const element = await mount(worker);
+  it("walks to the next step on orchestrated submit", async ({ mock }) => {
+    const element = await mount(mock);
     const root = element.shadowRoot!;
     await fillSignInFields(root);
     root.dispatchEvent(
@@ -225,8 +219,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     });
   });
 
-  it("submits values filled through native input events", async ({ worker }) => {
-    const element = await mount(worker);
+  it("submits values filled through native input events", async ({ mock }) => {
+    const element = await mount(mock);
     const root = element.shadowRoot!;
     const emailField = root.querySelector('[data-testid="zitadel-field-email"]') as
       | (HTMLElement & { updateComplete: Promise<unknown> })
@@ -250,10 +244,15 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
 
     await waitForNextStep(element.shadowRoot!);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { email: "alice@acme.com", password: "hunter2" } }),
+    );
   });
 
-  it("captures native input values before submit even when automation did not emit input events", async ({ worker }) => {
-    const element = await mount(worker);
+  it("captures native input values before submit even when automation did not emit input events", async ({
+    mock,
+  }) => {
+    const element = await mount(mock);
     const root = element.shadowRoot;
     expect(root).toBeTruthy();
     if (!root) return;
@@ -266,14 +265,17 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
 
     await waitForNextStep(element.shadowRoot!);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { email: "alice@acme.com", password: "hunter2" } }),
+    );
   });
 
-  it("submits the step's primary action on Enter inside a field", async ({ worker }) => {
+  it("submits the step's primary action on Enter inside a field", async ({ mock }) => {
     // Covers the orchestrator half of Enter-to-submit: `<zl-field>`
     // forwards Enter to `form.requestSubmit()` (zl-field.browser.spec),
     // and `handleFormSubmit` falls back to the first primary action
     // because Enter provides no submitter.
-    const element = await mount(worker);
+    const element = await mount(mock);
     const root = element.shadowRoot!;
     await fillNativeField(root, "email", "alice@acme.com");
     await fillNativeField(root, "password", "hunter2");
@@ -300,10 +302,17 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     );
 
     await waitForNextStep(element.shadowRoot!);
+    expect(submissionsOf(mock)).toHaveLength(1);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({
+        action: "submit",
+        fields: { email: "alice@acme.com", password: "hunter2" },
+      }),
+    );
   });
 
-  it("submits the current field value, not a stale cached one", async ({ worker }) => {
-    const element = await mount(worker);
+  it("submits the current field value, not a stale cached one", async ({ mock }) => {
+    const element = await mount(mock);
     const root = element.shadowRoot!;
     await fillNativeField(root, "email", "alice@acme.com");
     await fillNativeField(root, "password", "hunter2");
@@ -317,10 +326,13 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
 
     await waitForNextStep(element.shadowRoot!);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { email: "alice@acme.com", password: "hunter3" } }),
+    );
   });
 
-  it("moves focus to the first focusable control after a step swap", async ({ worker }) => {
-    const element = await mount(worker);
+  it("moves focus to the first focusable control after a step swap", async ({ mock }) => {
+    const element = await mount(mock);
     const root = element.shadowRoot!;
     await fillSignInFields(root);
     root.dispatchEvent(
@@ -372,8 +384,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     },
   };
 
-  async function mountRegisterSelect(worker: SetupWorker): Promise<ZitadelLogin> {
-    serveFlows(worker, [registerSelectStep, passkeyUpsellStep]);
+  async function mountRegisterSelect(mock: MockHandle): Promise<ZitadelLogin> {
+    mock.serveSteps([registerSelectStep, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "register";
     element.project = testProject;
@@ -383,8 +395,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     return element;
   }
 
-  it("blocks submit and shows a styled required error inline on the select", async ({ worker }) => {
-    const element = await mountRegisterSelect(worker);
+  it("blocks submit and shows a styled required error inline on the select", async ({ mock }) => {
+    const element = await mountRegisterSelect(mock);
     const root = element.shadowRoot!;
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -393,6 +405,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
     // Give any (unwanted) async submit a chance to fire.
     await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(submissionsOf(mock)).toHaveLength(0);
     // The error routes inline onto the select (localised via the
     // `error.field_required` fallback), not a form-level <zl-alert> banner and
     // not a native browser validation bubble.
@@ -404,8 +417,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     expect(root.querySelector("zl-alert[severity='error']")).toBeNull();
   });
 
-  it("submits once a required select has a chosen value", async ({ worker }) => {
-    const element = await mountRegisterSelect(worker);
+  it("submits once a required select has a chosen value", async ({ mock }) => {
+    const element = await mountRegisterSelect(mock);
     const root = element.shadowRoot!;
     const select = root.querySelector('zl-select[name="favoriteColor"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -423,6 +436,9 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
 
     await waitForNextStep(root);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { favoriteColor: "Green" } }),
+    );
   });
 
   // A required checkbox must NOT gate submission: it always has a value
@@ -451,10 +467,10 @@ describe("<zitadel-login> form + focus (chromium)", () => {
   };
 
   async function mountRegisterCheckbox(
-    worker: SetupWorker,
+    mock: MockHandle,
     step = registerCheckboxStep,
   ): Promise<ZitadelLogin> {
-    serveFlows(worker, [step, passkeyUpsellStep]);
+    mock.serveSteps([step, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "register";
     element.project = testProject;
@@ -464,8 +480,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     return element;
   }
 
-  it("submits a required, unticked checkbox as false instead of blocking", async ({ worker }) => {
-    const element = await mountRegisterCheckbox(worker);
+  it("submits a required, unticked checkbox as false instead of blocking", async ({ mock }) => {
+    const element = await mountRegisterCheckbox(mock);
     const root = element.shadowRoot!;
     expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(false);
 
@@ -476,11 +492,16 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
 
     await waitForNextStep(root);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { terms: false } }),
+    );
     expect(root.querySelector('zl-checkbox[name="terms"]')?.getAttribute("error")).toBeFalsy();
   });
 
   // `const: true` is what makes a checkbox one to tick, as for accepting terms.
-  it("marks a must-accept checkbox required and blocks submit while it is unticked", async ({ worker }) => {
+  it("marks a must-accept checkbox required and blocks submit while it is unticked", async ({
+    mock,
+  }) => {
     const [field] = registerCheckboxStep.step.fields ?? [];
     const step: CreateFlow201 = {
       ...registerCheckboxStep,
@@ -489,7 +510,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         fields: [{ ...field!, validation: { const: true } }],
       },
     };
-    const element = await mountRegisterCheckbox(worker, step);
+    const element = await mountRegisterCheckbox(mock, step);
     const root = element.shadowRoot!;
     expect(root.querySelector('zl-checkbox[name="terms"]')?.hasAttribute("required")).toBe(true);
 
@@ -499,6 +520,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     await submit.updateComplete;
     submit.shadowRoot?.querySelector("button")?.click();
     await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(submissionsOf(mock)).toHaveLength(0);
     const checkbox = await waitFor(() => {
       const el = root.querySelector('zl-checkbox[name="terms"]');
       return el?.getAttribute("error") ? el : null;
@@ -511,9 +533,12 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     await waitFor(() => (ticked.error === "" && !ticked.invalid ? ticked : null));
     root.querySelector('zl-button[action="submit"]')?.shadowRoot?.querySelector("button")?.click();
     await waitForNextStep(root);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { terms: true } }),
+    );
   });
 
-  it("applies no length rule to a checkbox, as the server applies none", async ({ worker }) => {
+  it("applies no length rule to a checkbox, as the server applies none", async ({ mock }) => {
     // `buildValidation` copies a property's `minLength` whatever its type; the
     // checkbox's "false" is five characters, under this minimum of six.
     const [field] = registerCheckboxStep.step.fields ?? [];
@@ -524,7 +549,7 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         fields: [{ ...field!, validation: { min_length: 6 } }],
       },
     };
-    const element = await mountRegisterCheckbox(worker, step);
+    const element = await mountRegisterCheckbox(mock, step);
     const root = element.shadowRoot!;
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -532,13 +557,14 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     await submit.updateComplete;
     submit.shadowRoot?.querySelector("button")?.click();
     await waitForNextStep(root);
+    expect(mock.getCaptured()).toHaveLength(2);
   });
 
   // Frameworks like @lit/react attach the element first and
   // assign object properties (`branding`, `locale`) afterwards. The
   // orchestrator must defer flow-start until properties have been applied.
-  it("starts the flow when project is set after attach (React-style)", async ({ worker }) => {
-    serveFlows(worker, [identifierStep, passkeyUpsellStep]);
+  it("starts the flow when project is set after attach (React-style)", async ({ mock }) => {
+    mock.serveSteps([identifierStep, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     host.appendChild(element);
@@ -584,8 +610,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
   };
 
   /** Mounts the password step and waits until it takes input. */
-  async function mountRegisterPassword(worker: SetupWorker): Promise<ShadowRoot> {
-    serveFlows(worker, [registerPasswordStep, passkeyUpsellStep]);
+  async function mountRegisterPassword(mock: MockHandle): Promise<ShadowRoot> {
+    mock.serveSteps([registerPasswordStep, passkeyUpsellStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "register";
     element.project = testProject;
@@ -607,15 +633,19 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
   }
 
-  async function submitPassword(worker: SetupWorker, value: string): Promise<ShadowRoot> {
-    const root = await mountRegisterPassword(worker);
+  async function submitPassword(mock: MockHandle, value: string): Promise<ShadowRoot> {
+    const root = await mountRegisterPassword(mock);
     await fillNativeField(root, "x-auth-methods#password", value);
     await clickSubmit(root);
+    await new Promise((resolve) => setTimeout(resolve, 150));
     return root;
   }
 
-  it("blocks a password shorter than its minimum, naming the minimum on the field", async ({ worker }) => {
-    const root = await submitPassword(worker, "short123");
+  it("blocks a password shorter than its minimum, naming the minimum on the field", async ({
+    mock,
+  }) => {
+    const root = await submitPassword(mock, "short123");
+    expect(submissionsOf(mock)).toHaveLength(0);
     const field = await waitFor(() => {
       const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
       return el?.getAttribute("error") ? el : null;
@@ -631,8 +661,9 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     return field?.error ?? "";
   };
 
-  it("shows the error again when an edited password is still too short", async ({ worker }) => {
-    const root = await submitPassword(worker, "short123");
+  it("shows the error again when an edited password is still too short", async ({ mock }) => {
+    const root = await submitPassword(mock, "short123");
+    expect(mock.getCaptured()).toHaveLength(1);
     await waitFor(() => passwordError(root) || null);
     // Editing retires the error; a still-short value must bring it back on
     // the next submit rather than block it without a word.
@@ -642,8 +673,8 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     expect(await waitFor(() => passwordError(root) || null)).toContain("15");
   });
 
-  it("keeps an autofilled password when its length error rebuilds the step", async ({ worker }) => {
-    const root = await mountRegisterPassword(worker);
+  it("keeps an autofilled password when its length error rebuilds the step", async ({ mock }) => {
+    const root = await mountRegisterPassword(mock);
     // Autofill writes the native input without an `input` event.
     await setNativeFieldValue(root, "x-auth-methods#password", "autofill1");
     await clickSubmit(root);
@@ -655,8 +686,9 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     expect(await waitFor(() => field.formValue || null)).toBe("autofill1");
   });
 
-  it("blocks a password longer than its maximum", async ({ worker }) => {
-    const root = await submitPassword(worker, "x".repeat(65));
+  it("blocks a password longer than its maximum", async ({ mock }) => {
+    const root = await submitPassword(mock, "x".repeat(65));
+    expect(submissionsOf(mock)).toHaveLength(0);
     const field = await waitFor(() => {
       const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
       return el?.getAttribute("error") ? el : null;
@@ -664,27 +696,30 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     expect(field?.getAttribute("error")).toContain("64");
   });
 
-  it("counts characters, not UTF-16 units, as the server does", async ({ worker }) => {
+  it("counts characters, not UTF-16 units, as the server does", async ({ mock }) => {
     // Thirteen letters and one emoji: fourteen characters, but fifteen code
     // units, which `String#length` would let through.
-    const root = await submitPassword(worker, `${"a".repeat(13)}\u{1F511}`);
+    const root = await submitPassword(mock, `${"a".repeat(13)}\u{1F511}`);
     const field = await waitFor(() => {
       const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
       return el?.getAttribute("error") ? el : null;
     });
     expect(field?.getAttribute("error")).toContain("15");
+    expect(submissionsOf(mock)).toHaveLength(0);
   });
 
-  it("measures a password after NFC normalization, as the server does", async ({ worker }) => {
+  it("measures a password after NFC normalization, as the server does", async ({ mock }) => {
     // 63 letters and "e" + a combining acute: 65 code points as typed, 64
     // once NFC composes the accent, so the 64-character maximum lets it by.
-    const root = await submitPassword(worker, `${"a".repeat(63)}e\u0301`);
+    const root = await submitPassword(mock, `${"a".repeat(63)}e\u0301`);
     await waitForNextStep(root);
+    expect(submissionsOf(mock)).toHaveLength(1);
   });
 
-  it("submits a password within its bounds", async ({ worker }) => {
-    const root = await submitPassword(worker, "a".repeat(15));
+  it("submits a password within its bounds", async ({ mock }) => {
+    const root = await submitPassword(mock, "a".repeat(15));
     await waitForNextStep(root);
+    expect(submissionsOf(mock)).toHaveLength(1);
   });
 });
 
@@ -728,7 +763,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
   let host: HTMLDivElement;
   let testProject: ZitadelProject;
 
-  function setup(worker: SetupWorker, responses: readonly CreateFlow201[]): void {
+  function setup(mock: MockHandle, responses: readonly CreateFlow201[]): void {
     _resetConfigForTesting();
     testProject = configureZitadel({
       proxyPath: "/__nextgen",
@@ -737,7 +772,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     });
     host = document.createElement("div");
     document.body.appendChild(host);
-    serveFlows(worker, responses);
+    mock.serveSteps(responses);
   }
 
   afterEach(() => {
@@ -757,8 +792,8 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     return element;
   }
 
-  it("renders it as a nameless read-only control inside the form", async ({ worker }) => {
-    setup(worker, [pairedPasswordStep]);
+  it("renders it as a nameless read-only control inside the form", async ({ mock }) => {
+    setup(mock, [pairedPasswordStep]);
     const element = await mount();
     const form = element.shadowRoot?.querySelector("form");
     const paired = form?.querySelector<HTMLInputElement>('input[autocomplete="username"]');
@@ -779,8 +814,8 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     expect(paired?.tabIndex).toBe(-1);
   });
 
-  it("carries an id", async ({ worker }) => {
-    setup(worker, [pairedPasswordStep]);
+  it("carries an id", async ({ mock }) => {
+    setup(mock, [pairedPasswordStep]);
     const element = await mount();
     const form = element.shadowRoot?.querySelector("form");
     const paired = form?.querySelector<HTMLInputElement>('input[autocomplete="username"]');
@@ -788,17 +823,17 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     expect(paired?.id).toBe("zl-paired-identifier");
   });
 
-  it("renders nothing when the step carries no identifier", async ({ worker }) => {
-    setup(worker, [unpairedPasswordStep]);
+  it("renders nothing when the step carries no identifier", async ({ mock }) => {
+    setup(mock, [unpairedPasswordStep]);
     const element = await mount();
     const form = element.shadowRoot?.querySelector("form");
     expect(form?.querySelector('input[autocomplete="username"]')).toBeNull();
   });
 
-  it("comes back on a reload, which re-renders the step from flow state", async ({ worker }) => {
+  it("comes back on a reload, which re-renders the step from flow state", async ({ mock }) => {
     // A reload loses `formValues` — the widget keeps collected values in memory
     // only — so the pairing has to survive on what GET /flows/{flow_id} returns.
-    setup(worker, [pairedPasswordStep]);
+    setup(mock, [pairedPasswordStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = testProject;
@@ -809,14 +844,19 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
       return root?.querySelector("zl-field") ? root : null;
     });
 
+    expect(mock.getCaptured().find((request) => request.kind === "getFlowStep")).toMatchObject({
+      flowId: "flow_1",
+    });
     const paired = element.shadowRoot
       ?.querySelector("form")
       ?.querySelector<HTMLInputElement>('input[autocomplete="username"]');
     expect(paired?.getAttribute("value")).toBe("alice@example.com");
   });
 
-  it("disappears when back lands on a step that collects the identifier itself", async ({ worker }) => {
-    setup(worker, [pairedPasswordStep, identifierStep]);
+  it("disappears when back lands on a step that collects the identifier itself", async ({
+    mock,
+  }) => {
+    setup(mock, [pairedPasswordStep, identifierStep]);
     const element = await mount();
     const root = element.shadowRoot!;
     expect(root.querySelector('input[part="paired-identifier"]')).toBeTruthy();
@@ -836,10 +876,10 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     expect(element.shadowRoot?.querySelector('input[part="paired-identifier"]')).toBeNull();
   });
 
-  it("hands focus to the step's first control when the host is focused", async ({ worker }) => {
+  it("hands focus to the step's first control when the host is focused", async ({ mock }) => {
     // It is the shadow root's first focusable element, so `delegatesFocus`
     // sends host focus to it.
-    setup(worker, [pairedPasswordStep]);
+    setup(mock, [pairedPasswordStep]);
     const element = await mount();
     (document.activeElement as HTMLElement | null)?.blur();
 
@@ -847,7 +887,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     expect(element.shadowRoot?.activeElement?.tagName).toBe("ZL-FIELD");
   });
 
-  it("follows the server when a second identifier replaces the first", async ({ worker }) => {
+  it("follows the server when a second identifier replaces the first", async ({ mock }) => {
     // Back, then a different address: the control must not keep the old one.
     // It reads `step.identifier` rather than the cross-step `formValues` cache,
     // where earlier entries win on conflict.
@@ -858,7 +898,7 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
         identifier: { value: "bob@example.com", autocomplete: "username" },
       },
     };
-    setup(worker, [pairedPasswordStep, second]);
+    setup(mock, [pairedPasswordStep, second]);
     const element = await mount();
     const root = element.shadowRoot!;
     await fillNativeField(root, "x-auth-methods#password", "hunter2");
@@ -877,6 +917,23 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     });
   });
 
+  it("keeps it out of the submitted fields", async ({ mock }) => {
+    setup(mock, [pairedPasswordStep]);
+    const element = await mount();
+    const root = element.shadowRoot!;
+    await fillNativeField(root, "x-auth-methods#password", "hunter2");
+    root.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "submit" },
+      }),
+    );
+    const submit = await waitFor(() => submissionsOf(mock)[0]);
+    expect(submit.body).toEqual(
+      expect.objectContaining({ fields: { "x-auth-methods#password": "hunter2" } }),
+    );
+  });
 });
 
 const passkeyRegisterStep: CreateFlow201 = {
@@ -940,7 +997,7 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     }));
   });
 
-  function setup(worker: SetupWorker, responses: readonly CreateFlow201[]): void {
+  function setup(mock: MockHandle, responses: readonly CreateFlow201[]): void {
     _resetConfigForTesting();
     testProject = configureZitadel({
       proxyPath: "/__nextgen",
@@ -949,7 +1006,7 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     });
     host = document.createElement("div");
     document.body.appendChild(host);
-    serveFlows(worker, responses);
+    mock.serveSteps(responses);
   }
 
   afterEach(async () => {
@@ -966,16 +1023,34 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     return element;
   }
 
-  it("registers a passkey, then signs in with it, submitting each real proof", async ({ worker }) => {
-    setup(worker, [passkeyRegisterStep, passkeyLoginStep, identifierStep]);
+  it("registers a passkey, then signs in with it, submitting each real proof", async ({ mock }) => {
+    setup(mock, [passkeyRegisterStep, passkeyLoginStep, identifierStep]);
     const element = mount();
     await waitFor(() =>
       element.shadowRoot?.querySelectorAll("zl-field").length === 2 ? element : null,
     );
+    const [register, login] = submissionsOf(mock);
+    expect(register?.body).toMatchObject({
+      action: "passkey_register",
+      challenge_response: {
+        challenge_id: "chal-1",
+        proof: { response: { attestationObject: expect.any(String) } },
+      },
+    });
+    expect(login?.body).toMatchObject({
+      action: "passkey",
+      challenge_response: {
+        challenge_id: "chal-2",
+        proof: {
+          id: register?.body.challenge_response?.proof?.id,
+          response: { signature: expect.any(String) },
+        },
+      },
+    });
   });
 
-  it("shows the step error and submits nothing when user verification fails", async ({ worker }) => {
-    setup(worker, [passkeyRegisterStep]);
+  it("shows the step error and submits nothing when user verification fails", async ({ mock }) => {
+    setup(mock, [passkeyRegisterStep]);
     await cdp().send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
     const element = mount();
     const root = element.shadowRoot!;
@@ -983,10 +1058,13 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
     expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
+    expect(submissionsOf(mock)).toHaveLength(0);
   });
 
-  it("shows the step error and submits nothing when the user cancels the prompt", async ({ worker }) => {
-    setup(worker, [passkeyRegisterStep]);
+  it("shows the step error and submits nothing when the user cancels the prompt", async ({
+    mock,
+  }) => {
+    setup(mock, [passkeyRegisterStep]);
     await cdp().send("WebAuthn.setAutomaticPresenceSimulation", {
       authenticatorId,
       enabled: false,
@@ -1003,5 +1081,6 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
     expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
+    expect(submissionsOf(mock)).toHaveLength(0);
   });
 });

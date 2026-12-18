@@ -5,7 +5,9 @@
  * above, or throws, so the cookies go into both.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applySession } from "@zitadel/api-mock";
+import { it as mockIt } from "@zitadel/api-mock/vitest";
+import { describe, expect } from "vitest";
 
 import { clearSessionCheckCache } from "@zitadel/sdk-core/middleware";
 
@@ -15,21 +17,22 @@ import { createZitadelMiddleware } from "../middleware";
 
 const PROJECT = "proj_app";
 const SESSION = `zitadel_session_${PROJECT}`;
+const UPSTREAM = "http://zitadel.test";
+
+const it = mockIt.extend<{ sessionCheckCache: undefined }>({
+  sessionCheckCache: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      clearSessionCheckCache();
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+});
 
 describe("session cookies on h3 v2's error headers", () => {
-  beforeEach(() => {
-    clearSessionCheckCache();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("writes a copied session cookie to the headers of an error answer as well", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ project_id: PROJECT, user_id: "u1" })),
-    );
+    applySession({ project_id: PROJECT, user_id: "u1" });
     const event: ZitadelSolidFetchEvent = {
       request: new Request("http://localhost:3000/missing", {
         headers: { cookie: "zitadel_session=tok" },
@@ -39,7 +42,7 @@ describe("session cookies on h3 v2's error headers", () => {
     };
 
     const answer = await createZitadelMiddleware({
-      url: "http://localhost:4000",
+      url: UPSTREAM,
       projectId: PROJECT,
     }).onRequest[0]!(event);
 

@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
+import { applySession } from "@zitadel/api-mock";
+import { it as mockIt, type SetupServer } from "@zitadel/api-mock/vitest";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearJwksCache } from "../jwt.js";
@@ -35,6 +38,29 @@ function upstream(entries: Record<string, string>): Headers {
 const APP = "https://app.example.com";
 /** The callback the provider returns the browser to. */
 const CALLBACK = `${APP}/__nextgen/idp/google/callback?code=abc`;
+
+/**
+ * `it` with the mock Zitadel API of the running file, and `requests`: every request the mock
+ * received during the test, in the order it arrived.
+ */
+const withRequests = mockIt.extend<{ requests: Request[] }>({
+  requests: [
+    async ({ server }, use) => {
+      const requests: Request[] = [];
+      const stop = new AbortController();
+      server.events.on(
+        "request:start",
+        ({ request }) => {
+          requests.push(request);
+        },
+        { signal: stop.signal },
+      );
+      await use(requests);
+      stop.abort();
+    },
+    { auto: true },
+  ],
+});
 
 describe("filterResponseHeaders", () => {
   it("forwards a redirect that already points at this app", () => {
@@ -553,30 +579,6 @@ describe("requiresProjectSecret", () => {
 describe("opaque session tokens", () => {
   const PROJECT = "proj_app";
 
-  function backend(response: Response | Error) {
-    const fetchMock = vi.fn(async () => {
-      if (response instanceof Error) {
-        throw response;
-      }
-      return response;
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
-
-  /** A backend that never answers: the request ends only when its signal aborts. */
-  function silentBackend() {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        (_url: string, init?: RequestInit) =>
-          new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-          }),
-      ),
-    );
-  }
-
   let warn: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -585,24 +587,22 @@ describe("opaque session tokens", () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   describe("checkOpaqueSessionToken", () => {
-    it("returns the signed-in user of a live session", async () => {
-      backend(
-        Response.json({
-          project_id: PROJECT,
+    withRequests("returns the signed-in user of a live session", async () => {
+      applySession({
+        project_id: PROJECT,
+        user_id: "u1",
+        expires_at: "2030-01-01T00:00:00Z",
+        user: {
           user_id: "u1",
-          expires_at: "2030-01-01T00:00:00Z",
-          user: {
-            identifier: "a@b.c",
-            identifier_property: "email",
-            display: "Ada",
-          },
-        }),
-      );
+          identifier: "a@b.c",
+          identifier_property: "email",
+          display: "Ada",
+        },
+      });
 
       expect(
         await checkOpaqueSessionToken({
@@ -623,43 +623,50 @@ describe("opaque session tokens", () => {
       });
     });
 
-    it("asks the backend for the session the cookie names, in this app's project", async () => {
-      const fetchMock = backend(Response.json({ project_id: PROJECT, user_id: "u1" }));
+    withRequests(
+      "asks the backend for the session the cookie names, in this app's project",
+      async ({ requests }) => {
+        applySession({ project_id: PROJECT, user_id: "u1" });
 
-      await checkOpaqueSessionToken({
-        token: "tok",
-        issuerUrl: "http://auth.test",
-        timeoutMs: 1000,
-        projectId: PROJECT,
-      });
+        await checkOpaqueSessionToken({
+          token: "tok",
+          issuerUrl: "http://auth.test",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/projects/proj_app/sessions/me",
-        expect.objectContaining({ headers: { cookie: "__Host-zitadel_session=tok" } }),
-      );
-    });
+        expect(requests.map((request) => request.url)).toEqual([
+          "http://auth.test/api/v1/projects/proj_app/sessions/me",
+        ]);
+        expect(requests.map((request) => request.headers.get("cookie"))).toEqual([
+          "__Host-zitadel_session=tok",
+        ]);
+      },
+    );
 
-    it("asks the backend at an address given with a trailing slash", async () => {
-      const fetchMock = backend(Response.json({ project_id: PROJECT, user_id: "u1" }));
+    withRequests(
+      "asks the backend at an address given with a trailing slash",
+      async ({ requests }) => {
+        applySession({ project_id: PROJECT, user_id: "u1" });
 
-      await checkOpaqueSessionToken({
-        token: "tok",
-        issuerUrl: "http://auth.test/",
-        timeoutMs: 1000,
-        projectId: PROJECT,
-      });
+        await checkOpaqueSessionToken({
+          token: "tok",
+          issuerUrl: "http://auth.test/",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/projects/proj_app/sessions/me",
-        expect.anything(),
-      );
-    });
+        expect(requests.map((request) => request.url)).toEqual([
+          "http://auth.test/api/v1/projects/proj_app/sessions/me",
+        ]);
+      },
+    );
 
     // CreateSession sets the cookie before any factor is verified.
-    it.each([[{ project_id: PROJECT }], [{ project_id: PROJECT, user_id: "" }]])(
+    withRequests.for([{ project_id: PROJECT }, { project_id: PROJECT, user_id: "" }])(
       "reports a live session without a user (%j) as anonymous",
-      async (body) => {
-        backend(Response.json(body));
+      async (seed) => {
+        applySession(seed);
 
         expect(
           await checkOpaqueSessionToken({
@@ -673,95 +680,98 @@ describe("opaque session tokens", () => {
     );
 
     // Live in its own project, so not refused: callers keep its cookie.
-    it.each([
-      ["the backend refuses it", Response.json({ code: "sess.project_mismatch" }, { status: 403 })],
+    withRequests.for([
+      ["the backend refuses it", 403, { code: "sess.project_mismatch" }],
       [
         "a backend that predates project_id answers for it",
-        Response.json({
-          project_id: "proj_other",
-          user_id: "u1",
-          user: { identifier: "a@b.c" },
-        }),
+        200,
+        { project_id: "proj_other", user_id: "u1", user: { identifier: "a@b.c" } },
       ],
-      ["the answer names no project", Response.json({ user_id: "u1" })],
-    ])("reports a session of another project, when %s, as live with no user", async (_l, res) => {
-      backend(res);
+      ["the answer names no project", 200, { user_id: "u1" }],
+    ] as const)(
+      "reports a session of another project, when %s, as live with no user",
+      async ([_label, status, body], { mock }) => {
+        mock.refuseNextSessionRead(status, body);
 
-      expect(
-        await checkOpaqueSessionToken({
-          token: "tok",
-          issuerUrl: "http://auth.test",
-          timeoutMs: 1000,
-          projectId: PROJECT,
-        }),
-      ).toEqual({
-        verdict: "live",
-        session: {
-          userId: null,
-          identifier: null,
-          identifierProperty: null,
-          display: null,
-          expiresAt: null,
-        },
-      });
-      expect(warn).not.toHaveBeenCalled();
-    });
+        expect(
+          await checkOpaqueSessionToken({
+            token: "tok",
+            issuerUrl: "http://auth.test",
+            timeoutMs: 1000,
+            projectId: PROJECT,
+          }),
+        ).toEqual({
+          verdict: "live",
+          session: {
+            userId: null,
+            identifier: null,
+            identifierProperty: null,
+            display: null,
+            expiresAt: null,
+          },
+        });
+        expect(warn).not.toHaveBeenCalled();
+      },
+    );
 
-    it("reports no user, without asking the backend, when no project is configured", async () => {
-      const fetchMock = backend(Response.json({ user_id: "u1" }));
+    withRequests(
+      "reports no user, without asking the backend, when no project is configured",
+      async ({ requests }) => {
+        applySession({ project_id: PROJECT, user_id: "u1" });
 
-      expect(
-        await checkOpaqueSessionToken({
-          token: "tok",
-          issuerUrl: "http://auth.test",
-          timeoutMs: 1000,
-          projectId: "",
-        }),
-      ).toMatchObject({
-        verdict: "live",
-        session: { userId: null },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
+        expect(
+          await checkOpaqueSessionToken({
+            token: "tok",
+            issuerUrl: "http://auth.test",
+            timeoutMs: 1000,
+            projectId: "",
+          }),
+        ).toMatchObject({
+          verdict: "live",
+          session: { userId: null },
+        });
+        expect(requests).toEqual([]);
+      },
+    );
 
-    it.each([
-      ["a 401", new Response(null, { status: 401 })],
+    withRequests.for([
+      ["a 401", 401, null],
       [
         "a 404 for a session that is gone",
-        Response.json(
-          { code: "sess.not_found", message: "The session was not found" },
-          { status: 404 },
-        ),
+        404,
+        { code: "sess.not_found", message: "The session was not found" },
       ],
-    ])("reports the cookie as refused for %s", async (_label, response) => {
-      backend(response);
+    ] as const)(
+      "reports the cookie as refused for %s",
+      async ([_label, status, body], { mock }) => {
+        mock.refuseNextSessionRead(status, body);
 
-      expect(
-        await checkOpaqueSessionToken({
-          token: "tok",
-          issuerUrl: "http://auth.test",
-          timeoutMs: 1000,
-          projectId: PROJECT,
-        }),
-      ).toEqual({
-        verdict: "refused",
-      });
-      expect(warn).not.toHaveBeenCalled();
-    });
+        expect(
+          await checkOpaqueSessionToken({
+            token: "tok",
+            issuerUrl: "http://auth.test",
+            timeoutMs: 1000,
+            projectId: PROJECT,
+          }),
+        ).toEqual({
+          verdict: "refused",
+        });
+        expect(warn).not.toHaveBeenCalled();
+      },
+    );
 
     // The backend answers 500, never 401, when it cannot decide, so that an
     // outage does not sign every user out.
-    it.each([
-      ["a 500", new Response(null, { status: 500 })],
-      ["a 503", new Response(null, { status: 503 })],
-      ["a 429", new Response(null, { status: 429 })],
-      ["a 404 the backend did not give", new Response("Not Found", { status: 404 })],
-      ["a 400 for the request itself", Response.json({ code: "req.invalid" }, { status: 400 })],
-      ["a 403 for another reason", Response.json({ code: "auth.csrf_invalid" }, { status: 403 })],
-      ["an unreadable body", new Response("not json", { status: 200 })],
-      ["a network error", new TypeError("fetch failed")],
-    ])("gives no verdict for %s", async (_label, response) => {
-      backend(response);
+    withRequests.for([
+      ["a 500", 500, null],
+      ["a 503", 503, null],
+      ["a 429", 429, null],
+      ["a 404 the backend did not give", 404, "Not Found"],
+      ["a 400 for the request itself", 400, { code: "req.invalid" }],
+      ["a 403 for another reason", 403, { code: "auth.csrf_invalid" }],
+      ["an unreadable body", 200, "not json"],
+    ] as const)("gives no verdict for %s", async ([_label, status, body], { mock }) => {
+      mock.refuseNextSessionRead(status, body);
 
       expect(
         await checkOpaqueSessionToken({
@@ -775,8 +785,28 @@ describe("opaque session tokens", () => {
       });
     });
 
-    it("gives no verdict when the backend does not answer in time", async () => {
-      silentBackend();
+    withRequests("gives no verdict for a network error", async ({ mock }) => {
+      mock.failNextSessionReadWithNetworkError();
+
+      expect(
+        await checkOpaqueSessionToken({
+          token: "tok",
+          issuerUrl: "http://auth.test",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        }),
+      ).toEqual({
+        verdict: "undecided",
+      });
+    });
+
+    withRequests("gives no verdict when the backend does not answer in time", async ({ mock }) => {
+      let release: () => void = () => {};
+      mock.delayNextSessionReadUntil(
+        new Promise<void>((done) => {
+          release = done;
+        }),
+      );
 
       expect(
         await checkOpaqueSessionToken({
@@ -789,29 +819,40 @@ describe("opaque session tokens", () => {
         verdict: "undecided",
       });
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("no answer within 10 ms"));
+      release();
     });
 
-    it("logs why there is no verdict, with what made the fetch fail", async () => {
-      backend(
-        new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 127.0.0.1:4000") }),
-      );
+    withRequests(
+      "logs why there is no verdict, with what made the fetch fail",
+      async ({ server }) => {
+        server.use(
+          http.get("*/projects/:project_id/sessions/me", () => {
+            throw Object.assign(
+              new TypeError("fetch failed", {
+                cause: new Error("connect ECONNREFUSED 127.0.0.1:4000"),
+              }),
+              { code: "ECONNREFUSED", errno: -111 },
+            );
+          }),
+        );
 
-      await checkOpaqueSessionToken({
-        token: "tok",
-        issuerUrl: "http://auth.test",
-        timeoutMs: 1000,
-        projectId: PROJECT,
-      });
+        await checkOpaqueSessionToken({
+          token: "tok",
+          issuerUrl: "http://auth.test",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        });
 
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining(
-          "http://auth.test/api/v1/projects/proj_app/sessions/me (TypeError: fetch failed: connect ECONNREFUSED 127.0.0.1:4000)",
-        ),
-      );
-    });
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining(
+            "http://auth.test/api/v1/projects/proj_app/sessions/me (TypeError: fetch failed: connect ECONNREFUSED 127.0.0.1:4000)",
+          ),
+        );
+      },
+    );
 
-    it("says a backend without the operation is older than the SDK", async () => {
-      backend(Response.json({ code: "req.not_found" }, { status: 404 }));
+    withRequests("says a backend without the operation is older than the SDK", async ({ mock }) => {
+      mock.refuseNextSessionRead(404, { code: "req.not_found" });
 
       expect(
         await checkOpaqueSessionToken({
@@ -828,9 +869,8 @@ describe("opaque session tokens", () => {
       );
     });
 
-    it("asks a backend url given with the API prefix once", async () => {
-      const fetchMock = vi.fn(async () => Response.json({ project_id: PROJECT, user_id: "u1" }));
-      vi.stubGlobal("fetch", fetchMock);
+    withRequests("asks a backend url given with the API prefix once", async ({ requests }) => {
+      applySession({ project_id: PROJECT, user_id: "u1" });
 
       await checkOpaqueSessionToken({
         token: "tok",
@@ -839,14 +879,13 @@ describe("opaque session tokens", () => {
         projectId: PROJECT,
       });
 
-      expect(fetchMock).toHaveBeenCalledWith(
+      expect(requests.map((request) => request.url)).toEqual([
         `http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
-        expect.anything(),
-      );
+      ]);
     });
 
-    it("logs the status of an answer that is no verdict", async () => {
-      backend(new Response(null, { status: 502 }));
+    withRequests("logs the status of an answer that is no verdict", async ({ mock }) => {
+      mock.refuseNextSessionRead(502, null);
 
       await checkOpaqueSessionToken({
         token: "tok",
@@ -860,11 +899,8 @@ describe("opaque session tokens", () => {
 
     // A session never changes its project: on localhost every request of a
     // signed-out visitor would otherwise ask about the Console's session again.
-    it("asks about another project's session only once", async () => {
-      const fetchMock = vi.fn(async () =>
-        Response.json({ code: "sess.project_mismatch" }, { status: 403 }),
-      );
-      vi.stubGlobal("fetch", fetchMock);
+    withRequests("asks about another project's session only once", async ({ mock, requests }) => {
+      mock.refuseNextSessionRead(403, { code: "sess.project_mismatch" });
 
       await checkOpaqueSessionToken({
         token: "console",
@@ -880,28 +916,30 @@ describe("opaque session tokens", () => {
       });
 
       expect(again).toMatchObject({ verdict: "live", session: { userId: null } });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(requests).toHaveLength(1);
     });
 
-    it("asks again about an anonymous session of this project, whose sign-in may complete", async () => {
-      const fetchMock = vi.fn(async () => Response.json({ project_id: PROJECT }));
-      vi.stubGlobal("fetch", fetchMock);
+    withRequests(
+      "asks again about an anonymous session of this project, whose sign-in may complete",
+      async ({ requests }) => {
+        applySession({ project_id: PROJECT });
 
-      await checkOpaqueSessionToken({
-        token: "anon",
-        issuerUrl: "http://auth.test",
-        timeoutMs: 1000,
-        projectId: PROJECT,
-      });
-      await checkOpaqueSessionToken({
-        token: "anon",
-        issuerUrl: "http://auth.test",
-        timeoutMs: 1000,
-        projectId: PROJECT,
-      });
+        await checkOpaqueSessionToken({
+          token: "anon",
+          issuerUrl: "http://auth.test",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        });
+        await checkOpaqueSessionToken({
+          token: "anon",
+          issuerUrl: "http://auth.test",
+          timeoutMs: 1000,
+          projectId: PROJECT,
+        });
 
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
+        expect(requests).toHaveLength(2);
+      },
+    );
   });
 });
 
@@ -1404,154 +1442,178 @@ describe("proxySessionCookies", () => {
     const CLEARED_SHARED = `${SHARED}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
     const CSRF_TOKEN = "csrf-of-earlier";
 
+    /** The session the server holds under the earlier cookie of a sign-out or a sign-in. */
+    const EARLIER = { project_id: PROJECT, user_id: "earlier" };
+
     /**
-     * Answers the proxy's own calls: the session check with `check`, the CSRF
-     * token read with `csrf`, a revoke with `revoke`.
+     * Answers the CSRF read the proxy makes before it ends a session, in place of the mock's answer.
+     *
+     * @param server - The mock server of the running test.
+     * @param respond - The answer to the read.
      */
-    function server(
-      check: () => Response,
-      csrf: () => Response = () => Response.json({ csrf_token: CSRF_TOKEN }),
-      revoke: () => Response = () => new Response(null, { status: 204 }),
-    ) {
-      const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
-        if (init?.method === "DELETE") {
-          return revoke();
-        }
-        return new URL(url).pathname === "/api/v1/projects/proj_app/sessions/me/csrf"
-          ? csrf()
-          : check();
-      });
-      vi.stubGlobal("fetch", fetchMock);
-      return fetchMock;
+    function csrfReadAnswers(server: SetupServer, respond: () => Response): void {
+      server.use(http.get("*/projects/:project_id/sessions/me/csrf", respond));
     }
 
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
+    /**
+     * Each request the mock received, as its method and address, in the order it arrived.
+     *
+     * @param requests - The requests the test recorded.
+     * @returns One line per request.
+     */
+    function trailOf(requests: Request[]): string[] {
+      return requests.map((request) => `${request.method} ${request.url}`);
+    }
 
-    it("ends and clears a second session of this project on sign-out", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
+    withRequests(
+      "ends and clears a second session of this project on sign-out",
+      async ({ requests }) => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
-      expect(cookies.upstreamCookie).toBe("__Host-zitadel_session=current");
-      expect(setCookies).toEqual([CLEARED_OWN, CLEARED_SHARED]);
-      expect(fetchMock).toHaveBeenCalledWith(
-        `http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
-        expect.objectContaining({
-          method: "GET",
-          headers: { cookie: "__Host-zitadel_session=earlier" },
-        }),
-      );
-      expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/projects/proj_app/sessions/me",
-        expect.objectContaining({
-          method: "DELETE",
-          headers: expect.objectContaining({ cookie: "__Host-zitadel_session=earlier" }),
-        }),
-      );
-    });
+        expect(cookies.upstreamCookie).toBe("__Host-zitadel_session=current");
+        expect(setCookies).toEqual([CLEARED_OWN, CLEARED_SHARED]);
+        expect(trailOf(requests)).toEqual([
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`,
+          `DELETE http://auth.test/api/v1/projects/proj_app/sessions/me`,
+        ]);
+        expect(requests.map((request) => request.headers.get("cookie"))).toEqual([
+          "__Host-zitadel_session=earlier",
+          "__Host-zitadel_session=earlier",
+          "__Host-zitadel_session=earlier",
+        ]);
+      },
+    );
 
-    it("ends and clears a second session of this project on sign-out over https", async () => {
-      server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({
-          ...SIGN_OUT,
-          cookie: `${OWN_HTTPS}=current; __Host-zitadel_session=earlier`,
-          requestUrl: "https://app.example.com/__nextgen/projects/proj_app/sessions/me",
-        }),
-        PROJECT,
-        UPSTREAM,
-      );
+    withRequests(
+      "ends and clears a second session of this project on sign-out over https",
+      async () => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({
+            ...SIGN_OUT,
+            cookie: `${OWN_HTTPS}=current; __Host-zitadel_session=earlier`,
+            requestUrl: "https://app.example.com/__nextgen/projects/proj_app/sessions/me",
+          }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
-      expect(cookies.upstreamCookie).toBe("__Host-zitadel_session=current");
-      expect(setCookies).toEqual([
-        `${OWN_HTTPS}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
-        "__Host-zitadel_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
-      ]);
-    });
+        expect(cookies.upstreamCookie).toBe("__Host-zitadel_session=current");
+        expect(setCookies).toEqual([
+          `${OWN_HTTPS}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
+          "__Host-zitadel_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+        ]);
+      },
+    );
 
-    // The server refuses a sign-out without the session's token (ADR 053 §5).
-    it("ends the second session with the CSRF token the server gives for it", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
+    withRequests(
+      "ends the second session with the CSRF token the server gives for it",
+      async ({ requests, server }) => {
+        applySession(EARLIER);
+        csrfReadAnswers(server, () => HttpResponse.json({ csrf_token: CSRF_TOKEN }));
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+        await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
-      expect(fetchMock).toHaveBeenNthCalledWith(
-        2,
-        `http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`,
-        expect.objectContaining({
-          method: "GET",
-          headers: { cookie: "__Host-zitadel_session=earlier" },
-        }),
-      );
-      expect(fetchMock).toHaveBeenNthCalledWith(
-        3,
-        "http://auth.test/api/v1/projects/proj_app/sessions/me",
-        expect.objectContaining({
-          method: "DELETE",
-          headers: { cookie: "__Host-zitadel_session=earlier", "X-Zitadel-CSRF": CSRF_TOKEN },
-        }),
-      );
-    });
+        expect(trailOf(requests)).toEqual([
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`,
+          `DELETE http://auth.test/api/v1/projects/proj_app/sessions/me`,
+        ]);
+        expect(requests[1]?.headers.get("cookie")).toBe("__Host-zitadel_session=earlier");
+        expect(requests[2]?.headers.get("cookie")).toBe("__Host-zitadel_session=earlier");
+        expect(requests[2]?.headers.get("x-zitadel-csrf")).toBe(CSRF_TOKEN);
+      },
+    );
 
-    it.each([
-      ["the token read is refused", () => new Response(null, { status: 401 }), undefined],
-      [
-        "the token read gets no answer",
-        () => {
-          throw new TypeError("fetch failed");
-        },
-        undefined,
-      ],
-      [
-        "the revoke is refused",
-        undefined,
-        () => Response.json({ code: "auth.csrf_invalid" }, { status: 403 }),
-      ],
-    ])("clears the second session's cookie even when %s", async (_label, csrf, revoke) => {
-      server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }), csrf, revoke);
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
+    withRequests(
+      "clears the second session's cookie even when the token read is refused",
+      async ({ server }) => {
+        applySession(EARLIER);
+        csrfReadAnswers(server, () =>
+          HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 }),
+        );
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
-      expect(setCookies).toContain(CLEARED_SHARED);
-    });
+        expect(setCookies).toContain(CLEARED_SHARED);
+      },
+    );
 
-    it("asks for and ends the second session at an address given with a trailing slash", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
-        PROJECT,
-        { ...UPSTREAM, url: "http://auth.test/" },
-      );
+    withRequests(
+      "clears the second session's cookie even when the token read gets no answer",
+      async ({ server }) => {
+        applySession(EARLIER);
+        csrfReadAnswers(server, () => HttpResponse.error());
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
-      expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
-        [`http://auth.test/api/v1/projects/${PROJECT}/sessions/me`, "GET"],
-        [`http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`, "GET"],
-        ["http://auth.test/api/v1/projects/proj_app/sessions/me", "DELETE"],
-      ]);
-    });
+        expect(setCookies).toContain(CLEARED_SHARED);
+      },
+    );
 
-    it.each([
+    withRequests(
+      "clears the second session's cookie even when the revoke is refused",
+      async ({ mock }) => {
+        applySession(EARLIER);
+        mock.refuseNextSignOut(403, { code: "auth.csrf_invalid" });
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
+
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+
+        expect(setCookies).toContain(CLEARED_SHARED);
+      },
+    );
+
+    withRequests(
+      "asks for and ends the second session at an address given with a trailing slash",
+      async ({ requests }) => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          { ...UPSTREAM, url: "http://auth.test/" },
+        );
+
+        await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+
+        expect(trailOf(requests)).toEqual([
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
+          `GET http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`,
+          `DELETE http://auth.test/api/v1/projects/proj_app/sessions/me`,
+        ]);
+      },
+    );
+
+    withRequests.for([
       [
         "sign-out",
         { ...SIGN_OUT, path: "/api/v1/projects/proj_app/sessions/me" },
@@ -1566,8 +1628,8 @@ describe("proxySessionCookies", () => {
       ],
     ])(
       "clears a second session of this project on %s under the API prefix",
-      async (_label, request, response) => {
-        server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
+      async ([_label, request, response]) => {
+        applySession(EARLIER);
         const cookies = proxySessionCookies(
           proxied({ ...request, cookie: `${OWN}=current; ${SHARED}=earlier` }),
           PROJECT,
@@ -1580,39 +1642,37 @@ describe("proxySessionCookies", () => {
       },
     );
 
-    it("clears a session of this project on sign-in without ending it", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_IN, cookie: `${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
+    withRequests(
+      "clears a session of this project on sign-in without ending it",
+      async ({ requests }) => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_IN, cookie: `${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      const { setCookies } = await cookies.toBrowser(
-        answer(200, {}, [
-          "__Host-zitadel_session=new; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax",
-        ]),
-      );
+        const { setCookies } = await cookies.toBrowser(
+          answer(200, {}, [
+            "__Host-zitadel_session=new; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax",
+          ]),
+        );
 
-      expect(setCookies).toEqual([
-        `${OWN}=new; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax`,
-        CLEARED_SHARED,
-      ]);
-      expect(fetchMock).not.toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ method: "DELETE" }),
-      );
-    });
+        expect(setCookies).toEqual([
+          `${OWN}=new; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax`,
+          CLEARED_SHARED,
+        ]);
+        expect(requests.map((request) => request.method)).not.toContain("DELETE");
+      },
+    );
 
-    it.each([
+    withRequests.for([
       ["sign-out", SIGN_OUT, answer(204, null, [SERVER_CLEARED])],
       ["sign-in", SIGN_IN, answer(200, {}, ["zitadel_session=new; Path=/; HttpOnly"])],
     ])(
       "leaves the Console's session of another project alone on %s",
-      async (_label, request, response) => {
-        const fetchMock = server(() =>
-          Response.json({ code: "sess.project_mismatch" }, { status: 403 }),
-        );
+      async ([_label, request, response], { mock, requests }) => {
+        mock.refuseNextSessionRead(403, { code: "sess.project_mismatch" });
         const cookies = proxySessionCookies(
           proxied({ ...request, cookie: `${OWN}=current; ${SHARED}=console` }),
           PROJECT,
@@ -1622,76 +1682,74 @@ describe("proxySessionCookies", () => {
         const { setCookies } = await cookies.toBrowser(response);
 
         expect(setCookies).not.toContain(CLEARED_SHARED);
-        expect(fetchMock).not.toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({ method: "DELETE" }),
+        expect(requests.map((recorded) => recorded.method)).not.toContain("DELETE");
+      },
+    );
+
+    withRequests.for([
+      ["a refused session", 401, null, true],
+      ["a session that is gone", 404, { code: "sess.not_found" }, true],
+      ["no verdict", 503, null, false],
+    ] as const)(
+      "clears %s only when the server says it is dead",
+      async ([_label, status, body, cleared], { mock }) => {
+        mock.refuseNextSessionRead(status, body);
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
+
+        const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
+
+        expect(setCookies.includes(CLEARED_SHARED)).toBe(cleared);
+      },
+    );
+
+    withRequests(
+      "ends a session the app holds only under the server's name on sign-out",
+      async ({ requests }) => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({ ...SIGN_OUT, cookie: `${SHARED}=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
+
+        const { setCookies } = await cookies.toBrowser(answer(401, { code: "auth.unauthorized" }));
+
+        expect(cookies.upstreamCookie).toBeNull();
+        expect(setCookies).toEqual([CLEARED_SHARED]);
+        expect(trailOf(requests)).toContain(
+          `DELETE http://auth.test/api/v1/projects/proj_app/sessions/me`,
         );
       },
     );
 
-    it.each([
-      ["a refused session", () => new Response(null, { status: 401 }), true],
-      [
-        "a session that is gone",
-        () => Response.json({ code: "sess.not_found" }, { status: 404 }),
-        true,
-      ],
-      ["no verdict", () => new Response(null, { status: 503 }), false],
-    ])("clears %s only when the server says it is dead", async (_label, check, cleared) => {
-      server(check);
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${OWN}=current; ${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
-
-      const { setCookies } = await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
-
-      expect(setCookies.includes(CLEARED_SHARED)).toBe(cleared);
-    });
-
-    it("ends a session the app holds only under the server's name on sign-out", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...SIGN_OUT, cookie: `${SHARED}=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
-
-      // Nothing went up: the server's answer names no session.
-      const { setCookies } = await cookies.toBrowser(answer(401, { code: "auth.unauthorized" }));
-
-      expect(cookies.upstreamCookie).toBeNull();
-      expect(setCookies).toEqual([CLEARED_SHARED]);
-      expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/projects/proj_app/sessions/me",
-        expect.objectContaining({ method: "DELETE" }),
-      );
-    });
-
-    // ADR 083: the session of an old cookie is neither asked about nor ended,
-    // and the cookie is not touched.
-    it.each([
+    withRequests.for([
       ["sign-out", SIGN_OUT, answer(204, null, [SERVER_CLEARED])],
       ["sign-in", SIGN_IN, answer(200, {}, ["zitadel_session=new; Path=/; HttpOnly"])],
-    ])("leaves a session under an old name alone on %s", async (_label, request, response) => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
-      const cookies = proxySessionCookies(
-        proxied({ ...request, cookie: `${OWN}=current; __nextgen_session=earlier` }),
-        PROJECT,
-        UPSTREAM,
-      );
+    ])(
+      "leaves a session under an old name alone on %s",
+      async ([_label, request, response], { requests }) => {
+        applySession(EARLIER);
+        const cookies = proxySessionCookies(
+          proxied({ ...request, cookie: `${OWN}=current; __nextgen_session=earlier` }),
+          PROJECT,
+          UPSTREAM,
+        );
 
-      const { setCookies } = await cookies.toBrowser(response);
+        const { setCookies } = await cookies.toBrowser(response);
 
-      expect(setCookies.filter((setCookie) => setCookie.startsWith("__nextgen_session"))).toEqual(
-        [],
-      );
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
+        expect(setCookies.filter((setCookie) => setCookie.startsWith("__nextgen_session"))).toEqual(
+          [],
+        );
+        expect(requests).toEqual([]);
+      },
+    );
 
-    it("touches nothing when the sign-in fails", async () => {
-      const fetchMock = server(() => Response.json({ project_id: PROJECT, user_id: "earlier" }));
+    withRequests("touches nothing when the sign-in fails", async ({ requests }) => {
+      applySession(EARLIER);
       const cookies = proxySessionCookies(
         proxied({ ...SIGN_IN, cookie: `${SHARED}=earlier` }),
         PROJECT,
@@ -1701,7 +1759,7 @@ describe("proxySessionCookies", () => {
       const { setCookies } = await cookies.toBrowser(answer(400, { code: "req.invalid" }));
 
       expect(setCookies).toEqual([]);
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(requests).toEqual([]);
     });
   });
 });
@@ -1745,10 +1803,14 @@ describe("resolveSession", () => {
     };
   }
 
-  function backend(response: () => Response | Promise<Response>) {
-    const fetchMock = vi.fn(async () => response());
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
+  /**
+   * Answers every session read of the test, `GET /projects/{project_id}/sessions/me`, with `answer`.
+   *
+   * @param server - The mock server of the running test.
+   * @param answer - The answer to each session read.
+   */
+  function sessionsMeAnswers(server: SetupServer, answer: () => Response): void {
+    server.use(http.get("*/projects/:project_id/sessions/me", answer));
   }
 
   beforeEach(() => {
@@ -1757,15 +1819,14 @@ describe("resolveSession", () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     clearJwksCache();
   });
 
-  it.each([
+  withRequests.for([
     [
       "an opaque session of this project",
-      () => Response.json({ project_id: PROJECT, user_id: "u1" }),
+      () => HttpResponse.json({ project_id: PROJECT, user_id: "u1" }),
       {
         signedIn: true,
         cookies: [],
@@ -1774,7 +1835,7 @@ describe("resolveSession", () => {
     ],
     [
       "an anonymous opaque session",
-      () => Response.json({ project_id: PROJECT }),
+      () => HttpResponse.json({ project_id: PROJECT }),
       {
         signedIn: false,
         cookies: [],
@@ -1783,7 +1844,7 @@ describe("resolveSession", () => {
     ],
     [
       "another project's opaque session",
-      () => Response.json({ code: "sess.project_mismatch" }, { status: 403 }),
+      () => HttpResponse.json({ code: "sess.project_mismatch" }, { status: 403 }),
       {
         signedIn: false,
         cookies: [],
@@ -1792,7 +1853,7 @@ describe("resolveSession", () => {
     ],
     [
       "a refused opaque session",
-      () => new Response(null, { status: 401 }),
+      () => new HttpResponse(null, { status: 401 }),
       {
         signedIn: false,
         cookies: [CLEARED],
@@ -1801,7 +1862,7 @@ describe("resolveSession", () => {
     ],
     [
       "an opaque session that is gone",
-      () => Response.json({ code: "sess.not_found" }, { status: 404 }),
+      () => HttpResponse.json({ code: "sess.not_found" }, { status: 404 }),
       {
         signedIn: false,
         cookies: [CLEARED],
@@ -1810,7 +1871,7 @@ describe("resolveSession", () => {
     ],
     [
       "a session behind a backend that is down",
-      () => new Response(null, { status: 503 }),
+      () => new HttpResponse(null, { status: 503 }),
       {
         signedIn: false,
         cookies: [],
@@ -1819,15 +1880,15 @@ describe("resolveSession", () => {
     ],
     [
       "a session behind a backend that cannot be reached",
-      () => Promise.reject(new TypeError("fetch failed")),
+      () => HttpResponse.error(),
       {
         signedIn: false,
         cookies: [],
         undecided: true,
       },
     ],
-  ])("judges a cookie holding %s", async (_label, sessionsMe, expected) => {
-    backend(sessionsMe);
+  ])("judges a cookie holding %s", async ([_label, sessionsMe, expected], { server }) => {
+    sessionsMeAnswers(server, sessionsMe);
 
     const { auth, cookies, undecided } = await resolveSession(
       request({ [OWN]: "opaque-token" }),
@@ -1841,26 +1902,28 @@ describe("resolveSession", () => {
     }).toEqual(expected);
   });
 
-  it("reads the project's own cookie before the server's", async () => {
-    const fetchMock = backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
+  withRequests(
+    "reads the project's own cookie before the server's",
+    async ({ server, requests }) => {
+      sessionsMeAnswers(server, () => HttpResponse.json({ project_id: PROJECT, user_id: "u1" }));
 
-    const resolved = await resolveSession(request({ [OWN]: "mine", [SHARED]: "console" }), OPTIONS);
+      const resolved = await resolveSession(
+        request({ [OWN]: "mine", [SHARED]: "theirs" }),
+        OPTIONS,
+      );
 
-    expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token: "mine" } });
-    expect(resolved.cookies).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ headers: { cookie: "__Host-zitadel_session=mine" } }),
-    );
-  });
+      expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token: "mine" } });
+      expect(resolved.cookies).toEqual([]);
+      expect(requests.map((recorded) => recorded.headers.get("cookie"))).toEqual([
+        "__Host-zitadel_session=mine",
+      ]);
+    },
+  );
 
-  // The server's cookie keeps it: on a server without platform bootstrap the
-  // Console signs in to the app's project, and clearing it would sign the
-  // Console out. The proxy retires it at the next sign-in or sign-out.
-  it("copies this project's session out of the server's cookie", async () => {
+  withRequests("copies this project's session out of the server's cookie", async ({ server }) => {
     const expiresAt = new Date(Date.now() + 600_000).toISOString();
-    backend(() =>
-      Response.json({
+    sessionsMeAnswers(server, () =>
+      HttpResponse.json({
         project_id: PROJECT,
         user_id: "u1",
         expires_at: expiresAt,
@@ -1881,30 +1944,35 @@ describe("resolveSession", () => {
     expect(resolved.cookies[0]?.maxAge).toBeGreaterThan(590);
   });
 
-  it("copies with Secure behind a TLS proxy that talks to the app over loopback", async () => {
-    backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
+  withRequests(
+    "copies with Secure behind a TLS proxy that talks to the app over loopback",
+    async ({ server }) => {
+      sessionsMeAnswers(server, () => HttpResponse.json({ project_id: PROJECT, user_id: "u1" }));
 
-    const resolved = await resolveSession(
-      {
-        ...request({ [SERVER_SESSION_COOKIE]: "old" }, null, "http://127.0.0.1:3000/"),
-        forwardedProto: "https, http",
-        forwardedHost: "app.example.com",
-      },
-      OPTIONS,
+      const resolved = await resolveSession(
+        {
+          ...request({ [SERVER_SESSION_COOKIE]: "old" }, null, "http://127.0.0.1:3000/"),
+          forwardedProto: "https, http",
+          forwardedHost: "app.example.com",
+        },
+        OPTIONS,
+      );
+
+      expect(resolved.cookies).toEqual([
+        {
+          name: OWN_HTTPS,
+          value: "old",
+          maxAge: undefined,
+          secure: true,
+        },
+      ]);
+    },
+  );
+
+  withRequests("leaves another project's session in the server's cookie", async ({ server }) => {
+    sessionsMeAnswers(server, () =>
+      HttpResponse.json({ code: "sess.project_mismatch" }, { status: 403 }),
     );
-
-    expect(resolved.cookies).toEqual([
-      {
-        name: OWN_HTTPS,
-        value: "old",
-        maxAge: undefined,
-        secure: true,
-      },
-    ]);
-  });
-
-  it("leaves another project's session in the server's cookie", async () => {
-    backend(() => Response.json({ code: "sess.project_mismatch" }, { status: 403 }));
 
     const resolved = await resolveSession(request({ [SHARED]: "console" }), OPTIONS);
 
@@ -1915,7 +1983,7 @@ describe("resolveSession", () => {
     });
   });
 
-  it.each([
+  withRequests.for([
     [
       "the project's own cookie",
       {
@@ -1926,24 +1994,25 @@ describe("resolveSession", () => {
       OWN,
     ],
     ["the server's cookie", { [SHARED]: "dead", zitadel_session_proj_other: "x" }, SHARED],
-  ])("clears only %s when it holds a dead session", async (_label, cookies, cleared) => {
-    backend(() => new Response(null, { status: 401 }));
+  ])(
+    "clears only %s when it holds a dead session",
+    async ([_label, cookies, cleared], { server }) => {
+      sessionsMeAnswers(server, () => new HttpResponse(null, { status: 401 }));
 
-    const resolved = await resolveSession(request(cookies), OPTIONS);
+      const resolved = await resolveSession(request(cookies), OPTIONS);
 
-    expect(resolved.cookies).toEqual([
-      {
-        name: cleared,
-        value: "",
-        maxAge: 0,
-        secure: false,
-      },
-    ]);
-  });
+      expect(resolved.cookies).toEqual([
+        {
+          name: cleared,
+          value: "",
+          maxAge: 0,
+          secure: false,
+        },
+      ]);
+    },
+  );
 
-  it("ignores another app's session cookie", async () => {
-    const fetchMock = backend(() => Response.json({}));
-
+  withRequests("ignores another app's session cookie", async ({ requests }) => {
     const resolved = await resolveSession(
       request({
         zitadel_session_proj_other: "other",
@@ -1957,57 +2026,62 @@ describe("resolveSession", () => {
       undecided: false,
       cookies: [],
     });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
   });
 
   // Any sibling host can plant an unprefixed cookie, and an https app never
   // sets one.
-  it("reads no unprefixed session cookie where the app is served over https", async () => {
-    const fetchMock = backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
+  withRequests(
+    "reads no unprefixed session cookie where the app is served over https",
+    async ({ requests }) => {
+      const resolved = await resolveSession(
+        request({ [OWN]: "planted", [SHARED]: "planted" }, null, "https://app.example.com/"),
+        OPTIONS,
+      );
 
-    const resolved = await resolveSession(
-      request({ [OWN]: "planted", [SHARED]: "planted" }, null, "https://app.example.com/"),
-      OPTIONS,
-    );
+      expect(resolved).toEqual({
+        auth: SIGNED_OUT,
+        undecided: false,
+        cookies: [],
+      });
+      expect(requests).toEqual([]);
+    },
+  );
 
-    expect(resolved).toEqual({
-      auth: SIGNED_OUT,
-      undecided: false,
-      cookies: [],
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+  withRequests(
+    "reads the project's own cookie under the prefixed name over https",
+    async ({ server }) => {
+      sessionsMeAnswers(server, () => HttpResponse.json({ project_id: PROJECT, user_id: "u1" }));
 
-  it("reads the project's own cookie under the prefixed name over https", async () => {
-    backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
+      const resolved = await resolveSession(
+        request({ [OWN_HTTPS]: "mine" }, null, "https://app.example.com/"),
+        OPTIONS,
+      );
 
-    const resolved = await resolveSession(
-      request({ [OWN_HTTPS]: "mine" }, null, "https://app.example.com/"),
-      OPTIONS,
-    );
-
-    expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token: "mine" } });
-  });
+      expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token: "mine" } });
+    },
+  );
 
   // ADR 083: an old session cookie is no credential and no source of one.
-  it("neither reads nor copies a session cookie from before ADR 083", async () => {
-    const fetchMock = backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
+  withRequests(
+    "neither reads nor copies a session cookie from before ADR 083",
+    async ({ requests }) => {
+      const resolved = await resolveSession(
+        request({ __nextgen_session: "old", __nextgen_session_proj_app: "old" }),
+        OPTIONS,
+      );
 
-    const resolved = await resolveSession(
-      request({ __nextgen_session: "old", __nextgen_session_proj_app: "old" }),
-      OPTIONS,
-    );
+      expect(resolved).toEqual({
+        auth: SIGNED_OUT,
+        undecided: false,
+        cookies: [],
+      });
+      expect(requests).toEqual([]);
+    },
+  );
 
-    expect(resolved).toEqual({
-      auth: SIGNED_OUT,
-      undecided: false,
-      cookies: [],
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("clears with Secure where the app is served over https", async () => {
-    backend(() => new Response(null, { status: 401 }));
+  withRequests("clears with Secure where the app is served over https", async ({ server }) => {
+    sessionsMeAnswers(server, () => new HttpResponse(null, { status: 401 }));
 
     const resolved = await resolveSession(
       request({ [OWN_HTTPS]: "dead" }, null, "https://app.example.com/"),
@@ -2024,42 +2098,45 @@ describe("resolveSession", () => {
     ]);
   });
 
-  it("signs in no one, and touches no cookie, without a project", async () => {
-    const fetchMock = backend(() => Response.json({ project_id: PROJECT, user_id: "u1" }));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  withRequests(
+    "signs in no one, and touches no cookie, without a project",
+    async ({ requests }) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const resolved = await resolveSession(request({ [OWN]: "x", [SHARED]: "y" }), {
-      ...OPTIONS,
-      projectId: undefined,
-    });
+      const resolved = await resolveSession(request({ [OWN]: "x", [SHARED]: "y" }), {
+        ...OPTIONS,
+        projectId: undefined,
+      });
 
-    expect(resolved).toEqual({
-      auth: SIGNED_OUT,
-      undecided: false,
-      cookies: [],
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      expect(resolved).toEqual({
+        auth: SIGNED_OUT,
+        undecided: false,
+        cookies: [],
+      });
+      expect(requests).toEqual([]);
+    },
+  );
 
-  it.each([
+  withRequests.for([
     ["the project's own cookie", { [OWN]: "opaque-token" }],
     ["the server's cookie", { [SHARED]: "opaque-token" }],
-  ])("hands an opaque session in %s on unchecked when told to", async (_label, cookies) => {
-    const fetchMock = backend(() => new Response(null, { status: 401 }));
+  ])(
+    "hands an opaque session in %s on unchecked when told to",
+    async ([_label, cookies], { requests }) => {
+      const resolved = await resolveSession(request(cookies), {
+        ...OPTIONS,
+        checkOpaqueSession: false,
+      });
 
-    const resolved = await resolveSession(request(cookies), {
-      ...OPTIONS,
-      checkOpaqueSession: false,
-    });
-
-    expect(resolved).toEqual({
-      auth: SIGNED_OUT,
-      undecided: false,
-      cookies: [],
-      unchecked: "opaque-token",
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      expect(resolved).toEqual({
+        auth: SIGNED_OUT,
+        undecided: false,
+        cookies: [],
+        unchecked: "opaque-token",
+      });
+      expect(requests).toEqual([]);
+    },
+  );
 
   describe("with JWTs", () => {
     const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -2086,16 +2163,23 @@ describe("resolveSession", () => {
       return `${signing}.${createSign("SHA256").update(signing).sign(privateKey).toString("base64url")}`;
     }
 
-    /** Serves the JWKS, and answers `GET /projects/proj_app/sessions/me` with `sessionsMe`. */
-    function keysAnd(sessionsMe: () => Response = () => new Response(null, { status: 500 })) {
-      const fetchMock = vi.fn(async (url: string | URL) =>
-        String(url).endsWith("/auth/keys") ? Response.json({ keys: [jwk] }) : sessionsMe(),
+    /**
+     * Serves the JWKS with the test key, and answers every session read with `sessionsMe`.
+     *
+     * @param server - The mock server of the running test.
+     * @param sessionsMe - The answer to each session read.
+     */
+    function keysAnd(
+      server: SetupServer,
+      sessionsMe: () => Response = () => new HttpResponse(null, { status: 500 }),
+    ): void {
+      server.use(
+        http.get(`${OPTIONS.url}/auth/keys`, () => HttpResponse.json({ keys: [jwk] })),
+        http.get("*/projects/:project_id/sessions/me", sessionsMe),
       );
-      vi.stubGlobal("fetch", fetchMock);
-      return fetchMock;
     }
 
-    it.each([
+    withRequests.for([
       ["a JWT of this project", {}, { signedIn: true, cookies: [] }],
       ["a JWT of another project", { aud: "proj_other" }, { signedIn: false, cookies: [] }],
       [
@@ -2104,8 +2188,8 @@ describe("resolveSession", () => {
         { signedIn: false, cookies: [CLEARED] },
       ],
       ["an expired JWT", { exp: 1 }, { signedIn: false, cookies: [CLEARED] }],
-    ])("judges a cookie holding %s", async (_label, claims, expected) => {
-      keysAnd();
+    ])("judges a cookie holding %s", async ([_label, claims, expected], { server }) => {
+      keysAnd(server);
 
       const { auth, cookies, undecided } = await resolveSession(
         request({ [OWN]: jwt(claims) }),
@@ -2123,13 +2207,13 @@ describe("resolveSession", () => {
     });
 
     // Judging a JWT takes no call to the backend, so it is judged either way.
-    it.each([
+    withRequests.for([
       ["a JWT of this project", {}, { signedIn: true, cookies: [] }],
       ["an expired JWT", { exp: 1 }, { signedIn: false, cookies: [CLEARED] }],
     ])(
       "judges a cookie holding %s when told not to check an opaque one",
-      async (_label, claims, expected) => {
-        keysAnd();
+      async ([_label, claims, expected], { server }) => {
+        keysAnd(server);
 
         const { auth, cookies, unchecked } = await resolveSession(request({ [OWN]: jwt(claims) }), {
           ...OPTIONS,
@@ -2147,75 +2231,86 @@ describe("resolveSession", () => {
       },
     );
 
-    it("copies a JWT of this project out of the server's cookie, for as long as it lives", async () => {
-      backend(() => Response.json({ keys: [jwk] }));
-      const token = jwt();
+    withRequests(
+      "copies a JWT of this project out of the server's cookie, for as long as it lives",
+      async ({ server }) => {
+        keysAnd(server);
+        const token = jwt();
 
-      const resolved = await resolveSession(request({ [SHARED]: token }), OPTIONS);
+        const resolved = await resolveSession(request({ [SHARED]: token }), OPTIONS);
 
-      expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token } });
-      expect(resolved.cookies).toHaveLength(1);
-      expect(resolved.cookies[0]).toMatchObject({ name: OWN, value: token });
-      expect(resolved.cookies[0]?.maxAge).toBeGreaterThan(590);
-    });
+        expect(resolved.auth).toMatchObject({ isAuthenticated: true, session: { token } });
+        expect(resolved.cookies).toHaveLength(1);
+        expect(resolved.cookies[0]).toMatchObject({ name: OWN, value: token });
+        expect(resolved.cookies[0]?.maxAge).toBeGreaterThan(590);
+      },
+    );
 
     // A Bearer token and the cookie are separate credentials: a Bearer token that
     // is not this app's leaves the cookie to be judged on its own.
-    it.each([
+    withRequests.for([
       ["of another project", jwt({ sub: "bearer-user", aud: "proj_other" })],
       ["without a user", jwt({ sub: undefined })],
       ["that fails verification", `${jwt({ sub: "bearer-user" }).slice(0, -4)}AAAA`],
       ["that is no JWT", "opaque-bearer"],
-    ])("judges the cookie on its own behind a Bearer token %s", async (_label, bearer) => {
-      const fetchMock = keysAnd(() =>
-        Response.json({ project_id: PROJECT, user_id: "cookie-user" }),
-      );
+    ])(
+      "judges the cookie on its own behind a Bearer token %s",
+      async ([_label, bearer], { server, requests }) => {
+        keysAnd(server, () => HttpResponse.json({ project_id: PROJECT, user_id: "cookie-user" }));
 
-      const resolved = await resolveSession(request({ [OWN]: "opaque-token" }, bearer), OPTIONS);
+        const resolved = await resolveSession(request({ [OWN]: "opaque-token" }, bearer), OPTIONS);
 
-      expect(resolved).toMatchObject({
-        auth: { isAuthenticated: true, session: { userId: "cookie-user", token: "opaque-token" } },
-        undecided: false,
-        cookies: [],
-      });
-      expect(fetchMock).toHaveBeenCalledWith(
-        `${OPTIONS.url}/api/v1/projects/${PROJECT}/sessions/me`,
-        expect.anything(),
-      );
-    });
+        expect(resolved).toMatchObject({
+          auth: {
+            isAuthenticated: true,
+            session: { userId: "cookie-user", token: "opaque-token" },
+          },
+          undecided: false,
+          cookies: [],
+        });
+        expect(requests.map((recorded) => recorded.url)).toContain(
+          `${OPTIONS.url}/api/v1/projects/${PROJECT}/sessions/me`,
+        );
+      },
+    );
 
-    it("judges a JWT cookie on its own behind a Bearer token that signs no one in", async () => {
-      keysAnd();
-      const token = jwt();
+    withRequests(
+      "judges a JWT cookie on its own behind a Bearer token that signs no one in",
+      async ({ server }) => {
+        keysAnd(server);
+        const token = jwt();
 
-      const resolved = await resolveSession(
-        request({ [OWN]: token }, jwt({ aud: "proj_other" })),
-        OPTIONS,
-      );
+        const resolved = await resolveSession(
+          request({ [OWN]: token }, jwt({ aud: "proj_other" })),
+          OPTIONS,
+        );
 
-      expect(resolved).toMatchObject({
-        auth: { isAuthenticated: true, session: { token } },
-        undecided: false,
-        cookies: [],
-      });
-    });
+        expect(resolved).toMatchObject({
+          auth: { isAuthenticated: true, session: { token } },
+          undecided: false,
+          cookies: [],
+        });
+      },
+    );
 
-    it("keeps a dead cookie it never judged behind a Bearer token that signs in", async () => {
-      const fetchMock = keysAnd(() => new Response(null, { status: 401 }));
-      const bearer = jwt({ sub: "bearer-user" });
+    withRequests(
+      "keeps a dead cookie it never judged behind a Bearer token that signs in",
+      async ({ server, requests }) => {
+        keysAnd(server, () => new HttpResponse(null, { status: 401 }));
+        const bearer = jwt({ sub: "bearer-user" });
 
-      const resolved = await resolveSession(request({ [OWN]: "opaque-token" }, bearer), OPTIONS);
+        const resolved = await resolveSession(request({ [OWN]: "opaque-token" }, bearer), OPTIONS);
 
-      expect(resolved).toMatchObject({
-        auth: { isAuthenticated: true, session: { userId: "bearer-user", token: bearer } },
-        undecided: false,
-        cookies: [],
-      });
-      expect(fetchMock).not.toHaveBeenCalledWith(
-        expect.stringContaining("/projects/proj_app/sessions/me"),
-        expect.anything(),
-      );
-    });
+        expect(resolved).toMatchObject({
+          auth: { isAuthenticated: true, session: { userId: "bearer-user", token: bearer } },
+          undecided: false,
+          cookies: [],
+        });
+        expect(
+          requests.filter((recorded) => recorded.url.includes("/projects/proj_app/sessions/me")),
+        ).toEqual([]);
+      },
+    );
   });
 });
 

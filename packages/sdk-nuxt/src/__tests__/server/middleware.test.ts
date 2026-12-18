@@ -3,11 +3,11 @@
  * for Nuxt: this file is the glue between its cases and this SDK's handler.
  */
 
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { it as mockIt } from "@zitadel/api-mock/vitest";
 import type { EventHandler, H3Event, H3EventContext } from "h3";
 
 import { createApp, toWebHandler } from "h3";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
@@ -17,6 +17,29 @@ import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middlewar
 
 import { createZitadelMiddleware, getAuth } from "../../runtime/server/middleware";
 import { setRuntimeConfig } from "../stubs/nuxt-imports";
+
+/** The backend the proxied requests of this file go to. */
+const BACKEND = "http://zitadel.test";
+
+/**
+ * `it` with the backend at {@link BACKEND}, which answers every request with an empty JSON object,
+ * and `requests`: every request the backend received, in the order it arrived.
+ */
+const withBackend = mockIt.extend<{ requests: Request[] }>({
+  requests: [
+    async ({ server }, use) => {
+      const requests: Request[] = [];
+      server.use(
+        http.all(`${BACKEND}/*`, ({ request }) => {
+          requests.push(request);
+          return HttpResponse.json({});
+        }),
+      );
+      await use(requests);
+    },
+    { auto: true },
+  ],
+});
 
 // Each case starts from an app that sets no runtime config.
 beforeEach(() => {
@@ -113,23 +136,12 @@ describe("an empty backend URL", () => {
     vi.unstubAllEnvs();
   });
 
-  it("counts as unset, so the proxy uses the next source", async () => {
-    const requested: string[] = [];
-    const backend = createServer((request, response) => {
-      requested.push(request.url ?? "");
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-    vi.stubEnv("ZITADEL_URL", `http://127.0.0.1:${port}`);
+  withBackend("counts as unset, so the proxy uses the next source", async ({ requests }) => {
+    vi.stubEnv("ZITADEL_URL", BACKEND);
 
-    try {
-      await serve("http://localhost:3000/__nextgen/ping", {}, { url: "" });
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
+    await serve("http://localhost:3000/__nextgen/ping", {}, { url: "" });
 
-    expect(requested).toEqual(["/ping"]);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(["/ping"]);
   });
 });
 
@@ -138,35 +150,25 @@ describe("an empty project secret", () => {
     vi.unstubAllEnvs();
   });
 
-  it.each([
-    ["", "", undefined],
+  withBackend.for([
+    ["", "", null],
     ["", "from-env", "Bearer from-env"],
     ["from-option", "from-env", "Bearer from-option"],
-  ])("with option %j and environment %j sends %s", async (option, environment, expected) => {
-    let authorization: string | undefined;
-    let requested = false;
-    const backend = createServer((request, response) => {
-      requested = true;
-      authorization = request.headers.authorization;
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-    vi.stubEnv("ZITADEL_PROJECT_SECRET", environment);
+  ])(
+    "with option %j and environment %j sends %s",
+    async ([option, environment, expected], { requests }) => {
+      vi.stubEnv("ZITADEL_PROJECT_SECRET", environment);
 
-    try {
       await serve(
         "http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange",
         { method: "POST" },
-        { url: `http://127.0.0.1:${port}`, projectSecret: option },
+        { url: BACKEND, projectSecret: option },
       );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
 
-    expect(requested).toBe(true);
-    expect(authorization).toBe(expected);
-  });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.headers.get("authorization")).toBe(expected);
+    },
+  );
 });
 
 describe("proxied OAuth paths of another project", () => {
@@ -185,26 +187,14 @@ describe("proxied OAuth paths of another project", () => {
     expect(served.status).toBe(404);
   });
 
-  it("forwards the issuer of its own project to the backend", async () => {
-    const requested: string[] = [];
-    const backend = createServer((request, response) => {
-      requested.push(request.url ?? "");
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
+  withBackend("forwards the issuer of its own project to the backend", async ({ requests }) => {
+    await serve(
+      "http://localhost:3000/__nextgen/oauth/project/x",
+      {},
+      { url: BACKEND, projectId: "project" },
+    );
 
-    try {
-      await serve(
-        "http://localhost:3000/__nextgen/oauth/project/x",
-        {},
-        { url: `http://127.0.0.1:${port}`, projectId: "project" },
-      );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(requested).toEqual(["/oauth/project/x"]);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual(["/oauth/project/x"]);
   });
 });
 
@@ -227,30 +217,20 @@ describe("an unsafe login path", () => {
 });
 
 describe("a cleared session cookie", () => {
-  it("carries Max-Age=0 and Secure over https", async () => {
-    const backend = createServer((_request, response) => {
-      response.statusCode = 401;
-      response.end();
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-    let cleared: string | undefined;
+  withBackend("carries Max-Age=0 and Secure over https", async ({ server }) => {
+    server.use(http.all(`${BACKEND}/*`, () => new HttpResponse(null, { status: 401 })));
 
-    try {
-      const served = await serve(
-        "https://localhost:3000/admin",
-        {
-          headers: {
-            cookie: "__Host-zitadel_session_project=dead",
-            "x-forwarded-proto": "https",
-          },
+    const served = await serve(
+      "https://localhost:3000/admin",
+      {
+        headers: {
+          cookie: "__Host-zitadel_session_project=dead",
+          "x-forwarded-proto": "https",
         },
-        { url: `http://127.0.0.1:${port}`, projectId: "project", protectedRoutes: ["/admin"] },
-      );
-      cleared = served.headers.getSetCookie()[0];
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
+      },
+      { url: BACKEND, projectId: "project", protectedRoutes: ["/admin"] },
+    );
+    const cleared = served.headers.getSetCookie()[0];
 
     expect(cleared).toMatch(/^__Host-zitadel_session_project=;/);
     expect(cleared).toMatch(/; Max-Age=0(;|$)/i);
@@ -271,118 +251,78 @@ describe("a request with the internal auth header", () => {
 });
 
 describe("proxied request headers", () => {
-  it("reach the backend with the empty ones, without the hop-by-hop ones", async () => {
-    let received: Record<string, string | string[] | undefined> = {};
-    const backend = createServer((request, response) => {
-      received = request.headers;
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
+  withBackend(
+    "reach the backend with the empty ones, without the hop-by-hop ones",
+    async ({ requests }) => {
       await serve(
         "http://localhost:3000/__nextgen/ping",
         { headers: { "x-custom": "kept", "x-empty": "", "keep-alive": "timeout=5" } },
-        { url: `http://127.0.0.1:${port}` },
+        { url: BACKEND },
       );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
 
-    expect(received["x-custom"]).toBe("kept");
-    expect(received["x-empty"]).toBe("");
-    expect(received["keep-alive"]).toBeUndefined();
-  });
+      const [received] = requests;
+      expect(received?.headers.get("x-custom")).toBe("kept");
+      expect(received?.headers.get("x-empty")).toBe("");
+      expect(received?.headers.get("keep-alive")).toBeNull();
+    },
+  );
 });
 
 describe("proxied requests without a body", () => {
-  it("reach the backend as a POST with no body", async () => {
-    const received: { method?: string; body: string }[] = [];
-    const backend = createServer((request, response) => {
-      const chunks: Buffer[] = [];
-      request.on("data", (chunk: Buffer) => chunks.push(chunk));
-      request.on("end", () => {
-        received.push({ method: request.method, body: Buffer.concat(chunks).toString() });
-        response.end("{}");
-      });
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-    let status = 0;
+  withBackend("reach the backend as a POST with no body", async ({ requests }) => {
+    const served = await serve(
+      "http://localhost:3000/__nextgen/ping",
+      { method: "POST" },
+      { url: BACKEND },
+    );
 
-    try {
-      const served = await serve(
-        "http://localhost:3000/__nextgen/ping",
-        { method: "POST" },
-        { url: `http://127.0.0.1:${port}` },
-      );
-      status = served.status;
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(status).toBe(200);
-    expect(received).toEqual([{ method: "POST", body: "" }]);
+    expect(served.status).toBe(200);
+    expect(requests.map((request) => request.method)).toEqual(["POST"]);
+    expect(await requests[0]?.text()).toBe("");
   });
 });
 
 describe("a proxied redirect", () => {
-  it("keeps a path that starts with two slashes on the origin of the request", async () => {
-    const backend = createServer((_request, response) => {
-      const { port } = backend.address() as AddressInfo;
-      response.writeHead(302, { location: `http://127.0.0.1:${port}//evil.example/x?a=1` });
-      response.end();
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-    let status = 0;
-    let location: string | null = null;
-
-    try {
-      const served = await serve(
-        "http://localhost:3000/__nextgen/ping",
-        {},
-        { url: `http://127.0.0.1:${port}` },
+  withBackend(
+    "keeps a path that starts with two slashes on the origin of the request",
+    async ({ server }) => {
+      server.use(
+        http.all(
+          `${BACKEND}/*`,
+          () =>
+            new HttpResponse(null, {
+              status: 302,
+              headers: { location: `${BACKEND}//evil.example/x?a=1` },
+            }),
+        ),
       );
-      status = served.status;
-      location = served.headers.get("location");
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
 
-    expect(status).toBe(302);
-    expect(location).toBe("http://localhost:3000/evil.example/x?a=1");
-  });
+      const served = await serve("http://localhost:3000/__nextgen/ping", {}, { url: BACKEND });
+
+      expect(served.status).toBe(302);
+      expect(served.headers.get("location")).toBe("http://localhost:3000/evil.example/x?a=1");
+    },
+  );
 });
 
 describe("a handoff exchange", () => {
-  it.each([
+  withBackend.for([
     [{ "sec-fetch-site": "same-origin" }, "Bearer secret"],
     [{ "sec-fetch-site": "cross-site" }, null],
     [{ origin: "http://localhost:3000" }, "Bearer secret"],
     [{ origin: "http://evil.example" }, null],
-  ])("sent with %j reaches the server with the authorization %s", async (headers, expected) => {
-    let authorization: string | null = null;
-    const backend = createServer((request, response) => {
-      authorization = request.headers.authorization ?? null;
-      response.end();
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
+  ])(
+    "sent with %j reaches the server with the authorization %s",
+    async ([headers, expected], { requests }) => {
       await serve(
         "http://localhost:3000/__nextgen/projects/proj_test/sessions/exchange",
         { method: "POST", headers },
-        { url: `http://127.0.0.1:${port}`, projectId: "project", projectSecret: "secret" },
+        { url: BACKEND, projectId: "project", projectSecret: "secret" },
       );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
 
-    expect(authorization).toBe(expected);
-  });
+      expect(requests[0]?.headers.get("authorization") ?? null).toBe(expected);
+    },
+  );
 });
 
 describe("a login redirect", () => {

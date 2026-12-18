@@ -66,6 +66,7 @@
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
+    "msw": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",

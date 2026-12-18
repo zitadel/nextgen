@@ -7,10 +7,48 @@
 
 import type { ZitadelAuthResult, ZitadelMiddlewareOptions } from "@zitadel/sdk-core/middleware";
 
+import type { SetupServer } from "@zitadel/api-mock/vitest";
+
+import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { clearJwksCache } from "@zitadel/sdk-core/jwt";
 import { clearSessionCheckCache } from "@zitadel/sdk-core/middleware";
+import { HttpResponse, http } from "msw";
 import { createSign, generateKeyPairSync } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+
+/**
+ * The mock server the running case answers the upstream with. The `upstream` fixture sets it for
+ * each case, so the helpers below install their answers on the server the case uses.
+ */
+let upstream: SetupServer | undefined;
+
+/**
+ * The server the running case answers the upstream with.
+ *
+ * @returns The `msw/node` server of the running case.
+ * @throws When a case runs outside the `upstream` fixture.
+ */
+function answering(): SetupServer {
+  if (upstream === undefined) {
+    throw new Error("No upstream server: the case did not run under the upstream fixture");
+  }
+  return upstream;
+}
+
+/**
+ * The `it` of this contract: the api-mock fixtures, plus an `upstream` fixture that gives every
+ * case the server its helpers answer the upstream with.
+ */
+const it = mockIt.extend<{ upstream: undefined }>({
+  upstream: [
+    async ({ server }, use) => {
+      upstream = server;
+      await use(undefined);
+      upstream = undefined;
+    },
+    { auto: true },
+  ],
+});
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -102,11 +140,10 @@ function signer() {
 /** Replaces `fetch` with a stub that records every upstream call. */
 function captureFetch(response: () => Response = () => new Response("{}", { status: 200 })) {
   const calls: { url: string; headers: Headers }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockImplementation((url: string, init: RequestInit) => {
-      calls.push({ url: String(url), headers: new Headers(init?.headers) });
-      return Promise.resolve(response());
+  answering().use(
+    http.all("*", ({ request }) => {
+      calls.push({ url: request.url, headers: new Headers(request.headers) });
+      return response();
     }),
   );
   return calls;
@@ -114,22 +151,17 @@ function captureFetch(response: () => Response = () => new Response("{}", { stat
 
 /** Fails the opaque-session lookup on the network, as a backend that is down does. */
 function sessionsMeUnreachable(): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      throw new TypeError("fetch failed");
-    }),
-  );
+  answering().use(http.all("*", () => HttpResponse.error()));
 }
 
 /** Never answers the opaque-session lookup: it ends only when its signal aborts. */
 function sessionsMeSilent(): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(
-      (_url: string, init?: RequestInit) =>
+  answering().use(
+    http.all(
+      "*",
+      ({ request }) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          request.signal.addEventListener("abort", () => reject(request.signal.reason));
         }),
     ),
   );
@@ -179,19 +211,21 @@ function signOutBackend(
   check: () => Response,
 ): { method: string; cookie: string | null; csrf: string | null }[] {
   const calls: { method: string; cookie: string | null; csrf: string | null }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const method = init?.method ?? "GET";
-      const headers = new Headers(init?.headers);
-      calls.push({ method, cookie: headers.get("cookie"), csrf: headers.get("x-zitadel-csrf") });
+  answering().use(
+    http.all("*", ({ request }) => {
+      const { method } = request;
+      calls.push({
+        method,
+        cookie: request.headers.get("cookie"),
+        csrf: request.headers.get("x-zitadel-csrf"),
+      });
       if (method === "DELETE") {
         return new Response(null, {
           status: 204,
           headers: { "set-cookie": `${SHARED}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` },
         });
       }
-      return new URL(url).pathname === "/api/v1/projects/proj_app/sessions/me/csrf"
+      return new URL(request.url).pathname === "/api/v1/projects/proj_app/sessions/me/csrf"
         ? Response.json({ csrf_token: "csrf" })
         : check();
     }),
@@ -265,9 +299,8 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
    * request fails.
    */
   function sessionsMe(response: Response): void {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => (adapter.checksSessionsOnPublicRoutes ? response : response.clone())),
+    answering().use(
+      http.all("*", () => (adapter.checksSessionsOnPublicRoutes ? response : response.clone())),
     );
   }
 
