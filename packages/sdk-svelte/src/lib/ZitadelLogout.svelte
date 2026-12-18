@@ -6,7 +6,7 @@
   import type { ZitadelLogoutProps } from './types';
   import { assignGiven } from './given';
   import { withDetail } from '@zitadel/sdk-core/types';
-  import { proxyPathAttr } from '@zitadel/sdk-core/config';
+    import { proxyPathAttr } from '@zitadel/sdk-core/types';
   import { onClient, serverOnly } from './attributes';
 
   let {

@@ -1,4 +1,5 @@
-import { proxyPathAttr, type ZitadelProject } from "@zitadel/sdk-core/config";
+import { type ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 import type { ZitadelLogout as ZitadelLogoutElement } from "@zitadel/components";
 import type { ZitadelLogoutHandlers, ZitadelSignoutDetail } from "@zitadel/sdk-core/types";
 

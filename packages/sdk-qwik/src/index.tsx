@@ -32,13 +32,12 @@ import { sessionGate, sessionStore } from "@zitadel/sdk-core/session";
 import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
-  flagAttr,
   getApi,
   getZitadelConfig,
-  proxyPathAttr,
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr, proxyPathAttr } from "@zitadel/sdk-core/types";
 
 import type { ZitadelWidgetAttributes } from "./types.js";
 

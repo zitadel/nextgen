@@ -1,13 +1,12 @@
 import { createComponent, type EventName } from "@lit/react";
 import {
   configureZitadel,
-  flagAttr,
   getApi,
   getZitadelConfig,
-  proxyPathAttr,
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr, proxyPathAttr } from "@zitadel/sdk-core/types";
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,

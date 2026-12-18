@@ -16,12 +16,12 @@ import { sessionGate } from "@zitadel/sdk-core/session";
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
-  flagAttr,
   getApi,
   getZitadelConfig,
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr } from "@zitadel/sdk-core/types";
 
 import type {
   ZitadelFlowCompleteDetail,

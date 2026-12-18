@@ -6,7 +6,7 @@
   import type { ZitadelSessionProps } from './types';
   import { assignGiven } from './given';
   import { withDetail } from '@zitadel/sdk-core/types';
-  import { flagAttr, proxyPathAttr } from '@zitadel/sdk-core/config';
+    import { flagAttr, proxyPathAttr } from '@zitadel/sdk-core/types';
   import { onClient, serverOnly } from './attributes';
 
   let {
