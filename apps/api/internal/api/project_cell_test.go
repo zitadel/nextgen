@@ -52,7 +52,10 @@ func TestProjectCellRefusal(t *testing.T) {
 	require.NoError(t, projectCellRefusal("proj_local_01KWH1P4MYS7F0N9WD3P2E4YM5", "local"))
 	require.NoError(t, projectCellRefusal(domain.PlatformProjectID, "local"), "the platform project is no cell's")
 	require.ErrorIs(t, projectCellRefusal("proj_eu1_01KWH1P4MYS7F0N9WD3P2E4YM5", "local"), domain.ErrRequestNotFound())
-	require.ErrorIs(t, projectCellRefusal("proj_01KWH1P4MYS7F0N9WD3P2E4YM5", "local"), domain.ErrRequestNotFound())
+	require.NoError(t, projectCellRefusal("proj_01KWH1P4MYS7F0N9WD3P2E4YM5", "local"),
+		"an upgraded `all` server holds the projects a release before cells created")
+	require.ErrorIs(t, projectCellRefusal("proj_01KWH1P4MYS7F0N9WD3P2E4YM5", "eu1"), domain.ErrRequestNotFound(),
+		"no other cell holds them")
 	require.ErrorIs(t, projectCellRefusal("proj_local_01KWH1P4MYS7F0N9WD3P2E4YM5", ""), domain.ErrRequestNotFound(),
 		"a server with no cell holds no project")
 }
