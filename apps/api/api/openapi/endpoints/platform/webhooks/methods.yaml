@@ -103,6 +103,9 @@ post:
     Creates a webhook for the project in `project_id` and returns it with its
     signing secret.
 
+    The create records a `webhook.created` event, which never holds the
+    secret.
+
     The server then POSTs each of the project's events whose type is in
     `event_types` to `url`, one event per request, signed with the secret.
     Delivery starts with the events stored after this call: a new webhook
@@ -205,7 +208,7 @@ post:
       $ref: ../../webhooks/errors/createWebhook-conflict.yaml
       description: The project already holds 10 webhooks. Delete one with `deleteWebhook` first.
     '500':
-      $ref: ../../../components/responses/internal-server-error-response.yaml
+      $ref: ../../webhooks/errors/createWebhook-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':

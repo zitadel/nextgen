@@ -857,6 +857,8 @@ type Invoker interface {
 	//
 	// Creates a webhook for the project in `project_id` and returns it with its signing secret.
 	//
+	// The create records a `webhook.created` event, which never holds the secret.
+	//
 	// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
 	// event per request, signed with the secret. Delivery starts with the events stored after this call: a
 	// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
@@ -1123,6 +1125,8 @@ type Invoker interface {
 	// CreateWebhook invokes createWebhook operation.
 	//
 	// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+	//
+	// The create records a `webhook.created` event, which never holds the secret.
 	//
 	// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
 	// event per request, signed with the secret. Delivery starts with the events stored after this call: a
@@ -1438,6 +1442,8 @@ type Invoker interface {
 	// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
 	// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
 	//
+	// The delete records a `webhook.deleted` event.
+	//
 	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 	// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
 	//
@@ -1556,6 +1562,8 @@ type Invoker interface {
 	//
 	// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
 	// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+	//
+	// The delete records a `webhook.deleted` event.
 	//
 	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 	// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
@@ -4326,6 +4334,8 @@ type Invoker interface {
 	// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
 	// within those 24 hours drops the older of the two secrets at once.
 	//
+	// The rotation records a `webhook.secret_rotated` event, which holds neither secret.
+	//
 	// A repeated request rotates again. After a lost response that means the secret nobody received
 	// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
 	// Give the endpoint the secret of the second response right away, since it refuses every delivery
@@ -4347,6 +4357,8 @@ type Invoker interface {
 	// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
 	// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
 	// within those 24 hours drops the older of the two secrets at once.
+	//
+	// The rotation records a `webhook.secret_rotated` event, which holds neither secret.
 	//
 	// A repeated request rotates again. After a lost response that means the secret nobody received
 	// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
@@ -4872,6 +4884,9 @@ type Invoker interface {
 	// with `400`. `url` and `event_types` follow the rules `createWebhook`
 	// (`POST /projects/{project_id}/webhooks`) states.
 	//
+	// The update records a `webhook.updated` event that holds the fields the body named, with their new
+	// values.
+	//
 	// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
 	// project's events. The signing secret stays the same.
 	//
@@ -4950,6 +4965,9 @@ type Invoker interface {
 	// Fields you leave out keep their value. The body names at least one field: an empty body is refused
 	// with `400`. `url` and `event_types` follow the rules `createWebhook`
 	// (`POST /projects/{project_id}/webhooks`) states.
+	//
+	// The update records a `webhook.updated` event that holds the fields the body named, with their new
+	// values.
 	//
 	// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
 	// project's events. The signing secret stays the same.
@@ -9790,6 +9808,8 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 //
 // Creates a webhook for the project in `project_id` and returns it with its signing secret.
 //
+// The create records a `webhook.created` event, which never holds the secret.
+//
 // The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
 // event per request, signed with the secret. Delivery starts with the events stored after this call: a
 // new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
@@ -11550,6 +11570,8 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // CreateWebhook invokes createWebhook operation.
 //
 // Creates a webhook for the project in `project_id` and returns it with its signing secret.
+//
+// The create records a `webhook.created` event, which never holds the secret.
 //
 // The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
 // event per request, signed with the secret. Delivery starts with the events stored after this call: a
@@ -13526,6 +13548,8 @@ func (c *Client) sendDeletePlatformVariable(ctx context.Context, params DeletePl
 // This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
 // `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
 //
+// The delete records a `webhook.deleted` event.
+//
 // Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 // signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
 //
@@ -14644,6 +14668,8 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 //
 // This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
 // `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+//
+// The delete records a `webhook.deleted` event.
 //
 // Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
 // signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
@@ -43725,6 +43751,8 @@ func (c *Client) sendRotatePlatformApplicationClientSecret(ctx context.Context, 
 // secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
 // within those 24 hours drops the older of the two secrets at once.
 //
+// The rotation records a `webhook.secret_rotated` event, which holds neither secret.
+//
 // A repeated request rotates again. After a lost response that means the secret nobody received
 // becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
 // Give the endpoint the secret of the second response right away, since it refuses every delivery
@@ -43887,6 +43915,8 @@ func (c *Client) sendRotatePlatformWebhookSecret(ctx context.Context, params Rot
 // `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
 // secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
 // within those 24 hours drops the older of the two secrets at once.
+//
+// The rotation records a `webhook.secret_rotated` event, which holds neither secret.
 //
 // A repeated request rotates again. After a lost response that means the secret nobody received
 // becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
@@ -46838,6 +46868,9 @@ func (c *Client) sendUpdatePlatformUser(ctx context.Context, request *PatchUserR
 // with `400`. `url` and `event_types` follow the rules `createWebhook`
 // (`POST /projects/{project_id}/webhooks`) states.
 //
+// The update records a `webhook.updated` event that holds the fields the body named, with their new
+// values.
+//
 // A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
 // project's events. The signing secret stays the same.
 //
@@ -47568,6 +47601,9 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 // Fields you leave out keep their value. The body names at least one field: an empty body is refused
 // with `400`. `url` and `event_types` follow the rules `createWebhook`
 // (`POST /projects/{project_id}/webhooks`) states.
+//
+// The update records a `webhook.updated` event that holds the fields the body named, with their new
+// values.
 //
 // A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
 // project's events. The signing secret stays the same.

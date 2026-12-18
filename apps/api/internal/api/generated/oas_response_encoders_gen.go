@@ -4546,7 +4546,7 @@ func encodeCreatePlatformWebhookResponse(response CreatePlatformWebhookRes, w ht
 
 		return nil
 
-	case *InternalServerErrorResponse:
+	case *CreateWebhookInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6090,7 +6090,7 @@ func encodeCreateWebhookResponse(response CreateWebhookRes, w http.ResponseWrite
 
 		return nil
 
-	case *InternalServerErrorResponse:
+	case *CreateWebhookInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7480,7 +7480,7 @@ func encodeDeletePlatformWebhookResponse(response DeletePlatformWebhookRes, w ht
 
 		return nil
 
-	case *BadRequestResponse:
+	case *DeleteWebhookBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8236,7 +8236,7 @@ func encodeDeleteWebhookResponse(response DeleteWebhookRes, w http.ResponseWrite
 
 		return nil
 
-	case *BadRequestResponse:
+	case *DeleteWebhookBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -31728,7 +31728,7 @@ func encodeRotatePlatformWebhookSecretResponse(response RotatePlatformWebhookSec
 
 		return nil
 
-	case *BadRequestResponse:
+	case *RotateWebhookSecretBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -31776,7 +31776,7 @@ func encodeRotatePlatformWebhookSecretResponse(response RotatePlatformWebhookSec
 
 		return nil
 
-	case *InternalServerErrorResponse:
+	case *RotateWebhookSecretInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -31865,7 +31865,7 @@ func encodeRotateWebhookSecretResponse(response RotateWebhookSecretRes, w http.R
 
 		return nil
 
-	case *BadRequestResponse:
+	case *RotateWebhookSecretBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -31913,7 +31913,7 @@ func encodeRotateWebhookSecretResponse(response RotateWebhookSecretRes, w http.R
 
 		return nil
 
-	case *InternalServerErrorResponse:
+	case *RotateWebhookSecretInternalServerError:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))

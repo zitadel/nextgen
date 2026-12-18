@@ -120,6 +120,10 @@ var payloadByEventType = map[string]string{
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
+	"webhook.created":         "webhook-payload.yaml",
+	"webhook.updated":         "webhook-payload.yaml",
+	"webhook.deleted":         "empty-event-payload.yaml",
+	"webhook.secret_rotated":  "empty-event-payload.yaml",
 }
 
 // eventStatus says whether anything emits an event type, as the Path A/B,
@@ -309,6 +313,13 @@ var webhookByEventType = map[string]webhookDoc{
 	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
 		"team's role assignment was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
 		"The role assignment itself is recorded as `role_assignment.created`."},
+	"webhook.created": {description: "A webhook was created. `data` holds its `url` without the query, " +
+		"and never its signing secret."},
+	"webhook.updated": {description: "A webhook was updated, which includes enabling and disabling it. " +
+		"`data` holds the fields the update named, with their new values."},
+	"webhook.deleted": {description: "A webhook was deleted."},
+	"webhook.secret_rotated": {description: "A webhook's signing secret was rotated. The previous secret stays " +
+		"valid for 24 hours. The event carries neither secret."},
 }
 
 func main() {
