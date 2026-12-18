@@ -7,6 +7,7 @@ import { afterEach, test } from "vitest";
 
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
 import { APP_RELEASE_PACKAGES } from "../../../scripts/release-manifest.mjs";
+// @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
 import { withWorkspaceTools } from "../../../scripts/dev-process.mjs";
 import {
   localRegistryPaths,
