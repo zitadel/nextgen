@@ -43,6 +43,9 @@ type CreateReleaseOutput struct {
 	Bundled []domain.ReleasePointer
 	// Findings lists what the release rules found, for a lenient Build only.
 	Findings []domain.ReleaseFinding
+	// NewConnections names the slugs of the connections a Build created, as
+	// opposed to revised.
+	NewConnections []string
 }
 
 type ListReleasesInput struct {

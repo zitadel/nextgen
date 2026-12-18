@@ -55023,6 +55023,9 @@
                   "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -55039,6 +55042,7 @@
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -55065,6 +55069,9 @@
               },
               "integrity.would_overwrite": {
                 "$ref": "#/components/examples/integrity-would_overwrite"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -56597,6 +56604,9 @@
                   "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -56612,6 +56622,7 @@
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -56635,6 +56646,9 @@
               },
               "integrity.would_overwrite": {
                 "$ref": "#/components/examples/integrity-would_overwrite"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -56965,6 +56979,9 @@
                   "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -56981,6 +56998,7 @@
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -57007,6 +57025,9 @@
               },
               "integrity.would_overwrite": {
                 "$ref": "#/components/examples/integrity-would_overwrite"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -58206,6 +58227,9 @@
                   "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -58221,6 +58245,7 @@
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -58244,6 +58269,9 @@
               },
               "integrity.would_overwrite": {
                 "$ref": "#/components/examples/integrity-would_overwrite"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -58935,6 +58963,9 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
@@ -58944,6 +58975,7 @@
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -58957,6 +58989,9 @@
               },
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -59279,6 +59314,9 @@
                   "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -59294,6 +59332,7 @@
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -59317,6 +59356,9 @@
               },
               "integrity.would_overwrite": {
                 "$ref": "#/components/examples/integrity-would_overwrite"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -62273,7 +62315,7 @@
       },
       "strict": {
         "name": "strict",
-        "description": "Refuse the save on a warning too. A save is refused only for what is\nwrong with the resource it saves: its document, or a link it makes to\nanother resource. What it leaves wrong with other resources, and the\nauthentication policy's requirements, do not stop it: they come back in\nthe `Zitadel-Warnings` header, a JSON array of `{resource, rule, field,\nmessage}`. With `strict`, they refuse the save with `422` and\n`integrity.would_break`, and nothing is written.\n",
+        "description": "Refuse the save on a warning too. A save is refused only for what is\nwrong with the resource it saves: its document, or a link it makes to\nanother resource. What it leaves wrong with other resources, and the\nauthentication policy's requirements, do not stop it: they come back in\nthe `Zitadel-Warnings` header, a JSON array of `{resource, rule, field,\nmessage}`. With `strict`, they refuse the save with `422` and\n`integrity.would_break`, and nothing is written.\n\nA project with no primary origin has nothing that serves a save: the\nresource is kept as a revision and the header warns `no_primary_origin`.\nAdd a primary origin, then save the configuration again.\n",
         "in": "query",
         "required": false,
         "schema": {

@@ -13,6 +13,9 @@ const (
 	// IntegrityRuleChangedOutsideApply names a live resource an apply would
 	// overwrite although it was last changed through the API or the console.
 	IntegrityRuleChangedOutsideApply = "changed_outside_apply"
+	// IntegrityRuleNoPrimaryOrigin warns that a save was kept but nothing
+	// serves it: the project has no primary origin.
+	IntegrityRuleNoPrimaryOrigin = "no_primary_origin"
 )
 
 // IntegrityFailure is one resource a change would break, or one that is

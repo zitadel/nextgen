@@ -16,6 +16,11 @@ const maxIntegrityApplyAttempts = 3
 // errIntegrityDryRun rolls a dry run's transaction back.
 var errIntegrityDryRun = errors.New("integrity: dry run")
 
+// ErrIntegrityNoPrimaryOrigin reports a save to a project with no primary
+// origin: nothing could serve it, so no configuration goes live. Nothing was
+// written; a single resource is then saved as a revision only.
+var ErrIntegrityNoPrimaryOrigin = errors.New("integrity: the project has no primary origin")
+
 // IntegrityApplyInput is a save to a project's live configuration.
 type IntegrityApplyInput struct {
 	// Bundle holds the resources to save. Everything else that is live is
@@ -45,6 +50,9 @@ type IntegrityApplyOutput struct {
 	// the save: a resource the save left unfit, and the requirements of the
 	// authentication policy.
 	Warnings []domain.IntegrityFailure
+	// NewConnections names the slugs of the connections the save created, as
+	// opposed to revised.
+	NewConnections []string
 }
 
 // IntegrityService saves a project's configuration: a save becomes the live
@@ -83,6 +91,12 @@ func (s *IntegrityService) Apply(ctx context.Context, input IntegrityApplyInput)
 		if _, lost := errors.AsType[*database.UniqueError](err); lost && attempt < maxIntegrityApplyAttempts {
 			continue
 		}
+		if errors.Is(err, ErrIntegrityNoPrimaryOrigin) {
+			return nil, err
+		}
+		if own, ok := ownDocumentError(err, input.FromFiles); ok {
+			return nil, own
+		}
 		if err != nil {
 			return nil, integrityError(err)
 		}
@@ -106,11 +120,15 @@ func (s *IntegrityService) apply(ctx context.Context, input IntegrityApplyInput)
 		deployments.v2Pool = bound
 
 		// Saves of one project run one at a time.
-		if err := stmts.LockProject(ctx, projectID); err != nil {
+		project, err := stmts.LockAndGetProject(ctx, projectID)
+		if err != nil {
 			if isNoRowFound(err) {
 				return domain.ErrProjectNotFound()
 			}
 			return err
+		}
+		if _, err := domain.PrimaryOrigins(project.Origins); err != nil {
+			return ErrIntegrityNoPrimaryOrigin
 		}
 		current, err := newestPrimary(ctx, stmts, projectID)
 		if err != nil {
@@ -165,7 +183,7 @@ func (s *IntegrityService) apply(ctx context.Context, input IntegrityApplyInput)
 		if err != nil {
 			return err
 		}
-		output = &IntegrityApplyOutput{Version: deployed.Deployment.ID, Content: content, Warnings: warnings}
+		output = &IntegrityApplyOutput{Version: deployed.Deployment.ID, Content: content, Warnings: warnings, NewConnections: built.NewConnections}
 		if input.DryRun {
 			if current != nil {
 				output.Version = current.ID
@@ -277,6 +295,30 @@ func liveContent(ctx context.Context, releases *releaseService, stmts AllStateme
 		pointers[i] = CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID}
 	}
 	return releases.loadContent(ctx, projectID, pointers)
+}
+
+// ownDocumentError answers a single save whose own document is invalid with
+// that document's error, as the save of that one resource always did: a
+// branding that names no colour stays brnd.invalid. A broken link the rules
+// name, such as a flow collecting a field its schema lacks, is refused like
+// any other, with the failure it names. ok is false for a save of files,
+// which can hold many resources, and for an error that is not about the
+// saved document.
+func ownDocumentError(err error, fromFiles bool) (_ domain.Error, ok bool) {
+	bundleErr, isBundle := errors.AsType[*BundleValidationError](err)
+	if fromFiles || !isBundle || len(bundleErr.Resources) != 1 {
+		return domain.Error{}, false
+	}
+	own := bundleErr.Resources[0].Err
+	if strings.HasPrefix(own.Code, domain.PrefixRelease.ErrorCodePrefix("")) {
+		return domain.Error{}, false
+	}
+	for _, failure := range integrityFailures("", own) {
+		if failure.Rule != domain.IntegrityRuleInvalid {
+			return domain.Error{}, false
+		}
+	}
+	return own, true
 }
 
 // integrityError turns what the build and the deployment answer into a

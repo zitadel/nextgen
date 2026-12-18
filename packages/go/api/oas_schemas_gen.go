@@ -17029,6 +17029,7 @@ type BuildReleaseConflict struct {
 	AppRegistered       AppRegistered
 	AppRevisionConflict AppRevisionConflict
 	ConnIssuerTaken     ConnIssuerTaken
+	SchAlreadyExists    SchAlreadyExists
 	PolRevisionConflict PolRevisionConflict
 }
 
@@ -17040,6 +17041,7 @@ const (
 	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
 	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
 	ConnIssuerTakenBuildReleaseConflict     BuildReleaseConflictType = "conn.issuer_taken"
+	SchAlreadyExistsBuildReleaseConflict    BuildReleaseConflictType = "sch.already_exists"
 	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
 )
 
@@ -17056,6 +17058,11 @@ func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
 // IsConnIssuerTaken reports whether BuildReleaseConflict is ConnIssuerTaken.
 func (s BuildReleaseConflict) IsConnIssuerTaken() bool {
 	return s.Type == ConnIssuerTakenBuildReleaseConflict
+}
+
+// IsSchAlreadyExists reports whether BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsBuildReleaseConflict
 }
 
 // IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
@@ -17123,6 +17130,27 @@ func (s BuildReleaseConflict) GetConnIssuerTaken() (v ConnIssuerTaken, ok bool) 
 func NewConnIssuerTakenBuildReleaseConflict(v ConnIssuerTaken) BuildReleaseConflict {
 	var s BuildReleaseConflict
 	s.SetConnIssuerTaken(v)
+	return s
+}
+
+// SetSchAlreadyExists sets BuildReleaseConflict to SchAlreadyExists.
+func (s *BuildReleaseConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsBuildReleaseConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsBuildReleaseConflict returns new BuildReleaseConflict from SchAlreadyExists.
+func NewSchAlreadyExistsBuildReleaseConflict(v SchAlreadyExists) BuildReleaseConflict {
+	var s BuildReleaseConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -101104,6 +101132,7 @@ type PublishBrandingConflict struct {
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
 	IntegrityWouldOverwrite  IntegrityWouldOverwrite
+	SchAlreadyExists         SchAlreadyExists
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -101119,6 +101148,7 @@ const (
 	ConnIssuerTakenPublishBrandingConflict          PublishBrandingConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishBrandingConflict PublishBrandingConflictType = "integrity.version_conflict"
 	IntegrityWouldOverwritePublishBrandingConflict  PublishBrandingConflictType = "integrity.would_overwrite"
+	SchAlreadyExistsPublishBrandingConflict         PublishBrandingConflictType = "sch.already_exists"
 	PolRevisionConflictPublishBrandingConflict      PublishBrandingConflictType = "pol.revision_conflict"
 	RelRevokedPublishBrandingConflict               PublishBrandingConflictType = "rel.revoked"
 )
@@ -101151,6 +101181,11 @@ func (s PublishBrandingConflict) IsIntegrityVersionConflict() bool {
 // IsIntegrityWouldOverwrite reports whether PublishBrandingConflict is IntegrityWouldOverwrite.
 func (s PublishBrandingConflict) IsIntegrityWouldOverwrite() bool {
 	return s.Type == IntegrityWouldOverwritePublishBrandingConflict
+}
+
+// IsSchAlreadyExists reports whether PublishBrandingConflict is SchAlreadyExists.
+func (s PublishBrandingConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsPublishBrandingConflict
 }
 
 // IsPolRevisionConflict reports whether PublishBrandingConflict is PolRevisionConflict.
@@ -101286,6 +101321,27 @@ func (s PublishBrandingConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldO
 func NewIntegrityWouldOverwritePublishBrandingConflict(v IntegrityWouldOverwrite) PublishBrandingConflict {
 	var s PublishBrandingConflict
 	s.SetIntegrityWouldOverwrite(v)
+	return s
+}
+
+// SetSchAlreadyExists sets PublishBrandingConflict to SchAlreadyExists.
+func (s *PublishBrandingConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsPublishBrandingConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if PublishBrandingConflict is SchAlreadyExists.
+func (s PublishBrandingConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsPublishBrandingConflict returns new PublishBrandingConflict from SchAlreadyExists.
+func NewSchAlreadyExistsPublishBrandingConflict(v SchAlreadyExists) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -102376,6 +102432,7 @@ type PublishConfigurationConflict struct {
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
 	IntegrityWouldOverwrite  IntegrityWouldOverwrite
+	SchAlreadyExists         SchAlreadyExists
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -102391,6 +102448,7 @@ const (
 	ConnIssuerTakenPublishConfigurationConflict          PublishConfigurationConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishConfigurationConflict PublishConfigurationConflictType = "integrity.version_conflict"
 	IntegrityWouldOverwritePublishConfigurationConflict  PublishConfigurationConflictType = "integrity.would_overwrite"
+	SchAlreadyExistsPublishConfigurationConflict         PublishConfigurationConflictType = "sch.already_exists"
 	PolRevisionConflictPublishConfigurationConflict      PublishConfigurationConflictType = "pol.revision_conflict"
 	RelRevokedPublishConfigurationConflict               PublishConfigurationConflictType = "rel.revoked"
 )
@@ -102423,6 +102481,11 @@ func (s PublishConfigurationConflict) IsIntegrityVersionConflict() bool {
 // IsIntegrityWouldOverwrite reports whether PublishConfigurationConflict is IntegrityWouldOverwrite.
 func (s PublishConfigurationConflict) IsIntegrityWouldOverwrite() bool {
 	return s.Type == IntegrityWouldOverwritePublishConfigurationConflict
+}
+
+// IsSchAlreadyExists reports whether PublishConfigurationConflict is SchAlreadyExists.
+func (s PublishConfigurationConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsPublishConfigurationConflict
 }
 
 // IsPolRevisionConflict reports whether PublishConfigurationConflict is PolRevisionConflict.
@@ -102558,6 +102621,27 @@ func (s PublishConfigurationConflict) GetIntegrityWouldOverwrite() (v IntegrityW
 func NewIntegrityWouldOverwritePublishConfigurationConflict(v IntegrityWouldOverwrite) PublishConfigurationConflict {
 	var s PublishConfigurationConflict
 	s.SetIntegrityWouldOverwrite(v)
+	return s
+}
+
+// SetSchAlreadyExists sets PublishConfigurationConflict to SchAlreadyExists.
+func (s *PublishConfigurationConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsPublishConfigurationConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if PublishConfigurationConflict is SchAlreadyExists.
+func (s PublishConfigurationConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsPublishConfigurationConflict returns new PublishConfigurationConflict from SchAlreadyExists.
+func NewSchAlreadyExistsPublishConfigurationConflict(v SchAlreadyExists) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -103045,6 +103129,7 @@ type PublishConnectionConflict struct {
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
 	IntegrityWouldOverwrite  IntegrityWouldOverwrite
+	SchAlreadyExists         SchAlreadyExists
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -103061,6 +103146,7 @@ const (
 	ConnIssuerTakenPublishConnectionConflict          PublishConnectionConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishConnectionConflict PublishConnectionConflictType = "integrity.version_conflict"
 	IntegrityWouldOverwritePublishConnectionConflict  PublishConnectionConflictType = "integrity.would_overwrite"
+	SchAlreadyExistsPublishConnectionConflict         PublishConnectionConflictType = "sch.already_exists"
 	PolRevisionConflictPublishConnectionConflict      PublishConnectionConflictType = "pol.revision_conflict"
 	RelRevokedPublishConnectionConflict               PublishConnectionConflictType = "rel.revoked"
 )
@@ -103098,6 +103184,11 @@ func (s PublishConnectionConflict) IsIntegrityVersionConflict() bool {
 // IsIntegrityWouldOverwrite reports whether PublishConnectionConflict is IntegrityWouldOverwrite.
 func (s PublishConnectionConflict) IsIntegrityWouldOverwrite() bool {
 	return s.Type == IntegrityWouldOverwritePublishConnectionConflict
+}
+
+// IsSchAlreadyExists reports whether PublishConnectionConflict is SchAlreadyExists.
+func (s PublishConnectionConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsPublishConnectionConflict
 }
 
 // IsPolRevisionConflict reports whether PublishConnectionConflict is PolRevisionConflict.
@@ -103254,6 +103345,27 @@ func (s PublishConnectionConflict) GetIntegrityWouldOverwrite() (v IntegrityWoul
 func NewIntegrityWouldOverwritePublishConnectionConflict(v IntegrityWouldOverwrite) PublishConnectionConflict {
 	var s PublishConnectionConflict
 	s.SetIntegrityWouldOverwrite(v)
+	return s
+}
+
+// SetSchAlreadyExists sets PublishConnectionConflict to SchAlreadyExists.
+func (s *PublishConnectionConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsPublishConnectionConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if PublishConnectionConflict is SchAlreadyExists.
+func (s PublishConnectionConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsPublishConnectionConflict returns new PublishConnectionConflict from SchAlreadyExists.
+func NewSchAlreadyExistsPublishConnectionConflict(v SchAlreadyExists) PublishConnectionConflict {
+	var s PublishConnectionConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -104345,6 +104457,7 @@ type PublishFlowDefinitionConflict struct {
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
 	IntegrityWouldOverwrite  IntegrityWouldOverwrite
+	SchAlreadyExists         SchAlreadyExists
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -104361,6 +104474,7 @@ const (
 	ConnIssuerTakenPublishFlowDefinitionConflict          PublishFlowDefinitionConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishFlowDefinitionConflict PublishFlowDefinitionConflictType = "integrity.version_conflict"
 	IntegrityWouldOverwritePublishFlowDefinitionConflict  PublishFlowDefinitionConflictType = "integrity.would_overwrite"
+	SchAlreadyExistsPublishFlowDefinitionConflict         PublishFlowDefinitionConflictType = "sch.already_exists"
 	PolRevisionConflictPublishFlowDefinitionConflict      PublishFlowDefinitionConflictType = "pol.revision_conflict"
 	RelRevokedPublishFlowDefinitionConflict               PublishFlowDefinitionConflictType = "rel.revoked"
 )
@@ -104398,6 +104512,11 @@ func (s PublishFlowDefinitionConflict) IsIntegrityVersionConflict() bool {
 // IsIntegrityWouldOverwrite reports whether PublishFlowDefinitionConflict is IntegrityWouldOverwrite.
 func (s PublishFlowDefinitionConflict) IsIntegrityWouldOverwrite() bool {
 	return s.Type == IntegrityWouldOverwritePublishFlowDefinitionConflict
+}
+
+// IsSchAlreadyExists reports whether PublishFlowDefinitionConflict is SchAlreadyExists.
+func (s PublishFlowDefinitionConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsPublishFlowDefinitionConflict
 }
 
 // IsPolRevisionConflict reports whether PublishFlowDefinitionConflict is PolRevisionConflict.
@@ -104554,6 +104673,27 @@ func (s PublishFlowDefinitionConflict) GetIntegrityWouldOverwrite() (v Integrity
 func NewIntegrityWouldOverwritePublishFlowDefinitionConflict(v IntegrityWouldOverwrite) PublishFlowDefinitionConflict {
 	var s PublishFlowDefinitionConflict
 	s.SetIntegrityWouldOverwrite(v)
+	return s
+}
+
+// SetSchAlreadyExists sets PublishFlowDefinitionConflict to SchAlreadyExists.
+func (s *PublishFlowDefinitionConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsPublishFlowDefinitionConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if PublishFlowDefinitionConflict is SchAlreadyExists.
+func (s PublishFlowDefinitionConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from SchAlreadyExists.
+func NewSchAlreadyExistsPublishFlowDefinitionConflict(v SchAlreadyExists) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -105729,6 +105869,7 @@ type PublishPolicyConflict struct {
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
 	IntegrityWouldOverwrite  IntegrityWouldOverwrite
+	SchAlreadyExists         SchAlreadyExists
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -105744,6 +105885,7 @@ const (
 	ConnIssuerTakenPublishPolicyConflict          PublishPolicyConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishPolicyConflict PublishPolicyConflictType = "integrity.version_conflict"
 	IntegrityWouldOverwritePublishPolicyConflict  PublishPolicyConflictType = "integrity.would_overwrite"
+	SchAlreadyExistsPublishPolicyConflict         PublishPolicyConflictType = "sch.already_exists"
 	PolRevisionConflictPublishPolicyConflict      PublishPolicyConflictType = "pol.revision_conflict"
 	RelRevokedPublishPolicyConflict               PublishPolicyConflictType = "rel.revoked"
 )
@@ -105776,6 +105918,11 @@ func (s PublishPolicyConflict) IsIntegrityVersionConflict() bool {
 // IsIntegrityWouldOverwrite reports whether PublishPolicyConflict is IntegrityWouldOverwrite.
 func (s PublishPolicyConflict) IsIntegrityWouldOverwrite() bool {
 	return s.Type == IntegrityWouldOverwritePublishPolicyConflict
+}
+
+// IsSchAlreadyExists reports whether PublishPolicyConflict is SchAlreadyExists.
+func (s PublishPolicyConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsPublishPolicyConflict
 }
 
 // IsPolRevisionConflict reports whether PublishPolicyConflict is PolRevisionConflict.
@@ -105909,6 +106056,27 @@ func (s PublishPolicyConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOve
 func NewIntegrityWouldOverwritePublishPolicyConflict(v IntegrityWouldOverwrite) PublishPolicyConflict {
 	var s PublishPolicyConflict
 	s.SetIntegrityWouldOverwrite(v)
+	return s
+}
+
+// SetSchAlreadyExists sets PublishPolicyConflict to SchAlreadyExists.
+func (s *PublishPolicyConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsPublishPolicyConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if PublishPolicyConflict is SchAlreadyExists.
+func (s PublishPolicyConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsPublishPolicyConflict returns new PublishPolicyConflict from SchAlreadyExists.
+func NewSchAlreadyExistsPublishPolicyConflict(v SchAlreadyExists) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 

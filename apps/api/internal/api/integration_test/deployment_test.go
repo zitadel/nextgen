@@ -69,10 +69,39 @@ func (f deploymentFixture) otherRelease(t *testing.T) api.ReleaseID {
 func (f deploymentFixture) otherReleaseWith(t *testing.T, version string) api.ReleaseID {
 	t.Helper()
 	other := f.releaseFixture
-	other.brandingID = publishBranding(t, f.client, f.project, `<zl-page-shell>`+version+` {% mandatory_gates %}</zl-page-shell>`)
-	created := other.create(t, &api.CreateReleaseRequest{Pointers: other.pointers()})
-	require.IsType(t, &api.CreateReleaseCreated{}, created, helpers.MustMarshal(t, created))
-	return created.(*api.CreateReleaseCreated).ID
+	other.brandingID = brandingRevision(t, f.project, `<zl-page-shell>`+version+` {% mandatory_gates %}</zl-page-shell>`)
+	return releaseID(t, other.create(t, &api.CreateReleaseRequest{Pointers: other.pointers()}))
+}
+
+// connectionRevision stores a revision of connection in projectID without
+// making it live and returns its id.
+func connectionRevision(t *testing.T, projectID string, connection api.Connection) string {
+	t.Helper()
+	document, err := connection.MarshalJSON()
+	require.NoError(t, err)
+	built, err := harness.EnsureReleaseService(t).Build(t.Context(), service.BuildReleaseInput{
+		ProjectID: projectID,
+		IDPs:      []service.BuildIDP{{Document: document}},
+	})
+	require.NoError(t, err)
+	pin, ok := built.Release.Pins(domain.ReleasePointerKindIDP)[string(connection.Slug)]
+	require.True(t, ok, "the build pins the connection")
+	return pin.RevisionID
+}
+
+// brandingRevision stores a branding revision of projectID without making it
+// live, as publishing it would on a project that serves an origin, and
+// returns its id.
+func brandingRevision(t *testing.T, projectID, template string) string {
+	t.Helper()
+	built, err := harness.EnsureReleaseService(t).Build(t.Context(), service.BuildReleaseInput{
+		ProjectID: projectID,
+		Branding:  &service.CreateBrandingInput{ProjectID: projectID, Layout: "split", LiquidTemplate: template},
+	})
+	require.NoError(t, err)
+	pin, ok := built.Release.Pins(domain.ReleasePointerKindBranding)[domain.ReleaseBrandingHandle]
+	require.True(t, ok, "the build pins the branding")
+	return pin.RevisionID
 }
 
 func (f deploymentFixture) deploy(t *testing.T, releaseID api.ReleaseID) api.CreateDeploymentRes {
@@ -171,7 +200,7 @@ func TestCreateDeployment(t *testing.T) {
 
 	t.Run("reason rollback without rollback_to", func(t *testing.T) {
 		resp, err := fixture.client.CreateDeployment(t.Context(), &api.CreateDeploymentRequest{
-			ReleaseID: api.NewOptReleaseID(fixture.otherRelease(t)),
+			ReleaseID: api.NewOptReleaseID(fixture.otherReleaseWith(t, "v3")),
 			Targets:   primaryTargets(),
 			Reason:    api.NewOptDeploymentReason(api.DeploymentReasonRollback),
 		}, api.CreateDeploymentParams{ProjectID: api.ProjectID(fixture.project)})
@@ -988,15 +1017,17 @@ func TestDeploymentRefusesAMissingVariable(t *testing.T) {
 	oidc.ClientID = "${{ ZEBRA }}"
 	oidc.ClientSecret = "${{ GONE }}"
 	connection.Oidc = api.NewOptConnectionOidc(oidc)
-	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: connection}, api.PublishConnectionParams{
+	// Saving the connection is refused for the same reason: a save goes
+	// live, and the live configuration would lack the values.
+	saved, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: connection}, api.PublishConnectionParams{
 		ProjectID: api.ProjectID(fixture.project),
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.PublishConnectionCreated{}, created, helpers.MustMarshal(t, created))
-	idp := api.ConnectionResponse(*created.(*api.PublishConnectionCreated))
+	require.IsType(t, &api.PublishConnectionUnprocessableEntity{}, saved, helpers.MustMarshal(t, saved))
+	assert.Contains(t, helpers.MustMarshal(t, saved), "GONE, ZEBRA")
 
 	release := fixture.create(t, &api.CreateReleaseRequest{Pointers: append(fixture.pointers(), api.CreateReleasePointer{
-		Kind: api.ReleasePointerKindIdp, RevisionID: idp.RevisionID,
+		Kind: api.ReleasePointerKindIdp, RevisionID: connectionRevision(t, fixture.project, connection),
 	})})
 	require.IsType(t, &api.CreateReleaseCreated{}, release, helpers.MustMarshal(t, release))
 	releaseID := release.(*api.CreateReleaseCreated).ID

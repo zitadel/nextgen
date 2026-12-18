@@ -7,6 +7,10 @@ description: |
   the `Zitadel-Warnings` header, a JSON array of `{resource, rule, field,
   message}`. With `strict`, they refuse the save with `422` and
   `integrity.would_break`, and nothing is written.
+
+  A project with no primary origin has nothing that serves a save: the
+  resource is kept as a revision and the header warns `no_primary_origin`.
+  Add a primary origin, then save the configuration again.
 in: query
 required: false
 schema:

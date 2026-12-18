@@ -20,6 +20,10 @@ type BuildSchema struct {
 	Index    int
 	Document []byte
 	URL      string
+	// MayDeclareID lets the document name itself by `$id`, as a save of one
+	// schema may: the schema is then stored under that URL, and a URL the
+	// project already holds is refused. Configuration files may not.
+	MayDeclareID bool
 }
 
 // BuildIDP is one idps[] entry.
@@ -159,6 +163,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		contentHash string
 		bundled     []domain.ReleasePointer
 		findings    []domain.ReleaseFinding
+		newIDPs     []string
 	)
 	// The in-tx checks append to failures, and Spanner replays an aborted
 	// transaction's callback, so each attempt starts from the failures found
@@ -219,6 +224,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 				return err
 			}
 			content.IDPConnections = append(content.IDPConnections, connection.Connection)
+			if connection.Created {
+				newIDPs = append(newIDPs, idp.slug)
+			}
 		}
 		for _, prepared := range preparedApplications {
 			application, err := s.applications.resolveOrCreateDeclared(ctx, stmts, input.ProjectID, prepared.doc, prepared.document)
@@ -303,7 +311,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		if recovered, mapped, mapErr := s.mapReleasePersistError(ctx, input.ProjectID, contentHash, err); mapErr != nil {
 			return nil, mapErr
 		} else if mapped {
-			recovered.Bundled, recovered.Findings = bundled, findings
+			recovered.Bundled, recovered.Findings, recovered.NewConnections = bundled, findings, newIDPs
 			return recovered, nil
 		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -311,14 +319,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to build release")
 	}
-	out.Bundled, out.Findings = bundled, findings
+	out.Bundled, out.Findings, out.NewConnections = bundled, findings, newIDPs
 	return out, nil
 }
 
 func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 	schemas := make([]domain.BundleShapeSchema, len(input.Schemas))
 	for i, schema := range input.Schemas {
-		schemas[i] = domain.BundleShapeSchema{Index: schema.Index, Document: schema.Document, URL: schema.URL}
+		schemas[i] = domain.BundleShapeSchema{Index: schema.Index, Document: schema.Document, URL: schema.URL, MayDeclareID: schema.MayDeclareID}
 	}
 	flows := make([]domain.BundleShapeFlow, len(input.FlowDefinitions))
 	for i, flow := range input.FlowDefinitions {

@@ -66,6 +66,10 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 		text = details
 	}
 	message := integrityWording.Replace(text)
+	// The variables a deployment lacks are in its details, not its message.
+	if variables, ok := err.Details.(domain.DeploymentVariablesDetails); ok && len(variables.Names) > 0 {
+		message += ": " + strings.Join(variables.Names, ", ")
+	}
 	if match := integrityRequiredFields.FindStringSubmatch(text); match != nil {
 		var failures []domain.IntegrityFailure
 		for field := range strings.FieldsSeq(match[1]) {

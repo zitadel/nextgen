@@ -1686,6 +1686,9 @@ type PublishBrandingParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1709,6 +1712,9 @@ type PublishConnectionParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1725,6 +1731,9 @@ type PublishFlowDefinitionParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1746,6 +1755,9 @@ type PublishPlatformBrandingParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1759,6 +1771,9 @@ type PublishPlatformConnectionParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1772,6 +1787,9 @@ type PublishPlatformFlowDefinitionParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1785,6 +1803,9 @@ type PublishPlatformPolicyParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1798,6 +1819,9 @@ type PublishPlatformSchemaParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
@@ -1817,6 +1841,9 @@ type PublishPolicyParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 }
 
@@ -1833,6 +1860,9 @@ type PublishSchemaParams struct {
 	// resources, and the authentication policy's requirements, do not stop it: they come back in the
 	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
 	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
 	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.

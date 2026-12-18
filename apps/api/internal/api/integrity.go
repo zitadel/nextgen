@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -49,6 +50,17 @@ func (h *Handler) integritySave(ctx context.Context, bundle service.BuildRelease
 		input.ExpectedVersion = &version
 	}
 	output, err := h.integrityService.Apply(ctx, input)
+	if errors.Is(err, service.ErrIntegrityNoPrimaryOrigin) {
+		// Nothing can serve the change, so it is kept as a revision only,
+		// which strict refuses like any other warning.
+		if input.Strict {
+			return nil, true, domain.ErrIntegrityWouldBreak([]domain.IntegrityFailure{integrityNotServed})
+		}
+		if holder, held := ctx.Value(integrityVersionKey{}).(*integrityVersionHolder); held {
+			holder.warnings = []domain.IntegrityFailure{integrityNotServed}
+		}
+		return nil, false, nil
+	}
 	if err != nil {
 		return nil, true, err
 	}
@@ -57,6 +69,13 @@ func (h *Handler) integritySave(ctx context.Context, bundle service.BuildRelease
 		holder.warnings = output.Warnings
 	}
 	return output, true, nil
+}
+
+// integrityNotServed warns that a save was kept but nothing serves it.
+var integrityNotServed = domain.IntegrityFailure{
+	Resource: "project",
+	Rule:     domain.IntegrityRuleNoPrimaryOrigin,
+	Message:  "the project has no primary origin, so nothing serves this change: add one, then save the configuration again",
 }
 
 func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyRequest, params api.PublishConfigurationParams) (api.PublishConfigurationRes, error) {
@@ -85,6 +104,9 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 		input.ExpectedVersion = &version
 	}
 	output, err := h.integrityService.Apply(ctx, input)
+	if errors.Is(err, service.ErrIntegrityNoPrimaryOrigin) {
+		return nil, domain.ErrDeploymentInvalid().WithMessage("the project has no primary origin: add one, then save again")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -154,10 +176,10 @@ type integrityVersionWriter struct {
 func (w *integrityVersionWriter) WriteHeader(status int) {
 	if !w.wrote && w.holder.version != "" {
 		w.Header().Set(IntegrityVersionHeader, w.holder.version)
-		if len(w.holder.warnings) > 0 {
-			if encoded, err := json.Marshal(w.holder.warnings); err == nil {
-				w.Header().Set(IntegrityWarningsHeader, string(encoded))
-			}
+	}
+	if !w.wrote && len(w.holder.warnings) > 0 {
+		if encoded, err := json.Marshal(w.holder.warnings); err == nil {
+			w.Header().Set(IntegrityWarningsHeader, string(encoded))
 		}
 	}
 	w.wrote = true

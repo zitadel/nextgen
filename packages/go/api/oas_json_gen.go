@@ -27504,6 +27504,22 @@ func (s BuildReleaseConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsBuildReleaseConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictBuildReleaseConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -27555,6 +27571,9 @@ func (s *BuildReleaseConflict) Decode(d *jx.Decoder) error {
 				case "conn.issuer_taken":
 					s.Type = ConnIssuerTakenBuildReleaseConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsBuildReleaseConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictBuildReleaseConflict
 					found = true
@@ -27582,6 +27601,10 @@ func (s *BuildReleaseConflict) Decode(d *jx.Decoder) error {
 		}
 	case ConnIssuerTakenBuildReleaseConflict:
 		if err := s.ConnIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsBuildReleaseConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictBuildReleaseConflict:
@@ -153332,6 +153355,22 @@ func (s PublishBrandingConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishBrandingConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -153408,6 +153447,9 @@ func (s *PublishBrandingConflict) Decode(d *jx.Decoder) error {
 				case "integrity.would_overwrite":
 					s.Type = IntegrityWouldOverwritePublishBrandingConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsPublishBrandingConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishBrandingConflict
 					found = true
@@ -153450,6 +153492,10 @@ func (s *PublishBrandingConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityWouldOverwritePublishBrandingConflict:
 		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsPublishBrandingConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishBrandingConflict:
@@ -154706,6 +154752,22 @@ func (s PublishConfigurationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishConfigurationConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -154782,6 +154844,9 @@ func (s *PublishConfigurationConflict) Decode(d *jx.Decoder) error {
 				case "integrity.would_overwrite":
 					s.Type = IntegrityWouldOverwritePublishConfigurationConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsPublishConfigurationConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishConfigurationConflict
 					found = true
@@ -154824,6 +154889,10 @@ func (s *PublishConfigurationConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityWouldOverwritePublishConfigurationConflict:
 		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsPublishConfigurationConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishConfigurationConflict:
@@ -155545,6 +155614,22 @@ func (s PublishConnectionConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsPublishConnectionConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishConnectionConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -155624,6 +155709,9 @@ func (s *PublishConnectionConflict) Decode(d *jx.Decoder) error {
 				case "integrity.would_overwrite":
 					s.Type = IntegrityWouldOverwritePublishConnectionConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsPublishConnectionConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishConnectionConflict
 					found = true
@@ -155670,6 +155758,10 @@ func (s *PublishConnectionConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityWouldOverwritePublishConnectionConflict:
 		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsPublishConnectionConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishConnectionConflict:
@@ -157089,6 +157181,22 @@ func (s PublishFlowDefinitionConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishFlowDefinitionConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -157168,6 +157276,9 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 				case "integrity.would_overwrite":
 					s.Type = IntegrityWouldOverwritePublishFlowDefinitionConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsPublishFlowDefinitionConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishFlowDefinitionConflict
 					found = true
@@ -157214,6 +157325,10 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityWouldOverwritePublishFlowDefinitionConflict:
 		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsPublishFlowDefinitionConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishFlowDefinitionConflict:
@@ -158765,6 +158880,22 @@ func (s PublishPolicyConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishPolicyConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -158841,6 +158972,9 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 				case "integrity.would_overwrite":
 					s.Type = IntegrityWouldOverwritePublishPolicyConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsPublishPolicyConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishPolicyConflict
 					found = true
@@ -158883,6 +159017,10 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityWouldOverwritePublishPolicyConflict:
 		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsPublishPolicyConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishPolicyConflict:

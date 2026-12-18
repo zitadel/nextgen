@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -37,6 +38,10 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 				resp, err := toAPIIdpResponse(saved)
 				if err != nil {
 					return nil, err
+				}
+				if slices.Contains(output.NewConnections, saved.Slug) {
+					created := api.PublishConnectionCreated(resp)
+					return &created, nil
 				}
 				revised := api.PublishConnectionOK(resp)
 				return &revised, nil

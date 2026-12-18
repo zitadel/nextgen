@@ -11,6 +11,9 @@ type BundleShapeSchema struct {
 	Index    int
 	Document []byte // empty when the entry is a schema URL
 	URL      string
+	// MayDeclareID allows a top-level `$id`, which a save of one schema may
+	// declare and configuration files may not.
+	MayDeclareID bool
 }
 
 // BundleShapeFlow is one flow_definitions[] entry for shape validation.
@@ -107,7 +110,7 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 			continue
 		}
 		seenSchema[handle] = schema.Index
-		if SchemaDocumentHasTopLevelID(schema.Document) {
+		if !schema.MayDeclareID && SchemaDocumentHasTopLevelID(schema.Document) {
 			failures = append(failures, BundleShapeFailure{
 				Kind:   ReleasePointerKindSchema,
 				Index:  schema.Index,
