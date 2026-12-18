@@ -9,7 +9,7 @@ you need proven.
 | `console-smoke`      | `vite preview`     | none                   | the SPA mounts under `/ui/console/` |
 | `console-real`       | Vite dev server    | real, via dev proxy    | resource screens against real data  |
 | `console-embedded`   | the Go binary      | real, same origin      | the production request path         |
-| `console-platform`   | the Go binary      | real, platform project | a platform operator on the cookie   |
+| `console-platform`   | the Go binary      | real, platform project | a platform admin on the cookie   |
 | `console-deployment` | a cloud deployment | the deployment's own   | the cloud's routing, signed out     |
 
 ## Embedded shell smoke

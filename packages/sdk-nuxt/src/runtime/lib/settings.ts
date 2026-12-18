@@ -62,3 +62,26 @@ export function resolveProjectSecret(
 ): string | undefined {
   return option || text(zitadel?.projectSecret) || PROCESS_ENV.ZITADEL_PROJECT_SECRET || undefined;
 }
+
+/**
+ * Reads a project id from a runtime-config value.
+ *
+ * Nuxt parses the environment variables that fill the runtime config, so an id that is all digits
+ * arrives as a number. It is turned back into the string the API answers with, because a session
+ * counts only when its `project_id` equals the configured id. A number too large to hold exactly
+ * has already lost digits and counts as unset.
+ *
+ * @param value - The runtime-config value, such as `runtimeConfig.public.zitadelProjectId`.
+ * @returns The project id, or `undefined` when the value holds none.
+ *
+ * @example
+ * ```ts
+ * resolveProjectId(123456); // "123456"
+ * ```
+ */
+export function resolveProjectId(value: unknown): string | undefined {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? String(value) : undefined;
+  }
+  return text(value) || undefined;
+}

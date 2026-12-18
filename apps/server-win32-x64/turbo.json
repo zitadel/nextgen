@@ -11,7 +11,11 @@
       "cache": false,
       "dependsOn": ["@zitadel/server#go-sources", "@zitadel/console#build"],
       "command": ["node", "../../scripts/release.mjs", "binary"],
-      "env": ["GOFLAGS"]
+      "env": ["GOFLAGS"],
+      // ci.yml sets it on pull requests: a placeholder unless this is the
+      // host's platform (scripts/release.mjs, writePlaceholderBinary). Not
+      // hashed, so the journeys keep the keys the merge queue gives them.
+      "passThroughEnv": ["RELEASE_HOST_BINARY_ONLY"]
     }
   }
 }

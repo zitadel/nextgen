@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -165,7 +167,18 @@ func newAuthAttemptSvcWithHashers(
 		AnyTimes()
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	return service.NewAuthAttemptService(service.NewPool(pool), sessions, users, hashers, defaultVerifier)
+	// The gate the server wires: the policy service resolves the revision the
+	// release in the context pins, through the same statements.
+	db := service.NewPool(pool)
+	engine, err := policy.New()
+	if err != nil {
+		ctrl.T.Fatalf("policy engine: %v", err)
+	}
+	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), nil), domain.OperationAuthAttemptHandOff)
+	if err != nil {
+		ctrl.T.Fatalf("authentication policy: %v", err)
+	}
+	return service.NewAuthAttemptService(db, sessions, users, hashers, defaultVerifier, requirements)
 }
 
 func TestAuthAttemptService_Create(t *testing.T) {
@@ -263,7 +276,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			},
 		)
 		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
 		ctx := audit.WithActorSlot(t.Context())
 		audit.BindPublicRequest(ctx, "proj", "flow_1", "sess_1")
@@ -640,7 +653,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 				},
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil)
+			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
 			ctx := audit.WithActorSlot(t.Context())
 			err := svc.SetSSOCallbackResult(ctx, "proj", check, tt.result, tt.eventType)
@@ -685,10 +698,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 	// they were created under while the flow runs on the newest one.
 	lineage := []string{"sch_v1", "sch_v2"}
 	expectLineage := func(stmts *mocks.MockAllStatements) {
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(&domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user")}, nil)
-		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
-			Items: []*domain.JSONSchema{{URL: "sch_v1"}, {URL: "sch_v2"}},
-		}, nil)
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(lineage, nil)
 	}
 
 	t.Run("verifies user proof and persists success", func(t *testing.T) {
@@ -700,7 +710,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -726,7 +736,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		expectLineage(stmts)
 		users.EXPECT().GetByAttributes(gomock.Any(), "proj", lineage, []domain.Attribute{{Key: "email", Value: "u@example.com"}}).Return(&domain.User{ID: "user-1"}, nil)
 
@@ -746,7 +756,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			return newUserChallengeAttempt(), nil
 		})
 		// No AuthAttemptChallengeFailed: a server-side inconsistency is not a failed check.
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
@@ -852,7 +862,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			return newUserChallengeAttempt(), nil
 		})
 		// ChallengeFailed must not be called: a persistence failure is not a proof rejection.
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string, domain.AuthFactor, string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string, domain.AuthFactor, string, string) error {
 			return succeedErr
 		})
 		expectLineage(stmts)
@@ -918,7 +928,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			if tt.wantStore {
 				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, tt.updated).Return(tt.storeErr)
 			}
-			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 				succeededFactor = factor
 				return nil
 			})
@@ -952,7 +962,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
 		hashers.EXPECT().HasherForProject(gomock.Any(), "proj").Return(nil, errors.New("policy unavailable"))
 		defaultVerifier.EXPECT().VerifyHash(gomock.Any(), "encoded", "secret").Return(nil)
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -1059,6 +1069,293 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 
 		assert.Nil(t, got)
 		assert.ErrorIs(t, err, repoErr)
+	})
+
+	// The authentication policy of the release stored on the attempt decides,
+	// and only for an attempt that has a verified credential.
+	const releaseID, policyRevID = "rel-1", "polrev-1"
+	policyPin := domain.ReleasePointer{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID}
+	for _, tc := range []struct {
+		name     string
+		checks   []domain.AuthCheck
+		pointers []domain.ReleasePointer
+		// config is the pinned policy's; empty when the test expects no read of it.
+		config  string
+		wantErr error
+	}{
+		{
+			name:     "refuses a password alone under mfa_enabled",
+			checks:   []domain.AuthCheck{&domain.AuthFactorPassword{}},
+			pointers: []domain.ReleasePointer{policyPin},
+			config:   `{"mfa_enabled": true}`,
+			wantErr:  domain.ErrAuthAttemptUnmetAuthenticationRequirements(),
+		},
+		{
+			name:     "hands off a passkey with user verification under mfa_enabled",
+			checks:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserVerified: true}},
+			pointers: []domain.ReleasePointer{policyPin},
+			config:   `{"mfa_enabled": true}`,
+		},
+		{
+			name:     "refuses a passkey without user verification under mfa_enabled",
+			checks:   []domain.AuthCheck{&domain.AuthFactorPasskey{}},
+			pointers: []domain.ReleasePointer{policyPin},
+			config:   `{"mfa_enabled": true}`,
+			wantErr:  domain.ErrAuthAttemptUnmetAuthenticationRequirements(),
+		},
+		{
+			name:     "hands off a password and a passkey without user verification under mfa_enabled",
+			checks:   []domain.AuthCheck{&domain.AuthFactorPassword{}, &domain.AuthFactorPasskey{}},
+			pointers: []domain.ReleasePointer{policyPin},
+			config:   `{"mfa_enabled": true}`,
+		},
+		{
+			name:     "hands off a password alone when mfa_enabled is false",
+			checks:   []domain.AuthCheck{&domain.AuthFactorPassword{}},
+			pointers: []domain.ReleasePointer{policyPin},
+			config:   `{"mfa_enabled": false}`,
+		},
+		{
+			name:   "hands off a password alone when the release has no authentication policy",
+			checks: []domain.AuthCheck{&domain.AuthFactorPassword{}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: tc.checks}, nil)
+			stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(&domain.Release{ID: releaseID, Pointers: tc.pointers}, nil)
+			if tc.config != "" {
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(tc.config)}, nil)
+			}
+			if tc.wantErr == nil {
+				stmts.EXPECT().HandoffAuthAttempt(gomock.Any(), gomock.Any()).Return(nil)
+			}
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+
+			if tc.wantErr != nil {
+				assert.Nil(t, got)
+				assert.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.NotNil(t, got.HandoffToken)
+		})
+	}
+
+	// A policy that cannot be read refuses the handoff as a server fault.
+	t.Run("returns an internal error when the policy cannot be read", func(t *testing.T) {
+		password := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}
+		pinned := &domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{policyPin}}
+		for name, expect := range map[string]func(*mocks.MockAllStatements){
+			"the release read fails": func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(nil, errors.New("no rows"))
+			},
+			"the revision read fails": func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(pinned, nil)
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).Return(nil, errors.New("no rows"))
+			},
+			"the config is malformed": func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(pinned, nil)
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(`{"mfa_enabled": "yes"}`)}, nil)
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				ctrl := gomock.NewController(t)
+				stmts := mocks.NewMockAllStatements(ctrl)
+				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(password, nil)
+				expect(stmts)
+
+				svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+				got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+
+				assert.Nil(t, got)
+				assert.ErrorIs(t, err, domain.ErrInternal(nil))
+			})
+		}
+	})
+
+	// A handed-off attempt passed the evaluation of its handoff: no release is
+	// read for it again.
+	t.Run("returns already handed off without reading the release", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, HandoffToken: &domain.HandoffToken{}, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptAlreadyHandedOff())
+	})
+
+	// An identifier alone is not a sign-in the policy can refuse: the handoff
+	// reads no release for it.
+	t.Run("returns not completed for an identifier alone under a release", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}}, nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotCompleted())
+	})
+}
+
+// After a denial the session API lists the methods the user has enrolled
+// whose check would meet the policy; the rows are those of #3753.
+func TestAuthAttemptService_ListCompletingMethods(t *testing.T) {
+	const releaseID, policyRevID, userID = "rel-1", "polrev-1", "user-1"
+	pinned := &domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+	}}
+	user := &domain.AuthFactorUser{UserID: userID}
+	// The reads name the project too: a user id alone is not unique.
+	ownPasskeys := gomock.Cond(func(opts *database.ListOptions[domain.UserPasskeyField]) bool {
+		return opts.Filter.Restricts(database.Col(domain.UserPasskeyFieldProjectID)) && opts.Filter.Restricts(database.Col(domain.UserPasskeyFieldUserID))
+	})
+	ownPassword := gomock.Cond(func(filter database.Filter[domain.UserPasswordField]) bool {
+		return filter.Restricts(database.Col(domain.UserPasswordFieldProjectID)) && filter.Restricts(database.Col(domain.UserPasswordFieldUserID))
+	})
+	for _, tc := range []struct {
+		name   string
+		checks []domain.AuthCheck
+		// config is the pinned policy's; empty for a release without it.
+		config string
+		// passkey and password are the methods the user has enrolled; nil
+		// when the test expects no read of them.
+		passkey, password *bool
+		// policyReads is one for the decision and one for each method tried.
+		policyReads   int
+		wantCompleted bool
+		want          []domain.AuthCheckType
+	}{
+		{
+			name:   "an identifier alone reads no method",
+			checks: []domain.AuthCheck{user},
+			config: `{"mfa_enabled": true}`,
+		},
+		{
+			name:        "a password lists the passkey, and is not tried again",
+			checks:      []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:      `{"mfa_enabled": true}`,
+			passkey:     new(true),
+			policyReads: 2,
+			want:        []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:        "a password lists nothing for a user without a passkey",
+			checks:      []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:      `{"mfa_enabled": true}`,
+			passkey:     new(false),
+			policyReads: 1,
+		},
+		{
+			name:        "a passkey without user verification lists the passkey and the password",
+			checks:      []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
+			config:      `{"mfa_enabled": true}`,
+			passkey:     new(true),
+			password:    new(true),
+			policyReads: 3,
+			want:        []domain.AuthCheckType{domain.AuthCheckTypePasskey, domain.AuthCheckTypePassword},
+		},
+		{
+			name:        "a passkey without user verification lists the passkey for a user without a password",
+			checks:      []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
+			config:      `{"mfa_enabled": true}`,
+			passkey:     new(true),
+			password:    new(false),
+			policyReads: 2,
+			want:        []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:          "a password and a passkey complete",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}, &domain.AuthFactorPasskey{UserID: userID}},
+			config:        `{"mfa_enabled": true}`,
+			policyReads:   1,
+			wantCompleted: true,
+		},
+		{
+			name:          "a passkey with user verification completes",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID, UserVerified: true}},
+			config:        `{"mfa_enabled": true}`,
+			policyReads:   1,
+			wantCompleted: true,
+		},
+		{
+			name:          "a password completes when mfa_enabled is false",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			config:        `{"mfa_enabled": false}`,
+			policyReads:   1,
+			wantCompleted: true,
+		},
+		{
+			name:          "a password completes under a release without the policy",
+			checks:        []domain.AuthCheck{user, &domain.AuthFactorPassword{}},
+			wantCompleted: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			release := &domain.Release{ID: releaseID}
+			if tc.config != "" {
+				release = pinned
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(tc.config)}, nil).Times(tc.policyReads)
+			}
+			// Once for CheckRequirements, and once more to list after a denial.
+			stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(release, nil).MaxTimes(2)
+			if tc.passkey != nil {
+				var keys []*domain.UserPasskey
+				if *tc.passkey {
+					keys = []*domain.UserPasskey{{UserID: userID}}
+				}
+				stmts.EXPECT().ListUserPasskeys(gomock.Any(), ownPasskeys).Return(&database.ListResult[*domain.UserPasskey]{Items: keys}, nil)
+			}
+			if tc.password != nil {
+				var err error
+				if !*tc.password {
+					err = database.NewNoRowFoundError(nil)
+				}
+				stmts.EXPECT().GetUserPassword(gomock.Any(), ownPassword).Return(&domain.UserPassword{}, err)
+			}
+
+			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: slices.Clone(tc.checks)}
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			require.NoError(t, svc.CheckRequirements(t.Context(), attempt, false))
+			methods, err := svc.ListCompletingMethods(t.Context(), attempt)
+			require.NoError(t, err)
+
+			assert.Equal(t, tc.wantCompleted, attempt.IsCompleted())
+			assert.Equal(t, tc.want, methods)
+			// The methods are tried on a copy: the response renders these checks.
+			assert.Equal(t, tc.checks, attempt.Checks)
+		})
+	}
+
+	t.Run("returns an internal error when the methods cannot be read", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(pinned, nil)
+		expectListUserPasskeys(stmts, nil)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, errors.New("connection reset"))
+
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, RequirementsUnmet: true,
+			Checks: []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
+		}
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+
+		_, err := svc.ListCompletingMethods(t.Context(), attempt)
+		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
 }
 
@@ -1167,9 +1464,11 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 	}
 
 	tests := []struct {
-		name          string
-		releaseID     string
-		withUser      bool
+		name      string
+		releaseID string
+		withUser  bool
+		// earlier are checks the attempt holds already, besides the user.
+		earlier       []domain.AuthCheck
 		userSchemaURL string
 		requested     string
 		expect        []func(*mocks.MockAllStatements)
@@ -1256,6 +1555,70 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			want: "preferred",
 		},
 		{
+			name:      "mfa_enabled after a passkey without user verification requires it",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID}},
+			requested: "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
+			},
+			want: "required",
+		},
+		{
+			name:      "mfa_enabled after a passkey enrolled without user verification requires it",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskeyRegistration{UserID: passkeyUserID}},
+			requested: "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
+			},
+			want: "required",
+		},
+		{
+			name:      "mfa_enabled false after a passkey without user verification keeps the caller's value",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID}},
+			requested: "discouraged",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaNotEnabled),
+				func(stmts *mocks.MockAllStatements) { expectListUserPasskeys(stmts, nil) },
+			},
+			want: "discouraged",
+		},
+		{
+			// A password and the passkey prove both factor types: a step-up
+			// with the same security key must not have to verify the user.
+			name:      "mfa_enabled after a password and a passkey without user verification lets the schema decide",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPassword{}, &domain.AuthFactorPasskey{UserID: passkeyUserID}},
+			requested: "discouraged",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled), user,
+				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+			},
+			want: "preferred",
+		},
+		{
+			// The schema enables password, so only the earlier passkey could
+			// raise the value to required.
+			name:      "mfa_enabled after a passkey with user verification lets the schema decide",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID, UserVerified: true}},
+			requested: "discouraged",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled), user,
+				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+			},
+			want: "preferred",
+		},
+		{
 			name:      "mfa_enabled with a user row not found treats the schema as not known",
 			releaseID: releaseID,
 			withUser:  true,
@@ -1313,6 +1676,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			if tt.withUser {
 				attempt.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}}
 			}
+			attempt.Checks = append(attempt.Checks, tt.earlier...)
 			var setChallenge domain.AuthChallenge
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
@@ -1359,7 +1723,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return attempt, nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -1511,4 +1875,53 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 			})
 		}
 	})
+}
+
+// Within one Submit the flow asks whether the attempt completed and then
+// hands it off, both on the request's cached attempt. The report-only check
+// must not decide for the handoff: the handoff evaluates again and records
+// the denial it refuses on, exactly once.
+func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptCache(t *testing.T) {
+	const releaseID, policyRevID = "rel-1", "polrev-1"
+	ctrl := gomock.NewController(t)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	var denials int
+	// Registered before the services' catch-all InsertEvent so it sees every event.
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		if ev.EventType == domain.EventTypePolicyEvaluateDenied {
+			denials++
+		}
+		return nil
+	}).AnyTimes()
+	// One read: Completed and Handoff share the cached attempt.
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+		Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil).
+		Times(1)
+	stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(&domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+	}}, nil).AnyTimes()
+	stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+		Return(&domain.Policy{ID: "pol-1", Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(`{"mfa_enabled": true}`)}, nil).AnyTimes()
+
+	pool := mocks.NewMockPool(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	db := service.NewPool(pool)
+	engine, err := policy.New()
+	require.NoError(t, err)
+	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
+	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
+	require.NoError(t, err)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, requirements)
+	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
+
+	ctx := service.WithRequestAttemptCache(t.Context())
+	completed, err := flowAttempts.Completed(ctx, "proj", "att-1")
+	require.NoError(t, err)
+	assert.False(t, completed, "a password alone does not meet mfa_enabled")
+	assert.Zero(t, denials, "a report-only check records nothing")
+
+	got, err := attempts.Handoff(ctx, service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+	assert.Nil(t, got)
+	require.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Equal(t, 1, denials, "the handoff records the denial it refuses on")
 }

@@ -39,6 +39,12 @@ func TestTokenIsPersonal(t *testing.T) {
 		},
 		{
 			name:  "a project secret",
+			token: "t", status: http.StatusForbidden,
+			body:      `{"code":"auth.project_mismatch","message":"This project secret is for another project than the path names."}`,
+			wantCalls: 1,
+		},
+		{
+			name:  "a token the server does not know, of no person's shape",
 			token: "t", status: http.StatusUnauthorized,
 			body:      `{"code":"auth.unauthorized","message":"no session"}`,
 			wantCalls: 1,
@@ -56,6 +62,18 @@ func TestTokenIsPersonal(t *testing.T) {
 			wantErr: true, wantCalls: 1,
 		},
 		{
+			name:  "a project secret on a server with no platform project",
+			token: "t", status: http.StatusNotFound,
+			body:      `{"code":"req.not_found","message":"This server has no platform project."}`,
+			wantCalls: 1,
+		},
+		{
+			name:  "a personal access token on a server with no platform project",
+			token: "zpat_given", status: http.StatusNotFound,
+			body:    `{"code":"req.not_found","message":"This server has no platform project."}`,
+			wantErr: true, wantCalls: 1,
+		},
+		{
 			name:  "a server that cannot tell",
 			token: "t", status: http.StatusServiceUnavailable,
 			body:    `{"code":"svc.unavailable","message":"try again"}`,
@@ -68,8 +86,9 @@ func TestTokenIsPersonal(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
-				if r.URL.Path != api.PathPrefix+"/users/me" {
-					t.Errorf("request to %s, want %s/users/me", r.URL.Path, api.PathPrefix)
+				// A person's account is the platform's.
+				if r.URL.Path != api.PathPrefix+"/platform/users/me" {
+					t.Errorf("request to %s, want %s/platform/users/me", r.URL.Path, api.PathPrefix)
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tt.status)

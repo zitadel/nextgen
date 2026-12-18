@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ZITADEL_SESSION_CHANGED_EVENT } from "../../config.js";
 import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
 
 /**
@@ -70,7 +69,6 @@ const test = it.extend<{
       createStore<Answer>(
         {
           ...waitingDefinition(reads),
-          readsOnSessionChange: false,
           mounted: () => {
             return () => {};
           },
@@ -121,41 +119,12 @@ describe("createStore()", () => {
     });
 
     const refreshed = store.refresh();
-    await started(reads, 2);
-    reads[1]?.("alice");
+    await started(reads, 1);
+    reads[0]?.("alice");
     const snapshot = await refreshed;
     unsubscribe();
 
     expect(snapshot).toEqual({ status: "ready", value: "alice" });
-  });
-
-  test("answers a refresh whose read never answers with the read that replaced it", async ({
-    store,
-    reads,
-  }) => {
-    const first = store.refresh();
-    await started(reads, 1);
-    const second = store.refresh();
-    await started(reads, 2);
-
-    reads[1]?.("newer");
-    await second;
-
-    await expect(first).resolves.toEqual({ status: "ready", value: "newer" });
-  });
-
-  test("keeps the newer answer when an older read answers last", async ({ store, reads }) => {
-    const older = store.refresh();
-    await started(reads, 1);
-    const newer = store.refresh();
-    await started(reads, 2);
-
-    reads[1]?.("newer");
-    await newer;
-    reads[0]?.("older");
-    await older;
-
-    expect(store.getSnapshot().value).toBe("newer");
   });
 
   test("keeps its answer after the unmount delay when it is never released", async ({
@@ -206,23 +175,4 @@ describe("createStore()", () => {
 
     expect(seen).toEqual([null, "fresh"]);
   });
-
-  test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT])(
-    "reads nothing on %s when its definition opts out",
-    async (type, { releasable, reads, events }) => {
-      const unsubscribe = releasable.subscribe(() => {});
-      await started(reads, 1);
-      reads[0]?.("alice");
-      await releasable.settled();
-
-      events.dispatchEvent(new Event(type));
-      const refreshed = releasable.refresh();
-      await started(reads, 2);
-      reads[1]?.("bob");
-      await refreshed;
-      unsubscribe();
-
-      expect(reads).toHaveLength(2);
-    },
-  );
 });

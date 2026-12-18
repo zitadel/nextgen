@@ -84,9 +84,9 @@ export function useSessionUser(): SessionUser | null | undefined {
 
 /** The session cookie's user now: null when nobody is signed in. */
 async function readSessionUser(signal?: AbortSignal | null): Promise<SessionUser | null> {
-  const response = await fetch(`${server}sessions/me`, { cache: "no-store", signal });
+  const response = await fetch(`${server}platform/sessions/me`, { cache: "no-store", signal });
   if (response.status === 401) return null;
-  if (!response.ok) throw new Error(`GET /sessions/me answered ${response.status}`);
+  if (!response.ok) throw new Error(`GET /platform/sessions/me answered ${response.status}`);
   const { user } = (await response.json()) as { user?: SessionUser };
   return user ?? null;
 }
@@ -223,10 +223,11 @@ export async function withReaderSession(
 }
 
 // The picker's list of the reader's projects leaves as a read the session
-// authenticates, through the same account check as Send.
+// authenticates, through the same account check as Send. The reader's
+// session is the platform's, so is the list (ADR 101).
 const listMyProjects: PlaygroundOperation = {
   method: "GET",
-  path: "/users/me/projects",
+  path: "/platform/users/me/projects",
   operation: { security: [{ [sessionScheme]: [] }] },
 };
 

@@ -40,7 +40,7 @@ import { InviteMemberDialog } from "./invite-member-dialog";
 
 /**
  * A project's invitations (root ADR 086 §6, #2855): every link an
- * administrator made, newest first, with what it grants and where it stands.
+ * administrator made, newest first, with what it gives and where it stands.
  * It is a table of its own, apart from the members: an invitation names no
  * account until somebody accepts it.
  *
@@ -130,7 +130,7 @@ function InvitationsTable({
         {/* Wider than the shared minimum: the fixed columns alone are 660px,
             so at 36rem the name column had no width left and its text ran
             under Role. This leaves it 204px before the card scrolls. */}
-        <Table className={`${RESOURCE_TABLE_FIXED} min-w-[54rem]`}>
+        <Table className={`${RESOURCE_TABLE_FIXED} min-w-[60rem]`}>
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>Name</ResourceHeadCell>
@@ -179,7 +179,7 @@ export function InviteMemberButton({
 }) {
   return (
     <InviteMemberDialog projectId={projectId} projectName={projectName} onInvited={onInvited}>
-      <Button variant="secondary" size="sm" className={CARD_ACTION_BUTTON}>
+      <Button variant="outline" size="sm" className={CARD_ACTION_BUTTON}>
         <Plus aria-hidden />
         Invite member
       </Button>

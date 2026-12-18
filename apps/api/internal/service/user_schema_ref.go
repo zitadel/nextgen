@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -17,6 +18,7 @@ type userSchemaReader interface {
 type userSchemaStatements interface {
 	userSchemaReader
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
+	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
 }
 
 // resolveUserSchema returns the user schema revision ref names. ref is an
@@ -30,13 +32,25 @@ func resolveUserSchema(ctx context.Context, stmts userSchemaStatements, bases do
 	if err != nil {
 		return nil, err
 	}
-	handle, err := userSchemaHandle(ctx, stmts, bases, projectID, ref)
+	var (
+		loaded *domain.JSONSchema
+		handle string
+	)
+	if isUserSchemaID(ref) {
+		loaded, err = bases.GetJSONSchema(ctx, stmts, projectID, ref)
+		handle, err = schemaObjectType(loaded, err)
+	} else {
+		handle = ref
+	}
 	if err != nil {
 		return nil, err
 	}
 	pin, ok := pins[handle]
 	if !ok {
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("release does not pin user schema %q", handle))
+	}
+	if loaded != nil && loaded.URL == pin.RevisionID {
+		return loaded, nil
 	}
 	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
@@ -84,6 +98,34 @@ func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID
 	return schemaObjectType(stmts.GetJSONSchemaByID(ctx, projectID, schemaID))
 }
 
+// pinnedUserSchema returns the document of the revision pins holds for the
+// objectType schemaURL is a revision of, nil when pins holds none of that
+// objectType. declared is false when the schema declares no objectType, which
+// the caller decides: a passkey check refuses it, a password read takes it as
+// on. Every failure is an internal error.
+func pinnedUserSchema(ctx context.Context, stmts userSchemaReader, pins domain.ReleasePins, projectID, schemaURL string) (document *jsonschema.Schema, declared bool, err error) {
+	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema")
+	}
+	pin, ok := pins[objectType]
+	if !ok {
+		return nil, true, nil
+	}
+	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	}
+	document, err = schema.Document()
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+	}
+	return document, true, nil
+}
+
 // schemaObjectType maps a schema read onto the objectType it declares.
 func schemaObjectType(schema *domain.JSONSchema, err error) (string, error) {
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -124,22 +166,12 @@ func sameUserSchema(ctx context.Context, stmts userSchemaReader, projectID, user
 // (users.schema_url), so a lookup scoped to one schema must accept them all
 // (#1507).
 func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, projectID, schemaID string) ([]string, error) {
-	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaID)
-	if err != nil {
-		return nil, err
+	urls, err := stmts.ListUserSchemaRevisionURLs(ctx, projectID, schemaID)
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		return nil, domain.ErrJSONSchemaNotFound()
 	}
-	list := listUserSchemas(WithAuthzListUnrestricted(ctx), stmts, projectID,
-		database.Equal(database.Col(domain.JSONSchemaFieldObjectType), objectType))
-	first, err := list(nil)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
-	}
-	var urls []string
-	for schema, err := range first.Iterate(list) {
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
-		}
-		urls = append(urls, schema.URL)
 	}
 	if len(urls) == 0 {
 		return nil, domain.ErrInternal(nil).WithMessage("bound user schema has no revisions")

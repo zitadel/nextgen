@@ -1,15 +1,22 @@
 /**
  * The browser's view of the current session.
  *
- * It holds {@link getSession}, one read of `GET /sessions/me`, {@link sessionStore}, the shared
- * and subscribable read that the single-page-application SDKs bind their hooks and composables to,
- * and {@link userStore}, the same read viewed as the signed-in user.
+ * It holds {@link sessionStore}, the shared and subscribable read of
+ * `GET /projects/{project_id}/sessions/me` that the SDKs bind their hooks and composables to,
+ * and {@link userStore}, the same read viewed as the signed-in user. Beside the reads it holds the
+ * two actions, {@link signIn} and {@link signOut}.
  *
  * @packageDocumentation
  */
-export * from "./session-read.js";
+export type {
+  ZitadelClientAuthResult,
+  ZitadelClientAuthState,
+  ZitadelClientSession,
+} from "./middleware.js";
 export {
+  awaitsProject,
   createSessionStore,
+  sessionGate,
   sessionStore,
   type ZitadelSessionError,
   type ZitadelSessionErrorCode,
@@ -20,7 +27,19 @@ export {
   type ZitadelUserSnapshot,
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
+export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js";
+export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
+export {
+  hasPendingSignIn,
+  PENDING_SIGN_IN_PARAMS,
+  rereadsHeldAnswer,
+  signedInVerdict,
+  signedOutVerdict,
+  type ZitadelSignedInVerdict,
+  type ZitadelSignedOutVerdict,
+} from "./hooks/route-guard.js";
+export { ZitadelRuntimeError } from "./runtime-error.js";
 export {
   createResourceBinding,
   resourceStore,

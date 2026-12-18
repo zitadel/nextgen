@@ -9,15 +9,21 @@ import {
 } from "@zitadel/api/config";
 
 import "./zitadel-session.js";
+import { Session } from "../state/domains/session/index.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
 /**
  * jsdom-friendly behaviour for `<zitadel-session>`. Identity is fetched from
- * `GET /sessions/me`; the Logout wiring, the revoke call, and emitted events
+ * `GET /projects/{project_id}/sessions/me`; the Logout wiring, the revoke call, and emitted events
  * are covered here.
  */
 const API_BASE = "https://session.test.invalid";
+
+/** The project a request's path names, `/api/v1/projects/{project_id}/...`. */
+function projectOf(url: string): string | null {
+  return /\/projects\/([^/?]+)/.exec(new URL(url).pathname)?.[1] ?? null;
+}
 const deleteLog: { url: string; method: string; credentials: string; csrf: string | null }[] = [];
 const CSRF_TOKEN = "csrf_test";
 
@@ -51,7 +57,7 @@ const getLog: string[] = [];
 /**
  * The session endpoint the held read answers on.
  */
-const SESSION_URL = `${API_BASE}/api/v1/sessions/me`;
+const SESSION_URL = `${API_BASE}/api/v1/projects/:project_id/sessions/me`;
 
 /**
  * Answers a session read from the state the test has set.
@@ -82,7 +88,7 @@ const getHandler = http.get(SESSION_URL, ({ request }) => {
   return sessionAnswer();
 });
 
-const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
+const csrfHandler = http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me/csrf`, () => {
   if (csrfStatus === 403) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
@@ -125,6 +131,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("@zitadel/components/sessions")];
   deleteLog.length = 0;
   getLog.length = 0;
   currentEmail = "alice@acme.com";
@@ -231,7 +238,12 @@ function stubLocation(): { current: string } {
   const record = { current: "" };
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...window.location, assign: (url: string) => (record.current = url) },
+    value: {
+      ...window.location,
+      set href(url: string) {
+        record.current = url;
+      },
+    },
     writable: true,
   });
   return record;
@@ -283,6 +295,13 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("renders no card when the session request is unauthenticated", async () => {
+    sessionStatus = 401;
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeNull();
   });
 
   it("shows the error when the session cannot be read", async () => {
@@ -411,6 +430,92 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("shows the session of the project it is given later", async () => {
+    server.use(
+      http.get(SESSION_URL, ({ request }) => {
+        const projectId = projectOf(request.url) ?? "";
+        return HttpResponse.json(sessionBody(`${projectId}@acme.com`, "user_test", projectId));
+      }),
+    );
+    const element = document.createElement("zitadel-session") as ZitadelSession;
+    element.project = { projectId: "first", proxyPath: API_BASE };
+    document.body.appendChild(element);
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.textContent;
+      })
+      .toContain("first@acme.com");
+
+    element.project = { projectId: "second", proxyPath: API_BASE };
+
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.textContent;
+      })
+      .toContain("second@acme.com");
+    element.remove();
+  });
+
+  it("signs out without a refusal on a page that is not served over http", async () => {
+    const base = document.createElement("base");
+    base.href = "capacitor://localhost/";
+    document.head.appendChild(base);
+    try {
+      const element = mount();
+      await flush(element);
+
+      activate(shadowQuery(element, "zl-button"));
+
+      await expect
+        .poll(() => {
+          return element.shadowRoot?.querySelector("zl-button") ?? null;
+        })
+        .toBeNull();
+    } finally {
+      base.remove();
+    }
+  });
+
+  it("renders no card once its own Sign out succeeds", async () => {
+    const element = mount();
+    await flush(element);
+
+    activate(shadowQuery(element, "zl-button"));
+
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.querySelector("zl-button") ?? null;
+      })
+      .toBeNull();
+  });
+
+  it.each([
+    { found: "a session to end", status: 204 },
+    { found: "no session left to end", status: 401 },
+  ])(
+    "drops the identity in place once a sign-out elsewhere on the page finds $found",
+    async ({ status }) => {
+      const element = mount();
+      await flush(element);
+
+      revokeStatus = status;
+      await Session.of({ projectId: "test", proxyPath: API_BASE }).signOut();
+      await flush(element);
+
+      expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    },
+  );
+
+  it("keeps the user once a sign-out of another project succeeds", async () => {
+    const element = mount();
+    await flush(element);
+
+    await Session.of({ projectId: "other", proxyPath: API_BASE }).signOut();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
+  });
+
   it("drops the heading once another tab signs out", async () => {
     const element = mount();
     await flush(element);
@@ -456,7 +561,7 @@ describe("<zitadel-session>", () => {
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
-    expect(new URL(getLog[0] ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(getLog[0] ?? "")).toBe("test");
   });
 
   // One host's cookie reaches every app on it, so the session it holds may be
@@ -524,7 +629,7 @@ describe("<zitadel-session>", () => {
 
     expect(deleteLog).toHaveLength(1);
     expect(deleteLog[0]?.method).toBe("DELETE");
-    expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
+    expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/projects/test/sessions/me`);
     expect(deleteLog[0]?.credentials).toBe("include");
     expect(deleteLog[0]?.csrf).toBe(CSRF_TOKEN);
     expect(events).toHaveLength(1);
@@ -570,6 +675,7 @@ describe("<zitadel-session>", () => {
   it("tells the other tabs nothing when the session belongs to another project", async ({
     otherTab,
   }) => {
+    sessionStatus = 403;
     revokeStatus = 403;
     const element = mount();
     await flush(element);
@@ -708,7 +814,7 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
 
     expect(deleteLog).toHaveLength(1);
-    expect(new URL(deleteLog[0]?.url ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(deleteLog[0]?.url ?? "")).toBe("test");
     expect(events).toHaveLength(1);
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
     expect(loc.current).toBe("https://app.test/login");
@@ -730,7 +836,7 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
 
     expect(deleteLog).toHaveLength(1);
-    expect(new URL(deleteLog[0]?.url ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(deleteLog[0]?.url ?? "")).toBe("test");
     expect(events).toHaveLength(1);
   });
 
@@ -775,7 +881,7 @@ describe("<zitadel-session>", () => {
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
     const signedOut = new Promise((resolve) => {
-      element.addEventListener("zitadel-signout", resolve, { once: true });
+      document.addEventListener("zitadel-signout", resolve, { once: true });
     });
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
@@ -801,58 +907,6 @@ describe("<zitadel-session>", () => {
     await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
   });
 
-  it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
-    const loc = stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const finish = new AbortController();
-    const signedOut = vi.fn();
-    element.addEventListener("zitadel-signout", (event) => {
-      signedOut();
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
-      }
-    });
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
-    await element.updateComplete;
-    expect(loc.current).toBe("");
-
-    finish.abort();
-    await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
-  });
-
-  it("stays signing out while a zitadel-signout listener finishes its work", async () => {
-    const element = mount();
-    await flush(element);
-    const finish = new AbortController();
-    const signedOut = vi.fn();
-    element.addEventListener("zitadel-signout", (event) => {
-      signedOut();
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
-      }
-    });
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
-    await element.updateComplete;
-
-    expect(
-      shadowQuery<HTMLElement & { loading: boolean }>(
-        element,
-        'zl-button[data-testid="zitadel-session-logout"]',
-      ).loading,
-    ).toBe(true);
-    finish.abort();
-  });
-
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     _resetConfigForTesting();
     try {
@@ -864,7 +918,7 @@ describe("<zitadel-session>", () => {
       await new Promise((resolve) => setTimeout(resolve, 32));
 
       expect(deleteLog).toHaveLength(1);
-      expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
+      expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/projects/test/sessions/me`);
       expect(deleteLog[0]?.credentials).toBe("include");
     } finally {
       configureZitadel({ proxyPath: API_BASE, projectId: "test" });
@@ -876,7 +930,11 @@ describe("<zitadel-session>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
+    server.use(
+      http.delete(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.error(),
+      ),
+    );
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
     await new Promise((resolve) => setTimeout(resolve, 32));

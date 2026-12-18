@@ -38,6 +38,7 @@ import {
 } from "vitest";
 
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
+import { Session } from "../state/domains/session/index.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -354,7 +355,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -386,7 +388,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // The property wins: the attribute's project id never reaches the wire.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -401,7 +404,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -412,13 +416,13 @@ describe("<zitadel-login> against the typed Flow API", () => {
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-    // Exact match: nothing but the three keys — the default (no flow-name)
+    // Exact match: nothing but the two keys — the default (no flow-name)
     // body shape is pinned by the startup tests above.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
+      projectId: "demo-project",
       body: {
         purpose: "login",
-        project_id: "demo-project",
         flow_definition_name: "kiosk-login",
       },
     });
@@ -872,6 +876,38 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
+  it("shows signed in on the page after a sign-in that stays on the same document", async () => {
+    const session = Session.of(testProject);
+    server.use(
+      http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.json({ code: "auth.unauthorized", message: "none" }, { status: 401 }),
+      ),
+    );
+    await session.refresh();
+    server.use(
+      http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.json({ project_id: "demo-project", user_id: "user-1" }),
+      ),
+    );
+    const before = window.location.href;
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "#dashboard";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      await advanceMockLoginFlow(element);
+
+      await waitFor(() => session.get().data?.user?.user_id === "user-1");
+      expect(session.get().data?.user?.user_id).toBe("user-1");
+    } finally {
+      history.replaceState(null, "", before);
+    }
+  });
+
   it("reports a failed handoff exchange without navigating or showing the signed-in screen", async ({
     otherTab,
   }) => {
@@ -1040,7 +1076,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const captured = mock.getCaptured();
     expect(captured[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 

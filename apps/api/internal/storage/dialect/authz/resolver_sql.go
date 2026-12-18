@@ -1,6 +1,8 @@
 package authz
 
 import (
+	"slices"
+
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -48,6 +50,21 @@ WHERE catalog_kind = `)
 	w.WriteArg(domain.AuthzCatalogStatusActive.String())
 }
 
+// writeCatalogID emits the catalog a check evaluates: catalogID when the
+// caller pinned one, else the active system catalog as a scalar subquery. The
+// resolver leaves it empty, so a check reads the catalog in its own statement
+// instead of a separate round trip first. authz_catalogs_one_active keeps the
+// subquery to at most one row; with none active it is NULL and nothing matches.
+func writeCatalogID(w ArgWriter, env Env, catalogID string) {
+	if catalogID != "" {
+		w.WriteArg(catalogID)
+		return
+	}
+	w.WriteString("(")
+	WriteActiveSystemCatalogID(w, env)
+	w.WriteString(")")
+}
+
 // WriteHasAuthzProjectFoothold emits SELECT (foothold).
 // homeProjectID is the membership-edge project (empty falls back to projectID).
 func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) {
@@ -57,7 +74,8 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 	w.WriteString(")")
 }
 
-// WriteCheckAuthz emits SELECT (allowed), (foothold) in one round-trip.
+// WriteCheckAuthz emits SELECT (allowed), (foothold), (platform_admin) in
+// one round-trip.
 //
 // A Check that names a target (ResourceID, a by-id route after its RSI lookup)
 // gets the target's foothold: only a path that could cover that resource turns
@@ -65,9 +83,34 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // an unknown id (ADR 053 §7). Without a target (creates, project operations,
 // lists) the foothold stays project-wide; the list partial view depends on it.
 //
-// Both columns require the principal to be active (writePrincipalActiveAnd),
+// Both grant columns require the principal to be active (writePrincipalActiveAnd),
 // so an inactive user answers like an unknown one.
+//
+// When params.PlatformAdminEligible() is true, the third column evaluates
+// the platform operator path in the same round-trip only when direct grants did
+// not allow (CASE WHEN allowed THEN FALSE ELSE … END), keeping PathGrant ahead
+// of PathPlatformAdmin without extra work when grants already allow.
+//
+// _check is MATERIALIZED: the outer SELECT reads allowed twice, and an inlined
+// CTE (Postgres 12+ inlines one referenced once) would copy the grant probes
+// into both places and may run them twice.
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
+	if params.PlatformAdminEligible() {
+		w.WriteString("WITH _check AS MATERIALIZED (SELECT (")
+		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		writeCheckAllowed(w, env, params)
+		w.WriteString(") AS allowed, (")
+		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		if params.ResourceID != "" {
+			writeTargetFoothold(w, env, params)
+		} else {
+			writeFoothold(w, env, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+		}
+		w.WriteString(") AS foothold) SELECT allowed, foothold, CASE WHEN allowed THEN FALSE ELSE ")
+		writePlatformAdminExists(w, env, params.PlatformCheckParams())
+		w.WriteString(" END FROM _check")
+		return
+	}
 	w.WriteString("SELECT (")
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeCheckAllowed(w, env, params)
@@ -78,7 +121,7 @@ func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	} else {
 		writeFoothold(w, env, params.ProjectID, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	}
-	w.WriteString(")")
+	w.WriteString("), FALSE")
 }
 
 // writePrincipalActiveAnd opens every read that decides what a principal may
@@ -104,7 +147,7 @@ func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, princip
 }
 
 // writeUserActiveExists emits EXISTS (…) for "userID is active in projectID":
-// one primary-key read on users (project_id, id). The platform operator path
+// one primary-key read on users (project_id, id). The platform admin path
 // asks it of the platform project (ADR 075 §3), every other path of the
 // principal's home project (writePrincipalActiveAnd).
 func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
@@ -247,7 +290,7 @@ func writeListAuthzRSIBase(w ArgWriter, env Env, params domain.AuthzListObjectsP
 }
 
 // writeConstantVisibilityArms writes the arms that cannot reference r: their
-// truth value is fixed once the bind arguments are bound. The platform operator
+// truth value is fixed once the bind arguments are bound. The platform admin
 // arm joins them for a user homed in the platform project, so a materialized
 // list agrees with the resolver's Check, which asks it second (ADR 075 §3).
 func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckParams) {
@@ -255,10 +298,10 @@ func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckP
 	w.WriteString(`
     OR `)
 	writeFullTTUExists(w, env, params)
-	if params.PlatformOperatorEligible() {
+	if params.PlatformAdminEligible() {
 		w.WriteString(`
     OR `)
-		writePlatformOperatorExists(w, env, params.PlatformCheckParams())
+		writePlatformAdminExists(w, env, params.PlatformCheckParams())
 	}
 }
 
@@ -273,6 +316,18 @@ func writeCorrelatedVisibilityArms(w ArgWriter, env Env, params domain.AuthzChec
     )
     OR `)
 	writeScopedClosureExists(w, env, params, "resource", "r.resource_id")
+	// A team's own roles open the team (ADR 099 §1), as the by-id team gate's
+	// second Check does. Team relations carry the project roles' names.
+	if params.PrincipalType == domain.AuthzPrincipalTypeUser && params.ObjectType == "project" &&
+		slices.Contains(domain.ProjectRoles, params.Relation) {
+		w.WriteString(`
+    OR (
+        r.resource_kind = 'team'
+        AND `)
+		writeTeamRoleExists(w, env, params.CatalogID, params.HomeProjectID(), "r.resource_id", params.PrincipalID, "'team'", "'"+params.Relation+"'")
+		w.WriteString(`
+    )`)
+	}
 }
 
 // writeCheckedObjectInConstraintTeam is the per-object sk_team_ compensating
@@ -450,7 +505,48 @@ func writeFoothold(w ArgWriter, env Env, projectID, homeProjectID string, princi
 	w.WriteArg(ptype)
 	w.WriteString(` = 'user'
     )
+    OR `)
+	writeTeamRoleFoothold(w, env, projectID, home, ptype, principalID)
+	w.WriteString(`
 )`)
+}
+
+// writeTeamRoleFoothold emits EXISTS (…) for "the user holds a role on the
+// project's team" (ADR 099 §1): the role reaches the whole project, so it is a
+// foothold there as a project-wide assignment is.
+func writeTeamRoleFoothold(w ArgWriter, env Env, projectID, homeProjectID, principalType, principalID string) {
+	w.WriteString(`(`)
+	w.WriteArg(principalType)
+	w.WriteString(` = 'user' AND EXISTS (
+        SELECT 1
+        FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` ts
+        JOIN `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` tr
+          ON  tr.project_id = `)
+	w.WriteArg(homeProjectID)
+	w.WriteString(`
+          AND tr.object_type = 'team'
+          AND tr.scope_kind = 'team'
+          AND tr.scope_team_id = ts.principal_id
+          AND tr.principal_type = 'user'
+          AND tr.principal_id = `)
+	w.WriteArg(principalID)
+	w.WriteString(`
+          AND tr.revoked_at IS NULL
+          AND `)
+	writeExpiresActive(w, env, "tr")
+	w.WriteString(`
+        WHERE ts.project_id = `)
+	w.WriteArg(projectID)
+	w.WriteString(`
+          AND ts.object_type = 'project'
+          AND ts.relation = 'team'
+          AND ts.principal_type = 'team'
+          AND ts.revoked_at IS NULL
+    ))`)
 }
 
 // writeTargetFoothold is writeFoothold narrowed to one target: an active
@@ -518,6 +614,9 @@ func writeTargetFoothold(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteString(` = `)
 	w.WriteArg(params.PrincipalID)
 	w.WriteString(`)
+    OR `)
+	writeTeamRoleFoothold(w, env, params.ProjectID, params.HomeProjectID(), ptype, params.PrincipalID)
+	w.WriteString(`
 )`)
 }
 
@@ -550,7 +649,7 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	w.WriteArg(params.ProjectID)
 	w.WriteString(`
           AND a.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
           AND a.revoked_at IS NULL
           AND `)
@@ -627,7 +726,7 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	writeExpiresActive(w, env, "ts")
 	w.WriteString(`
         WHERE edge.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
           AND edge.object_type = `)
 	w.WriteArg(params.ObjectType)
@@ -662,7 +761,7 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteArg(params.ProjectID)
 	w.WriteString(`
                       AND a.catalog_id = `)
-	w.WriteArg(params.CatalogID)
+	writeCatalogID(w, env, params.CatalogID)
 	w.WriteString(`
                       AND a.revoked_at IS NULL
                       AND `)
@@ -675,8 +774,57 @@ func writeFullTTUExists(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	writeTTUScopeMatch(w, "a", "ts", "edge")
 	w.WriteString(`
                 )
+             OR (
+                    edge.source_object_type = 'team'
+                AND ts.principal_type = 'team'
+                AND `)
+	w.WriteArg(ptype)
+	w.WriteString(` = 'user'
+                AND `)
+	writeTeamRoleExists(w, env, params.CatalogID, home, "ts.principal_id", params.PrincipalID, "edge.source_object_type", "edge.source_relation")
+	w.WriteString(`
+                )
           )
     )`)
+}
+
+// writeTeamRoleExists emits EXISTS (…) for "userID holds a team role that
+// closes to toTypeExpr.toRelationExpr on the team teamIDExpr" (ADR 099 §1): a
+// direct, unrevoked, unexpired user assignment on object type team, scoped to
+// that team, in the team's own project, which is the principal's home project
+// as for membership edges (ADR 053 §3).
+func writeTeamRoleExists(w ArgWriter, env Env, catalogID, homeProjectID, teamIDExpr, userID, toTypeExpr, toRelationExpr string) {
+	w.WriteString(`EXISTS (
+                    SELECT 1
+                    FROM `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` tr
+                    JOIN `)
+	writeTable(w, env, "authz_relation_closure")
+	w.WriteString(` trc
+                      ON  trc.catalog_id       = tr.catalog_id
+                      AND trc.from_object_type = tr.object_type
+                      AND trc.from_relation    = tr.relation
+                      AND trc.to_object_type   = ` + toTypeExpr + `
+                      AND trc.to_relation      = ` + toRelationExpr + `
+                    WHERE tr.project_id = `)
+	w.WriteArg(homeProjectID)
+	w.WriteString(`
+                      AND tr.catalog_id = `)
+	writeCatalogID(w, env, catalogID)
+	w.WriteString(`
+                      AND tr.object_type = 'team'
+                      AND tr.scope_kind = 'team'
+                      AND tr.scope_team_id = ` + teamIDExpr + `
+                      AND tr.principal_type = 'user'
+                      AND tr.principal_id = `)
+	w.WriteArg(userID)
+	w.WriteString(`
+                      AND tr.revoked_at IS NULL
+                      AND `)
+	writeExpiresActive(w, env, "tr")
+	w.WriteString(`
+                )`)
 }
 
 // writeTTUScopeMatch emits the rule tying a user-side assignment to the tupleset

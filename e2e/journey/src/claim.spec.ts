@@ -66,7 +66,7 @@ test("a local project is owned from creation, and the console signs the local ad
   await page.goto(signInUrl);
   await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 });
   const me = await page.evaluate(async () => {
-    const res = await fetch("/api/v1/sessions/me", { credentials: "include" });
+    const res = await fetch("/api/v1/platform/sessions/me", { credentials: "include" });
     return { status: res.status, body: (await res.json()) as { user?: { identifier?: string } } };
   });
   expect(me.status).toBe(200);

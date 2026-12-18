@@ -1,0 +1,215 @@
+# Staging of the hosted cloud on Google Cloud (deploy/cloud/base/staging*.tf):
+# production's shape at minimum size. Every push to main builds the images
+# once and deploys them to zitadel-cloud-staging, one Cloud Run service per
+# component, behind one global load balancer at https://staging.zitadel.io:
+#
+#   server            the cloud launcher with the console embedded
+#   cloud-functions,  the Next.js apps as standalone servers
+#   docs, website     (deploy/cloud/web)
+#
+# Staging runs deploy/cloud/staging/release.yaml, which follows main
+# (deploy/cloud/release/README.md). The build job tags each image it built
+# main-<commit> in the release registry; the deploy job resolves
+# the release file to those images with deploy/cloud/release/deploy.sh, as
+# production does: the release job migrates and seeds while the previous
+# server still serves, then the services roll, server first. A run that
+# deployed keeps what it deployed as its `release` artifact, the record
+# cloud-promote.yml promotes from.
+#
+# The load balancer's URL map routes as vercel.json says
+# (deploy/cloud/base/staging-routes.json). No collector runs: the server
+# sends spans and metrics with its Google exporters, the Next.js apps send
+# spans over OTLP to the Telemetry API, and logs go to Cloud Logging through
+# stdout.
+#
+# Only this workflow on main may use gh-staging-deploy (the WIF provider's
+# deploy attribute, deploy/cloud/base/github.tf), the one identity that
+# writes the release registry, which holds main's builds only.
+name: cloud-staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PROJECT: zitadel-cloud-staging
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/release
+  URL: https://staging.zitadel.io
+  COMMIT: ${{ github.sha }}
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-staging-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+
+jobs:
+  # A newer push cancels an older build: only main's newest commit deploys.
+  build:
+    if: github.repository == 'zitadel/nextgen'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency:
+      group: cloud-staging-build
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # Only main builds what staging and production run: no Turborepo
+      # cache, which pull requests' runs write too (as release-publish.yml).
+      TURBO_CACHE: "local:,remote:"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The image also carries the router, which staging doesn't run: the
+      # load balancer routes instead.
+      - name: Build what the images hold
+        uses: ./.github/actions/cloud-images
+        with:
+          commit: ${{ env.COMMIT }}
+          branch: main
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # Before the images are tagged, and so before any environment rolls
+      # the build: each load balancer serves the hashed assets from its
+      # environment's bucket (deploy/cloud/base/staging-assets.tf), so a tab
+      # of an older deploy still finds its chunks. Never overwrites: a hashed
+      # name is its content. A run that fails here has tagged nothing, so
+      # its re-run builds and uploads again. Production's bucket joins the
+      # list when production exists.
+      - name: Upload the hashed assets
+        run: |
+          for bucket in zitadel-cloud-staging-assets; do
+            up() { # local dir, object prefix
+              gcloud storage cp --recursive --no-clobber \
+                --cache-control="public, max-age=31536000, immutable" \
+                "$1"/* "gs://${bucket}/$2/"
+            }
+            up apps/website/.next/static _next/static
+            up apps/docs/.next/static docs/_next/static
+            up apps/api/internal/staticui/console/dist/assets console/assets
+          done
+
+      # Each image is tagged main-<commit>, what a release file resolves to
+      # (deploy/cloud/release/README.md). One build per commit: every image
+      # carries its commit (the server's version, the Next.js apps'
+      # deploymentId). The release registry's tags never move
+      # (deploy/cloud/base/release.tf), so a run that stopped halfway keeps
+      # what it pushed, and a re-run pushes only what is missing.
+      - name: Build, push and tag the images
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          push() { # name context [build args...]
+            local image="${REGISTRY}/$1:main-${COMMIT}" context="$2"
+            shift 2
+            if gcloud artifacts docker images describe "$image" --format='value(image_summary.digest)' >/dev/null 2>&1; then
+              echo "${image} is tagged already"
+              return
+            fi
+            docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "$image" "$context"
+            docker push --quiet "$image"
+          }
+          push server deploy/cloud/image
+          for app in cloud-functions docs website; do
+            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
+          done
+
+  # One deploy at a time, in push order: a newer push waits rather than
+  # cancelling a deploy halfway, and replaces an older one that waits.
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: cloud-staging-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # deploy.sh checks every commit is on main and takes each
+          # component's templates from its own commit.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      # A run that waited behind a newer push, or a re-run of an old one,
+      # would roll staging back: only main's newest commit deploys.
+      - name: Check this is main's newest commit
+        id: head
+        run: |
+          head="$(git ls-remote "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)"
+          [ -n "$head" ] || { echo "::error::could not read main's head"; exit 1; }
+          if [ "$head" != "$COMMIT" ]; then
+            echo "::notice::main is at ${head} now; ${COMMIT} does not deploy"
+            echo "deploy=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.head.outputs.deploy == 'true'
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - name: Deploy
+        id: deploy
+        if: steps.head.outputs.deploy == 'true'
+        env:
+          MAIN_HEAD: ${{ env.COMMIT }}
+          RECORD: ${{ runner.temp }}/release.yaml
+        run: deploy/cloud/release/deploy.sh staging
+
+      # What cloud-promote.yml promotes: what staging deployed and checked.
+      - name: Keep the record
+        if: steps.head.outputs.deploy == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.yaml
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Summarize
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          {
+            echo "### Staging"
+            echo
+            echo "- Console: $URL/console/"
+            echo "- Website: $URL/"
+            echo "- Docs: $URL/docs"
+            echo "- Traces: https://console.cloud.google.com/traces/explorer?project=${PROJECT}"
+            echo
+            echo '```yaml'
+            cat "$RUNNER_TEMP/release.yaml"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed deploy
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          gcloud run jobs executions list --job=release --project="$PROJECT" --region="$REGION" --limit=3 || true
+          for service in server cloud-functions docs website; do
+            gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
+              --format='yaml(metadata.name,status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName)' || true
+          done
+          gcloud logging read 'resource.type="cloud_run_revision" OR resource.type="cloud_run_job"' \
+            --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
+            --format='value(timestamp,resource.labels.service_name,resource.labels.job_name,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true

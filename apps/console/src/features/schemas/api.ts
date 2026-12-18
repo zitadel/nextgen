@@ -13,8 +13,7 @@ function listUserSchemas(
   options: { revisions: "latest" | "all"; objectType?: string; inUse?: boolean },
 ) {
   return readAllPages(async (pageToken) => {
-    const page = await api.listSchemas({
-      project_id: projectId,
+    const page = await api.listSchemas(projectId, {
       kind: "user-schema",
       revisions: options.revisions,
       ...(options.objectType ? { object_type: options.objectType } : {}),
@@ -41,8 +40,7 @@ export async function fetchLatestSchemaId(
   projectId: string,
   objectType: string,
 ): Promise<string | undefined> {
-  const page = await api.listSchemas({
-    project_id: projectId,
+  const page = await api.listSchemas(projectId, {
     kind: "user-schema",
     revisions: "latest",
     object_type: objectType,

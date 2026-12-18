@@ -6,6 +6,7 @@ import { withDetail } from "@zitadel/sdk-core/types";
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 
 import "@zitadel/components";
 
@@ -20,9 +21,8 @@ import "@zitadel/components";
  * {@link ZitadelSession.element}.
  *
  * The callback is an input, not an output, because an output drops whatever its subscribers return.
- * The component registers the callback's return value on the event detail's `waitUntil` instead: an
- * `async` handler finishes before the widget navigates, for at most two seconds, and no handler has
- * to call `waitUntil` by hand.
+ * Nothing waits for the callback's return value, because the `zitadel-signout` event carries no
+ * `waitUntil`, so an `async` handler may still be running when the widget navigates.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-session` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
@@ -41,6 +41,10 @@ import "@zitadel/components";
   selector: "zitadel-auth-session",
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  host: {
+    "(zitadel-signout)": "forwardSignout($event)",
+    "(zitadel-session-error)": "forwardSessionError($event)",
+  },
   template: `<zitadel-session
     #el
     [project]="project()"
@@ -56,8 +60,6 @@ import "@zitadel/components";
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
-    (zitadel-signout)="forwardSignout($event)"
-    (zitadel-session-error)="forwardSessionError($event)"
   ></zitadel-session>`,
 })
 export class ZitadelSession {
@@ -68,8 +70,8 @@ export class ZitadelSession {
    * ZitadelSession.projectId} and {@link ZitadelSession.proxyPath}, as it does
    * inside the widget. It is bound as a DOM property, and its project id, proxy path and `url` are
    * also written as the `project-id`, `proxy-path` and `url` attributes, so server-rendered markup
-   * carries them before hydration. Unset, the widget falls back to the discrete inputs and then to
-   * the globally registered project.
+   * carries them before hydration. Unset, the widget falls back to the globally registered project,
+   * and then to the `projectId` attribute.
    *
    * @example
    * ```html
@@ -82,7 +84,7 @@ export class ZitadelSession {
    *
    * Use it when you do not have a project handle. It is read only when {@link
    * ZitadelSession.project} is unset, and it is written as the `project-id` attribute so
-   * it survives server rendering. Unset, the widget falls back to the globally registered project.
+   * it survives server rendering. It is read only when no project is registered.
    *
    * @example
    * ```html
@@ -110,8 +112,8 @@ export class ZitadelSession {
    * The URL the widget navigates to after sign-out.
    *
    * Unset leaves navigation to your {@link ZitadelSession.onSignout} callback, so use it when the
-   * destination is static. Navigation waits for what that callback returns, and for any promise
-   * registered through `waitUntil` on the event detail. It is written as the `post-sign-out-url`
+   * destination is static. Navigation does not wait for what that callback returns, because the sign-out event carries no
+   * `waitUntil`. It is written as the `post-sign-out-url`
    * attribute.
    *
    * @example
@@ -192,10 +194,9 @@ export class ZitadelSession {
    * The callback the component runs with the `zitadel-signout` detail when the user signs out.
    *
    * Use it to clear your own app state. It is an input and not an output, so bind the function
-   * itself and not a call: `[onSignout]="onSignout"`. The component registers whatever the callback
-   * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
-   * before the widget navigates to the post-sign-out URL. Extra work that the callback starts later
-   * still needs `waitUntil` by hand.
+   * itself and not a call: `[onSignout]="onSignout"`. The widget does not wait for what the callback
+   * returns, because the sign-out event carries no `waitUntil`. Finish any work an `async` callback
+   * starts before it returns.
    *
    * @example
    * ```html
@@ -222,7 +223,7 @@ export class ZitadelSession {
    */
   protected readonly proxyPathAttr = computed(() => {
     const path = this.project()?.proxyPath ?? this.proxyPath();
-    return path === "" ? "/" : (path ?? null);
+    return proxyPathAttr(path) ?? null;
   });
 
   private readonly elementRef = viewChild<ElementRef<ZitadelSessionElement>>("el");
@@ -239,10 +240,10 @@ export class ZitadelSession {
   }
 
   /**
-   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelSession.onSignout}, and registers
-   * what the callback returns on the detail's `waitUntil`.
+   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelSession.onSignout}. The widget does not wait
+   * for what the callback returns.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -253,7 +254,7 @@ export class ZitadelSession {
   /**
    * Hands a `zitadel-session-error` DOM event's detail to {@link ZitadelSession.onSessionError}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */

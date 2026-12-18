@@ -64,7 +64,7 @@ function published(...ids: string[]): ConfigOptions {
 }
 
 /**
- * A schema `sso enable` can offer a provider for: `customers`, signing in by
+ * A schema `connection add` can offer a provider for: `customers`, signing in by
  * password.
  *
  * @param methods - `x-auth-methods` entries to set besides password.

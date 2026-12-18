@@ -92,9 +92,9 @@ describe("the generated module", () => {
     const { base, seen } = await paths();
     const client = new ZitadelClient({ baseUrl: base });
 
-    await getUser(client, "usr_01");
+    await getUser(client, "proj_01", "usr_01");
 
-    expect(seen).toEqual(["/api/v1/users/usr_01"]);
+    expect(seen).toEqual(["/api/v1/projects/proj_01/users/usr_01"]);
   });
 
   it.each([
@@ -109,8 +109,8 @@ describe("the generated module", () => {
     const { base, seen } = await paths();
     const client = new ZitadelClient({ baseUrl: base });
 
-    await getSchema(client, id);
+    await getSchema(client, "proj_01", id);
 
-    expect(seen).toEqual([`/api/v1/schemas/${encoded}`]);
+    expect(seen).toEqual([`/api/v1/projects/proj_01/schemas/${encoded}`]);
   });
 });

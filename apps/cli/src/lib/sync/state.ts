@@ -1,8 +1,9 @@
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { isErrno } from "@/lib/errno";
 import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
+import { SyncStateError } from "./errors";
 import type { StoredState } from "./types.js";
 
 export type { StoredState } from "./types.js";
@@ -13,6 +14,20 @@ export type { StoredState } from "./types.js";
 const STATE_PATH = ".zitadel/state.json";
 
 /**
+ * The failure of a state file that cannot be used.
+ *
+ * @param message - What is wrong with it.
+ * @returns The failure to throw.
+ */
+function unreadable(message: string): SyncStateError {
+  return new SyncStateError(message, {
+    code: "E_VALIDATION",
+    reason: "sync-state-unreadable",
+    details: { file: STATE_PATH },
+  });
+}
+
+/**
  * Read and parse `.zitadel/state.json`.
  *
  * @remarks
@@ -21,8 +36,9 @@ const STATE_PATH = ".zitadel/state.json";
  *
  * @param folder - The project folder.
  * @returns The file's sections, unchecked.
- * @throws {@link Error} When the file is missing, is not JSON, or does not
- *   hold an object.
+ * @throws {@link SyncStateError} When the file does not hold an object.
+ * @throws {@link Error} With `ENOENT` when the file is missing, or a `SyntaxError`
+ *   when it is not JSON.
  */
 export async function readState(folder: Folder): Promise<StoredState> {
   const raw = await folder.readIfExists(STATE_PATH);
@@ -33,7 +49,7 @@ export async function readState(folder: Folder): Promise<StoredState> {
   }
   const parsed: unknown = JSON.parse(raw);
   if (!isObject(parsed)) {
-    throw new Error(`${STATE_PATH} does not hold an object`);
+    throw unreadable(`${STATE_PATH} does not hold an object`);
   }
   return parsed;
 }
@@ -55,7 +71,7 @@ export async function readState(folder: Folder): Promise<StoredState> {
  * @param folder - The project folder.
  * @param paths - The project-relative paths of the files to look up.
  * @returns The ids, by path; a path with none is left out.
- * @throws {@link ZitadelError} With `E_VALIDATION` when the state file cannot
+ * @throws {@link SyncStateError} With `E_VALIDATION` when the state file cannot
  *   be read or parsed, or an entry it holds for one of the paths is malformed.
  */
 export async function publishedIds(
@@ -69,7 +85,7 @@ export async function publishedIds(
       return new Map();
     }
     if (!isObject(resources)) {
-      throw new Error("resources is not an object");
+      throw unreadable("resources is not an object");
     }
     const entries = paths.flatMap((path): readonly (readonly [string, readonly string[]])[] => {
       const entry = resources[path];
@@ -77,7 +93,7 @@ export async function publishedIds(
         return [];
       }
       if (!isObject(entry)) {
-        throw new Error(`resources["${path}"] is not an object`);
+        throw unreadable(`resources["${path}"] is not an object`);
       }
       const ids = [entry.id, entry.previousId].filter((id) => {
         return id !== undefined;
@@ -88,7 +104,7 @@ export async function publishedIds(
         return typeof id === "string" && id !== "";
       });
       if (valid.length !== ids.length) {
-        throw new Error(`resources["${path}"] has an id that is not a non-empty string`);
+        throw unreadable(`resources["${path}"] has an id that is not a non-empty string`);
       }
       return [[path, valid]];
     });
@@ -97,10 +113,9 @@ export async function publishedIds(
     if (isErrno(error, "ENOENT")) {
       return new Map();
     }
-    throw new ZitadelError("E_VALIDATION", `Cannot read ${STATE_PATH}: ${errorMessage(error)}`, {
-      hint:
-        "The file records which platform resource each local file was synced as. " +
-        "Fix or remove it, then run this command again.",
+    throw new SyncStateError(`Cannot read ${STATE_PATH}: ${errorMessage(error)}`, {
+      code: "E_VALIDATION",
+      reason: "sync-state-unreadable",
       details: { file: STATE_PATH },
     });
   }

@@ -18,7 +18,7 @@ export default defineConfig({
       // the root, so allowing all adds no network reach.
       parserOptions: { externalRefs: { allow: ["*"] } },
       // The JSDoc's links to docs pages, absolute (scripts/docs-links.ts).
-      override: { transformer: absoluteDocsLinks },
+      override: { transformer: async (spec) => absoluteDocsLinks(spec) },
     },
     output: {
       target: "./src/generated/endpoints",
@@ -57,7 +57,7 @@ export default defineConfig({
       target: "../../apps/api/api/openapi/openapi-spec.yaml",
       // See the notes on the `zitadel` input above.
       parserOptions: { externalRefs: { allow: ["*"] } },
-      override: { transformer: absoluteDocsLinks },
+      override: { transformer: async (spec) => absoluteDocsLinks(spec) },
     },
     hooks: {
       // The sentence each pattern's failure reads as, from the spec; orval's
