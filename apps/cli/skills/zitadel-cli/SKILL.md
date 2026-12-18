@@ -269,8 +269,10 @@ connected to it always reads the ones that match the server.
 - **Invitations.** `zitadel invitation create --role viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--role` (or `--type user_activation
-  --user`).
+  `create` asks nothing: a project-member invite needs `--role`, and a
+  user-activation invite needs `--user`. `--user` selects `user_activation`
+  when `--type` is omitted. A user-activation invite refuses `--role` and
+  `--name`; a project-member invite refuses `--user`.
   - `zitadel invitation create --type user_activation --user <user_id>` invites
     an existing user who has no durable sign-in method yet to set a password or
     passkey. The project's `invitation_login_url` must already be set
@@ -283,8 +285,12 @@ connected to it always reads the ones that match the server.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
-    declined one, keeping its name unless `--name` gives another; an accepted
-    one fails with `E_VALIDATION`.
+    declined one. The replacement keeps the original's type. A project-member
+    replacement keeps its name unless `--name` gives another, and reuses the
+    original's role when `--role` is left out. A user-activation replacement
+    keeps the original's user, inherits that type when `--type` is omitted, and
+    refuses `--role`, `--name`, a different `--type`, or a different `--user`
+    with `E_VALIDATION`. An accepted invitation fails with `E_VALIDATION`.
   - `invitation list` leaves accepted invitations out, as the console does;
     repeat `--status` to pick statuses (`--status accepted` lists them).
     `--type user_activation` lists activation invites. `invitation get

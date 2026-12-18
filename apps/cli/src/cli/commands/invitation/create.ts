@@ -93,80 +93,64 @@ const USER: Refused<string> = {
 };
 
 /** How a `--replaces` naming an accepted invitation is refused. */
-const REPLACES_ACCEPTED_REFUSAL: Refusal = {
+const REPLACES_ACCEPTED_REFUSAL = {
   message: "{id} was already accepted, so there is nothing to replace",
   hint: "Create a new invitation instead.",
   next: [{ id: "invitation:create" }],
-};
+} as const satisfies Refusal;
 
-/**
- * How a user-activation create without `--user` is refused. Annotated because
- * a `next` that named this command's flags would cycle through `relatedFlags`.
- */
-const USER_REQUIRED_REFUSAL: Refusal = {
+/** How a user-activation create without `--user` is refused. */
+const USER_REQUIRED_REFUSAL = {
   message: "A user-activation invitation needs --user",
-  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
+  hint: "Pass --user with the user id.",
   next: [{ id: "invitation:create", help: true }],
-};
+} as const satisfies Refusal;
 
-/**
- * How a project-member create without `--role` is refused non-interactively.
- * Annotated like {@link USER_REQUIRED_REFUSAL}.
- */
-const ROLE_REQUIRED_REFUSAL: Refusal = {
+/** How a project-member create without `--role` is refused non-interactively. */
+const ROLE_REQUIRED_REFUSAL = {
   message: "A project-member invitation needs --role",
-  hint: "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+  hint: "Pass --role viewer, editor or admin.",
   next: [{ id: "invitation:create", help: true }],
-};
+} as const satisfies Refusal;
 
-/**
- * How project-member flags on a user-activation create are refused. Annotated
- * like {@link USER_REQUIRED_REFUSAL}.
- */
-const USER_ACTIVATION_FLAGS_REFUSAL: Refusal = {
+/** How project-member flags on a user-activation create are refused. */
+const USER_ACTIVATION_FLAGS_REFUSAL = {
   message: "A user-activation invitation cannot take --role or --name",
-  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
+  hint: "Leave --role and --name out.",
   next: [{ id: "invitation:create", help: true }],
-};
+} as const satisfies Refusal;
 
 /**
- * How `--user` on a project-member create is refused. Annotated like
- * {@link USER_REQUIRED_REFUSAL}.
+ * How a user-activation replacement that was given `--role` or `--name` is
+ * refused. The type comes from the original, so the hint does not send the
+ * run toward a project-member create.
  */
-const PROJECT_MEMBER_FLAGS_REFUSAL: Refusal = {
+const USER_ACTIVATION_REPLACE_FLAGS_REFUSAL = {
+  message: "A user-activation invitation cannot take --role or --name",
+  hint: "Leave --role and --name out. A replacement keeps the original's type and user.",
+  next: [{ id: "invitation:create", help: true }],
+} as const satisfies Refusal;
+
+/** How `--user` on a project-member create is refused. */
+const PROJECT_MEMBER_FLAGS_REFUSAL = {
   message: "A project-member invitation cannot take --user",
-  hint: "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+  hint: "Leave --user out.",
   next: [{ id: "invitation:create", help: true }],
-};
+} as const satisfies Refusal;
 
-/**
- * How a `--replaces` whose type the new invitation would not keep is refused.
- * Annotated like {@link USER_REQUIRED_REFUSAL}.
- */
-const REPLACES_TYPE_REFUSAL: Refusal = {
+/** How a `--replaces` whose type the new invitation would not keep is refused. */
+const REPLACES_TYPE_REFUSAL = {
   message: "{id} is a {replaced} invitation; a replacement must keep that type",
-  hint: "Omit --type, or pass --type {replaced}. Create a new invitation instead of replacing when the type should change.",
+  hint: "Leave --type out; a replacement keeps the original's type. Create a new invitation instead of replacing when the type should change.",
   next: [{ id: "invitation:create", help: true }],
-};
+} as const satisfies Refusal;
 
-/**
- * How a user-activation `--replaces` with a different `--user` is refused.
- * Annotated like {@link USER_REQUIRED_REFUSAL}.
- */
-const REPLACES_USER_REFUSAL: Refusal = {
+/** How a user-activation `--replaces` with a different `--user` is refused. */
+const REPLACES_USER_REFUSAL = {
   message: "{id} invites {original} to activate; a replacement must keep that user",
-  hint: "Omit --user, or pass --user {original}. Create a new invitation for a different user.",
+  hint: "Leave --user out, or pass --user {original}. Create a new invitation for a different user.",
   next: [{ id: "invitation:create", help: true }],
-};
-
-/**
- * Wrong-flag refusals keyed by the type the run resolved to. Looked up once so
- * both intend paths refuse the same way.
- */
-const WRONG_FLAGS = {
-  user_activation: USER_ACTIVATION_FLAGS_REFUSAL,
-  project_member: PROJECT_MEMBER_FLAGS_REFUSAL,
-} as const satisfies Record<"user_activation" | "project_member", Refusal>;
+} as const satisfies Refusal;
 
 /** Says the link cannot be read again, in the console's words. */
 const SHOWN_ONCE = "This link is shown only once. Copy it now.";
@@ -212,10 +196,11 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       type: Flags.custom<InvitationType>({})({
         options: [...TYPES],
         description:
-          "The invitation type. Defaults to project_member, or user_activation when --user is set.",
+          "The invitation type. Defaults to project_member, or user_activation when --user is set. A replacement keeps the original's type; omit --type, or pass that same type.",
       }),
       user: Flags.custom<string>({ parse: reads(USER) })({
-        description: "The existing user a user_activation invitation is for.",
+        description:
+          "The existing user a user_activation invitation is for. A replacement keeps the original user; omit --user, or pass the same id.",
       }),
       name: Flags.custom<string>({ parse: reads(NAME) })({
         description: "Who the invitation is for, shown to other administrators. Never matched.",
@@ -225,7 +210,8 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
         description: "The project role whoever accepts receives (project_member).",
       }),
       replaces: Flags.custom<string>({ parse: reads(REPLACES) })({
-        description: "The invitation this one replaces; the new one keeps its journey.",
+        description:
+          "The invitation this one replaces. The new one keeps its journey and type. A user-activation replacement also keeps the original user and refuses --role and --name. A project-member replacement reuses the original's role when --role is left out.",
       }),
     },
     {
@@ -383,7 +369,12 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     replaced: Invitation | undefined,
   ): Promise<Extract<Intended, { kind: "user_activation" }>> {
     if (flags.role !== undefined || flags.name !== undefined) {
-      throw refusalError(WRONG_FLAGS.user_activation, {});
+      throw refusalError(
+        replaced === undefined
+          ? USER_ACTIVATION_FLAGS_REFUSAL
+          : USER_ACTIVATION_REPLACE_FLAGS_REFUSAL,
+        {},
+      );
     }
     const originalUserId =
       replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined;
@@ -427,7 +418,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     replaced: Invitation | undefined,
   ): Promise<Extract<Intended, { kind: "project_member" }>> {
     if (flags.user !== undefined) {
-      throw refusalError(WRONG_FLAGS.project_member, {});
+      throw refusalError(PROJECT_MEMBER_FLAGS_REFUSAL, {});
     }
 
     const answer =

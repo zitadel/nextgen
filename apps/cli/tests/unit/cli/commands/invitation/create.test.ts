@@ -4,7 +4,7 @@ import { HttpResponse, http } from "msw";
 import type { SetupServer } from "msw/node";
 import { afterEach, describe, expect, vi } from "vitest";
 
-import type { ErrorEnvelope } from "@/cli/core/types";
+import type { ErrorEnvelope, JsonEnvelope } from "@/cli/core/types";
 import InvitationCreate from "@/cli/commands/invitation/create";
 import { ZitadelError } from "@/lib/errors";
 import { it } from "@tests/fixtures";
@@ -98,11 +98,11 @@ describe("invitation create", () => {
 const SERVER = "https://api.zitadel.example";
 
 /**
- * The confirm prompt for a project-member create naming John Doe as editor.
- * Matched rather than compared byte-for-byte: a Ctrl-U the keyboard helper
- * sends to clear a text field can linger in the drawn frame.
+ * The confirm question after the name prompt. The keyboard helper clears a
+ * text field with Ctrl-U before typing, and the drawn frame keeps that key as
+ * the four characters `\x15` ahead of the name.
  */
-const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR = /Create an invitation for .*John Doe as editor\?$/;
+const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR = "Create an invitation for \\x15John Doe as editor?";
 
 /** An invitation as the API answers a read of one, in the status a test needs. */
 function stored(
@@ -207,10 +207,11 @@ describe("invitation create, run by a person", () => {
       return runCommand(InvitationCreate, "invitation:create", ["--cwd", cwd, "--server", SERVER]);
     });
 
-    expect(talk.asked()).toHaveLength(3);
-    expect(talk.asked()[0]).toBe("Who is this invitation for?");
-    expect(talk.asked()[1]).toBe("Which role should whoever accepts receive on the project?");
-    expect(talk.asked()[2]).toMatch(CREATE_CONFIRM_FOR_JOHN_AS_EDITOR);
+    expect(talk.asked()).toEqual([
+      "Who is this invitation for?",
+      "Which role should whoever accepts receive on the project?",
+      CREATE_CONFIRM_FOR_JOHN_AS_EDITOR,
+    ]);
   });
 
   it("creates nothing when the person says no", async ({ server }) => {
@@ -426,19 +427,100 @@ function createRefusal(message: string, hint?: string): ErrorEnvelope {
   };
 }
 
+/** Another user id, for a replacement that must keep the original. */
+const OTHER_USER = "user_01KABCDEFGHJKLMNPQRSTVWXYZ0";
+
 describe("invitation create incompatible flags", () => {
-  it("refuses --replaces of a user_activation with --role on a dry run", async ({ server }) => {
-    answeringActivationReads(server);
+  it.for([
+    {
+      claim: "refuses --replaces of a user_activation with --role",
+      original: "activation" as const,
+      flags: ["--replaces", INVITATION, "--role", "admin", "--dry-run"],
+      message: "A user-activation invitation cannot take --role or --name",
+      hint: "Leave --role and --name out. A replacement keeps the original's type and user.",
+    },
+    {
+      claim: "refuses --type project_member with --user",
+      original: "member" as const,
+      flags: ["--type", "project_member", "--user", USER],
+      message: "A project-member invitation cannot take --user",
+      hint: "Leave --user out.",
+    },
+    {
+      claim: "refuses --type project_member with --user on a dry run",
+      original: "member" as const,
+      flags: ["--type", "project_member", "--user", USER, "--dry-run"],
+      message: "A project-member invitation cannot take --user",
+      hint: "Leave --user out.",
+    },
+    {
+      claim: "refuses --type user_activation with --name",
+      original: "member" as const,
+      flags: ["--type", "user_activation", "--user", USER, "--name", "Someone"],
+      message: `--name=Someone cannot also be provided when using --user; --user=${USER} cannot also be provided when using --name`,
+    },
+    {
+      claim: "refuses --replaces of project_member with --type user_activation",
+      original: "member" as const,
+      flags: ["--replaces", INVITATION, "--type", "user_activation", "--user", USER, "--dry-run"],
+      message: `${INVITATION} is a project_member invitation; a replacement must keep that type`,
+      hint: "Leave --type out; a replacement keeps the original's type. Create a new invitation instead of replacing when the type should change.",
+    },
+    {
+      claim: "refuses --replaces of user_activation with --type project_member",
+      original: "activation" as const,
+      flags: [
+        "--replaces",
+        INVITATION,
+        "--type",
+        "project_member",
+        "--role",
+        "viewer",
+        "--dry-run",
+      ],
+      message: `${INVITATION} is a user_activation invitation; a replacement must keep that type`,
+      hint: "Leave --type out; a replacement keeps the original's type. Create a new invitation instead of replacing when the type should change.",
+    },
+    {
+      claim: "refuses --replaces of user_activation with a different --user",
+      original: "activation" as const,
+      flags: ["--replaces", INVITATION, "--user", OTHER_USER, "--dry-run"],
+      message: `${INVITATION} invites ${USER} to activate; a replacement must keep that user`,
+      hint: `Leave --user out, or pass --user ${USER}. Create a new invitation for a different user.`,
+    },
+  ])("$claim", async ({ original, flags, message, hint }, { server }) => {
+    if (original === "activation") {
+      answeringActivationReads(server);
+    } else {
+      answeringReads(server, "pending");
+    }
     const cwd = await anApp(dirs);
 
     const result = await runCliForTest([
+      "invitation",
+      "create",
+      ...flags,
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(parseJson(result.stdout)).toEqual(createRefusal(message, hint));
+  });
+
+  it("posts nothing when --role is given on a user-activation replace", async ({ server }) => {
+    answeringActivationReads(server);
+    const cwd = await anApp(dirs);
+
+    await runCliForTest([
       "invitation",
       "create",
       "--replaces",
       INVITATION,
       "--role",
       "admin",
-      "--dry-run",
       "--json",
       "--cwd",
       cwd,
@@ -446,172 +528,11 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        "A user-activation invitation cannot take --role or --name",
-        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
-      ),
-    );
     expect(posted).toEqual([]);
   });
 
-  it("refuses --type project_member with --user on create and dry-run", async ({ server }) => {
-    answeringReads(server, "pending");
-    const cwd = await anApp(dirs);
-    const expected = createRefusal(
-      "A project-member invitation cannot take --user",
-      "Pass --role viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
-    );
-
-    for (const extra of [[], ["--dry-run"]] as const) {
-      const result = await runCliForTest([
-        "invitation",
-        "create",
-        "--type",
-        "project_member",
-        "--user",
-        USER,
-        ...extra,
-        "--json",
-        "--cwd",
-        cwd,
-        "--server",
-        SERVER,
-      ]);
-
-      expect(parseJson(result.stdout)).toEqual(expected);
-    }
-    expect(posted).toEqual([]);
-  });
-
-  it("refuses --type user_activation with --name", async ({ server }) => {
-    answeringReads(server, "pending");
-    const cwd = await anApp(dirs);
-
-    const result = await runCliForTest([
-      "invitation",
-      "create",
-      "--type",
-      "user_activation",
-      "--user",
-      USER,
-      "--name",
-      "Someone",
-      "--json",
-      "--cwd",
-      cwd,
-      "--server",
-      SERVER,
-    ]);
-
-    expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        `--name=Someone cannot also be provided when using --user; --user=${USER} cannot also be provided when using --name`,
-      ),
-    );
-    expect(posted).toEqual([]);
-  });
-
-  it("refuses --replaces of project_member with --type user_activation", async ({ server }) => {
-    answeringReads(server, "pending");
-    const cwd = await anApp(dirs);
-
-    const result = await runCliForTest([
-      "invitation",
-      "create",
-      "--replaces",
-      INVITATION,
-      "--type",
-      "user_activation",
-      "--user",
-      USER,
-      "--dry-run",
-      "--json",
-      "--cwd",
-      cwd,
-      "--server",
-      SERVER,
-    ]);
-
-    expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        `${INVITATION} is a project_member invitation; a replacement must keep that type`,
-        "Omit --type, or pass --type project_member. Create a new invitation instead of replacing when the type should change.",
-      ),
-    );
-    expect(posted).toEqual([]);
-  });
-
-  it("refuses --replaces of user_activation with --type project_member", async ({ server }) => {
+  it("reports a user-activation replacement that keeps the same --user", async ({ server }) => {
     answeringActivationReads(server);
-    const cwd = await anApp(dirs);
-
-    const result = await runCliForTest([
-      "invitation",
-      "create",
-      "--replaces",
-      INVITATION,
-      "--type",
-      "project_member",
-      "--role",
-      "viewer",
-      "--dry-run",
-      "--json",
-      "--cwd",
-      cwd,
-      "--server",
-      SERVER,
-    ]);
-
-    expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        `${INVITATION} is a user_activation invitation; a replacement must keep that type`,
-        "Omit --type, or pass --type user_activation. Create a new invitation instead of replacing when the type should change.",
-      ),
-    );
-    expect(posted).toEqual([]);
-  });
-
-  it("refuses --replaces of user_activation with a different --user", async ({ server }) => {
-    answeringActivationReads(server);
-    const cwd = await anApp(dirs);
-    const other = "user_01KABCDEFGHJKLMNPQRSTVWXYZ0";
-
-    const result = await runCliForTest([
-      "invitation",
-      "create",
-      "--replaces",
-      INVITATION,
-      "--user",
-      other,
-      "--dry-run",
-      "--json",
-      "--cwd",
-      cwd,
-      "--server",
-      SERVER,
-    ]);
-
-    expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        `${INVITATION} invites ${USER} to activate; a replacement must keep that user`,
-        `Omit --user, or pass --user ${USER}. Create a new invitation for a different user.`,
-      ),
-    );
-    expect(posted).toEqual([]);
-  });
-
-  it("allows --replaces of user_activation with the same --user", async ({ server }) => {
-    answeringActivationReads(server);
-    server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
-        posted.push(await request.json());
-        return HttpResponse.json(
-          { ...storedActivation(), link: "https://x/#token=t" },
-          { status: 201 },
-        );
-      }),
-    );
     const cwd = await anApp(dirs);
 
     const result = await runCliForTest([
@@ -628,9 +549,9 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    const expected = {
+    const expected: JsonEnvelope = {
       ...CREATE_META,
-      status: "ok" as const,
+      status: "ok",
       data: {
         title: `Created ${INVITATION}`,
         ...storedActivation(),
@@ -641,9 +562,29 @@ describe("invitation create incompatible flags", () => {
           ),
         ],
       },
-      warnings: [] as string[],
+      warnings: [],
     };
     expect(parseJson(result.stdout)).toEqual(expected);
+  });
+
+  it("posts a user-activation replacement that keeps the same --user", async ({ server }) => {
+    answeringActivationReads(server);
+    const cwd = await anApp(dirs);
+
+    await runCliForTest([
+      "invitation",
+      "create",
+      "--replaces",
+      INVITATION,
+      "--user",
+      USER,
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
     expect(posted).toEqual([
       {
         type: "user_activation",
@@ -713,11 +654,26 @@ describe("invitation create --type user_activation", () => {
     ]);
 
     expect(parseJson(result.stdout)).toEqual(
-      createRefusal(
-        "A user-activation invitation needs --user",
-        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --role.",
-      ),
+      createRefusal("A user-activation invitation needs --user", "Pass --user with the user id."),
     );
+  });
+
+  it("posts nothing when user_activation is missing --user", async ({ server }) => {
+    answeringReads(server, "pending");
+    const cwd = await anApp(dirs);
+
+    await runCliForTest([
+      "invitation",
+      "create",
+      "--type",
+      "user_activation",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
     expect(posted).toEqual([]);
   });
 });

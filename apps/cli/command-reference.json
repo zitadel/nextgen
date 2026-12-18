@@ -1941,7 +1941,7 @@
       "flags": [
         {
           "name": "type",
-          "description": "The invitation type. Defaults to project_member, or user_activation when --user is set.",
+          "description": "The invitation type. Defaults to project_member, or user_activation when --user is set. A replacement keeps the original's type; omit --type, or pass that same type.",
           "type": "option",
           "options": [
             "project_member",
@@ -1950,7 +1950,7 @@
         },
         {
           "name": "user",
-          "description": "The existing user a user_activation invitation is for.",
+          "description": "The existing user a user_activation invitation is for. A replacement keeps the original user; omit --user, or pass the same id.",
           "type": "option",
           "exclusive": [
             "role",
@@ -1980,7 +1980,7 @@
         },
         {
           "name": "replaces",
-          "description": "The invitation this one replaces; the new one keeps its journey.",
+          "description": "The invitation this one replaces. The new one keeps its journey and type. A user-activation replacement also keeps the original user and refuses --role and --name. A project-member replacement reuses the original's role when --role is left out.",
           "type": "option"
         },
         {
