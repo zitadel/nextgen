@@ -61,7 +61,7 @@ func TestHashPassword(t *testing.T) {
 		t.Parallel()
 		hash, err := HashPassword(t.Context(), decomposed, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+composed, hash)
+		assert.Equal(t, NewHashed("plain$"+composed), hash)
 	})
 
 	t.Run("accepts 64 code points and hashes all of them", func(t *testing.T) {
@@ -70,7 +70,7 @@ func TestHashPassword(t *testing.T) {
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+password, hash, "nothing is truncated")
+		assert.Equal(t, NewHashed("plain$"+password), hash, "nothing is truncated")
 	})
 
 	t.Run("counts the length after normalization", func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestHashPassword(t *testing.T) {
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+strings.Repeat("ü", MaxPasswordLength), hash)
+		assert.Equal(t, NewHashed("plain$"+strings.Repeat("ü", MaxPasswordLength)), hash)
 	})
 
 	t.Run("rejects more than 64 code points", func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestUserPassword_Verify(t *testing.T) {
 		t.Parallel()
 		hash, err := HashPassword(t.Context(), composed, plainHasher{})
 		require.NoError(t, err)
-		pw := &UserPassword{EncodedHash: NewHashed(hash)}
+		pw := &UserPassword{EncodedHash: hash}
 		_, err = pw.Verify(t.Context(), composed, plainHasher{})
 		assert.NoError(t, err)
 		_, err = pw.Verify(t.Context(), decomposed, plainHasher{})

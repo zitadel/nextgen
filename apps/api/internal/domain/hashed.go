@@ -27,6 +27,10 @@ const Redacted = "[redacted]"
 // the in-package [UserPassword.Verify]. A new caller that needs the raw value
 // is a review finding (apps/api/REVIEW.md, "Secrets in logs").
 //
+// fmt cannot reach these methods on an unexported field, so a struct that
+// holds a Hashed in one prints the hash with %+v: keep the field exported, or
+// give the struct its own LogValue and Format.
+//
 // The zero value is no hash. It binds as the empty string, as the plain
 // string fields it replaced did, and scans back from NULL or the empty string.
 type Hashed struct {
@@ -66,10 +70,8 @@ func (h Hashed) Verify(ctx context.Context, plain string, verifier crypto.HashVe
 // String implements [fmt.Stringer].
 func (h Hashed) String() string { return h.redacted() }
 
-// GoString implements [fmt.GoStringer], for %#v.
-func (h Hashed) GoString() string { return h.redacted() }
-
-// Format implements [fmt.Formatter], so every verb prints [Redacted].
+// Format implements [fmt.Formatter], so every verb, %#v included, prints
+// [Redacted].
 func (h Hashed) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, h.redacted()) }
 
 // LogValue implements [slog.LogValuer].

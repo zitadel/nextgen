@@ -1526,7 +1526,7 @@ type SetPasswordUserAction struct {
 	hashers ProjectHasherResolver
 	gate    PasswordGate
 
-	hash  string
+	hash  domain.Hashed
 	check PasswordCheck
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
@@ -1577,7 +1577,7 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	pw := &domain.SetUserPassword{
 		ProjectID:   o.ProjectID,
 		UserID:      o.UserID,
-		EncodedHash: domain.NewHashed(o.hash),
+		EncodedHash: o.hash,
 	}
 	err := stmts.SetUserPassword(ctx, pw)
 	if err != nil {
