@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 
-import type { getAuth } from "../handle";
+import type { getAuth } from "../middleware";
 import type { ZitadelClientAuthResult, ZitadelClientSession, ZitadelAuthSession } from "../types";
 
 type ServerAuth = ReturnType<typeof getAuth>;
