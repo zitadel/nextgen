@@ -45,8 +45,8 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 		"/api/v1/platform/role_assignments":                  "",
 		"/api/v1/platform/deployments/dep_1/rollback":        "/api/v1/projects/proj_platform/deployments/dep_1/rollback",
 		"/api/v1/platform/origins/remove":                    "/api/v1/projects/proj_platform/origins/remove",
-		"/api/v1/platform/invitations":                       "",
-		"/api/v1/platform/invitations/inv_1":                 "",
+		"/api/v1/platform/invitations":                       "/api/v1/projects/proj_platform/invitations",
+		"/api/v1/platform/invitations/inv_1":                 "/api/v1/projects/proj_platform/invitations/inv_1",
 		"/api/v1/platform/invitations/lookup":                "",
 		"/api/v1/platform/invitations/accept":                "",
 		"/api/v1/platform/users/me/projects":                 "",
@@ -72,7 +72,7 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 
 // TestThePlatformPathOfAPlatformProjectPath: every path of the platform
 // project that the platform has a path for maps to it; operations available
-// on projects only (claim, role assignments, members, invitations) and other
+// on projects only (claim, role assignments, members) and other
 // projects' paths do not.
 func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 	for path, want := range map[string]string{
@@ -84,7 +84,7 @@ func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 		"/api/v1/projects/proj_platform/users/me/passkeys":          "/api/v1/platform/users/me/passkeys",
 		"/api/v1/projects/proj_platform/role_assignments":           "",
 		"/api/v1/projects/proj_platform/members":                    "",
-		"/api/v1/projects/proj_platform/invitations":                "",
+		"/api/v1/projects/proj_platform/invitations":                "/api/v1/platform/invitations",
 		"/api/v1/projects/proj_platform/sessions/me/csrf":           "/api/v1/platform/sessions/me/csrf",
 		"/api/v1/projects/proj_platform/sessions/exchange":          "/api/v1/platform/sessions/exchange",
 		"/api/v1/projects/proj_platform/teams/team_1/memberships/u": "/api/v1/platform/teams/team_1/memberships/u",
