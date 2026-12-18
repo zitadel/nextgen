@@ -22,16 +22,17 @@ import {
 /**
  * Users created on two revisions of one user schema sign in under the same
  * flow (#1672). A flow names its schema by objectType, and a registration
- * lands on the revision the release serving the app's origin pins under it
- * (#1673); a user keeps the revision it was created on. So a user created
- * before a schema deploy and one created after it must both sign in, with a
- * password and through the SSO provider, and neither record may change. A
- * revision that is released but not deployed must not take new users.
- * Rolling back to the first release (#2115) moves new registrations back to
- * revision 1 and changes no user: everyone still signs in both ways.
+ * lands on the revision the configuration serving the app's origin holds
+ * under it (#1673); a user keeps the revision it was created on. So a user
+ * created before a schema deploy and one created after it must both sign in,
+ * with a password and through the SSO provider, and neither record may
+ * change. A revision that is published but not deployed must not take new
+ * users. Deploying the first schema file again (#2115) serves revision 1
+ * again, which moves new registrations back to it and changes no user:
+ * everyone still signs in both ways.
  * Its own Playwright project runs it after the other specs, because it leaves
- * the app with SSO enabled, an IdP connection, schema revision 3 released and
- * the first release, pinning revision 1, deployed again.
+ * the app with SSO enabled, an IdP connection, schema revision 3 published
+ * and revision 1 deployed again.
  */
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
@@ -58,22 +59,22 @@ let recordA: UserRecord;
 let recordB: UserRecord;
 let recordC: UserRecord;
 let recordD: UserRecord;
-let releaseA: string;
+/** The schema file the first deploy applied, which the rollback deploys again. */
+let schemaA: string;
 
 /**
- * Builds a release from `.zitadel/` and deploys it to the project's primary
- * origins. Setup registered the app's own dev URL as one, so the release is
- * what the browser's sign-in is served. Returns the release's id.
+ * Applies `.zitadel/` to the project's primary origins. Setup registered the
+ * app's own dev URL as one, so the configuration is what the browser's
+ * sign-in is served.
  */
-async function deploy(message: string): Promise<string> {
-  const envelope = (await runCli(metadata, [
-    "deploy",
-    "-m",
-    message,
-    "--non-interactive",
-    "--json",
-  ])) as { data: { release_id: string } };
-  return envelope.data.release_id;
+async function deploy(message: string): Promise<void> {
+  await runCli(metadata, ["deploy", "-m", message, "--non-interactive", "--json"]);
+}
+
+/** The schema revision the live configuration serves. */
+async function servedRevision(): Promise<string | undefined> {
+  const live = await client.getConfiguration(projectId);
+  return live.resources.find((resource) => resource.kind === "schema")?.revision_id;
 }
 
 test.beforeAll(async () => {
@@ -112,8 +113,9 @@ test("enables the mock provider", async () => {
     ],
     OIDC_MOCK_CLIENT_SECRET,
   );
-  releaseA = await deploy("enable the mock provider");
+  await deploy("enable the mock provider");
 
+  schemaA = await readFile(schemaFile(), "utf8");
   objectType = (await readSchemaFile()).objectType as string;
   revision1 = await latestRevision();
 });
@@ -129,8 +131,8 @@ test("deploys revision 2", async () => {
   revision2 = await latestRevision();
   expect(revision2).not.toBe(revision1);
 
-  // The flow names the schema by objectType, so the deployed release decides
-  // which revision it runs on: revision 2 from now on.
+  // The flow names the schema by objectType, so the deployed configuration
+  // decides which revision it runs on: revision 2 from now on.
   const flows = await client.listFlowDefinitions(projectId, { revisions: "latest" });
   expect(flows.flow_definitions.length).toBeGreaterThan(0);
   for (const flow of flows.flow_definitions) {
@@ -142,19 +144,18 @@ test("registers user B through the provider on revision 2", async ({ page }) => 
   recordB = await registerThroughProvider(page, userB, revision2);
 });
 
-test("releases revision 3 without deploying it", async () => {
+test("publishes revision 3 without deploying it", async () => {
   await addSchemaProperty("department");
-  await runCli(metadata, [
-    "release",
-    "create",
-    "-m",
-    "add department to the user schema",
-    "--non-interactive",
-    "--json",
-  ]);
+  // Published through the API, as an integration might: only a deploy
+  // changes what the app's origin serves.
+  await client.publishSchema(
+    projectId,
+    (await readSchemaFile()) as Parameters<ZitadelApi["publishSchema"]>[1],
+  );
 
   revision3 = await latestRevision();
   expect(revision3).not.toBe(revision2);
+  expect(await servedRevision()).toBe(revision2);
 });
 
 test("registers user C through the provider on the deployed revision 2", async ({ page }) => {
@@ -177,17 +178,14 @@ test("user records are unchanged", async () => {
   ]);
 });
 
-test("rolls back to the release pinning revision 1", async () => {
-  // Bare, rollback undoes the last deploy: revision 3 was only released, so
-  // that deploy is the one of revision 2, and release A is served again.
-  const envelope = (await runCli(metadata, [
-    "deployment",
-    "rollback",
-    "--force",
-    "--non-interactive",
-    "--json",
-  ])) as { data: { release_id: string } };
-  expect(envelope.data.release_id).toBe(releaseA);
+test("rolls back by deploying the first schema file again", async () => {
+  // A rollback is the earlier files deployed again, as `git revert` would
+  // leave them. The same document is the same revision, so revision 1 is
+  // served again.
+  await writeFile(schemaFile(), schemaA);
+  await deploy("roll back to the first user schema");
+
+  expect(await servedRevision()).toBe(revision1);
 });
 
 test("registers user D through the provider on revision 1 after the rollback", async ({ page }) => {
