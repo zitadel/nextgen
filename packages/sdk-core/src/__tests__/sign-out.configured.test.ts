@@ -124,6 +124,11 @@ describe("signOut()", () => {
 
     await signOut();
 
-    expect(heard).toEqual([{ detail: { display: "", identifier: "" }, bubbles: true }]);
+    expect(heard).toEqual([
+      {
+        detail: { display: "Bob", identifier: "bob@example.com" },
+        bubbles: true,
+      },
+    ]);
   });
 });
