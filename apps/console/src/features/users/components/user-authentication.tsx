@@ -1,11 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IdText } from "@/components/id-text";
 import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { DETAIL_VALUE, DetailRow, DetailRows } from "@/components/detail-page";
+import { FormError } from "@/components/form-error";
 import { Badge } from "@/components/ui/badge";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
-import type { Invitation } from "@/features/invitations/model";
+import {
+  readPendingActivationForPage,
+  type PendingActivationRead,
+} from "@/features/invitations/api";
+import { InvitationCreatedDialog } from "@/features/invitations/components/invitation-created";
+import type { CreatedInvitation, Invitation } from "@/features/invitations/model";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { hasNoSignInMethod } from "../model";
 import { UserActivationInvite } from "./user-activation-invite";
@@ -14,58 +20,137 @@ import { UserActivationInvite } from "./user-activation-invite";
  * How the user signs in besides their passkeys, which have a card of their
  * own: their password and each linked provider account. When they have no
  * durable sign-in method yet, an activation invite can be minted here.
+ *
+ * The shown-once link lives here, above the invite row, so a reload of the
+ * row cannot take the dialog with it. Closing the dialog re-reads the pending
+ * invitation; the rest of the user page is left alone.
  */
 export function UserAuthentication({
   projectId,
   projectName,
   invitationLoginUrl,
   userId,
+  userName,
+  userStatus,
   passwordSetAt,
   passkeys,
   identityLinks,
   idps,
   pendingActivation,
-  onActivationChanged,
 }: {
   projectId: string;
   projectName: string;
   invitationLoginUrl: string | null | undefined;
   userId: string;
+  userName: string;
+  /** `metadata.status`. The server mints an activation link only for `active`. */
+  userStatus: string | undefined;
   /** `null`: the user has no password; `undefined`: it could not be read. */
   passwordSetAt: string | null | undefined;
   passkeys: unknown[] | undefined;
   identityLinks: UserIdentityLink[] | undefined;
   idps: IdpConnection[] | null;
-  pendingActivation: Invitation | undefined;
-  onActivationChanged: () => void | Promise<void>;
+  pendingActivation: PendingActivationRead;
 }) {
-  const offerActivation = hasNoSignInMethod({ passwordSetAt, passkeys, identityLinks });
+  const [activation, setActivation] = useState(pendingActivation);
+  const [created, setCreated] = useState<CreatedInvitation | undefined>(undefined);
+
+  useEffect(() => {
+    setActivation(pendingActivation);
+  }, [pendingActivation]);
+
+  const refreshActivation = async () => {
+    setActivation(await readPendingActivationForPage(projectId, userId));
+  };
+
+  const noSignInMethod = hasNoSignInMethod({ passwordSetAt, passkeys, identityLinks });
+  const activationRow = noSignInMethod
+    ? activationInviteRow({
+        activation,
+        userStatus,
+        projectId,
+        invitationLoginUrl,
+        userId,
+        onCreated: setCreated,
+        onChanged: refreshActivation,
+      })
+    : undefined;
+
   return (
-    <AuthenticationRows
-      rows={[
-        { key: "password", label: "Password", value: <PasswordState setAt={passwordSetAt} /> },
-        ...identityLinkRows(identityLinks, idps),
-        ...(offerActivation
-          ? [
-              {
-                key: "activation-invite",
-                label: "Activation invite",
-                value: (
-                  <UserActivationInvite
-                    projectId={projectId}
-                    projectName={projectName}
-                    invitationLoginUrl={invitationLoginUrl}
-                    userId={userId}
-                    pending={pendingActivation}
-                    onChanged={onActivationChanged}
-                  />
-                ),
-              },
-            ]
-          : []),
-      ]}
-    />
+    <>
+      <AuthenticationRows
+        rows={[
+          { key: "password", label: "Password", value: <PasswordState setAt={passwordSetAt} /> },
+          ...identityLinkRows(identityLinks, idps),
+          ...(activationRow ? [activationRow] : []),
+        ]}
+      />
+      <InvitationCreatedDialog
+        projectName={projectName}
+        created={created}
+        userName={userName}
+        onClose={() => {
+          setCreated(undefined);
+          void refreshActivation();
+        }}
+      />
+    </>
   );
+}
+
+function activationInviteRow({
+  activation,
+  userStatus,
+  projectId,
+  invitationLoginUrl,
+  userId,
+  onCreated,
+  onChanged,
+}: {
+  activation: PendingActivationRead;
+  userStatus: string | undefined;
+  projectId: string;
+  invitationLoginUrl: string | null | undefined;
+  userId: string;
+  onCreated: (created: CreatedInvitation) => void;
+  onChanged: () => void | Promise<void>;
+}): AuthenticationRow {
+  if ("denied" in activation) {
+    return {
+      key: "activation-invite",
+      label: "Activation invite",
+      value: "Only project admins can invite this user to activate.",
+    };
+  }
+  if ("error" in activation) {
+    return {
+      key: "activation-invite",
+      label: "Activation invite",
+      value: <FormError message={activation.error} />,
+    };
+  }
+  if (userStatus !== "active") {
+    return {
+      key: "activation-invite",
+      label: "Activation invite",
+      value: "Only an active user can be invited to activate.",
+    };
+  }
+  const pending: Invitation | undefined = activation.invitation;
+  return {
+    key: "activation-invite",
+    label: "Activation invite",
+    value: (
+      <UserActivationInvite
+        projectId={projectId}
+        invitationLoginUrl={invitationLoginUrl}
+        userId={userId}
+        pending={pending}
+        onCreated={onCreated}
+        onChanged={onChanged}
+      />
+    ),
+  };
 }
 
 interface AuthenticationRow {

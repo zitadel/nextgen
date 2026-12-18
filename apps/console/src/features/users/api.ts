@@ -1,6 +1,6 @@
 import { api } from "@/api/zitadel";
 import { fetchAllIdps, fetchUserIdentityLinks } from "@/features/authentication/api";
-import { readPendingUserActivation } from "@/features/invitations/api";
+import { readPendingActivationForPage } from "@/features/invitations/api";
 import { fetchLatestSchemaId, fetchSchemaRevisions } from "@/features/schemas/api";
 import type { UserSchema } from "@/features/schemas/model";
 import { field, isPresent } from "@/lib/record";
@@ -212,9 +212,9 @@ export async function fetchUserDetail(userId: string, projectId: string) {
       .getUserPasswordState(projectId, userId)
       .then((result) => result.set_at ?? null)
       .catch(() => undefined),
-    // Pending activation invite for the Authentication tab. Unreadable costs
-    // the invite row its pending state, not the screen.
-    readPendingUserActivation(projectId, userId).catch(() => undefined),
+    // Pending activation invite for the Authentication tab. A refusal or a
+    // failed read is a value the tab can show; it does not reject the loader.
+    readPendingActivationForPage(projectId, userId),
     // Name and invitation_login_url for the activation-invite copy UX. The
     // project id is already known from the scope; a failed read costs the
     // invite row its URL check and a fallback name, not the screen.

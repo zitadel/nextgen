@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
 
-import { type CreatedInvitation, createdGrants, invitationMessage } from "../model";
+import { type CreatedInvitation, invitationMessage } from "../model";
 
 export const CREATED_TITLE = "Invitation created";
 export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invitation message now.";
@@ -24,16 +24,20 @@ export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invit
 export function InvitationCreated({
   projectName,
   created,
+  userName,
 }: {
   projectName: string;
   created: CreatedInvitation;
+  /** How the invited user is named, when the page knows it. */
+  userName?: string;
 }) {
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
-  const message = invitationMessage(projectName, createdGrants(created), created.link);
+  const message = invitationMessage(projectName, created, created.link);
+  const whom = userName ?? "this user";
   const hint =
     created.type === "user_activation"
-      ? "Whoever opens the link can set a password or passkey for this user."
+      ? `Whoever opens the link can set a password or passkey for ${whom}.`
       : "Whoever opens the link gets this role.";
 
   return (
@@ -76,11 +80,13 @@ export function InvitationCreated({
 export function InvitationCreatedDialog({
   projectName,
   created,
+  userName,
   onClose,
 }: {
   projectName: string;
   /** The replacement; the dialog is open while there is one. */
   created: CreatedInvitation | undefined;
+  userName?: string;
   onClose: () => void;
 }) {
   return (
@@ -92,7 +98,9 @@ export function InvitationCreatedDialog({
       title={CREATED_TITLE}
       description={CREATED_DESCRIPTION}
     >
-      {created && <InvitationCreated projectName={projectName} created={created} />}
+      {created && (
+        <InvitationCreated projectName={projectName} created={created} userName={userName} />
+      )}
     </FormDialog>
   );
 }

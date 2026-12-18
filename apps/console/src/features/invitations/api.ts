@@ -148,6 +148,32 @@ export async function readPendingUserActivation(
 }
 
 /**
+ * The Authentication tab's pending-activation read, with a failure as a value.
+ * Listing invitations needs project admin: `inv.permission_denied` and
+ * `inv.not_found` mean the viewer may not manage invitations, so the tab
+ * hides the offer. Any other failure is shown, rather than read as "no
+ * pending invite".
+ */
+export type PendingActivationRead =
+  | { invitation: Invitation | undefined }
+  | { denied: true }
+  | { error: string };
+
+export async function readPendingActivationForPage(
+  projectId: string,
+  userId: string,
+): Promise<PendingActivationRead> {
+  try {
+    return { invitation: await readPendingUserActivation(projectId, userId) };
+  } catch (cause) {
+    if (cause instanceof InvPermissionDeniedError || cause instanceof InvNotFoundError) {
+      return { denied: true };
+    }
+    return { error: describeError(cause, "The activation invitation could not be read.") };
+  }
+}
+
+/**
  * What the invitation page shows the signed-in person for the token the link
  * left in storage. It only looks the invitation up, which is a read, so
  * running it again can never spend the link. A token the server no longer

@@ -156,16 +156,20 @@ function UserDetail() {
             }
           >
             <UserAuthentication
+              // The route reuses this for the next user: a shown-once link and
+              // a failed invite stay with the user they were made for.
+              key={userId}
               projectId={projectId}
               projectName={projectName}
               invitationLoginUrl={invitationLoginUrl}
               userId={userId}
+              userName={name}
+              userStatus={metadata.status}
               passwordSetAt={passwordSetAt}
               passkeys={passkeys}
               identityLinks={identityLinks}
               idps={idps}
               pendingActivation={pendingActivation}
-              onActivationChanged={() => router.invalidate()}
             />
           </DetailSection>
           <UserPasskeys passkeys={passkeys} />

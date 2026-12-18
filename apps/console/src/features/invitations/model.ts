@@ -136,7 +136,11 @@ export function describeExpiry(expiresAt: string, now: Date = new Date()): strin
  * The message an administrator copies and sends: the link is only useful with
  * what it is for and how long it lasts beside it.
  */
-export function invitationMessage(projectName: string, invitation: Offer, link: string): string {
+export function invitationMessage(
+  projectName: string,
+  invitation: Offer | CreatedInvitation,
+  link: string,
+): string {
   if (invitation.type === "user_activation") {
     return [
       `You're invited to activate your account for ${projectName} on Zitadel.`,
@@ -147,8 +151,12 @@ export function invitationMessage(projectName: string, invitation: Offer, link: 
       "This link expires in 72 hours.",
     ].join("\n");
   }
+  const offer: Offer =
+    "link" in invitation
+      ? { type: "project_member", project_member: { role: invitation.role } }
+      : invitation;
   return [
-    `You're invited to join ${projectName} on Zitadel as ${roleInProse(invitation)}.`,
+    `You're invited to join ${projectName} on Zitadel as ${roleInProse(offer)}.`,
     "",
     "Accept the invitation:",
     link,
@@ -161,13 +169,6 @@ export function invitationMessage(projectName: string, invitation: Offer, link: 
 export type CreatedInvitation =
   | { type: "project_member"; role: ProjectRelation; link: string }
   | { type: "user_activation"; link: string };
-
-/** The grants shape a created invitation carries into the copy message. */
-export function createdGrants(created: CreatedInvitation): Offer {
-  return created.type === "project_member"
-    ? { type: "project_member", project_member: { role: created.role } }
-    : { type: "user_activation", user_activation: { user_id: "" } };
-}
 
 /** What the invitation page found for the link it was opened with. */
 export type InvitationPageState =

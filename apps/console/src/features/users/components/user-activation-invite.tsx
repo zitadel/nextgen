@@ -9,7 +9,6 @@ import { FormError } from "@/components/form-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createUserActivationInvitation } from "@/features/invitations/api";
-import { InvitationCreatedDialog } from "@/features/invitations/components/invitation-created";
 import {
   analyticsRole,
   type CreatedInvitation,
@@ -23,30 +22,31 @@ import { useSubmit } from "@/hooks/use-submit";
  * Invite-to-activate controls on a user's Authentication tab when they have no
  * durable sign-in method (root ADR 086 user_activation amendment): mint a
  * copy-link, replace a pending one, or cancel it.
+ *
+ * The shown-once link is reported to the parent, which holds the dialog above
+ * this row so a later reload cannot unmount it.
  */
 export function UserActivationInvite({
   projectId,
-  projectName,
   invitationLoginUrl,
   userId,
   pending,
+  onCreated,
   onChanged,
 }: {
   projectId: string;
-  projectName: string;
   /** Absolute login URL for activation links; unset blocks creating one. */
   invitationLoginUrl: string | null | undefined;
   userId: string;
   pending: Invitation | undefined;
+  onCreated: (created: CreatedInvitation) => void;
   onChanged: () => void | Promise<void>;
 }) {
-  const [created, setCreated] = useState<CreatedInvitation | undefined>(undefined);
   const [dialog, setDialog] = useState<"replace" | "cancel" | undefined>(undefined);
   const loginUrlSet = Boolean(invitationLoginUrl?.trim());
 
   const invite = useSubmit(async () => {
-    setCreated(await createUserActivationInvitation(projectId, { userId }));
-    await onChanged();
+    onCreated(await createUserActivationInvitation(projectId, { userId }));
   }, "Could not create the activation invitation.");
 
   const closeDialog = (open: boolean) => {
@@ -81,13 +81,12 @@ export function UserActivationInvite({
         fallback="Could not replace the invitation. Try again."
         onConfirm={async () => {
           if (!pending) return;
-          setCreated(
+          onCreated(
             await createUserActivationInvitation(projectId, {
               userId,
               replaces: pending.id,
             }),
           );
-          await onChanged();
         }}
       />
 
@@ -109,12 +108,6 @@ export function UserActivationInvite({
           toast.success("Invitation cancelled");
           await onChanged();
         }}
-      />
-
-      <InvitationCreatedDialog
-        projectName={projectName}
-        created={created}
-        onClose={() => setCreated(undefined)}
       />
     </>
   );
