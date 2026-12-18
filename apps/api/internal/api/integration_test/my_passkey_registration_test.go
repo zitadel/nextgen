@@ -17,6 +17,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -60,7 +61,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 			ProjectID:   project.ID,
 			UserID:      userID,
-			EncodedHash: "not-a-real-hash",
+			EncodedHash: domaintest.Hashed(t, "not-a-real-hash"),
 		}))
 		return userID
 	}
@@ -242,7 +243,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 			ProjectID:   project.ID,
 			UserID:      userID,
-			EncodedHash: "not-a-real-hash",
+			EncodedHash: domaintest.Hashed(t, "not-a-real-hash"),
 		}))
 		session, client := signedIn(t, userID)
 
@@ -386,7 +387,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 			require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 				ProjectID:   released.ID,
 				UserID:      userID,
-				EncodedHash: "not-a-real-hash",
+				EncodedHash: domaintest.Hashed(t, "not-a-real-hash"),
 			}))
 			nowSchema := uvDeploy(t, released.ID, tt.now, false, nil)
 			_, _, releases, err := stmts.GetPrimaryRuntime(t.Context(), released.ID)
