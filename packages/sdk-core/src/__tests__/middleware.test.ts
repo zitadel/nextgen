@@ -1792,6 +1792,15 @@ describe("resolveSession", () => {
       },
     ],
     [
+      "an opaque session that no longer meets the authentication policy",
+      () => Response.json({ code: "att.unmet_authentication_requirements" }, { status: 409 }),
+      {
+        signedIn: false,
+        cookies: [],
+        undecided: false,
+      },
+    ],
+    [
       "a refused opaque session",
       () => new Response(null, { status: 401 }),
       {

@@ -16,7 +16,17 @@ const ZitadelLogin = dynamic(
       // the widget: the element-level `theme` outranks tenant branding (the
       // dev mock pins dark), which is the documented contract for embedding
       // into a page whose colour is not negotiable.
-      return <Login project={project} theme="light" postSignInUrl="/admin" />;
+      return (
+        <Login
+          project={project}
+          theme="light"
+          postSignInUrl="/admin"
+          // POC for #3757: a flow that ends without a handoff found the session already signed in.
+          onFlowComplete={(detail) => {
+            if (!detail.handoff_token) window.location.assign("/admin");
+          }}
+        />
+      );
     };
   },
   { ssr: false },

@@ -275,26 +275,6 @@ describe("doctor", () => {
         });
       });
 
-      it("warns about a route mfa_enabled would refuse", async () => {
-        const app = await aSetUpApp();
-        await app.requireMfa();
-
-        const result = await app.doctor();
-
-        expect(app.envelopeOf(result)).toMatchObject({
-          status: "ok",
-          data: {
-            checks: expect.arrayContaining([
-              expect.objectContaining({
-                name: "schema",
-                status: "warn",
-                message: expect.stringContaining("without a passkey action"),
-              }),
-            ]),
-          },
-        });
-      });
-
       it("warns and suggests upgrading when a newer CLI exists", async () => {
         const app = await aSetUpApp();
         platform.publishesCli("99.0.0");

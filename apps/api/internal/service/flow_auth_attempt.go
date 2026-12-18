@@ -146,6 +146,19 @@ func (a *FlowAuthAttempts) Handoff(ctx context.Context, in flowengine.HandoffInp
 	}, nil
 }
 
+func (a *FlowAuthAttempts) CompletingMethods(ctx context.Context, projectID, attemptID string) ([]domain.AuthCheckType, error) {
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	if err != nil {
+		return nil, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
+	}
+	// A copy, as in Completed: the handoff records its own decision.
+	view := *attempt
+	if err := a.attempts.CheckRequirements(ctx, &view, false); err != nil {
+		return nil, err
+	}
+	return a.attempts.ListCompletingMethods(ctx, &view)
+}
+
 func (a *FlowAuthAttempts) SubmitPassword(ctx context.Context, in flowengine.SubmitPasswordInput) error {
 	challengeID, err := a.issueChallengeID(ctx, in.ProjectID, in.AttemptID, PasswordChallenge{}, domain.AuthCheckTypePassword)
 	if err != nil {

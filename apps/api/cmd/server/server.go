@@ -515,6 +515,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// POC for #3757.
+	sessionReadPolicy, err := service.NewAuthenticationPolicy(policyGates, "session.read")
+	if err != nil {
+		return err
+	}
 	authAttemptSvc := service.NewAuthAttemptService(
 		serviceDBPool,
 		sessionResolver,
@@ -752,6 +757,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithPolicyService(policyService).
+			WithSessionReadPolicy(sessionReadPolicy).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithRootAccount(cfg.Platform.RootAccount()).

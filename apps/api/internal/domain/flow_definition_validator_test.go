@@ -1651,7 +1651,7 @@ func TestValidator_ReservedActionNamesRejected(t *testing.T) {
 // the consent the engine asks for.
 func TestValidator_ReservedStepNamesRejected(t *testing.T) {
 	schema := mustSchema(t, userSchemaIDAndPassword)
-	for _, name := range []string{domain.FlowStepNameConsent, domain.FlowStepNameAccountChoice} {
+	for _, name := range []string{domain.FlowStepNameConsent, domain.FlowStepNameAccountChoice, domain.FlowStepNameAuthenticationRequirements} {
 		for position, steps := range map[string][]domain.FlowDefinitionStep{
 			"a step that collects": {
 				{

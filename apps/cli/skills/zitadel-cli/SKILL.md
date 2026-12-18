@@ -1327,30 +1327,16 @@ is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
-With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
-`release create` add a `warnings` entry, and `doctor` reports one, per flow with
-a transition that ends it without a passkey action, naming each such step and
-action or outcome. The command still succeeds. Only that last transition is
-checked, so an earlier passkey still counts: a user who has not used one by then
-is refused once the policy is enforced.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and
 the schema's object type). Set the setting or enable `passkey` in the
 schema's `x-auth-methods`, then deploy again.
-The server also refuses a flow of such a schema whose `login` purpose reaches
-no step with a `kind: passkey` action, or whose `register` purpose reaches no
-step with a `kind: passkey_register` action (the message starts with
-`flow_definition` and the flow's name; the details list the steps that
-count). A flow without a `login` or `register` purpose is checked the same
-way from the step that `user_already_exists` (sign-in) or `user_not_found`
-or `sso_user_not_found` (sign-up) routes to. A purpose that reaches only
-steps with `complete` is not checked. The default login flow has no passkey action and is refused. To
-recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
-one of the listed login steps and a `passkey_register` action to a register
-step, each with a transition of the same name ("Offer a password or a
-passkey" in `.zitadel/flows/README.md`), then deploy again.
+The server checks no flow for passkey actions. After the first check of a
+sign-in or a sign-up, it asks for the passkey, or for a new one, on its own
+`authentication_requirements` step, so the default login flow can be deployed
+with `mfa_enabled: true`. No flow may name a step `authentication_requirements`.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no

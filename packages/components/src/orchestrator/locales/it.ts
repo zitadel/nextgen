@@ -317,4 +317,23 @@ export const it: Locale = {
   "error.sso_failed.title": "Accesso non riuscito",
   "error.sso_failed.body": "Non è stato possibile completare l'accesso. Riprova.",
   "error.more_info": "Maggiori informazioni",
+
+  // --- Step: authentication_requirements (the engine's step, POC for #3757) ---
+  // shortcut: English text, translate before this leaves the POC.
+  "authentication_requirements.login.verify.title": "One more step",
+  "authentication_requirements.login.verify.description":
+    "Verify with another method to finish signing in.",
+  "authentication_requirements.login.enroll.title": "Secure your account",
+  "authentication_requirements.login.enroll.description":
+    "Add a sign-in method to finish signing in.",
+  "authentication_requirements.register.verify.title": "One more step",
+  "authentication_requirements.register.verify.description":
+    "Verify with another method to finish creating your account.",
+  "authentication_requirements.register.enroll.title": "Secure your account",
+  "authentication_requirements.register.enroll.description":
+    "Add a sign-in method to finish creating your account.",
+  "authentication_requirements.field.password": "Password",
+  "authentication_requirements.action.submit": "Continue",
+  "authentication_requirements.action.passkey": "Continue with a passkey",
+  "authentication_requirements.action.passkey_register": "Set up passkey",
 };

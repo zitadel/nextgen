@@ -34,7 +34,7 @@ var errSSOClaimRejected = errors.New("flow state machine: the user schema reject
 // The outcome is raised with an empty action, so an unwired transition
 // degrades to the step-error re-render, as a handler diversion does.
 func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefinition, state *State) (StepResult, bool, error) {
-	currentStep, ok := def.FindStep(state.CurrentStep)
+	currentStep, ok := currentStep(def, state)
 	if !ok {
 		return StepResult{}, false, fmt.Errorf("%w: current step %q missing from definition", domain.ErrFlowIntegrity(), state.CurrentStep)
 	}

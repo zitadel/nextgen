@@ -96,26 +96,7 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		result, err := r.completeFlow(pc, *nextStep.Complete)
 		if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 			*pc.state = before
-			// The step that created the user offers no back.
-			if irreversible {
-				pc.state.ClearBackStack()
-			}
-			// A navigate action resolves no fields.
-			if resolved.Fields == nil {
-				if resolved, err = r.resolveInputs(pc); err != nil {
-					return StepResult{}, err
-				}
-			}
-			// The attempt takes no second identifier, so a step that asks
-			// for one starts over on a new attempt.
-			if slices.ContainsFunc(resolved.Fields, func(f domain.FlowField) bool {
-				return f.Challenge == domain.FlowFieldChallengeIdentifier
-			}) {
-				if err := r.dropResolvedUser(pc, "unmet authentication requirements"); err != nil {
-					return StepResult{}, err
-				}
-			}
-			return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, nil))
+			return r.showAuthenticationRequirements(pc.ctx, pc.def, pc.state, nextStep.Name)
 		}
 		return result, err
 	}

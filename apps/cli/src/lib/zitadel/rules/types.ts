@@ -58,7 +58,6 @@ const RULE_IDS = [
   "branding/template",
   "environment/missing-variable",
   "flow/unpinned-schema",
-  "flow/mfa-route",
   "sso/duplicate-slug",
   "sso/shared-variable",
   "sso/duplicate-provider",

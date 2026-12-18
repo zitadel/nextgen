@@ -72,7 +72,7 @@ func (r *Runtime) renderStepError(pc *processCtx, resolved domain.FlowResolvedFi
 // at the step they want rendered. Back does not come through here: it
 // resolves its target once and builds from that set.
 func (r *Runtime) renderStep(ctx context.Context, def *domain.FlowDefinition, state *State) (*Step, error) {
-	step, ok := def.FindStep(state.CurrentStep)
+	step, ok := currentStep(def, state)
 	if !ok {
 		return nil, fmt.Errorf("%w: render unknown step %q", domain.ErrFlowIntegrity(), state.CurrentStep)
 	}
@@ -140,9 +140,13 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	// A step that offers providers reaches users who have no password, and the
 	// text cannot depend on the user without revealing how the account signs in.
 	// It gets its own key; a client without that key falls back to the plain one.
+	titleKey := step.Name + ".title"
 	descriptionKey := step.Name + ".description"
 	if len(providers) > 0 {
 		descriptionKey += ".sso"
+	}
+	if prefix := requirementsTextPrefix(state); prefix != "" {
+		titleKey, descriptionKey = prefix+".title", prefix+".description"
 	}
 	var errorKey *string
 	if failure != nil {
@@ -150,7 +154,7 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	}
 	return &Step{
 		Name:         step.Name,
-		Texts:        StepTexts{TitleKey: step.Name + ".title", DescriptionKey: descriptionKey},
+		Texts:        StepTexts{TitleKey: titleKey, DescriptionKey: descriptionKey},
 		Purpose:      state.CurrentPurpose,
 		Error:        errorKey,
 		Failure:      failure,

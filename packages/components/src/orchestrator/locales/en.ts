@@ -196,6 +196,26 @@ export const en: Record<string, string> = {
   // so nothing here says whether it is an email.
   "passkey-first.action.email_fallback": "Sign in another way",
 
+  // --- Step: authentication_requirements (the engine's step, POC for #3757) ---
+  // Title and description keys name the flow's purpose and what the step
+  // displays, because one title cannot fit every case (draft ADR 101).
+  "authentication_requirements.login.verify.title": "One more step",
+  "authentication_requirements.login.verify.description":
+    "Verify with another method to finish signing in.",
+  "authentication_requirements.login.enroll.title": "Secure your account",
+  "authentication_requirements.login.enroll.description":
+    "Add a sign-in method to finish signing in.",
+  "authentication_requirements.register.verify.title": "One more step",
+  "authentication_requirements.register.verify.description":
+    "Verify with another method to finish creating your account.",
+  "authentication_requirements.register.enroll.title": "Secure your account",
+  "authentication_requirements.register.enroll.description":
+    "Add a sign-in method to finish creating your account.",
+  "authentication_requirements.field.password": "Password",
+  "authentication_requirements.action.submit": "Continue",
+  "authentication_requirements.action.passkey": "Continue with a passkey",
+  "authentication_requirements.action.passkey_register": "Set up passkey",
+
   // --- Step: passkey (after the password in the password-passkey preset) ---
   "passkey.title": "Continue with a passkey",
   "passkey.description": "Use your passkey, or create one for this account",

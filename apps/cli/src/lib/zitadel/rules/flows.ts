@@ -17,8 +17,7 @@
 import { type FlowValidationIssue, validateFlowDefinition } from "@zitadel/config/validate";
 
 import { BrokenFlowsError } from "@/lib/zitadel/errors";
-import { Flow } from "@/lib/zitadel/resources/flows/flow";
-import { AUTHENTICATION_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
+import type { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { SchemaEdit, ToggleableMethod } from "@/lib/zitadel/resources/schemas/types";
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
 import type { FlowCheck, FlowIssue, FlowMethodUse } from "@/lib/zitadel/rules/types";
@@ -130,72 +129,6 @@ export const FLOW_RULES: readonly Rule[] = [
     },
     says: () => {
       return "could not tell which local schema this flow pins, so its provider rules were not checked against a schema";
-    },
-  }),
-  defineRule({
-    id: "flow/mfa-route",
-    severity: "warning",
-    // The server's release check asks only that each purpose reaches a passkey
-    // action somewhere, so a route around it, such as a "skip" button, passes
-    // the release and fails the user at sign-in (ADR 097).
-    each: (config) => {
-      const required = config.policies.all.some((policy) => {
-        return (
-          policy.name === AUTHENTICATION_POLICY_NAME &&
-          "mfa_enabled" in policy.config &&
-          policy.config.mfa_enabled === true
-        );
-      });
-      if (!required) {
-        return [];
-      }
-      return config.flows.all.flatMap((flow) => {
-        const schema = config.flows.findSchemaOf(flow);
-        // A schema only the server holds cannot be read, so its flow is judged.
-        const signsNobodyIn =
-          schema !== undefined &&
-          !schema.isExternal &&
-          !schema.enabledMethods.password &&
-          !schema.enabledMethods.passkey &&
-          !schema.isSsoEnabled;
-        if (signsNobodyIn) {
-          return [];
-        }
-        const ending = new Set<string>(
-          flow.value.steps.flatMap((step) => {
-            return step.complete === undefined ? [] : [step.name];
-          }),
-        );
-        const routes = flow.steps.flatMap((step) => {
-          return step.transitions.flatMap((transition) => {
-            if (transition.kind !== "step" || !ending.has(transition.target)) {
-              return [];
-            }
-            const checksPasskey = step.actions.some((action) => {
-              return action.name === transition.outcome && Flow.isPasskeyActionKind(action.kind);
-            });
-            if (checksPasskey) {
-              return [];
-            }
-            return [`"${transition.outcome}" on step "${step.name}"`];
-          });
-        });
-        if (routes.length === 0) {
-          return [];
-        }
-        return [{ flow, routes }];
-      });
-    },
-    file: (fact) => {
-      return fact.flow.path;
-    },
-    says: (fact) => {
-      const list = new Intl.ListFormat("en", { type: "conjunction" }).format(fact.routes);
-      const ends =
-        fact.routes.length === 1
-          ? "ends the flow without a passkey action"
-          : "each end the flow without a passkey action";
-      return `with mfa_enabled, ${list} ${ends}, and a user who has not used a passkey by then is refused once the policy is enforced`;
     },
   }),
 ];
