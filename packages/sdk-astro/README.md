@@ -20,7 +20,7 @@ The app renders pages on demand: set `output: "server"` and an adapter in `astro
 
 ### 1. Server middleware
 
-Declare the three server-only settings in `astro.config.mjs`, so Astro serves them from `astro:env/server`: from `.env` in dev, and from the platform's environment in production. An app that already has an `env` block adds the three entries to it:
+Declare the three server-only settings in `astro.config.mjs`, so Astro serves them from `astro:env/server`: from `.env.local` in dev, and from the platform's environment in production. An app that already has an `env` block adds the three entries to it:
 
 ```js
 import { defineConfig, envField } from 'astro/config';
@@ -68,6 +68,8 @@ import { createZitadelMiddleware } from '@zitadel/sdk-astro/server';
 
 export const onRequest = sequence(createZitadelMiddleware({ /* … */ }), myOtherMiddleware);
 ```
+
+The proxy path has no page, so Astro answers it from its 404 route, and the middleware takes the request there. Keep that route on demand: do not add `export const prerender = true` to `src/pages/404.astro`, because a prerendered 404 page leaves the middleware nothing to run on and `/__nextgen/*` answers 404.
 
 ### 2. Type the auth locals
 
@@ -120,7 +122,7 @@ export const prerender = false;
 </script>
 ```
 
-To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL_PROJECT_ID`, which Astro exposes to the browser (`zitadel project create --public-prefix PUBLIC_` writes it to `.env`).
+To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL_PROJECT_ID`, which Astro exposes to the browser (`zitadel project create --public-prefix PUBLIC_` writes it to `.env.local`).
 
 `<zitadel-session>` renders the signed-in "signed in as" card with a sign-out button, and `<zitadel-logout>` a sign-out control on its own. Give them `project` the same way. The widgets fire DOM events, `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a page listens for with `addEventListener`. Set `login.locales = businessLocales` (exported from `@zitadel/sdk-astro/components`) to show work-email copy for a business audience.
 

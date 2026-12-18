@@ -90,7 +90,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 \
 
 Use the app's real origin; repeat `--origin` for another one.
 `--public-prefix` is the prefix the framework hands to browser code:
-`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `PUBLIC_` for Qwik City,
+`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `PUBLIC_` for Qwik City and Astro,
 `VITE_` for any other Vite app (React, Vue, Svelte, SvelteKit, Solid,
 SolidStart, TanStack Start, Qwik). Leave it out for Angular, whose SDK skill
 says where the project's id goes. The envelope's

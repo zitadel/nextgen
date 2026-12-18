@@ -5,7 +5,7 @@
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { APIContext } from "astro";
+import type { APIContext, MiddlewareHandler } from "astro";
 
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
@@ -15,7 +15,6 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
 import { createZitadelMiddleware, getAuth } from "../middleware";
-import type { ZitadelMiddleware } from "../middleware";
 
 /**
  * Builds the request context Astro hands to a middleware.
@@ -91,7 +90,7 @@ async function readAuth(context: unknown): Promise<ZitadelAuthResult> {
 function expectHandlerType(): void {
   expectTypeOf(
     createZitadelMiddleware({ url: "http://localhost:4000" }),
-  ).toExtend<ZitadelMiddleware>();
+  ).toExtend<MiddlewareHandler>();
 }
 
 describeServerMiddleware({

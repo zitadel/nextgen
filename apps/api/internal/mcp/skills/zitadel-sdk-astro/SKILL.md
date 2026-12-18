@@ -154,6 +154,9 @@ shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`).
   custom elements and belongs in the browser.
 - **Set `project` as an element property in a script.** Server-rendered markup
   cannot carry an object, so the page `<script>` assigns it.
+- **Never prerender `src/pages/404.astro`.** The proxy path has no page, so Astro answers it
+  from its 404 route and the middleware runs there; a prerendered 404 page leaves
+  `/__nextgen/*` answering 404.
 - **Prerendered pages are not protected.** They have no request when Astro builds
   them, so the middleware skips them; protect only on-demand pages.
 - **Keep `App.Locals` declared.** The package merges `zitadelAuth` into it, so

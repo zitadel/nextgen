@@ -3,7 +3,7 @@
 The server side of Zitadel sign-in for Astro. It is a middleware plus a few helpers: the middleware
 proxies the auth backend same-origin, verifies the session on every request, and guards the routes
 you mark as protected. It is for developers wiring Zitadel into an Astro app;
-`zitadel project create` creates the project and writes its keys to `.env`. Astro has no component
+`zitadel project create` creates the project and writes its keys to `.env.local`. Astro has no component
 lifecycle, so the browser side is the `<zitadel-*>` custom elements and two shared stores, both
 from `@zitadel/sdk-astro/components`, not hooks.
 

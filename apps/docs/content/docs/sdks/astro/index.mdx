@@ -14,7 +14,7 @@ The Astro SDK (`@zitadel/sdk-astro`) is a middleware, the Astro function that ru
 - Node.js 24 or newer. Run `node --version` to check.
 - Astro 5 or newer, with pages rendered on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or add `export const prerender = false` to the pages that need a session.
 - A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:4321 --public-prefix PUBLIC_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The URL, project ID and project secret. `project create` writes them to `.env` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `PUBLIC_ZITADEL_PROJECT_ID`, the name Astro exposes to the browser, when you pass `--public-prefix PUBLIC_`.
+- The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `PUBLIC_ZITADEL_PROJECT_ID`, the name Astro exposes to the browser, when you pass `--public-prefix PUBLIC_`.
 
 ## Install the SDK
 
@@ -38,7 +38,7 @@ The Astro SDK (`@zitadel/sdk-astro`) is a middleware, the Astro function that ru
 
 ## Wire the SDK into your app
 
-Declare the middleware's settings in `astro.config.mjs`, so Astro serves them from the server-only `astro:env/server`: from `.env` in development and from the platform's environment in production. If the app already has an `env` block, add the three entries to its schema:
+Declare the middleware's settings in `astro.config.mjs`, so Astro serves them from the server-only `astro:env/server`: from `.env.local` in development and from the platform's environment in production. If the app already has an `env` block, add the three entries to its schema:
 
 ```js
 import { defineConfig, envField } from "astro/config";
@@ -91,6 +91,10 @@ export const prerender = false;
   }
 </script>
 ```
+
+<Callout type="warn">
+  The proxy path has no page, so Astro answers it from its 404 route and the middleware takes the request there. Keep that route on demand: do not prerender `src/pages/404.astro`, or `/__nextgen/*` answers 404.
+</Callout>
 
 ## What the middleware does on each request
 
@@ -167,7 +171,7 @@ If the app is served under a base path such as `/base`, serve the proxy under th
 
 ## Check that sign-in works
 
-1. Run `npm run dev`. `project create` already wrote the URL, the secret and the project ID to `.env`.
+1. Run `npm run dev`. `project create` already wrote the URL, the secret and the project ID to `.env.local`.
 2. Open `/register` on the dev server, usually `http://localhost:4321/register`. Use the origin you passed to `project create`: `localhost`, not `127.0.0.1`.
 3. Register a user. A completed sign-in lands on `/profile`.
 4. Confirm `/profile` shows the signed-in state.

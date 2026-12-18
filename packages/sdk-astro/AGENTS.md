@@ -18,3 +18,5 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 - Write session cookies as `set-cookie` headers on the response; never through `context.cookies`, whose
   encoding and `Secure` defaults differ from the contract's.
 - Pass a prerendered page straight to `next` before reading any header or cookie.
+- The proxy answers from the 404 fallback route that Astro renders for an unmatched URL. A
+  prerendered `404.astro` removes that route, so docs and fixtures must never prerender it.

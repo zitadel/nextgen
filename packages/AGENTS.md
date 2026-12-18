@@ -32,6 +32,8 @@ change needs a changeset, and the whole train versions together.
 - **Every meta-framework SDK re-exports the widgets of its UI SDK** from a
   `./components` entry (kind `widgets`); never remove, narrow or "deduplicate" it
   ([why](../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk)).
+  `sdk-astro` has no UI SDK and no hooks: its `./components` entry is kind `other`, and
+  nothing re-exports into it.
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
   three widgets so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,

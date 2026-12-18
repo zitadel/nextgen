@@ -50,7 +50,7 @@ export function browserSessionCookieName(url?: string | URL): string {
 
 /**
  * The cookie an app at `url` keeps its session in on its own origin behind a
- * server SDK (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik
+ * server SDK (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, Astro, Qwik
  * Router) or the dev proxy an SPA's SDK docs show: the browser's
  * name of the server's cookie with the project id appended,
  * `zitadel_session_<projectId>` over plain http to a loopback host and
