@@ -1,8 +1,10 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Plus, User } from "lucide-react";
+import { Plus, User, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
+import { CLI, CliCommand } from "@/components/cli-hint";
 import { FormError } from "@/components/form-error";
+import { ResourceEmpty } from "@/components/resource-empty";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import {
   LoadMore,
@@ -10,6 +12,7 @@ import {
   RESOURCE_CELL_MUTED,
   RESOURCE_STICKY_START,
   RESOURCE_CLAMP,
+  RESOURCE_COLUMN,
   RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
   ResourceEmptyRow,
@@ -48,6 +51,7 @@ import {
 } from "@/features/users/list";
 import { Page } from "@/components/layout";
 import { searchTerm } from "@/lib/search-params";
+import { DOCS_URL } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 import { useColumnPins } from "@/features/users/column-pins";
 import { latestDocuments, loadUsers, useUserSearch } from "@/features/users/load";
@@ -62,6 +66,9 @@ import { UserRowActions } from "@/features/users/components/user-row-actions";
 
 /** The filter's earlier `Latest only` choice; the newest revision is picked by its id now. */
 const LEGACY_LATEST = "latest";
+
+/** The command the empty list names, with the two flags it refuses to run without. */
+const CLI_USER_CREATE = `${CLI} user create --schema <schema> --attributes <key>=<value>`;
 
 export const Route = createFileRoute("/_authed/users/")({
   // `User`, not `Users`: the single-person glyph. The plural two-person one
@@ -261,42 +268,55 @@ function UsersScreen() {
           it, so the menu is reachable at any width. Right-clicking the table
           opens the Columns menu. */}
       <FormError message={searchError} className="mb-3" />
-      <ColumnsContextMenu groups={pickable} pins={pins} onToggle={togglePin}>
-        <ResourceScrollCard
-          aria-busy={searching || undefined}
-          className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
-        >
-          <Table
-            className={RESOURCE_TABLE}
-            onContextMenu={keepLinkMenu}
-            onPointerDown={keepLinkPress}
+      {rows.length === 0 && !loaded.q && !filtered ? (
+        <div className={RESOURCE_TABLE_TOP}>
+          <ResourceEmpty
+            icon={UserRound}
+            title="No users yet"
+            docsHref={`${DOCS_URL}/reference/api/users`}
           >
-            <TableHeader>
-              <ResourceHeaderRow>
-                <ResourceHeadCell className={RESOURCE_STICKY_START}>User</ResourceHeadCell>
-                {/* The revision the user is on (#1669): the schema id, since a
-                    revision is a schema of its own. It opens that schema. */}
-                <ResourceHeadCell>Revision</ResourceHeadCell>
-                {pinned.map((column) => (
-                  <ResourceHeadCell key={column.key}>{column.label}</ResourceHeadCell>
-                ))}
-                {showAttributes && <ResourceHeadCell>Attributes</ResourceHeadCell>}
-                <ResourceHeadCell>Status</ResourceHeadCell>
-                {/* After `Status`, where the design's column order puts it.
-                    Memberships, not ownership: the team that owns a user's
-                    lifecycle is a different relation (ADR 024), in the User
-                    cell's hover card (D23). */}
-                {teamsExpanded && <ResourceHeadCell>Member of</ResourceHeadCell>}
-                <ResourceHeadCell>ID</ResourceHeadCell>
-                <ResourceMenuHead narrow />
-              </ResourceHeaderRow>
-            </TableHeader>
-            <TableBody>
-              {rows.length === 0 ? (
-                <ResourceEmptyRow
-                  colSpan={pinned.length + (showAttributes ? 1 : 0) + (teamsExpanded ? 6 : 5)}
-                  action={
-                    (loaded.q || filtered) && (
+            Create a user using <CliCommand>{CLI_USER_CREATE}</CliCommand>
+          </ResourceEmpty>
+        </div>
+      ) : (
+        <ColumnsContextMenu groups={pickable} pins={pins} onToggle={togglePin}>
+          <ResourceScrollCard
+            aria-busy={searching || undefined}
+            className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
+          >
+            <Table
+              className={RESOURCE_TABLE}
+              onContextMenu={keepLinkMenu}
+              onPointerDown={keepLinkPress}
+            >
+              <TableHeader>
+                <ResourceHeaderRow>
+                  <ResourceHeadCell className={`${RESOURCE_STICKY_START} sm:min-w-70`}>
+                    User
+                  </ResourceHeadCell>
+                  {/* The revision the user is on (#1669): the schema id, since a
+                      revision is a schema of its own. It opens that schema. As wide
+                      as the ID column, and cut in the middle like it. */}
+                  <ResourceHeadCell className="w-50 min-w-50">Revision</ResourceHeadCell>
+                  {pinned.map((column) => (
+                    <ResourceHeadCell key={column.key}>{column.label}</ResourceHeadCell>
+                  ))}
+                  {showAttributes && <ResourceHeadCell>Attributes</ResourceHeadCell>}
+                  <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
+                  {/* After `Status`, where the design's column order puts it.
+                      Memberships, not ownership: the team that owns a user's
+                      lifecycle is a different relation (ADR 024), in the User
+                      cell's hover card (D23). */}
+                  {teamsExpanded && <ResourceHeadCell>Member of</ResourceHeadCell>}
+                  <ResourceHeadCell>ID</ResourceHeadCell>
+                  <ResourceMenuHead narrow />
+                </ResourceHeaderRow>
+              </TableHeader>
+              <TableBody>
+                {rows.length === 0 ? (
+                  <ResourceEmptyRow
+                    colSpan={pinned.length + (showAttributes ? 1 : 0) + (teamsExpanded ? 6 : 5)}
+                    action={
                       <Button
                         variant="secondary"
                         size="xs"
@@ -314,87 +334,83 @@ function UsersScreen() {
                       >
                         Clear filters
                       </Button>
-                    )
-                  }
-                >
-                  {loaded.q
-                    ? "No users match this search."
-                    : filtered
-                      ? "No users match this filter."
-                      : "No users yet."}
-                </ResourceEmptyRow>
-              ) : (
-                summaries.map(({ row: user, summary }) => (
-                  <ResourceRow
-                    key={user.id}
-                    onOpen={() =>
-                      void navigate({ to: "/users/$userId", params: { userId: user.id } })
                     }
                   >
-                    <UserIdentityCell
-                      user={user}
-                      sticky
-                      card={{
-                        schemaTitle: schemas.get(user.schemaId)?.title ?? user.schemaId,
-                        teamsKnown: teamsExpanded,
-                      }}
-                    />
-                    <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
-                      {user.schemaId ? (
-                        <Link
-                          to="/schemas/$schemaId"
-                          params={{ schemaId: user.schemaId }}
-                          title={user.schemaId}
-                          className={`${SECONDARY_LINK} flex min-w-0`}
-                        >
-                          <IdText id={user.schemaId} className={MONO_VALUE} />
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    {pinned.map((column) => (
-                      <TableCell
-                        key={column.key}
-                        className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}
-                      >
-                        {user.values[column.key] ?? "—"}
-                      </TableCell>
-                    ))}
-                    {showAttributes && (
-                      <UserAttributesCell
+                    {loaded.q ? "No users match this search." : "No users match this filter."}
+                  </ResourceEmptyRow>
+                ) : (
+                  summaries.map(({ row: user, summary }) => (
+                    <ResourceRow
+                      key={user.id}
+                      onOpen={() =>
+                        void navigate({ to: "/users/$userId", params: { userId: user.id } })
+                      }
+                    >
+                      <UserIdentityCell
                         user={user}
-                        summary={summary}
-                        schema={schemas.get(user.schemaId)?.schema}
-                      />
-                    )}
-                    <TableCell className={RESOURCE_CELL}>
-                      <StatusBadge status={user.status} />
-                    </TableCell>
-                    {teamsExpanded && (
-                      <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
-                        <TeamCell teams={user.teams} truncated={user.teamsTruncated} />
-                      </TableCell>
-                    )}
-                    <UserIdCell user={user} />
-                    <ResourceMenuCell narrow>
-                      <UserRowActions
-                        userId={user.id}
-                        name={user.name}
-                        onAddToTeam={() => {
-                          setTeamCandidate({ id: user.id, name: user.name });
-                          setAddingToTeam(true);
+                        sticky
+                        card={{
+                          schemaTitle: schemas.get(user.schemaId)?.title ?? user.schemaId,
+                          teamsKnown: teamsExpanded,
                         }}
-                        onDeleted={() => router.invalidate()}
                       />
-                    </ResourceMenuCell>
-                  </ResourceRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </ResourceScrollCard>
-      </ColumnsContextMenu>
+                      <TableCell className={`${RESOURCE_CELL_MUTED} max-w-0`}>
+                        {user.schemaId ? (
+                          <Link
+                            to="/schemas/$schemaId"
+                            params={{ schemaId: user.schemaId }}
+                            title={user.schemaId}
+                            className={`${SECONDARY_LINK} flex min-w-0`}
+                          >
+                            <IdText id={user.schemaId} className={MONO_VALUE} />
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      {pinned.map((column) => (
+                        <TableCell
+                          key={column.key}
+                          className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}
+                        >
+                          {user.values[column.key] ?? "—"}
+                        </TableCell>
+                      ))}
+                      {showAttributes && (
+                        <UserAttributesCell
+                          user={user}
+                          summary={summary}
+                          schema={schemas.get(user.schemaId)?.schema}
+                        />
+                      )}
+                      <TableCell className={RESOURCE_CELL}>
+                        <StatusBadge status={user.status} />
+                      </TableCell>
+                      {teamsExpanded && (
+                        <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
+                          <TeamCell teams={user.teams} truncated={user.teamsTruncated} />
+                        </TableCell>
+                      )}
+                      <UserIdCell user={user} />
+                      <ResourceMenuCell narrow>
+                        <UserRowActions
+                          userId={user.id}
+                          name={user.name}
+                          onAddToTeam={() => {
+                            setTeamCandidate({ id: user.id, name: user.name });
+                            setAddingToTeam(true);
+                          }}
+                          onDeleted={() => router.invalidate()}
+                        />
+                      </ResourceMenuCell>
+                    </ResourceRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </ResourceScrollCard>
+        </ColumnsContextMenu>
+      )}
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />
       {/* One dialog for the list, opened by a row's menu. */}

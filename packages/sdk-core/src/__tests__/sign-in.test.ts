@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signIn } from "../session.js";
+import { sameOriginPath, signIn } from "../session.js";
 
 /**
  * The page the tests stand on.
@@ -112,5 +112,18 @@ describe("signIn()", () => {
     expect(() => {
       signIn();
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NO_BROWSER" }));
+  });
+});
+
+describe("sameOriginPath()", () => {
+  const origin = "https://app.example.com";
+
+  it.each([
+    ["a path with a query and a fragment", "/reports?tab=open#top", "/reports?tab=open#top"],
+    ["a URL on the origin", "https://app.example.com/reports", "/reports"],
+    ["a URL on another origin", "https://evil.example.com/reports", undefined],
+    ["a path that starts with two slashes", "https://app.example.com//evil.com", undefined],
+  ])("reads %s", (_name, value, expected) => {
+    expect(sameOriginPath(new URL(value, origin), origin)).toBe(expected);
   });
 });
