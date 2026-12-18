@@ -12412,7 +12412,7 @@
       "post": {
         "operationId": "createInvitation",
         "x-zitadel-cli": "invitation create",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
         "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. `user_activation` takes `user_id` for an existing user with no\ndurable sign-in method yet, and needs the project's `invitation_login_url`.\nOptional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself. A `project_member` link is redeemed by a signed-in user on the\nconsole accept page. A `user_activation` link opens the project's\ninvitation login URL with `purpose=invite` so the invited user can set a\npassword or passkey. It expires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
@@ -12552,7 +12552,7 @@
       "get": {
         "operationId": "listInvitations",
         "x-zitadel-cli": "invitation list",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "summary": "List invitations",
         "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status`, `type` and `user_id` filters narrow the page. Repeat\n`status` to match any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `user_id` matches `user_activation.user_id` (and\nis empty for other types). `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createRoleAssignment` (`POST /role_assignments`).\n",
         "tags": [
@@ -12930,7 +12930,7 @@
       "get": {
         "operationId": "getInvitation",
         "x-zitadel-cli": "invitation get",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "summary": "Get an invitation",
         "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`).\n",
         "tags": [
@@ -13004,7 +13004,7 @@
       "delete": {
         "operationId": "cancelInvitation",
         "x-zitadel-cli": "invitation cancel",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
         "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`). Cookie requests follow that scheme's CSRF\nrules.\n",
@@ -24650,6 +24650,400 @@
           }
         },
         "x-zitadel-platform-of": "revokeDelegation"
+      }
+    },
+    "/platform/invitations": {
+      "post": {
+        "operationId": "createPlatformInvitation",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-returns-secret": true,
+        "summary": "Create an invitation on the platform",
+        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. `user_activation` takes `user_id` for an existing user with no\ndurable sign-in method yet, and needs the project's `invitation_login_url`.\nOptional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself. A `project_member` link is redeemed by a signed-in user on the\nconsole accept page. A `user_activation` link opens the project's\ninvitation login URL with `purpose=invite` so the invited user can set a\npassword or passkey. It expires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n\nThe platform's own `createInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "role_assignment.create"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-invitation-request"
+              },
+              "examples": {
+                "project_member": {
+                  "summary": "Invite a project viewer",
+                  "value": {
+                    "type": "project_member",
+                    "project_member": {
+                      "role": "viewer"
+                    },
+                    "metadata": {
+                      "name": "John Doe"
+                    }
+                  }
+                },
+                "replace_project_member": {
+                  "summary": "Replace a pending invitation and keep its journey",
+                  "value": {
+                    "type": "project_member",
+                    "project_member": {
+                      "role": "editor"
+                    },
+                    "metadata": {
+                      "name": "John Doe"
+                    },
+                    "replaces_invitation_id": "inv_01JCQK5R7T9V1X3Z5B7D9F1H3J"
+                  }
+                },
+                "team_member": {
+                  "summary": "Invite a team member (answers 501 until implemented)",
+                  "value": {
+                    "type": "team_member",
+                    "team_member": {
+                      "team_id": "team_01JCQK5R7T9V1X3Z5B7D9F1H3J",
+                      "role": "member"
+                    }
+                  }
+                },
+                "user_activation": {
+                  "summary": "Invite a pre-created user to set a password or passkey",
+                  "value": {
+                    "type": "user_activation",
+                    "user_activation": {
+                      "user_id": "user_01JCQK5R7T9V1X3Z5B7D9F1H3J"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The invitation was created, with its one-shot link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-invitation-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createInvitation-bad-request",
+            "description": "The request body or parameters were not acceptable."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/createInvitation-forbidden",
+            "description": "The caller is not a project administrator."
+          },
+          "404": {
+            "$ref": "#/components/responses/createInvitation-not-found",
+            "description": "Project not found, or the invitation to replace was not found or was\nalready accepted.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/createInvitation-conflict",
+            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, the server has no platform project, the\nuser is already active or not active, a pending activation already\nexists, or the stored invitation_login_url is missing or no longer\nallowed for the project's origins.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/createInvitation-internal-server-error"
+          },
+          "501": {
+            "description": "`type` is `team_member`, which is declared but not implemented yet.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/not_implemented"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createInvitation"
+      },
+      "get": {
+        "operationId": "listPlatformInvitations",
+        "x-zitadel-availability": "platform",
+        "summary": "List invitations on the platform",
+        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createRoleAssignment` (`POST /role_assignments`).\n\nThe platform's own `listInvitations`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "role_assignment.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only invitations with this status. Repeat the parameter to match any\nof several statuses.\n",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/invitation-status"
+              }
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "Only invitations of this type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "project_member",
+                "team_member",
+                "user_activation"
+              ]
+            }
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "description": "Related objects to embed on each returned invitation.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/invitation-expand"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-invitations-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response",
+            "description": "The page token is not valid. Send the `next_page_token` from the previous response unchanged."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/listInvitations-forbidden",
+            "description": "The caller is not a project administrator."
+          },
+          "404": {
+            "$ref": "#/components/responses/listInvitations-not-found",
+            "description": "Project not found."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "listInvitations"
+      }
+    },
+    "/platform/invitations/{invitation_id}": {
+      "get": {
+        "operationId": "getPlatformInvitation",
+        "x-zitadel-availability": "platform",
+        "summary": "Get an invitation on the platform",
+        "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`).\n\nThe platform's own `getInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "role_assignment.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/invitation-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invitation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/invitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/getInvitation-forbidden",
+            "description": "The caller is not a project administrator."
+          },
+          "404": {
+            "$ref": "#/components/responses/getInvitation-not-found",
+            "description": "Invitation or project not found."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "getInvitation"
+      },
+      "delete": {
+        "operationId": "cancelPlatformInvitation",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-unasked": true,
+        "summary": "Cancel an invitation on the platform",
+        "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`). Cookie requests follow that scheme's CSRF\nrules.\n\nThe platform's own `cancelInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "role_assignment.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/invitation-id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The invitation was deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/cancelInvitation-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/cancelInvitation-forbidden",
+            "description": "The caller is not a project administrator."
+          },
+          "404": {
+            "$ref": "#/components/responses/cancelInvitation-not-found",
+            "description": "Invitation or project not found, or the invitation was accepted.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "cancelInvitation"
       }
     },
     "/platform/events": {

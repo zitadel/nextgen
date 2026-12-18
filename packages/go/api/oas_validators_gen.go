@@ -15993,6 +15993,19 @@ func (s ListPlatformFlowDefinitionsRevisions) Validate() error {
 	}
 }
 
+func (s ListPlatformInvitationsType) Validate() error {
+	switch s {
+	case "project_member":
+		return nil
+	case "team_member":
+		return nil
+	case "user_activation":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s ListPlatformSchemasKind) Validate() error {
 	switch s {
 	case "user-schema":

@@ -329,4 +329,3 @@ func TestFlowStateMachine_Process_InvitePurposeDoesNotNarrowEnrollment(t *testin
 	_, hasSubmit := findAction(result.Step.Actions, flowengine.ActionSubmit)
 	assert.True(t, hasSubmit, "invite must keep submit to set the password")
 }
-

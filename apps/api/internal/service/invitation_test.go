@@ -253,11 +253,22 @@ func TestInvitationService_Create(t *testing.T) {
 
 	t.Run("the platform project needs no claim", func(t *testing.T) {
 		t.Parallel()
+		// user_activation is the invitation the platform project still accepts.
+		// A missing login URL is the next refusal, after the claim check.
 		svc, s, _, _ := newMockedInvitationService(t, invitationProjectID)
-		expectInvitationInsert(s, 0)
+		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID}, nil)
+
+		_, err := svc.Create(t.Context(), userActivationInput("user_inactive"))
+		require.ErrorIs(t, err, domain.ErrInvitationLoginURLRequired())
+	})
+
+	t.Run("the platform project refuses a project_member invitation", func(t *testing.T) {
+		t.Parallel()
+		svc, _, _, _ := newMockedInvitationService(t, invitationProjectID)
 
 		_, err := svc.Create(t.Context(), projectMemberInput("admin"))
-		require.NoError(t, err)
+		require.ErrorIs(t, err, domain.ErrInvitationInvalid())
+		assert.Contains(t, err.Error(), "no roles of its own")
 	})
 
 	refusals := []struct {

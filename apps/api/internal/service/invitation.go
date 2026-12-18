@@ -101,7 +101,9 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 		return nil, domain.ErrInvitationPlatformRequired()
 	}
 	// The platform project has no roles of its own to invite to (ADR 099).
-	if input.ProjectID == domain.PlatformProjectID {
+	// user_activation grants no role: it lets an existing platform user set a
+	// sign-in method, so that type stays open.
+	if s.platformProjectID != "" && input.ProjectID == s.platformProjectID && input.Type != domain.InvitationTypeUserActivation {
 		return nil, domain.ErrInvitationInvalid().WithMessage("the platform project has no roles of its own; give a platform role instead")
 	}
 	claimed, err := projectIsClaimedOrExempt(ctx, s.db.Statements(), s.platformProjectID, input.ProjectID)

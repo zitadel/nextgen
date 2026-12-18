@@ -178,6 +178,20 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
+	// CancelPlatformInvitation invokes cancelPlatformInvitation operation.
+	//
+	// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
+	// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
+	//
+	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+	// Cancelling needs the same project `admin` check as `createRoleAssignment`
+	// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// DELETE /platform/invitations/{invitation_id}
+	CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (CancelPlatformInvitationRes, error)
 	// CompletePlatformUserPasskeyRegistration invokes completePlatformUserPasskeyRegistration operation.
 	//
 	// Verifies the attestation against the registration ceremony and stores the new passkey for the user.
@@ -684,6 +698,37 @@ type Invoker interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
+	// CreatePlatformInvitation invokes createPlatformInvitation operation.
+	//
+	// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
+	// one-shot link.
+	//
+	// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
+	// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
+	// invitations ship. `user_activation` takes `user_id` for an existing user with no durable sign-in
+	// method yet, and needs the project's `invitation_login_url`. Optional `metadata.name` (1–200
+	// characters) labels who the link is for. Optional `replaces_invitation_id` replaces that invitation:
+	// the new row keeps the original's `journey_id`, and the original is deleted in the same transaction.
+	// An accepted original cannot be replaced: the request answers `404`.
+	//
+	// The `link` appears only in this response. Send it to the recipient yourself. A `project_member` link
+	// is redeemed by a signed-in user on the console accept page. A `user_activation` link opens the
+	// project's invitation login URL with `purpose=invite` so the invited user can set a password or
+	// passkey. It expires in 72 hours. Refused for an unclaimed project, on a server without a platform
+	// project, and when the project already has 100 pending unexpired invitations.
+	//
+	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+	// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
+	// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
+	// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
+	// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
+	// the original's. Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `createInvitation`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/invitations
+	CreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (CreatePlatformInvitationRes, error)
 	// CreatePlatformRelease invokes createPlatformRelease operation.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -2083,6 +2128,19 @@ type Invoker interface {
 	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
+	// GetPlatformInvitation invokes getPlatformInvitation operation.
+	//
+	// Returns one invitation by ID for the project named by `project_id`.
+	//
+	// The response never includes the redeem token or the create-time `link`. Authenticate with a project
+	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
+	// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
+	//
+	// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/invitations/{invitation_id}
+	GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (GetPlatformInvitationRes, error)
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -2875,6 +2933,22 @@ type Invoker interface {
 	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
+	// ListPlatformInvitations invokes listPlatformInvitations operation.
+	//
+	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
+	//
+	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
+	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
+	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+	// (`POST /role_assignments`).
+	//
+	// The platform's own `listInvitations`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/invitations
+	ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (ListPlatformInvitationsRes, error)
 	// ListPlatformPolicies invokes listPlatformPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -5825,6 +5899,160 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 	return result, nil
 }
 
+// CancelPlatformInvitation invokes cancelPlatformInvitation operation.
+//
+// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
+// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+// Cancelling needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// DELETE /platform/invitations/{invitation_id}
+func (c *Client) CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (CancelPlatformInvitationRes, error) {
+	res, err := c.sendCancelPlatformInvitation(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendCancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (res CancelPlatformInvitationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("cancelPlatformInvitation"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/platform/invitations/{invitation_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CancelPlatformInvitationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/invitations/"
+	{
+		// Encode "invitation_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "invitation_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.InvitationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CancelPlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CancelPlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCancelPlatformInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CompletePlatformUserPasskeyRegistration invokes completePlatformUserPasskeyRegistration operation.
 //
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
@@ -8571,6 +8799,168 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 
 	stage = "DecodeResponse"
 	result, err := decodeCreatePlatformFlowResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreatePlatformInvitation invokes createPlatformInvitation operation.
+//
+// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
+// one-shot link.
+//
+// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
+// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
+// invitations ship. `user_activation` takes `user_id` for an existing user with no durable sign-in
+// method yet, and needs the project's `invitation_login_url`. Optional `metadata.name` (1–200
+// characters) labels who the link is for. Optional `replaces_invitation_id` replaces that invitation:
+// the new row keeps the original's `journey_id`, and the original is deleted in the same transaction.
+// An accepted original cannot be replaced: the request answers `404`.
+//
+// The `link` appears only in this response. Send it to the recipient yourself. A `project_member` link
+// is redeemed by a signed-in user on the console accept page. A `user_activation` link opens the
+// project's invitation login URL with `purpose=invite` so the invited user can set a password or
+// passkey. It expires in 72 hours. Refused for an unclaimed project, on a server without a platform
+// project, and when the project already has 100 pending unexpired invitations.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
+// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
+// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
+// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
+// the original's. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `createInvitation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/invitations
+func (c *Client) CreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (CreatePlatformInvitationRes, error) {
+	res, err := c.sendCreatePlatformInvitation(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (res CreatePlatformInvitationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformInvitation"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/invitations"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformInvitationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/invitations"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreatePlatformInvitationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreatePlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreatePlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreatePlatformInvitationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -20005,6 +20395,159 @@ func (c *Client) sendGetPlatformFlowStep(ctx context.Context, params GetPlatform
 	return result, nil
 }
 
+// GetPlatformInvitation invokes getPlatformInvitation operation.
+//
+// Returns one invitation by ID for the project named by `project_id`.
+//
+// The response never includes the redeem token or the create-time `link`. Authenticate with a project
+// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
+// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
+//
+// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/invitations/{invitation_id}
+func (c *Client) GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (GetPlatformInvitationRes, error) {
+	res, err := c.sendGetPlatformInvitation(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (res GetPlatformInvitationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformInvitation"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/invitations/{invitation_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformInvitationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/invitations/"
+	{
+		// Encode "invitation_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "invitation_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.InvitationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformInvitationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -30119,6 +30662,254 @@ func (c *Client) sendListPlatformFlowDefinitions(ctx context.Context, params Lis
 
 	stage = "DecodeResponse"
 	result, err := decodeListPlatformFlowDefinitionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListPlatformInvitations invokes listPlatformInvitations operation.
+//
+// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
+//
+// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
+// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`).
+//
+// The platform's own `listInvitations`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/invitations
+func (c *Client) ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (ListPlatformInvitationsRes, error) {
+	res, err := c.sendListPlatformInvitations(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (res ListPlatformInvitationsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformInvitations"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/invitations"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformInvitationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/invitations"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "status" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if params.Status != nil {
+				return e.EncodeArray(func(e uri.Encoder) error {
+					for i, item := range params.Status {
+						if err := func() error {
+							return e.EncodeValue(conv.StringToString(string(item)))
+						}(); err != nil {
+							return errors.Wrapf(err, "[%d]", i)
+						}
+					}
+					return nil
+				})
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "type" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "type",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Type.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "expand" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if params.Expand != nil {
+				return e.EncodeArray(func(e uri.Encoder) error {
+					for i, item := range params.Expand {
+						if err := func() error {
+							return e.EncodeValue(conv.StringToString(string(item)))
+						}(); err != nil {
+							return errors.Wrapf(err, "[%d]", i)
+						}
+					}
+					return nil
+				})
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformInvitationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformInvitationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformInvitationsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

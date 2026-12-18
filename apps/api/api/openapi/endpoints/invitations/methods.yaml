@@ -1,7 +1,7 @@
 post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
-  x-zitadel-availability: project
+  x-zitadel-availability: both
   x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
@@ -129,7 +129,7 @@ post:
 get:
   operationId: listInvitations
   x-zitadel-cli: invitation list
-  x-zitadel-availability: project
+  x-zitadel-availability: both
   summary: List invitations
   description: |
     Lists a project's invitations, newest first, in any status, paginated with
