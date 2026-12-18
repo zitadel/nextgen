@@ -28,6 +28,11 @@ get:
     The platform is never listed: it is no project a person acts on, and its
     own operations live under `/platform`.
 
+    The list is the platform's: each project as the registry of projects
+    records it, with the team that holds it. A project's password hashing
+    method is not in it; `getProject` (`GET /projects/{project_id}`) reads
+    it.
+
     A token issued for the person reads the projects too, when it carries
     `project.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.

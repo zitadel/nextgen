@@ -556,7 +556,7 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 			if asgn.ScopeKind != domain.AuthzScopeKindTeam || asgn.ScopeTeamID == nil || *asgn.ScopeTeamID != teamID {
 				continue
 			}
-			if err := revokeManagedGrant(ctx, stmts, projectID, asgn); err != nil {
+			if err := revokeOwnAssignment(ctx, stmts, projectID, asgn); err != nil {
 				return err
 			}
 		}
@@ -617,7 +617,7 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if deactivation == nil {
 			return nil
 		}
-		ownsAProject, err := tx.Statements().HasActiveOwningTeamGrant(ctx, teamID)
+		ownsAProject, err := NewPlatformAccess(projectID).TeamHoldsAProject(ctx, tx.Statements(), teamID)
 		if err != nil {
 			return err
 		}
@@ -707,7 +707,7 @@ func teamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, 
 func owningTeamsOf(ctx context.Context, stmts AllStatements, teams []string) ([]string, error) {
 	var owning []string
 	for _, team := range teams {
-		owns, err := stmts.HasActiveOwningTeamGrant(ctx, team)
+		owns, err := NewPlatformAccess("").TeamHoldsAProject(ctx, stmts, team)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to check project owners")
 		}
@@ -786,15 +786,11 @@ func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, proj
 		if active {
 			continue
 		}
-		grants, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeTeam, team)
+		held, err := NewPlatformAccess(projectID).ProjectsHeldBy(ctx, stmts, team)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to check project owners")
 		}
-		for _, grant := range grants {
-			if grant.ObjectType == "project" && grant.Relation == "team" {
-				losing = append(losing, grant.ProjectID)
-			}
-		}
+		losing = append(losing, held...)
 	}
 	if len(losing) == 0 {
 		return nil
@@ -970,7 +966,7 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 			}
 		}
 		for _, a := range held {
-			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+			if err := revokeOwnAssignment(ctx, stmts, projectID, a); err != nil {
 				return err
 			}
 		}
@@ -1045,7 +1041,7 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 			}
 		}
 		for _, a := range held {
-			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+			if err := revokeOwnAssignment(ctx, stmts, projectID, a); err != nil {
 				return err
 			}
 		}

@@ -61600,14 +61600,14 @@ func (*ListMyProjectsForbidden) listMyProjectsRes() {}
 // Paginated list of projects, ordered by project ID.
 // Ref: #
 type ListMyProjectsResponse struct {
-	Projects []ProjectResponse `json:"projects"`
+	Projects []MyProject `json:"projects"`
 	// Token to pass as `page_token` in the next request to fetch the following page. Present when the page
 	// was full. A following request may return an empty page and no token, which ends the listing.
 	NextPageToken OptNilPageToken `json:"next_page_token"`
 }
 
 // GetProjects returns the value of Projects.
-func (s *ListMyProjectsResponse) GetProjects() []ProjectResponse {
+func (s *ListMyProjectsResponse) GetProjects() []MyProject {
 	return s.Projects
 }
 
@@ -61617,7 +61617,7 @@ func (s *ListMyProjectsResponse) GetNextPageToken() OptNilPageToken {
 }
 
 // SetProjects sets the value of Projects.
-func (s *ListMyProjectsResponse) SetProjects(val []ProjectResponse) {
+func (s *ListMyProjectsResponse) SetProjects(val []MyProject) {
 	s.Projects = val
 }
 
@@ -64669,6 +64669,86 @@ func NewInvNotFoundLookupInvitationNotFound(v InvNotFound) LookupInvitationNotFo
 }
 
 func (*LookupInvitationNotFound) lookupInvitationRes() {}
+
+// A project the signed-in person can act on, as the platform records it: its name, origins and times,
+// and the team that holds it.
+// Ref: #
+type MyProject struct {
+	// The unique identifier of the project.
+	ID string `json:"id"`
+	// The name of the project.
+	Name string `json:"name"`
+	// The project's origins. An empty list admits no origin except a loopback origin, which is admitted
+	// without a pattern.
+	Origins []ProjectOrigin `json:"origins"`
+	// The time when the project was created.
+	CreatedAt time.Time `json:"created_at"`
+	// The time when the project was last updated.
+	UpdatedAt time.Time `json:"updated_at"`
+	// The team of the platform that holds the project, whose admins administer it. Null when no team holds
+	// it, before it is claimed.
+	TeamID NilTeamID `json:"team_id"`
+}
+
+// GetID returns the value of ID.
+func (s *MyProject) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *MyProject) GetName() string {
+	return s.Name
+}
+
+// GetOrigins returns the value of Origins.
+func (s *MyProject) GetOrigins() []ProjectOrigin {
+	return s.Origins
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *MyProject) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *MyProject) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *MyProject) GetTeamID() NilTeamID {
+	return s.TeamID
+}
+
+// SetID sets the value of ID.
+func (s *MyProject) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *MyProject) SetName(val string) {
+	s.Name = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *MyProject) SetOrigins(val []ProjectOrigin) {
+	s.Origins = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *MyProject) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *MyProject) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *MyProject) SetTeamID(val NilTeamID) {
+	s.TeamID = val
+}
 
 // NewNilDateTime returns new NilDateTime with value set to v.
 func NewNilDateTime(v time.Time) NilDateTime {
@@ -98475,106 +98555,6 @@ func (s *ProjectDeletedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #
-type ProjectDetailResponse struct {
-	// The unique identifier of the project.
-	ID string `json:"id"`
-	// The name of the project.
-	Name string `json:"name"`
-	// The project's origins. An empty list admits no origin except a loopback origin, which is admitted
-	// without a pattern.
-	Origins []ProjectOrigin `json:"origins"`
-	// The time when the project was created.
-	CreatedAt time.Time `json:"created_at"`
-	// The time when the project was last updated.
-	UpdatedAt time.Time `json:"updated_at"`
-	// The method this project's passwords are hashed with. Null when the project uses the server default.
-	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The team that owns the project, which is how its members administer it. Null when no team owns the
-	// project, for example before it is claimed.
-	//
-	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
-	// it or through a role assignment.
-	OwningTeamID NilTeamID `json:"owning_team_id"`
-}
-
-// GetID returns the value of ID.
-func (s *ProjectDetailResponse) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *ProjectDetailResponse) GetName() string {
-	return s.Name
-}
-
-// GetOrigins returns the value of Origins.
-func (s *ProjectDetailResponse) GetOrigins() []ProjectOrigin {
-	return s.Origins
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *ProjectDetailResponse) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *ProjectDetailResponse) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetPasswordHash returns the value of PasswordHash.
-func (s *ProjectDetailResponse) GetPasswordHash() OptNilPasswordHashPolicy {
-	return s.PasswordHash
-}
-
-// GetOwningTeamID returns the value of OwningTeamID.
-func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
-	return s.OwningTeamID
-}
-
-// SetID sets the value of ID.
-func (s *ProjectDetailResponse) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *ProjectDetailResponse) SetName(val string) {
-	s.Name = val
-}
-
-// SetOrigins sets the value of Origins.
-func (s *ProjectDetailResponse) SetOrigins(val []ProjectOrigin) {
-	s.Origins = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *ProjectDetailResponse) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetPasswordHash sets the value of PasswordHash.
-func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
-	s.PasswordHash = val
-}
-
-// SetOwningTeamID sets the value of OwningTeamID.
-func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
-	s.OwningTeamID = val
-}
-
-func (*ProjectDetailResponse) getPlatformRes()    {}
-func (*ProjectDetailResponse) getProjectRes()     {}
-func (*ProjectDetailResponse) updatePlatformRes() {}
-func (*ProjectDetailResponse) updateProjectRes()  {}
-
 type ProjectID string
 
 // One person with a role on the project: their strongest role, and every way they hold it.
@@ -99085,6 +99065,11 @@ func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
 }
+
+func (*ProjectResponse) getPlatformRes()    {}
+func (*ProjectResponse) getProjectRes()     {}
+func (*ProjectResponse) updatePlatformRes() {}
+func (*ProjectResponse) updateProjectRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -111761,6 +111746,11 @@ type RoleAssignmentPayload struct {
 	// The team the role is limited to: a role on a team, or a project role held through that team. Absent
 	// when the role is not limited to a team.
 	TeamID OptString `json:"team_id"`
+	// The project the role is on, when the event is recorded on another project's list: a role a platform
+	// user or team holds on a project, or the team that holds one, is the platform's, and its events are
+	// in the platform project's list, not the project's. Absent when the event is recorded on the project
+	// the role is on.
+	ProjectID OptString `json:"project_id"`
 }
 
 // GetPrincipalType returns the value of PrincipalType.
@@ -111788,6 +111778,11 @@ func (s *RoleAssignmentPayload) GetTeamID() OptString {
 	return s.TeamID
 }
 
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentPayload) GetProjectID() OptString {
+	return s.ProjectID
+}
+
 // SetPrincipalType sets the value of PrincipalType.
 func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
 	s.PrincipalType = val
@@ -111811,6 +111806,11 @@ func (s *RoleAssignmentPayload) SetResource(val OptString) {
 // SetTeamID sets the value of TeamID.
 func (s *RoleAssignmentPayload) SetTeamID(val OptString) {
 	s.TeamID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentPayload) SetProjectID(val OptString) {
+	s.ProjectID = val
 }
 
 // Merged schema.

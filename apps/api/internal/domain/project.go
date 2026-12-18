@@ -105,8 +105,10 @@ type Project struct {
 	// written with. Nil means the deployment default, which is what a project
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
-	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
-	// while none does. Read only when a project read asks for it.
+	// OwningTeamID is the team that holds the project (ADR 054 §2), set only
+	// by a create that attaches one: no project read fills it, since the
+	// holding team is the platform's (ADR 103 §4), read through
+	// service.PlatformAccess.
 	OwningTeamID string
 }
 

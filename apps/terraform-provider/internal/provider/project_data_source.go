@@ -21,11 +21,10 @@ type projectDataSource struct {
 }
 
 type projectDataSourceModel struct {
-	ID           types.String `tfsdk:"id"`
-	Name         types.String `tfsdk:"name"`
-	Origins      types.List   `tfsdk:"origins"`
-	OwningTeamID types.String `tfsdk:"owning_team_id"`
-	CreatedAt    types.String `tfsdk:"created_at"`
+	ID        types.String `tfsdk:"id"`
+	Name      types.String `tfsdk:"name"`
+	Origins   types.List   `tfsdk:"origins"`
+	CreatedAt types.String `tfsdk:"created_at"`
 }
 
 var projectOriginType = types.ObjectType{AttrTypes: map[string]attr.Type{
@@ -55,10 +54,6 @@ func (d *projectDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 				Computed:            true,
 				ElementType:         projectOriginType,
 			},
-			"owning_team_id": schema.StringAttribute{
-				MarkdownDescription: "The team that owns the project, or null while nobody has claimed it.",
-				Computed:            true,
-			},
 			"created_at": schema.StringAttribute{
 				MarkdownDescription: "When the project was created.",
 				Computed:            true,
@@ -79,7 +74,7 @@ func (d *projectDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	project, err := successResponse[*api.ProjectDetailResponse](d.data.client.GetProject(ctx,
+	project, err := successResponse[*api.ProjectResponse](d.data.client.GetProject(ctx,
 		api.GetProjectParams{ProjectID: api.ProjectID(projectID)}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot read the project", err.Error())
@@ -99,14 +94,10 @@ func (d *projectDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	resp.Diagnostics.Append(diags...)
 
 	state := projectDataSourceModel{
-		ID:           types.StringValue(project.ID),
-		Name:         types.StringValue(project.Name),
-		Origins:      list,
-		OwningTeamID: types.StringNull(),
-		CreatedAt:    rfc3339Value(project.CreatedAt),
-	}
-	if team, ok := project.OwningTeamID.Get(); ok {
-		state.OwningTeamID = types.StringValue(string(team))
+		ID:        types.StringValue(project.ID),
+		Name:      types.StringValue(project.Name),
+		Origins:   list,
+		CreatedAt: rfc3339Value(project.CreatedAt),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

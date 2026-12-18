@@ -100,7 +100,7 @@ func (r *projectOriginResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	project, err := successResponse[*api.ProjectDetailResponse](r.data.client.GetProject(ctx,
+	project, err := successResponse[*api.ProjectResponse](r.data.client.GetProject(ctx,
 		api.GetProjectParams{ProjectID: api.ProjectID(state.ProjectID.ValueString())}))
 	if err != nil {
 		// A project cannot be deleted: not finding it means the credential

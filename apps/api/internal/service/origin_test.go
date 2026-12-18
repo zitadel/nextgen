@@ -27,7 +27,7 @@ func TestProjectService_AddOrigin(t *testing.T) {
 		// The registry of projects takes the project's origins as they stand.
 		statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).
 			Return(&domain.Project{ID: project.ID, Name: project.Name, Origins: []domain.Origin{origin}}, nil)
-		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []string{origin.Pattern}, gomock.Any()).Return(nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []domain.Origin{{Pattern: origin.Pattern, Kind: origin.Kind}}, gomock.Any()).Return(nil)
 
 		got, err := svc.AddOrigin(context.Background(), project.ID, origin)
 		require.NoError(t, err)
@@ -124,7 +124,7 @@ func TestProjectService_RemoveOrigin(t *testing.T) {
 		statements.EXPECT().DeleteOriginByPattern(gomock.Any(), project.ID, origin.Pattern).
 			Return(true, &origin, nil)
 		statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).Return(project, nil)
-		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []string{}, gomock.Any()).Return(nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), project.ID, project.Name, []domain.Origin{}, gomock.Any()).Return(nil)
 
 		require.NoError(t, svc.RemoveOrigin(context.Background(), project.ID, origin.Pattern))
 	})

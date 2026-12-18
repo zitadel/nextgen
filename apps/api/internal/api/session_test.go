@@ -194,7 +194,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 				if !tc.refused && op.path == "/platform/users/me/projects" {
 					projects.EXPECT().
 						ListAuthorized(gomock.Any(), service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_other", UserID: "user_1", Limit: 20}).
-						Return(&service.ListProjectsResponse{}, nil)
+						Return(&service.ListMyProjectsResponse{}, nil)
 				}
 				srv, err := api.NewServer(&Handler{userService: users, projectService: projects}, NewSecurityHandler(tokens), api.WithErrorHandler(OgenErrorHandler(0)))
 				require.NoError(t, err)
@@ -755,9 +755,9 @@ func TestListMyProjectsUsesJoinedStatusOnlyForTheCurrentToken(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		projects := servicemocks.NewMockProjectService(ctrl)
 		projects.EXPECT().ListAuthorized(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, req service.ListAuthorizedProjectsRequest) (*service.ListProjectsResponse, error) {
+			DoAndReturn(func(_ context.Context, req service.ListAuthorizedProjectsRequest) (*service.ListMyProjectsResponse, error) {
 				assert.True(t, req.UserActiveVerified)
-				return &service.ListProjectsResponse{}, nil
+				return &service.ListMyProjectsResponse{}, nil
 			})
 		h := &Handler{projectService: projects}
 

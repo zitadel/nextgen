@@ -165,7 +165,7 @@ func (s *PlatformAdminService) Delete(ctx context.Context, userID string) (err e
 			}
 		}
 		for _, a := range rows {
-			if err := revokeManagedGrant(ctx, stmts, s.platformProjectID, a); err != nil {
+			if err := revokeOwnAssignment(ctx, stmts, s.platformProjectID, a); err != nil {
 				return err
 			}
 		}

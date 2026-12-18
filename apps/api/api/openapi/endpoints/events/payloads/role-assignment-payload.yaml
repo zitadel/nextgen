@@ -19,3 +19,11 @@ properties:
     description: |
       The team the role is limited to: a role on a team, or a project role
       held through that team. Absent when the role is not limited to a team.
+  project_id:
+    type: string
+    description: |
+      The project the role is on, when the event is recorded on another
+      project's list: a role a platform user or team holds on a project, or
+      the team that holds one, is the platform's, and its events are in the
+      platform project's list, not the project's. Absent when the event is
+      recorded on the project the role is on.

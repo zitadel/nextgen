@@ -150,7 +150,7 @@ func (d *providerData) objectGone(ctx context.Context, projectID string, err err
 		return false, err
 	}
 
-	_, projectErr := successResponse[*api.ProjectDetailResponse](d.client.GetProject(ctx,
+	_, projectErr := successResponse[*api.ProjectResponse](d.client.GetProject(ctx,
 		api.GetProjectParams{ProjectID: api.ProjectID(projectID)}))
 	if projectErr != nil {
 		return false, fmt.Errorf("%w; the project %s cannot be read either (%v), so the credential may have "+

@@ -8,21 +8,26 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 )
 
 const (
 	putProjectRegistryEntryStmt = `INSERT INTO project_registry
-(project_id, cell_id, holding_team_id, name, origins, created_at, updated_at, claimed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+(project_id, cell_id, holding_team_id, name, origins, origin_kinds, created_at, updated_at, claimed_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (project_id) DO UPDATE SET
 	cell_id = excluded.cell_id, holding_team_id = excluded.holding_team_id, name = excluded.name,
-	origins = excluded.origins, created_at = excluded.created_at, updated_at = excluded.updated_at,
-	claimed_at = excluded.claimed_at`
+	origins = excluded.origins, origin_kinds = excluded.origin_kinds, created_at = excluded.created_at,
+	updated_at = excluded.updated_at, claimed_at = excluded.claimed_at`
 
-	getProjectRegistryEntryStmt = `SELECT project_id, cell_id, holding_team_id, name, origins, created_at, updated_at, claimed_at
-FROM project_registry WHERE project_id = ?`
+	// projectRegistryQuery reads registry entries; a caller adds the WHERE.
+	projectRegistryQuery = `SELECT project_id, cell_id, holding_team_id, name, origins, origin_kinds, created_at, updated_at, claimed_at
+FROM project_registry`
 
-	updateProjectRegistrySummaryStmt = `UPDATE project_registry SET name = ?, origins = ?, updated_at = ? WHERE project_id = ?`
+	getProjectRegistryEntryStmt = projectRegistryQuery + ` WHERE project_id = ?`
+
+	updateProjectRegistrySummaryStmt = `UPDATE project_registry SET name = ?, origins = ?, origin_kinds = ?, updated_at = ? WHERE project_id = ?`
 
 	claimProjectRegistryEntryStmt = `UPDATE project_registry SET holding_team_id = ?, claimed_at = ? WHERE project_id = ?`
 
@@ -37,7 +42,7 @@ func newProjectRegistryStatements(client queryExecutor) projectRegistryStatement
 
 // PutProjectRegistryEntry implements [service.ProjectRegistryStatements].
 func (s projectRegistryStatements) PutProjectRegistryEntry(ctx context.Context, entry *domain.ProjectRegistryEntry) error {
-	origins, err := encodeRegistryOrigins(entry.Origins)
+	patterns, kinds, err := encodeRegistryOrigins(entry.Origins)
 	if err != nil {
 		return err
 	}
@@ -46,29 +51,85 @@ func (s projectRegistryStatements) PutProjectRegistryEntry(ctx context.Context, 
 		holdingTeam = entry.HoldingTeamID
 	}
 	_, err = s.client.Exec(ctx, putProjectRegistryEntryStmt,
-		entry.ProjectID, entry.CellID, holdingTeam, entry.Name, origins,
+		entry.ProjectID, entry.CellID, holdingTeam, entry.Name, patterns, kinds,
 		entry.CreatedAt.UnixNano(), entry.UpdatedAt.UnixNano(), nullUnixNano(entry.ClaimedAt))
 	return wrapError(err)
 }
 
 // GetProjectRegistryEntry implements [service.ProjectRegistryStatements].
 func (s projectRegistryStatements) GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error) {
+	rows, err := s.client.Query(ctx, getProjectRegistryEntryStmt, projectID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	entry, err := collectExactlyOneRow(rows, scanProjectRegistryEntry)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return entry, nil
+}
+
+// ListProjectRegistry implements [service.ProjectRegistryStatements].
+func (s projectRegistryStatements) ListProjectRegistry(ctx context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+	return listProjectRegistry(ctx, s.client, opts, nil)
+}
+
+// listProjectRegistry pages registry entries; where, when set, writes a
+// predicate the entries must meet, ANDed with opts' filter.
+func listProjectRegistry(ctx context.Context, client queryExecutor, opts *database.ListOptions[domain.ProjectField], where func(*statementCompiler)) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+	entries, nextCursor, err := pagination.Page(opts.Pagination, projectRegistrySchema, func(limit uint32) ([]*domain.ProjectRegistryEntry, error) {
+		opts := opts.WithLimit(limit)
+		var compiler statementCompiler
+		if where == nil {
+			if err := compileRead(&compiler, projectRegistryQuery, opts, projectRegistrySchema); err != nil {
+				return nil, err
+			}
+		} else {
+			compiler.WriteString(projectRegistryQuery)
+			compiler.WriteString(" WHERE ")
+			where(&compiler)
+			if err := compileWhereRest(&compiler, opts, projectRegistrySchema); err != nil {
+				return nil, err
+			}
+		}
+		rows, err := client.Query(ctx, compiler.String(), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		entries, err := collectRows(rows, scanProjectRegistryEntry)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		return entries, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &database.ListResult[*domain.ProjectRegistryEntry]{Items: entries, NextCursor: nextCursor}, nil
+}
+
+func scanProjectRegistryEntry(rows *sql.Rows) (*domain.ProjectRegistryEntry, error) {
 	var (
 		entry                    domain.ProjectRegistryEntry
 		holdingTeam              sql.NullString
-		origins                  string
+		patterns, kinds          string
 		createdNano, updatedNano int64
 		claimedNano              sql.NullInt64
 	)
-	if err := s.client.QueryRow(ctx, getProjectRegistryEntryStmt, projectID).Scan(
-		&entry.ProjectID, &entry.CellID, &holdingTeam, &entry.Name, &origins,
+	if err := rows.Scan(
+		&entry.ProjectID, &entry.CellID, &holdingTeam, &entry.Name, &patterns, &kinds,
 		&createdNano, &updatedNano, &claimedNano,
 	); err != nil {
-		return nil, wrapError(err)
+		return nil, err
 	}
-	if err := json.Unmarshal([]byte(origins), &entry.Origins); err != nil {
-		return nil, fmt.Errorf("decode the origins of project %s in the registry: %w", projectID, err)
+	var decodedPatterns, decodedKinds []string
+	if err := json.Unmarshal([]byte(patterns), &decodedPatterns); err != nil {
+		return nil, fmt.Errorf("decode the origins of project %s in the registry: %w", entry.ProjectID, err)
 	}
+	if err := json.Unmarshal([]byte(kinds), &decodedKinds); err != nil {
+		return nil, fmt.Errorf("decode the origin kinds of project %s in the registry: %w", entry.ProjectID, err)
+	}
+	entry.Origins = domain.RegistryOrigins(decodedPatterns, decodedKinds)
 	entry.HoldingTeamID = holdingTeam.String
 	entry.CreatedAt = timeFromUnixNano(createdNano)
 	entry.UpdatedAt = timeFromUnixNano(updatedNano)
@@ -79,13 +140,38 @@ func (s projectRegistryStatements) GetProjectRegistryEntry(ctx context.Context, 
 	return &entry, nil
 }
 
+// projectRegistrySchema binds the project fields a person's list of projects
+// filters and sorts by to the registry's columns.
+var projectRegistrySchema = database.NewSchema(map[domain.ProjectField]database.FieldBinding[domain.ProjectRegistryEntry]{
+	domain.ProjectFieldID: {
+		SQLName:  "project_id",
+		Accessor: func(e *domain.ProjectRegistryEntry) any { return e.ProjectID },
+		Coerce:   database.CoerceString,
+	},
+	domain.ProjectFieldName: {
+		SQLName:  "name",
+		Accessor: func(e *domain.ProjectRegistryEntry) any { return e.Name },
+		Coerce:   database.CoerceString,
+	},
+	domain.ProjectFieldCreatedAt: {
+		SQLName:  "created_at",
+		Accessor: func(e *domain.ProjectRegistryEntry) any { return e.CreatedAt },
+		Coerce:   database.CoerceTime,
+	},
+	domain.ProjectFieldUpdatedAt: {
+		SQLName:  "updated_at",
+		Accessor: func(e *domain.ProjectRegistryEntry) any { return e.UpdatedAt },
+		Coerce:   database.CoerceTime,
+	},
+})
+
 // UpdateProjectRegistrySummary implements [service.ProjectRegistryStatements].
-func (s projectRegistryStatements) UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []string, updatedAt time.Time) error {
-	encoded, err := encodeRegistryOrigins(origins)
+func (s projectRegistryStatements) UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []domain.Origin, updatedAt time.Time) error {
+	patterns, kinds, err := encodeRegistryOrigins(origins)
 	if err != nil {
 		return err
 	}
-	_, err = s.client.Exec(ctx, updateProjectRegistrySummaryStmt, name, encoded, updatedAt.UnixNano(), projectID)
+	_, err = s.client.Exec(ctx, updateProjectRegistrySummaryStmt, name, patterns, kinds, updatedAt.UnixNano(), projectID)
 	return wrapError(err)
 }
 
@@ -108,15 +194,16 @@ func (s projectRegistryStatements) DeleteProjectRegistryEntry(ctx context.Contex
 	return n > 0, nil
 }
 
-// encodeRegistryOrigins is origins as the column stores them: a JSON array,
-// never null.
-func encodeRegistryOrigins(origins []string) (string, error) {
-	if origins == nil {
-		origins = []string{}
-	}
-	encoded, err := json.Marshal(origins)
+// encodeRegistryOrigins is origins as the two columns store them: JSON
+// arrays of the patterns and of their kinds, in the same order, never null.
+func encodeRegistryOrigins(origins []domain.Origin) (patterns, kinds string, err error) {
+	encodedPatterns, err := json.Marshal(domain.OriginPatterns(origins))
 	if err != nil {
-		return "", fmt.Errorf("encode the origins of the registry entry: %w", err)
+		return "", "", fmt.Errorf("encode the origins of the registry entry: %w", err)
 	}
-	return string(encoded), nil
+	encodedKinds, err := json.Marshal(domain.OriginKinds(origins))
+	if err != nil {
+		return "", "", fmt.Errorf("encode the origin kinds of the registry entry: %w", err)
+	}
+	return string(encodedPatterns), string(encodedKinds), nil
 }

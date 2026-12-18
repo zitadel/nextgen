@@ -50,7 +50,7 @@ func (s *RoleAssignmentService) ListProjectMembers(ctx context.Context, input Li
 	if input.PageToken != "" {
 		page.Cursor = []byte(input.PageToken)
 	}
-	listed, err := s.v2Pool.Statements().ListProjectMembers(ctx, input.ProjectID, input.MinRelation, page)
+	listed, err := s.access.ListMembers(ctx, s.v2Pool.Statements(), input.ProjectID, input.MinRelation, page)
 	if err != nil {
 		return nil, mapListError(err, "failed to list project members")
 	}

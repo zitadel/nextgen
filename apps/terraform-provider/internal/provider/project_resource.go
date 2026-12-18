@@ -40,7 +40,6 @@ type projectResourceModel struct {
 	PasswordHash  *passwordHashModel `tfsdk:"password_hash"`
 	ProjectSecret types.String       `tfsdk:"project_secret"`
 	PreviewSecret types.String       `tfsdk:"preview_secret"`
-	OwningTeamID  types.String       `tfsdk:"owning_team_id"`
 	CreatedAt     types.String       `tfsdk:"created_at"`
 }
 
@@ -125,10 +124,6 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Computed:      true,
 				Sensitive:     true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			},
-			"owning_team_id": schema.StringAttribute{
-				MarkdownDescription: "The team that owns the project, or null while nobody has claimed it.",
-				Computed:            true,
 			},
 			"created_at": schema.StringAttribute{
 				MarkdownDescription: "When the project was created.",
@@ -226,10 +221,6 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 	plan.ProjectSecret = types.StringValue(created.ProjectSecret)
 	plan.PreviewSecret = types.StringValue(created.PreviewSecret)
 	plan.CreatedAt = rfc3339Value(created.CreatedAt)
-	plan.OwningTeamID = types.StringNull()
-	if team, ok := created.TeamID.Get(); ok {
-		plan.OwningTeamID = types.StringValue(string(team))
-	}
 	// Save the secrets before anything else can fail: they are never returned
 	// again. The password hash is not set yet, so it is saved as unset.
 	passwordHash := plan.PasswordHash
@@ -251,7 +242,7 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		resp.Diagnostics.AddError("Cannot set up the created project", err.Error())
 		return
 	}
-	project, err := successResponse[*api.ProjectDetailResponse](r.data.client.UpdateProject(authCtx,
+	project, err := successResponse[*api.ProjectResponse](r.data.client.UpdateProject(authCtx,
 		patch, api.UpdateProjectParams{ProjectID: api.ProjectID(created.ID)}))
 	if err != nil {
 		// Terraform marks the project tainted, and replacing it would leave
@@ -281,7 +272,7 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		resp.Diagnostics.AddError("Cannot read the project", err.Error())
 		return
 	}
-	project, err := successResponse[*api.ProjectDetailResponse](r.data.client.GetProject(authCtx,
+	project, err := successResponse[*api.ProjectResponse](r.data.client.GetProject(authCtx,
 		api.GetProjectParams{ProjectID: api.ProjectID(state.ID.ValueString())}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot read the project", err.Error())
@@ -310,7 +301,7 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 		resp.Diagnostics.AddError("Cannot update the project", err.Error())
 		return
 	}
-	project, err := successResponse[*api.ProjectDetailResponse](r.data.client.UpdateProject(authCtx,
+	project, err := successResponse[*api.ProjectResponse](r.data.client.UpdateProject(authCtx,
 		patch, api.UpdateProjectParams{ProjectID: api.ProjectID(state.ID.ValueString())}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot update the project", err.Error())
@@ -330,15 +321,10 @@ func (r *projectResource) ImportState(ctx context.Context, req resource.ImportSt
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("seed_defaults"), true)...)
 }
 
-func (m *projectResourceModel) setFromAPI(p *api.ProjectDetailResponse) {
+func (m *projectResourceModel) setFromAPI(p *api.ProjectResponse) {
 	m.ID = types.StringValue(p.ID)
 	m.Name = types.StringValue(p.Name)
 	m.CreatedAt = rfc3339Value(p.CreatedAt)
-	if team, ok := p.OwningTeamID.Get(); ok {
-		m.OwningTeamID = types.StringValue(string(team))
-	} else {
-		m.OwningTeamID = types.StringNull()
-	}
 	if policy, ok := p.PasswordHash.Get(); ok {
 		m.PasswordHash = passwordHashFromAPI(policy)
 	} else {

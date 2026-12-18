@@ -95,7 +95,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		// Their own token acts on it from here: no secret and no claim needed.
 		status, answer = bearerCall(t, token, http.MethodGet, "/projects/"+created.ID, "")
 		require.Equal(t, http.StatusOK, status, answer)
-		assert.Contains(t, answer, `"owning_team_id":"`+teamID+`"`)
+		assert.NotContains(t, answer, "owning_team_id", "the holding team is the platform's: listMyProjects names it")
 	})
 
 	t.Run("a person's token without project.write is refused, not taken as no credential", func(t *testing.T) {

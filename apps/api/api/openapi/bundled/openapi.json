@@ -2514,7 +2514,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform admin, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nOnly a session or token of the platform project reads the list: a session\nsigned in to a customer project is refused, as it belongs to that project's\nusers, not to the platform's.\n\nThe platform is never listed: it is no project a person acts on, and its\nown operations live under `/platform`.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform admin, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nOnly a session or token of the platform project reads the list: a session\nsigned in to a customer project is refused, as it belongs to that project's\nusers, not to the platform's.\n\nThe platform is never listed: it is no project a person acts on, and its\nown operations live under `/platform`.\n\nThe list is the platform's: each project as the registry of projects\nrecords it, with the team that holds it. A project's password hashing\nmethod is not in it; `getProject` (`GET /projects/{project_id}`) reads\nit.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
@@ -4312,7 +4312,7 @@
         "x-zitadel-cli": "project get",
         "x-zitadel-availability": "both",
         "summary": "Get a project by ID",
-        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n",
+        "description": "Returns a project's current state: its name, origins and password\nhashing method.\n\nThe team that holds the project is not part of it: which people and\nteams of the platform may act on a project is the platform's, read with\n`listProjectMembers` (`GET /projects/{project_id}/members`) or\n`listMyProjects` (`GET /platform/users/me/projects`).\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -4337,7 +4337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/project-detail-response"
+                  "$ref": "#/components/schemas/project-response"
                 }
               }
             }
@@ -4418,7 +4418,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/project-detail-response"
+                  "$ref": "#/components/schemas/project-response"
                 }
               }
             }
@@ -17681,7 +17681,7 @@
         "operationId": "getPlatform",
         "x-zitadel-availability": "platform",
         "summary": "Get the platform",
-        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n\nThe platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns a project's current state: its name, origins and password\nhashing method.\n\nThe team that holds the project is not part of it: which people and\nteams of the platform may act on a project is the platform's, read with\n`listProjectMembers` (`GET /projects/{project_id}/members`) or\n`listMyProjects` (`GET /platform/users/me/projects`).\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n\nThe platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17701,7 +17701,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/project-detail-response"
+                  "$ref": "#/components/schemas/project-response"
                 }
               }
             }
@@ -17777,7 +17777,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/project-detail-response"
+                  "$ref": "#/components/schemas/project-response"
                 }
               }
             }
@@ -30382,81 +30382,16 @@
           "kind": "preview"
         }
       },
-      "password-hash-policy": {
+      "my-project": {
         "type": "object",
-        "description": "The method a project's passwords are hashed with. A project that has not set\none hashes with the server default, which is argon2id unless the deployment\nconfigured otherwise.\n\nThis governs hashing only. Passwords already stored keep verifying under the\nmethod they were written with. A policy change rewrites no stored password.\nA password moves to the new method on its owner's next successful sign-in,\nor when its owner sets a new one.\n",
-        "required": [
-          "algorithm",
-          "params"
-        ],
-        "properties": {
-          "algorithm": {
-            "type": "string",
-            "description": "The hashing algorithm. Only algorithms that can hash appear here. The\nlegacy encodings the server can still verify for imported users\n(md5, phpass, drupal7) are not among them.\n",
-            "enum": [
-              "argon2i",
-              "argon2id",
-              "bcrypt",
-              "scrypt",
-              "pbkdf2",
-              "sha2"
-            ],
-            "example": "argon2id"
-          },
-          "params": {
-            "type": "object",
-            "description": "The algorithm's cost parameters. Give exactly the parameters the chosen\nalgorithm takes: `time`, `memory` and `threads` for argon2i and argon2id;\n`cost` for bcrypt and scrypt; `rounds` and `hash` for pbkdf2 and sha2.\nA parameter another algorithm takes is rejected rather than ignored.\nA missing one is not filled in from a default, because cost is the whole\nof a hashing method's strength.\n\nThe properties below are the union across algorithms, so which of them\napply, and which `hash` values, depends on `algorithm`.\n\nValues outside the limits the deployment configured are rejected. So is\nan algorithm the deployment cannot verify, because hashing with a method\nthat cannot be read back would lock out every user whose password was\nwritten that way.\n",
-            "properties": {
-              "time": {
-                "type": "integer",
-                "description": "argon2 passes over memory.",
-                "example": 3
-              },
-              "memory": {
-                "type": "integer",
-                "description": "argon2 memory in KiB.",
-                "example": 65536
-              },
-              "threads": {
-                "type": "integer",
-                "description": "argon2 lanes.",
-                "example": 4
-              },
-              "cost": {
-                "type": "integer",
-                "description": "bcrypt cost, or scrypt's log2 of the CPU/memory cost.",
-                "example": 12
-              },
-              "rounds": {
-                "type": "integer",
-                "description": "pbkdf2 or sha2 iteration count.",
-                "example": 210000
-              },
-              "hash": {
-                "type": "string",
-                "description": "The underlying hash. pbkdf2 takes any of the values listed here.\nsha2 takes only `sha256` and `sha512`, because it is the crypt(3)\nscheme, which has no other form. Any other combination is rejected\nwith `proj.password_hash_invalid`.\n",
-                "enum": [
-                  "sha1",
-                  "sha224",
-                  "sha256",
-                  "sha384",
-                  "sha512"
-                ],
-                "example": "sha256"
-              }
-            }
-          }
-        }
-      },
-      "project-response": {
-        "type": "object",
-        "description": "The current state of a project.",
+        "description": "A project the signed-in person can act on, as the platform records it:\nits name, origins and times, and the team that holds it.\n",
         "required": [
           "id",
           "name",
           "origins",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "team_id"
         ],
         "properties": {
           "id": {
@@ -30484,11 +30419,11 @@
             "format": "date-time",
             "description": "The time when the project was last updated."
           },
-          "password_hash": {
-            "description": "The method this project's passwords are hashed with. Null when the project\nuses the server default.\n",
+          "team_id": {
+            "description": "The team of the platform that holds the project, whose admins\nadminister it. Null when no team holds it, before it is claimed.\n",
             "oneOf": [
               {
-                "$ref": "#/components/schemas/password-hash-policy"
+                "$ref": "#/components/schemas/team-id"
               },
               {
                 "type": "null"
@@ -30507,7 +30442,7 @@
           "projects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/project-response"
+              "$ref": "#/components/schemas/my-project"
             }
           },
           "next_page_token": {
@@ -33810,6 +33745,121 @@
           }
         }
       },
+      "password-hash-policy": {
+        "type": "object",
+        "description": "The method a project's passwords are hashed with. A project that has not set\none hashes with the server default, which is argon2id unless the deployment\nconfigured otherwise.\n\nThis governs hashing only. Passwords already stored keep verifying under the\nmethod they were written with. A policy change rewrites no stored password.\nA password moves to the new method on its owner's next successful sign-in,\nor when its owner sets a new one.\n",
+        "required": [
+          "algorithm",
+          "params"
+        ],
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "description": "The hashing algorithm. Only algorithms that can hash appear here. The\nlegacy encodings the server can still verify for imported users\n(md5, phpass, drupal7) are not among them.\n",
+            "enum": [
+              "argon2i",
+              "argon2id",
+              "bcrypt",
+              "scrypt",
+              "pbkdf2",
+              "sha2"
+            ],
+            "example": "argon2id"
+          },
+          "params": {
+            "type": "object",
+            "description": "The algorithm's cost parameters. Give exactly the parameters the chosen\nalgorithm takes: `time`, `memory` and `threads` for argon2i and argon2id;\n`cost` for bcrypt and scrypt; `rounds` and `hash` for pbkdf2 and sha2.\nA parameter another algorithm takes is rejected rather than ignored.\nA missing one is not filled in from a default, because cost is the whole\nof a hashing method's strength.\n\nThe properties below are the union across algorithms, so which of them\napply, and which `hash` values, depends on `algorithm`.\n\nValues outside the limits the deployment configured are rejected. So is\nan algorithm the deployment cannot verify, because hashing with a method\nthat cannot be read back would lock out every user whose password was\nwritten that way.\n",
+            "properties": {
+              "time": {
+                "type": "integer",
+                "description": "argon2 passes over memory.",
+                "example": 3
+              },
+              "memory": {
+                "type": "integer",
+                "description": "argon2 memory in KiB.",
+                "example": 65536
+              },
+              "threads": {
+                "type": "integer",
+                "description": "argon2 lanes.",
+                "example": 4
+              },
+              "cost": {
+                "type": "integer",
+                "description": "bcrypt cost, or scrypt's log2 of the CPU/memory cost.",
+                "example": 12
+              },
+              "rounds": {
+                "type": "integer",
+                "description": "pbkdf2 or sha2 iteration count.",
+                "example": 210000
+              },
+              "hash": {
+                "type": "string",
+                "description": "The underlying hash. pbkdf2 takes any of the values listed here.\nsha2 takes only `sha256` and `sha512`, because it is the crypt(3)\nscheme, which has no other form. Any other combination is rejected\nwith `proj.password_hash_invalid`.\n",
+                "enum": [
+                  "sha1",
+                  "sha224",
+                  "sha256",
+                  "sha384",
+                  "sha512"
+                ],
+                "example": "sha256"
+              }
+            }
+          }
+        }
+      },
+      "project-response": {
+        "type": "object",
+        "description": "The current state of a project.",
+        "required": [
+          "id",
+          "name",
+          "origins",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier of the project."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the project."
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/project-origin"
+            },
+            "description": "The project's origins. An empty list admits no origin except a loopback\norigin, which is admitted without a pattern.\n"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time when the project was created."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time when the project was last updated."
+          },
+          "password_hash": {
+            "description": "The method this project's passwords are hashed with. Null when the project\nuses the server default.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/password-hash-policy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "query-projects-response": {
         "type": "object",
         "description": "Paginated list of projects.",
@@ -33853,33 +33903,6 @@
             "required": [
               "code"
             ]
-          }
-        ]
-      },
-      "project-detail-response": {
-        "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/project-response"
-          },
-          {
-            "type": "object",
-            "required": [
-              "owning_team_id"
-            ],
-            "properties": {
-              "owning_team_id": {
-                "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /projects/{project_id}/members?role=admin` lists the people\nwho administer the project, through it or through a role assignment.\n",
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/team-id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
           }
         ]
       },
@@ -43271,6 +43294,10 @@
           "team_id": {
             "type": "string",
             "description": "The team the role is limited to: a role on a team, or a project role\nheld through that team. Absent when the role is not limited to a team.\n"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "The project the role is on, when the event is recorded on another\nproject's list: a role a platform user or team holds on a project, or\nthe team that holds one, is the platform's, and its events are in the\nplatform project's list, not the project's. Absent when the event is\nrecorded on the project the role is on.\n"
           }
         }
       },

@@ -104,9 +104,11 @@ func TestProjectMembers(t *testing.T) {
 
 	getResp, err := owner.GetProject(t.Context(), projectParams)
 	require.NoError(t, err)
-	got, ok := getResp.(*api.ProjectDetailResponse)
+	_, ok := getResp.(*api.ProjectResponse)
 	require.True(t, ok, helpers.MustMarshal(t, getResp))
-	assert.Equal(t, api.TeamID(owningTeamID), got.OwningTeamID.Or(""), "the project names its owning team")
+	// The holding team is the platform's to know (ADR 103 §4): the project
+	// does not name it; its members list does, below.
+	assert.NotContains(t, helpers.MustMarshal(t, getResp), "owning_team_id")
 
 	admins := queryMembers(t, owner, adminRelation)
 	require.Contains(t, admins, api.UserID(ownerID), "the owner is an admin with no grant of their own")

@@ -159,7 +159,7 @@ func (r *deploymentResource) ModifyPlan(ctx context.Context, req resource.Modify
 	var replacements []*api.Deployment
 	primary := state.Kind.ValueString() == string(api.DeploymentKindPrimary)
 	if primary {
-		project, err := successResponse[*api.ProjectDetailResponse](r.data.client.GetProject(ctx,
+		project, err := successResponse[*api.ProjectResponse](r.data.client.GetProject(ctx,
 			api.GetProjectParams{ProjectID: api.ProjectID(projectID)}))
 		if err != nil {
 			resp.Diagnostics.AddError("Cannot read the project's origins", err.Error())
