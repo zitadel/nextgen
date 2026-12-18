@@ -51,9 +51,8 @@ func (o *UnlinkIdentityUserAction) EndPersonalAccessTokensIn(projectID string) {
 
 func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. Removing a passkey or a linked account does not
-// sign any device out. This is accepted, because you can end a lost device's
-// sessions on the Sessions screen.
+// Apply implements [UserAction]. The caller ends the person's other sessions and
+// their sign-ins in progress in the same transaction, as a passkey removal does.
 func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")

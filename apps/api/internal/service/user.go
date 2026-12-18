@@ -1312,13 +1312,16 @@ func (s *userService) UnlinkMyIdentity(ctx context.Context, input UnlinkMyIdenti
 	if err != nil {
 		return err
 	}
-	return s.ApplyActions(ctx, NewUnlinkIdentityUserAction(
-		input.Self.ProjectID(),
-		input.Self.UserID(),
-		input.Self.SessionID(),
-		input.LinkID,
-		methods,
-	))
+	return s.ApplyActions(ctx,
+		NewUnlinkIdentityUserAction(
+			input.Self.ProjectID(),
+			input.Self.UserID(),
+			input.Self.SessionID(),
+			input.LinkID,
+			methods,
+		),
+		&endOtherSessionsAction{ProjectID: input.Self.ProjectID(), UserID: input.Self.UserID(), KeepSessionID: input.Self.SessionID(), TokenReason: domain.AuthTokenRevokedReasonIdentityUnlinked},
+	)
 }
 
 // DeleteMyPasskey implements [UserService]. The removal and the end of the
