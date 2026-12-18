@@ -60,6 +60,23 @@ func TestPlaceProject(t *testing.T) {
 	}
 }
 
+// An `all` server upgraded from a release before cells holds the projects
+// that release created, whose ids name no cell (ADR 103 §8); no other
+// server holds them.
+func TestPlaceProjectGivesTheDefaultCellThePreCellIDs(t *testing.T) {
+	t.Parallel()
+	const legacy = "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
+	place, cellID := domain.PlaceProject(legacy, domain.DefaultCellID)
+	assert.Equal(t, domain.ProjectHere, place)
+	assert.Empty(t, cellID)
+	for _, id := range []string{"proj_01KWH1P4MYS7F0N9WD3P2E4YM", "proj_query", "proj_", "query", "user_01KWH1P4MYS7F0N9WD3P2E4YM5"} {
+		place, _ := domain.PlaceProject(id, domain.DefaultCellID)
+		assert.Equal(t, domain.ProjectNowhere, place, id)
+	}
+	place, _ = domain.PlaceProject("proj_eu1_01KWH1P4MYS7F0N9WD3P2E4YM5", domain.DefaultCellID)
+	assert.Equal(t, domain.ProjectElsewhere, place)
+}
+
 func TestProjectIDPrefix(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, domain.ResourcePrefix("proj_eu1"), domain.ProjectIDPrefix("eu1"))
