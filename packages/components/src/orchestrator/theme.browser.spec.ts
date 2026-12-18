@@ -1,7 +1,8 @@
-import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyBranding } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -14,19 +15,6 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  * stamps the resolved mode on its own host element. Asserts painted pixels:
  * the attribute alone can resolve while surfaces stay in the other mode.
  */
-
-const identifierStep: CreateFlow201 = {
-  id: "flow_1",
-  session_id: "sess_1",
-  session_token: "tok_1",
-  step: {
-    name: "identifier",
-    texts: { title_key: "identifier.title" },
-    fields: [{ name: "email", type: "email", text_key: "identifier.field.email", required: true }],
-    actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-    gates: {},
-  },
-};
 
 /** Perceived lightness of a `rgb(r, g, b)` string, 0 (black) – 255 (white). */
 /**
@@ -64,25 +52,6 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-function installFlowFetchStub(responses: readonly CreateFlow201[]): { restore: () => void } {
-  let cursor = 0;
-  const fetchStub = vi.fn(async (): Promise<Response> => {
-    const next = responses[Math.min(cursor, responses.length - 1)];
-    cursor += 1;
-    return new Response(JSON.stringify(next), {
-      status: 201,
-      headers: { "content-type": "application/json" },
-    });
-  });
-  const original = globalThis.fetch;
-  globalThis.fetch = fetchStub as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
 async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
   const start = performance.now();
   while (performance.now() - start < timeout) {
@@ -95,7 +64,6 @@ async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Pr
 
 describe("<zitadel-login> theming (chromium)", () => {
   let host: HTMLDivElement;
-  let stub: ReturnType<typeof installFlowFetchStub> | undefined;
   let project: ZitadelProject;
 
   beforeEach(() => {
@@ -111,11 +79,9 @@ describe("<zitadel-login> theming (chromium)", () => {
 
   afterEach(() => {
     host.remove();
-    stub?.restore();
   });
 
   async function mount(configure?: (el: ZitadelLogin) => void): Promise<ZitadelLogin> {
-    stub = installFlowFetchStub([identifierStep]);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = project;
@@ -282,15 +248,9 @@ describe("<zitadel-login> theming (chromium)", () => {
     });
     expect(pageDefault.dataset.theme).toBe("dark");
     pageDefault.remove();
-    stub?.restore();
 
     // Tenant branding says dark, the embedding page says light — the page wins.
-    stub = installFlowFetchStub([
-      {
-        ...identifierStep,
-        branding: { layout: "centered", theme: { mode: "dark" } },
-      } as unknown as CreateFlow201,
-    ]);
+    applyBranding({ layout: "centered", theme: { mode: "dark" } });
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = project;

@@ -1,6 +1,7 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applySession, it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
@@ -17,15 +18,7 @@ import type { ZitadelSession } from "./zitadel-session.js";
 
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
-const sessionBody = {
-  session_id: "sess_1",
-  project_id: "session-surface-test",
-  state: "active",
-  user_id: "user_1",
-  email: "alice@acme.com",
-  factors: [],
-  assurance_levels: [],
-};
+const SESSION_PROJECT = "session-surface-test";
 
 /** Perceived lightness of a `rgb(r, g, b)` string, 0 (black) – 255 (white). */
 function luminance(color: string): number {
@@ -35,23 +28,6 @@ function luminance(color: string): number {
     number,
   ];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function installSessionFetchStub(): { restore: () => void } {
-  const fetchStub = vi.fn(
-    async (): Promise<Response> =>
-      new Response(JSON.stringify(sessionBody), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-  );
-  const original = globalThis.fetch;
-  globalThis.fetch = fetchStub as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
 }
 
 async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
@@ -66,14 +42,13 @@ async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Pr
 
 describe("<zitadel-session> surface (chromium)", () => {
   let host: HTMLDivElement;
-  let stub: ReturnType<typeof installSessionFetchStub> | undefined;
   let project: ZitadelProject;
 
   beforeEach(() => {
     _resetConfigForTesting();
     project = configureZitadel({
       proxyPath: "/__nextgen",
-      projectId: "session-surface-test",
+      projectId: SESSION_PROJECT,
       url: "http://localhost:4000",
     });
     host = document.createElement("div");
@@ -83,11 +58,10 @@ describe("<zitadel-session> surface (chromium)", () => {
 
   afterEach(() => {
     host.remove();
-    stub?.restore();
   });
 
   async function mount(configure?: (el: ZitadelSession) => void): Promise<ZitadelSession> {
-    stub = installSessionFetchStub();
+    applySession({ project_id: SESSION_PROJECT, user_id: "user_1" });
     const element = document.createElement("zitadel-session") as ZitadelSession;
     element.project = project;
     configure?.(element);
