@@ -506,7 +506,7 @@ func TestHandleSessionCookie(t *testing.T) {
 func TestOwnPasskeyOperations_AreSessionOnly(t *testing.T) {
 	t.Parallel()
 
-	for _, op := range []api.OperationName{api.DeleteMyPasskeyOperation, api.UpdateMyPasskeyOperation} {
+	for _, op := range []api.OperationName{api.DeleteMyIdentityLinkOperation, api.DeleteMyPasskeyOperation, api.UpdateMyPasskeyOperation} {
 		require.True(t, sessionCookieOperations[op], "%s", op)
 		require.True(t, userBoundSessionOperations[op], "%s", op)
 	}
