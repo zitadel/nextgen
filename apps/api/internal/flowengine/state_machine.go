@@ -83,7 +83,9 @@ const (
 	StepErrorInvalidInvitation = "error.invalid_invitation"
 	// StepErrorUnmetAuthenticationRequirements reports an action that would
 	// complete the flow while the verified checks do not meet the
-	// authentication policy. The flow stays on the step of the action.
+	// authentication policy, or a passkey registration for an existing user
+	// who completed no check in the flow's attempt. The flow stays on the
+	// step of the action.
 	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 
@@ -441,16 +443,17 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	if r.authAttempts == nil {
 		return StepResult{}, fmt.Errorf("%w: auth-attempt service not wired", domain.ErrFlowIntegrity())
 	}
-	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID, NewSession: in.NewSession}
+	attemptInput := CreateAttemptInput{ProjectID: state.ProjectID, FlowID: state.ID, NewSession: in.NewSession, UserSchemaURL: state.UserSchemaURL}
 	if state.SessionID != "" {
 		sid := state.SessionID
 		attemptInput.SessionID = &sid
 	}
-	attemptID, err := r.authAttempts.Start(ctx, attemptInput)
+	attemptID, sessionUserID, err := r.authAttempts.Start(ctx, attemptInput)
 	if err != nil {
 		return StepResult{}, fmt.Errorf("flow state machine: start auth attempt: %w", err)
 	}
 	state.AuthAttemptID = attemptID
+	state.SessionUserID = sessionUserID
 
 	if len(in.UserSchemaRaw) > 0 {
 		ctx = withPreloadedUserSchema(ctx, state.ProjectID, state.UserSchemaURL, in.UserSchemaRaw)

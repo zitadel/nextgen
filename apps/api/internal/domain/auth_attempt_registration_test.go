@@ -65,9 +65,52 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 		}
 
 		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
-		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		_, _, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
-		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	// A signed-in browser proves nothing about who uses it now: the checks an
+	// attempt for a session inherits keep the time the session verified them.
+	t.Run("credential inherited from the session is refused", func(t *testing.T) {
+		createdAt := time.Now()
+		for name, credential := range map[string]domain.AuthFactor{
+			"password":         &domain.AuthFactorPassword{},
+			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true},
+			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1", UserVerified: true},
+			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				credential.SetLastVerifiedAt(createdAt.Add(-time.Hour))
+				attempt := &domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1", SessionID: new("ses-1"), CreatedAt: createdAt,
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, credential},
+				}
+
+				_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+				assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+				credential.SetLastVerifiedAt(createdAt.Add(time.Second))
+				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+				require.NoError(t, err, "a check verified in the attempt proves the user")
+				assert.False(t, provisional)
+				assert.Equal(t, "user-1", userID)
+			})
+		}
+	})
+
+	// Without its creation time the attempt cannot tell its own checks from
+	// the session's, so none count.
+	t.Run("session attempt without its creation time is refused", func(t *testing.T) {
+		password := &domain.AuthFactorPassword{}
+		password.SetLastVerifiedAt(time.Now())
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", SessionID: new("ses-1"),
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, password},
+		}
+
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 
 	t.Run("every credential proves the user", func(t *testing.T) {
@@ -282,7 +325,22 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 		}
 
 		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
-		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	t.Run("password inherited from the session is refused", func(t *testing.T) {
+		createdAt := time.Now()
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", createdAt, time.Time{}, 0)
+		challenge.UserID = "user-a"
+		password := &domain.AuthFactorPassword{}
+		password.SetLastVerifiedAt(createdAt.Add(-time.Hour))
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", SessionID: new("ses-1"), CreatedAt: createdAt,
+			Checks: []domain.AuthCheck{challenge, &domain.AuthFactorUser{UserID: "user-a"}, password},
+		}
+
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
@@ -128,11 +129,20 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 			len(enrolled), handedOff)
 	}
 
+	// The refusal is a step error, a 400 that holds the step, so the user
+	// can complete a check on the same step and ask again.
 	bad, ok := issueResp.(*api.SubmitFlowStepBadRequestHeaders)
-	require.True(t, ok, "the enrolment must be refused with a 400: %s", helpers.MustMarshal(t, issueResp))
-	refusal, ok := bad.Response.GetErrorDetails()
-	require.True(t, ok, "a refusal, not a step: %s", helpers.MustMarshal(t, issueResp))
-	require.EqualValues(t, "att.invalid_request", refusal.Code)
+	require.True(t, ok, "the enrolment must be refused with a step error: %s", helpers.MustMarshal(t, issueResp))
+	refused := badRequestStep(t, issueResp)
+	require.Equal(t, "enrol", refused.Step.Name)
+	require.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, refused.Step.Error.Or(""))
+	require.False(t, refused.Step.Challenge.Set, "no registration challenge may be issued")
+	require.False(t, refused.HandoffToken.Set)
+	read, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, bad.SetCookie)),
+		api.GetFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowResponseHeaders{}, read, helpers.MustMarshal(t, read))
+	require.Equal(t, "enrol", read.(*api.FlowResponseHeaders).Response.Step.Name)
 
 	passkeys, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), project.ID, victimID)
 	require.NoError(t, err)

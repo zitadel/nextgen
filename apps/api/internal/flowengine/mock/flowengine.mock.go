@@ -223,12 +223,13 @@ func (c *MockAuthAttemptServiceIssueChallengeCall) DoAndReturn(f func(context.Co
 }
 
 // Start mocks base method.
-func (m *MockAuthAttemptService) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, error) {
+func (m *MockAuthAttemptService) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Start", ctx, in)
 	ret0, _ := ret[0].(string)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // Start indicates an expected call of Start.
@@ -244,19 +245,19 @@ type MockAuthAttemptServiceStartCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAuthAttemptServiceStartCall) Return(attemptID string, err error) *MockAuthAttemptServiceStartCall {
-	c.Call = c.Call.Return(attemptID, err)
+func (c *MockAuthAttemptServiceStartCall) Return(attemptID, sessionUserID string, err error) *MockAuthAttemptServiceStartCall {
+	c.Call = c.Call.Return(attemptID, sessionUserID, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthAttemptServiceStartCall) Do(f func(context.Context, flowengine.CreateAttemptInput) (string, error)) *MockAuthAttemptServiceStartCall {
+func (c *MockAuthAttemptServiceStartCall) Do(f func(context.Context, flowengine.CreateAttemptInput) (string, string, error)) *MockAuthAttemptServiceStartCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthAttemptServiceStartCall) DoAndReturn(f func(context.Context, flowengine.CreateAttemptInput) (string, error)) *MockAuthAttemptServiceStartCall {
+func (c *MockAuthAttemptServiceStartCall) DoAndReturn(f func(context.Context, flowengine.CreateAttemptInput) (string, string, error)) *MockAuthAttemptServiceStartCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
