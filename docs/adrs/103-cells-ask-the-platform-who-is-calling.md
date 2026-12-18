@@ -289,7 +289,14 @@ cell: create a project (`PUT /_cell/v1/projects/{id}`, idempotent by id)
 and abandon one.
 
 A cell is `pending`, `active`, `draining` or `retired`. New projects go
-only to `active` cells; `retired` cells are refused.
+only to `active` cells; `retired` cells are refused. An anonymous create
+brings no credential, so nothing the platform answers about it says where
+projects go: before one, the cell asks the platform about itself
+(`POST /_cp/v1/cells/state`, signed) and keeps the answer 10 s. A cell
+that is not `active` refuses it with `400 proj.residency_unknown`, naming
+the residencies a signed-in person can choose. When the platform cannot
+answer, the cell's last answer stands; a cell that never got one creates
+the project, which stays unclaimed until the platform is back.
 
 `/_cp/v1/…` and `/_cell/v1/…` are server-to-server paths outside the
 public OpenAPI document; this record is their reference, and they change

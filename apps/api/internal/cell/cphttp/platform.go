@@ -52,6 +52,7 @@ func PlatformHandler(cfg PlatformConfig) http.Handler {
 		signed.Handle("POST "+cell.PathProjectDeletion, deletionHandler{cells: cfg.Cells})
 		signed.Handle("POST "+cell.PathEvents, eventsHandler{cells: cfg.Cells})
 		signed.Handle("POST "+cell.PathProjectHolders, holdersHandler{cells: cfg.Cells})
+		signed.Handle("POST "+cell.PathCellState, cellStateHandler{cells: cfg.Cells})
 	}
 
 	mux := http.NewServeMux()
