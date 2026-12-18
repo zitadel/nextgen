@@ -68,6 +68,12 @@ func (f *fakeAuthAttempts) CheckRequirements(_ context.Context, attempt *domain.
 	return nil
 }
 
+// ListCompletingMethods fails: a flow lists no completing methods, so it
+// must not pay for their reads.
+func (f *fakeAuthAttempts) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("flows list no completing methods")
+}
+
 func (f *fakeAuthAttempts) IssueChallenge(_ context.Context, in service.IssueChallengeInput) (*domain.AuthAttempt, error) {
 	f.issueIn = in
 	return f.issueAttempt, f.issueErr

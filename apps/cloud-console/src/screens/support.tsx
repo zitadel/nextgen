@@ -17,7 +17,6 @@ import {
   PANEL_HEAD_CELL,
   Page,
   SettingsCard,
-  SettingsColumn,
   SettingsSection,
   Card,
   CardContent,
@@ -59,13 +58,11 @@ const STATUS: Record<Ticket["status"], string> = {
 
 function SupportScreen({ data, reload }: AddonScreenProps<Live<TicketList>>) {
   return (
-    <Page>
-      <SettingsColumn>
-        <div className={PAGE_TITLE_ROW}>
-          <h1 className={DETAIL_TITLE}>Support</h1>
-        </div>
-        {data.live ? <Tickets tickets={data.data} reload={reload} /> : <SupportPreview />}
-      </SettingsColumn>
+    <Page width="narrow">
+      <div className={PAGE_TITLE_ROW}>
+        <h1 className={DETAIL_TITLE}>Support</h1>
+      </div>
+      {data.live ? <Tickets tickets={data.data} reload={reload} /> : <SupportPreview />}
     </Page>
   );
 }

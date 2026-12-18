@@ -61,6 +61,9 @@ func (s *runtimeAuthAttemptStub) FinishPasskeyEnrollment(context.Context, servic
 func (s *runtimeAuthAttemptStub) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
 	return nil
 }
+func (s *runtimeAuthAttemptStub) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, nil
+}
 
 var _ service.AuthAttemptService = (*runtimeAuthAttemptStub)(nil)
 
@@ -179,4 +182,37 @@ func (s *runtimeAuthAttemptStub) BeginMyPasskeyEnrollment(context.Context, servi
 
 func (s *runtimeAuthAttemptStub) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
 	return nil, domain.ErrAuthAttemptNotFound()
+}
+
+// required_factors is listed only while the attempt is in progress, also when
+// it expired after its methods were listed.
+func TestAuthAttemptToAPI_RequiredFactors(t *testing.T) {
+	t.Parallel()
+
+	passkey := []domain.AuthCheckType{domain.AuthCheckTypePasskey}
+	for name, tc := range map[string]struct {
+		createdAt time.Time
+		wantState api.AuthAttemptResponseState
+		want      []api.FactorMethod
+	}{
+		"in progress": {
+			createdAt: time.Now(),
+			wantState: api.AuthAttemptResponseStateInProgress,
+			want:      []api.FactorMethod{api.FactorMethodPasskey},
+		},
+		"expired": {
+			createdAt: time.Now().Add(-2 * domain.AuthAttemptTTL),
+			wantState: api.AuthAttemptResponseStateExpired,
+			want:      []api.FactorMethod{},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := &domain.AuthAttempt{ProjectID: "proj_1", ID: "att_1", CreatedAt: tc.createdAt, TimeToLive: new(domain.AuthAttemptTTL)}
+			resp := authAttemptToAPI(attempt, passkey)
+			require.Equal(t, tc.wantState, resp.State)
+			require.Equal(t, tc.want, resp.RequiredFactors)
+		})
+	}
 }
