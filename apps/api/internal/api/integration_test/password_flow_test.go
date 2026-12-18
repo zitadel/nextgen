@@ -63,7 +63,7 @@ func TestPasswordLoginFlow(t *testing.T) {
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   project.ID,
 		UserID:      userID,
-		EncodedHash: domain.NewHashed(encodedHash),
+		EncodedHash: hashFixture(encodedHash),
 	}))
 
 	server := harness.EnsureTestServer(t)

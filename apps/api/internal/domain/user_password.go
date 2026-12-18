@@ -117,7 +117,7 @@ func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (H
 	if err != nil {
 		return Hashed{}, ErrInternal(err).WithMessage("failed to hash password")
 	}
-	return NewHashed(hash), nil
+	return Hashed{hash: hash}, nil
 }
 
 type UserPassword struct {
@@ -142,7 +142,7 @@ func (u *UserPassword) Verify(ctx context.Context, password string, verifier cry
 	rehashed, err := verifier.VerifyAndRehash(ctx, u.EncodedHash.hash, normalized)
 	switch {
 	case err == nil:
-		return NewHashed(rehashed), nil
+		return Hashed{hash: rehashed}, nil
 	case errors.Is(err, crypto.ErrRehashFailed):
 		return Hashed{}, err
 	case errors.Is(err, crypto.ErrHashingBusy):

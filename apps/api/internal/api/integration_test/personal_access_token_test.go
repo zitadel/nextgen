@@ -720,7 +720,7 @@ func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) 
 
 	// As the create_user step does: the password, then the factors.
 	require.NoError(t, pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: domain.NewHashed("not-a-real-hash")}); err != nil {
+		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: hashFixture("not-a-real-hash")}); err != nil {
 			return err
 		}
 		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {

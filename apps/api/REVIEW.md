@@ -48,7 +48,10 @@ is a security hole, and no test sees it.
   a `HashSecret` digest of a token, code, key or client secret) is a
   `domain.Hashed`, never a `string` or `[]byte`. Check it with `Equal`,
   `Matches` or `Verify`; never read its raw value through `Value()` outside
-  the storage layer and its tests.
+  the storage layer and its tests. A `Hashed` comes from `HashOf`,
+  `HashPassword`, `Scan` (storage) or `ImportedPasswordHash` (a password hash
+  another system computed); flag a new caller of `ImportedPasswordHash` and a
+  `Scan` outside storage and tests.
 - New fields: a new field, parameter or column that holds such a hash takes
   `domain.Hashed`. A plain string for one is Important.
 - Exceptions: a hash inside a payload persisted as JSON stays a `string`,

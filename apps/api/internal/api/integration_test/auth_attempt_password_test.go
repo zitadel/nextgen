@@ -285,7 +285,7 @@ func setAttemptPassword(t *testing.T, project *domain.Project, userID, password 
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   project.ID,
 		UserID:      userID,
-		EncodedHash: domain.NewHashed(encodedHash),
+		EncodedHash: hashFixture(encodedHash),
 	}))
 }
 

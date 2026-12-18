@@ -151,7 +151,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   platform.ID,
 		UserID:      userID,
-		EncodedHash: domain.NewHashed(encodedHash),
+		EncodedHash: hashFixture(encodedHash),
 	}))
 
 	// Real password login over the flow REST API (password_flow_test shape).

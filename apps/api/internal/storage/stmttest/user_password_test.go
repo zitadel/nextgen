@@ -40,7 +40,7 @@ func TestUserPasswordStatements_SetGet(t *testing.T) {
 		require.NoError(t, d.stmts.SetUserPassword(t.Context(), &domain.SetUserPassword{
 			ProjectID:   projectID,
 			UserID:      userID,
-			EncodedHash: domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$fake"),
+			EncodedHash: hashFixture("argon2id$v=19$m=65536,t=3,p=4$fake"),
 		}))
 
 		byUser := userPasswordByUser(projectID, userID)
@@ -50,7 +50,7 @@ func TestUserPasswordStatements_SetGet(t *testing.T) {
 		assert.True(t, strings.HasPrefix(got.ID, string(domain.PrefixUserPassword)+"_"))
 		assert.Equal(t, projectID, got.ProjectID)
 		assert.Equal(t, userID, got.UserID)
-		assert.Equal(t, domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$fake"), got.EncodedHash)
+		assert.Equal(t, hashFixture("argon2id$v=19$m=65536,t=3,p=4$fake"), got.EncodedHash)
 		assert.WithinDuration(t, time.Now(), got.CreatedAt, 5*time.Second)
 
 		gotByID, err := d.stmts.GetUserPassword(t.Context(), userPasswordByID(got.ID))
@@ -76,7 +76,7 @@ func TestUserPasswordStatements_SetAddsCurrentPassword(t *testing.T) {
 		first := &domain.SetUserPassword{
 			ProjectID:   projectID,
 			UserID:      userID,
-			EncodedHash: domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$initial"),
+			EncodedHash: hashFixture("argon2id$v=19$m=65536,t=3,p=4$initial"),
 		}
 		require.NoError(t, d.stmts.SetUserPassword(t.Context(), first))
 		require.True(t, domain.PrefixUserPassword.Matches(first.ID))
@@ -87,7 +87,7 @@ func TestUserPasswordStatements_SetAddsCurrentPassword(t *testing.T) {
 		replacement := &domain.SetUserPassword{
 			ProjectID:   projectID,
 			UserID:      userID,
-			EncodedHash: domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$updated"),
+			EncodedHash: hashFixture("argon2id$v=19$m=65536,t=3,p=4$updated"),
 		}
 		require.NoError(t, d.stmts.SetUserPassword(t.Context(), replacement))
 		require.True(t, domain.PrefixUserPassword.Matches(replacement.ID))
@@ -96,7 +96,7 @@ func TestUserPasswordStatements_SetAddsCurrentPassword(t *testing.T) {
 		got2, err := d.stmts.GetUserPassword(t.Context(), byUser)
 		require.NoError(t, err, "a user filter still matches only the current password")
 		assert.Equal(t, replacement.ID, got2.ID)
-		assert.Equal(t, domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$updated"), got2.EncodedHash)
+		assert.Equal(t, hashFixture("argon2id$v=19$m=65536,t=3,p=4$updated"), got2.EncodedHash)
 		assert.True(t, got2.CreatedAt.After(got.CreatedAt))
 
 		history, err := d.stmts.GetUserPasswordHistory(t.Context(), projectID, userID)
@@ -107,18 +107,18 @@ func TestUserPasswordStatements_SetAddsCurrentPassword(t *testing.T) {
 		assert.ErrorIs(t, err, new(database.NoRowFoundError), "a previous password is not readable as current")
 
 		// A rehash keeps the row, its created_at and the history.
-		require.NoError(t, d.stmts.UpdateUserPasswordHash(t.Context(), got2, domain.NewHashed("rehash")))
+		require.NoError(t, d.stmts.UpdateUserPasswordHash(t.Context(), got2, hashFixture("rehash")))
 		got3, err := d.stmts.GetUserPassword(t.Context(), byUser)
 		require.NoError(t, err)
 		assert.Equal(t, got2.ID, got3.ID)
 		assert.Equal(t, got2.CreatedAt, got3.CreatedAt)
-		assert.Equal(t, domain.NewHashed("rehash"), got3.EncodedHash)
+		assert.Equal(t, hashFixture("rehash"), got3.EncodedHash)
 		history, err = d.stmts.GetUserPasswordHistory(t.Context(), projectID, userID)
 		require.NoError(t, err)
 		require.Len(t, history, 1)
 		assert.Equal(t, first.ID, history[0].ID)
 		// got2 still carries the hash the rehash replaced.
-		require.NoError(t, d.stmts.UpdateUserPasswordHash(t.Context(), got2, domain.NewHashed("rehash-b")))
+		require.NoError(t, d.stmts.UpdateUserPasswordHash(t.Context(), got2, hashFixture("rehash-b")))
 		assert.Equal(t, "rehash", currentUserPasswordHash(t, d, projectID, userID), "a stale hash changes nothing")
 	})
 }
@@ -130,7 +130,7 @@ func TestUserPasswordStatements_SetMissingUser(t *testing.T) {
 		err := d.stmts.SetUserPassword(t.Context(), &domain.SetUserPassword{
 			ProjectID:   projectID,
 			UserID:      "missing-user",
-			EncodedHash: domain.NewHashed("argon2id$v=19$m=65536,t=3,p=4$fake"),
+			EncodedHash: hashFixture("argon2id$v=19$m=65536,t=3,p=4$fake"),
 		})
 		require.Error(t, err)
 		assert.ErrorIs(t, err, new(database.ForeignKeyError))
@@ -160,7 +160,7 @@ func setTestUserPassword(t *testing.T, d dialect, projectID, userID, hash string
 	require.NoError(t, d.stmts.SetUserPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   projectID,
 		UserID:      userID,
-		EncodedHash: domain.NewHashed(hash),
+		EncodedHash: hashFixture(hash),
 	}))
 }
 
@@ -215,7 +215,7 @@ func TestUserPasswordStatements_HistoryFollowsTheChangeTransaction(t *testing.T)
 			return tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{
 				ProjectID:   projectID,
 				UserID:      userID,
-				EncodedHash: domain.NewHashed(hash),
+				EncodedHash: hashFixture(hash),
 			})
 		}
 
@@ -287,7 +287,7 @@ func TestUserPasswordStatements_HistoryUnderConcurrentChanges(t *testing.T) {
 					errs <- d.stmts.SetUserPassword(context.Background(), &domain.SetUserPassword{
 						ProjectID:   projectID,
 						UserID:      userID,
-						EncodedHash: domain.NewHashed(hash),
+						EncodedHash: hashFixture(hash),
 					})
 				})
 			}
@@ -329,7 +329,7 @@ func TestUserPasswordStatements_SetWaitsForConcurrentSet(t *testing.T) {
 			return stmts.SetUserPassword(ctx, &domain.SetUserPassword{
 				ProjectID:   projectID,
 				UserID:      userID,
-				EncodedHash: domain.NewHashed(hash),
+				EncodedHash: hashFixture(hash),
 			})
 		}
 

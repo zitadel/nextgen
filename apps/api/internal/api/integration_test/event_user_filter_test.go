@@ -50,7 +50,7 @@ func TestListEventsByUser(t *testing.T) {
 			InitialMembershipTeamID: &team.ID,
 			Attributes:              domain.CreateAttributes{*emailAttr},
 		}))
-		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: domain.NewHashed(encodedHash)}))
+		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: hashFixture(encodedHash)}))
 	}
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
