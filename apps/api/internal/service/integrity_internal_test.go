@@ -58,9 +58,15 @@ func TestIntegrityFailuresNameEachLocation(t *testing.T) {
 		"/clients/0/secret": "another client in the release names this variable",
 	}, nil))
 	assert.Equal(t, []domain.IntegrityFailure{
-		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/0/secret", Message: "another client in the configuration names this variable"},
-		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/1/secret", Message: "another client in the configuration names this variable"},
+		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/0/secret", Message: "application: invalid: another client in the configuration names this variable"},
+		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/1/secret", Message: "application: invalid: another client in the configuration names this variable"},
 	}, got)
+
+	taken := integrityFailures("application/crm", domain.ErrApplicationClientIDTaken().WithDetails(map[string]string{"client_id": "crm-web"}))
+	assert.Equal(t, []domain.IntegrityFailure{{
+		Resource: "application/crm", Rule: domain.IntegrityRuleInvalid, Field: "client_id",
+		Message: "application: another client of the project holds this client_id: crm-web",
+	}}, taken)
 
 	immutable := integrityFailures("application/shop", domain.ErrApplicationFieldImmutable([]string{"/clients/0/client_id"}))
 	assert.Len(t, immutable, 1)

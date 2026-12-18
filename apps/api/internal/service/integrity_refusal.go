@@ -86,8 +86,9 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 			return failures
 		}
 	}
-	// A document's own refusal maps each location to why: one failure each,
-	// so a save of files names them as the resource's own endpoint would.
+	// A refusal that maps locations to what is wrong there answers one
+	// failure each, so a save of files names them as the resource's own
+	// endpoint would.
 	if locations, ok := err.Details.(map[string]string); ok && len(locations) > 0 {
 		failures := make([]domain.IntegrityFailure, 0, len(locations))
 		for _, location := range slices.Sorted(maps.Keys(locations)) {
@@ -95,7 +96,7 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 				Resource: resource,
 				Rule:     domain.IntegrityRuleInvalid,
 				Field:    location,
-				Message:  integrityWording.Replace(locations[location]),
+				Message:  message + ": " + integrityWording.Replace(locations[location]),
 			})
 		}
 		return failures
