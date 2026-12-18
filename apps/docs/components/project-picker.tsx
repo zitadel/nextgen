@@ -55,9 +55,9 @@ interface PickerProps {
 /** Rendered by the session auth provider, so bearer auth keeps manual inputs. */
 export function SessionProjectPicker(props: PickerProps) {
   const { path, parameters } = useOperation();
-  // On self-service endpoints this parameter asserts the session's home,
-  // rather than choosing a project to manage (session-project-id.yaml).
-  if (/^\/(users|sessions)\/me(?:\/|$)/.test(path)) return null;
+  // On an end user's own operations the path's project is the session's
+  // home, not a project to manage (ADR 101).
+  if (/^\/projects\/\{project_id\}\/(users|sessions)\/me(?:\/|$)/.test(path)) return null;
   const parameter = parameters
     .flatMap((group) => group.items)
     .find((param) => param.name === "project_id" && (param.in === "query" || param.in === "path"));
@@ -90,7 +90,7 @@ function ProjectPicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const searchId = useId();
-  const target = resolveUrl("/users/me/projects");
+  const target = resolveUrl("/platform/users/me/projects");
   const sameOrigin =
     typeof window !== "undefined" && new URL(target).origin === window.location.origin;
 
@@ -125,8 +125,7 @@ function ProjectPicker({
           url.searchParams.set("limit", "20");
           if (query.trim()) url.searchParams.set("name_contains", query.trim());
           if (cursor) url.searchParams.set("page_token", cursor);
-          // Uses the same account check as Send. No target project_id: on this
-          // endpoint it would constrain the session's home, not the results.
+          // Uses the same account check as Send.
           const init = await beforeRequest({
             method: "GET",
             cache: "no-store",

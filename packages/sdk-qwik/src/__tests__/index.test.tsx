@@ -1,3 +1,16 @@
+import {
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { commands } from "vitest/browser";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import {
+  SessionChangesWhileMountingHarness,
+  SessionReadingHarness,
+  SessionComponentsHarness,
+} from "./session-components-harness";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -5,7 +18,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { $, createSignal, render, type Signal } from "@qwik.dev/core";
+import { $, createSignal, render, type Signal, noSerialize } from "@qwik.dev/core";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
@@ -15,7 +28,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { describe, expect, expectTypeOf } from "vitest";
+import { describe, expect, expectTypeOf, onTestFinished } from "vitest";
 
 import {
   elementValues,
@@ -114,6 +127,109 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
   }
   return element;
 }
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const page = await render(host, <SessionComponentsHarness />);
+    return {
+      root: host,
+      text: () => {
+        const shown = host.cloneNode(true) as HTMLElement;
+        for (const script of shown.querySelectorAll("script")) {
+          script.remove();
+        }
+        return shown.textContent ?? "";
+      },
+      unmount: () => {
+        page.cleanup();
+        host.remove();
+      },
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const page = await render(host, <SessionReadingHarness read={noSerialize(read)} />);
+    return {
+      root: host,
+      text: () => {
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        page.cleanup();
+        host.remove();
+      },
+    };
+  },
+});
+
+describe("the session components while the session changes during their mount", () => {
+  it("show the newest answer, also when an earlier mount had the same one", async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    applySession({ project_id: "session-components", user_id: "user-1" });
+    await sessionStore().refresh();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const page = await render(host, <SessionChangesWhileMountingHarness />);
+    onTestFinished(() => {
+      page.cleanup();
+      host.remove();
+    });
+    const shown = () => {
+      return Array.from(host.querySelectorAll("p"), (item) => {
+        return item.textContent;
+      });
+    };
+    await expect.poll(shown).toEqual([SIGNED_IN_CONTENT]);
+
+    host.querySelector("button")!.click();
+    await expect.poll(shown).toEqual([]);
+    applySession(null);
+    await sessionStore().refresh();
+    host.querySelector("button")!.click();
+
+    await expect.poll(shown, { timeout: 5_000 }).toEqual([SIGNED_IN_CONTENT]);
+    expect(sessionStore().getSnapshot().status).toBe("authenticated");
+  });
+});
+
+describe("the session components on a resumed page", () => {
+  it.for([
+    {
+      state: "a user is signed in",
+      session: { project_id: "session-components", user_id: "user-1" },
+      content: SIGNED_IN_CONTENT,
+    },
+    { state: "no user is signed in", session: null, content: SIGNED_OUT_CONTENT },
+  ])("show the server-rendered content while $state", async ({ session, content }) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    applySession(session);
+    await sessionStore().refresh();
+    const host = document.createElement("div");
+    onTestFinished(() => {
+      host.remove();
+    });
+    host.innerHTML = await commands.renderSessionComponents();
+    document.body.appendChild(host);
+
+    resume(host);
+
+    await expect
+      .poll(() => {
+        return Array.from(host.querySelectorAll("tbody > tr"), (row) => {
+          return row.textContent;
+        });
+      })
+      .toEqual([content]);
+  });
+});
 
 describeSharedConfigHelpers(sdk);
 

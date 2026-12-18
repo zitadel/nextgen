@@ -227,7 +227,7 @@ function EventsScreen() {
   return (
     <EventRowsContext.Provider value={{ rows: events, search }}>
       {/* Beside the drawer where both fit, not under it. */}
-      <Page besideSheet={eventOpen}>
+      <Page width="full" besideSheet={eventOpen}>
         <ResourceTitle
           filterBelow
           filter={

@@ -9,6 +9,7 @@
     "Project settings",
     "Releases",
     "API and events",
+    "Platform accounts",
     "CLI"
   ],
   "globalFlags": [
@@ -1111,6 +1112,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1166,6 +1172,11 @@
           "char": "f",
           "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1264,13 +1275,13 @@
       ]
     },
     {
-      "id": "grant create",
+      "id": "role-assignment create",
       "group": "Users and access",
-      "description": "Create a grant.",
+      "description": "Create a role assignment.",
       "args": [],
       "flags": [
         {
-          "name": "relation",
+          "name": "role",
           "description": "(required) The role on the project (`object_type` `project`).",
           "type": "option",
           "options": [
@@ -1365,24 +1376,24 @@
       ],
       "examples": [
         {
-          "command": "grant create --relation viewer --user-identifier alice@acme.com --json"
+          "command": "role-assignment create --role viewer --user-identifier alice@acme.com --json"
         },
         {
-          "command": "grant create --data '{...}' --json"
+          "command": "role-assignment create --data '{...}' --json"
         },
         {
-          "command": "grant create --file ./grant.json"
+          "command": "role-assignment create --file ./role-assignment.json"
         }
       ]
     },
     {
-      "id": "grant delete",
+      "id": "role-assignment delete",
       "group": "Users and access",
-      "description": "Delete a grant by id.",
+      "description": "Delete a role assignment by id.",
       "args": [
         {
           "name": "id",
-          "description": "grant id",
+          "description": "role assignment id",
           "required": true
         }
       ],
@@ -1412,7 +1423,7 @@
         {
           "name": "force",
           "char": "f",
-          "description": "Delete the grant without the confirmation prompt. Required when non-interactive.",
+          "description": "Delete the role assignment without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
         },
         {
@@ -1423,18 +1434,18 @@
       ],
       "examples": [
         {
-          "command": "grant delete <id> --force --json"
+          "command": "role-assignment delete <id> --force --json"
         }
       ]
     },
     {
-      "id": "grant get",
+      "id": "role-assignment get",
       "group": "Users and access",
-      "description": "Get one grant by id.",
+      "description": "Get one role assignment by id.",
       "args": [
         {
           "name": "id",
-          "description": "grant id",
+          "description": "role assignment id",
           "required": true
         }
       ],
@@ -1469,17 +1480,17 @@
       ],
       "examples": [
         {
-          "command": "grant get <id>"
+          "command": "role-assignment get <id>"
         },
         {
-          "command": "grant get <id> --json"
+          "command": "role-assignment get <id> --json"
         }
       ]
     },
     {
-      "id": "grant list",
+      "id": "role-assignment list",
       "group": "Users and access",
-      "description": "List grants.",
+      "description": "List role assignments.",
       "args": [],
       "flags": [
         {
@@ -1510,7 +1521,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), relation (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), expires_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), role (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), expires_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
           "type": "option",
           "multiple": true
         },
@@ -1549,13 +1560,13 @@
       ],
       "examples": [
         {
-          "command": "grant list --json"
+          "command": "role-assignment list --json"
         },
         {
-          "command": "grant list --all --json"
+          "command": "role-assignment list --all --json"
         },
         {
-          "command": "grant list --filter created_at=equals:<value> --sort created_at:desc"
+          "command": "role-assignment list --filter created_at=equals:<value> --sort created_at:desc"
         }
       ]
     },
@@ -1826,7 +1837,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), idp_id (equals), issuer (equals), active (equals).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), connection_id (equals), issuer (equals), active (equals).",
           "type": "option",
           "multiple": true
         },
@@ -1934,7 +1945,7 @@
           "type": "option"
         },
         {
-          "name": "relation",
+          "name": "role",
           "description": "The project role whoever accepts receives.",
           "type": "option",
           "options": [
@@ -1976,10 +1987,10 @@
           "command": "invitation create"
         },
         {
-          "command": "invitation create --name \"John Doe\" --relation editor"
+          "command": "invitation create --name \"John Doe\" --role editor"
         },
         {
-          "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --relation editor"
+          "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor"
         }
       ]
     },
@@ -2170,7 +2181,7 @@
     {
       "id": "login",
       "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that holds no project secret acts as you too, on the folder's project, else your home project.",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.",
       "args": [],
       "flags": [
         {
@@ -2370,221 +2381,40 @@
       ]
     },
     {
-      "id": "auth-method passkey disable",
+      "id": "connection add",
       "group": "Sign-in",
-      "description": "Disable passkey sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method passkey disable"
-        },
-        {
-          "command": "auth-method passkey disable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method passkey enable",
-      "group": "Sign-in",
-      "description": "Enable passkey sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method passkey enable"
-        },
-        {
-          "command": "auth-method passkey enable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method password disable",
-      "group": "Sign-in",
-      "description": "Disable password sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method password disable"
-        },
-        {
-          "command": "auth-method password disable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method password enable",
-      "group": "Sign-in",
-      "description": "Enable password sign-in for a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method password enable"
-        },
-        {
-          "command": "auth-method password enable --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method sso disable",
-      "group": "Sign-in",
-      "description": "Remove an identity provider from a user schema.",
-      "args": [],
-      "flags": [
+      "description": "Add a sign-in connection from the catalog, or any OpenID Connect provider, and offer it on the login.",
+      "args": [
         {
           "name": "provider",
-          "description": "Identity provider to remove.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "schema",
-          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "auth-method sso disable --provider google"
-        },
-        {
-          "command": "auth-method sso disable --provider google --schema customers"
-        }
-      ]
-    },
-    {
-      "id": "auth-method sso enable",
-      "group": "Sign-in",
-      "description": "Add an identity provider to a user schema.",
-      "args": [],
-      "flags": [
-        {
-          "name": "provider",
-          "description": "Identity provider to enable, or \"custom\" for a custom OpenID Connect (OIDC) provider.",
-          "type": "option",
+          "description": "Provider to connect, or \"oidc\" for any other OpenID Connect provider.",
           "options": [
             "google",
-            "custom"
+            "claude",
+            "chatgpt",
+            "oidc"
           ]
-        },
+        }
+      ],
+      "flags": [
         {
           "name": "slug",
-          "description": "Name of the custom connection. Schemas and flows refer to it by this.",
+          "description": "With oidc: name of the connection. Schemas and flows refer to it by this.",
           "type": "option"
         },
         {
           "name": "display-name",
-          "description": "Name shown on the custom connection's sign-in button.",
+          "description": "With oidc: name shown on the connection's sign-in button.",
           "type": "option"
         },
         {
           "name": "issuer",
-          "description": "Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.",
+          "description": "With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.",
           "type": "option"
         },
         {
           "name": "scopes",
-          "description": "Scopes the custom connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
+          "description": "With oidc: scopes the connection requests, separated by spaces or commas. Must include openid. Default: openid profile email.",
           "type": "option"
         },
         {
@@ -2622,31 +2452,214 @@
       ],
       "examples": [
         {
-          "command": "auth-method sso enable --provider google"
+          "command": "connection add google"
         },
         {
-          "command": "auth-method sso enable --provider google --schema customers"
+          "command": "connection add google --schema customers"
         },
         {
-          "command": "auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt"
+          "command": "connection add google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt"
         },
         {
-          "command": "auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example"
+          "command": "connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example"
         },
         {
-          "command": "auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt"
+          "command": "connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt"
         }
       ]
     },
     {
-      "id": "idp create",
+      "id": "connection remove",
       "group": "Sign-in",
-      "description": "Create an identity provider connection.",
+      "description": "Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.",
+      "args": [
+        {
+          "name": "provider",
+          "description": "Slug of the connection to take off the login, such as google."
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "connection remove google"
+        },
+        {
+          "command": "connection remove google --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in passkey disable",
+      "group": "Sign-in",
+      "description": "Disable passkey sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in passkey disable"
+        },
+        {
+          "command": "sign-in passkey disable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in passkey enable",
+      "group": "Sign-in",
+      "description": "Enable passkey sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in passkey enable"
+        },
+        {
+          "command": "sign-in passkey enable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in password disable",
+      "group": "Sign-in",
+      "description": "Disable password sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in password disable"
+        },
+        {
+          "command": "sign-in password disable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "sign-in password enable",
+      "group": "Sign-in",
+      "description": "Enable password sign-in for a user schema.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "schema",
+          "description": "User schema to change, by file name or objectType. Required when the project has more than one.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "sign-in password enable"
+        },
+        {
+          "command": "sign-in password enable --schema customers"
+        }
+      ]
+    },
+    {
+      "id": "connection create",
+      "group": "Sign-in",
+      "description": "Create a connection.",
       "args": [],
       "flags": [
         {
           "name": "slug",
-          "description": "(required) Stable identifier of the identity provider.",
+          "description": "(required) Stable identifier of the connection.",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
@@ -2856,24 +2869,24 @@
       ],
       "examples": [
         {
-          "command": "idp create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json"
+          "command": "connection create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json"
         },
         {
-          "command": "idp create --data '{...}' --json"
+          "command": "connection create --data '{...}' --json"
         },
         {
-          "command": "idp create --file ./identity-provider-connection.json"
+          "command": "connection create --file ./connection.json"
         }
       ]
     },
     {
-      "id": "idp get",
+      "id": "connection get",
       "group": "Sign-in",
-      "description": "Get one identity provider connection by id.",
+      "description": "Get one connection by id.",
       "args": [
         {
           "name": "id",
-          "description": "identity provider connection id",
+          "description": "connection id",
           "required": true
         }
       ],
@@ -2908,17 +2921,17 @@
       ],
       "examples": [
         {
-          "command": "idp get <id>"
+          "command": "connection get <id>"
         },
         {
-          "command": "idp get <id> --json"
+          "command": "connection get <id> --json"
         }
       ]
     },
     {
-      "id": "idp list",
+      "id": "connection list",
       "group": "Sign-in",
-      "description": "List identity provider connections.",
+      "description": "List connections.",
       "args": [],
       "flags": [
         {
@@ -2988,13 +3001,13 @@
       ],
       "examples": [
         {
-          "command": "idp list --json"
+          "command": "connection list --json"
         },
         {
-          "command": "idp list --all --json"
+          "command": "connection list --all --json"
         },
         {
-          "command": "idp list --filter slug=equals:<value> --sort slug:desc"
+          "command": "connection list --filter slug=equals:<value> --sort slug:desc"
         }
       ]
     },
@@ -3858,22 +3871,6 @@
           "char": "s",
           "description": "Override the resolved server URL.",
           "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "project",
-          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -3918,12 +3915,6 @@
           "type": "option"
         },
         {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
-          "type": "option",
-          "multiple": true
-        },
-        {
           "name": "sort",
           "description": "Sort as field:direction (asc|desc). Fields: created_at.",
           "type": "option"
@@ -3938,22 +3929,6 @@
           "char": "s",
           "description": "Override the resolved server URL.",
           "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "project",
-          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -3962,9 +3937,6 @@
         },
         {
           "command": "project list --all --json"
-        },
-        {
-          "command": "project list --filter created_at=equals:<value> --sort created_at:desc"
         }
       ]
     },
@@ -4075,17 +4047,6 @@
           "type": "option"
         },
         {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -4095,11 +4056,6 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
-        },
-        {
-          "name": "project",
-          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -4108,6 +4064,46 @@
         },
         {
           "command": "project update <id> --file ./project.json"
+        }
+      ]
+    },
+    {
+      "id": "project use",
+      "group": "Project settings",
+      "description": "Choose the project commands act on outside a linked folder. --project and a folder linked to a project still win; an agent always names its project with --project.",
+      "args": [
+        {
+          "name": "project_id",
+          "description": "The project to use, proj_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "unset",
+          "description": "Forget the project chosen, so only a folder or --project names one.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project use"
+        },
+        {
+          "command": "project use proj_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+        },
+        {
+          "command": "project use --unset"
         }
       ]
     },
@@ -5526,7 +5522,7 @@
       "args": [
         {
           "name": "operation",
-          "description": "An operationId (queryUsers) or a path (/users/query), then the path parameters. Omit it to choose one."
+          "description": "An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one."
         }
       ],
       "variadic": true,
@@ -5599,7 +5595,7 @@
           "command": "api updateUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W -F attributes.age=1"
         },
         {
-          "command": "api /users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/passkeys --json"
+          "command": "api /projects/proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0X/users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/teams --json"
         },
         {
           "command": "api listEvents -F category=auth --paginate --json"
@@ -5692,6 +5688,925 @@
         },
         {
           "command": "resources --json | jq -r '.data.items[] | \"\\(.topic): \\(.verbs | join(\", \"))\"'"
+        }
+      ]
+    },
+    {
+      "id": "platform user create",
+      "group": "Platform accounts",
+      "description": "Create a platform user.",
+      "args": [],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "(required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The user's schema-defined content.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user create --schema <schema> --attributes <key>=<value> --json"
+        },
+        {
+          "command": "platform user create --data '{...}' --json"
+        },
+        {
+          "command": "platform user create --file ./platform-user.json"
+        }
+      ]
+    },
+    {
+      "id": "platform user delete",
+      "group": "Platform accounts",
+      "description": "Delete a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Delete the platform user without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user delete <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user get",
+      "group": "Platform accounts",
+      "description": "Get one platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user get <id>"
+        },
+        {
+          "command": "platform user get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user list",
+      "group": "Platform accounts",
+      "description": "List platform users.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), identifier (starts_with), schema (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), schema_object_type (equals|not_equals|contains), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user list --json"
+        },
+        {
+          "command": "platform user list --all --json"
+        },
+        {
+          "command": "platform user list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform user update",
+      "group": "Platform accounts",
+      "description": "Update a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)…",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed attributes only.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform user update <id> --file ./platform-user.json"
+        }
+      ]
+    },
+    {
+      "id": "platform team create",
+      "group": "Platform accounts",
+      "description": "Create a platform team.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "(required) The name of the team.",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team create --name <name> --json"
+        },
+        {
+          "command": "platform team create --data '{...}' --json"
+        },
+        {
+          "command": "platform team create --file ./platform-team.json"
+        }
+      ]
+    },
+    {
+      "id": "platform team deactivate",
+      "group": "Platform accounts",
+      "description": "Deactivate a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Deactivate the platform team without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team deactivate <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team get",
+      "group": "Platform accounts",
+      "description": "Get one platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team get <id>"
+        },
+        {
+          "command": "platform team get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team list",
+      "group": "Platform accounts",
+      "description": "List platform teams.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, name, status.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team list --json"
+        },
+        {
+          "command": "platform team list --all --json"
+        },
+        {
+          "command": "platform team list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform team member add",
+      "group": "Platform accounts",
+      "description": "Add an existing platform user to a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team member add Support alice@acme.com"
+        }
+      ]
+    },
+    {
+      "id": "platform team member rm",
+      "group": "Platform accounts",
+      "description": "Remove a member from a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The user, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team member rm Support alice@acme.com"
+        }
+      ]
+    },
+    {
+      "id": "platform team role get",
+      "group": "Platform accounts",
+      "description": "Show the role a member holds on a platform team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role get Support alice@acme.com"
+        },
+        {
+          "command": "platform team role get Support alice@acme.com --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team role rm",
+      "group": "Platform accounts",
+      "description": "Take a member's role on a platform team away; they stay a member.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the role without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role rm Support alice@acme.com"
+        },
+        {
+          "command": "platform team role rm Support alice@acme.com --force"
+        }
+      ]
+    },
+    {
+      "id": "platform team role set",
+      "group": "Platform accounts",
+      "description": "Give a platform team member admin, editor or viewer on the team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        },
+        {
+          "name": "role",
+          "description": "admin manages the team and administers its projects, editor changes them, viewer reads them.",
+          "required": true,
+          "options": [
+            "admin",
+            "editor",
+            "viewer"
+          ]
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team role set Support alice@acme.com admin"
+        }
+      ]
+    },
+    {
+      "id": "platform team update",
+      "group": "Platform accounts",
+      "description": "Update a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The new name of the team.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform team update <id> --file ./platform-team.json"
+        }
+      ]
+    },
+    {
+      "id": "platform session get",
+      "group": "Platform accounts",
+      "description": "Get one platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session get <id>"
+        },
+        {
+          "command": "platform session get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform session list",
+      "group": "Platform accounts",
+      "description": "List platform sessions.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), state (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, user_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session list --json"
+        },
+        {
+          "command": "platform session list --all --json"
+        },
+        {
+          "command": "platform session list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform session revoke",
+      "group": "Platform accounts",
+      "description": "Revoke a platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the platform session without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session revoke <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform admin list",
+      "group": "Platform accounts",
+      "description": "List the platform admins. Add or remove one in the console, which asks you to sign in again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform admin list"
+        },
+        {
+          "command": "platform admin list --json"
         }
       ]
     },

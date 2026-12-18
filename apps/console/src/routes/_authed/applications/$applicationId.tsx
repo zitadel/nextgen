@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authed/applications/$applicationId")({
   loader: ({ params, deps }) =>
     // Scoped to the selected project: an id of another project reads as not
     // found, exactly as an unknown one does.
-    api.getApplication(params.applicationId, { project_id: requireProjectScope(deps.project) }),
+    api.getApplication(requireProjectScope(deps.project), params.applicationId),
   component: ApplicationDetail,
 });
 

@@ -1,3 +1,8 @@
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
+
+/** Why a git operation failed, as the CLI words it. */
+export type GitReason = "git-failed";
+
 /**
  * A git operation that failed, with a message ready to show the developer.
  *
@@ -7,11 +12,23 @@
  * out. The temporary staging area's file-system calls can still fail with
  * Node's own errors. Whether a failure is fatal is the caller's choice.
  */
-export class RepositoryError extends Error {
-  /** Creates the error from its message. */
+export class RepositoryError extends ZitadelLibError {
+  /** The class's name, which a log or a stack trace shows. */
+  override readonly name: string = "RepositoryError";
+
+  /** The error code it is reported with. */
+  override readonly code: ZitadelErrorCode = "E_VALIDATION";
+
+  /** Why it failed. */
+  override readonly reason: GitReason = "git-failed";
+
+  /**
+   * Creates the error from its message.
+   *
+   * @param message - What git said, or what the module says when git said nothing.
+   */
   constructor(message: string) {
     super(message);
-    this.name = "RepositoryError";
   }
 
   /**
@@ -48,9 +65,5 @@ export class RepositoryError extends Error {
  * failure is thrown.
  */
 export class GitDidNotStartError extends RepositoryError {
-  /** Creates the error from the message Node gave. */
-  constructor(message: string) {
-    super(message);
-    this.name = "GitDidNotStartError";
-  }
+  override readonly name: string = "GitDidNotStartError";
 }

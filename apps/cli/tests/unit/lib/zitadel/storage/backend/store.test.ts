@@ -550,7 +550,7 @@ describe("Store.writeText", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(error).toMatchObject({
           message: `${path} cannot be written (ENOTDIR)`,
-          hint: `Remove ${TEMPLATE}, which is a file where a directory is needed, then run the command again.`,
+          reason: "file-blocked",
           details: { file: path, code: "ENOTDIR", blocker: TEMPLATE },
         });
       },
@@ -877,14 +877,16 @@ describe("Store with .zitadel linked outside the project", () => {
       });
 
       expect(error).toBeInstanceOf(ConfigError);
-      expect(await rejectionOf(() => project.text(`${elsewhere}/idps/a.json`))).toMatchObject({
+      expect(
+        await rejectionOf(() => project.text(`${elsewhere}/connections/a.json`)),
+      ).toMatchObject({
         code: "ENOENT",
       });
     });
 
     it("refuses to remove, and leaves the file where the link points", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
-      const elsewhere = await project.outside({ "idps/a.json": "{}" });
+      const elsewhere = await project.outside({ "connections/a.json": "{}" });
       await project.symlink(elsewhere, ".zitadel");
 
       const error = await rejectionOf(() => {
@@ -892,12 +894,12 @@ describe("Store with .zitadel linked outside the project", () => {
       });
 
       expect(error).toBeInstanceOf(ConfigError);
-      expect(await project.text(`${elsewhere}/idps/a.json`)).toBe("{}");
+      expect(await project.text(`${elsewhere}/connections/a.json`)).toBe("{}");
     });
 
     it("refuses to read the files where the link points", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
-      const elsewhere = await project.outside({ "idps/a.json": '{"slug":"a"}' });
+      const elsewhere = await project.outside({ "connections/a.json": '{"slug":"a"}' });
       await project.symlink(elsewhere, ".zitadel");
 
       const error = await rejectionOf(() => {

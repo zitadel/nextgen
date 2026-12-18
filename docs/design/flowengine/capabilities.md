@@ -45,6 +45,7 @@ to be a fast answer to "can I build flow X right now?"
 - Step error path: validation failures and password rejection re-render the current step with `Error` set; the state machine does **not** advance.
 - Terminal-step handoff: when a user has been resolved, calls `auth-attempt.Handoff` and returns the token + expiry on `flowengine.StepResult`.
 - Field pre-fill: `CollectedData` is propagated into resolved fields before every step render so re-renders carry the user's previous input.
+- Refused handoff: when the authentication policy refuses the handoff, the flow stays on the step of the action with `error.unmet_authentication_requirements` and returns no token. A created user stays. A verified check stays too, unless the step has an identifier field: that step continues on a new auth attempt and the user identifies again. A step whose action cannot be undone offers no back.
 
 ### SSO redirect
 

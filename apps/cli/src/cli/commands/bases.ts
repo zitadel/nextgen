@@ -10,9 +10,9 @@ import { SignedIn } from "./signed-in";
  * A command about the folder's project on one server: the server comes from
  * `--server` or the environment, the project and its secret from the
  * environment. Every command in a topic that talks to a project starts here,
- * so none composes them itself. Only the generated resource commands and
- * `api` take `--project` (`OnAProject`), because they act on nothing but the
- * project they connect to.
+ * so none composes them itself. The generated resource commands, `api` and
+ * the `team` commands take `--project` (`OnAProject`), because they act on
+ * nothing but the project they connect to.
  */
 export const ProjectCommand = ServerCommand(EnvironmentCommand);
 

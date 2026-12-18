@@ -384,7 +384,7 @@ func TestLoadConfigReadsServiceVersionFromEnv(t *testing.T) {
 	assert.Equal(t, "0123456789ab", cfg.Instrumentation.ServiceVersion)
 }
 
-func TestLoadConfigReadsPlatformOperatorsFromEnv(t *testing.T) {
+func TestLoadConfigReadsPlatformAdminsFromEnv(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "true")
 	t.Setenv("NEXTGEN_PLATFORM_OPERATORS", "user_platformadmin,user_01H0000000000000000000000")

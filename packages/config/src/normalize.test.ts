@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   FLOW_STEP_DEFAULTS,
-  IDP_CONNECTION_DEFAULTS,
+  CONNECTION_DEFAULTS,
   normalizeFlowBody,
-  normalizeIdpBody,
+  normalizeConnectionBody,
   normalizeSchemaBody,
   STEP_ACTION_DEFAULTS,
   USER_PROPERTY_DEFAULTS,
@@ -132,9 +132,9 @@ describe("normalizeFlowBody", () => {
   });
 });
 
-describe("normalizeIdpBody", () => {
+describe("normalizeConnectionBody", () => {
   const authored = {
-    $schema: "../meta/idp-connection.json",
+    $schema: "../meta/connection.json",
     slug: "google",
     protocol: "oidc",
     display_name: "Google",
@@ -160,7 +160,7 @@ describe("normalizeIdpBody", () => {
       },
     };
 
-    expect(normalizeIdpBody(stored)).toEqual(normalizeIdpBody(authored));
+    expect(normalizeConnectionBody(stored)).toEqual(normalizeConnectionBody(authored));
   });
 
   it("keeps a value that is not the default", () => {
@@ -175,11 +175,11 @@ describe("normalizeIdpBody", () => {
     };
     const { $schema: _pointer, ...expected } = body;
 
-    expect(normalizeIdpBody(body)).toEqual(expected);
+    expect(normalizeConnectionBody(body)).toEqual(expected);
   });
 
   it("keeps the scopes, whose default is only an editor prefill", () => {
-    expect(normalizeIdpBody(authored)).toHaveProperty("oidc.scopes", [
+    expect(normalizeConnectionBody(authored)).toHaveProperty("oidc.scopes", [
       "openid",
       "profile",
       "email",
@@ -188,14 +188,14 @@ describe("normalizeIdpBody", () => {
 
   it("does not mutate its input and is idempotent", () => {
     const body = structuredClone({ ...authored, oidc: { ...authored.oidc, pkce_enabled: true } });
-    const once = normalizeIdpBody(body);
+    const once = normalizeConnectionBody(body);
 
     expect(body.oidc.pkce_enabled).toBe(true);
-    expect(normalizeIdpBody(once)).toEqual(once);
+    expect(normalizeConnectionBody(once)).toEqual(once);
   });
 
   it("matches the defaults declared by the connection meta-schema", () => {
-    const properties = metaSchema("idp-connection.json").properties as Record<
+    const properties = metaSchema("connection.json").properties as Record<
       string,
       { properties?: Record<string, { default?: unknown }> }
     >;
@@ -204,7 +204,7 @@ describe("normalizeIdpBody", () => {
     expect({
       oidc,
       provisioning: declaredDefaults(properties.provisioning?.properties),
-    }).toEqual(IDP_CONNECTION_DEFAULTS);
+    }).toEqual(CONNECTION_DEFAULTS);
   });
 });
 

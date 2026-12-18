@@ -4,7 +4,7 @@ description: |
   The event types the webhook receives. An event of a type that is not
   listed is not sent. The list holds at least one entry, and no entry twice.
 
-  Each entry is an event type as `listEvents` (`GET /events`) filters by it,
+  Each entry is an event type as `listEvents` (`GET /projects/{project_id}/events`) filters by it,
   such as `user.created`; the
   [event webhook](/docs/reference/api/event-webhooks/eventStored) lists
   them, in its request body. When a

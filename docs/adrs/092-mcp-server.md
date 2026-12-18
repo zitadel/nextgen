@@ -261,7 +261,7 @@ its tools may change, and on by default.
   | `/api/v1/mcp/x/{set,...}/readonly` | the sets named, reads only |
 
   - A tool set is the operations of one of the spec's tags, named in
-    snake_case (`identity_providers`), or every one of them (`all`). Each
+    snake_case (`oauth_settings`), or every one of them (`all`). Each
     operation that is a tool has exactly one tag. The names are in URLs
     people configure, so they are contract, and a test holds them.
   - What a URL does not list is not called. A write on a URL that reads only,
@@ -304,7 +304,7 @@ its tools may change, and on by default.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 
-  The `webhooks` set (ADR 101) adds six tools to these counts: a credential
+  The `webhooks` set (ADR 103) adds six tools to these counts: a credential
   with every scope is then listed 104, four over the ceiling, and one with
   every `.read` scope 56, 72,143 bytes. It is the addition this ceiling
   binds at, and the choice between a smaller plain list and narrowing is

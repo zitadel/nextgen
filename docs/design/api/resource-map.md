@@ -180,8 +180,8 @@ was part of the same sketch. Detail in [`credentials.md`](credentials.md).
 
 ```http
 /applications/{application_id}              # registered applications with their OAuth clients
-/idps/{idp_id}
-/grants/{grant_id}
+/connections/{connection_id}
+/role_assignments/{role_assignment_id}
 /app_groups/{id}                # what used to be called "project" (the authz container)
 ```
 
@@ -291,18 +291,18 @@ and session lifecycle events.
 
 ## Webhooks
 
-The URLs a project's events are sent to ([ADR 101](../../adrs/101-project-webhooks.md)).
+The URLs a project's events are sent to ([ADR 103](../../adrs/103-project-webhooks.md)).
 The paths are flat and every operation names the project in `project_id`. A
 webhook is not registered in `resource_scope_index`: the project decides
 access. The server stores webhooks and does not deliver to them yet.
 
 ```http
-POST   /webhooks?project_id=…                    # returns the signing secret, this once
-GET    /webhooks?project_id=…                    # newest first
-GET    /webhooks/{webhook_id}?project_id=…
-PATCH  /webhooks/{webhook_id}?project_id=…               # url, description, event_types, enabled
-DELETE /webhooks/{webhook_id}?project_id=…               # removes the row
-POST   /webhooks/{webhook_id}/rotate_secret?project_id=… # returns the new secret, this once
+POST   /projects/{project_id}/webhooks                             # returns the signing secret, this once
+GET    /projects/{project_id}/webhooks                             # newest first
+GET    /projects/{project_id}/webhooks/{webhook_id}
+PATCH  /projects/{project_id}/webhooks/{webhook_id}                # url, description, event_types, enabled
+DELETE /projects/{project_id}/webhooks/{webhook_id}                # removes the row
+POST   /projects/{project_id}/webhooks/{webhook_id}/rotate_secret  # returns the new secret, this once
 ```
 
 Permission names in

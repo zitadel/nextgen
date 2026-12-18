@@ -45,8 +45,12 @@ test("opens a team from the list and renames it", async ({ page, zitadel, seed }
   await addTeam.submit.click();
 
   await page.getByRole("link", { name, exact: true }).click();
-  await expect(page).toHaveURL(/\/teams\/team_[A-Z0-9]+\?project=/);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  // A team lands on its Users; the rename is on Team settings.
+  await page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("link", { name: "Team settings" })
+    .click();
 
   const field = page.getByLabel("Team name");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
@@ -80,10 +84,7 @@ test("adds an existing user to a team, then removes them", async ({ page, zitade
   const operator = await seed.user();
   const colleague = await seed.user();
   const team = await withErrorBody(
-    zitadel.api.createTeam(
-      { name: uniqueName("members") },
-      { project_id: zitadel.handle.projectId },
-    ),
+    zitadel.api.createTeam(zitadel.handle.projectId, { name: uniqueName("members") }),
   );
   await signIn(page, zitadel, operator);
   await page.goto(`/teams/${team.id}/users`);

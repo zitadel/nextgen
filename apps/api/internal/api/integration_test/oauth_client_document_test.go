@@ -91,7 +91,7 @@ func (c documentClient) consent(t *testing.T) (flowAnswer, *http.Cookie) {
 	require.NotEmpty(t, handle, location.String())
 	require.Len(t, resp.Cookies(), 1)
 
-	flow, cookie := c.step(t, "/flows", map[string]any{"project_id": c.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
+	flow, cookie := c.step(t, "/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"
 	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": c.f.email}}, cookie)
 	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": c.f.password}}, cookie)
@@ -104,7 +104,7 @@ func (c documentClient) step(t *testing.T, path string, body map[string]any, coo
 	t.Helper()
 	raw, err := json.Marshal(body)
 	require.NoError(t, err)
-	resp, answered := browser(t, http.MethodPost, "/api/v1"+path, raw, cookie)
+	resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+c.f.project.ID+path, raw, cookie)
 	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
 	var answer flowAnswer
 	require.NoError(t, json.Unmarshal(answered, &answer))
@@ -243,7 +243,7 @@ func TestOAuthClientWithADocument(t *testing.T) {
 		asked, cookie := client.consent(t)
 		raw, err := json.Marshal(map[string]any{"action": "accept", "fields": map[string]any{"scopes": []string{"offline_access", "user.delete"}}})
 		require.NoError(t, err)
-		resp, body := browser(t, http.MethodPost, "/api/v1/flows/"+asked.ID+"/submit", raw, cookie)
+		resp, body := browser(t, http.MethodPost, "/api/v1/projects/"+client.f.project.ID+"/flows/"+asked.ID+"/submit", raw, cookie)
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
 		assert.Equal(t, "flow.consent_scopes_invalid", errorCode(body))
 	})

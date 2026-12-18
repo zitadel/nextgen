@@ -28,15 +28,15 @@ func TestFlowSSOProviderResolver_Resolve_PinnedRevision(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_v1").
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_v1").
 		Return(&domain.IDPConnection{
-			ID: "idp-1", Slug: "google", RevisionID: "idprev_v1",
+			ID: "idp-1", Slug: "google", RevisionID: "connrev_v1",
 			Document: []byte(`{"display_name":"Google v1","template":"google"}`),
 		}, nil)
 
 	got, err := service.NewFlowSSOProviderResolver(connections).
 		Resolve(pinnedFlowContext(t, domain.ReleasePointer{
-			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_v1",
+			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_v1",
 		}), "proj-1", []string{"google"})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.FlowSSOProvider{
@@ -66,12 +66,12 @@ func TestFlowSSOProviderResolver_Resolve_LookupErrorStopsResolution(t *testing.T
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	cause := errors.New("connection store unavailable")
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_google").Return(nil, cause)
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_google").Return(nil, cause)
 
 	_, err := service.NewFlowSSOProviderResolver(connections).
 		Resolve(pinnedFlowContext(t,
-			domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_google"},
-			domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "github", RevisionID: "idprev_github"},
+			domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_google"},
+			domain.ReleasePointer{Kind: domain.ReleasePointerKindIDP, Handle: "github", RevisionID: "connrev_github"},
 		), "proj-1", []string{"google", "github"})
 	require.ErrorIs(t, err, cause)
 }

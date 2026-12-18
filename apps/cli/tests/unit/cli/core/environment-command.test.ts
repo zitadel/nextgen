@@ -17,7 +17,6 @@ import { asTerminal } from "@tests/fixtures/terminal";
 import { Previewable } from "@/cli/core/previewable";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { OnAProject } from "@/cli/commands/on-a-project";
-import { HOME_PROJECT_ID } from "@/cli/core/credentials";
 import { ZitadelRuntime } from "@/lib/server";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
@@ -554,28 +553,31 @@ describe("a command that takes --project", () => {
     expect([connection.projectId, tokenOf(connection)]).toEqual(["proj_staging", "person_1"]);
   });
 
-  it("acts as you on your home project where nothing names one", async ({ dir }) => {
+  it("refuses to read as you where nothing names a project, never reading the platform unasked", async ({
+    dir,
+  }) => {
     await signInsIn(dir).write("https://staging.example", aSignIn({ access_token: "person_1" }));
 
+    await expect(
+      new OnAProjectProbe(["--cwd", dir, "--server", "https://staging.example"], config).probe(),
+    ).rejects.toMatchObject({
+      code: "E_VALIDATION",
+      message:
+        "Nothing names the project on https://staging.example, and acting as you needs a project you name",
+      hint: expect.stringContaining("`zitadel platform user list`"),
+    });
+  });
+
+  it("reads a project as you on the cloud once --project names it", async ({ dir }) => {
+    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
+
     const { connection } = await new OnAProjectProbe(
-      ["--cwd", dir, "--server", "https://staging.example"],
+      ["--cwd", dir, "--project", "proj_other"],
       config,
     ).probe();
 
-    expect([connection.projectId, connection.server, tokenOf(connection)]).toEqual([
-      HOME_PROJECT_ID,
-      "https://staging.example",
-      "person_1",
-    ]);
-  });
-
-  it("acts as you on the cloud where nothing names a server", async ({ dir }) => {
-    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
-
-    const { connection } = await new OnAProjectProbe(["--cwd", dir], config).probe();
-
     expect([connection.projectId, connection.server]).toEqual([
-      HOME_PROJECT_ID,
+      "proj_other",
       ZitadelRuntime.DEFAULT,
     ]);
   });
@@ -662,25 +664,25 @@ describe("a command that changes its project and takes --project", () => {
     });
   });
 
-  it("refuses to change your home project unless --project names it", async ({ dir }) => {
+  it("refuses to change the platform unless --project names it", async ({ dir }) => {
     await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
 
     await expect(new ChangingProbe(["--cwd", dir], config).probe()).rejects.toMatchObject({
       code: "E_VALIDATION",
-      message: `Nothing names the project to change on ${ZitadelRuntime.DEFAULT}, and a change acts as you only on a project you name`,
+      message: `Nothing names the project on ${ZitadelRuntime.DEFAULT}, and acting as you needs a project you name`,
     });
   });
 
-  it("changes your home project as you once --project names it, on the cloud", async ({ dir }) => {
+  it("changes a project as you once --project names it, on the cloud", async ({ dir }) => {
     await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
 
     const { connection, source } = await new ChangingProbe(
-      ["--cwd", dir, "--project", HOME_PROJECT_ID],
+      ["--cwd", dir, "--project", "proj_other"],
       config,
     ).probe();
 
     expect([connection.projectId, connection.server, source]).toEqual([
-      HOME_PROJECT_ID,
+      "proj_other",
       ZitadelRuntime.DEFAULT,
       ZitadelRuntime.DEFAULT,
     ]);
@@ -701,15 +703,5 @@ describe("a command that changes its project and takes --project", () => {
     ).probe();
 
     expect(tokenOf(connection)).toBe("stale_1");
-  });
-});
-
-describe("a read as you on your home project", () => {
-  it("names the cloud as the run's server where nothing names one", async ({ dir }) => {
-    await signInsIn(dir).write(ZitadelRuntime.DEFAULT, aSignIn({ access_token: "person_1" }));
-
-    const { source } = await new OnAProjectProbe(["--cwd", dir], config).probe();
-
-    expect(source).toBe(ZitadelRuntime.DEFAULT);
   });
 });
