@@ -71,7 +71,7 @@ describe("ResourceMenuHead", () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <ResourceMenuHead narrow="phone" className="w-62" />
+            <ResourceMenuHead narrow="phone" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -81,10 +81,10 @@ describe("ResourceMenuHead", () => {
         </TableBody>
       </Table>,
     );
-    // The design's width stays from `sm` up; below it the pinned column would
-    // cover the cells it scrolls over.
+    // The button and the cells' 24px either side from `sm` up; below it the
+    // pinned column would cover the cells it scrolls over.
     expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass(
-      "w-62",
+      "w-[calc(var(--resource-menu,2.25rem)+3rem)]",
       "max-sm:w-[calc(var(--resource-menu,2.25rem)+1rem)]",
       "max-sm:px-2",
     );
