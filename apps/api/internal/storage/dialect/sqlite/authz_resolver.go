@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -129,3 +130,63 @@ func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params 
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)
+
+// CheckAuthzGrants implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error) {
+	grants := params.CheckGrants(params.GrantSet().Live(time.Now()))
+	if len(grants) == 0 {
+		return "", nil
+	}
+	var c statementCompiler
+	authz.WriteCheckAuthzGrants(&c, sqliteAuthzEnv(), params, grants)
+	var rank sql.NullInt64
+	if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&rank); err != nil {
+		return "", wrapError(err)
+	}
+	if !rank.Valid {
+		return "", nil
+	}
+	return domain.AuthzGrantPathOfRank(int(rank.Int64)), nil
+}
+
+// GetAuthzGrantSet implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) GetAuthzGrantSet(ctx context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error) {
+	var c statementCompiler
+	authz.WriteAuthzGrantSet(&c, sqliteAuthzEnv(), params)
+	rows, err := s.client.Query(ctx, c.String(), c.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	set := &domain.AuthzGrantSet{ProjectID: params.ProjectID, Grants: []domain.AuthzGrant{}}
+	for rows.Next() {
+		var (
+			grant       domain.AuthzGrant
+			path        string
+			scope       string
+			expiresNano sql.NullInt64
+		)
+		if err := rows.Scan(&grant.Relation, &path, &expiresNano, &scope, &grant.ScopeID); err != nil {
+			return nil, wrapError(err)
+		}
+		if domain.AuthzGrantPath(path) == authz.GrantSetActiveRow {
+			set.Active = true
+			continue
+		}
+		grant.Path = domain.AuthzGrantPath(path)
+		if kind := domain.AuthzScopeKind(scope); kind != domain.AuthzScopeKindProject {
+			grant.ScopeKind = kind
+		} else {
+			grant.ScopeID = ""
+		}
+		if expiresNano.Valid {
+			t := timeFromUnixNano(expiresNano.Int64)
+			grant.ExpiresAt = &t
+		}
+		set.Grants = append(set.Grants, grant)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return set, nil
+}

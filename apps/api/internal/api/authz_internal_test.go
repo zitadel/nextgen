@@ -118,6 +118,14 @@ func (s stubAuthzStmts) ListAuthzObjectIDs(context.Context, domain.AuthzListObje
 	return nil, nil
 }
 
+func (s stubAuthzStmts) CheckAuthzGrants(context.Context, domain.AuthzCheckParams) (domain.AuthzGrantPath, error) {
+	return "", nil
+}
+
+func (s stubAuthzStmts) GetAuthzGrantSet(_ context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error) {
+	return &domain.AuthzGrantSet{ProjectID: params.ProjectID}, nil
+}
+
 func (s stubAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
 	if s.scopes == nil {
 		return nil, new(database.NoRowFoundError)

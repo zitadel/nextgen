@@ -16,7 +16,7 @@ import (
 // matches when home ≠ project, a revoked team grant does not, and Arm 2 stays
 // user-only.
 func TestAuthzResolver_FootholdPrincipalMatch(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		t.Run("direct user assignment ignores distinct home", func(t *testing.T) {
 			customer := ensureProject(t, d.stmts)
 			platform, schemaURL := ensureUserTestProject(t, d.stmts)
@@ -92,6 +92,7 @@ func TestAuthzResolver_FootholdPrincipalMatch(t *testing.T) {
 		})
 
 		t.Run("non-user principal skips local membership shortcut", func(t *testing.T) {
+			skipUnreachableForGrantSets(t, d)
 			customer := ensureProject(t, d.stmts)
 			platform, schemaURL := ensureUserTestProject(t, d.stmts)
 			localTeam := "team_arm2_" + uniqueSuffix(t)

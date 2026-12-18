@@ -481,6 +481,45 @@ func (c *MockAllStatementsCheckAuthzCall) DoAndReturn(f func(context.Context, do
 	return c
 }
 
+// CheckAuthzGrants mocks base method.
+func (m *MockAllStatements) CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckAuthzGrants", ctx, params)
+	ret0, _ := ret[0].(domain.AuthzGrantPath)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckAuthzGrants indicates an expected call of CheckAuthzGrants.
+func (mr *MockAllStatementsMockRecorder) CheckAuthzGrants(ctx, params any) *MockAllStatementsCheckAuthzGrantsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckAuthzGrants", reflect.TypeOf((*MockAllStatements)(nil).CheckAuthzGrants), ctx, params)
+	return &MockAllStatementsCheckAuthzGrantsCall{Call: call}
+}
+
+// MockAllStatementsCheckAuthzGrantsCall wrap *gomock.Call
+type MockAllStatementsCheckAuthzGrantsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCheckAuthzGrantsCall) Return(arg0 domain.AuthzGrantPath, arg1 error) *MockAllStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCheckAuthzGrantsCall) Do(f func(context.Context, domain.AuthzCheckParams) (domain.AuthzGrantPath, error)) *MockAllStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCheckAuthzGrantsCall) DoAndReturn(f func(context.Context, domain.AuthzCheckParams) (domain.AuthzGrantPath, error)) *MockAllStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CheckAuthzProjects mocks base method.
 func (m *MockAllStatements) CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error) {
 	m.ctrl.T.Helper()
@@ -4089,6 +4128,45 @@ func (c *MockAllStatementsGetAuthzCatalogCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetAuthzCatalogCall) DoAndReturn(f func(context.Context, string) (*domain.AuthzCatalog, error)) *MockAllStatementsGetAuthzCatalogCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetAuthzGrantSet mocks base method.
+func (m *MockAllStatements) GetAuthzGrantSet(ctx context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAuthzGrantSet", ctx, params)
+	ret0, _ := ret[0].(*domain.AuthzGrantSet)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAuthzGrantSet indicates an expected call of GetAuthzGrantSet.
+func (mr *MockAllStatementsMockRecorder) GetAuthzGrantSet(ctx, params any) *MockAllStatementsGetAuthzGrantSetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAuthzGrantSet", reflect.TypeOf((*MockAllStatements)(nil).GetAuthzGrantSet), ctx, params)
+	return &MockAllStatementsGetAuthzGrantSetCall{Call: call}
+}
+
+// MockAllStatementsGetAuthzGrantSetCall wrap *gomock.Call
+type MockAllStatementsGetAuthzGrantSetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetAuthzGrantSetCall) Return(arg0 *domain.AuthzGrantSet, arg1 error) *MockAllStatementsGetAuthzGrantSetCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetAuthzGrantSetCall) Do(f func(context.Context, domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error)) *MockAllStatementsGetAuthzGrantSetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetAuthzGrantSetCall) DoAndReturn(f func(context.Context, domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error)) *MockAllStatementsGetAuthzGrantSetCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -19246,6 +19324,45 @@ func (c *MockAuthzResolverStatementsCheckAuthzCall) DoAndReturn(f func(context.C
 	return c
 }
 
+// CheckAuthzGrants mocks base method.
+func (m *MockAuthzResolverStatements) CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckAuthzGrants", ctx, params)
+	ret0, _ := ret[0].(domain.AuthzGrantPath)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckAuthzGrants indicates an expected call of CheckAuthzGrants.
+func (mr *MockAuthzResolverStatementsMockRecorder) CheckAuthzGrants(ctx, params any) *MockAuthzResolverStatementsCheckAuthzGrantsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckAuthzGrants", reflect.TypeOf((*MockAuthzResolverStatements)(nil).CheckAuthzGrants), ctx, params)
+	return &MockAuthzResolverStatementsCheckAuthzGrantsCall{Call: call}
+}
+
+// MockAuthzResolverStatementsCheckAuthzGrantsCall wrap *gomock.Call
+type MockAuthzResolverStatementsCheckAuthzGrantsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzResolverStatementsCheckAuthzGrantsCall) Return(arg0 domain.AuthzGrantPath, arg1 error) *MockAuthzResolverStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzResolverStatementsCheckAuthzGrantsCall) Do(f func(context.Context, domain.AuthzCheckParams) (domain.AuthzGrantPath, error)) *MockAuthzResolverStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzResolverStatementsCheckAuthzGrantsCall) DoAndReturn(f func(context.Context, domain.AuthzCheckParams) (domain.AuthzGrantPath, error)) *MockAuthzResolverStatementsCheckAuthzGrantsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CheckAuthzProjects mocks base method.
 func (m *MockAuthzResolverStatements) CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error) {
 	m.ctrl.T.Helper()
@@ -19359,6 +19476,45 @@ func (c *MockAuthzResolverStatementsCheckSessionUserCall) Do(f func(context.Cont
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthzResolverStatementsCheckSessionUserCall) DoAndReturn(f func(context.Context, domain.AuthzSessionUserParams) (bool, error)) *MockAuthzResolverStatementsCheckSessionUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetAuthzGrantSet mocks base method.
+func (m *MockAuthzResolverStatements) GetAuthzGrantSet(ctx context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAuthzGrantSet", ctx, params)
+	ret0, _ := ret[0].(*domain.AuthzGrantSet)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAuthzGrantSet indicates an expected call of GetAuthzGrantSet.
+func (mr *MockAuthzResolverStatementsMockRecorder) GetAuthzGrantSet(ctx, params any) *MockAuthzResolverStatementsGetAuthzGrantSetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAuthzGrantSet", reflect.TypeOf((*MockAuthzResolverStatements)(nil).GetAuthzGrantSet), ctx, params)
+	return &MockAuthzResolverStatementsGetAuthzGrantSetCall{Call: call}
+}
+
+// MockAuthzResolverStatementsGetAuthzGrantSetCall wrap *gomock.Call
+type MockAuthzResolverStatementsGetAuthzGrantSetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthzResolverStatementsGetAuthzGrantSetCall) Return(arg0 *domain.AuthzGrantSet, arg1 error) *MockAuthzResolverStatementsGetAuthzGrantSetCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthzResolverStatementsGetAuthzGrantSetCall) Do(f func(context.Context, domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error)) *MockAuthzResolverStatementsGetAuthzGrantSetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthzResolverStatementsGetAuthzGrantSetCall) DoAndReturn(f func(context.Context, domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error)) *MockAuthzResolverStatementsGetAuthzGrantSetCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

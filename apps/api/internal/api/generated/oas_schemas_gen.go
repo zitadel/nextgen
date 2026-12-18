@@ -40654,8 +40654,9 @@ func (*Event) getPlatformEventRes() {}
 // on `request_id`. It is not a live risk-evaluator input.
 // Ref: #
 type EventMetadata struct {
-	// What authorized the request, when it was not a role on the event's project. Every event of such a
-	// request carries it.
+	// How a person of the platform was authorized for the request: through a role on the event's project,
+	// which way they hold it, or through a platform role. Every event of such a request carries it; it is
+	// absent when a secret, or a role the project grants one of its own users, authorized the request.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
@@ -40748,10 +40749,18 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 	return m
 }
 
-// What authorized the request, when it was not a role on the event's project. Every event of such a
-// request carries it.
+// How a person of the platform was authorized for the request: through a role on the event's project,
+// which way they hold it, or through a platform role. Every event of such a request carries it; it is
+// absent when a secret, or a role the project grants one of its own users, authorized the request.
 type EventMetadataAuthorization struct {
-	// `platform_admin`: the caller's platform admin role, which administers every project.
+	// `direct`: a role on the project granted to the caller.
+	//
+	// `team`: a role on the project granted to a team the caller is a member of.
+	//
+	// `owning_team`: the caller's role on the team that holds the project.
+	//
+	// `platform_admin`: the caller's platform role, which reaches every project. A role on the project
+	// wins over it, and of those the first listed here.
 	//
 	// `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
 	// of the platform project added a member to a team that owned a project and had no active member. No
@@ -40781,7 +40790,14 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 	s.ActorHomeProjectID = val
 }
 
-// `platform_admin`: the caller's platform admin role, which administers every project.
+// `direct`: a role on the project granted to the caller.
+//
+// `team`: a role on the project granted to a team the caller is a member of.
+//
+// `owning_team`: the caller's role on the team that holds the project.
+//
+// `platform_admin`: the caller's platform role, which reaches every project. A role on the project
+// wins over it, and of those the first listed here.
 //
 // `owning_team_recovery`: only on events recorded before teams had roles of their own, when an admin
 // of the platform project added a member to a team that owned a project and had no active member. No
@@ -40789,6 +40805,9 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 type EventMetadataAuthorizationPath string
 
 const (
+	EventMetadataAuthorizationPathDirect             EventMetadataAuthorizationPath = "direct"
+	EventMetadataAuthorizationPathTeam               EventMetadataAuthorizationPath = "team"
+	EventMetadataAuthorizationPathOwningTeam         EventMetadataAuthorizationPath = "owning_team"
 	EventMetadataAuthorizationPathPlatformAdmin      EventMetadataAuthorizationPath = "platform_admin"
 	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
 )
@@ -40796,6 +40815,9 @@ const (
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
+		EventMetadataAuthorizationPathDirect,
+		EventMetadataAuthorizationPathTeam,
+		EventMetadataAuthorizationPathOwningTeam,
 		EventMetadataAuthorizationPathPlatformAdmin,
 		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
@@ -40804,6 +40826,12 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 // MarshalText implements encoding.TextMarshaler.
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
+	case EventMetadataAuthorizationPathDirect:
+		return []byte(s), nil
+	case EventMetadataAuthorizationPathTeam:
+		return []byte(s), nil
+	case EventMetadataAuthorizationPathOwningTeam:
+		return []byte(s), nil
 	case EventMetadataAuthorizationPathPlatformAdmin:
 		return []byte(s), nil
 	case EventMetadataAuthorizationPathOwningTeamRecovery:
@@ -40816,6 +40844,15 @@ func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	switch EventMetadataAuthorizationPath(data) {
+	case EventMetadataAuthorizationPathDirect:
+		*s = EventMetadataAuthorizationPathDirect
+		return nil
+	case EventMetadataAuthorizationPathTeam:
+		*s = EventMetadataAuthorizationPathTeam
+		return nil
+	case EventMetadataAuthorizationPathOwningTeam:
+		*s = EventMetadataAuthorizationPathOwningTeam
+		return nil
 	case EventMetadataAuthorizationPathPlatformAdmin:
 		*s = EventMetadataAuthorizationPathPlatformAdmin
 		return nil

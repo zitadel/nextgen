@@ -32,7 +32,7 @@ func createOwningTeamGrant(t *testing.T, stmts service.AllStatements, a *domain.
 }
 
 func TestAuthzResolverStatements_Cases(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 		teamT := "team_t_" + uniqueSuffix(t)
 		teamU := "team_u_" + uniqueSuffix(t)

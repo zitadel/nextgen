@@ -64,7 +64,7 @@ func TestAuthzSystemCatalogSeedMatchesModel(t *testing.T) {
 	require.NoError(t, err)
 	want := out.Catalog.Persisted()
 
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		got, err := d.stmts.LoadCatalogMutations(t.Context(), domain.SystemCatalogID)
 		require.NoError(t, err)
 
@@ -94,7 +94,7 @@ func withoutEdgePositions(edges []compiler.ExpressionEdge) []compiler.Expression
 }
 
 func TestAuthzPlatformAdmin(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
 		// A project of the test's own stands in for the platform project: the
 		// operator path reads whichever project the caller names as platform.

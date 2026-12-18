@@ -19,6 +19,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	generated "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/cell/cphttp"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	"go.opentelemetry.io/otel"
@@ -50,36 +51,52 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 	defer h.testServer.mutex.Unlock()
 
 	if h.testServer.value == nil {
-		callback := h.withServerLog(api.NewIDPCallbackHandler(service.NewFlowSSOCallback(
-			h.EnsureIDPConnectionService(t),
-			h.EnsureAuthAttemptService(t),
-			h.EnsureKeyService(t),
-			h.EnsureVariableService(t),
-			h.EnsureHttpClient(t),
-		)))
-		// The same paths as the production mux (buildHTTPMux), not its
-		// middleware chain: the callback on both its spellings, then the API's
-		// mounts (prefix, OpenAPI document, probes and root alias). Only the
-		// API's chain is checked against the spec: the callback and the
-		// document are no operations.
-		mux := http.NewServeMux()
-		mux.Handle(api.IDPCallbackPattern, callback)
-		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
-		api.MountAPI(mux, func(next http.Handler) http.Handler {
-			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
-		}, h.withServerLog, h.EnsureAPIServers(t))
-		// The OAuth authorization server as oauth.enabled mounts it, with
-		// ConsoleOrigin as the server's public base: a forwarded request to
-		// that host is the server's own origin, which no customer project
-		// may claim as an issuer and the platform project's issuer sits on.
-		h.EnsureOAuthHandlers(t).Mount(mux, h.withServerLog)
-		// In front of every mount, as on the production server (withTracing),
-		// and each request with its correlation, which the request context
-		// middleware plants there: a carrier's chain reaches the events of a
-		// request only through it.
-		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(withCorrelation(mux)))
+		h.testServer.value = h.newTestServer(t, h.EnsureAPIServers(t))
 	}
 	return h.testServer.value
+}
+
+// NewTestServerWith is a test server like EnsureTestServer's whose API
+// authenticates with security, closed when t ends: a test that compares
+// how two security handlers answer the same request mounts one for each.
+func (h *Harness) NewTestServerWith(t testing.TB, security *api.SecurityHandler) *httptest.Server {
+	t.Helper()
+	server := h.newTestServer(t, h.newAPIServers(t, security))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// newTestServer mounts servers as the production mux does.
+func (h *Harness) newTestServer(t testing.TB, servers api.Servers) *httptest.Server {
+	t.Helper()
+	callback := h.withServerLog(api.NewIDPCallbackHandler(service.NewFlowSSOCallback(
+		h.EnsureIDPConnectionService(t),
+		h.EnsureAuthAttemptService(t),
+		h.EnsureKeyService(t),
+		h.EnsureVariableService(t),
+		h.EnsureHttpClient(t),
+	)))
+	// The same paths as the production mux (buildHTTPMux), not its
+	// middleware chain: the callback on both its spellings, then the API's
+	// mounts (prefix, OpenAPI document, probes and root alias). Only the
+	// API's chain is checked against the spec: the callback and the
+	// document are no operations.
+	mux := http.NewServeMux()
+	mux.Handle(api.IDPCallbackPattern, callback)
+	mux.Handle(api.IDPCallbackUpstreamPattern, callback)
+	api.MountAPI(mux, func(next http.Handler) http.Handler {
+		return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
+	}, h.withServerLog, servers)
+	// The OAuth authorization server as oauth.enabled mounts it, with
+	// ConsoleOrigin as the server's public base: a forwarded request to
+	// that host is the server's own origin, which no customer project
+	// may claim as an issuer and the platform project's issuer sits on.
+	h.EnsureOAuthHandlers(t).Mount(mux, h.withServerLog)
+	// In front of every mount, as on the production server (withTracing),
+	// and each request with its correlation, which the request context
+	// middleware plants there: a carrier's chain reaches the events of a
+	// request only through it.
+	return httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(withCorrelation(mux)))
 }
 
 // withCorrelation plants a request's correlation, as
@@ -166,21 +183,28 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 	defer h.apiServers.mutex.Unlock()
 
 	if h.apiServers.value == nil {
-		servers, err := api.NewServers(
-			h.EnsureHandler(t),
-			h.EnsureSecurityHandler(t),
-			generated.WithErrorHandler(api.OgenErrorHandler(0)),
-			generated.WithNotFound(api.OgenNotFound(nil)),
-			generated.WithMethodNotAllowed(api.OgenMethodNotAllowed),
-			generated.WithTracerProvider(api.NewOgenTracerProvider(otel.GetTracerProvider())),
-		)
-		require.NoError(t, err)
-		// As the server does: the platform's own paths are served by the
-		// platform project, and refused at its project paths.
-		servers.PlatformProjectID = h.platformProjectID(t)
+		servers := h.newAPIServers(t, h.EnsureSecurityHandler(t))
 		h.apiServers.value = &servers
 	}
 	return *h.apiServers.value
+}
+
+// newAPIServers is the harness's API, authenticating with security.
+func (h *Harness) newAPIServers(t testing.TB, security *api.SecurityHandler) api.Servers {
+	t.Helper()
+	servers, err := api.NewServers(
+		h.EnsureHandler(t),
+		security,
+		generated.WithErrorHandler(api.OgenErrorHandler(0)),
+		generated.WithNotFound(api.OgenNotFound(nil)),
+		generated.WithMethodNotAllowed(api.OgenMethodNotAllowed),
+		generated.WithTracerProvider(api.NewOgenTracerProvider(otel.GetTracerProvider())),
+	)
+	require.NoError(t, err)
+	// As the server does: the platform's own paths are served by the
+	// platform project, and refused at its project paths.
+	servers.PlatformProjectID = h.platformProjectID(t)
+	return servers
 }
 
 // ConsoleOrigin is the test server's own origin, the one its
@@ -241,12 +265,79 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 	defer h.securityHandler.mutex.Unlock()
 
 	if h.securityHandler.value == nil {
-		platformID := h.platformProjectID(t)
-		h.securityHandler.value = api.NewSecurityHandler(
-			h.EnsureTokenService(t),
-		).WithPlatformProject(platformID).WithAccessTokens(
-			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
-			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
+		// Cached for the whole run, so an HTTP platform it asks lives as long.
+		h.securityHandler.value = h.newSecurityHandler(t, h.platformAuthorityMode(), nil)
 	}
 	return h.securityHandler.value
+}
+
+// How a harness's security handler learns about a platform credential
+// (ADR 103 §3).
+const (
+	// PlatformAuthorityLocal asks this server's own database, as an `all`
+	// server does: the default.
+	PlatformAuthorityLocal = "local"
+	// PlatformAuthorityHTTP asks a platform over HTTP: /_cp/v1/authorize on
+	// an in-process server that answers from the same database, as a cell
+	// asks the platform.
+	PlatformAuthorityHTTP = "http"
+	// PlatformAuthorityLegacy asks nobody: the handler verifies platform
+	// credentials itself and every check reads the platform's rows.
+	PlatformAuthorityLegacy = "legacy"
+)
+
+// PlatformAuthorityEnv names the mode (PlatformAuthority*) a harness runs
+// in when its PlatformAuthority is empty, so a whole package can run against
+// each.
+const PlatformAuthorityEnv = "NEXTGEN_TEST_PLATFORM_AUTHORITY"
+
+func (h *Harness) platformAuthorityMode() string {
+	if h.PlatformAuthority != "" {
+		return h.PlatformAuthority
+	}
+	if mode := os.Getenv(PlatformAuthorityEnv); mode != "" {
+		return mode
+	}
+	return PlatformAuthorityLocal
+}
+
+// NewSecurityHandler is a security handler configured as the harness's, in
+// mode (PlatformAuthority*). An HTTP platform it asks is closed when t ends.
+func (h *Harness) NewSecurityHandler(t testing.TB, mode string) *api.SecurityHandler {
+	t.Helper()
+	return h.newSecurityHandler(t, mode, t.Cleanup)
+}
+
+func (h *Harness) newSecurityHandler(t testing.TB, mode string, cleanup func(func())) *api.SecurityHandler {
+	t.Helper()
+	security := h.baseSecurityHandler(t)
+	switch mode {
+	case PlatformAuthorityLegacy:
+		return security
+	case PlatformAuthorityLocal:
+		return security.WithLocalPlatformAuthority(h.EnsureServiceDB(t))
+	case PlatformAuthorityHTTP:
+		// The platform verifies with a handler of its own, configured the
+		// same: the asking one keeps only what a cell has.
+		platform := httptest.NewServer(cphttp.Handler(api.NewLocalPlatformAuthority(h.baseSecurityHandler(t), h.EnsureServiceDB(t))))
+		if cleanup != nil {
+			cleanup(platform.Close)
+		}
+		return security.WithPlatformAuthority(cphttp.NewClient(platform.URL, platform.Client()))
+	default:
+		require.FailNow(t, "unknown platform authority mode", "%q", mode)
+		return nil
+	}
+}
+
+// baseSecurityHandler is the harness's security handler without a
+// platform authority.
+func (h *Harness) baseSecurityHandler(t testing.TB) *api.SecurityHandler {
+	t.Helper()
+	platformID := h.platformProjectID(t)
+	return api.NewSecurityHandler(
+		h.EnsureTokenService(t),
+	).WithPlatformProject(platformID).WithAccessTokens(
+		service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
+		APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
 }
