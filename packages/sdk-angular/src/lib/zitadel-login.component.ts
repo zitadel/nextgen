@@ -5,7 +5,7 @@ import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
-import { type ZitadelProject } from "@zitadel/sdk-core/config";
+import type { ZitadelProject } from "@zitadel/sdk-core/config";
 import { proxyPathAttr } from "@zitadel/sdk-core/types";
 
 // Registers <zitadel-login> / <zitadel-logout> with the browser.
