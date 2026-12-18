@@ -101,8 +101,19 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 		}
 		return failures
 	}
+	// A refusal that lists the fields a revision may not change answers one
+	// failure each.
 	if fields, ok := err.Details.(map[string][]string); ok && len(fields["fields"]) > 0 {
-		message += ": " + strings.Join(fields["fields"], ", ")
+		failures := make([]domain.IntegrityFailure, 0, len(fields["fields"]))
+		for _, field := range fields["fields"] {
+			failures = append(failures, domain.IntegrityFailure{
+				Resource: resource,
+				Rule:     domain.IntegrityRuleInvalid,
+				Field:    field,
+				Message:  message,
+			})
+		}
+		return failures
 	}
 	failure := domain.IntegrityFailure{Resource: resource, Rule: domain.IntegrityRuleInvalid, Message: message}
 	switch {

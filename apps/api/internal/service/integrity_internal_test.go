@@ -68,7 +68,9 @@ func TestIntegrityFailuresNameEachLocation(t *testing.T) {
 		Message: "application: another client of the project holds this client_id: crm-web",
 	}}, taken)
 
-	immutable := integrityFailures("application/shop", domain.ErrApplicationFieldImmutable([]string{"/clients/0/client_id"}))
-	assert.Len(t, immutable, 1)
-	assert.Contains(t, immutable[0].Message, "/clients/0/client_id")
+	immutable := integrityFailures("idp/google", domain.ErrIDPConnectionFieldImmutable(map[string][]string{"fields": {"oidc.issuer"}}))
+	assert.Equal(t, []domain.IntegrityFailure{{
+		Resource: "idp/google", Rule: domain.IntegrityRuleInvalid, Field: "oidc.issuer",
+		Message: domain.ErrIDPConnectionFieldImmutable(nil).Message,
+	}}, immutable)
 }
