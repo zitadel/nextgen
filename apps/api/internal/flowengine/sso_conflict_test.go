@@ -12,7 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
-// conflictStep is the sso-conflict step `zitadel auth-method sso enable`
+// conflictStep is the sso-conflict step `zitadel connection add`
 // writes: a password, a passkey and a way out to sign in as someone else.
 func conflictStep() domain.FlowDefinitionStep {
 	login := domain.FlowDefinitionPurposeLogin
@@ -34,8 +34,8 @@ func conflictStep() domain.FlowDefinitionStep {
 }
 
 // conflictDefinition is purposeNavDefinition with a typed registration
-// collision retargeted to the conflict step, as `zitadel auth-method sso
-// enable` does.
+// collision retargeted to the conflict step, as `zitadel connection
+// add` does.
 func conflictDefinition() *domain.FlowDefinition {
 	def := purposeNavDefinition()
 	for i := range def.Steps {
@@ -266,7 +266,7 @@ func TestFlowStateMachine_Process_ConflictPasskeySignsInBoundUser(t *testing.T) 
 }
 
 // ssoConflictWorld is ssoRenderWorld whose sign-in step routes a collision to
-// a conflict step shaped like the one `zitadel auth-method sso enable` writes:
+// a conflict step shaped like the one `zitadel connection add` writes:
 // a password, a passkey, and both providers.
 func ssoConflictWorld(t *testing.T) (*flowTestWorld, *domain.FlowDefinition, *flowengine.State) {
 	t.Helper()

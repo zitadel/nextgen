@@ -48,7 +48,7 @@ describe("meta-schemas", () => {
       "auth-methods.json",
       "auth-method.json",
       "sso-auth-method.json",
-      "idp-connection.json",
+      "connection.json",
       "branding.json",
       "application.json",
       "oauth-settings.json",

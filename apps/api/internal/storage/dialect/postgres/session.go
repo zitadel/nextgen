@@ -52,6 +52,17 @@ SELECT created_at, updated_at, expires_at FROM s`
     WHERE r.resource_kind = $3 AND r.project_id = $1 AND r.resource_id = d.id
 )
 SELECT id FROM deleted`
+	// One statement, so it is atomic: the sessions, then what hangs off the
+	// ones this call deleted. idx_sessions_user finds them. No session id is
+	// empty, so an empty $3 keeps none.
+	deleteOtherUserSessionsStmt = `WITH deleted AS (
+	DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 AND id <> $3 RETURNING id
+), revoked AS (
+	DELETE FROM zitadel_nextgen.tokens WHERE project_id = $1 AND session_id = ANY(ARRAY(SELECT id FROM deleted))
+), unscoped AS (
+	DELETE FROM zitadel_nextgen.resource_scope_index WHERE resource_kind = $4 AND project_id = $1 AND resource_id = ANY(ARRAY(SELECT id FROM deleted))
+)
+SELECT id FROM deleted ORDER BY id`
 	// The inner subquery filters, orders and limits the sessions; user agents
 	// and checks are then joined onto that page. Limiting after the
 	// one-to-many checks join would bound joined rows, not sessions.
@@ -201,6 +212,19 @@ func (ss sessionStatements) DeleteSessionByID(ctx context.Context, projectID, se
 		return wrapError(err)
 	}
 	return nil
+}
+
+// DeleteOtherUserSessions implements [service.SessionStatements].
+func (ss sessionStatements) DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error) {
+	rows, err := ss.client.Query(ctx, deleteOtherUserSessionsStmt, projectID, userID, keepSessionID, domain.ResourceKindSession.String())
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return ids, nil
 }
 
 // DeleteSessions implements [service.SessionStatements].

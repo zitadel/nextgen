@@ -52,7 +52,7 @@ func humanUser(document []byte) *domain.JSONSchema {
 	return &domain.JSONSchema{URL: "sch_1", ObjectType: new("human-user"), Schema: document}
 }
 
-var google = &domain.IDPConnection{ID: "idp_1", Slug: "google", RevisionID: "idprev_1",
+var google = &domain.IDPConnection{ID: "idp_1", Slug: "google", RevisionID: "connrev_1",
 	Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"}}`)}
 
 func requireUnresolved(t *testing.T, err error, message string) {
@@ -77,7 +77,7 @@ func TestNewReleaseFromEveryKind(t *testing.T) {
 	assert.Equal(t, []domain.ReleasePointer{
 		{Kind: domain.ReleasePointerKindBranding, Handle: "default", RevisionID: "brnd_1"},
 		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "default-login", RevisionID: "flowdef_1"},
-		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
 		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"},
 	}, release.Pointers)
 }
@@ -155,7 +155,7 @@ func TestValidateReleaseSchemaSSOProviders(t *testing.T) {
 func TestValidateReleaseRefusesConnectionWithoutSignInAsProvider(t *testing.T) {
 	t.Parallel()
 
-	claude := &domain.IDPConnection{ID: "idp_2", Slug: "google", RevisionID: "idprev_2",
+	claude := &domain.IDPConnection{ID: "idp_2", Slug: "google", RevisionID: "connrev_2",
 		Document: []byte(`{"slug":"google","display_name":"Claude","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`)}
 	content := domain.ReleaseContent{
 		Schemas:        []*domain.JSONSchema{humanUser(humanUserWithGoogle)},
@@ -172,7 +172,7 @@ func TestValidateReleaseRefusesConnectionWithoutSignInAsProvider(t *testing.T) {
 		IDPConnections:  []*domain.IDPConnection{claude},
 	}), "flow_definition default-login: step identify sso_providers google has no sign-in protocol and signs nobody in")
 
-	both := &domain.IDPConnection{ID: "idp_3", Slug: "google", RevisionID: "idprev_3",
+	both := &domain.IDPConnection{ID: "idp_3", Slug: "google", RevisionID: "connrev_3",
 		Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"},"id_jag":{"issuer":"https://accounts.google.com","domains":["example.com"]}}`)}
 	assert.NoError(t, domain.ValidateRelease(domain.ReleaseContent{
 		Schemas:        []*domain.JSONSchema{humanUser(humanUserWithGoogle)},

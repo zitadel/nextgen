@@ -271,8 +271,8 @@ async function seedAuthentication(): Promise<boolean> {
       signal: AbortSignal.timeout(5_000),
     });
   try {
-    const idp = await post("/idps", {
-      idp: {
+    const idp = await post("/connections", {
+      connection: {
         slug: "google",
         protocol: "oidc",
         template: "google",

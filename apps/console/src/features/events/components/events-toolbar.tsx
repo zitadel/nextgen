@@ -83,7 +83,7 @@ export function LiveStatus({ checkedAt }: { checkedAt: Date | undefined }) {
     : undefined;
 
   return (
-    <p role="status" className="text-muted-foreground mt-3 px-0 text-xs lg:px-2">
+    <p role="status" className="text-muted-foreground mt-3 text-xs">
       Live: new events appear at the top as they are recorded.{" "}
       {seconds === undefined
         ? "Reading…"

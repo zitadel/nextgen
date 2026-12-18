@@ -4,7 +4,7 @@ resource "zitadel_release" "shop" {
   schemas          = [file("${path.module}/.zitadel/schemas/human-user.json")]
   flow_definitions = [file("${path.module}/.zitadel/flows/default-login.json")]
 
-  idps = [jsonencode({
+  connections = [jsonencode({
     slug         = "google"
     protocol     = "oidc"
     display_name = "Google"

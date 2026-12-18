@@ -227,7 +227,7 @@ describe("validateStep", () => {
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(
-          ".zitadel/idps/acme.json: client_secret must reference a variable, not hold a value",
+          ".zitadel/connections/acme.json: client_secret must reference a variable, not hold a value",
         ),
       });
     });
@@ -322,7 +322,9 @@ describe("validateStep", () => {
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
-        message: expect.stringContaining(".zitadel/idps/b-acme.json: client_secret must reference"),
+        message: expect.stringContaining(
+          ".zitadel/connections/b-acme.json: client_secret must reference",
+        ),
       });
     });
 
@@ -363,7 +365,7 @@ describe("validateStep", () => {
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         message: expect.stringContaining(
-          ".zitadel/idps/acme.json: oidc names some endpoints but not jwks_uri, token_endpoint, userinfo_endpoint",
+          ".zitadel/connections/acme.json: oidc names some endpoints but not jwks_uri, token_endpoint, userinfo_endpoint",
         ),
       });
     });
@@ -404,7 +406,7 @@ describe("validateStep", () => {
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         code: "E_VALIDATION",
-        message: expect.stringContaining(".zitadel/idps/b-bad.json"),
+        message: expect.stringContaining(".zitadel/connections/b-bad.json"),
       });
     });
 

@@ -1,12 +1,12 @@
 /**
  * Cross-file SSO rules, for `deploy`.
  *
- * Single-file validation (`idp-connection.json`, the schema and flow
+ * Single-file validation (`connection.json`, the schema and flow
  * dialects) cannot see that a flow step offers a provider its user schema does
  * not list, or that a schema lists a provider that has no connection file.
  * Those mistakes only show up when the files are read together, so this
  * validator takes the whole working tree: every user schema, every flow and
- * every connection under `.zitadel/idps/`.
+ * every connection under `.zitadel/connections/`.
  *
  * Every rule here is an error, and every message names the file and, where it
  * applies, the steps and the slug or key at fault, and what to change. They are
@@ -192,7 +192,7 @@ export function ssoRules(tree: ProjectTree): ProjectIssue[] {
           rule: "sso/connection-resolves",
           file: path,
           slug,
-          message: `sso.providers lists ${q(slug)} but there is no connection file with that slug under .zitadel/idps/. Add the file, or remove ${q(slug)} from sso.providers.`,
+          message: `sso.providers lists ${q(slug)} but there is no connection file with that slug under .zitadel/connections/. Add the file, or remove ${q(slug)} from sso.providers.`,
         });
       }
     }
@@ -245,7 +245,7 @@ export function ssoRules(tree: ProjectTree): ProjectIssue[] {
             slug,
             step.name,
             (steps) =>
-              `${stepsText(steps)}: sso provider ${q(slug)} has no connection file with that slug under .zitadel/idps/. Add the file, or remove the provider from the flow.`,
+              `${stepsText(steps)}: sso provider ${q(slug)} has no connection file with that slug under .zitadel/connections/. Add the file, or remove the provider from the flow.`,
             slug,
           );
         }

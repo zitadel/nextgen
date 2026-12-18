@@ -65,16 +65,16 @@ properties:
     description: Flow definitions, one per `.zitadel/flows/*.json`.
     items:
       $ref: ../../../components/flows/flow-definition.yaml
-  idps:
+  connections:
     type: array
     maxItems: 50
     description: |
-      IdP connections, one per `.zitadel/idps/<slug>.json`, each the
-      connection document `POST /idps` takes as `idp`. Secrets appear only
-      as `${{ NAME }}` references to variables, never as values, so a bundle
-      carries no credentials.
+      Connections, one per `.zitadel/connections/<slug>.json`, each the
+      connection document `POST /connections` takes as `connection`. Secrets
+      appear only as `${{ NAME }}` references to variables, never as values, so
+      a bundle carries no credentials.
     items:
-      $ref: ../../idps/idp-connection.yaml
+      $ref: ../../connections/connection.yaml
   applications:
     type: array
     maxItems: 50
