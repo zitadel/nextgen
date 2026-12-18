@@ -27,6 +27,7 @@ type Handler struct {
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
 	integrityService      *service.IntegrityService
+	configurationService  *service.ConfigurationService
 	idpConnectionService  service.IDPConnectionService
 	applicationService    service.ApplicationService
 	eventService          *service.EventService
@@ -103,6 +104,7 @@ func NewHandler(
 		brandingService:       brandingService,
 		releaseService:        releaseService,
 		deploymentService:     deploymentService,
+		configurationService:  service.NewConfigurationService(deploymentService),
 		idpConnectionService:  idpConnectionService,
 		applicationService:    applicationService,
 		eventService:          eventService,

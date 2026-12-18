@@ -1,5 +1,5 @@
 import {
-  BuildReleaseBody,
+  PublishConfigurationBody,
   PublishApplicationBody,
   PublishBrandingBody,
   PublishFlowDefinitionBody,
@@ -88,8 +88,8 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
 });
 
 /**
- * One `.zitadel/connections/<slug>.json` body: the connection document `POST /idps`
- * carries under `idp`. The generated Zod enforces the contract the meta-schema
+ * One `.zitadel/connections/<slug>.json` body: the connection document `POST /connections`
+ * carries under `connection`. The generated Zod enforces the contract the meta-schema
  * states, including that `client_secret` is a `${{ NAME }}` reference and
  * never a literal.
  */
@@ -490,5 +490,5 @@ export const brandingConfigSchema = z.strictObject({
  */
 export const oauthConfigSchema = z.strictObject({
   $schema: z.string().optional(),
-  ...BuildReleaseBody.shape.bundle.shape.oauth.unwrap().shape,
+  ...PublishConfigurationBody.shape.bundle.shape.oauth.unwrap().shape,
 });

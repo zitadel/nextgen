@@ -37,7 +37,7 @@ one per policy and named after it. A file is the publish body
   connection, a policy keeps one id while the server keeps its revisions.
 - `zitadel policy test [policy]` evaluates the cases in
   `<policy>.test.json` against the sibling policy file, or with
-  `--release <id>` against the revision a release pins (see [Testing](#testing)).
+  `--live` against the revision the project serves (see [Testing](#testing)).
 - `zitadel policy list` and `zitadel policy get <id|policy>` read
   policies back at their newest revision. Per
   [ADR 064](../../adrs/064-cli-resource-commands.md) a configuration resource
@@ -89,7 +89,7 @@ second evaluator would drift. The server evaluates instead.
 - `.zitadel/policies/<policy>.test.json` holds the cases (input or
   operation, facts, expected decision), against `.zitadel/meta/policy-test.json`.
   `zitadel policy test` runs them against the sibling policy file or,
-  with `--release`, against a built release
+  with `--live`, against the policy the project serves
   ([#1445](https://github.com/zitadel/nextgen/issues/1445)). `deploy` does
   not carry test files.
 

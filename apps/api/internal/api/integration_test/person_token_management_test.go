@@ -74,28 +74,37 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		t.Parallel()
 		session, _ := personWithPersonalTeam(t)
 		bearer := harness.AccessToken(t, session, helpers.EndpointAudience,
-			"variable.write", "schema.write", "session.read", "session.delete", "connection.write", "application.write", "release.write", "user.set_password", "team.delete",
+			"variable.write", "schema.write", "session.read", "session.delete", "connection.write", "application.write", "release.write", "deployment.write", "user.set_password", "team.delete",
 			"project.write")
-		client, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
-			&sdk.StreamableClientTransport{
-				Endpoint:   newMCPServer(t).URL,
-				HTTPClient: &http.Client{Transport: projectSecret{secret: bearer}},
-			}, nil)
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = client.Close() })
-		listed, err := client.ListTools(t.Context(), nil)
-		require.NoError(t, err)
-		names := map[string]bool{}
-		for _, tool := range listed.Tools {
-			names[tool.Name] = true
+		server := newMCPServer(t)
+		tools := func(below string) map[string]bool {
+			client, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
+				&sdk.StreamableClientTransport{
+					Endpoint:   server.URL + below,
+					HTTPClient: &http.Client{Transport: projectSecret{secret: bearer}},
+				}, nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = client.Close() })
+			listed, err := client.ListTools(t.Context(), nil)
+			require.NoError(t, err)
+			names := map[string]bool{}
+			for _, tool := range listed.Tools {
+				names[tool.Name] = true
+			}
+			return names
 		}
+		names := tools("")
 		for _, name := range []string{
 			"setVariables", "deleteVariable", "publishSchema", "querySessions", "getSession", "revokeSession",
-			"publishConnection", "publishApplication", "rotateApplicationClientSecret", "createRelease",
+			"publishConnection", "publishApplication", "rotateApplicationClientSecret",
 			"setUserPassword", "deactivateTeam",
 		} {
 			assert.True(t, names[name], name)
 		}
+		// The apply is too heavy for every list: it is a tool where the URL
+		// names its set.
+		assert.False(t, names["publishConfiguration"])
+		assert.True(t, tools("/x/publish_configuration")["publishConfiguration"])
 		for _, name := range []string{"createProjectClaim", "getProjectClaimStatus", "queryProjects"} {
 			assert.False(t, names[name], "%s stays with the project secret", name)
 		}

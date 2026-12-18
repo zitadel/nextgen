@@ -4,7 +4,10 @@ description: The outcome of an accepted change.
 required:
   - version
   - live
+  - changed
+  - changes
   - resources
+  - origins
   - warnings
 properties:
   version:
@@ -17,6 +20,20 @@ properties:
   live:
     type: boolean
     description: Whether the change is live. False for a dry run.
+  changed:
+    type: boolean
+    description: |
+      Whether the change replaced what the project serves: a resource, the
+      origins, or the variable values the configuration freezes. False when
+      it saved what was live already, which keeps `version`.
+  changes:
+    type: array
+    description: |
+      Each resource the change adds or changes, sorted by kind and then by
+      handle. Empty when it changes nothing. A change never removes a
+      resource.
+    items:
+      $ref: ../configuration/configuration-change.yaml
   resources:
     type: array
     description: Every resource of the live configuration, the saved ones included.
@@ -24,6 +41,13 @@ properties:
       type: string
       description: The resource's kind and handle.
       example: flow_definition/default-login
+  origins:
+    type: array
+    description: |
+      The primary origins that serve the configuration, sorted. Empty when
+      the project has none.
+    items:
+      $ref: ../../components/schemas/origin.yaml
   warnings:
     type: array
     description: |

@@ -6,7 +6,23 @@ required:
 additionalProperties: false
 properties:
   bundle:
-    $ref: ../releases/build/configuration-bundle.yaml
+    $ref: ../configuration/configuration-bundle.yaml
+  message:
+    type: string
+    maxLength: 1024
+    description: |
+      A short summary of what the change does, analogous to a git commit
+      message. Recorded with the save.
+    example: add phone_number to human-user
+  git_sha:
+    type: string
+    maxLength: 64
+    description: The commit the files were sent from.
+    example: 4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7
+  git_dirty:
+    type: boolean
+    default: false
+    description: Whether the files differ from `git_sha`.
   expected_version:
     type: string
     maxLength: 128

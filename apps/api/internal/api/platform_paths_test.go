@@ -43,7 +43,7 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 		"/api/v1/platform/connections/query":                 "/api/v1/projects/proj_platform/connections/query",
 		"/api/v1/platform/members":                           "",
 		"/api/v1/platform/role_assignments":                  "",
-		"/api/v1/platform/deployments/dep_1/rollback":        "/api/v1/projects/proj_platform/deployments/dep_1/rollback",
+		"/api/v1/platform/configuration":                     "/api/v1/projects/proj_platform/configuration",
 		"/api/v1/platform/origins/remove":                    "/api/v1/projects/proj_platform/origins/remove",
 		"/api/v1/platform/invitations":                       "",
 		"/api/v1/platform/invitations/inv_1":                 "",
@@ -91,7 +91,7 @@ func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 		"/api/v1/projects/proj_platform/flows":                      "/api/v1/platform/flows",
 		"/api/v1/projects/proj_platform/auth_attempts":              "/api/v1/platform/auth_attempts",
 		"/api/v1/projects/proj_platform/flow_definitions":           "/api/v1/platform/flow_definitions",
-		"/api/v1/projects/proj_platform/deployments/dep_1/rollback": "/api/v1/platform/deployments/dep_1/rollback",
+		"/api/v1/projects/proj_platform/configuration":              "/api/v1/platform/configuration",
 		"/api/v1/projects/proj_platform/claim/init":                 "",
 		"/api/v1/projects/proj_platformx/users":                     "",
 		"/api/v1/projects/proj_1/users":                             "",
@@ -260,6 +260,37 @@ func TestPlatformTwinsMirrorTheirProjectOperation(t *testing.T) {
 			return true
 		}), "%s: security differs from %s", tw.op.OperationID, of.OperationID)
 	}
+}
+
+// TestEveryPlatformTwinHasARoute: the spec the server embeds and the server's
+// route list are written by one generator, but only the spec comes back from
+// `turbo run generate`. A twin the spec promises without a route answers 404,
+// so a route list left behind fails here: run
+// `go run ./cmd/gen_platform_paths` in apps/api/api.
+func TestEveryPlatformTwinHasARoute(t *testing.T) {
+	t.Parallel()
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	routed := map[string]bool{}
+	for _, route := range platformRoutes {
+		routed[route.Platform] = true
+	}
+	twins := 0
+	for path, item := range doc.Paths {
+		for _, raw := range item {
+			var op struct {
+				PlatformOf string `json:"x-zitadel-platform-of"`
+			}
+			if json.Unmarshal(raw, &op) != nil || op.PlatformOf == "" {
+				continue
+			}
+			twins++
+			assert.True(t, routed[path], "%s is in the spec and has no route", path)
+		}
+	}
+	require.NotZero(t, twins)
 }
 
 // TestToolRequestsAreServedAsTheNetworksAre: the MCP endpoint's in-process

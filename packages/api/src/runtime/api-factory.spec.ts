@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 
-import type { ListDeployments200DeploymentsItem } from "../generated/model";
+import type { ListBranding200BrandingItem } from "../generated/model";
 import type { paging } from "../generated/paging";
 import {
   createZitadelApi,
@@ -31,8 +31,8 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => new Promise((done) => s.close(done))));
 });
 
-/** Answers `GET /deployments` two pages deep, recording each request's URL and bearer. */
-async function deployments(): Promise<{ base: string; requests: string[][] }> {
+/** Answers `GET /branding` two pages deep, recording each request's URL and bearer. */
+async function brandings(): Promise<{ base: string; requests: string[][] }> {
   const requests: string[][] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -41,7 +41,7 @@ async function deployments(): Promise<{ base: string; requests: string[][] }> {
     res.setHeader("content-type", "application/json");
     res.end(
       JSON.stringify({
-        deployments: [{ id: second ? "dep_2" : "dep_1" }],
+        branding: [{ id: second ? "brd_2" : "brd_1" }],
         ...(second ? {} : { next_page_token: "t1" }),
       }),
     );
@@ -82,7 +82,7 @@ async function agents(): Promise<{ base: string; seen: (string | undefined)[] }>
   const server = createServer((req, res) => {
     seen.push(req.headers["user-agent"]);
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ deployments: [] }));
+    res.end(JSON.stringify({ branding: [] }));
   });
   servers.push(server);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -97,9 +97,9 @@ describe("createZitadelClient", () => {
     const second = apiFor({ baseUrl: two.base, userAgent: "zitadel-cli/second" });
 
     await Promise.all([
-      first.listDeployments("proj_1"),
-      second.listDeployments("proj_2"),
-      first.listDeployments("proj_3"),
+      first.listBranding("proj_1"),
+      second.listBranding("proj_2"),
+      first.listBranding("proj_3"),
     ]);
 
     expect(one.seen).toEqual(["zitadel-cli/first", "zitadel-cli/first"]);
@@ -107,44 +107,44 @@ describe("createZitadelClient", () => {
   });
 
   it("walks a paged function's pages with its own base URL and token", async () => {
-    const { base, requests } = await deployments();
-    const elsewhere = await deployments();
+    const { base, requests } = await brandings();
+    const elsewhere = await brandings();
     const client = apiFor({ baseUrl: base, token: "secret" });
     const other = apiFor({ baseUrl: elsewhere.base, token: "other" });
 
     const ids = [];
-    for await (const deployment of client.listDeployments.items("proj_1")) {
-      ids.push(deployment.id);
+    for await (const branding of client.listBranding.items("proj_1")) {
+      ids.push(branding.id);
       // Another client's call between two pages must not redirect the next one.
       if (ids.length === 1) {
-        await other.listDeployments("proj_2");
+        await other.listBranding("proj_2");
       }
     }
 
-    expect(ids).toEqual(["dep_1", "dep_2"]);
+    expect(ids).toEqual(["brd_1", "brd_2"]);
     expect(requests).toEqual([
-      ["/api/v1/projects/proj_1/deployments", "Bearer secret"],
-      ["/api/v1/projects/proj_1/deployments?page_token=t1", "Bearer secret"],
+      ["/api/v1/projects/proj_1/branding", "Bearer secret"],
+      ["/api/v1/projects/proj_1/branding?page_token=t1", "Bearer secret"],
     ]);
-    expect(elsewhere.requests).toEqual([["/api/v1/projects/proj_2/deployments", "Bearer other"]]);
+    expect(elsewhere.requests).toEqual([["/api/v1/projects/proj_2/branding", "Bearer other"]]);
   });
 
   it("keeps two clients' walks apart while both are in flight", async () => {
-    const one = await deployments();
-    const two = await deployments();
+    const one = await brandings();
+    const two = await brandings();
     const first = apiFor({ baseUrl: one.base, token: "one" });
     const second = apiFor({ baseUrl: two.base, token: "two" });
 
-    await Promise.all([first.listDeployments.all("proj_1"), second.listDeployments.all("proj_2")]);
+    await Promise.all([first.listBranding.all("proj_1"), second.listBranding.all("proj_2")]);
 
     expect([one.requests, two.requests]).toEqual([
       [
-        ["/api/v1/projects/proj_1/deployments", "Bearer one"],
-        ["/api/v1/projects/proj_1/deployments?page_token=t1", "Bearer one"],
+        ["/api/v1/projects/proj_1/branding", "Bearer one"],
+        ["/api/v1/projects/proj_1/branding?page_token=t1", "Bearer one"],
       ],
       [
-        ["/api/v1/projects/proj_2/deployments", "Bearer two"],
-        ["/api/v1/projects/proj_2/deployments?page_token=t1", "Bearer two"],
+        ["/api/v1/projects/proj_2/branding", "Bearer two"],
+        ["/api/v1/projects/proj_2/branding?page_token=t1", "Bearer two"],
       ],
     ]);
   });
@@ -152,8 +152,8 @@ describe("createZitadelClient", () => {
   it("types a paged function's items as the response's list entries", () => {
     const client = apiFor({ baseUrl: "http://127.0.0.1:1" });
 
-    expectTypeOf(client.listDeployments.all).returns.resolves.toEqualTypeOf<
-      ListDeployments200DeploymentsItem[]
+    expectTypeOf(client.listBranding.all).returns.resolves.toEqualTypeOf<
+      ListBranding200BrandingItem[]
     >();
   });
 
@@ -162,7 +162,7 @@ describe("createZitadelClient", () => {
     const server = createServer((req, res) => {
       seen.push(req.headers["user-agent"] ?? "");
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ deployments: [] }));
+      res.end(JSON.stringify({ branding: [] }));
     });
     servers.push(server);
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -171,30 +171,30 @@ describe("createZitadelClient", () => {
       userAgent: "zitadel-cli/1.0.0",
     });
 
-    await client.listDeployments("proj_1");
+    await client.listBranding("proj_1");
 
     expect(seen).toEqual(["zitadel-cli/1.0.0"]);
   });
 
   it("applies its response hook to every page", async () => {
-    const { base } = await deployments();
+    const { base } = await brandings();
     const client = apiFor({
       baseUrl: base,
       onResponse: (body) => ({
         ...(body as object),
-        deployments: (body as { deployments: { id: string }[] }).deployments.map((d) => ({
+        branding: (body as { branding: { id: string }[] }).branding.map((d) => ({
           id: d.id.toUpperCase(),
         })),
       }),
     });
 
-    const listed = await client.listDeployments.all("proj_1");
+    const listed = await client.listBranding.all("proj_1");
 
-    expect(listed.map((deployment) => deployment.id)).toEqual(["DEP_1", "DEP_2"]);
+    expect(listed.map((branding) => branding.id)).toEqual(["BRD_1", "BRD_2"]);
   });
 
   it("applies its hooks when the global Promise has been replaced", async () => {
-    const { base } = await deployments();
+    const { base } = await brandings();
     const seen: unknown[] = [];
     const client = apiFor({
       baseUrl: base,
@@ -207,7 +207,7 @@ describe("createZitadelClient", () => {
     // As zone.js does: a subclass the engine's own promises are not instances of.
     globalThis.Promise = class extends Native<unknown> {} as PromiseConstructor;
     try {
-      await client.listDeployments("proj_1");
+      await client.listBranding("proj_1");
     } finally {
       globalThis.Promise = Native;
     }
@@ -216,7 +216,7 @@ describe("createZitadelClient", () => {
   });
 
   it("walks every page when its response hook reshapes them", async () => {
-    const { base } = await deployments();
+    const { base } = await brandings();
     const client = apiFor({
       baseUrl: base,
       onResponse: (body) => {
@@ -225,13 +225,13 @@ describe("createZitadelClient", () => {
       },
     });
 
-    const listed = await client.listDeployments.all("proj_1");
+    const listed = await client.listBranding.all("proj_1");
 
     expect(listed).toHaveLength(2);
   });
 
   it("hands its response hook's failures to its error hook", async () => {
-    const { base } = await deployments();
+    const { base } = await brandings();
     const client = apiFor({
       baseUrl: base,
       onResponse: () => {
@@ -242,7 +242,7 @@ describe("createZitadelClient", () => {
       },
     });
 
-    const listed = client.listDeployments("proj_1");
+    const listed = client.listBranding("proj_1");
 
     await expect(listed).rejects.toThrow("handled");
   });
@@ -255,30 +255,30 @@ describe("createZitadelClient", () => {
       },
     });
 
-    const listed = client.listDeployments.all("proj_1");
+    const listed = client.listBranding.all("proj_1");
 
     await expect(listed).rejects.toThrow("handled");
   });
 
   it("puts a later page's page_token in the query parameters after a path parameter", async () => {
-    const { base, requests } = await twoPages("previews");
+    const { base, requests } = await twoPages("branding");
 
-    await apiFor({ baseUrl: base }).listProjectPreviews.all("proj_1", { limit: 1 });
+    await apiFor({ baseUrl: base }).listBranding.all("proj_1", { limit: 1 });
 
     expect(requests.map(([path]) => path)).toEqual([
-      "/api/v1/projects/proj_1/previews?limit=1",
-      "/api/v1/projects/proj_1/previews?limit=1&page_token=t1",
+      "/api/v1/projects/proj_1/branding?limit=1",
+      "/api/v1/projects/proj_1/branding?limit=1&page_token=t1",
     ]);
   });
 
   it("puts a later page's page_token in query parameters the caller left off", async () => {
-    const { base, requests } = await twoPages("previews");
+    const { base, requests } = await twoPages("branding");
 
-    await apiFor({ baseUrl: base }).listProjectPreviews.all("proj_1");
+    await apiFor({ baseUrl: base }).listBranding.all("proj_1");
 
     expect(requests.map(([path]) => path)).toEqual([
-      "/api/v1/projects/proj_1/previews",
-      "/api/v1/projects/proj_1/previews?page_token=t1",
+      "/api/v1/projects/proj_1/branding",
+      "/api/v1/projects/proj_1/branding?page_token=t1",
     ]);
   });
 
@@ -306,7 +306,7 @@ describe("createZitadelClient", () => {
   it("leaves paging off a function that does not page", () => {
     const client = apiFor({ baseUrl: "http://127.0.0.1:1" });
 
-    expect("items" in client.getDeployment).toBe(false);
+    expect("items" in client.getConfiguration).toBe(false);
   });
 
   it("runs every operation against the client it was made with", () => {
@@ -319,6 +319,6 @@ describe("createZitadelClient", () => {
     const api = apiFor({ baseUrl: "http://127.0.0.1:1" });
 
     expect(Object.isFrozen(api)).toBe(true);
-    expect(Object.isFrozen(api.listDeployments)).toBe(true);
+    expect(Object.isFrozen(api.listBranding)).toBe(true);
   });
 });

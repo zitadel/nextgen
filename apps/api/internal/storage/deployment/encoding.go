@@ -20,6 +20,8 @@ type metadata struct {
 	RollbackTo     *string `json:"rollback_to,omitempty"`
 	DeployedBy     *string `json:"deployed_by,omitempty"`
 	DeployedByType *string `json:"deployed_by_type,omitempty"`
+	GitSHA         *string `json:"git_sha,omitempty"`
+	GitDirty       bool    `json:"git_dirty,omitzero"`
 }
 
 // Row carries the scanned columns of one deployments row.
@@ -41,6 +43,8 @@ func MarshalMetadata(m domain.DeploymentMetadata) ([]byte, error) {
 		Message:    m.Message,
 		RollbackTo: m.RollbackTo,
 		DeployedBy: m.DeployedBy,
+		GitSHA:     m.GitSHA,
+		GitDirty:   m.GitDirty,
 	}
 	if m.DeployedByType != nil {
 		encoded.DeployedByType = new(string(*m.DeployedByType))
@@ -93,6 +97,8 @@ func ToDomain(row Row) (*domain.Deployment, error) {
 			RollbackTo:     encoded.RollbackTo,
 			DeployedBy:     encoded.DeployedBy,
 			DeployedByType: actorType,
+			GitSHA:         encoded.GitSHA,
+			GitDirty:       encoded.GitDirty,
 		},
 		DeployedAt: row.DeployedAt,
 		Targets:    targets,

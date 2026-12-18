@@ -52,34 +52,6 @@ func encodeAddProjectOriginRequest(
 	return nil
 }
 
-func encodeBuildPlatformReleaseRequest(
-	req *BuildReleaseRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeBuildReleaseRequest(
-	req *BuildReleaseRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCompletePlatformUserPasskeyRegistrationRequest(
 	req *FinishUserPasskeyRegistrationRequest,
 	r *http.Request,
@@ -138,20 +110,6 @@ func encodeCreateAuthAttemptRequest(
 
 func encodeCreateAuthAttemptChallengeRequest(
 	req *IssueChallengeRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateDeploymentRequest(
-	req *CreateDeploymentRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -248,36 +206,8 @@ func encodeCreatePlatformAuthAttemptChallengeRequest(
 	return nil
 }
 
-func encodeCreatePlatformDeploymentRequest(
-	req *CreateDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreatePlatformFlowRequest(
 	req *CreateFlowRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreatePlatformReleaseRequest(
-	req *CreateReleaseRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -362,20 +292,6 @@ func encodeCreatePlatformUserPasskeyRegistrationRequest(
 
 func encodeCreateProjectRequest(
 	req *CreateProjectRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreateReleaseRequest(
-	req *CreateReleaseRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -962,20 +878,6 @@ func encodeRemovePlatformOriginRequest(
 	return nil
 }
 
-func encodeRemovePlatformPreviewRequest(
-	req *RemovePreviewRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeRemoveProjectOriginRequest(
 	req *RemoveProjectOriginReq,
 	r *http.Request,
@@ -984,60 +886,6 @@ func encodeRemoveProjectOriginRequest(
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRemoveProjectPreviewRequest(
-	req *RemovePreviewRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRollbackDeploymentRequest(
-	req OptRollbackDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	if !req.Set {
-		// Keep request with empty body if value is not set.
-		return nil
-	}
-	e := new(jx.Encoder)
-	{
-		if req.Set {
-			req.Encode(e)
-		}
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeRollbackPlatformDeploymentRequest(
-	req OptRollbackDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	if !req.Set {
-		// Keep request with empty body if value is not set.
-		return nil
-	}
-	e := new(jx.Encoder)
-	{
-		if req.Set {
-			req.Encode(e)
-		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)

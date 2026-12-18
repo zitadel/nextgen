@@ -115,9 +115,7 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
 	assert.True(t, operationNamed(t, c, "deleteUser").destructive, "every DELETE")
-	assert.True(t, operationNamed(t, c, "revokeRelease").destructive, "a POST the spec marks")
-	assert.True(t, operationNamed(t, c, "rollbackDeployment").destructive, "a rollback replaces what is live")
-	assert.True(t, operationNamed(t, c, "createDeployment").destructive, "and so does a deployment")
+	assert.True(t, operationNamed(t, c, "removeProjectOrigin").destructive, "a POST the spec marks")
 	assert.True(t, operationNamed(t, c, "setUserPassword").destructive, "a PUT that replaces a credential")
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
@@ -447,10 +445,10 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 		}
 	}
 
-	// buildRelease takes the files of .zitadel/ as written on disk, and its
-	// input repeats the schema of every kind of config; so does the
-	// platform's. publishConfiguration takes the same bundle.
-	assert.Equal(t, []string{"publishPlatformConfiguration", "buildPlatformRelease", "publishConfiguration", "buildRelease"}, heavy)
+	// publishConfiguration takes the files of .zitadel/ as written on disk,
+	// and its input repeats the schema of every kind of config; so does the
+	// platform's.
+	assert.ElementsMatch(t, []string{"publishConfiguration", "publishPlatformConfiguration"}, heavy)
 }
 
 // The tool sets are the spec's tags, each operation in the set of its one
@@ -462,10 +460,10 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_platform_release", "build_release", "connections", "delegations", "deployments", "events",
+		"applications", "branding", "configuration", "connections", "delegations", "events",
 		"flow_definitions", "invitations",
-		"oauth_settings", "platform", "platform_accounts", "policies", "previews", "projects",
-		"publish_configuration", "publish_platform_configuration", "releases",
+		"oauth_settings", "platform", "platform_accounts", "policies", "projects",
+		"publish_configuration", "publish_platform_configuration",
 		"role_assignments", "schemas", "search", "sessions", "teams", "users",
 		"variables",
 	}, sets)
@@ -480,7 +478,7 @@ func TestSetName(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"Users": "users", "Flow Definitions": "flow_definitions", "OAuth Settings": "oauth_settings",
-		"Connections": "connections", "buildRelease": "build_release", "getOAuthSettings": "get_oauth_settings",
+		"Connections": "connections", "publishConfiguration": "publish_configuration", "getOAuthSettings": "get_oauth_settings",
 	} {
 		assert.Equal(t, want, setName(in), in)
 	}

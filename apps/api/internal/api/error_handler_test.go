@@ -259,13 +259,7 @@ var dualSchemeRequests = []struct {
 	{"branding get", http.MethodGet, "/projects/proj_1/branding/brand_1", ""},
 	{"connections query", http.MethodPost, "/projects/proj_1/connections/query", `{}`},
 	{"connection get", http.MethodGet, "/projects/proj_1/connections/idp_1", ""},
-	{"releases list", http.MethodGet, "/projects/proj_1/releases", ""},
-	{"release get", http.MethodGet, "/projects/proj_1/releases/rel_1", ""},
-	{"deployments list", http.MethodGet, "/projects/proj_1/deployments", ""},
-	{"deployment get", http.MethodGet, "/projects/proj_1/deployments/dep_1", ""},
-	{"deployment create", http.MethodPost, "/projects/proj_1/deployments", `{"release_id":"rel_1","targets":["primary"]}`},
-	{"deployment rollback", http.MethodPost, "/projects/proj_1/deployments/dep_1/rollback", `{}`},
-	{"release revoke", http.MethodPost, "/projects/proj_1/releases/rel_1/revoke", ""},
+	{"configuration get", http.MethodGet, "/projects/proj_1/configuration", ""},
 }
 
 func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testing.T) {
@@ -295,13 +289,6 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.GetBrandingOperation,
 		api.QueryConnectionsOperation,
 		api.GetConnectionOperation,
-		api.ListReleasesOperation,
-		api.GetReleaseOperation,
-		api.ListDeploymentsOperation,
-		api.GetDeploymentOperation,
-		api.CreateDeploymentOperation,
-		api.RollbackDeploymentOperation,
-		api.RevokeReleaseOperation,
 	} {
 		require.False(t, sessionCookieOperations[op], "%s must stay off the session-only 401 rewrite", op)
 	}
@@ -539,10 +526,10 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 		{name: "no variant's value", operation: "evaluatePolicy", body: `{"policy":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"policy":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
-		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
+		{name: "a discriminator below the top, in a list", operation: "publishConfiguration", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.ApplyRequest{}, want: []string{"bundle.schemas.kind"}},
 		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
 		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"policy":"sign_up","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
-		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
+		{name: "not the discriminator of a body cut short below the top", operation: "publishConfiguration", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.ApplyRequest{}, want: []string{"bundle.schemas"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -564,7 +551,7 @@ func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	require.Equal(t, map[string]string{"": "policy"}, found["publishPolicy"])
 	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
 	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
-	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["buildRelease"])
+	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["publishConfiguration"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because

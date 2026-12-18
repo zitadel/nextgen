@@ -1,0 +1,68 @@
+title: Configuration
+type: object
+description: |
+  What the project's primary origins serve. Every field is null or empty
+  for a project nothing has been saved to.
+required:
+  - version
+  - applied_at
+  - message
+  - git_sha
+  - git_dirty
+  - resources
+  - origins
+properties:
+  version:
+    description: |
+      Names the configuration the project serves. Opaque. It changes
+      whenever a save changes what the project serves, and saving the same
+      resources again keeps it. Send it as `expected_version` to refuse a
+      save made on top of something else. Null when nothing has been saved.
+    oneOf:
+      - type: string
+        maxLength: 128
+      - type: 'null'
+    example: dep_01KX3RG8A7F0N9WD3P2E4YM5C1
+  applied_at:
+    description: |
+      When the save that made this version live ran. Null when nothing
+      has been saved.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+  message:
+    description: The message that save recorded. Null when it recorded none.
+    oneOf:
+      - type: string
+        maxLength: 1024
+      - type: 'null'
+  git_sha:
+    description: |
+      The commit the save that made this version live sent its files
+      from, when it named one. Null when that save named no commit, as a
+      save through the API or the console does.
+    oneOf:
+      - type: string
+        maxLength: 64
+      - type: 'null'
+  git_dirty:
+    type: boolean
+    description: |
+      Whether the save that named `git_sha` sent files that differ from
+      that commit. False when no save named a commit.
+  resources:
+    type: array
+    description: |
+      Every resource the project serves and the revision of it, sorted by
+      kind and then by handle.
+    items:
+      $ref: served-resource.yaml
+  origins:
+    type: array
+    description: |
+      The primary origins that serve this version, sorted. An origin added
+      since the last save serves nothing until the next save, and one
+      removed since is not listed. Empty when nothing has been saved.
+    items:
+      $ref: ../../components/schemas/origin.yaml
