@@ -97,12 +97,8 @@ describe("invitation create", () => {
 /** The server the command is pointed at, which the test's msw server answers. */
 const SERVER = "https://api.zitadel.example";
 
-/**
- * The confirm question after the name prompt. The keyboard helper clears a
- * text field with Ctrl-U before typing, and the drawn frame keeps that key as
- * the four characters `\x15` ahead of the name.
- */
-const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR = "Create an invitation for \\x15John Doe as editor?";
+/** The confirm question after the prompts for the name and the role. */
+const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR = "Create an invitation for John Doe as editor?";
 
 /** An invitation as the API answers a read of one, in the status a test needs. */
 function stored(
