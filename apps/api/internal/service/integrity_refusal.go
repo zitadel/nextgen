@@ -3,7 +3,9 @@ package service
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -16,7 +18,7 @@ var (
 	// integrityWording keeps release words out of a refusal's messages.
 	integrityWording = strings.NewReplacer(
 		"if the release has none", "if the project has none",
-		"in the release", "in the project",
+		"in the release", "in the configuration",
 		"the release", "the configuration",
 		"a release", "the configuration",
 		"release: ", "",
@@ -83,6 +85,23 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 		if len(failures) > 0 {
 			return failures
 		}
+	}
+	// A document's own refusal maps each location to why: one failure each,
+	// so a save of files names them as the resource's own endpoint would.
+	if locations, ok := err.Details.(map[string]string); ok && len(locations) > 0 {
+		failures := make([]domain.IntegrityFailure, 0, len(locations))
+		for _, location := range slices.Sorted(maps.Keys(locations)) {
+			failures = append(failures, domain.IntegrityFailure{
+				Resource: resource,
+				Rule:     domain.IntegrityRuleInvalid,
+				Field:    location,
+				Message:  integrityWording.Replace(locations[location]),
+			})
+		}
+		return failures
+	}
+	if fields, ok := err.Details.(map[string][]string); ok && len(fields["fields"]) > 0 {
+		message += ": " + strings.Join(fields["fields"], ", ")
 	}
 	failure := domain.IntegrityFailure{Resource: resource, Rule: domain.IntegrityRuleInvalid, Message: message}
 	switch {

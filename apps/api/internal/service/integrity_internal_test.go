@@ -47,3 +47,22 @@ func TestOwnDocumentError(t *testing.T) {
 		})
 	}
 }
+
+// A document's refusal that maps locations to reasons names each location,
+// so a save of files says as much as the resource's own endpoint.
+func TestIntegrityFailuresNameEachLocation(t *testing.T) {
+	t.Parallel()
+
+	got := integrityFailures("application/shop", domain.ErrApplicationInvalid(map[string]string{
+		"/clients/1/secret": "another client in the release names this variable",
+		"/clients/0/secret": "another client in the release names this variable",
+	}, nil))
+	assert.Equal(t, []domain.IntegrityFailure{
+		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/0/secret", Message: "another client in the configuration names this variable"},
+		{Resource: "application/shop", Rule: domain.IntegrityRuleInvalid, Field: "/clients/1/secret", Message: "another client in the configuration names this variable"},
+	}, got)
+
+	immutable := integrityFailures("application/shop", domain.ErrApplicationFieldImmutable([]string{"/clients/0/client_id"}))
+	assert.Len(t, immutable, 1)
+	assert.Contains(t, immutable[0].Message, "/clients/0/client_id")
+}
