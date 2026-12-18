@@ -1,5 +1,13 @@
 # @zitadel/server-sdk-contract
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [[`d1e37fa`](https://github.com/zitadel/nextgen/commit/d1e37fa15fe46fa295a186a37475d3d65f4d7e63), [`6b8f589`](https://github.com/zitadel/nextgen/commit/6b8f5895f946f5d1a27a8a5e8db47247a8f22b99), [`d9a2319`](https://github.com/zitadel/nextgen/commit/d9a2319d54c34744703f71ea8e7d23962c07cb6d), [`6be5a60`](https://github.com/zitadel/nextgen/commit/6be5a60658125ef83effcef507b4ecbaf2c52592), [`ff80c61`](https://github.com/zitadel/nextgen/commit/ff80c61b584eac0a67b049c4df0efcfd26ed821e), [`03b40ae`](https://github.com/zitadel/nextgen/commit/03b40ae22d783d15f26a149eefa471472bbed675)]:
+  - @zitadel/sdk-core@0.12.0
+  - @zitadel/api-mock@0.0.0
+
 ## 0.0.5
 
 ### Patch Changes

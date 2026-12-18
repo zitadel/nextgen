@@ -1,5 +1,12 @@
 # @zitadel/cloud
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [[`4d6a8d3`](https://github.com/zitadel/nextgen/commit/4d6a8d3ba588d743bc8b6d049fa836ea15f5c62e), [`49f2805`](https://github.com/zitadel/nextgen/commit/49f28051866f1bd09659ac91077d0fa687ad23da), [`b9ac9c2`](https://github.com/zitadel/nextgen/commit/b9ac9c24416b7eb5d553709099693ec4ffd9d05c), [`5827104`](https://github.com/zitadel/nextgen/commit/5827104f907d2b4b46dfb0940507b820a3da7744), [`100800e`](https://github.com/zitadel/nextgen/commit/100800e02e7d9021dff1376f8a79a8cf196b82cc), [`8963496`](https://github.com/zitadel/nextgen/commit/8963496998cc826c45d6f4100eca04f5c794ea2e), [`01ddde7`](https://github.com/zitadel/nextgen/commit/01ddde7448154bbbb596dd01c9d8402d32f18d12), [`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4), [`0a3db24`](https://github.com/zitadel/nextgen/commit/0a3db245cd69e417992c9f6a88fe7de79380932a), [`4efcc3c`](https://github.com/zitadel/nextgen/commit/4efcc3cbde7084354b49175ed676bcb7f2312e3d), [`b00aa26`](https://github.com/zitadel/nextgen/commit/b00aa26907494ce0a61df3f13f52fc353703ff67), [`738293d`](https://github.com/zitadel/nextgen/commit/738293d1db20e634b8355edff4a7416fe8049b21)]:
+  - @zitadel/config@0.12.0
+
 ## 0.0.7
 
 ### Patch Changes
