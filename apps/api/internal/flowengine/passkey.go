@@ -1,7 +1,6 @@
 package flowengine
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -50,26 +49,4 @@ func passkeyRegistrationDisplay(resolved domain.FlowResolvedFields, collected ma
 		return "", ""
 	}
 	return label, label
-}
-
-// offersPasskey reports whether the step's passkey sign-in actions are shown.
-// They are, except to a user bound by an external sign-in's collision who has
-// no passkey: the ceremony could only fail for them. This does show whether the
-// bound user has a passkey, which the ceremony itself no longer does (it lists
-// a user's passkeys only after a completed check, and a collision is none);
-// the visitor reached this account through their own external sign-in, and
-// the trade-off is accepted (#3460, out of scope). Anyone else is never asked,
-// so the step does not depend on an account the visitor has not reached.
-func (r *Runtime) offersPasskey(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (bool, error) {
-	if state.CollectedData.SSOConflictConnectionID == "" || state.CollectedData.UserID == "" {
-		return true, nil
-	}
-	if !stepHasActionKind(step, domain.FlowActionKindPasskey) {
-		return true, nil
-	}
-	has, err := r.ssoIdentities.UserHasPasskey(ctx, state.ProjectID, state.CollectedData.UserID)
-	if err != nil {
-		return false, fmt.Errorf("flow state machine: read passkeys of the bound user: %w", err)
-	}
-	return has, nil
 }

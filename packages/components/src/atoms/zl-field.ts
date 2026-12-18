@@ -244,6 +244,23 @@ export class ZlField extends FormAtom {
       "zr-field__wrap--toggle": toggleShown,
     });
 
+    // A wire `hidden` field (invite redeem token) must not paint label chrome:
+    // the orchestrator fills and submits it, and a visible empty control would
+    // look like a broken step.
+    if (this.type === "hidden") {
+      return html`
+        <input
+          type="hidden"
+          id=${this.inputId}
+          data-testid=${ifDefined(this.nativeInputTestId())}
+          name=${this.name}
+          .value=${live(this.value)}
+          ?required=${this.required}
+          ?disabled=${this.isDisabled}
+        />
+      `;
+    }
+
     return html`
       <div class=${rootClass} part="root">
         ${this.renderLabelRow(labelId)}

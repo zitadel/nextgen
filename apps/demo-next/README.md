@@ -129,7 +129,7 @@ The demo imports the package from `dist/`, not source.
 
 | Route      | Behaviour                                                                 |
 | ---------- | ------------------------------------------------------------------------- |
-| `/login`   | `<zitadel-login>` web component; redirects to `/admin` after sign-in     |
+| `/login`   | `<zitadel-login>` web component; redirects to `/admin` after sign-in. `?purpose=invite#token=…` runs the user-activation redeem flow |
 | `/admin`   | Protected — middleware redirects to `/login` if no valid session exists   |
 
 ## How it works

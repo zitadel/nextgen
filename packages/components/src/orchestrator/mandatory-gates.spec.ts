@@ -61,6 +61,28 @@ describe("patchMandatoryGates", () => {
     expect(matches.length).toBe(1);
   });
 
+  it("does not re-inject a primary passkey button when a challenge already mounts zl-passkey", () => {
+    const passkeyStep: CreateFlow201Step = {
+      name: "password",
+      fields: [],
+      actions: [
+        { name: "passkey", kind: "passkey", text_key: "password.action.passkey", primary: true },
+      ],
+      challenge: {
+        method: "passkey",
+        challenge_id: "ch-1",
+        options: { challenge: "AAAA", rpId: "localhost" },
+      },
+      gates: {},
+    };
+    const html =
+      `<zl-passkey ceremony="authenticate" challenge-id="ch-1"></zl-passkey>` +
+      `${mandatoryGatesMarkerComment}`;
+    const out = patchMandatoryGates(html, passkeyStep, locale);
+    expect(out).toContain("<zl-passkey");
+    expect(out).not.toContain("<zl-button");
+  });
+
   it("does not add a zl-field when one already exists for the name", () => {
     const html =
       `<zl-field name="email"></zl-field>` +

@@ -116,6 +116,18 @@
           {% if field_placeholder != "" %}placeholder="{{ field_placeholder }}"{% endif %}
           {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
         ></zl-select>
+      {% when 'hidden' %}
+        {% comment %}
+          Invite redeem and other server-filled secrets: no label, the
+          orchestrator sets the value from sessionStorage and auto-submits.
+        {% endcomment %}
+        <zl-field
+          name="{{ f.name }}"
+          data-testid="zitadel-field-{{ f.name | testid }}"
+          type="hidden"
+          value="{{ f.value }}"
+          {% if f.required %}required{% endif %}
+        ></zl-field>
       {% else %}
         <zl-field
           name="{{ f.name }}"
@@ -172,6 +184,12 @@
 
     {% for a in actions %}
       {% if a.primary %}
+        {% comment %}
+          Passkey-only steps auto-issue a challenge and mount <zl-passkey>,
+          which starts WebAuthn on connect. A primary passkey button would
+          duplicate that ceremony; keep the action for retry after cancel.
+        {% endcomment %}
+        {% unless a.name == 'passkey' and challenge %}
         <zl-button
           hierarchy="primary"
           size="medium"
@@ -183,6 +201,7 @@
           {% comment %} Only the control that started the submit shows progress. {% endcomment %}
           {% if loading %}{% if pending_action == blank or pending_action == a.name %}loading{% endif %}{% endif %}
         ></zl-button>
+        {% endunless %}
       {% endif %}
     {% endfor %}
 
@@ -222,6 +241,7 @@
         <zl-button
           hierarchy="secondary"
           size="medium"
+          type="button"
           block
           action="passkey"
           data-testid="zitadel-action-passkey"

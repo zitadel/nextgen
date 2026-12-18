@@ -499,6 +499,15 @@ func (a *AuthAttempt) hasVerifiedInvitation() bool {
 	return ok
 }
 
+// HasCompletedCheck reports whether the attempt verified anything beyond
+// identifier binding. Used by the flow engine to gate enrollment narrowing
+// (ADR 097 anti-enumeration): a caller with only an email must not infer
+// which methods the account has enrolled. Invitation redeem counts; the
+// bare user factor does not.
+func (a *AuthAttempt) HasCompletedCheck() bool {
+	return a.hasCompletedCheck() || a.hasVerifiedInvitation()
+}
+
 // HasProvisionalRegistrationHandle reports whether the attempt's current
 // registration challenge is provisional and carries the given user handle.
 // This is the only situation in which a caller-supplied handle is known to be

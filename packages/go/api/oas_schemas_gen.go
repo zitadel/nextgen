@@ -47277,6 +47277,13 @@ type FlowStep struct {
 	// The challenge is NOT present on the initial step. It appears only after the user explicitly selects
 	// a ceremony-based action.
 	Challenge OptFlowStepChallenge `json:"challenge"`
+	// When present, the client should run this action once as soon as the step has rendered, without
+	// waiting for a click. The engine sets it after enrollment narrowing leaves a single auto-startable
+	// method: passkey-only, or a single SSO provider with no local fields or passkey action.
+	//
+	// Absent when the visitor should choose among methods. A refused submit that echoes the same step must
+	// not re-run it — the client keeps a one-shot flag (or step fingerprint) for that.
+	AutoAction OptFlowStepAutoAction `json:"auto_action"`
 	// What the user is asked to agree to. Present only on the `consent` step, which the server inserts
 	// into a flow that answers an OAuth authorization request (`auth_request_id`) from a client that is
 	// not the project's own, after the user has signed in and before the client gets its answer. No flow
@@ -47374,6 +47381,11 @@ func (s *FlowStep) GetChallenge() OptFlowStepChallenge {
 	return s.Challenge
 }
 
+// GetAutoAction returns the value of AutoAction.
+func (s *FlowStep) GetAutoAction() OptFlowStepAutoAction {
+	return s.AutoAction
+}
+
 // GetConsent returns the value of Consent.
 func (s *FlowStep) GetConsent() OptFlowStepConsent {
 	return s.Consent
@@ -47447,6 +47459,11 @@ func (s *FlowStep) SetSSOHint(val OptString) {
 // SetChallenge sets the value of Challenge.
 func (s *FlowStep) SetChallenge(val OptFlowStepChallenge) {
 	s.Challenge = val
+}
+
+// SetAutoAction sets the value of AutoAction.
+func (s *FlowStep) SetAutoAction(val OptFlowStepAutoAction) {
+	s.AutoAction = val
 }
 
 // SetConsent sets the value of Consent.
@@ -47580,6 +47597,84 @@ func (s *FlowStepActionKind) UnmarshalText(data []byte) error {
 		return nil
 	case FlowStepActionKindBack:
 		*s = FlowStepActionKindBack
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// When present, the client should run this action once as soon as the step has rendered, without
+// waiting for a click. The engine sets it after enrollment narrowing leaves a single auto-startable
+// method: passkey-only, or a single SSO provider with no local fields or passkey action.
+//
+// Absent when the visitor should choose among methods. A refused submit that echoes the same step must
+// not re-run it — the client keeps a one-shot flag (or step fingerprint) for that.
+type FlowStepAutoAction struct {
+	// `passkey` starts the WebAuthn ceremony (the engine may already have issued a challenge on this
+	// step). `sso` submits the reserved SSO action for `provider_id`.
+	Kind FlowStepAutoActionKind `json:"kind"`
+	// The SSO provider id (`sso_providers[].id`) to auto-start. Present when `kind` is `sso`; absent for
+	// `passkey`.
+	ProviderID OptString `json:"provider_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FlowStepAutoAction) GetKind() FlowStepAutoActionKind {
+	return s.Kind
+}
+
+// GetProviderID returns the value of ProviderID.
+func (s *FlowStepAutoAction) GetProviderID() OptString {
+	return s.ProviderID
+}
+
+// SetKind sets the value of Kind.
+func (s *FlowStepAutoAction) SetKind(val FlowStepAutoActionKind) {
+	s.Kind = val
+}
+
+// SetProviderID sets the value of ProviderID.
+func (s *FlowStepAutoAction) SetProviderID(val OptString) {
+	s.ProviderID = val
+}
+
+// `passkey` starts the WebAuthn ceremony (the engine may already have issued a challenge on this
+// step). `sso` submits the reserved SSO action for `provider_id`.
+type FlowStepAutoActionKind string
+
+const (
+	FlowStepAutoActionKindPasskey FlowStepAutoActionKind = "passkey"
+	FlowStepAutoActionKindSSO     FlowStepAutoActionKind = "sso"
+)
+
+// AllValues returns all FlowStepAutoActionKind values.
+func (FlowStepAutoActionKind) AllValues() []FlowStepAutoActionKind {
+	return []FlowStepAutoActionKind{
+		FlowStepAutoActionKindPasskey,
+		FlowStepAutoActionKindSSO,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FlowStepAutoActionKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FlowStepAutoActionKindPasskey:
+		return []byte(s), nil
+	case FlowStepAutoActionKindSSO:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FlowStepAutoActionKind) UnmarshalText(data []byte) error {
+	switch FlowStepAutoActionKind(data) {
+	case FlowStepAutoActionKindPasskey:
+		*s = FlowStepAutoActionKindPasskey
+		return nil
+	case FlowStepAutoActionKindSSO:
+		*s = FlowStepAutoActionKindSSO
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -52503,6 +52598,7 @@ type GetFlowStepForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type               GetFlowStepForbiddenType
 	InvInviterNotAdmin InvInviterNotAdmin
+	UserRootProtected  UserRootProtected
 }
 
 // GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
@@ -52511,11 +52607,17 @@ type GetFlowStepForbiddenType string
 // Possible values for GetFlowStepForbiddenType.
 const (
 	InvInviterNotAdminGetFlowStepForbidden GetFlowStepForbiddenType = "inv.inviter_not_admin"
+	UserRootProtectedGetFlowStepForbidden  GetFlowStepForbiddenType = "user.root_protected"
 )
 
 // IsInvInviterNotAdmin reports whether GetFlowStepForbidden is InvInviterNotAdmin.
 func (s GetFlowStepForbidden) IsInvInviterNotAdmin() bool {
 	return s.Type == InvInviterNotAdminGetFlowStepForbidden
+}
+
+// IsUserRootProtected reports whether GetFlowStepForbidden is UserRootProtected.
+func (s GetFlowStepForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedGetFlowStepForbidden
 }
 
 // SetInvInviterNotAdmin sets GetFlowStepForbidden to InvInviterNotAdmin.
@@ -52536,6 +52638,27 @@ func (s GetFlowStepForbidden) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok 
 func NewInvInviterNotAdminGetFlowStepForbidden(v InvInviterNotAdmin) GetFlowStepForbidden {
 	var s GetFlowStepForbidden
 	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetUserRootProtected sets GetFlowStepForbidden to UserRootProtected.
+func (s *GetFlowStepForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedGetFlowStepForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if GetFlowStepForbidden is UserRootProtected.
+func (s GetFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedGetFlowStepForbidden returns new GetFlowStepForbidden from UserRootProtected.
+func NewUserRootProtectedGetFlowStepForbidden(v UserRootProtected) GetFlowStepForbidden {
+	var s GetFlowStepForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -75719,6 +75842,52 @@ func (o OptFlowSignupChallengeIssuedEventDelegationType) Get() (v FlowSignupChal
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowSignupChallengeIssuedEventDelegationType) Or(d FlowSignupChallengeIssuedEventDelegationType) FlowSignupChallengeIssuedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowStepAutoAction returns new OptFlowStepAutoAction with value set to v.
+func NewOptFlowStepAutoAction(v FlowStepAutoAction) OptFlowStepAutoAction {
+	return OptFlowStepAutoAction{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowStepAutoAction is optional FlowStepAutoAction.
+type OptFlowStepAutoAction struct {
+	Value FlowStepAutoAction
+	Set   bool
+}
+
+// IsSet returns true if OptFlowStepAutoAction was set.
+func (o OptFlowStepAutoAction) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowStepAutoAction) Reset() {
+	var v FlowStepAutoAction
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowStepAutoAction) SetTo(v FlowStepAutoAction) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowStepAutoAction) Get() (v FlowStepAutoAction, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowStepAutoAction) Or(d FlowStepAutoAction) FlowStepAutoAction {
 	if v, ok := o.Get(); ok {
 		return v
 	}

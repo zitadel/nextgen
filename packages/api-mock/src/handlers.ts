@@ -44,6 +44,8 @@ import {
   consentStep,
   doneStep,
   identifierStep,
+  invitePasswordStep,
+  inviteStep,
   passkeyLoginStep,
   passkeySetupStep,
   passkeyUpsellStep,
@@ -640,6 +642,10 @@ export function setupMockHandlers(
         return withBranding(recoverStep(input));
       case "password":
         return withBranding(passwordStep(input));
+      case "invite":
+        return withBranding(inviteStep(input));
+      case "invite-password":
+        return withBranding(invitePasswordStep(input));
       case "passkey-upsell":
         return withBranding(passkeyUpsellStep(input));
       case "passkey-setup":
