@@ -202,7 +202,8 @@ test("builds and packs only what a generated app installs for the app package se
   const workDir = await mkdtemp(join(tmpdir(), "zitadel-local-registry-"));
   tempDirs.push(workDir);
   const paths = localRegistryPaths(workDir);
-  const env = { PATH: "/bin" };
+  // A PATH dir that does not exist, so no host pnpm decides whether the shim goes on.
+  const env = { PATH: join(repoRoot, "no-pnpm-here") };
   const runCalls = [];
   const packs = [];
 
@@ -240,7 +241,7 @@ test("builds and packs only what a generated app installs for the app package se
     assert.equal(call.command, "pnpm");
     assert.deepEqual(call.args.slice(2), ["pack", "--pack-destination", paths.tarballsDir]);
     assert.deepEqual(call.options.env, withWorkspaceTools(env, { repoRoot }));
-    // With no pnpm on "/bin", the shim that runs `corepack pnpm` stands in for it.
+    // With no pnpm on PATH, the shim that runs `corepack pnpm` stands in for it.
     assert.equal(call.options.env.PATH.split(delimiter)[0], join(repoRoot, "scripts", "shims"));
   }
   assert.deepEqual(
