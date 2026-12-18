@@ -300,7 +300,7 @@ export async function packPublicPackages(options = {}) {
       // runs `corepack pnpm`.
       await runFn("pnpm", ["--dir", dir, "pack", "--pack-destination", tarballsDir], {
         cwd: repoRoot,
-        env: withWorkspaceTools(process.env),
+        env: withWorkspaceTools(process.env, { repoRoot }),
       });
     },
     8,
