@@ -9,6 +9,7 @@ import { makeTestSession } from "@/test/session.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 import { projectOf } from "@/test/project-of";
+import { NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -88,8 +89,8 @@ function stubProject(
   server.use(
     http.get(`${PROJECTS_URL}/:id`, () => HttpResponse.json(record)),
     http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
-    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
-      HttpResponse.json({ deployments: [], next_page_token: null }),
+    http.get(`http://localhost/api/v1/projects/:projectId/configuration`, () =>
+      HttpResponse.json(NOTHING_APPLIED),
     ),
     http.get(`${PROJECTS_URL}/:id/members`, ({ params, request }) => {
       memberReads.push(params.id as string);

@@ -15,6 +15,7 @@ import { THEME_STORAGE_KEY } from "@/theme";
 import { createAppRouter } from "@/router";
 import { server } from "@/test/msw";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
+import { NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -58,7 +59,6 @@ const NAV_ORDER = [
   "Authentication",
   "Login flows",
   "Branding",
-  "Deployments",
   "Events",
   "Project settings",
 ];
@@ -78,7 +78,6 @@ const PLATFORM_ROOT_ORDER = [
   "Authentication",
   "Login flows",
   "Branding",
-  "Deployments",
   "Events",
   "Settings",
 ];
@@ -137,7 +136,7 @@ interface SearchBody {
 const EVENTS = "*/api/v1/projects/:projectId/events";
 // Overview reads the selected project and what its primary origins serve.
 const PROJECT_1 = "*/api/v1/projects/proj_1";
-const DEPLOYMENTS = "*/api/v1/projects/:projectId/deployments";
+const CONFIGURATION = "*/api/v1/projects/:projectId/configuration";
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
   localStorage.clear();
@@ -176,7 +175,7 @@ beforeEach(() => {
         owning_team_id: null,
       }),
     ),
-    http.get(DEPLOYMENTS, () => HttpResponse.json({ deployments: [] })),
+    http.get(CONFIGURATION, () => HttpResponse.json(NOTHING_APPLIED)),
     http.get(EVENTS, () => HttpResponse.json({ events: [] })),
   );
 });
@@ -525,7 +524,7 @@ describe("platform root", () => {
     );
     // A project's own screens, under a project's names, for the platform project.
     expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/users");
-    expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute("href", "/deployments");
+    expect(nav.getByRole("link", { name: "Branding" })).toHaveAttribute("href", "/branding");
     // The root's own screens hold the platform too (D44): Projects is opened
     // with it selected, not the one project, and so are its rows.
     await waitFor(() => expectAtTheRoot(router));
@@ -740,11 +739,9 @@ describe("platform root", () => {
 
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
-      "deploy",
+      "brand",
     );
-    await waitFor(() =>
-      expect(rows(dialog.getByRole("listbox"))).toEqual(["Deployments · Platform"]),
-    );
+    await waitFor(() => expect(rows(dialog.getByRole("listbox"))).toEqual(["Branding · Platform"]));
   });
 
   it("lists the root's screens beside the selected project's in search", async () => {
@@ -753,13 +750,13 @@ describe("platform root", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
-      "deploy",
+      "brand",
     );
     // The project's first, then the root's, each saying where it is.
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
-        "Deployments · console-dev",
-        "Deployments · Platform",
+        "Branding · console-dev",
+        "Branding · Platform",
       ]),
     );
   });

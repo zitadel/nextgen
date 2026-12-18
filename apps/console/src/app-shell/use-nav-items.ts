@@ -64,7 +64,7 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
  * Settings.
  *
  * The platform project is the root, so its screens are a project's own, under
- * a project's names (Teams, Users, Deployments and the rest), each drawn for
+ * a project's names (Teams, Users, Events and the rest), each drawn for
  * the platform project: the row selects it (`project`). Overview is left out,
  * since the root's home is Projects, and so is its Project settings row,
  * whose pages join the root's Settings list (`useSettingsListItems`). Anyone

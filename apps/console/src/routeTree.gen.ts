@@ -21,7 +21,6 @@ import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/ap
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedAuthenticationIndexRouteImport } from './routes/_authed/authentication/index'
 import { Route as AuthedBrandingIndexRouteImport } from './routes/_authed/branding/index'
-import { Route as AuthedDeploymentsIndexRouteImport } from './routes/_authed/deployments/index'
 import { Route as AuthedEventsIndexRouteImport } from './routes/_authed/events/index'
 import { Route as AuthedEventsEventIdRouteImport } from './routes/_authed/events/$eventId'
 import { Route as AuthedFlowDefinitionsIndexRouteImport } from './routes/_authed/flow-definitions/index'
@@ -31,7 +30,6 @@ import { Route as AuthedProjectGeneralRouteImport } from './routes/_authed/proje
 import { Route as AuthedProjectMembersRouteImport } from './routes/_authed/project/members'
 import { Route as AuthedProjectsIndexRouteImport } from './routes/_authed/projects/index'
 import { Route as AuthedProjectsProjectIdRouteImport } from './routes/_authed/projects/$projectId'
-import { Route as AuthedReleasesReleaseIdRouteImport } from './routes/_authed/releases/$releaseId'
 import { Route as AuthedSchemasIndexRouteImport } from './routes/_authed/schemas/index'
 import { Route as AuthedSchemasSchemaIdRouteImport } from './routes/_authed/schemas/$schemaId'
 import { Route as AuthedSettingsIndexRouteImport } from './routes/_authed/settings/index'
@@ -106,11 +104,6 @@ const AuthedBrandingIndexRoute = AuthedBrandingIndexRouteImport.update({
   path: '/branding/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedDeploymentsIndexRoute = AuthedDeploymentsIndexRouteImport.update({
-  id: '/deployments/',
-  path: '/deployments/',
-  getParentRoute: () => AuthedRoute,
-} as any)
 const AuthedEventsIndexRoute = AuthedEventsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -156,11 +149,6 @@ const AuthedProjectsIndexRoute = AuthedProjectsIndexRouteImport.update({
 const AuthedProjectsProjectIdRoute = AuthedProjectsProjectIdRouteImport.update({
   id: '/projects/$projectId',
   path: '/projects/$projectId',
-  getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedReleasesReleaseIdRoute = AuthedReleasesReleaseIdRouteImport.update({
-  id: '/releases/$releaseId',
-  path: '/releases/$releaseId',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSchemasIndexRoute = AuthedSchemasIndexRouteImport.update({
@@ -240,14 +228,12 @@ export interface FileRoutesByFullPath {
   '/project/general': typeof AuthedProjectGeneralRoute
   '/project/members': typeof AuthedProjectMembersRoute
   '/projects/$projectId': typeof AuthedProjectsProjectIdRoute
-  '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/account/': typeof AuthedAccountIndexRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
   '/authentication/': typeof AuthedAuthenticationIndexRoute
   '/branding/': typeof AuthedBrandingIndexRoute
-  '/deployments/': typeof AuthedDeploymentsIndexRoute
   '/events/': typeof AuthedEventsIndexRoute
   '/flow-definitions/': typeof AuthedFlowDefinitionsIndexRoute
   '/project/': typeof AuthedProjectIndexRoute
@@ -273,14 +259,12 @@ export interface FileRoutesByTo {
   '/project/general': typeof AuthedProjectGeneralRoute
   '/project/members': typeof AuthedProjectMembersRoute
   '/projects/$projectId': typeof AuthedProjectsProjectIdRoute
-  '/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/users/$userId': typeof AuthedUsersUserIdRoute
   '/account': typeof AuthedAccountIndexRoute
   '/applications': typeof AuthedApplicationsIndexRoute
   '/authentication': typeof AuthedAuthenticationIndexRoute
   '/branding': typeof AuthedBrandingIndexRoute
-  '/deployments': typeof AuthedDeploymentsIndexRoute
   '/events': typeof AuthedEventsIndexRoute
   '/flow-definitions': typeof AuthedFlowDefinitionsIndexRoute
   '/project': typeof AuthedProjectIndexRoute
@@ -311,14 +295,12 @@ export interface FileRoutesById {
   '/_authed/project/general': typeof AuthedProjectGeneralRoute
   '/_authed/project/members': typeof AuthedProjectMembersRoute
   '/_authed/projects/$projectId': typeof AuthedProjectsProjectIdRoute
-  '/_authed/releases/$releaseId': typeof AuthedReleasesReleaseIdRoute
   '/_authed/schemas/$schemaId': typeof AuthedSchemasSchemaIdRoute
   '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/account/': typeof AuthedAccountIndexRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/authentication/': typeof AuthedAuthenticationIndexRoute
   '/_authed/branding/': typeof AuthedBrandingIndexRoute
-  '/_authed/deployments/': typeof AuthedDeploymentsIndexRoute
   '/_authed/events/': typeof AuthedEventsIndexRoute
   '/_authed/flow-definitions/': typeof AuthedFlowDefinitionsIndexRoute
   '/_authed/project/': typeof AuthedProjectIndexRoute
@@ -349,14 +331,12 @@ export interface FileRouteTypes {
     | '/project/general'
     | '/project/members'
     | '/projects/$projectId'
-    | '/releases/$releaseId'
     | '/schemas/$schemaId'
     | '/users/$userId'
     | '/account/'
     | '/applications/'
     | '/authentication/'
     | '/branding/'
-    | '/deployments/'
     | '/events/'
     | '/flow-definitions/'
     | '/project/'
@@ -382,14 +362,12 @@ export interface FileRouteTypes {
     | '/project/general'
     | '/project/members'
     | '/projects/$projectId'
-    | '/releases/$releaseId'
     | '/schemas/$schemaId'
     | '/users/$userId'
     | '/account'
     | '/applications'
     | '/authentication'
     | '/branding'
-    | '/deployments'
     | '/events'
     | '/flow-definitions'
     | '/project'
@@ -419,14 +397,12 @@ export interface FileRouteTypes {
     | '/_authed/project/general'
     | '/_authed/project/members'
     | '/_authed/projects/$projectId'
-    | '/_authed/releases/$releaseId'
     | '/_authed/schemas/$schemaId'
     | '/_authed/users/$userId'
     | '/_authed/account/'
     | '/_authed/applications/'
     | '/_authed/authentication/'
     | '/_authed/branding/'
-    | '/_authed/deployments/'
     | '/_authed/events/'
     | '/_authed/flow-definitions/'
     | '/_authed/project/'
@@ -535,13 +511,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedBrandingIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/deployments/': {
-      id: '/_authed/deployments/'
-      path: '/deployments'
-      fullPath: '/deployments/'
-      preLoaderRoute: typeof AuthedDeploymentsIndexRouteImport
-      parentRoute: typeof AuthedRoute
-    }
     '/_authed/events/': {
       id: '/_authed/events/'
       path: '/'
@@ -603,13 +572,6 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AuthedProjectsProjectIdRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/releases/$releaseId': {
-      id: '/_authed/releases/$releaseId'
-      path: '/releases/$releaseId'
-      fullPath: '/releases/$releaseId'
-      preLoaderRoute: typeof AuthedReleasesReleaseIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/schemas/': {
@@ -753,14 +715,12 @@ interface AuthedRouteChildren {
   AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
   AuthedFlowDefinitionsDefinitionIdRoute: typeof AuthedFlowDefinitionsDefinitionIdRoute
   AuthedProjectsProjectIdRoute: typeof AuthedProjectsProjectIdRoute
-  AuthedReleasesReleaseIdRoute: typeof AuthedReleasesReleaseIdRoute
   AuthedSchemasSchemaIdRoute: typeof AuthedSchemasSchemaIdRoute
   AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedAccountIndexRoute: typeof AuthedAccountIndexRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedAuthenticationIndexRoute: typeof AuthedAuthenticationIndexRoute
   AuthedBrandingIndexRoute: typeof AuthedBrandingIndexRoute
-  AuthedDeploymentsIndexRoute: typeof AuthedDeploymentsIndexRoute
   AuthedFlowDefinitionsIndexRoute: typeof AuthedFlowDefinitionsIndexRoute
   AuthedProjectsIndexRoute: typeof AuthedProjectsIndexRoute
   AuthedSchemasIndexRoute: typeof AuthedSchemasIndexRoute
@@ -780,14 +740,12 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedFlowDefinitionsDefinitionIdRoute:
     AuthedFlowDefinitionsDefinitionIdRoute,
   AuthedProjectsProjectIdRoute: AuthedProjectsProjectIdRoute,
-  AuthedReleasesReleaseIdRoute: AuthedReleasesReleaseIdRoute,
   AuthedSchemasSchemaIdRoute: AuthedSchemasSchemaIdRoute,
   AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedAccountIndexRoute: AuthedAccountIndexRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedAuthenticationIndexRoute: AuthedAuthenticationIndexRoute,
   AuthedBrandingIndexRoute: AuthedBrandingIndexRoute,
-  AuthedDeploymentsIndexRoute: AuthedDeploymentsIndexRoute,
   AuthedFlowDefinitionsIndexRoute: AuthedFlowDefinitionsIndexRoute,
   AuthedProjectsIndexRoute: AuthedProjectsIndexRoute,
   AuthedSchemasIndexRoute: AuthedSchemasIndexRoute,

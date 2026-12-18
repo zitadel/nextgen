@@ -20,14 +20,14 @@ import { MONO_VALUE, SECTION_HEADING, PAGE_TITLE } from "./typography";
 /**
  * Shared geometry for the console's detail screens, the detail counterpart of
  * `resource-list.tsx`. Resources (Users, Teams, Project settings) and
- * configuration (Login flows, Connections, Releases) draw the same
+ * configuration (Login flows, Connections) draw the same
  * shell: a header, then body cards of labelled rows.
  *
  * Its measurements live in "Resource detail layout" in `docs/styling.md`,
  * which a change to a value here updates too.
  *
  * Every one is headed by {@link DetailHeader}: the title, then one line of
- * identity values. Only resources (projects, teams, users, releases) lead
+ * identity values. Only resources (projects, teams, users) lead
  * the title with an icon tile; configuration has none.
  */
 
@@ -238,7 +238,7 @@ const ROW_RULE = "-mt-px";
  * a rule, 16px between each, and no rule after the last. `as="ul"` makes it a
  * list: each row is wrapped in its `li`, the rule above it inside that item.
  * `container` lays its rows out on the list's own width, for rows nested
- * inside another row's value (a policy's settings in a release). `dense` puts
+ * inside another row's value. `dense` puts
  * 8px either side of the rule instead, for a client's settings in an
  * application.
  */

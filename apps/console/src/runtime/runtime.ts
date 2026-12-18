@@ -61,7 +61,7 @@ export interface ConsoleRuntime {
   /**
    * Whether the server runs its OAuth authorization server (`oauth.enabled`,
    * root ADR 081; ADR 0004 §3, amendment 2026-11-30). While it is off no
-   * issuer answers, whatever a release's OAuth settings say. Absent from a
+   * issuer answers, whatever the project's OAuth settings say. Absent from a
    * server that predates the field, which reads as off.
    */
   oauth_enabled?: boolean;

@@ -104,7 +104,7 @@ export function UserProfileCard({
   const name = schema && schemaId ? schemaDisplayName(schema, schemaId) : undefined;
   // Being on an older revision is normal during a rollout, not an error, so this
   // says what is available rather than ranking the user's revision. The newest may
-  // not be the one a release serves, which is why it never reads "outdated".
+  // not be the one the project serves, which is why it never reads "outdated".
   const newerRevision =
     latestSchemaId !== undefined && ownRevisionId !== undefined && latestSchemaId !== ownRevisionId;
 
