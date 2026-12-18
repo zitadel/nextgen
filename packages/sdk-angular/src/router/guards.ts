@@ -18,6 +18,7 @@ import { ZitadelSessionService } from "../lib/zitadel-session.service.js";
 import {
   hasPendingSignIn,
   rereadsHeldAnswer,
+  sameOriginPath,
   signedInVerdict,
   signedOutVerdict,
   ZitadelRuntimeError,
@@ -165,11 +166,8 @@ async function answer(
  */
 function returnQuery(location: Location, document: Document, url: string): { next?: string } {
   const { origin } = document.location;
-  const target = new URL(location.prepareExternalUrl(url), origin);
-  if (target.origin !== origin || target.pathname.startsWith("//")) {
-    return {};
-  }
-  return { next: `${target.pathname}${target.search}${target.hash}` };
+  const next = sameOriginPath(new URL(location.prepareExternalUrl(url), origin), origin);
+  return next === undefined ? {} : { next };
 }
 
 /**

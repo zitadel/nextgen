@@ -41,16 +41,34 @@ export interface ZitadelSignInOptions {
 }
 
 /**
- * `value` as a path on `page`'s origin, or `undefined` when it is anything else. `<zitadel-login>`
- * checks `next` again when it reads it.
+ * A URL as a path with its query and fragment, when it is on `origin`.
+ *
+ * A path that starts with two slashes is refused, because a browser reads it as another host.
+ * `<zitadel-login>` checks `next` again when it reads it.
+ *
+ * @param url - The URL to read.
+ * @param origin - The origin of the app, such as `document.location.origin`.
+ * @returns The path, query and fragment, or `undefined` when the URL is on another origin.
+ *
+ * @example
+ * ```ts
+ * sameOriginPath(new URL("/reports?tab=open", "https://app.example.com"), "https://app.example.com");
+ * // "/reports?tab=open"
+ * ```
+ */
+export function sameOriginPath(url: URL, origin: string): string | undefined {
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  return url.origin === origin && !path.startsWith("//") ? path : undefined;
+}
+
+/**
+ * `value` as a path on `page`'s origin, or `undefined` when it is anything else.
  */
 function pathOn(value: string, page: string): string | undefined {
   if (!value.startsWith("/") || !URL.canParse(value, page)) {
     return undefined;
   }
-  const url = new URL(value, page);
-  const path = `${url.pathname}${url.search}${url.hash}`;
-  return url.origin === new URL(page).origin && !path.startsWith("//") ? path : undefined;
+  return sameOriginPath(new URL(value, page), new URL(page).origin);
 }
 
 /**
