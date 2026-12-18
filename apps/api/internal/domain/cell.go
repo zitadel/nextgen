@@ -49,7 +49,9 @@ type ProjectPlace int
 
 const (
 	// ProjectHere: the id names this server's cell, or it is the platform
-	// project's, which no cell check applies to.
+	// project's, which no cell check applies to, or, on a server of the
+	// default cell, it is an id a release before cells minted
+	// (LegacyProjectID).
 	ProjectHere ProjectPlace = iota
 	// ProjectElsewhere: the id names another cell.
 	ProjectElsewhere
@@ -65,6 +67,8 @@ func PlaceProject(id, self string) (ProjectPlace, string) {
 	}
 	cellID, ok := ProjectCell(id)
 	switch {
+	case !ok && self == DefaultCellID && LegacyProjectID(id):
+		return ProjectHere, ""
 	case !ok:
 		return ProjectNowhere, ""
 	case cellID != self:
@@ -149,4 +153,15 @@ func RegistryOrigins(patterns, kinds []string) []Origin {
 		origins[i] = Origin{Pattern: pattern, Kind: kind}
 	}
 	return origins
+}
+
+// LegacyProjectID reports whether id is a project id a release before cells
+// minted, proj_<ulid>, with no cell in it. Such projects are in the
+// database of an `all` server that was upgraded, whose cell is the default
+// one (ADR 103 §8): that server holds them, and only that one. A deployment
+// with cells starts from an empty database, so none of its servers holds
+// one.
+func LegacyProjectID(id string) bool {
+	body, ok := strings.CutPrefix(id, string(PrefixProject)+"_")
+	return ok && len(body) == 26 && !strings.Contains(body, "_")
 }
