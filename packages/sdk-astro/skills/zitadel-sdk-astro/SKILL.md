@@ -133,7 +133,9 @@ sign-in or sign-out shows in both. `snapshot.status` is `loading`,
 
 ## Widget props and events
 
-`<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` take their settings as attributes in kebab-case (`purpose`, `post-sign-in-url`, `post-sign-out-url`) and as properties for objects (`project`, `locales`). Their events are DOM events: `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a script listens for with `addEventListener`. The types are exported from `@zitadel/sdk-astro/components`.
+The elements are `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`. Their attributes,
+properties and events are in the package README and in the `components` types. Do not guess an
+attribute or event name.
 
 ## Read these, don't guess
 

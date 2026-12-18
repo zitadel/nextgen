@@ -6,7 +6,8 @@ description: The session, user and account hooks of @zitadel/sdk-remix, which ta
 Remix 3 components have no React lifecycle, so `@zitadel/sdk-remix` has no separate UI SDK. Its hooks use the same names as the other UI SDKs, and each one takes the component handle as its first argument. Pass the handle that your component receives, so the hook can bind the session to that component.
 
 ```tsx
-import { useSession } from "@zitadel/sdk-remix/components";
+import type { Handle } from "remix/component";
+import { useSession } from "@zitadel/sdk-remix";
 
 export function Greeting(handle: Handle) {
   const session = useSession(handle);
