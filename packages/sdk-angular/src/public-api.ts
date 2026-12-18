@@ -18,6 +18,16 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+export { ZITADEL_SESSION_STORE } from "./lib/session-store.token.js";
+export { ZitadelSessionService } from "./lib/zitadel-session.service.js";
+export { ZitadelUserService } from "./lib/zitadel-user.service.js";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { injectSession } from "./lib/hooks/inject-session.js";
 export type { ZitadelSessionResult } from "./lib/hooks/types.js";
 export { injectUser } from "./lib/hooks/inject-user.js";

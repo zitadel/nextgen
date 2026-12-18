@@ -30,7 +30,7 @@ func TestIDPEndpointExamplesAreAccepted(t *testing.T) {
 	schema, err := validator.GetBuiltinSchema(uri)
 	require.NoError(t, err)
 
-	root := filepath.Join("..", "..", "api", "openapi", "endpoints", "idps")
+	root := filepath.Join("..", "..", "api", "openapi", "endpoints", "connections")
 	var documents []example
 	require.NoError(t, filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "methods.yaml") {

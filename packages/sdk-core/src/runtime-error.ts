@@ -5,15 +5,19 @@
  * name. It fails startup loudly, so an app never runs unconfigured: an app without a project id
  * would otherwise treat every session as signed out and look broken for no visible reason.
  *
- * The same class reports a failed session read in the browser, so a caller branches on one error
- * type. The stable codes are:
+ * The same class reports a failed sign-in or sign-out in the browser, so a caller branches on one
+ * error type. The stable codes are:
  *
  * - `E_ZITADEL_CONFIG`: the runtime configuration is missing or invalid.
- * - `E_ZITADEL_SESSION_NO_BROWSER`: `getSession` ran on a server, where the cookie is not
- *   available.
- * - `E_ZITADEL_SESSION_READ_FAILED`: the proxy answered something other than a session or a
- *   signed-out answer.
  * - `E_ZITADEL_HOOK_OUTSIDE_COMPONENT`: a hook ran where its framework cannot clean up after it.
+ * - `E_ZITADEL_NO_BROWSER`: `signIn` or `signOut` ran on a server, where there is no page to act on.
+ * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to.
+ * - `E_ZITADEL_SIGN_OUT_NO_PROJECT`: `signOut` ran before `configureZitadel()`.
+ * - `E_ZITADEL_SIGN_OUT_FAILED`: the session could not be revoked, so the user is still signed in.
+ * - `E_ZITADEL_GUARD_SERVER_RENDER`: a route guard that reads the session in the browser ran during server rendering.
+ * - `E_ZITADEL_GUARD_HASH_ROUTING`: a route guard that returns the visitor to a path ran in an app with hash routing.
+ * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
+ * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *
@@ -41,9 +45,10 @@ export class ZitadelRuntimeError extends Error {
    *
    * @param code - The stable error code.
    * @param message - What is wrong and which variable fixes it.
+   * @param options - The standard error options, such as the `cause`.
    */
-  constructor(code: string, message: string) {
-    super(message);
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "ZitadelRuntimeError";
     this.code = code;
   }

@@ -23,7 +23,7 @@ import type { ForceOptions } from "@/lib/zitadel/resources/schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
- * The identity-provider connections under `.zitadel/idps/`, in path order,
+ * The identity-provider connections under `.zitadel/connections/`, in path order,
  * and offering one as a way to sign in.
  *
  * @remarks
@@ -220,9 +220,9 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * The schema no longer lists it, and no flow that runs against the schema
-   * offers it. The connection file stays, so enabling the provider again does
+   * offers it. The connection file stays, so adding the provider again does
    * not ask for its credentials, and so do the steps the provider's sign-in
-   * used. Disabling a provider again is a no-op.
+   * used. Removing a provider again is a no-op.
    *
    * @param schema - The schema.
    * @param slug - The provider, as typed: a typo is refused, not guessed at.
@@ -256,7 +256,7 @@ export class Connections extends Collection<Connection> {
       .map((flow): Notice => {
         return {
           severity: "info",
-          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you enable.`,
+          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you add.`,
         };
       });
     return new Change({
@@ -503,7 +503,7 @@ export class Connections extends Collection<Connection> {
       {
         severity: "info",
         message:
-          `${kept} stay, so enabling ${slug} again does not ask for its credentials. ` +
+          `${kept} stay, so adding ${slug} again does not ask for its credentials. ` +
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       },
@@ -621,7 +621,7 @@ export class Connections extends Collection<Connection> {
    * Whether a slug is the name of a provider the catalog offers.
    *
    * @remarks
-   * A catalog provider's slug is the provider's own name, which `--provider`
+   * A catalog provider's slug is the provider's own name, which `connection add`
    * names and no flag changes, so only a file in its way can move.
    *
    * @param slug - The slug.
@@ -744,7 +744,7 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * A connection with no `oidc` block leaves both to the variables its slug
-   * derives, which is where enabling it publishes them.
+   * derives, which is where adding it publishes them.
    *
    * @param connection - The connection.
    * @returns The variables, client id first; none for a credential held as a

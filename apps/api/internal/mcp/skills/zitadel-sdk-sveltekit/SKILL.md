@@ -141,6 +141,9 @@ names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Import widgets from `/components`, not `/server` or `/client`.** Those two
   entries load on edge runtimes and export no widgets.
 - **Mount the widgets client-side only.** Their config is set as element
@@ -156,9 +159,8 @@ names and defaults against the installed version rather than assuming.
   browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
-  in place updates every component by itself: the stock session and logout
-  components fire their sign-out event after the server cleared the session, and
-  the hook reads again on it. It does not read again on the flow-complete event,
+  in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that

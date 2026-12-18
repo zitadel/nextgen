@@ -88,17 +88,14 @@
       "branding": {
         "description": "Manage the login branding."
       },
-      "auth-method": {
-        "description": "Configure how users sign in."
+      "sign-in": {
+        "description": "Turn password and passkey sign-in on or off."
       },
-      "auth-method:password": {
+      "sign-in:password": {
         "description": "Turn password sign-in on or off."
       },
-      "auth-method:passkey": {
+      "sign-in:passkey": {
         "description": "Turn passkey sign-in on or off."
-      },
-      "auth-method:sso": {
-        "description": "Add or remove identity providers."
       },
       "settings": {
         "description": "Change the project's protocol settings."
@@ -127,8 +124,8 @@
       "variable": {
         "description": "Manage project variables."
       },
-      "idp": {
-        "description": "Manage identity provider connections."
+      "connection": {
+        "description": "Connect sign-in providers such as Google or Claude."
       },
       "flow-definition": {
         "description": "View login flows."

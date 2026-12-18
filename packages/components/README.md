@@ -318,8 +318,8 @@ cancelable, and a host listener cannot substitute its own navigation. Use it
 to record the hand-off (analytics, a spinner, saving scroll state) before the
 page goes away. The detail carries `waitUntil(promise)`: the widget waits for
 the promises its listeners pass, up to two seconds, before it navigates.
-`zitadel-flow-complete` and `zitadel-signout` carry it too, for the navigation
-that follows them. The framework wrappers surface it as `onFlowRedirect`, except
+`zitadel-flow-complete` carries it too, for the navigation
+that follows it. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
 A login page the OAuth authorization endpoint sends a browser to carries the
@@ -384,7 +384,8 @@ another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session, or when the
 first read fails, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
-another tab of the site signs in or out with the components, when it is attached again, and when
+another tab of the site signs in or out with the components or an SDK's `signOut()`, when it is
+attached again, and when
 the Back button restores the page. It updates in place: a sign-in elsewhere
 shows the user, and a sign-out elsewhere hides the menu. The page itself stays
 where it is; see [Following other tabs](#following-other-tabs) to send it to

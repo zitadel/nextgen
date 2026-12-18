@@ -11,7 +11,7 @@ content:
         - $ref: '../../../components/schemas/errors/dep-variables_not_secret.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/flowdef-invalid.yaml'
-        - $ref: '../../../components/schemas/errors/idp-field_immutable.yaml'
+        - $ref: '../../../components/schemas/errors/conn-field_immutable.yaml'
         - $ref: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_denied.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
@@ -35,7 +35,7 @@ content:
           dep.variables_not_secret: '../../../components/schemas/errors/dep-variables_not_secret.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           flowdef.invalid: '../../../components/schemas/errors/flowdef-invalid.yaml'
-          idp.field_immutable: '../../../components/schemas/errors/idp-field_immutable.yaml'
+          conn.field_immutable: '../../../components/schemas/errors/conn-field_immutable.yaml'
           integrity.mode_invalid: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
           sch.fetch_denied: '../../../components/schemas/errors/sch-fetch_denied.yaml'
           sch.fetch_downgrade: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
@@ -64,8 +64,8 @@ content:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
       flowdef.invalid:
         $ref: '../../../components/examples/errors/flowdef-invalid.yaml'
-      idp.field_immutable:
-        $ref: '../../../components/examples/errors/idp-field_immutable.yaml'
+      conn.field_immutable:
+        $ref: '../../../components/examples/errors/conn-field_immutable.yaml'
       integrity.mode_invalid:
         $ref: '../../../components/examples/errors/integrity-mode_invalid.yaml'
       sch.fetch_denied:

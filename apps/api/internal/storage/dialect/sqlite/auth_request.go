@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt, max_age, login_hint`
+	createAuthRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint`
 	authRequestColumns       = createAuthRequestColumns + `, code_hash, user_id, session_id, code_expires_at`
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
@@ -66,6 +66,7 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		authattempt.EmptyStringArg(strings.Join(request.Prompt, " ")),
 		maxAgeSeconds,
 		authattempt.EmptyStringArg(request.LoginHint),
+		authattempt.EmptyStringArg(request.IDPHint),
 	); err != nil {
 		return wrapError(err)
 	}
@@ -129,7 +130,7 @@ func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID,
 }
 
 // RedeemAuthRequestCode implements [service.AuthRequestStatements].
-func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
+func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	rows, err := s.client.Query(ctx, redeemAuthRequestCodeStmt, projectID, codeHash)
 	if err != nil {
 		return nil, wrapError(err)
@@ -144,15 +145,15 @@ func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projec
 
 func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	var (
-		request                     domain.AuthRequest
-		scopes                      string
-		createdNano                 int64
-		expiresNano                 int64
-		codeHash, userID, sessionID sql.NullString
-		correlationID, resource     sql.NullString
-		prompt, loginHint           sql.NullString
-		maxAgeSeconds               sql.NullInt64
-		codeExpiresNano             sql.NullInt64
+		request                    domain.AuthRequest
+		scopes                     string
+		createdNano                int64
+		expiresNano                int64
+		userID, sessionID          sql.NullString
+		correlationID, resource    sql.NullString
+		prompt, loginHint, idpHint sql.NullString
+		maxAgeSeconds              sql.NullInt64
+		codeExpiresNano            sql.NullInt64
 	)
 	if err := rows.Scan(
 		&request.ProjectID,
@@ -173,7 +174,8 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		&prompt,
 		&maxAgeSeconds,
 		&loginHint,
-		&codeHash,
+		&idpHint,
+		&request.CodeHash,
 		&userID,
 		&sessionID,
 		&codeExpiresNano,
@@ -186,7 +188,6 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	}
 	request.CreatedAt = timeFromUnixNano(createdNano)
 	request.ExpiresAt = timeFromUnixNano(expiresNano)
-	request.CodeHash = codeHash.String
 	request.UserID = userID.String
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String
@@ -198,6 +199,7 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		request.MaxAge = new(time.Duration(maxAgeSeconds.Int64) * time.Second)
 	}
 	request.LoginHint = loginHint.String
+	request.IDPHint = idpHint.String
 	if codeExpiresNano.Valid {
 		request.CodeExpiresAt = new(timeFromUnixNano(codeExpiresNano.Int64))
 	}

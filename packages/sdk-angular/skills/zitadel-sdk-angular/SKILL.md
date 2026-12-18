@@ -25,7 +25,7 @@ takes you through the whole job and sends you here for the Angular part.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19), and `@angular/router` `>=19`, optional, for the route guards. Requires TypeScript ≥ 5.0.
 
 ## Integrate
 
@@ -195,23 +195,28 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```html
 <zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
-The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
+The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete` and `zitadel-flow-redirect` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
+
+- Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-angular/router`. If the app
+  renders on the server, give protected routes `renderMode: RenderMode.Client`.
+  If the app uses hash routing, which `signedIn()` does not support, write a guard of your own on `ZitadelSessionService`. In any other app, do not write one.
 
 - For your own UI (navigation, account menus), read who is signed in with
-  `injectSession()` in a component (it takes no arguments). A route guard or
-  resolver is not a component: there, await `sessionStore().settled()`. Its
+  `injectSession()` in a component (it takes no arguments). In a service or a
+  resolver, inject `ZitadelSessionService` and await its `settled()`. The hook's
   `status`, `session`, `error` and `isRefreshing` are signals. It reads in the
-  browser only: on a server and during hydration it is `loading`, which is
+  browser only: on a server and while a component hydrates it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
-  in place updates every component by itself: the stock session and logout
-  components fire their sign-out event after the server cleared the session, and
-  the hook reads again on it. It does not read again on the flow-complete event,
+  in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
@@ -224,6 +229,10 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
+
+To put another session store behind the hooks, the services and the guards (a
+test, a story), provide the `ZITADEL_SESSION_STORE` injection token in the
+application's providers.
 
 ## Read these, don't guess
 
@@ -240,6 +249,9 @@ exact names, inputs, and props, treat the installed package as authoritative:
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `zitadel-auth-login` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Selector is `zitadel-auth-login`, not `zitadel-login`.** The wrapper's
   selector is `zitadel-auth-login` (and `zitadel-auth-logout`,

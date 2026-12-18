@@ -113,7 +113,7 @@ type integrityVersionHolder struct{ version string }
 var integrityVersionOperations = map[api.OperationName]bool{
 	api.PublishSchemaOperation:         true,
 	api.PublishFlowDefinitionOperation: true,
-	api.PublishIdpOperation:            true,
+	api.PublishConnectionOperation:     true,
 	api.PublishPolicyOperation:         true,
 	api.PublishBrandingOperation:       true,
 }

@@ -34,6 +34,7 @@ describe("package manifest", () => {
     expect(manifest.peerDependencies).toEqual({
       "@angular/common": ">=19",
       "@angular/core": ">=19",
+      "@angular/router": ">=19",
     });
   });
 });
