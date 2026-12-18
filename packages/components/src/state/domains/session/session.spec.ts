@@ -220,6 +220,13 @@ describe("Session", () => {
     expect(session.get().data?.user?.user_id).toBe("bob");
   });
 
+  it("tells the other tabs once a sign-in completes", async ({ session, otherTab: tab }) => {
+    await session.signIn();
+    await tab.caughtUp();
+
+    expect(tab.heard).toEqual([{ change: "signed-in" }]);
+  });
+
   it("changes nothing when the exchange of a sign-in fails", async ({ session }) => {
     await session.settled();
     const before = session.get();
@@ -246,6 +253,7 @@ describe("Session.of", () => {
     },
     { other: "another publishable key", project: { publishableKey: "pk_other" }, same: false },
     { other: "the platform session", project: { platform: true }, same: false },
+    { other: "another url", project: { url: "https://elsewhere.test.invalid" }, same: false },
   ])("returns the same session for $other: $same", ({ project, same }) => {
     expect(Session.of({ ...PROJECT, ...project }) === Session.of(PROJECT)).toBe(same);
   });
@@ -456,6 +464,31 @@ describe("Session.signOut", () => {
       }
     },
   );
+
+  it("keeps showing another project's session when nothing was ended", async ({
+    server,
+    session,
+  }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "sess.project_mismatch" },
+          { status: 403 },
+        );
+      }),
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json(
+          { code: "sess.project_mismatch", message: "sess.project_mismatch" },
+          { status: 403 },
+        );
+      }),
+    );
+    await session.settled();
+
+    await expect(session.signOut()).resolves.toBe(false);
+
+    expect(session.get().data).toEqual({ user: null, otherProject: true });
+  });
 
   it("tells the other tabs once it ended the session", async ({ session, otherTab: tab }) => {
     await session.signOut();

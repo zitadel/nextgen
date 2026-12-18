@@ -165,6 +165,24 @@ describe("createSessionStore()", () => {
     expect(store.getSnapshot()).toBe(store.getServerSnapshot());
   });
 
+  test("shows loading, never an error, while the first read runs", async ({ store, mock }) => {
+    applySession(BOB);
+    const gate = createGate();
+    mock.delayNextSessionReadUntil(gate.promise);
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+
+    await Promise.resolve();
+    gate.open();
+    await store.refresh();
+    unsubscribe();
+
+    expect(seen).not.toContain("error");
+    expect(store.getSnapshot().status).toBe("authenticated");
+  });
+
   test("publishes the answer of a read to its subscribers", async ({ store }) => {
     applySession(null);
     const seen: string[] = [];

@@ -40,7 +40,7 @@ export interface ZitadelSignOutOptions {
  *
  * Afterwards the session hooks and the widgets on the page show the user as signed out, unless
  * `redirectTo` leaves the page: they then keep what they showed until the page is gone. A call that
- * ends nothing gets there without reading the session, so a call from a session subscriber does not
+ * ends nothing gets there without reading the session again, so a call from a session subscriber does not
  * loop, also not while the session cannot be read.
  *
  * Calls made at the same time share one revoke.

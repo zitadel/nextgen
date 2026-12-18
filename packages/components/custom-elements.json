@@ -9558,7 +9558,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "Shows one project's SessionStore in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The session store owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
+          "description": "Shows one project's Session in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The session store owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
           "name": "SessionController",
           "members": [
             {

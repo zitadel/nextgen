@@ -243,6 +243,32 @@ describe("SessionBroadcast", () => {
     await expect(run).resolves.toBeDefined();
   });
 
+  it.for([
+    { when: "absent", channel: undefined },
+    {
+      when: "refused by the browser",
+      channel: class {
+        constructor() {
+          throw new Error("refused");
+        }
+      },
+    },
+  ])("works without a channel when BroadcastChannel is $when", ({ channel }) => {
+    SessionBroadcast.shared()?.close();
+    vi.stubGlobal("BroadcastChannel", channel);
+    try {
+      const broadcast = SessionBroadcast.shared();
+
+      expect(broadcast).not.toBeNull();
+      expect(() => {
+        broadcast?.announce("signed-in");
+      }).not.toThrow();
+    } finally {
+      SessionBroadcast.shared()?.close();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shares one broadcast per page", () => {
     expect(SessionBroadcast.shared()).toBe(SessionBroadcast.shared());
   });

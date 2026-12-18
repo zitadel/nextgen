@@ -142,6 +142,7 @@ export class Session {
       (project.proxyPath ?? "").replace(/\/+$/, ""),
       project.platform === true,
       project.publishableKey ?? "",
+      project.url ?? "",
     ]);
     const known = sessions.get(key);
     if (known) {
@@ -259,6 +260,9 @@ export class Session {
         result: () => {
           if (this.get() !== asked) {
             return undefined;
+          }
+          if (!ended && asked.data?.otherProject) {
+            return asked.data;
           }
           return redirectTo && leavesDocument(redirectTo) ? this.get().data : NOBODY;
         },

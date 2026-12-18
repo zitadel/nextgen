@@ -41,7 +41,7 @@ function sessionErrorDetail(
 }
 
 /**
- * Shows one project's {@link SessionStore} in `<zitadel-session>` and `<zitadel-logout>`, and signs
+ * Shows one project's {@link Session} in `<zitadel-session>` and `<zitadel-logout>`, and signs
  * out through it. The session store owns the read, the answer and the revoke, so this controller
  * holds only what the element renders.
  *

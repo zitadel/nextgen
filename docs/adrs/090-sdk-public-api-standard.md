@@ -276,12 +276,12 @@ Unsubscribing happens when the owner is destroyed.
 
 The page holds one session per project, in `@zitadel/components/session`: the answer, the read of
 `GET /sessions/me` and the sign-out. The session store, `signOut()` and the session and logout widgets all use it, so a
-change made through any of them shows in the others without an event or another read. The answer is kept for
-the rest of the page's life, so a subscriber that comes later reuses it instead of asking again.
+change made through any of them shows in the others without an event or another read. While a subscriber is
+attached the answer is kept, so a subscriber that comes later reuses it instead of asking again.
 `getSnapshot()` never starts a read; only subscribing, `settled()` and `refresh()` do, and a widget when it is attached.
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
-Reads and sign-outs are ordered by one counter. A sign-out that revoked a session outranks every read that
+A sign-out that revoked a session outranks every read that
 started before it answered, and reads again if one of them started after it asked. A sign-out that found no session outranks every read, except one that started after
 it asked and has already answered, because the user can sign in while `signOut()` waits for the server. A failed
 read never replaces a sign-out's answer.
@@ -294,7 +294,7 @@ notification for apps and nothing in the SDKs listens to it. The store does not 
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
-A failed read is an answer: a later subscriber or `settled()` does not read again. A
+A failed first read is tried again by the next subscriber or `settled()`, and if it fails again the snapshot stays as it was. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -328,7 +328,7 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 | Function | Options | Behavior |
 | --- | --- | --- |
 | `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
-| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, tells the other tabs and fires `zitadel-signout` on `document`, otherwise fires nothing, so an app listener can call `signOut()`; either way the widgets and the session store show signed out, because they share the page's session with it; then navigates to an http(s) `redirectTo`. Each request times out after 10 s; calls made at the same time share one request and only one fires the event |
+| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, fires `zitadel-signout` on `document`, otherwise fires nothing; it tells the other tabs when it ended a session or found it already gone while the page showed a user, so an app listener can call `signOut()`; either way the widgets and the session store show signed out, because they share the page's session with it; then navigates to an http(s) `redirectTo`. Each request times out after 10 s; calls made at the same time share one request and only one fires the event |
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
