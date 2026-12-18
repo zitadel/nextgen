@@ -49,17 +49,6 @@ function sessionErrorDetail(
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 export class SessionController implements ReactiveController {
-  display = "";
-
-  identifier = "";
-
-  userId = "";
-
-  /**
-   * `true` once the last read found no session for this host, so there is no one to show.
-   */
-  signedOut = false;
-
   loading = false;
 
   errorMessage = "";
@@ -81,9 +70,9 @@ export class SessionController implements ReactiveController {
   private reported: unknown = null;
 
   /**
-   * Whether the host keeps what it shows, to explain a `post-sign-out-url` it refused to open.
+   * The identity the host was last told about, so it hears of a change once.
    */
-  private refused = false;
+  private shownIdentity = "";
 
   /**
    * Drops the error shown once another tab has changed the session. The session store reads again
@@ -154,6 +143,50 @@ export class SessionController implements ReactiveController {
     this.attach();
   }
 
+  /**
+   * The user the session shows, or `null` for nobody.
+   */
+  private get user() {
+    return this.session?.get().data?.user ?? null;
+  }
+
+  /**
+   * The signed-in user's id, or an empty string.
+   */
+  get userId(): string {
+    return this.user?.user_id ?? "";
+  }
+
+  /**
+   * The signed-in user's display name, or an empty string.
+   */
+  get display(): string {
+    return this.user?.user?.display ?? "";
+  }
+
+  /**
+   * The signed-in user's identifier, or an empty string.
+   */
+  get identifier(): string {
+    return this.user?.user?.identifier ?? "";
+  }
+
+  /**
+   * `true` once the last read found no session for this host, so there is no one to show.
+   */
+  get signedOut(): boolean {
+    const data = this.session?.get().data;
+    return data !== undefined && data.user === null && !data.otherProject;
+  }
+
+  /**
+   * `true` while the host explains a `post-sign-out-url` it refused to open, which it does after
+   * the sign-out has already ended the session.
+   */
+  get refusedRedirect(): boolean {
+    return this.errorMessage === REFUSED;
+  }
+
   /** Single identity line: human-readable name, then identifier, then user id. */
   get label(): string {
     return this.display || this.identifier || this.userId;
@@ -161,17 +194,6 @@ export class SessionController implements ReactiveController {
 
   clearError(): void {
     this.errorMessage = "";
-    this.host.requestUpdate();
-  }
-
-  /**
-   * Forgets the identity the last read named, so a host that renders only for
-   * a signed-in visitor stops rendering once the session is revoked.
-   */
-  clearIdentity(): void {
-    this.display = "";
-    this.identifier = "";
-    this.userId = "";
     this.host.requestUpdate();
   }
 
@@ -187,7 +209,6 @@ export class SessionController implements ReactiveController {
     const allowed = redirectTo === undefined || Session.allows(redirectTo);
     this.loading = true;
     this.errorMessage = "";
-    this.refused = !allowed;
     this.host.requestUpdate();
     try {
       await Session.of(this.resolve().project).signOut({
@@ -197,7 +218,6 @@ export class SessionController implements ReactiveController {
         always: true,
       });
     } catch (error) {
-      this.refused = false;
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
       void emit(this.host, "zitadel-session-error", detail);
@@ -206,10 +226,8 @@ export class SessionController implements ReactiveController {
       this.loading = false;
       this.host.requestUpdate();
     }
-    if (this.refused) {
-      this.errorMessage = REFUSED;
-    }
-    return this.refused;
+    this.errorMessage = allowed ? "" : REFUSED;
+    return !allowed;
   }
 
   /**
@@ -230,13 +248,15 @@ export class SessionController implements ReactiveController {
     if (session === this.session) {
       return;
     }
+    const switched = this.session !== undefined;
     if (this.session) {
       this.unsubscribe?.();
       this.errorMessage = "";
-      this.refused = false;
-      this.show(null, false);
     }
     this.session = session;
+    if (switched) {
+      this.announceIdentity();
+    }
     this.reported = null;
     this.unsubscribe = session.subscribe(() => {
       this.apply(session.get());
@@ -251,16 +271,11 @@ export class SessionController implements ReactiveController {
    * @param state - The session store's state.
    */
   private apply(snapshot: SessionSnapshot): void {
-    const user = snapshot.data?.user ?? null;
-    if (this.refused) {
-      if (!user || user.user_id === this.userId) {
-        return;
-      }
-      this.refused = false;
+    if (snapshot.data?.user && this.refusedRedirect) {
       this.errorMessage = "";
     }
     if (snapshot.data) {
-      this.show(user, !user && !snapshot.data.otherProject);
+      this.announceIdentity();
     }
     if (snapshot.status !== "failed") {
       this.reported = null;
@@ -281,24 +296,13 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Shows who is signed in. No session, or a live session of another project, leaves nobody to show
-   * here.
-   *
-   * @param session - The session to show, or `null` for nobody.
-   * @param noSession - Whether the server answered that there is no session for this host.
+   * Redraws the host, and tells it when the identity it shows is a different one.
    */
-  private show(session: NonNullable<SessionSnapshot["data"]>["user"], noSession: boolean): void {
-    const display = session?.user?.display ?? "";
-    const identifier = session?.user?.identifier ?? "";
-    const userId = session?.user_id ?? "";
-    const changed =
-      userId !== this.userId || display !== this.display || identifier !== this.identifier;
-    this.display = display;
-    this.identifier = identifier;
-    this.userId = userId;
-    this.signedOut = noSession;
+  private announceIdentity(): void {
+    const identity = [this.userId, this.display, this.identifier].join("\n");
     this.host.requestUpdate();
-    if (changed) {
+    if (identity !== this.shownIdentity) {
+      this.shownIdentity = identity;
       this.onIdentityChanged?.();
     }
   }

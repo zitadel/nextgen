@@ -9563,39 +9563,6 @@
           "members": [
             {
               "kind": "field",
-              "name": "display",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "identifier",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "userId",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "signedOut",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "`true` once the last read found no session for this host, so there is no one to show."
-            },
-            {
-              "kind": "field",
               "name": "loading",
               "type": {
                 "text": "boolean"
@@ -9640,13 +9607,13 @@
             },
             {
               "kind": "field",
-              "name": "refused",
+              "name": "shownIdentity",
               "type": {
-                "text": "boolean"
+                "text": "string"
               },
               "privacy": "private",
-              "default": "false",
-              "description": "Whether the host keeps what it shows, to explain a `post-sign-out-url` it refused to open."
+              "default": "\"\"",
+              "description": "The identity the host was last told about, so it hears of a change once."
             },
             {
               "kind": "field",
@@ -9720,6 +9687,58 @@
             },
             {
               "kind": "field",
+              "name": "user",
+              "privacy": "private",
+              "description": "The user the session shows, or `null` for nobody.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "userId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's id, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "display",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's display name, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "identifier",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's identifier, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "signedOut",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "`true` once the last read found no session for this host, so there is no one to show.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "refusedRedirect",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "`true` while the host explains a `post-sign-out-url` it refused to open, which it does after\nthe sign-out has already ended the session.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "label",
               "type": {
                 "text": "string"
@@ -9735,16 +9754,6 @@
                   "text": "void"
                 }
               }
-            },
-            {
-              "kind": "method",
-              "name": "clearIdentity",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Forgets the identity the last read named, so a host that renders only for\na signed-in visitor stops rendering once the session is revoked."
             },
             {
               "kind": "method",
@@ -9801,30 +9810,14 @@
             },
             {
               "kind": "method",
-              "name": "show",
+              "name": "announceIdentity",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "parameters": [
-                {
-                  "name": "session",
-                  "type": {
-                    "text": "NonNullable<SessionSnapshot[\"data\"]>[\"user\"]"
-                  },
-                  "description": "The session to show, or `null` for nobody."
-                },
-                {
-                  "name": "noSession",
-                  "type": {
-                    "text": "boolean"
-                  },
-                  "description": "Whether the server answered that there is no session for this host."
-                }
-              ],
-              "description": "Shows who is signed in. No session, or a live session of another project, leaves nobody to show\nhere."
+              "description": "Redraws the host, and tells it when the identity it shows is a different one."
             }
           ],
           "events": [

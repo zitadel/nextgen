@@ -329,9 +329,6 @@ export class ZitadelLogout extends ZitadelConfigured {
   private async doLogout(): Promise<void> {
     const refused = await this.session.signOut(this.postSignOutUrl || undefined);
     this.open = refused || this.session.errorMessage !== "";
-    if (refused && this.templateMode) {
-      this.session.clearIdentity();
-    }
     this.projectTemplate();
   }
 
@@ -341,7 +338,7 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   override render() {
-    if (!this.session.userId) {
+    if (!this.session.userId && !this.session.refusedRedirect) {
       return nothing;
     }
     if (this.templateMode) {

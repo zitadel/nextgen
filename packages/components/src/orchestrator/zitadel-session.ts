@@ -131,9 +131,7 @@ export class ZitadelSession extends ZitadelSurface {
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    if (await this.session.signOut(this.postSignOutUrl || undefined)) {
-      this.session.clearIdentity();
-    }
+    await this.session.signOut(this.postSignOutUrl || undefined);
   }
 
   private handleLogout(event: Event): void {
@@ -142,7 +140,7 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   override render() {
-    if (this.session.signedOut) {
+    if (this.session.signedOut && !this.session.refusedRedirect) {
       return nothing;
     }
     // Static template, so widget polarity is a plain binding — unlike
