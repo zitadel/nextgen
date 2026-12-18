@@ -15,6 +15,7 @@
 - **Never subscribe per call in an environment injection context.** It outlives the call, so calls
   share their injector's binding from `SharedResources`, which ends when that injector is destroyed.
 - **Read the session store through `ZITADEL_SESSION_STORE`.** Calling `sessionStore()` or
-  `userStore()` in a service, a guard or a hook bypasses the application's provider.
+  `userStore()` in a service, a guard or a hook bypasses the application's provider. The one
+  exception is `src/lib/user-store.token.ts`, which maps the page's session store to the page's user store.
 - **`@angular/router` is an optional peer.** Import it only under `src/router/`, the
   `./router` entry, never from the `.` entry.

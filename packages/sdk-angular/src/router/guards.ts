@@ -170,8 +170,9 @@ const PENDING_SIGN_IN_PARAMS = ["auth_request", "flow"];
  */
 export interface ZitadelSignedInOptions {
   /**
-   * The path of the app's sign-in route, as a router URL: without the base href. It may carry a
-   * query of its own.
+   * The path of the app's sign-in route, as a router URL: without the base href, unlike the
+   * `loginPath` of `signIn()`, which navigates the browser and includes it. It may carry a query of
+   * its own.
    *
    * @defaultValue `"/login"`
    * @example

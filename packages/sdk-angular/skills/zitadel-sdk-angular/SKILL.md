@@ -206,7 +206,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
 - Protect a route with `signedIn()` and keep the sign-in page for signed-out
   visitors with `signedOut()`, both from `@zitadel/sdk-angular/router`. If the app
   renders on the server, give protected routes `renderMode: RenderMode.Client`.
-  Do not write a guard of your own, except in an app with hash routing, which `signedIn()` does not support: write that one on `ZitadelSessionService`.
+  If the app uses hash routing, which `signedIn()` does not support, write a guard of your own on `ZitadelSessionService`. In any other app, do not write one.
 
 - For your own UI (navigation, account menus), read who is signed in with
   `injectSession()` in a component (it takes no arguments). In a service or a
