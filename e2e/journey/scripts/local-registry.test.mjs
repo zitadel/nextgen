@@ -231,12 +231,12 @@ test("builds and packs only what a generated app installs for the app package se
   });
   assert.ok(!runCalls.some((call) => call.args.includes("@zitadel/release#pack")));
   assert.deepEqual(
-    packs.map((call) => call.args[2]).sort(),
+    packs.map((call) => call.args[1]).sort(),
     APP_RELEASE_PACKAGES.map((pkg) => pkg.dir).sort(),
   );
   for (const call of packs) {
-    assert.equal(call.command, "corepack");
-    assert.deepEqual(call.args.slice(3), ["pack", "--pack-destination", paths.tarballsDir]);
+    assert.equal(call.command, "pnpm");
+    assert.deepEqual(call.args.slice(2), ["pack", "--pack-destination", paths.tarballsDir]);
     assert.equal(call.options.env, env);
   }
   assert.deepEqual(
@@ -278,7 +278,7 @@ test("packs a CI journey's own set from the builds turbo ran, without a turbo ru
   });
 
   assert.ok(!runCalls.some((call) => call.command === "turbo"));
-  assert.deepEqual(packs.map((call) => call.args[2]).sort(), packageDirs);
+  assert.deepEqual(packs.map((call) => call.args[1]).sort(), packageDirs);
   assert.deepEqual(
     runCalls.find((call) => call.args[0] === "e2e/journey/scripts/verify-tarballs.mjs").args,
     [
@@ -310,7 +310,7 @@ test("copies the tarballs every journey shares and packs only the journey's own"
       runCalls.push({ command, args });
     },
     runCapture: async (_command, args) => {
-      packs.push(args[2]);
+      packs.push(args[1]);
       return { stdout: "", stderr: "" };
     },
     shared: { dirs: ["apps/cli"], tarballsDir: sharedDir },
