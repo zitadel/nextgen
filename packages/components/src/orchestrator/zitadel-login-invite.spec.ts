@@ -1,18 +1,11 @@
-import {
-  INVITATION_FIELD,
-  setupMockHandlers,
-  type MockHandle,
-} from "@zitadel/api-mock";
+import { INVITATION_FIELD, setupMockHandlers, type MockHandle } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-login.js";
-import {
-  clearLoginInvitationToken,
-  readLoginInvitationToken,
-} from "./invitation-token.js";
+import { clearLoginInvitationToken, readLoginInvitationToken } from "./invitation-token.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 const API_BASE = "https://flow.test.invalid";
