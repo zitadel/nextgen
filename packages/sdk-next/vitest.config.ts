@@ -44,14 +44,8 @@ function clientReferences(): Plugin {
   };
 }
 
-const SIGN_OUT_SPEC = "src/__tests__/sign-out.test.ts";
-
 /** The specs that mount components in a real DOM; every other spec runs in Node. */
-const domSpecs = [
-  "src/__tests__/components.test.tsx",
-  "src/__tests__/useAuth.test.tsx",
-  SIGN_OUT_SPEC,
-];
+const domSpecs = ["src/__tests__/components.test.tsx", "src/__tests__/useAuth.test.tsx"];
 
 export default defineConfig({
   cacheDir: ".vitest",

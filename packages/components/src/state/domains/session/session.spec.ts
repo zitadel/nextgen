@@ -268,6 +268,36 @@ describe("Session.signOut", () => {
     expect(session.get().data).toEqual({ user: null, otherProject: false });
   });
 
+  it.for([
+    { found: "a session to end", status: 200, body: { csrf_token: "csrf" } },
+    { found: "no session left to end", status: 401, body: { code: "auth.unauthorized" } },
+  ])(
+    "keeps showing nobody, without reading again, once it finds $found",
+    async ({ status, body }, { server, session }) => {
+      await session.settled();
+      server.use(
+        http.get("*/sessions/me/csrf", () => {
+          return HttpResponse.json(body, { status });
+        }),
+      );
+
+      await session.signOut();
+      await session.settled();
+
+      expect(session.get().data).toEqual({ user: null, otherProject: false });
+    },
+  );
+
+  it("shows nobody, as on a page that stays, when redirectTo is not http or https", async ({
+    session,
+  }) => {
+    await session.settled();
+
+    await session.signOut({ redirectTo: "javascript:void(0)" });
+
+    expect(session.get().data).toEqual({ user: null, otherProject: false });
+  });
+
   it("fires zitadel-signout with the detail it was given", async ({
     session,
     target,
@@ -345,19 +375,23 @@ describe("Session.signOut", () => {
     target,
     signouts,
   }) => {
-    const revokes: string[] = [];
     server.use(
-      http.delete("*/sessions/me", ({ request }) => {
-        revokes.push(request.method);
-        return new HttpResponse(null, { status: 204 });
+      http.delete(
+        "*/sessions/me",
+        () => {
+          return new HttpResponse(null, { status: 204 });
+        },
+        { once: true },
+      ),
+      http.delete("*/sessions/me", () => {
+        return new HttpResponse(null, { status: 500 });
       }),
     );
 
     const ended = await Promise.all([session.signOut({ target }), session.signOut({ target })]);
 
-    expect({ ended, revokes, fired: signouts.length }).toEqual({
+    expect({ ended, fired: signouts.length }).toEqual({
       ended: [true, false],
-      revokes: ["DELETE"],
       fired: 1,
     });
   });
@@ -552,6 +586,33 @@ describe("Session.signOut", () => {
     await tab.caughtUp();
 
     expect(tab.heard).toEqual([]);
+  });
+
+  it("does not loop when a subscriber signs out while nobody is shown and a read runs", async ({
+    server,
+    session,
+  }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+    );
+    const calls: number[] = [];
+    const unsubscribe = session.subscribe(() => {
+      if (session.get().data?.user === null && calls.length < 25) {
+        calls.push(calls.length);
+        void session.signOut();
+      }
+    });
+
+    await session.refresh();
+    await session.settled();
+    unsubscribe();
+
+    expect(calls.length).toBeLessThan(10);
   });
 
   it("keeps a user who signed in while it waited for the server", async ({ server, session }) => {

@@ -73,8 +73,6 @@ change needs a changeset, and the whole train versions together.
   `sdk-core` checks it.
 - **Write shared cases once**, in `@zitadel/server-sdk-contract` or
   `@zitadel/client-sdk-contract`; an SDK's spec holds its glue and own cases.
-- **The exception is `sign-out.test.ts`,** byte-identical in every framework SDK by decision. Change all
-  copies together; only the `sign-out.entry.ts` beside each may differ.
 - **One Agent Skill per framework SDK**, at `<pkg>/skills/<name>/SKILL.md`,
   plus `skills/zitadel-components/SKILL.md` for `@zitadel/components`; the
   top-level `skills/zitadel` routes to them. A new framework SDK adds its

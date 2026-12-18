@@ -249,7 +249,10 @@ function snapshotOf(
 class SessionView implements ZitadelSessionStore {
   private readonly source: ZitadelSessionStoreSource;
 
-  private readonly listeners = new Set<(snapshot: ZitadelSessionSnapshot) => void>();
+  private readonly listeners = new Map<
+    (snapshot: ZitadelSessionSnapshot) => void,
+    ZitadelSessionSnapshot
+  >();
 
   private session: Session | null = null;
 
@@ -306,8 +309,9 @@ class SessionView implements ZitadelSessionStore {
    */
   readonly subscribe = (listener: (snapshot: ZitadelSessionSnapshot) => void): (() => void) => {
     const store = this.connect();
-    this.listeners.add(listener);
-    notify(listener, this.getSnapshot());
+    const snapshot = this.getSnapshot();
+    this.listeners.set(listener, snapshot);
+    notify(listener, snapshot);
     void store?.settled();
     return () => {
       this.listeners.delete(listener);
@@ -352,9 +356,7 @@ class SessionView implements ZitadelSessionStore {
           state: null,
           snapshot: Object.freeze(failedSession(snapshot, { reason: "no_project" })),
         };
-        for (const listener of [...this.listeners]) {
-          notify(listener, this.shown.snapshot);
-        }
+        this.tell(this.shown.snapshot);
       }
       return null;
     }
@@ -364,15 +366,24 @@ class SessionView implements ZitadelSessionStore {
         : new Session(project, this.source.events);
     this.session = store;
     store.subscribe(() => {
-      const before = this.shown.snapshot;
-      const snapshot = this.getSnapshot();
-      if (snapshot !== before) {
-        for (const listener of [...this.listeners]) {
-          notify(listener, snapshot);
-        }
-      }
+      this.tell(this.getSnapshot());
     });
     return store;
+  }
+
+  /**
+   * Gives every listener the snapshot it was not given yet. Each listener keeps the last snapshot it
+   * was given, so a read of {@link getSnapshot} by anyone else cannot swallow a change.
+   *
+   * @param snapshot - The newest snapshot.
+   */
+  private tell(snapshot: ZitadelSessionSnapshot): void {
+    for (const [listener, told] of [...this.listeners]) {
+      if (told !== snapshot && this.listeners.has(listener)) {
+        this.listeners.set(listener, snapshot);
+        notify(listener, snapshot);
+      }
+    }
   }
 }
 

@@ -104,6 +104,28 @@ describe("createSessionStore()", () => {
     expect(seen).toEqual(["authenticated"]);
   });
 
+  it("tells subscribers about a change that another reader saw first", async () => {
+    const project = { projectId: "outside-read", proxyPath: "/__nextgen" };
+    applySession({ project_id: "outside-read", user_id: "user-1" });
+    const session = Session.of(project);
+    const store = createSessionStore({ config: () => project, events: document });
+    const outsider = session.subscribe(() => {
+      store.getSnapshot();
+    });
+    const seen: string[] = [];
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+    await store.settled();
+
+    applySession(null);
+    await store.refresh();
+    unsubscribe();
+    outsider();
+
+    expect(seen.at(-1)).toBe("unauthenticated");
+  });
+
   test("reads nothing more when a later subscriber finds a failed read", async ({
     unconfigured,
   }) => {

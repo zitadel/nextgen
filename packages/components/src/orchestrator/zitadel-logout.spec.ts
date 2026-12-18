@@ -418,13 +418,13 @@ describe("<zitadel-logout>", () => {
     shadowQuery<HTMLButtonElement>(element, ".trigger").click();
     await element.updateComplete;
     shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await new Promise((resolve) => setTimeout(resolve, 32));
-    await element.updateComplete;
 
-    expect([
-      element.shadowRoot?.querySelector(".trigger") ?? null,
-      element.shadowRoot?.querySelector(".error-bar")?.textContent?.trim(),
-    ]).toEqual([null, "Refused to navigate: the target URL must use http or https."]);
+    await vi.waitFor(() => {
+      expect([
+        element.shadowRoot?.querySelector(".trigger") ?? null,
+        element.shadowRoot?.querySelector(".error-bar")?.textContent?.trim(),
+      ]).toEqual([null, "Refused to navigate: the target URL must use http or https."]);
+    });
   });
 
   it("projects no template when there is no active session", async () => {

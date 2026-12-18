@@ -245,7 +245,9 @@ export class Session {
     const keepsShown =
       (!ended && asked.data?.otherProject === true) ||
       (redirectTo !== undefined && leavesDocument(redirectTo));
-    if (this.get() !== asked) {
+    const current = this.get();
+    const answerChanged = current.status !== asked.status || current.data !== asked.data;
+    if (answerChanged) {
       void this.store.refresh();
     } else if (keepsShown && asked.data) {
       this.store.show(asked.data);

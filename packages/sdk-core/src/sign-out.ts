@@ -30,7 +30,8 @@ export interface ZitadelSignOutOptions {
  * you pass one.
  *
  * When the call ends a session, it tells the other tabs of the site and fires `zitadel-signout` on
- * `document`. The event bubbles to `window`, and its `display` and `identifier` are empty. Nothing
+ * `document`. The event bubbles to `window`, and its `display` and `identifier` name the user the page
+ * showed. Nothing
  * waits for its listeners: if something must finish before the user is signed out, do it before
  * you call `signOut()`.
  *
