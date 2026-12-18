@@ -180,10 +180,26 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 
 		init := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/init", secret, `{}`)
 		require.Equal(t, http.StatusCreated, init.status, init.body)
+		// Before the claim the person has no grant on it, and us1 keeps the
+		// platform's answer saying so.
+		before := withCookie(t, us1Server, http.MethodGet, "/api/v1/projects/"+id, ada.cookie, "")
+		require.Equal(t, http.StatusNotFound, before.status, before.body)
 		completed := withCookie(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/complete", ada.cookie,
 			`{"challenge_id":"`+init.body["challenge_id"].(string)+`"}`)
 		require.Equal(t, http.StatusOK, completed.status, completed.body)
 		assert.Equal(t, ada.teamID, completed.body["team_id"])
+
+		// The claim drops that answer: the project is theirs at once, not
+		// once the answer is 10 s old.
+		after := withCookie(t, us1Server, http.MethodGet, "/api/v1/projects/"+id, ada.cookie, "")
+		require.Equal(t, http.StatusOK, after.status, after.body)
+
+		// A claimed project's events are shown on its cell, which has no
+		// grants and reads the claim from its registry.
+		listed := withCookie(t, us1Server, http.MethodGet, "/api/v1/projects/"+id+"/events?event_type=project.created", ada.cookie, "")
+		require.Equal(t, http.StatusOK, listed.status, listed.body)
+		events, _ := listed.body["events"].([]any)
+		assert.Len(t, events, 1, listed.body)
 
 		held, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
 		require.NoError(t, err)
@@ -265,6 +281,32 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
 		require.Equal(t, http.StatusOK, set.status, set.body)
 		assert.Nil(t, set.body["default_residency"])
+	})
+
+	t.Run("a team's default residency that takes no new projects is refused, not moved", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":"us1"}`)
+		require.Equal(t, http.StatusOK, set.status, set.body)
+		drained, err := platform.db.Statements().SetCellState(ctx, "us1", cell.CellActive, cell.CellDraining, time.Now())
+		require.NoError(t, err)
+		require.True(t, drained)
+		defer func() {
+			_, err := platform.db.Statements().SetCellState(ctx, "us1", cell.CellDraining, cell.CellActive, time.Now())
+			require.NoError(t, err)
+			token, _ := ada.pat(t, platform)
+			set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
+			require.Equal(t, http.StatusOK, set.status, set.body)
+		}()
+
+		token, _ = ada.pat(t, platform)
+		got := create(t, us1Server, token, "")
+		assert.Equal(t, http.StatusBadRequest, got.status, got.body)
+		assert.Equal(t, domain.ErrProjectResidencyUnknown().Code, got.body["code"])
+		assert.Contains(t, got.body["message"], "us1, takes no new projects")
+		got = create(t, us1Server, token, "?residency=us1")
+		assert.Equal(t, http.StatusBadRequest, got.status, got.body)
+		got = create(t, platformServer, token, "?residency=eu1")
+		assert.Equal(t, http.StatusCreated, got.status, got.body, "a named active residency still creates")
 	})
 
 	t.Run("a credential the platform refuses drops the project", func(t *testing.T) {

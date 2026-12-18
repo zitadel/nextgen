@@ -171,6 +171,13 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 	return client.CompleteClaim(ctx, req)
 }
 
+// ForgetProject implements [service.PlatformClaimer].
+func (p *platformClaimer) ForgetProject(projectID string) {
+	if client := p.client.Load(); client != nil {
+		client.ForgetProject(projectID)
+	}
+}
+
 // cellPlacement is where a server of cfg's role creates projects (ADR 103
 // §11): an `all` server keeps every one where it runs; a cell, the
 // platform's built-in one included, creates those of its own residency.
