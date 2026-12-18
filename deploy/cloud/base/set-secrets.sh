@@ -20,7 +20,8 @@
 # only while that user does not exist, so a new document reaches new
 # databases only. Previews pick a new database URL up on their next deploy;
 # production pins every secret's version (deploy/cloud/production/env.sh),
-# so a rotation there also needs that file changed. Give production a root
+# so a rotation there also needs that file changed, and a new database
+# password breaks the running services until that change deploys. Give production a root
 # admin password of its own: leave ADMIN_PASSWORD unset.
 #
 # ADMIN_PASSWORD is the root admin's password; without it the script makes

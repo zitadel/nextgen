@@ -81,18 +81,33 @@ first deploy is checked at the balancer's address. Bringing it up, in order:
 
 2. Run `infra.yml` on `main` with `apply`. Its output
    `production_dns_records` names the two records for the domain's zone.
-3. Add the certificate's CNAME (`_acme-challenge.preview.zitadel.com`) only,
-   and wait until `gcloud certificate-manager certificates describe
-   production --project=zitadel-cloud-production` says `ACTIVE`.
-4. `deploy/cloud/base/set-secrets.sh production`, once (every secret at
-   version 1, which `deploy/cloud/production/env.sh` pins).
+3. Check that `zitadel.com` has no CAA record, or one that allows
+   `pki.goog` (Google Trust Services issues the certificate). Add the
+   certificate's CNAME (`_acme-challenge.preview.zitadel.com`) only, keep it
+   for good (renewals use it), and wait until `gcloud certificate-manager
+   certificates describe production --project=zitadel-cloud-production`
+   says `ACTIVE`.
+4. `deploy/cloud/base/set-secrets.sh production`, once: every secret at
+   version 1, which `deploy/cloud/production/env.sh` pins. A second full
+   run writes version 2 and a new database password, which the pinned
+   version 1 no longer matches: after any run, compare
+   `gcloud secrets versions list <secret> --project=zitadel-cloud-production`
+   with `env.sh`.
 5. Set the repository variables `CLOUD_PRODUCTION_ADDRESS` (the balancer's
-   address) and `CLOUD_PRODUCTION` = `on`.
+   address) and `CLOUD_PRODUCTION` = `on`, and copy what staging's bucket
+   already holds, so an older commit promoted later finds its chunks too:
+
+   ```sh
+   gcloud storage cp --recursive --no-clobber \
+     "gs://zitadel-cloud-staging-assets/*" gs://zitadel-cloud-production-assets/
+   ```
+
 6. Let one push to `main` deploy staging (it now also uploads to
    production's asset bucket), then run `cloud-promote.yml` and merge its
    pull request: `cloud-production.yml` deploys and checks
    `https://preview.zitadel.com` at the balancer's address.
-7. Point the domain's A record at the address, then delete
+7. Lower the TTL of `preview.zitadel.com` ahead of time, then replace its
+   CNAME to Vercel with an A record to the address, and delete
    `CLOUD_PRODUCTION_ADDRESS`.
 
 ## Running it by hand
