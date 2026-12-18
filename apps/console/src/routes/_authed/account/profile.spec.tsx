@@ -23,7 +23,9 @@ beforeEach(() => {
   _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
   // A linked account names its connection by id; the connections name it.
   server.use(
-    http.post("*/api/v1/projects/:projectId/idps/query", () => HttpResponse.json({ idps: [] })),
+    http.post("*/api/v1/projects/:projectId/connections/query", () =>
+      HttpResponse.json({ connections: [] }),
+    ),
   );
 });
 
@@ -379,9 +381,9 @@ describe("settings profile, generated from the schema", () => {
           ],
         }),
       ),
-      http.post("*/api/v1/projects/:projectId/idps/query", () =>
+      http.post("*/api/v1/projects/:projectId/connections/query", () =>
         HttpResponse.json({
-          idps: [{ id: "idp_google", definition: { display_name: "Google" } }],
+          connections: [{ id: "idp_google", definition: { display_name: "Google" } }],
         }),
       ),
     );

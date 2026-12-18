@@ -72,9 +72,8 @@ loader is not a component: there, await `sessionStore().settled()` in the
 browser. It reads in the browser only: on a server and during hydration it is
 `loading`, which is unknown, not signed out, and its `error` status means no
 answer yet, so never redirect to sign-in on `error` and keep no auth state of
-your own. A sign-out in place updates every component by itself: the stock
-session and logout components fire their sign-out event after the server cleared
-the session, and the hook reads again on it. It does not read again on the
+your own. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the
 flow-complete event, which fires before the sign-in is exchanged for the session
 cookie; an app that completes a sign-in in place and exchanges the handoff
 itself calls `refresh` once its exchange is done. It reads the project that
@@ -182,7 +181,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />
 ```
 
-When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates.
+When your callback for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates. Nothing waits for a `zitadel-signout` callback, because that event carries no `waitUntil`.
 
 ## Read these, don't guess
 

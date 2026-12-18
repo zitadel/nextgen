@@ -12,6 +12,7 @@ import {
   checkOpaqueSessionToken,
   clearSessionCheckCache,
   filterResponseHeaders,
+  assertLoginPath,
   loginRedirectUrl,
   matchesRoutes,
   jwtNamesProject,
@@ -2234,4 +2235,17 @@ describe("the middleware module's imports", () => {
 
     expect(source).not.toContain('from "./config.js"');
   });
+});
+
+describe("assertLoginPath", () => {
+  it.each(["/login", "/app/login", "/login?theme=dark"])("accepts %s", (loginPath) => {
+    expect(() => assertLoginPath(loginPath)).not.toThrow();
+  });
+
+  it.each(["https://evil.com/phish", "//evil.com", "login", "", "/\\evil.com"])(
+    "refuses %s",
+    (loginPath) => {
+      expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
+    },
+  );
 });

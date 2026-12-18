@@ -288,10 +288,10 @@ describe("onThePlatform", () => {
   it("runs the platform's own operation, dropping the project argument", async ({ server }) => {
     const arrived = answering(server, 200, { id: "idp_1" });
 
-    await onThePlatform(aClient()).getIdp("proj_ignored", "idp_1");
+    await onThePlatform(aClient()).getConnection("proj_ignored", "idp_1");
 
     expect(arrived.map(({ url }) => url)).toEqual([
-      "http://localhost:8080/api/v1/platform/idps/idp_1",
+      "http://localhost:8080/api/v1/platform/connections/idp_1",
     ]);
   });
 

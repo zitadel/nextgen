@@ -27,7 +27,7 @@ properties:
       - a team: its name
       - a schema: its `title`, else its `objectType`, else its `id`
       - a flow definition: its name
-      - an identity provider connection: its `display_name`, else its `slug`
+      - a connection: its `display_name`, else its `slug`
       - an application: its `name`, else its `slug`
     example: Ann Lee
   subtitle:

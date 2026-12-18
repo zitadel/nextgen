@@ -25,11 +25,12 @@ type AuthAttemptService interface {
 	// in.UserSchemaURL; it is empty otherwise, and always when
 	// in.UserSchemaURL is.
 	Start(ctx context.Context, in CreateAttemptInput) (attemptID, sessionUserID string, err error)
-	// Usable reports whether the attempt still takes submissions: it has
-	// neither expired nor been handed off.
+	// Usable reports whether the attempt still takes submissions: it exists,
+	// has not expired and has not been handed off.
 	Usable(ctx context.Context, projectID, attemptID string) (bool, error)
 	// Completed reports whether the attempt has proven who the person is: it
-	// is usable, and a handoff of it would succeed.
+	// is usable, and a handoff of it would succeed. It returns
+	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error

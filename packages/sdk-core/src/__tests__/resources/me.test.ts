@@ -387,6 +387,27 @@ describe("self-scoped stores on a page, as the signed-in user changes", () => {
     expect(store.getSnapshot().data).toBeNull();
   });
 
+  onPage(
+    "read again after a sign-out when the session was answered before they followed it",
+    async () => {
+      configureZitadel(PROJECT);
+      applySession(BOB);
+      await sessionStore().refresh();
+      const session = createSessionStore({ config: () => PROJECT, events: document });
+      const changes: string[] = [];
+      const stop = followSession(session, () => {
+        changes.push(session.getSnapshot().status);
+        return [];
+      });
+
+      applySession(null);
+      await sessionStore().refresh();
+      stop();
+
+      expect(changes).toEqual(["unauthenticated"]);
+    },
+  );
+
   onPage("read once when the session gives its first answer", async ({ requests }) => {
     configureZitadel(PROJECT);
     applySession(BOB);

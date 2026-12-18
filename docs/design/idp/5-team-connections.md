@@ -26,7 +26,7 @@ configuration, the sign-in and the limits.
 | Team | A group of users inside a Project. In the app's Project, a Team stands for one customer of the app, such as Acme. |
 | Provider | The system where a company keeps its accounts, such as Okta or Entra ID. Also called identity provider or IdP. |
 | Connection | Tells Zitadel how to talk to one provider. It has a slug: a short name that schemas and steps use to point to it. |
-| Project connection | A connection for the whole Project. This is the only kind that exists today. "Sign in with Google" is one. It is a config file under `.zitadel/idps/`. |
+| Project connection | A connection for the whole Project. This is the only kind that exists today. "Sign in with Google" is one. It is a config file under `.zitadel/connections/`. |
 | Team connection | A connection that belongs to exactly one Team. This is new. It is written through the API and is not in the config folder. |
 | Flow definition | A config file that describes the steps of a sign-in or a registration. A Project can have several, and the server picks one for each visitor. |
 | Flow | One sign-in or registration of one visitor, step by step. The app starts it with `POST /projects/{project_id}/flows`. |
@@ -99,7 +99,7 @@ API contract story adds them
 ### The connection names the Team
 
 ```http
-POST /projects/<id of the app's Project>/idps HTTP/1.1
+POST /projects/<id of the app's Project>/connections HTTP/1.1
 
 {
   "idp": {
@@ -127,8 +127,8 @@ two kinds differ in how they are written:
 
 | | Project connection | Team connection |
 | --- | --- | --- |
-| Where it lives | A file in `.zitadel/idps/` | On the server only |
-| Who writes it | `zitadel deploy` | `POST /projects/{project_id}/idps`, the call behind `zitadel idp create` |
+| Where it lives | A file in `.zitadel/connections/` | On the server only |
+| Who writes it | `zitadel deploy` | `POST /projects/{project_id}/connections`, the call behind `zitadel connection create` |
 | Which revision a sign-in uses | The one the live release holds | The newest one |
 | The provider's client secret | A project variable that the file names | Sent with the write, stored beside the connection |
 
@@ -161,7 +161,7 @@ belongs to one customer, not to the developer's configuration.
   retired connection on again.
 
 The price: a team connection has no pull request and no `deploy --dry-run`
-preview. `zitadel idp list` and the Console show it. A development Project
+preview. `zitadel connection list` and the Console show it. A development Project
 and a production Project each get their own team connections, each created by
 its own call.
 
@@ -190,7 +190,7 @@ write carries the secret:
   keeps it. So switching a connection off does not need the secret again.
 - A team connection holds no reference to a project variable. Its
   `client_id` is written out, and the server refuses a reference there.
-- `publishIdp` gets the mark `x-zitadel-takes-secret`, as ADR 094 §5 asks for
+- `publishConnection` gets the mark `x-zitadel-takes-secret`, as ADR 094 §5 asks for
   an operation whose body holds a secret. The mark is on the operation, so
   it also holds for a write of a project connection.
 - A sign-in that is in flight while the secret or the `client_id` is
@@ -612,7 +612,7 @@ leaves it out. The server rejects the field on a project connection.
 is switched off as today: remove its slug from the schema and from the flow.
 
 A change of `enabled` is a new revision of the connection, written with
-`POST /projects/{project_id}/idps`. It takes effect at once, for every sign-in that starts after
+`POST /projects/{project_id}/connections`. It takes effect at once, for every sign-in that starts after
 the write. No deployment is needed.
 
 Before this change, the IdP notes said two things about such a field:
@@ -696,7 +696,7 @@ deployed to both Projects without a change.
 
 A Team can be deactivated after its connection was written. The connection
 stays stored and is no longer offered, because the button needs a Team that
-is active. `zitadel idp list` and the Console still show it.
+is active. `zitadel connection list` and the Console still show it.
 
 Deactivation is final: a deactivated Team cannot be activated again. A new
 Team needs a new connection. The users of the old connection are deactivated
@@ -711,7 +711,7 @@ with the Team, because the Team owns them.
 | A person who works with two customers cannot use the second customer's provider. | The same. | The same. |
 | A Team that changes its provider locks out its existing users. | See [What a provider change costs today](#what-a-provider-change-costs-today). | Later: "Existing-account linking". |
 | Deactivating a Team is final, and it deactivates the users of its connection. | The Team owns these users, and a deactivated Team cannot be activated again. | A new Team and a new connection, for new people only. |
-| A team connection is not in the config folder. It has no pull request and no `deploy --dry-run` preview. | It is written through the API, see [Why a team connection is not a file](#why-a-team-connection-is-not-a-file). | `zitadel idp list` and the Console show it. |
+| A team connection is not in the config folder. It has no pull request and no `deploy --dry-run` preview. | It is written through the API, see [Why a team connection is not a file](#why-a-team-connection-is-not-a-file). | `zitadel connection list` and the Console show it. |
 | A provider change is two writes. Between them, the Team's page shows no provider of the Team. | Only one connection per Team is enabled, and the server checks this at each write. | Do the two writes one after the other. |
 | A Team's page with SSO only has nothing to click while its connection is off. | A step with only the switch is valid. | `deploy` warns about such a step. |
 | A Team cannot show less than the page of an app that has its own flow definition. | An app's flow definition wins over a Team's. | None in this epic. |
@@ -742,7 +742,7 @@ For the people who build the stories. Paths are relative to `apps/api`.
 | A release holds one revision per resource. | `Pointers` of `Release` in `internal/domain/release.go` |
 | A connection gets into a release when the deployment sends its file, or when a schema or a step names its slug. A release holds at most 50 resources. | `Build`, `autoPinReferences` and `maxReleasePointers` in `internal/service/release_build.go` |
 | A sign-in finds a connection only through the release today. | `pinnedIDPConnection` in `internal/service/flow_sso_provider_resolver.go` |
-| `POST /projects/{project_id}/idps` creates a connection, or a new revision when the slug exists. | `publishIdp` in `api/openapi/endpoints/idps/methods.yaml` |
+| `POST /projects/{project_id}/connections` creates a connection, or a new revision when the slug exists. | `publishConnection` in `api/openapi/endpoints/connections/methods.yaml` |
 | A deployment freezes the project's variables, and the callback reads the client secret from that set. | `resolveDeploymentVariableSet` in `internal/service/deployment_variables.go`, `resolveClientSecret` in `internal/service/flow_sso_callback.go` |
 | An application is declared in a release or registered through the API. | `IsDeclared` in `internal/domain/application.go` |
 | A user that a Team owns. | `CreateUserInput.LifecycleOwnerTeamID` in `internal/service/user.go` |

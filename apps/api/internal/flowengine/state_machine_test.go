@@ -1098,7 +1098,8 @@ func sessionFlowDefinition() *domain.FlowDefinition {
 		ID:         "def-session",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
-			domain.FlowDefinitionPurposeLogin: "verify",
+			domain.FlowDefinitionPurposeLogin:    "verify",
+			domain.FlowDefinitionPurposeRegister: "verify",
 		},
 		Steps: []domain.FlowDefinitionStep{
 			{
@@ -1133,8 +1134,15 @@ func sessionFlowDefinition() *domain.FlowDefinition {
 }
 
 // startSessionFlow starts sessionFlowDefinition for a session of userID on
-// attemptID.
+// attemptID, for the login purpose.
 func startSessionFlow(t *testing.T, w *flowTestWorld, attemptID, userID string) *flowengine.State {
+	t.Helper()
+	return startSessionFlowFor(t, w, domain.FlowDefinitionPurposeLogin, attemptID, userID)
+}
+
+// startSessionFlowFor starts sessionFlowDefinition for a session of userID on
+// attemptID, for purpose.
+func startSessionFlowFor(t *testing.T, w *flowTestWorld, purpose domain.FlowDefinitionPurpose, attemptID, userID string) *flowengine.State {
 	t.Helper()
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
@@ -1149,7 +1157,7 @@ func startSessionFlow(t *testing.T, w *flowTestWorld, attemptID, userID string) 
 		Times(1)
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    sessionFlowDefinition(),
-		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Purpose:       purpose,
 		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
 		UserSchemaURL: defaultSchemaURL,
 	})
@@ -1307,5 +1315,79 @@ func TestFlowStateMachine_SessionFlow_PasskeyRegisterChecksThePasswordOnItsStep(
 		assert.Nil(t, issued.Step.Error)
 		require.NotNil(t, issued.Step.Challenge)
 		assert.True(t, issued.State.PendingChallenge.Provisional)
+	})
+
+	// The provisional user of a rejected ceremony does not exist: the retry
+	// is provisional again and checks no password against it.
+	t.Run("a retry after a rejected provisional registration is provisional again", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlow(t, w, attemptID, "")
+		w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Times(0)
+		w.authAttemptService.EXPECT().
+			IssueChallenge(gomock.Any(), issuesChallenge(func(_ flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
+				return params.UserID == ""
+			})).
+			Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: "user_new", Options: []byte(`{}`), Provisional: true}, nil).
+			Times(2)
+		w.authAttemptService.EXPECT().VerifyChallenge(gomock.Any(), gomock.Any()).Return("", domain.ErrAuthAttemptProofRejected(nil))
+
+		issued, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		require.NotNil(t, issued.Step.Challenge)
+		rejected, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), issued.State, flowengine.SubmitInput{
+			Action: flowengine.ActionPasskeyRegister,
+			ChallengeResponse: &flowengine.ChallengeResponse{
+				ChallengeID: "reg-1",
+				Method:      flowengine.ChallengeMethodPasskeyRegister,
+				Proof:       []byte(`{}`),
+			},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, rejected.Step.Error)
+		assert.Empty(t, rejected.State.CollectedData.UserID, "the provisional user is dropped")
+
+		retried, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), rejected.State, register)
+		require.NoError(t, err)
+		assert.Nil(t, retried.Step.Error)
+		require.NotNil(t, retried.Step.Challenge)
+		assert.True(t, retried.State.PendingChallenge.Provisional)
+	})
+
+	// Outside a session the flow's user is the one it identified: the
+	// password is checked against that user.
+	t.Run("an identified user's password is checked", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlow(t, w, attemptID, "")
+		state.CollectedData.UserID = userID
+		gomock.InOrder(
+			w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Return(domain.ErrAuthAttemptProofRejected(nil)),
+			w.authAttemptService.EXPECT().IssueChallenge(gomock.Any(), gomock.Any()).Times(0),
+		)
+
+		refused, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		require.NotNil(t, refused.Step.Error)
+		assert.Equal(t, flowengine.StepErrorInvalidCredentials, *refused.Step.Error)
+		assert.Nil(t, refused.Step.Challenge)
+	})
+
+	// A sign-up step's password is the one the new user chooses, not one to
+	// sign in with: it is kept, not checked.
+	t.Run("a register step keeps the password it collects", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlowFor(t, w, domain.FlowDefinitionPurposeRegister, attemptID, userID)
+		w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Times(0)
+		w.authAttemptService.EXPECT().
+			IssueChallenge(gomock.Any(), gomock.Any()).
+			Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: "user_new", Options: []byte(`{}`), Provisional: true}, nil)
+
+		issued, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		assert.Nil(t, issued.Step.Error)
+		require.NotNil(t, issued.Step.Challenge)
+		assert.Contains(t, issued.State.CollectedData.AuthMethods, domain.AuthMethodPassword)
 	})
 }

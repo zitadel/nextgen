@@ -18,7 +18,7 @@ import (
 //	{endpoint}/x/{set,...}/readonly
 //
 // A set is the operations of one of the spec's tags, named in snake_case
-// (identity_providers), or all of them (all). A tool too heavy for a list
+// (connections), or all of them (all). A tool too heavy for a list
 // every session carries (toolBudget) is in no tag's set: it is in a set of
 // its own, named after its operation (build_release), and listed only where
 // the URL names that set. The platform's own operations (platform,

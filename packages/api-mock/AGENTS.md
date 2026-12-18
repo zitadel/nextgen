@@ -26,7 +26,7 @@ which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
 - Credential fields are keyed by the schema pointer `x-auth-methods#password`
   (`PASSWORD_FIELD`), never `"password"`, which the server refuses with
   `req.invalid`.
-- The steps `zitadel auth-method sso enable` adds (`register-sso`,
+- The steps `zitadel connection add` adds (`register-sso`,
   `sso-conflict`) follow
   [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
   which the CLI's `applySsoToFlow` test keeps in step with the generator.
@@ -111,7 +111,7 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
 - It is the one seam every framework's session read tests through, so a new SDK that gains
-  `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
+  a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.
 
 ## Branding

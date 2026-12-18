@@ -178,10 +178,10 @@ const (
 	EventTypeApplicationUpdated             EventType = "application.updated"
 	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
-	EventTypeIDPCreated EventType = "idp.created"
-	EventTypeIDPUpdated EventType = "idp.updated"
+	EventTypeIDPCreated EventType = "connection.created"
+	EventTypeIDPUpdated EventType = "connection.updated"
 
-	EventTypeIDPIdentityLinkCreated EventType = "idp.identity_link.created"
+	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
@@ -206,6 +206,8 @@ const (
 	// An auth attempt refused to enroll a passkey for an existing user whose
 	// checks in the attempt do not allow it (ADR 097 §4.3, rule 1).
 	EventTypeAuthFactorPasskeyEnrollmentRefused EventType = "auth.factor.passkey.enrollment_refused"
+	EventTypeAuthFactorPasskeyRemoved           EventType = "auth.factor.passkey.removed"
+	EventTypeAuthFactorPasskeyRenamed           EventType = "auth.factor.passkey.renamed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).
