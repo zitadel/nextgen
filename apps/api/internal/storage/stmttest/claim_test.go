@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -20,7 +21,7 @@ func newTestChallenge(t *testing.T, projectID string) *domain.ClaimChallenge {
 	challenge, err := domain.NewClaimChallenge(
 		"chal-"+uniqueSuffix(t),
 		projectID,
-		domain.NewHashed("secret-"+uniqueSuffix(t)),
+		domaintest.Hashed(t, "secret-"+uniqueSuffix(t)),
 		time.Now().Add(time.Hour),
 	)
 	require.NoError(t, err)

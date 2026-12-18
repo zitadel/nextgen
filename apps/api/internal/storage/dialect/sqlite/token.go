@@ -253,7 +253,7 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 		expiresAtNano                    sql.NullInt64
 		tokenType                        string
 		createdNano                      int64
-		name, secretHash, clientID       sql.NullString
+		name, clientID                   sql.NullString
 	)
 	if err := rows.Scan(append([]any{
 		&token.ProjectID,
@@ -267,7 +267,7 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 		&expiresAtNano,
 		&createdNano,
 		&name,
-		&secretHash,
+		&token.SecretHash,
 		&clientID,
 	}, extra...)...); err != nil {
 		return nil, err
@@ -306,9 +306,6 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 	token.CreatedAt = timeFromUnixNano(createdNano)
 	if name.Valid {
 		token.Name = name.String
-	}
-	if secretHash.Valid {
-		token.SecretHash = domain.NewHashed(secretHash.String)
 	}
 	if clientID.Valid {
 		token.ClientID = clientID.String

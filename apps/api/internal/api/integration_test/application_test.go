@@ -12,9 +12,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	api "go.zitadel.com/zitadel/v5/api"
+
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
-	api "go.zitadel.com/zitadel/v5/api"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 )
 
 func TestPublishApplication(t *testing.T) {
@@ -253,7 +255,7 @@ func TestPublishApplicationIdempotencyKey(t *testing.T) {
 		require.NoError(t, err)
 		hashes := make([]string, len(secrets))
 		for i, secret := range secrets {
-			hashes[i] = rawHash(secret.SecretHash)
+			hashes[i] = domaintest.RawHash(t, secret.SecretHash)
 		}
 		return hashes
 	}

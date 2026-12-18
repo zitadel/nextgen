@@ -148,11 +148,11 @@ func maxAgeSecondsArg(maxAge *time.Duration) *int64 {
 
 func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 	var (
-		request                     domain.AuthRequest
-		codeHash, userID, sessionID *string
-		correlationID, resource     *string
-		prompt, loginHint, idpHint  *string
-		maxAgeSeconds               *int64
+		request                    domain.AuthRequest
+		userID, sessionID          *string
+		correlationID, resource    *string
+		prompt, loginHint, idpHint *string
+		maxAgeSeconds              *int64
 	)
 	if err := row.Scan(
 		&request.ProjectID,
@@ -168,7 +168,7 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 		&request.BindingHash,
 		&request.CreatedAt,
 		&request.ExpiresAt,
-		&codeHash,
+		&request.CodeHash,
 		&userID,
 		&sessionID,
 		&request.CodeExpiresAt,
@@ -191,7 +191,6 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 	if prompt != nil {
 		request.Prompt = strings.Fields(*prompt)
 	}
-	request.CodeHash = domain.NewHashed(gu.Value(codeHash))
 	request.UserID = gu.Value(userID)
 	request.SessionID = gu.Value(sessionID)
 	return &request, nil

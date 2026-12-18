@@ -251,7 +251,7 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 		sessionID, oidcSessionID, samlID *string
 		scope                            []string
 		expiresAt                        *time.Time
-		name, secretHash, clientID       *string
+		name, clientID                   *string
 	)
 	if err := row.Scan(append([]any{
 		&token.ProjectID,
@@ -265,7 +265,7 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 		&expiresAt,
 		&token.CreatedAt,
 		&name,
-		&secretHash,
+		&token.SecretHash,
 		&clientID,
 	}, extra...)...); err != nil {
 		return nil, err
@@ -284,9 +284,6 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 	token.ExpiresAt = expiresAt
 	if name != nil {
 		token.Name = *name
-	}
-	if secretHash != nil {
-		token.SecretHash = domain.NewHashed(*secretHash)
 	}
 	if clientID != nil {
 		token.ClientID = *clientID

@@ -10,6 +10,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics/metricstest"
@@ -60,7 +61,7 @@ func TestPasswordResult(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, passwordResult(domain.NewHashed(tt.updated), tt.err))
+			assert.Equal(t, tt.want, passwordResult(domaintest.Hashed(t, tt.updated), tt.err))
 		})
 	}
 }
