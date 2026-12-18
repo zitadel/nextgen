@@ -13456,6 +13456,15 @@
               "description": "Whether `zitadel-signout` is being dispatched. A listener that calls `signOut()` again meanwhile\ngets `false` at once, so it neither fires the event again nor sends another request."
             },
             {
+              "kind": "field",
+              "name": "keptEnded",
+              "type": {
+                "text": "SessionData | undefined"
+              },
+              "privacy": "private",
+              "description": "The data of the user a sign-out already ended while the page kept showing them, so a later call\nfor the same shown user does not fire the event or tell the other tabs again."
+            },
+            {
               "kind": "method",
               "name": "of",
               "static": true,

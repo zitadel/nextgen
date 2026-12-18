@@ -10,8 +10,9 @@ export const REFUSED = "Refused to navigate: the target URL must use http or htt
  * @returns Whether it is an `http:` or `https:` URL, which rules out `javascript:` and `data:`.
  */
 export function isHttpUrl(target: string): boolean {
-  return (
-    URL.canParse(target, document.baseURI) &&
-    /^https?:$/.test(new URL(target, document.baseURI).protocol)
-  );
+  try {
+    return /^https?:$/.test(new URL(target, document.baseURI).protocol);
+  } catch {
+    return false;
+  }
 }

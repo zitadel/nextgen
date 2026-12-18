@@ -515,6 +515,30 @@ describe("Session.signOut", () => {
     expect(signouts).toHaveLength(1);
   });
 
+  it("fires once for a shown user that a redirect to another page keeps on screen", async ({
+    server,
+    session,
+    target,
+    signouts,
+  }) => {
+    await session.settled();
+    server.use(
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+    );
+    const before = window.location.href;
+
+    try {
+      await session.signOut({ target, redirectTo: "#first" });
+      await session.signOut({ target, redirectTo: "#second" });
+
+      expect(signouts).toHaveLength(1);
+    } finally {
+      history.replaceState(null, "", before);
+    }
+  });
+
   it("tells the other tabs once when a listener calls signOut() again", async ({
     server,
     session,

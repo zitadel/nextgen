@@ -93,6 +93,12 @@ export class Session {
   private firing = false;
 
   /**
+   * The data of the user a sign-out already ended while the page kept showing them, so a later call
+   * for the same shown user does not fire the event or tell the other tabs again.
+   */
+  private keptEnded: SessionData | undefined;
+
+  /**
    * A page uses {@link Session.of}. A test builds its own.
    *
    * @param project - The project whose session this is.
@@ -272,7 +278,7 @@ export class Session {
     if (target !== undefined && !removed) {
       host = target;
     }
-    const foundGone = first && asked.data?.user;
+    const foundGone = first && asked.data?.user && this.keptEnded !== asked.data;
     if (ended || (options.always && first) || foundGone) {
       const shown = asked.data?.user?.user;
       const detail = options.detail ?? {
@@ -296,6 +302,7 @@ export class Session {
     if (answerChanged) {
       void this.store.refresh();
     } else if (keepsShown && asked.data) {
+      this.keptEnded = asked.data;
       this.store.show(asked.data);
     } else if (keepsShown) {
       void this.store.refresh();
