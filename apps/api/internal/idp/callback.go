@@ -42,12 +42,12 @@ type CallbackRequest struct {
 	// redirect URI and revision, so the exchange is pinned to the
 	// authorize request the provider saw.
 	Nonce        string
-	PKCEVerifier string
+	PKCEVerifier domain.Secret
 	RedirectURI  string
 	RevisionID   string
 	// ClientSecret is the resolved value of the connection's reference,
 	// for this call only.
-	ClientSecret string
+	ClientSecret domain.Secret
 }
 
 // ExternalIdentity is what a completed callback yields: the resolved
@@ -111,8 +111,8 @@ func (c *OIDCClient) Callback(ctx context.Context, req CallbackRequest) (Externa
 }
 
 // exchange trades the authorization code for the provider's tokens.
-func (c *OIDCClient) exchange(ctx context.Context, code, pkceVerifier, clientSecret string) (*oauth2.Token, error) {
-	if clientSecret == "" {
+func (c *OIDCClient) exchange(ctx context.Context, code string, pkceVerifier, clientSecret domain.Secret) (*oauth2.Token, error) {
+	if clientSecret.IsZero() {
 		return nil, domain.ErrInternal(errors.New("callback: client secret is empty"))
 	}
 	// The secret is set either in the Authorization header or the request
@@ -132,16 +132,16 @@ func (c *OIDCClient) exchange(ctx context.Context, code, pkceVerifier, clientSec
 	var opts []oauth2.AuthCodeOption
 	if c.conn.OIDC.PKCEEnabled {
 		// The state record holds the verifier from the authorize request.
-		if pkceVerifier == "" {
+		if pkceVerifier.IsZero() {
 			return nil, domain.ErrInternal(errors.New("callback: pkce verifier is empty"))
 		}
-		opts = append(opts, oauth2.SetAuthURLParam("code_verifier", pkceVerifier))
+		opts = append(opts, oauth2.SetAuthURLParam("code_verifier", pkceVerifier.Reveal()))
 	}
 	// Built here rather than taken from the relying party, which has no
 	// client secret.
 	config := oauth2.Config{
 		ClientID:     c.conn.OIDC.ClientID,
-		ClientSecret: clientSecret,
+		ClientSecret: clientSecret.Reveal(),
 		RedirectURL:  c.redirectURI,
 		Endpoint:     oauth2.Endpoint{TokenURL: c.party.OAuthConfig().Endpoint.TokenURL, AuthStyle: style},
 	}
@@ -154,7 +154,8 @@ func (c *OIDCClient) exchange(ctx context.Context, code, pkceVerifier, clientSec
 		// non-JSON body, and the code, verifier and secret it was just sent
 		// could be echoed there. The log keeps the status, the error code
 		// when it is a plain token, and the description when it echoes none
-		// of these. A partial echo, such as a prefix, is not caught.
+		// of these. A partial echo, such as a prefix, is not caught. The
+		// secrets are revealed here only to look for them, never to print.
 		if re, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 			errorCode := re.ErrorCode
 			if !oauthErrorCode.MatchString(errorCode) {
@@ -162,7 +163,7 @@ func (c *OIDCClient) exchange(ctx context.Context, code, pkceVerifier, clientSec
 			}
 			cause := fmt.Sprintf("token endpoint: status %d, error %q", re.Response.StatusCode, errorCode)
 			description := re.ErrorDescription
-			if description != "" && !echoesRequest(description, c.conn.OIDC.ClientID, clientSecret, code, pkceVerifier) {
+			if description != "" && !echoesRequest(description, c.conn.OIDC.ClientID, clientSecret.Reveal(), code, pkceVerifier.Reveal()) {
 				cause += fmt.Sprintf(", description %q", description[:min(len(description), maxErrorDescription)])
 			}
 			return nil, domain.ErrIDPExchangeFailed(errors.New(cause))
