@@ -55,6 +55,12 @@ type State struct {
 	// against a stale version (e.g. another tab logged out the session).
 	SessionVersion int64
 
+	// SessionUserID is the user of the session the flow was started for,
+	// when the flow's definition signs in users like them. A password step
+	// checks the password against this user; only that check makes them the
+	// flow's user, as the session's own checks do not sign the flow in.
+	SessionUserID string `json:",omitempty"`
+
 	// StepVersion pins the step revision observed when CurrentStep was
 	// emitted. If the definition is republished mid-flow, the state
 	// machine surfaces an integrity error rather than silently applying

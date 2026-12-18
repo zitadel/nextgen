@@ -47,11 +47,15 @@ flowchart TD
 
 ## Notes
 
-- To support **non-discoverable** credentials (passkeys not stored in a
-  resident key), add an identifier field on a prior step so the engine can
-  populate `allowCredentials` with the resolved user's credential IDs before
-  issuing the assertion. Example 06 illustrates this pattern (identifier step
-  exposes both `submit` and `passkey` actions).
+- **Non-discoverable** credentials (passkeys not stored in a resident key,
+  such as a security key registered as a second factor) answer only a
+  challenge that lists their credential ID. The engine lists a user's
+  credential IDs in `allowCredentials` only after a completed check in the
+  same attempt (a password, a passkey, or an external sign-in with an
+  identity link); the identifier alone lists none, so it does not reveal
+  whether a user has a passkey. Offer such a key as a second check, on a step
+  after the password step. Example 06 offers a passkey on its identifier and
+  password steps, before any check, so only discoverable passkeys work there.
 - RPID is derived per-request from `WithRequestHostMiddleware` so same-origin
   fetches without an `Origin` header still work.
 - The state cookie rotates on every step transition, including the issue and
