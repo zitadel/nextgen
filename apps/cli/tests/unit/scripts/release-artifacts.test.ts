@@ -400,7 +400,7 @@ describe("release artifact helpers", () => {
 
     expect(result).toBe(tarballsDir);
     expect(packed).toEqual([
-      ["pnpm", "--dir", "packages/sdk-core", "pack", "--pack-destination", tarballsDir],
+      ["--dir", "packages/sdk-core", "pack", "--pack-destination", tarballsDir],
     ]);
   });
 });
