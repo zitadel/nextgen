@@ -26,6 +26,7 @@ post:
     - Platform
   parameters:
     - $ref: ../../../components/parameters/expected-version.yaml
+    - $ref: ../../../components/parameters/strict.yaml
     - $ref: ../../../components/parameters/team-id.yaml
   security:
     - oauth2:

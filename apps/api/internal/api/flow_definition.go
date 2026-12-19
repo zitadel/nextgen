@@ -25,7 +25,7 @@ func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowD
 	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
 		ProjectID:       string(params.ProjectID),
 		FlowDefinitions: []service.BuildFlowDefinition{{Request: svcReq}},
-	}, params.ExpectedVersion); ok || err != nil {
+	}, params.ExpectedVersion, params.Strict); ok || err != nil {
 		if err != nil {
 			return nil, err
 		}

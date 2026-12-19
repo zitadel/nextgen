@@ -142,23 +142,28 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 }
 
 const (
-	getProjectIntegrityModeStmt = `SELECT integrity_mode FROM projects WHERE id = ?`
-	setProjectIntegrityModeStmt = `UPDATE projects SET integrity_mode = ?, updated_at = ? WHERE id = ? RETURNING id`
+	getProjectAppliedRevisionsStmt = `SELECT applied_revisions FROM projects WHERE id = ?`
+	setProjectAppliedRevisionsStmt = `UPDATE projects SET applied_revisions = ? WHERE id = ? RETURNING id`
 )
 
-// GetProjectIntegrityMode implements [service.ProjectStatements].
-func (ps projectStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
-	var mode string
-	if err := ps.client.QueryRow(ctx, getProjectIntegrityModeStmt, projectID).Scan(&mode); err != nil {
-		return "", wrapError(err)
+// GetProjectAppliedRevisions implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectAppliedRevisions(ctx context.Context, projectID string) ([]domain.ReleasePointer, error) {
+	var encoded []byte
+	if err := ps.client.QueryRow(ctx, getProjectAppliedRevisionsStmt, projectID).Scan(&encoded); err != nil {
+		return nil, wrapError(err)
 	}
-	return domain.ParseIntegrityMode(mode)
+	revisions, err := storageproject.UnmarshalAppliedRevisions(encoded)
+	return revisions, wrapError(err)
 }
 
-// SetProjectIntegrityMode implements [service.ProjectStatements].
-func (ps projectStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+// SetProjectAppliedRevisions implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectAppliedRevisions(ctx context.Context, projectID string, revisions []domain.ReleasePointer) error {
+	encoded, err := storageproject.MarshalAppliedRevisions(revisions)
+	if err != nil {
+		return wrapError(err)
+	}
 	var id string
-	return wrapError(ps.client.QueryRow(ctx, setProjectIntegrityModeStmt, string(mode), nowUnixNano(), projectID).Scan(&id))
+	return wrapError(ps.client.QueryRow(ctx, setProjectAppliedRevisionsStmt, string(encoded), projectID).Scan(&id))
 }
 
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {

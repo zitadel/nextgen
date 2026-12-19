@@ -33,3 +33,24 @@ func TestSelfFromSession(t *testing.T) {
 		})
 	}
 }
+
+func TestSelfFromSessionTakesTheSessionOfASessionToken(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	sessionID := "sess_1"
+
+	t.Run("a session token names its session", func(t *testing.T) {
+		t.Parallel()
+		self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: &sessionID}, now)
+		require.NoError(t, err)
+		assert.Equal(t, sessionID, self.SessionID())
+	})
+
+	t.Run("another token type names no session, whatever it carries", func(t *testing.T) {
+		t.Parallel()
+		self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeOIDCAccessToken, ProjectID: "proj_1", UserID: "user_1", SessionID: &sessionID}, now)
+		require.NoError(t, err)
+		assert.Empty(t, self.SessionID())
+	})
+}

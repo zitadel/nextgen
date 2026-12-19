@@ -92,7 +92,7 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 		scope,
 		token.ExpiresAt,
 		tokenOptionalString(&token.Name),
-		tokenOptionalString(&token.SecretHash),
+		tokenOptionalHash(token.SecretHash),
 		tokenOptionalString(&token.ClientID),
 	).Scan(&token.CreatedAt)
 	if err != nil {
@@ -251,7 +251,7 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 		sessionID, oidcSessionID, samlID *string
 		scope                            []string
 		expiresAt                        *time.Time
-		name, secretHash, clientID       *string
+		name, clientID                   *string
 	)
 	if err := row.Scan(append([]any{
 		&token.ProjectID,
@@ -265,7 +265,7 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 		&expiresAt,
 		&token.CreatedAt,
 		&name,
-		&secretHash,
+		&token.SecretHash,
 		&clientID,
 	}, extra...)...); err != nil {
 		return nil, err
@@ -284,9 +284,6 @@ func (ts tokenStatements) scanTokenWith(row pgx.CollectableRow, extra ...any) (*
 	token.ExpiresAt = expiresAt
 	if name != nil {
 		token.Name = *name
-	}
-	if secretHash != nil {
-		token.SecretHash = *secretHash
 	}
 	if clientID != nil {
 		token.ClientID = *clientID
@@ -309,6 +306,15 @@ func tokenSessionIDArg(sessionID *string) any {
 		return nil
 	}
 	return *sessionID
+}
+
+// tokenOptionalHash binds hash, or NULL when there is none, as
+// tokenOptionalString does for a string.
+func tokenOptionalHash(hash domain.Hashed) any {
+	if hash.IsZero() {
+		return nil
+	}
+	return hash
 }
 
 func tokenOptionalString(id *string) any {
@@ -406,12 +412,8 @@ var tokenSchema = database.NewSchema(map[domain.TokenField]database.FieldBinding
 	},
 	domain.TokenFieldSecretHash: {
 		SQLName: "secret_hash",
-		Accessor: func(t *domain.Token) any {
-			if t.SecretHash == "" {
-				return nil
-			}
-			return t.SecretHash
-		},
+		// No accessor: a cursor is JSON a client holds, and a hash never goes
+		// into it, so the column cannot back an order (EnsureOrderable).
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},

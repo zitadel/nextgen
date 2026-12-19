@@ -37,14 +37,15 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	// The document carries a reference; the engine fills it from the
 	// project's variables when it builds the authorize URL.
 	oidcConn.ClientID = "${{ GOOGLE_CLIENT_ID }}"
-	connection.Oidc = api.NewOptIdpConnectionOidc(oidcConn)
-	created := f.create(t, connection)
+	connection.Oidc = api.NewOptConnectionOidc(oidcConn)
+	// A save is refused while a variable it names has no value, so the
+	// value comes first. A deployment freezes the variables.
 	varsResp, err := f.client.SetVariables(t.Context(), api.UpdateVariablesRequest{
 		"GOOGLE_CLIENT_ID": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("google-client")),
 	}, api.SetVariablesParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.VariablesByKind{}, varsResp, helpers.MustMarshal(t, varsResp))
-	// A deployment freezes the variables, so these need one of their own.
+	created := f.create(t, connection)
 
 	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
@@ -139,5 +140,5 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.NoError(t, err)
 	verifier, err := record.Pending.DecryptPKCEVerifier(crypter)
 	require.NoError(t, err)
-	require.Equal(t, oidc.NewSHACodeChallenge(verifier), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
+	require.Equal(t, oidc.NewSHACodeChallenge(verifier.Reveal()), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
 }

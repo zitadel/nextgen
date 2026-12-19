@@ -3,7 +3,9 @@ package service
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -16,15 +18,16 @@ var (
 	// integrityWording keeps release words out of a refusal's messages.
 	integrityWording = strings.NewReplacer(
 		"if the release has none", "if the project has none",
-		"in the release", "in the project",
+		"in the release", "in the configuration",
 		"the release", "the configuration",
 		"a release", "the configuration",
 		"release: ", "",
+		"deployment: ", "",
 	)
 )
 
-// IntegrityRefusal turns a refused bundle build into the refusal an integrity
-// mode answers with. ok is false for an error that is not a refusal.
+// IntegrityRefusal turns a refused bundle build into the refusal a save
+// answers with. ok is false for an error that is not a refusal.
 func IntegrityRefusal(err error) (_ domain.Error, ok bool) {
 	if bundleErr, isBundle := errors.AsType[*BundleValidationError](err); isBundle {
 		var failures []domain.IntegrityFailure
@@ -66,6 +69,10 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 		text = details
 	}
 	message := integrityWording.Replace(text)
+	// The variables a deployment lacks are in its details, not its message.
+	if variables, ok := err.Details.(domain.DeploymentVariablesDetails); ok && len(variables.Names) > 0 {
+		message += ": " + strings.Join(variables.Names, ", ")
+	}
 	if match := integrityRequiredFields.FindStringSubmatch(text); match != nil {
 		var failures []domain.IntegrityFailure
 		for field := range strings.FieldsSeq(match[1]) {
@@ -79,6 +86,35 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 		if len(failures) > 0 {
 			return failures
 		}
+	}
+	// A refusal that maps locations to what is wrong there answers one
+	// failure each, so a save of files names them as the resource's own
+	// endpoint would.
+	if locations, ok := err.Details.(map[string]string); ok && len(locations) > 0 {
+		failures := make([]domain.IntegrityFailure, 0, len(locations))
+		for _, location := range slices.Sorted(maps.Keys(locations)) {
+			failures = append(failures, domain.IntegrityFailure{
+				Resource: resource,
+				Rule:     domain.IntegrityRuleInvalid,
+				Field:    location,
+				Message:  message + ": " + integrityWording.Replace(locations[location]),
+			})
+		}
+		return failures
+	}
+	// A refusal that lists the fields a revision may not change answers one
+	// failure each.
+	if fields, ok := err.Details.(map[string][]string); ok && len(fields["fields"]) > 0 {
+		failures := make([]domain.IntegrityFailure, 0, len(fields["fields"]))
+		for _, field := range fields["fields"] {
+			failures = append(failures, domain.IntegrityFailure{
+				Resource: resource,
+				Rule:     domain.IntegrityRuleInvalid,
+				Field:    field,
+				Message:  message,
+			})
+		}
+		return failures
 	}
 	failure := domain.IntegrityFailure{Resource: resource, Rule: domain.IntegrityRuleInvalid, Message: message}
 	switch {

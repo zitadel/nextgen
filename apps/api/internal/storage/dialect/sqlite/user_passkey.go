@@ -148,6 +148,8 @@ func (ps userPasskeyStatements) UpdateUserPasskey(ctx context.Context, filter da
 			writeAssign("verified_at", u.VerifiedAt)
 		case *domain.UserPasskeyLastUsedAtUpdate:
 			writeAssign("last_used_at", u.LastUsedAt)
+		case *domain.UserPasskeyNameUpdate:
+			writeAssign("name", u.Name)
 		default:
 			return fmt.Errorf("unknown UserPasskeyUpdate %T", update)
 		}

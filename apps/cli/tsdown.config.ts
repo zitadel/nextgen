@@ -16,7 +16,6 @@ export default defineConfig({
     "hooks/command-not-found": "src/cli/hooks/command-not-found.ts",
     "hooks/version-notice": "src/cli/hooks/version-notice.ts",
     "hooks/json-shortcuts": "src/cli/hooks/json-shortcuts.ts",
-    "hooks/integrity-mode": "src/cli/hooks/integrity-mode.ts",
   },
   outDir: "dist",
   tsconfig: "tsconfig.app.json",

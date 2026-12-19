@@ -466,8 +466,8 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	deploy(t, minimum(12))
 	assert.Equal(t, 12, shownMinimum(t), "the deployed release's policy applies")
 
-	// Building without deploying, or publishing on the side, changes the
-	// newest revision but not what the deployed release serves.
+	// Building without deploying changes the newest revision but not what
+	// the deployed release serves.
 	_, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 		Bundle: api.ConfigurationBundle{
 			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
@@ -475,8 +475,11 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 		},
 	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
-	passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20)}))
 	assert.Equal(t, 12, shownMinimum(t), "a release that was only built does not apply")
+
+	// Publishing the policy is a save, and a save is live.
+	passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20)}))
+	assert.Equal(t, 20, shownMinimum(t), "a published policy applies at once")
 
 	deploy(t)
 	assert.Equal(t, 0, shownMinimum(t), "a release without the policy means no policy, not the newest")

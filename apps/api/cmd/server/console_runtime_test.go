@@ -176,10 +176,6 @@ func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origi
 	panic("unused")
 }
 
-func (f *fakeProjectService) IntegrityMode(context.Context, string) (domain.IntegrityMode, error) {
-	return domain.IntegrityModeOff, nil
-}
-
 func (f *fakeProjectService) Get(context.Context, string, service.ProjectQueryOptions) (*domain.Project, error) {
 	panic("unused")
 }

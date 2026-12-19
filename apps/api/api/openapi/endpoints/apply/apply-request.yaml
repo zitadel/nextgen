@@ -19,3 +19,16 @@ properties:
     type: boolean
     default: false
     description: Check the change and write nothing.
+  strict:
+    type: boolean
+    default: false
+    description: |
+      Refuse the change on a warning too, with `422` and
+      `integrity.would_break`.
+  force:
+    type: boolean
+    default: false
+    description: |
+      Overwrite resources that were changed through the API or the console
+      since configuration files last saved them. Without it, such a change
+      answers `409` with `integrity.would_overwrite` and writes nothing.

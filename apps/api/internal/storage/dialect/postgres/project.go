@@ -143,23 +143,28 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 }
 
 const (
-	getProjectIntegrityModeStmt = `SELECT integrity_mode FROM zitadel_nextgen.projects WHERE id = $1`
-	setProjectIntegrityModeStmt = `UPDATE zitadel_nextgen.projects SET integrity_mode = $2, updated_at = now() WHERE id = $1 RETURNING id`
+	getProjectAppliedRevisionsStmt = `SELECT applied_revisions FROM zitadel_nextgen.projects WHERE id = $1`
+	setProjectAppliedRevisionsStmt = `UPDATE zitadel_nextgen.projects SET applied_revisions = $2 WHERE id = $1 RETURNING id`
 )
 
-// GetProjectIntegrityMode implements [service.ProjectStatements].
-func (ps projectStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
-	var mode string
-	if err := ps.client.QueryRow(ctx, getProjectIntegrityModeStmt, projectID).Scan(&mode); err != nil {
-		return "", wrapError(err)
+// GetProjectAppliedRevisions implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectAppliedRevisions(ctx context.Context, projectID string) ([]domain.ReleasePointer, error) {
+	var encoded []byte
+	if err := ps.client.QueryRow(ctx, getProjectAppliedRevisionsStmt, projectID).Scan(&encoded); err != nil {
+		return nil, wrapError(err)
 	}
-	return domain.ParseIntegrityMode(mode)
+	revisions, err := storageproject.UnmarshalAppliedRevisions(encoded)
+	return revisions, wrapError(err)
 }
 
-// SetProjectIntegrityMode implements [service.ProjectStatements].
-func (ps projectStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+// SetProjectAppliedRevisions implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectAppliedRevisions(ctx context.Context, projectID string, revisions []domain.ReleasePointer) error {
+	encoded, err := storageproject.MarshalAppliedRevisions(revisions)
+	if err != nil {
+		return wrapError(err)
+	}
 	var id string
-	return wrapError(ps.client.QueryRow(ctx, setProjectIntegrityModeStmt, projectID, string(mode)).Scan(&id))
+	return wrapError(ps.client.QueryRow(ctx, setProjectAppliedRevisionsStmt, projectID, encoded).Scan(&id))
 }
 
 // ListProjects implements [service.ProjectStatements].

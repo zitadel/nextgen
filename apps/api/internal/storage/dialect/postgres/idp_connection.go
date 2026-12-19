@@ -50,6 +50,11 @@ FROM zitadel_nextgen.idp_connections c
 JOIN zitadel_nextgen.idp_connection_revisions r
   ON r.project_id = c.project_id AND r.connection_id = c.id`
 
+	// listIDPConnectionRevisionsByIDStmt reads pinned revisions by their
+	// primary key. No newest-revision conjunct: a pinned read must reach a
+	// superseded row.
+	listIDPConnectionRevisionsByIDStmt = idpConnectionQuery + ` WHERE r.project_id = $1 AND r.id = ANY($2)`
+
 	// Nothing stores which revision is newest (ADR 063 §7), so a row is newest
 	// when no sibling of the same connection has a greater created_at. The
 	// unique index on (project_id, connection_id, created_at) makes that a
@@ -170,6 +175,19 @@ func (s idpConnectionStatements) GetIDPConnectionRevision(ctx context.Context, p
 		database.Equal(database.Col(domain.IDPConnectionFieldProjectID), projectID),
 		database.Equal(database.Col(domain.IDPConnectionFieldRevisionID), revisionID),
 	))
+}
+
+// ListIDPConnectionRevisionsByID implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error) {
+	rows, err := s.client.Query(ctx, listIDPConnectionRevisionsByIDStmt, projectID, revisionIDs)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	connections, err := pgx.CollectRows(rows, scanIDPConnection)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return connections, nil
 }
 
 // ListIDPConnections implements [service.IDPConnectionStatements].

@@ -1500,6 +1500,78 @@ func TestUserService_SearchUsers(t *testing.T) {
 	})
 }
 
+// A link whose connection the request's release pins takes the name of the
+// pinned revision; a link it does not pin keeps the newest revision's name.
+func TestUserService_ListIdentityLinksNamesTheConnectionFromThePinnedRevision(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{
+		Items: []*domain.IDPIdentityLink{
+			{ID: "link_1", ConnectionID: "idp_1", ConnectionName: "Google new"},
+			{ID: "link_2", ConnectionID: "idp_2", ConnectionName: "Other"},
+		},
+	}, nil)
+	stmts.EXPECT().ListIDPConnectionRevisionsByID(gomock.Any(), "proj_1", []string{"idprev_old"}).Return([]*domain.IDPConnection{
+		{ID: "idp_1", RevisionID: "idprev_old", Document: []byte(`{"display_name":"Google old"}`)},
+	}, nil)
+
+	links, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	require.Len(t, links, 2)
+	assert.Equal(t, "Google old", links[0].ConnectionName)
+	assert.Equal(t, "Other", links[1].ConnectionName)
+}
+
+// A page with no links reads no connection, even when the release pins one.
+func TestUserService_ListIdentityLinksReadsNoConnectionForAnEmptyPage(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+
+	links, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, links)
+}
+
+// A connection read the database cannot serve right now is unavailable, not an
+// internal fault.
+func TestUserService_ListIdentityLinksReportsAnUnavailableConnectionRead(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{
+		Items: []*domain.IDPIdentityLink{{ID: "link_1", ConnectionID: "idp_1"}},
+	}, nil)
+	stmts.EXPECT().ListIDPConnectionRevisionsByID(gomock.Any(), "proj_1", []string{"idprev_old"}).
+		Return(nil, database.NewUnavailableError(errors.New("connection refused")))
+
+	_, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.ErrorIs(t, err, domain.ErrUnavailable())
+}
+
 func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	t.Parallel()
 
@@ -1531,4 +1603,90 @@ func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	setAt, err := svc.GetPasswordSetAt(t.Context(), service.GetPasswordInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
 	require.NoError(t, err)
 	assert.Nil(t, setAt)
+}
+
+func TestUserService_PasswordSignInEnabled(t *testing.T) {
+	t.Parallel()
+
+	const (
+		projectID    = "proj_1"
+		userSchemaID = "sch-user"
+		pinnedSchema = "sch-pinned"
+		objectType   = "human-user"
+		passwordOff  = `{"type": "object", "x-auth-methods": {"password": {"enabled": false}}}`
+	)
+	tests := []struct {
+		name          string
+		pointers      []domain.ReleasePointer
+		schemas       map[string]string
+		userSchema    *domain.JSONSchema
+		userSchemaErr error
+		want          bool
+	}{
+		{
+			name: "pinned revision turns password off",
+			pointers: []domain.ReleasePointer{{
+				Kind:       domain.ReleasePointerKindSchema,
+				Handle:     objectType,
+				RevisionID: pinnedSchema,
+			}},
+			schemas: map[string]string{pinnedSchema: passwordOff},
+			want:    false,
+		},
+		{
+			name:     "no schema pin turns nothing off",
+			pointers: nil,
+			want:     true,
+		},
+		{
+			name: "user schema without an object type turns nothing off",
+			pointers: []domain.ReleasePointer{{
+				Kind:       domain.ReleasePointerKindSchema,
+				Handle:     objectType,
+				RevisionID: pinnedSchema,
+			}},
+			userSchema: &domain.JSONSchema{URL: userSchemaID, Schema: []byte(`{"type": "object"}`)},
+			want:       true,
+		},
+		{
+			name: "user schema that is gone turns nothing off",
+			pointers: []domain.ReleasePointer{{
+				Kind:       domain.ReleasePointerKindSchema,
+				Handle:     objectType,
+				RevisionID: pinnedSchema,
+			}},
+			userSchemaErr: &database.NoRowFoundError{},
+			want:          true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, stmts := newMockedUserService(t)
+			ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+				Release: &domain.Release{ID: "rel_1", ProjectID: projectID, Pointers: tt.pointers},
+			})
+			objectTypeValue := objectType
+			userSchema := tt.userSchema
+			if userSchema == nil {
+				userSchema = &domain.JSONSchema{URL: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}
+			}
+			// With no schema pin the answer is true before the user is read.
+			if len(tt.pointers) > 0 {
+				stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
+					Return(userSchema, tt.userSchemaErr)
+			}
+			for revisionID, schema := range tt.schemas {
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, revisionID).
+					Return(&domain.JSONSchema{URL: revisionID, Schema: []byte(schema)}, nil)
+			}
+
+			got, err := svc.PasswordSignInEnabled(ctx, service.GetPasswordInput{ProjectID: projectID, UserID: "user_1"})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

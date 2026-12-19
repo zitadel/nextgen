@@ -13,30 +13,44 @@ release that is built, deployed and forgotten in one step. The difference
 from `main` is not the checking. It is that nothing is kept between "checked"
 and "live".
 
-There are two kinds of save:
+Every project saves this way; there is no per-project mode. There are two
+kinds of save, and the same rules hold for both:
 
-1. **One resource** (`zitadel apply <file>`, or a single API write). It is
-   checked against everything that is live. A change that needs another
-   resource to change too is refused.
+1. **One resource** (`zitadel apply <file>`, or a single API write such as
+   the console's). It is checked against everything that is live.
 2. **The whole folder** (`zitadel apply`). Every file is checked together, on
    the end state, and saved in one transaction. There is no in-between state.
-   A resource the folder does not hold stays as it is.
+   A resource the folder does not hold stays as it is: an apply never removes
+   anything, because connections and applications are also managed through
+   the API.
 
-Adding a required field to the user schema alone is refused with
-`required_field_not_collected`. The same schema change applied together with
-the flows that collect the field is accepted.
+A save is refused only for what is wrong with a resource it saves: its
+document, or a link it makes to another resource (a flow field its schema
+does not have, a connection that is not there). Whatever else it breaks comes
+back as a warning and does not stop it: a live resource it leaves unfit (a
+flow that no longer collects a field the schema now requires), and the
+authentication policy's requirements (`mfa_enabled` with no way to meet it).
+`strict` (`zitadel apply --strict`, `?strict=true` on a single save) refuses
+on the warnings too. Warnings come back in the apply answer's `warnings` and
+in the `Zitadel-Warnings` header of a single save.
 
-There are two because a schema and the flow that depends on it could otherwise
-never change together, and file order would matter. A single-resource write is
-what a console or a direct API call does. That is where the ordered three-step
-change shows up: add the field as optional, update the flow, make the field
-required.
+Adding a required field to the user schema alone is saved with a
+`required_field_not_collected` warning for each flow, and refused with
+`--strict`. The same schema change applied together with the flows that
+collect the field has nothing to warn about.
+
+A save of files never overwrites a change made outside the files. Each
+project keeps, per resource, the revision that `zitadel apply` last saved
+(`projects.applied_revisions`). An apply that would change a resource whose
+live revision is not that one, because it was changed through the API or the
+console since, or because the files never saved it, is refused with
+`integrity.would_overwrite`, naming each resource. `--force` overwrites.
 
 | Part of a release | In this proof of concept |
 | --- | --- |
 | Validating a set of changes together, on the end state | Kept |
 | Saving them atomically | Kept |
-| A conflict check against what is live | Kept, as `expected_version` on the API. `zitadel apply` does not send it |
+| A conflict check against what is live | Kept, as `expected_version` on the API. `zitadel apply` does not send it; it is guarded by the overwrite check above instead |
 | A stored snapshot to point at later | Dropped from what the user sees. One is still written per accepted save |
 | A separate deploy step | Dropped from the CLI. The release and deployment endpoints still answer for such a project; nothing refuses them |
 | Preview of a bundle before it is live | Not offered. `--dry-run` checks a change without saving it. Preview origins are not handled |
@@ -52,9 +66,8 @@ would leave the data model without them.
 
 ## What the option keeps true
 
-In the `validate_on_save` mode a project has one configuration, and it is the
-live one. Every accepted save is checked against the rest of it and served at
-once. Nothing is saved without being served, and nothing is served on one
+A project has one configuration, and it is the live one. Every accepted save
+is checked against the rest of it and served at once. Nothing is saved without being served, and nothing is served on one
 primary origin and not on another.
 
 ## What would leave
@@ -97,7 +110,7 @@ They can, and the proof of concept assumes they do.
 
 - The revision tables (`json_schemas`, `flow_definitions`, `branding`,
   `idp_connection_revisions`, `policy_revisions`, `application_revisions`) already hold every accepted save, in order, per resource.
-- In this mode the newest revision of a resource is the live one, so the
+- Here the newest revision of a resource is the live one, so the
   tables answer "what is live" without a pointer.
 - What they do not answer is "what was the whole configuration at 14:02". A
   release answers that today. Keeping it needs either the per-project version
@@ -111,6 +124,7 @@ They can, and the proof of concept assumes they do.
 
 One save runs in one transaction: lock the project, read the live release's
 content, replace or add the saved resources, build a release, and deploy it to
-the current primary origins. A failed check rolls all of it back. Releases and
-deployments are therefore still written, one of each per accepted save, and
-the CLI hides the commands that read them.
+the current primary origins. A refusal rolls all of it back. Releases and
+deployments are therefore still written, one of each per accepted save. The
+live flows are carried into each hidden release as they are, and the release
+rules report every finding, which the save sorts into refusals and warnings.

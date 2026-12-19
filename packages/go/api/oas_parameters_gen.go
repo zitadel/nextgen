@@ -279,6 +279,27 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
+// DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
+type DeleteMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+// DeleteMyPlatformPasskeyParams is parameters of deleteMyPlatformPasskey operation.
+type DeleteMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
 // DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
 type DeletePlatformAdminParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -311,6 +332,15 @@ type DeletePlatformUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeletePlatformUserPasskeyParams is parameters of deletePlatformUserPasskey operation.
+type DeletePlatformUserPasskeyParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeletePlatformVariableParams is parameters of deletePlatformVariable operation.
@@ -352,6 +382,18 @@ type DeleteUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeleteUserPasskeyParams is parameters of deleteUserPasskey operation.
+type DeleteUserPasskeyParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeleteVariableParams is parameters of deleteVariable operation.
@@ -429,6 +471,26 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetConnectionParams is parameters of getConnection operation.
+type GetConnectionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
+	// `queryConnections` (`POST /connections/query`) lists.
+	ConnectionID string
+}
+
+// GetConnectionRevisionParams is parameters of getConnectionRevision operation.
+type GetConnectionRevisionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The revision ID: the `revision_id` that `publishConnection` (`POST /connections`) returns, or that
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists.
+	RevisionID string
+}
+
 // GetDelegationParams is parameters of getDelegation operation.
 type GetDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
@@ -477,26 +539,6 @@ type GetFlowStepParams struct {
 	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
 	// response.
 	FlowID string
-}
-
-// GetIdpParams is parameters of getIdp operation.
-type GetIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
-	IdpID string
-}
-
-// GetIdpRevisionParams is parameters of getIdpRevision operation.
-type GetIdpRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.
-	RevisionID string
 }
 
 // GetInvitationParams is parameters of getInvitation operation.
@@ -580,6 +622,20 @@ type GetPlatformBrandingParams struct {
 	BrandingID string
 }
 
+// GetPlatformConnectionParams is parameters of getPlatformConnection operation.
+type GetPlatformConnectionParams struct {
+	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
+	// `queryConnections` (`POST /connections/query`) lists.
+	ConnectionID string
+}
+
+// GetPlatformConnectionRevisionParams is parameters of getPlatformConnectionRevision operation.
+type GetPlatformConnectionRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishConnection` (`POST /connections`) returns, or that
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists.
+	RevisionID string
+}
+
 // GetPlatformDelegationParams is parameters of getPlatformDelegation operation.
 type GetPlatformDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
@@ -613,20 +669,6 @@ type GetPlatformFlowStepParams struct {
 	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
 	// response.
 	FlowID string
-}
-
-// GetPlatformIdpParams is parameters of getPlatformIdp operation.
-type GetPlatformIdpParams struct {
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
-	IdpID string
-}
-
-// GetPlatformIdpRevisionParams is parameters of getPlatformIdpRevision operation.
-type GetPlatformIdpRevisionParams struct {
-	// The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.
-	RevisionID string
 }
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
@@ -668,7 +710,8 @@ type GetPlatformSchemaParams struct {
 // GetPlatformSessionParams is parameters of getPlatformSession operation.
 type GetPlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -812,7 +855,8 @@ type GetSessionParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -876,6 +920,22 @@ type ListBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListConnectionRevisionsParams is parameters of listConnectionRevisions operation.
+type ListConnectionRevisionsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
+	// `queryConnections` (`POST /connections/query`) lists.
+	ConnectionID string
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -1006,22 +1066,6 @@ type ListFlowDefinitionsParams struct {
 	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
-}
-
-// ListIdpRevisionsParams is parameters of listIdpRevisions operation.
-type ListIdpRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
-	IdpID string
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
 // ListInvitationsParams is parameters of listInvitations operation.
@@ -1197,6 +1241,19 @@ type ListPlatformBrandingParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListPlatformConnectionRevisionsParams is parameters of listPlatformConnectionRevisions operation.
+type ListPlatformConnectionRevisionsParams struct {
+	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
+	// `queryConnections` (`POST /connections/query`) lists.
+	ConnectionID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListPlatformDeploymentVariablesParams is parameters of listPlatformDeploymentVariables operation.
 type ListPlatformDeploymentVariablesParams struct {
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
@@ -1307,19 +1364,6 @@ type ListPlatformFlowDefinitionsParams struct {
 	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
-}
-
-// ListPlatformIdpRevisionsParams is parameters of listPlatformIdpRevisions operation.
-type ListPlatformIdpRevisionsParams struct {
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
-	IdpID string
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
 // ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.
@@ -1634,11 +1678,18 @@ type PublishBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishConfigurationParams is parameters of publishConfiguration operation.
@@ -1648,28 +1699,42 @@ type PublishConfigurationParams struct {
 	ProjectID ProjectID
 }
 
+// PublishConnectionParams is parameters of publishConnection operation.
+type PublishConnectionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
+}
+
 // PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
 type PublishFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
-}
-
-// PublishIdpParams is parameters of publishIdp operation.
-type PublishIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
-	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
@@ -1682,47 +1747,82 @@ type PublishPlatformApplicationParams struct {
 
 // PublishPlatformBrandingParams is parameters of publishPlatformBranding operation.
 type PublishPlatformBrandingParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformConnectionParams is parameters of publishPlatformConnection operation.
+type PublishPlatformConnectionParams struct {
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformFlowDefinitionParams is parameters of publishPlatformFlowDefinition operation.
 type PublishPlatformFlowDefinitionParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
-}
-
-// PublishPlatformIdpParams is parameters of publishPlatformIdp operation.
-type PublishPlatformIdpParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
-	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformPolicyParams is parameters of publishPlatformPolicy operation.
 type PublishPlatformPolicyParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
 type PublishPlatformSchemaParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -1733,11 +1833,18 @@ type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishSchemaParams is parameters of publishSchema operation.
@@ -1745,11 +1852,18 @@ type PublishSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	//
+	// A project with no primary origin has nothing that serves a save: the resource is kept as a revision
+	// and the header warns `no_primary_origin`. Add a primary origin, then save the configuration again.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -1762,15 +1876,15 @@ type QueryApplicationsParams struct {
 	ProjectID ProjectID
 }
 
-// QueryDelegationsParams is parameters of queryDelegations operation.
-type QueryDelegationsParams struct {
+// QueryConnectionsParams is parameters of queryConnections operation.
+type QueryConnectionsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 }
 
-// QueryIdpsParams is parameters of queryIdps operation.
-type QueryIdpsParams struct {
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
@@ -1883,7 +1997,8 @@ type RevokePlatformReleaseParams struct {
 // RevokePlatformSessionParams is parameters of revokePlatformSession operation.
 type RevokePlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -1910,7 +2025,8 @@ type RevokeSessionParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -2043,6 +2159,21 @@ type SubmitPlatformFlowStepParams struct {
 	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
 	// required.
 	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
+type UpdateMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// UpdateMyPlatformPasskeyParams is parameters of updateMyPlatformPasskey operation.
+type UpdateMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // UpdateMyUserParams is parameters of updateMyUser operation.

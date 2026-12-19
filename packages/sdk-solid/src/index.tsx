@@ -21,6 +21,7 @@ import {
   type ZitadelConfig,
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
+import { flagAttr } from "@zitadel/sdk-core/types";
 
 import type {
   ZitadelFlowCompleteDetail,
@@ -287,16 +288,6 @@ function projectAttributes(props: {
 }
 
 /**
- * Maps a boolean prop to the value of a boolean attribute.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
-/**
  * The props of {@link ZitadelLogin}: the widget props from `@zitadel/sdk-core`, the standard HTML
  * attributes and a `ref`.
  *
@@ -433,6 +424,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export {
@@ -479,8 +477,8 @@ export type {
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes are passed to the element with Solid's
  * `attr:` prefix, because Solid would otherwise assign them to a custom element as properties.
@@ -516,12 +514,12 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}
-      attr:force-post-sign-in-url={flag(props.forcePostSignInUrl)}
+      attr:force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
-      attr:suppress-password-toggle={flag(props.suppressPasswordToggle)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
+      attr:suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
       on:zitadel-flow-step={(event) => withDetail(event, props.onFlowStep)}
       on:zitadel-flow-input={(event) => withDetail(event, props.onFlowInput)}
       on:zitadel-flow-complete={(event) => withDetail(event, props.onFlowComplete)}
@@ -543,9 +541,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-logout>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
@@ -590,9 +586,7 @@ export function ZitadelLogout(props: ZitadelLogoutProps): JSX.Element {
  * not load or server-render on edge runtimes. With `Dynamic` the dist loads anywhere. Do not
  * replace it with a literal `<zitadel-session>` tag.
  *
- * The callback may return a promise. The component registers it on the `waitUntil` of the event
- * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-signout` carries `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
+ * The callback may return a promise. Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. An empty `postSignOutUrl` writes no attribute. The
  * standard HTML attributes are passed with Solid's `attr:` prefix.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
@@ -621,7 +615,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       logout-label={props.logoutLabel}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />

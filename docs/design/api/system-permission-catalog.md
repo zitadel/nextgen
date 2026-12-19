@@ -268,13 +268,13 @@ grant them via `team.write`.
 
 ### Identity providers
 
-> **Verb model:** manage — `write` = create + update (no `idp.create`); `delete` separate. No `idp.manage` permission. Update is a revise: a connection is a chain of immutable revisions, so `write` publishes one rather than editing in place.
+> **Verb model:** manage — `write` = create + update (no `connection.create`); `delete` separate. No `connection.manage` permission. Update is a revise: a connection is a chain of immutable revisions, so `write` publishes one rather than editing in place.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
-| `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
-| `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
+| `connection.read` | `POST /connections/query`, `GET /connections/{connection_id}`, `GET /connections/{connection_id}/revisions`, `GET /connections/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
+| `connection.write` | `POST /connections` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
+| `connection.delete` | `DELETE /connections/{connection_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
 
@@ -419,7 +419,7 @@ Replacements:
 | `team.events.read` | `events.read` | **Yes.** Filter to the team via grant/credential scope. |
 | `team.scim.sync` | TBD (`scim.sync` or similar) | **Parked** — SCIM interop exists (`/scim/v2/*` in resource-map); no management-permission mapping yet. |
 | `origins.write`, `signing_keys.*` | `origin.write`, `signing_key.*` | **Yes.** Flat resource permissions; the project grant carries scope. |
-| `apps.write` / `idps.write` | `application.write` / `idp.write` | **Yes.** Plural → singular; `apps` also becomes `application`. |
+| `apps.write` / `idps.write` | `application.write` / `connection.write` | **Yes.** Plural → singular; `apps` also becomes `application`. |
 | `projects.settings.write` | `project.write` | **Yes.** No separate “settings” resource. |
 
 ---
@@ -447,7 +447,7 @@ team.create, team.read, team.write, team.delete,
 user.create, user.read, user.write, user.set_password, user.delete,
 team_membership.create, team_membership.read, team_membership.write, team_membership.delete,
 application.read, application.write, application.delete,
-idp.read, idp.write, idp.delete,
+connection.read, connection.write, connection.delete,
 app_group.read, app_group.write, app_group.delete,
 role_assignment.create, role_assignment.read, role_assignment.write, role_assignment.delete,
 schema.read, schema.write, schema.delete,
@@ -482,7 +482,7 @@ team.read,
 user.read,
 team_membership.read,
 application.read,
-idp.read,
+connection.read,
 app_group.read,
 role_assignment.read,
 schema.read,
@@ -569,7 +569,7 @@ MUST NEVER:
                                      (team administration stays human/team_admin;
                                       own-team team.read is under MAY)
   billing.*
-  idp.*
+  connection.*
   application.*
   app_group.*
   role_assignment.*

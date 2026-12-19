@@ -227,6 +227,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithBuiltinSchemaBases(BuiltinSchemaBases()).
 			WithRuntimeResolver(h.EnsureRuntimeResolver(t)).
 			WithPolicyService(h.EnsurePolicyService(t)).
+			WithIntegrityService(service.NewIntegrityService(db, releaseService, h.EnsureDeploymentService(t))).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithRootAccount(h.RootAccount(t)).

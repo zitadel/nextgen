@@ -23,20 +23,12 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if err != nil {
 			return nil, err
 		}
-		if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
-			ProjectID: string(params.ProjectID),
-			Schemas:   []service.BuildSchema{{Document: schemabs}},
-		}, params.ExpectedVersion); ok || err != nil {
-			if err != nil {
-				return nil, err
+		// A team's schema is not part of the project's configuration, so it
+		// is saved on its own as before.
+		if !params.TeamID.Set {
+			if saved, ok, err := h.integritySaveSchema(ctx, params, schemabs); ok || err != nil {
+				return saved, err
 			}
-			handle, _ := domain.SchemaDocumentObjectType(schemabs)
-			for _, saved := range output.Content.Schemas {
-				if saved.ObjectType != nil && *saved.ObjectType == handle {
-					return domainSchemaToApiSchema(saved)
-				}
-			}
-			return nil, domain.ErrInternal(nil).WithMessage("the saved schema is not live")
 		}
 		schema, err = h.schemaService.CreateSchema(ctx,
 			service.CreateSchemaInput{
@@ -194,3 +186,23 @@ func schemaErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 }
 
 var unknownSchemaKindError = errors.New("unknown kind of schema")
+
+// integritySaveSchema saves a project's schema as a change of its live
+// configuration. ok is false when the project saves it on its own.
+func (h *Handler) integritySaveSchema(ctx context.Context, params api.PublishSchemaParams, schemabs []byte) (_ api.PublishSchemaRes, ok bool, err error) {
+	output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+		ProjectID: string(params.ProjectID),
+		Schemas:   []service.BuildSchema{{Document: schemabs, MayDeclareID: true}},
+	}, params.ExpectedVersion, params.Strict)
+	if !ok || err != nil {
+		return nil, ok, err
+	}
+	handle, _ := domain.SchemaDocumentObjectType(schemabs)
+	for _, saved := range output.Content.Schemas {
+		if saved.ObjectType != nil && *saved.ObjectType == handle {
+			res, err := domainSchemaToApiSchema(saved)
+			return res, true, err
+		}
+	}
+	return nil, true, domain.ErrInternal(nil).WithMessage("the saved schema is not live")
+}

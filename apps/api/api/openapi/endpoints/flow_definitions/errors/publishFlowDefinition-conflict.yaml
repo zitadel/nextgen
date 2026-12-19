@@ -8,8 +8,10 @@ content:
         - $ref: '../../../components/schemas/errors/app-revision_conflict.yaml'
         - $ref: '../../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../../components/schemas/errors/flowdef-revision_conflict.yaml'
-        - $ref: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+        - $ref: '../../../components/schemas/errors/conn-issuer_taken.yaml'
         - $ref: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-would_overwrite.yaml'
+        - $ref: '../../../components/schemas/errors/sch-already_exists.yaml'
         - $ref: '../../../components/schemas/errors/pol-revision_conflict.yaml'
         - $ref: '../../../components/schemas/errors/rel-revoked.yaml'
       discriminator:
@@ -19,8 +21,10 @@ content:
           app.revision_conflict: '../../../components/schemas/errors/app-revision_conflict.yaml'
           dep.conflict: '../../../components/schemas/errors/dep-conflict.yaml'
           flowdef.revision_conflict: '../../../components/schemas/errors/flowdef-revision_conflict.yaml'
-          idp.issuer_taken: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+          conn.issuer_taken: '../../../components/schemas/errors/conn-issuer_taken.yaml'
           integrity.version_conflict: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+          integrity.would_overwrite: '../../../components/schemas/errors/integrity-would_overwrite.yaml'
+          sch.already_exists: '../../../components/schemas/errors/sch-already_exists.yaml'
           pol.revision_conflict: '../../../components/schemas/errors/pol-revision_conflict.yaml'
           rel.revoked: '../../../components/schemas/errors/rel-revoked.yaml'
     examples:
@@ -32,10 +36,14 @@ content:
         $ref: '../../../components/examples/errors/dep-conflict.yaml'
       flowdef.revision_conflict:
         $ref: '../../../components/examples/errors/flowdef-revision_conflict.yaml'
-      idp.issuer_taken:
-        $ref: '../../../components/examples/errors/idp-issuer_taken.yaml'
+      conn.issuer_taken:
+        $ref: '../../../components/examples/errors/conn-issuer_taken.yaml'
       integrity.version_conflict:
         $ref: '../../../components/examples/errors/integrity-version_conflict.yaml'
+      integrity.would_overwrite:
+        $ref: '../../../components/examples/errors/integrity-would_overwrite.yaml'
+      sch.already_exists:
+        $ref: '../../../components/examples/errors/sch-already_exists.yaml'
       pol.revision_conflict:
         $ref: '../../../components/examples/errors/pol-revision_conflict.yaml'
       rel.revoked:

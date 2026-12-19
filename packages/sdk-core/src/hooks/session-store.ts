@@ -1,15 +1,8 @@
-import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { Session, type SessionSnapshot } from "@zitadel/components/session";
 
-import { DEFAULT_PROXY_PATH, getZitadelConfig, type ZitadelProject } from "../config.js";
+import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
-import { getSession } from "../session-read.js";
-import {
-  createStore,
-  loadingStore,
-  onPage,
-  type ZitadelStoreDefinition,
-  type ZitadelStoreFailure,
-} from "./store.js";
+import { loadingStore, onPage, type ZitadelStoreFailure } from "./store.js";
 
 /**
  * Where the session stands.
@@ -70,16 +63,16 @@ export interface ZitadelSessionSnapshot {
 /**
  * The page's session store.
  *
- * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
- * for the page: it reads when something first subscribes and keeps the answer for the rest of the
- * page's life. It reads again only on `refresh()`, on sign-out, when another tab of the site signs
- * in or out with the components, when the Back button restores the page, and once
- * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
- * subscriber does not read again, so mounting a component never starts a read after the first one.
+ * It reads the project and proxy path that `configureZitadel()` set up, and it shows the answer of
+ * the page's session, which lives in `@zitadel/components/session`: it reads when something
+ * subscribes and there is no answer yet, and keeps the answer for the rest of the page's life. A
+ * sign-out by `signOut()` or by a widget changes it at once, and so does a read a widget starts,
+ * because they all use one session per project. It reads again on `refresh()`, when another tab of
+ * the site signs in or out, when the Back button restores the page, and once `configureZitadel()`
+ * supplies the project it lacked. If the only read so far failed, the next subscriber tries once
+ * more, without setting `isRefreshing`.
  *
- * Other tabs and the Back button reach the store through `@zitadel/components`, which listens to
- * the other tabs and fires the event the store reads on. A page that loads the store without the
- * components hears neither; every framework SDK loads them.
+ * The session itself lives in `@zitadel/components/session`, which also listens to the other tabs.
  */
 export interface ZitadelSessionStore {
   /**
@@ -143,7 +136,7 @@ export interface ZitadelSessionStoreSource {
    */
   readonly config: () => ZitadelProject | null;
   /**
-   * Where the sign-out, session change and configuration events arrive.
+   * Where the session change and configuration events arrive. The page's store passes `document`.
    */
   readonly events: EventTarget;
 }
@@ -209,34 +202,230 @@ function publishedSession(
 }
 
 /**
- * What a session store reads: the session of the configured project, through its proxy path.
+ * What the page session's state is to an app: the client-safe identity, and a failure as plain data.
+ *
+ * @param previous - The snapshot the store holds.
+ * @param state - The store's state.
+ * @returns The snapshot to publish.
  */
-const sessionDefinition: ZitadelStoreDefinition<ZitadelSessionSnapshot> = {
-  loading,
-  read: async (project) => {
-    const auth = await getSession({
-      projectId: project.projectId,
-      proxyPath: apiBaseUrl(project.proxyPath ?? DEFAULT_PROXY_PATH),
-    });
-    if (auth.isAuthenticated) {
-      return { status: "authenticated", session: auth.session, error: null, isRefreshing: false };
-    }
-    return { status: "unauthenticated", session: null, error: null, isRefreshing: false };
-  },
-  failed: failedSession,
-  refreshing: (previous) => {
-    if (previous.isRefreshing) {
-      return previous;
-    }
-    return { ...previous, isRefreshing: true };
-  },
-  published: publishedSession,
-};
+function snapshotOf(
+  previous: ZitadelSessionSnapshot,
+  state: SessionSnapshot,
+): ZitadelSessionSnapshot {
+  if (state.status === "loading") {
+    return loading;
+  }
+  const user = state.data?.user ?? null;
+  const isRefreshing = state.refreshing;
+  let answer: ZitadelSessionSnapshot;
+  if (user?.user_id) {
+    answer = {
+      status: "authenticated",
+      session: {
+        userId: user.user_id,
+        identifier: user.user?.identifier ?? null,
+        identifierProperty: user.user?.identifier_property ?? null,
+        display: user.user?.display ?? null,
+      },
+      error: null,
+      isRefreshing,
+    };
+  } else {
+    answer = {
+      status: state.data === undefined ? "error" : "unauthenticated",
+      session: null,
+      error: null,
+      isRefreshing,
+    };
+  }
+  let next: ZitadelSessionSnapshot;
+  if (state.status !== "failed") {
+    next = answer;
+  } else {
+    next = {
+      ...failedSession(answer, {
+        reason: "read_failed",
+        error: state.error,
+      }),
+      isRefreshing,
+    };
+  }
+  return Object.freeze(publishedSession(previous, next));
+}
 
 /**
- * Builds a session store: one answer, read when something first subscribes and kept for the store's
- * life. The page holds one, which {@link sessionStore} returns; a test builds its own, so it starts
- * with no answer whatever other tests did.
+ * A {@link SessionStore} as an app sees it: the client-safe identity, and a failure as plain data. It
+ * reads nothing itself. It only translates the store's state into a snapshot and back out.
+ */
+class SessionView implements ZitadelSessionStore {
+  private readonly source: ZitadelSessionStoreSource;
+
+  private readonly listeners = new Set<{
+    readonly listener: (snapshot: ZitadelSessionSnapshot) => void;
+    told: ZitadelSessionSnapshot;
+  }>();
+
+  private session: Session | null = null;
+
+  private shown: {
+    readonly state: SessionSnapshot | null;
+    readonly snapshot: ZitadelSessionSnapshot;
+  } = {
+    state: null,
+    snapshot: loading,
+  };
+
+  /**
+   * @param source - Where the view reads its project and hears the page's events.
+   */
+  constructor(source: ZitadelSessionStoreSource) {
+    this.source = source;
+    source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, () => {
+      if (!this.session && this.shown.snapshot.error?.code === "session.no_project") {
+        void this.refresh();
+      }
+    });
+  }
+
+  /**
+   * Returns the current snapshot, the same object until the store's state changes.
+   *
+   * @returns The current snapshot.
+   */
+  readonly getSnapshot = (): ZitadelSessionSnapshot => {
+    const state = this.session?.get() ?? null;
+    if (state !== null && state !== this.shown.state) {
+      this.shown = {
+        state,
+        snapshot: snapshotOf(this.shown.snapshot, state),
+      };
+    }
+    return this.shown.snapshot;
+  };
+
+  /**
+   * Returns the snapshot to render on a server and to hydrate from.
+   *
+   * @returns The `loading` snapshot.
+   */
+  readonly getServerSnapshot = (): ZitadelSessionSnapshot => {
+    return loading;
+  };
+
+  /**
+   * Calls the listener at once with the current snapshot, then after each change.
+   *
+   * @param listener - Called with the snapshot.
+   * @returns The function that stops listening.
+   */
+  readonly subscribe = (listener: (snapshot: ZitadelSessionSnapshot) => void): (() => void) => {
+    const store = this.connect();
+    const snapshot = this.getSnapshot();
+    const entry = {
+      listener,
+      told: snapshot,
+    };
+    this.listeners.add(entry);
+    notify(listener, snapshot);
+    void store?.settled();
+    return () => {
+      this.listeners.delete(entry);
+    };
+  };
+
+  /**
+   * Reads the session again.
+   *
+   * @returns The snapshot of the newest read. It never rejects.
+   */
+  readonly refresh = async (): Promise<ZitadelSessionSnapshot> => {
+    await this.connect()?.refresh();
+    return this.getSnapshot();
+  };
+
+  /**
+   * Waits for an answer, reading one if needed.
+   *
+   * @returns The newest snapshot. It never rejects.
+   */
+  readonly settled = async (): Promise<ZitadelSessionSnapshot> => {
+    await this.connect()?.settled();
+    return this.getSnapshot();
+  };
+
+  /**
+   * Returns the store of the configured project, subscribing to it the first time. Without a project
+   * it shows `session.no_project` and returns `null`.
+   *
+   * @returns The store, or `null` while no project is known.
+   */
+  connect(): Session | null {
+    if (this.session) {
+      return this.session;
+    }
+    const project = this.source.config();
+    if (!project?.projectId) {
+      const { snapshot } = this.shown;
+      if (!awaitsProject(snapshot)) {
+        this.shown = {
+          state: null,
+          snapshot: Object.freeze(failedSession(snapshot, { reason: "no_project" })),
+        };
+        this.tell(this.shown.snapshot);
+      }
+      return null;
+    }
+    let store: Session;
+    if (this.source.events === document) {
+      store = Session.of(project);
+    } else {
+      store = new Session(project, this.source.events);
+    }
+    this.session = store;
+    store.subscribe(() => {
+      this.tell(this.getSnapshot());
+    });
+    return store;
+  }
+
+  /**
+   * Gives every listener the snapshot it was not given yet. Each listener keeps the last snapshot it
+   * was given, so a read of {@link getSnapshot} by anyone else cannot swallow a change.
+   *
+   * @param snapshot - The newest snapshot.
+   */
+  private tell(snapshot: ZitadelSessionSnapshot): void {
+    for (const entry of [...this.listeners]) {
+      if (entry.told !== snapshot && this.listeners.has(entry)) {
+        entry.told = snapshot;
+        notify(entry.listener, snapshot);
+      }
+    }
+  }
+}
+
+/**
+ * Calls one subscriber. A subscriber that throws does not stop the others.
+ *
+ * @param listener - The subscriber.
+ * @param snapshot - The snapshot to give it.
+ */
+function notify(
+  listener: (snapshot: ZitadelSessionSnapshot) => void,
+  snapshot: ZitadelSessionSnapshot,
+): void {
+  try {
+    listener(snapshot);
+  } catch (error) {
+    console.error("[zitadel] a store subscriber threw:", error);
+  }
+}
+
+/**
+ * Builds a session store: the page session of the source's project, shaped for an app. It holds no
+ * answer of its own, so a sign-out by `signOut()` or by a widget shows here at once. The page has
+ * one store, which {@link sessionStore} returns; a test builds its own, with an event target of its
+ * own, so it starts with no answer whatever other tests did.
  *
  * @param source - Where the store reads its project and hears the page's events.
  * @returns A browser session store.
@@ -254,7 +443,7 @@ const sessionDefinition: ZitadelStoreDefinition<ZitadelSessionSnapshot> = {
  * ```
  */
 export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSessionStore {
-  return createStore(sessionDefinition, source);
+  return new SessionView(source);
 }
 
 /**
@@ -310,6 +499,30 @@ export type ZitadelUserSnapshot = Omit<ZitadelSessionSnapshot, "session"> & {
  * same user snapshot.
  */
 const userViews = new WeakMap<ZitadelSessionSnapshot, ZitadelUserSnapshot>();
+
+/**
+ * Whether a snapshot says no more than that no project is configured yet.
+ *
+ * It is a misconfiguration once the application has started, and only a wait before: an app
+ * initializer can still call `configureZitadel()`, after which the store reads by itself.
+ *
+ * @param snapshot - The snapshot of a bound resource, such as a session or a user snapshot.
+ * @returns `true` for the `session.no_project` answer.
+ *
+ * @internal
+ */
+export function awaitsProject(snapshot: object): boolean {
+  if (!("error" in snapshot)) {
+    return false;
+  }
+  const { error } = snapshot;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "session.no_project"
+  );
+}
 
 /**
  * The user view of a session snapshot: the same answer, with the user in place of the session.

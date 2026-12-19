@@ -28,7 +28,7 @@ func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params
 	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
 		ProjectID: input.ProjectID,
 		Branding:  &input,
-	}, params.ExpectedVersion); ok || err != nil {
+	}, params.ExpectedVersion, params.Strict); ok || err != nil {
 		if err != nil {
 			return nil, err
 		}

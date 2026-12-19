@@ -179,7 +179,7 @@ func TestAuthAttemptStatements_UserGuard(t *testing.T) {
 			bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user-1")
 
 			_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID,
-				&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1", AttemptID: attempt.ID}, "user-2")
+				&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1", AttemptID: attempt.ID}, "user-2")
 			require.ErrorIs(t, err, attemptUserGuard)
 			_, verified := storedAttempt(t, d.stmts, projectID, attempt.ID).FactorByType(domain.AuthCheckTypeSSO)
 			assert.False(t, verified)

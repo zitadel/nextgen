@@ -94,9 +94,9 @@ type Handler interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -136,9 +136,9 @@ type Handler interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -238,8 +238,9 @@ type Handler interface {
 	// 3. `verifyAuthAttemptChallenge`
 	//    (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 	//    challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-	//    (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-	//    `required_factors` is verified.
+	//    (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+	//    `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+	//    the methods that can complete it.
 	// 4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 	//    returns the `handoff_token`.
 	// 5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -273,14 +274,14 @@ type Handler interface {
 	// Completes an authentication attempt and mints a `handoff_token`.
 	//
 	// A handoff token is the short-lived credential that a completed attempt hands to the session
-	// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-	// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+	// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
 	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-	// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-	// such as a passkey after a password, then call again. The refusal is recorded as a
-	// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 	// best-effort, and it is not recorded when the server records no denied decisions.
 	//
 	// Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -435,7 +436,8 @@ type Handler interface {
 	//
 	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	// (`setUserPassword`), when one of its owner's passkeys is removed (`deleteMyPasskey`,
+	// `deleteUserPasskey`), while its owner is not active, and when its owner is deleted.
 	//
 	// Authenticate with a console session cookie, or an access token issued for the person with the scope
 	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -482,8 +484,9 @@ type Handler interface {
 	// 3. `verifyAuthAttemptChallenge`
 	//    (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 	//    challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-	//    (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-	//    `required_factors` is verified.
+	//    (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+	//    `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+	//    the methods that can complete it.
 	// 4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 	//    returns the `handoff_token`.
 	// 5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -523,14 +526,14 @@ type Handler interface {
 	// Completes an authentication attempt and mints a `handoff_token`.
 	//
 	// A handoff token is the short-lived credential that a completed attempt hands to the session
-	// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-	// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+	// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
 	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-	// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-	// such as a passkey after a password, then call again. The refusal is recorded as a
-	// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 	// best-effort, and it is not recorded when the server records no denied decisions.
 	//
 	// Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -1123,6 +1126,85 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeleteMyPasskey implements deleteMyPasskey operation.
+	//
+	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	//
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
+	//
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+	// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+	// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+	// that checked the passkey being removed or no passkey at all, answers
+	// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
+	//
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens. Applications the user connected keep their access. The session of the request stays. It also
+	// deletes the user's auth attempts, so a sign-in verified before the removal cannot be handed off or
+	// exchanged after it. It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
+	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyPlatformPasskey implements deleteMyPlatformPasskey operation.
+	//
+	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	//
+	// A user never removes their only passkey: there is no other passkey to verify with, whatever other
+	// ways to sign in they have. An administrator removes it (`deleteUserPasskey`). The request answers
+	// `409 att.unmet_authentication_requirements` and changes nothing.
+	//
+	// With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
+	// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+	// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+	// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+	// that checked the passkey being removed or no passkey at all, answers
+	// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
+	//
+	// Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
+	// user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
+	// again and retry.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
+	// tokens. Applications the user connected keep their access. The session of the request stays. It also
+	// deletes the user's auth attempts, so a sign-in verified before the removal cannot be handed off or
+	// exchanged after it. It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session,
+	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
+	// copy of the passkey.
+	//
+	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `deleteMyPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// DELETE /platform/users/me/passkeys/{passkey_id}
+	DeleteMyPlatformPasskey(ctx context.Context, params DeleteMyPlatformPasskeyParams) (DeleteMyPlatformPasskeyRes, error)
 	// DeletePlatformAdmin implements deletePlatformAdmin operation.
 	//
 	// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
@@ -1213,6 +1295,38 @@ type Handler interface {
 	//
 	// DELETE /platform/users/{user_id}
 	DeletePlatformUser(ctx context.Context, params DeletePlatformUserParams) (DeletePlatformUserRes, error)
+	// DeletePlatformUserPasskey implements deletePlatformUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
+	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `deleteUserPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /platform/users/{user_id}/passkeys/{passkey_id}
+	DeletePlatformUserPasskey(ctx context.Context, params DeletePlatformUserPasskeyParams) (DeletePlatformUserPasskeyRes, error)
 	// DeletePlatformVariable implements deletePlatformVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -1290,6 +1404,35 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/users/{user_id}
 	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// DeleteUserPasskey implements deleteUserPasskey operation.
+	//
+	// Removes one passkey of a user, so it no longer signs them in, for example after a lost device. The
+	// `passkey_id` is the one `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns. Unlike
+	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
+	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
+	//
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
+	//
+	// On the platform project a platform admin removes a person's passkey only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+	//
+	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
+	// platform project, the caller must also hold, on every other project, at least each role the user
+	// holds there, and be a platform admin when the user is one; a caller who does not answers
+	// `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
+	// the user holds. On the reserved platform project another user is a customer account, so only a
+	// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+	// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
+	//
+	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+	//
+	// DELETE /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}
+	DeleteUserPasskey(ctx context.Context, params DeleteUserPasskeyParams) (DeleteUserPasskeyRes, error)
 	// DeleteVariable implements deleteVariable operation.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
@@ -1461,8 +1604,9 @@ type Handler interface {
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
 	//
-	// The response holds the attempt's state, available factors for the next challenge, challenges issued
-	// so far, and any errors preventing progress.
+	// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+	// can complete the attempt.
 	//
 	// Use it to poll during long-running factor verifications, for example waiting for a federated
 	// identity provider (IdP) callback or a device flow.
@@ -1476,6 +1620,24 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetConnection implements getConnection operation.
+	//
+	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}
+	GetConnection(ctx context.Context, params GetConnectionParams) (GetConnectionRes, error)
+	// GetConnectionRevision implements getConnectionRevision operation.
+	//
+	// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+	// value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/revisions/{revision_id}
+	GetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (GetConnectionRevisionRes, error)
 	// GetDelegation implements getDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1547,24 +1709,6 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
-	// GetIdp implements getIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}
-	GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error)
-	// GetIdpRevision implements getIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/revisions/{revision_id}
-	GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error)
 	// GetInvitation implements getInvitation operation.
 	//
 	// Returns one invitation by ID for the project named by `project_id`.
@@ -1589,7 +1733,8 @@ type Handler interface {
 	// GetMyPasswordState implements getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1601,7 +1746,8 @@ type Handler interface {
 	// GetMyPlatformPasswordState implements getMyPlatformPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1781,8 +1927,9 @@ type Handler interface {
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
 	//
-	// The response holds the attempt's state, available factors for the next challenge, challenges issued
-	// so far, and any errors preventing progress.
+	// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+	// can complete the attempt.
 	//
 	// Use it to poll during long-running factor verifications, for example waiting for a federated
 	// identity provider (IdP) callback or a device flow.
@@ -1802,6 +1949,30 @@ type Handler interface {
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformConnection implements getPlatformConnection operation.
+	//
+	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnection`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}
+	GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (GetPlatformConnectionRes, error)
+	// GetPlatformConnectionRevision implements getPlatformConnectionRevision operation.
+	//
+	// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+	// value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnectionRevision`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/revisions/{revision_id}
+	GetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (GetPlatformConnectionRevisionRes, error)
 	// GetPlatformDelegation implements getPlatformDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1888,30 +2059,6 @@ type Handler interface {
 	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
-	// GetPlatformIdp implements getPlatformIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-	// who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}
-	GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error)
-	// GetPlatformIdpRevision implements getPlatformIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/revisions/{revision_id}
-	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
 	// GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -2054,6 +2201,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 	// are the people who sign in to the console and manage projects.
@@ -2247,6 +2396,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// GET /projects/{project_id}/users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -2274,6 +2425,15 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListConnectionRevisions implements listConnectionRevisions operation.
+	//
+	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+	// with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}/revisions
+	ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (ListConnectionRevisionsRes, error)
 	// ListDeploymentVariables implements listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2353,15 +2513,6 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/flow_definitions
 	ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error)
-	// ListIdpRevisions implements listIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}/revisions
-	ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error)
 	// ListInvitations implements listInvitations operation.
 	//
 	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
@@ -2484,9 +2635,9 @@ type Handler interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -2544,9 +2695,9 @@ type Handler interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -2596,6 +2747,18 @@ type Handler interface {
 	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
+	// ListPlatformConnectionRevisions implements listPlatformConnectionRevisions operation.
+	//
+	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+	// with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listConnectionRevisions`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}/revisions
+	ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (ListPlatformConnectionRevisionsRes, error)
 	// ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2687,18 +2850,6 @@ type Handler interface {
 	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
-	// ListPlatformIdpRevisions implements listPlatformIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}/revisions
-	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
 	// ListPlatformPolicies implements listPlatformPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -3025,25 +3176,73 @@ type Handler interface {
 	PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
 	// PublishConfiguration implements publishConfiguration operation.
 	//
-	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+	// sends.
 	//
 	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-	// fields, a flow against its schema and the authentication policy, a policy against the flows that
-	// have to meet it.
+	// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+	// all of it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-	// resource it finds.
+	// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+	// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+	// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+	// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+	// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+	// `strict` to refuse on those too.
 	//
-	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-	// writing it.
+	// A change that would overwrite a resource changed through the API or the console since configuration
+	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+	// to overwrite it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+	// the write conditional, and `dry_run` to check a change without writing it.
 	//
 	// POST /projects/{project_id}/apply
 	PublishConfiguration(ctx context.Context, req *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error)
+	// PublishConnection implements publishConnection operation.
+	//
+	// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+	// If the slug does not already exist, a new connection is created. If one with that slug already
+	// exists, a revision is created.
+	//
+	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
+	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
+	// attempts stay pinned to the revision they captured.
+	//
+	// Identity fields are fixed for the life of the connection and a revision that changes one is
+	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+	// authority. Their values decide which provider account a stored subject belongs to, so changing one
+	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+	// the `id_jag` block stays; a revision may add the block or drop it.
+	//
+	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
+	// `subject_claim` to a different value than the one set during creation, the request is rejected.
+	//
+	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+	// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+	// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+	// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+	// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+	// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+	// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+	// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+	// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+	// connection's assertions, each with an `authz.delegation.revoked` event (reason
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
+	//
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
+	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
+	// the missing endpoints.
+	//
+	// A refused document stores nothing, and on a revise the current revision stays unchanged.
+	//
+	// POST /projects/{project_id}/connections
+	PublishConnection(ctx context.Context, req *PublishConnectionRequest, params PublishConnectionParams) (PublishConnectionRes, error)
 	// PublishFlowDefinition implements publishFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3064,50 +3263,6 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/flow_definitions
 	PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
-	// PublishIdp implements publishIdp operation.
-	//
-	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-	// document. If the slug does not already exist, a new identity provider is created. If one with that
-	// slug already exists, a revision is created.
-	//
-	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
-	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
-	// attempts stay pinned to the revision they captured.
-	//
-	// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
-	// authority. Their values decide which provider account a stored subject belongs to, so changing one
-	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
-	// the `id_jag` block stays; a revision may add the block or drop it.
-	//
-	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
-	// `subject_claim` to a different value than the one set during creation, the request is rejected.
-	//
-	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-	// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-	// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-	// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-	// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-	// refused when it is released. On the platform project, the block lets an organization's people use
-	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
-	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
-	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
-	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
-	// the missing endpoints.
-	//
-	// A refused document stores nothing, and on a revise the current revision stays unchanged.
-	//
-	// POST /projects/{project_id}/idps
-	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPlatformApplication implements publishPlatformApplication operation.
 	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -3163,28 +3318,79 @@ type Handler interface {
 	PublishPlatformBranding(ctx context.Context, req *Branding, params PublishPlatformBrandingParams) (PublishPlatformBrandingRes, error)
 	// PublishPlatformConfiguration implements publishPlatformConfiguration operation.
 	//
-	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+	// sends.
 	//
 	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-	// fields, a flow against its schema and the authentication policy, a policy against the flows that
-	// have to meet it.
+	// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+	// all of it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-	// resource it finds.
+	// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+	// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+	// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+	// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+	// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+	// `strict` to refuse on those too.
 	//
-	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-	// writing it.
+	// A change that would overwrite a resource changed through the API or the console since configuration
+	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+	// to overwrite it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+	// the write conditional, and `dry_run` to check a change without writing it.
 	//
 	// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/apply
 	PublishPlatformConfiguration(ctx context.Context, req *ApplyRequest) (PublishPlatformConfigurationRes, error)
+	// PublishPlatformConnection implements publishPlatformConnection operation.
+	//
+	// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+	// If the slug does not already exist, a new connection is created. If one with that slug already
+	// exists, a revision is created.
+	//
+	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
+	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
+	// attempts stay pinned to the revision they captured.
+	//
+	// Identity fields are fixed for the life of the connection and a revision that changes one is
+	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+	// authority. Their values decide which provider account a stored subject belongs to, so changing one
+	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+	// the `id_jag` block stays; a revision may add the block or drop it.
+	//
+	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
+	// `subject_claim` to a different value than the one set during creation, the request is rejected.
+	//
+	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+	// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+	// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+	// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+	// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+	// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+	// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+	// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+	// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+	// connection's assertions, each with an `authz.delegation.revoked` event (reason
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
+	//
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
+	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
+	// the missing endpoints.
+	//
+	// A refused document stores nothing, and on a revise the current revision stays unchanged.
+	//
+	// The platform's own `publishConnection`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/connections
+	PublishPlatformConnection(ctx context.Context, req *PublishConnectionRequest, params PublishPlatformConnectionParams) (PublishPlatformConnectionRes, error)
 	// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3208,53 +3414,6 @@ type Handler interface {
 	//
 	// POST /platform/flow_definitions
 	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (PublishPlatformFlowDefinitionRes, error)
-	// PublishPlatformIdp implements publishPlatformIdp operation.
-	//
-	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-	// document. If the slug does not already exist, a new identity provider is created. If one with that
-	// slug already exists, a revision is created.
-	//
-	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
-	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
-	// attempts stay pinned to the revision they captured.
-	//
-	// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
-	// authority. Their values decide which provider account a stored subject belongs to, so changing one
-	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
-	// the `id_jag` block stays; a revision may add the block or drop it.
-	//
-	// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
-	// `subject_claim` to a different value than the one set during creation, the request is rejected.
-	//
-	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-	// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-	// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-	// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-	// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-	// refused when it is released. On the platform project, the block lets an organization's people use
-	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
-	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
-	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
-	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
-	// the missing endpoints.
-	//
-	// A refused document stores nothing, and on a revise the current revision stays unchanged.
-	//
-	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/idps
-	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest, params PublishPlatformIdpParams) (PublishPlatformIdpRes, error)
 	// PublishPlatformPolicy implements publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -3359,6 +3518,13 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/applications/query
 	QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryConnections implements queryConnections operation.
+	//
+	// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+	// Each connection appears once, with its newest revision.
+	//
+	// POST /projects/{project_id}/connections/query
+	QueryConnections(ctx context.Context, req *QueryConnectionsRequest, params QueryConnectionsParams) (QueryConnectionsRes, error)
 	// QueryDelegations implements queryDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3366,20 +3532,13 @@ type Handler interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
 	// POST /projects/{project_id}/delegations/query
 	QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
-	// QueryIdps implements queryIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// POST /projects/{project_id}/idps/query
-	QueryIdps(ctx context.Context, req *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryPlatformApplications implements queryPlatformApplications operation.
 	//
 	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
@@ -3399,6 +3558,16 @@ type Handler interface {
 	//
 	// POST /platform/applications/query
 	QueryPlatformApplications(ctx context.Context, req *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
+	// QueryPlatformConnections implements queryPlatformConnections operation.
+	//
+	// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+	// Each connection appears once, with its newest revision.
+	//
+	// The platform's own `queryConnections`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/connections/query
+	QueryPlatformConnections(ctx context.Context, req *QueryConnectionsRequest) (QueryPlatformConnectionsRes, error)
 	// QueryPlatformDelegations implements queryPlatformDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3406,8 +3575,8 @@ type Handler interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
@@ -3416,16 +3585,6 @@ type Handler interface {
 	//
 	// POST /platform/delegations/query
 	QueryPlatformDelegations(ctx context.Context, req *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error)
-	// QueryPlatformIdps implements queryPlatformIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/idps/query
-	QueryPlatformIdps(ctx context.Context, req *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
 	// QueryPlatformSessions implements queryPlatformSessions operation.
 	//
 	// Returns a page of a project's sessions.
@@ -3778,11 +3937,15 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
@@ -3851,11 +4014,15 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// DELETE /projects/{project_id}/sessions/{session_id}
@@ -4047,7 +4214,7 @@ type Handler interface {
 	//  - `team`: its name
 	//  - `schema`: the `title` and the `objectType` of a user schema
 	//  - `flow_definition`: its name
-	//  - `idp`: the `slug` and the `display_name` of an identity provider connection
+	//  - `connection`: the `slug` and the `display_name` of a connection
 	//  - `application`: the `slug` and the `name` of an application, at its newest revision
 	//
 	// A user matches from the start of a value. Every other type matches from the start of a name or of a
@@ -4065,8 +4232,9 @@ type Handler interface {
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// preview secret is refused, as on every management operation. An access token issued for a person
 	// also needs the read scope of each type it names in `types`, the one that type's own list names:
-	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
-	// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
+	// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
+	// scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -4318,6 +4486,17 @@ type Handler interface {
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
+	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
@@ -4389,6 +4568,17 @@ type Handler interface {
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
+	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
@@ -4398,6 +4588,51 @@ type Handler interface {
 	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
+	// UpdateMyPasskey implements updateMyPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+	// `listMyPasskeys` shows it.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
+	// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// PATCH /projects/{project_id}/users/me/passkeys/{passkey_id}
+	UpdateMyPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
+	// UpdateMyPlatformPasskey implements updateMyPlatformPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are. The answer is the renamed passkey, as
+	// `listMyPasskeys` shows it.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
+	// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `updateMyPasskey`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
+	// PATCH /platform/users/me/passkeys/{passkey_id}
+	UpdateMyPlatformPasskey(ctx context.Context, req *UpdateMyPasskeyRequest, params UpdateMyPlatformPasskeyParams) (UpdateMyPlatformPasskeyRes, error)
 	// UpdateMyPlatformUser implements updateMyPlatformUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -4555,9 +4790,10 @@ type Handler interface {
 	//  - `passkey` method: { passkey: { assertion: "…" } }
 	//  - `recovery_code` method: { recovery_code: "…" }
 	//
-	// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-	// pending challenge, or completes when every required factor is verified. Then call
-	// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+	// On success, the factor is recorded on the authentication attempt, and the response holds the
+	// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+	// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+	// one of the methods in `required_factors`.
 	//
 	// A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 	// retry limit: you can retry until the attempt expires.
@@ -4575,9 +4811,10 @@ type Handler interface {
 	//  - `passkey` method: { passkey: { assertion: "…" } }
 	//  - `recovery_code` method: { recovery_code: "…" }
 	//
-	// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-	// pending challenge, or completes when every required factor is verified. Then call
-	// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+	// On success, the factor is recorded on the authentication attempt, and the response holds the
+	// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+	// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+	// one of the methods in `required_factors`.
 	//
 	// A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 	// retry limit: you can retry until the attempt expires.

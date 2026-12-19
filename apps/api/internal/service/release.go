@@ -38,6 +38,14 @@ type CreateReleaseOutput struct {
 	// Created distinguishes a new release from one that already pinned this
 	// exact set, which the caller answers 200 to rather than 201.
 	Created bool
+	// Bundled names the revisions a Build's bundle supplied, before carried
+	// and auto-pinned ones joined them.
+	Bundled []domain.ReleasePointer
+	// Findings lists what the release rules found, for a lenient Build only.
+	Findings []domain.ReleaseFinding
+	// NewConnections names the slugs of the connections a Build created, as
+	// opposed to revised.
+	NewConnections []string
 }
 
 type ListReleasesInput struct {

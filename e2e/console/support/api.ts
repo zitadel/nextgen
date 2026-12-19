@@ -73,15 +73,23 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
  * Writes an identity provider connection to the instance's project. Writes
  * stay secret-only (#998), so a spec arranges one here rather than through the
  * read-only screen. The same slug again appends a revision, so a retried or
- * parallel test reuses the connection instead of failing on it.
+ * parallel test reuses the connection instead of failing on it. A save goes
+ * live, and is refused while a variable it names has no value, so the
+ * variables its client references are set first.
  */
 export async function createIdpConnection(
   zitadel: ConnectedZitadel,
   idp: { slug: string; display_name: string; template?: string },
 ): Promise<{ id: string }> {
+  await withErrorBody(
+    zitadel.api.setVariables(zitadel.handle.projectId, {
+      E2E_CLIENT_ID: "e2e-client",
+      E2E_CLIENT_SECRET: { value: "e2e-secret", secret: true },
+    }),
+  );
   return withErrorBody(
-    zitadel.api.publishIdp(zitadel.handle.projectId, {
-      idp: {
+    zitadel.api.publishConnection(zitadel.handle.projectId, {
+      connection: {
         ...idp,
         protocol: "oidc",
         oidc: {
@@ -102,7 +110,8 @@ type SchemaDocument = Awaited<ReturnType<ConnectedZitadel["api"]["getSchema"]>>[
  * Sharing the seeded type would make the clone the newest revision of it, the
  * one other specs' Add user drawers pick from. `overrides` sit on top of the
  * seeded document, or are built from it; passing the same `objectType` twice
- * mints two revisions of one schema.
+ * with other content mints a second revision of one schema, and the same
+ * content again answers the same revision.
  */
 export async function createSchemaFromSeed(
   zitadel: ConnectedZitadel,

@@ -1,0 +1,26 @@
+title: ConfigurationWarning
+type: object
+description: One rule a resource of the live configuration breaks.
+required:
+  - resource
+  - rule
+  - message
+properties:
+  resource:
+    type: string
+    description: The resource's kind and handle.
+    example: flow_definition/default-login
+  rule:
+    type: string
+    description: |
+      The rule it breaks: `required_field_not_collected`, `unknown_field`,
+      `second_factor_missing`, `unresolved_reference` or `invalid`.
+    example: required_field_not_collected
+  field:
+    type: string
+    description: The schema field the rule is about, when it names one.
+    example: company
+  message:
+    type: string
+    description: What is wrong, in words.
+    example: no step collects the required field company

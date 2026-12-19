@@ -257,6 +257,19 @@ func (s *SchemaService) resolveOrCreateSchema(
 		return s.resolveOrCreateSchemaURL(ctx, stmts, projectID, schemaURL)
 	}
 
+	// A schema that names itself by `$id` is stored under that URL or not at
+	// all: a revision of the same content under another URL is not it.
+	if prepared.URL != "" {
+		if _, err := stmts.GetJSONSchemaByID(ctx, projectID, prepared.URL); err == nil {
+			return nil, domain.ErrJSONSchemaAlreadyExists()
+		} else if !isNoRowFound(err) {
+			return nil, domain.ErrInternal(err).WithMessage("failed to look up schema by id")
+		}
+		if err := s.createSchema(ctx, stmts, prepared); err != nil {
+			return nil, err
+		}
+		return prepared, nil
+	}
 	handle := ""
 	if prepared.ObjectType != nil {
 		handle = *prepared.ObjectType

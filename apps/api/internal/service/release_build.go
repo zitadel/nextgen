@@ -20,6 +20,10 @@ type BuildSchema struct {
 	Index    int
 	Document []byte
 	URL      string
+	// MayDeclareID lets the document name itself by `$id`, as a save of one
+	// schema may: the schema is then stored under that URL, and a URL the
+	// project already holds is refused. Configuration files may not.
+	MayDeclareID bool
 }
 
 // BuildIDP is one idps[] entry.
@@ -62,9 +66,13 @@ type BuildReleaseInput struct {
 	GitSHA          *string
 	GitDirty        bool
 	// Carried holds stored revisions the release pins as they are, beside the
-	// bundle. A bundle entry of the same kind and handle wins. Its flows are
-	// ignored: a flow is checked against the bundle's schema only as an entry.
+	// bundle. A bundle entry of the same kind and handle wins.
 	Carried domain.ReleaseContent
+	// Lenient lists what the release rules find in the output's Findings
+	// instead of refusing the release, for a caller that decides itself which
+	// findings refuse it. A bundle entry that is itself invalid is refused all
+	// the same.
+	Lenient bool
 }
 
 type preparedIDP struct {
@@ -153,6 +161,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 	var (
 		out         *CreateReleaseOutput
 		contentHash string
+		bundled     []domain.ReleasePointer
+		findings    []domain.ReleaseFinding
+		newIDPs     []string
 	)
 	// The in-tx checks append to failures, and Spanner replays an aborted
 	// transaction's callback, so each attempt starts from the failures found
@@ -213,6 +224,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 				return err
 			}
 			content.IDPConnections = append(content.IDPConnections, connection.Connection)
+			if connection.Created {
+				newIDPs = append(newIDPs, idp.slug)
+			}
 		}
 		for _, prepared := range preparedApplications {
 			application, err := s.applications.resolveOrCreateDeclared(ctx, stmts, input.ProjectID, prepared.doc, prepared.document)
@@ -249,6 +263,10 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			content.OAuth = settings
 		}
 
+		bundled, err = content.Pointers()
+		if err != nil {
+			return err
+		}
 		if err := carryRevisions(&content, input.Carried); err != nil {
 			return err
 		}
@@ -265,7 +283,12 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 				domain.ErrReleaseInvalid(fmt.Sprintf("a release may pin at most %d resources", maxReleasePointers), nil))
 			return capErr
 		}
-		if err := domain.ValidateRelease(content); err != nil {
+		if input.Lenient {
+			findings, err = domain.ReleaseFindings(content)
+			if err != nil {
+				return err
+			}
+		} else if err := domain.ValidateRelease(content); err != nil {
 			return err
 		}
 
@@ -288,6 +311,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		if recovered, mapped, mapErr := s.mapReleasePersistError(ctx, input.ProjectID, contentHash, err); mapErr != nil {
 			return nil, mapErr
 		} else if mapped {
+			recovered.Bundled, recovered.Findings, recovered.NewConnections = bundled, findings, newIDPs
 			return recovered, nil
 		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -295,13 +319,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to build release")
 	}
+	out.Bundled, out.Findings, out.NewConnections = bundled, findings, newIDPs
 	return out, nil
 }
 
 func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 	schemas := make([]domain.BundleShapeSchema, len(input.Schemas))
 	for i, schema := range input.Schemas {
-		schemas[i] = domain.BundleShapeSchema{Index: schema.Index, Document: schema.Document, URL: schema.URL}
+		schemas[i] = domain.BundleShapeSchema{Index: schema.Index, Document: schema.Document, URL: schema.URL, MayDeclareID: schema.MayDeclareID}
 	}
 	flows := make([]domain.BundleShapeFlow, len(input.FlowDefinitions))
 	for i, flow := range input.FlowDefinitions {
@@ -666,6 +691,13 @@ func carryRevisions(content *domain.ReleaseContent, carried domain.ReleaseConten
 			return err
 		} else if ok {
 			content.Schemas = append(content.Schemas, schema)
+		}
+	}
+	for _, flow := range carried.FlowDefinitions {
+		if ok, err := absent(domain.ReleaseContent{FlowDefinitions: []*domain.FlowDefinition{flow}}); err != nil {
+			return err
+		} else if ok {
+			content.FlowDefinitions = append(content.FlowDefinitions, flow)
 		}
 	}
 	for _, connection := range carried.IDPConnections {

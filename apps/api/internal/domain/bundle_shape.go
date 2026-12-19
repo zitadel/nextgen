@@ -11,6 +11,9 @@ type BundleShapeSchema struct {
 	Index    int
 	Document []byte // empty when the entry is a schema URL
 	URL      string
+	// MayDeclareID allows a top-level `$id`, which a save of one schema may
+	// declare and configuration files may not.
+	MayDeclareID bool
 }
 
 // BundleShapeFlow is one flow_definitions[] entry for shape validation.
@@ -107,7 +110,7 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 			continue
 		}
 		seenSchema[handle] = schema.Index
-		if SchemaDocumentHasTopLevelID(schema.Document) {
+		if !schema.MayDeclareID && SchemaDocumentHasTopLevelID(schema.Document) {
 			failures = append(failures, BundleShapeFailure{
 				Kind:   ReleasePointerKindSchema,
 				Index:  schema.Index,
@@ -154,12 +157,12 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 			failures = append(failures, BundleShapeFailure{
 				Kind:  ReleasePointerKindIDP,
 				Index: idp.Index,
-				Err:   ErrReleaseInvalid("every bundled idp needs a slug", nil),
+				Err:   ErrReleaseInvalid("every bundled connection needs a slug", nil),
 			})
 			continue
 		}
 		if prev, ok := seenIDP[slug]; ok {
-			msg := fmt.Sprintf("idp %q appears twice (indices %d and %d)", slug, prev, idp.Index)
+			msg := fmt.Sprintf("connection %q appears twice (indices %d and %d)", slug, prev, idp.Index)
 			failures = append(failures,
 				BundleShapeFailure{Kind: ReleasePointerKindIDP, Index: prev, Handle: slug, Err: ErrReleaseInvalid(msg, nil)},
 				BundleShapeFailure{Kind: ReleasePointerKindIDP, Index: idp.Index, Handle: slug, Err: ErrReleaseInvalid(msg, nil)},

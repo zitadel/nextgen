@@ -51,8 +51,7 @@ export type ZitadelLoginProps = ZitadelLoginConfig & ZitadelLoginHandlers;
  * It is the configuration of the `<zitadel-logout>` widget that every SDK of the package family
  * shares, plus the same `onSignout` callback prop the other SDKs take. Both are signal inputs of
  * the component, so the type describes exactly what you bind on the component tag. The callback is
- * an input rather than an output because the component forwards what it returns to the
- * `zitadel-signout` detail's `waitUntil`, which an output cannot capture. A unit test fails when
+ * an input rather than an output, as in the other SDKs. A unit test fails when
  * the signal inputs of the component and the keys of this type differ.
  *
  * Use it to type a value that you pass between components, the handler included: bind it with
@@ -87,8 +86,7 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig & ZitadelLogoutHandlers;
  * It is the configuration of the `<zitadel-session>` widget that every SDK of the package family
  * shares, plus the same `onSignout` callback prop the other SDKs take. Both are signal inputs of
  * the component, so the type describes exactly what you bind on the component tag. The callback is
- * an input rather than an output because the component forwards what it returns to the
- * `zitadel-signout` detail's `waitUntil`, which an output cannot capture. A unit test fails when
+ * an input rather than an output, as in the other SDKs. A unit test fails when
  * the signal inputs of the component and the keys of this type differ.
  *
  * Use it to type a value that you pass between components, the handler included: bind it with

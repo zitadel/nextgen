@@ -5,7 +5,6 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
-        - $ref: '../../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/proj-missing_id.yaml'
         - $ref: '../../../../components/schemas/errors/proj-name_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/proj-password_hash_invalid.yaml'
@@ -14,7 +13,6 @@ content:
         propertyName: code
         mapping:
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
-          integrity.mode_invalid: '../../../../components/schemas/errors/integrity-mode_invalid.yaml'
           proj.missing_id: '../../../../components/schemas/errors/proj-missing_id.yaml'
           proj.name_invalid: '../../../../components/schemas/errors/proj-name_invalid.yaml'
           proj.password_hash_invalid: '../../../../components/schemas/errors/proj-password_hash_invalid.yaml'
@@ -22,8 +20,6 @@ content:
     examples:
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
-      integrity.mode_invalid:
-        $ref: '../../../../components/examples/errors/integrity-mode_invalid.yaml'
       proj.missing_id:
         $ref: '../../../../components/examples/errors/proj-missing_id.yaml'
       proj.name_invalid:

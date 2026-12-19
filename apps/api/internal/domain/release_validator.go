@@ -38,29 +38,70 @@ var mfaFlowNeeds = []struct {
 	},
 }
 
-// ValidateRelease checks the rules that hold between a release's revisions.
-// Rules are called directly: the spec's error sets are inferred from static
-// calls only.
+// ValidateRelease checks the rules that hold between a release's revisions
+// and refuses the release on the first one it breaks.
 func ValidateRelease(content ReleaseContent) error {
-	pointers, err := content.pointers()
+	findings, err := ReleaseFindings(content)
 	if err != nil {
 		return err
+	}
+	if len(findings) > 0 {
+		return findings[0].Err
+	}
+	return nil
+}
+
+// ReleaseFinding is one rule a release's revisions break, on the resource the
+// rule is about.
+type ReleaseFinding struct {
+	Kind   ReleasePointerKind
+	Handle string
+	Err    Error
+}
+
+// releaseFindings collects what the release rules find. A rule's own fault
+// stops the walk.
+type releaseFindings struct {
+	found []ReleaseFinding
+}
+
+func (f *releaseFindings) add(kind ReleasePointerKind, handle string, err error) error {
+	reason, ok := errors.AsType[Error](err)
+	if !ok || IsServerFault(err) {
+		return err
+	}
+	f.found = append(f.found, ReleaseFinding{Kind: kind, Handle: handle, Err: reason})
+	return nil
+}
+
+// ReleaseFindings checks the rules ValidateRelease checks and reports every
+// rule each resource breaks, in the order ValidateRelease finds them. err is
+// a fault of the check itself, not a finding. Rules are called directly: the
+// spec's error sets are inferred from static calls only.
+func ReleaseFindings(content ReleaseContent) (_ []ReleaseFinding, err error) {
+	pointers, err := content.pointers()
+	if err != nil {
+		return nil, err
 	}
 	documents := make(map[string]*jsonschema.Schema, len(content.Schemas))
 	for _, schema := range content.Schemas {
 		document, err := schema.Document()
 		if err != nil {
-			return ErrInternal(err).WithMessage("failed to unmarshal user schema")
+			return nil, ErrInternal(err).WithMessage("failed to unmarshal user schema")
 		}
 		documents[*schema.ObjectType] = document
 	}
-	if err := validateReleaseReferencesClosed(content, pointers, documents); err != nil {
-		return err
+	findings := &releaseFindings{}
+	if err := validateReleaseReferencesClosed(content, pointers, documents, findings); err != nil {
+		return nil, err
 	}
-	if err := validateReleaseFlowDefinitions(content, documents); err != nil {
-		return err
+	if err := validateReleaseFlowDefinitions(content, documents, findings); err != nil {
+		return nil, err
 	}
-	return validateReleaseMFA(content, documents)
+	if err := validateReleaseMFA(content, documents, findings); err != nil {
+		return nil, err
+	}
+	return findings.found, nil
 }
 
 // validateReleaseReferencesClosed requires every handle a revision names to
@@ -68,7 +109,7 @@ func ValidateRelease(content ReleaseContent) error {
 //
 // Flow-to-flow transitions are not checked: cross-flow navigation is not
 // implemented end to end yet.
-func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleasePointer, documents map[string]*jsonschema.Schema) error {
+func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleasePointer, documents map[string]*jsonschema.Schema, findings *releaseFindings) error {
 	type key struct {
 		kind   ReleasePointerKind
 		handle string
@@ -93,15 +134,23 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 
 	for _, flow := range content.FlowDefinitions {
 		if !included[key{ReleasePointerKindSchema, flow.UserSchema}] {
-			return errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "user_schema", flow.UserSchema)
+			if err := findings.add(ReleasePointerKindFlowDefinition, flow.Name,
+				errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "user_schema", flow.UserSchema)); err != nil {
+				return err
+			}
 		}
 		for _, step := range flow.Steps {
 			for _, slug := range step.SSOProviders {
+				var err error
 				if !included[key{ReleasePointerKindIDP, slug}] {
-					return errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
+					err = findings.add(ReleasePointerKindFlowDefinition, flow.Name,
+						errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug))
+				} else if notSignIn[slug] {
+					err = findings.add(ReleasePointerKindFlowDefinition, flow.Name,
+						errReleaseNotSignIn(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug))
 				}
-				if notSignIn[slug] {
-					return errReleaseNotSignIn(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
+				if err != nil {
+					return err
 				}
 			}
 		}
@@ -114,23 +163,27 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 		}
 		for _, slug := range authMethods.SSOProviders() {
 			if !included[key{ReleasePointerKindIDP, slug}] {
-				return errReleaseUnresolved(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug)
+				err = findings.add(ReleasePointerKindSchema, objectType,
+					errReleaseUnresolved(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug))
+			} else if notSignIn[slug] {
+				err = findings.add(ReleasePointerKindSchema, objectType,
+					errReleaseNotSignIn(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug))
 			}
-			if notSignIn[slug] {
-				return errReleaseNotSignIn(ReleasePointerKindSchema, objectType, "x-auth-methods.sso.providers", slug)
+			if err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
 
-func errReleaseUnresolved(kind ReleasePointerKind, handle, field, ref string) error {
+func errReleaseUnresolved(kind ReleasePointerKind, handle, field, ref string) Error {
 	return ErrReleaseUnresolvedReference().WithMessage(fmt.Sprintf("%s %s: %s %s not found", kind, handle, field, ref))
 }
 
 // errReleaseNotSignIn refuses a sign-in provider that has no sign-in
 // protocol: it only trusts an issuer for Cross App Access.
-func errReleaseNotSignIn(kind ReleasePointerKind, handle, field, ref string) error {
+func errReleaseNotSignIn(kind ReleasePointerKind, handle, field, ref string) Error {
 	return ErrReleaseUnresolvedReference().WithMessage(fmt.Sprintf("%s %s: %s %s has no sign-in protocol and signs nobody in", kind, handle, field, ref))
 }
 
@@ -146,11 +199,15 @@ func SchemaSSOProviderSlugs(document *jsonschema.Schema) ([]string, error) {
 }
 
 // validateReleaseFlowDefinitions validates each flow as a save does, against
-// the schema revision in the release instead of the newest one. Runs after
-// closure, so the schema is there.
-func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
+// the schema revision in the release instead of the newest one. A flow whose
+// schema is not in the release is left to validateReleaseReferencesClosed.
+func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string]*jsonschema.Schema, findings *releaseFindings) error {
 	for _, flow := range content.FlowDefinitions {
-		if _, err := ValidateFlowDefinition(documents[flow.UserSchema], *flow); err != nil {
+		document, ok := documents[flow.UserSchema]
+		if !ok {
+			continue
+		}
+		if _, err := ValidateFlowDefinition(document, *flow); err != nil {
 			reason, ok := errors.AsType[Error](err)
 			if !ok {
 				return ErrInternal(err).WithMessage("failed to validate flow definition")
@@ -159,7 +216,10 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 			if details == nil {
 				details = reason.Message
 			}
-			return ErrReleaseInvalid(details, err).WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
+			if err := findings.add(ReleasePointerKindFlowDefinition, flow.Name,
+				ErrReleaseInvalid(details, err).WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -169,14 +229,17 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 // mfa_enabled in its authentication policy (ADR 097 §2). The
 // factor_enrollment policy must set first_enrollment, and every schema whose
 // users sign in must pass validateReleaseMFASchema.
-func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
+func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema, findings *releaseFindings) error {
 	mfaEnabled, firstEnrollment, err := releaseMFASettings(content.Policies)
 	if err != nil || !mfaEnabled {
 		return err
 	}
 	if firstEnrollment == "" {
-		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
-			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))
+		if err := findings.add(ReleasePointerKindPolicy, PolicyFactorEnrollment,
+			ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
+				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))); err != nil {
+			return err
+		}
 	}
 	for _, schema := range content.Schemas {
 		objectType := *schema.ObjectType
@@ -186,7 +249,7 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 				flows = append(flows, flow)
 			}
 		}
-		if err := validateReleaseMFASchema(objectType, documents[objectType], flows); err != nil {
+		if err := validateReleaseMFASchema(objectType, documents[objectType], flows, findings); err != nil {
 			return err
 		}
 	}
@@ -229,7 +292,7 @@ func releaseMFASettings(policies []*Policy) (mfaEnabled bool, firstEnrollment st
 // validateReleaseMFASchema requires a schema whose users sign in to enable
 // passkey, the only method that meets mfa_enabled so far, and each of its
 // flow definitions to offer one.
-func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, flows []*FlowDefinition) error {
+func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, flows []*FlowDefinition, findings *releaseFindings) error {
 	authMethods, err := NewSchemaReader(document).AuthMethods()
 	if err != nil {
 		return ErrInternal(err).WithMessage("failed to read user schema auth methods")
@@ -239,12 +302,15 @@ func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, fl
 		return nil
 	}
 	if !authMethods.IsEnabled("passkey") {
-		return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
-			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
+		return findings.add(ReleasePointerKindSchema, objectType,
+			ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
+				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType)))
 	}
 	for _, flow := range flows {
 		if err := validateReleaseMFAFlow(flow); err != nil {
-			return err
+			if err := findings.add(ReleasePointerKindFlowDefinition, flow.Name, err); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

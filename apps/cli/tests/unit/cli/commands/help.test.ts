@@ -49,8 +49,8 @@ Users and access
   logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
-  auth-method            Configure how users sign in
-  idp                    Manage identity provider connections
+  connection             Connect sign-in providers such as Google or Claude
+  sign-in                Turn password and passkey sign-in on or off
   schema                 View user schemas
   branding               Manage the login branding
   flow-definition        View login flows
@@ -66,6 +66,7 @@ Project settings
   settings               Change the project's protocol settings
 
 Releases
+  apply                  Save your local configuration and make it live
   deploy                 Apply your local configuration to Zitadel
   preview                Deploy and manage pull-request preview URLs
   pull                   Rebuild your .zitadel/ files from a release

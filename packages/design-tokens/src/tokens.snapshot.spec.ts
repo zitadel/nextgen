@@ -58,6 +58,7 @@ describe("design-tokens public surface", () => {
         "breakpoint.xs",
         "container.authCard",
         "container.page",
+        "container.pageDefault",
         "container.settings",
         "focus.offset",
         "focus.width",

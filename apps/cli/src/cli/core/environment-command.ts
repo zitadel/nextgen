@@ -4,7 +4,6 @@ import { createZitadelClient } from "@/lib/backend";
 import { DefaultProject } from "@/lib/default-project";
 import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { Environment, type ServerAddresses } from "@/lib/environment";
-import { insteadIn, replacedIn } from "@/lib/integrity-mode";
 import { resolveCwd } from "@/lib/paths";
 import { SignIn } from "@/lib/sign-in";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
@@ -24,12 +23,6 @@ export type { Connection } from "./types";
 
 import { Runtime } from "@/lib/runtime";
 import { Folder } from "@/lib/folder";
-
-/** How a command the project's integrity mode replaces is refused. */
-const REPLACED_BY_MODE_REFUSAL = {
-  code: "E_VALIDATION",
-  message: "This project saves and goes live in one step: run `{instead}` instead",
-} as const satisfies Refusal;
 
 /**
  * How a command is refused a project `--project` named when nobody signed in
@@ -273,44 +266,13 @@ export abstract class EnvironmentCommand extends BaseCommand {
     if (already !== undefined) {
       return already;
     }
-    const open = this.openConnection(options)
-      .then((connection) => {
-        return this.admittedByMode(connection);
-      })
-      .catch((error: unknown) => {
-        this.connections.delete(key);
-        throw error;
-      });
+    const open = this.openConnection(options).catch((error: unknown) => {
+      this.connections.delete(key);
+      throw error;
+    });
     this.connections.set(key, open);
 
     return open;
-  }
-
-  /**
-   * Refuses a command the project's integrity mode replaces, naming the
-   * command to run instead. Only a replaced command asks the server.
-   *
-   * @param connection - The open connection.
-   * @returns The same connection.
-   */
-  private async admittedByMode(connection: Connection): Promise<Connection> {
-    if (!replacedIn("validate_on_save", this.id ?? "")) {
-      return connection;
-    }
-    // A project that cannot be read is the command's own to report.
-    const mode = await connection.client
-      .getProject(connection.projectId)
-      .then((project) => {
-        return project.integrity_mode;
-      })
-      .catch(() => {
-        return undefined;
-      });
-    if (replacedIn(mode, this.id ?? "")) {
-      throw refusalError(REPLACED_BY_MODE_REFUSAL, { instead: `zitadel ${insteadIn(mode)}` });
-    }
-
-    return connection;
   }
 
   /**
