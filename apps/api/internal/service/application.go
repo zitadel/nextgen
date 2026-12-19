@@ -3,7 +3,6 @@ package service
 import (
 	"cmp"
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"slices"
@@ -28,7 +27,9 @@ type CreateApplicationOutput struct {
 type ApplicationClientSecret struct {
 	Slug     string
 	ClientID string
-	Secret   string
+	// Secret is shown to the caller once; the API reveals it into the
+	// response.
+	Secret domain.Secret
 }
 
 // RotateClientSecretInput names the client whose secret to replace, and what
@@ -147,7 +148,7 @@ func (s *applicationService) CreateOrReviseRegistered(ctx context.Context, proje
 	now := time.Now().UTC()
 	key := &domain.ApplicationIdempotencyKey{
 		ProjectID:   projectID,
-		KeyHash:     domain.HashSecret(idempotencyKey),
+		KeyHash:     domain.HashOf(idempotencyKey),
 		RequestHash: domain.HashSecret(string(document)),
 		CreatedAt:   now,
 		ExpiresAt:   now.Add(domain.ApplicationIdempotencyKeyTTL),
@@ -491,7 +492,7 @@ func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*dom
 		if plain[i] == "" {
 			continue
 		}
-		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(plain[i])}
+		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashOf(plain[i])}
 		if err := stmts.CreateApplicationClientSecret(ctx, secret); err != nil {
 			return nil, err
 		}
@@ -586,7 +587,7 @@ func clientSecrets(clients []*domain.ApplicationClient, plain []string) []Applic
 		if plain[i] == "" {
 			continue
 		}
-		out = append(out, ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: plain[i]})
+		out = append(out, ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: domain.NewSecret(plain[i])})
 	}
 	return out
 }
@@ -921,7 +922,7 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 		if err != nil {
 			return nil, err
 		}
-		if want == "" {
+		if want.IsZero() {
 			// The deploy refuses a release whose secret variable is not a
 			// secret, so this is the server's fault, not the caller's.
 			return nil, domain.ErrInternal(nil).WithMessage("declared client secret variable is missing, not a secret, or not a string").
@@ -929,7 +930,7 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 		}
 		// Hashes of equal length, so the comparison's time does not reveal
 		// the secret's length.
-		if subtle.ConstantTimeCompare([]byte(domain.HashSecret(want)), []byte(domain.HashSecret(secret))) != 1 {
+		if !want.Hash().Matches(secret) {
 			return nil, domain.ErrApplicationClientSecretInvalid()
 		}
 		return served, nil
@@ -938,9 +939,8 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 	if err != nil {
 		return nil, applicationReadError(err)
 	}
-	presented := domain.HashSecret(secret)
 	for _, hash := range domain.LiveApplicationClientSecrets(hashes, time.Now()) {
-		if subtle.ConstantTimeCompare([]byte(hash.SecretHash), []byte(presented)) == 1 {
+		if hash.SecretHash.Matches(secret) {
 			return served, nil
 		}
 	}
@@ -1018,7 +1018,7 @@ func (s *applicationService) RotateClientSecret(ctx context.Context, input Rotat
 		}
 		out = &RotateClientSecretOutput{
 			Application:          current,
-			Secret:               ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: secret},
+			Secret:               ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: domain.NewSecret(secret)},
 			PreviousSecretsEndAt: previousEndAt,
 		}
 		return nil

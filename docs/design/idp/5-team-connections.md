@@ -102,7 +102,7 @@ API contract story adds them
 POST /projects/<id of the app's Project>/connections HTTP/1.1
 
 {
-  "idp": {
+  "connection": {
     "slug": "acme-okta",
     "protocol": "oidc",
     "display_name": "Acme Okta",
@@ -203,7 +203,7 @@ A registered application gets a secret that the server generates and keeps
 as a hash. That is not possible here: the provider issues the secret, and the
 server must send it to the provider.
 
-The secret is a field of the request body beside the `idp` document, because
+The secret is a field of the request body beside the `connection` document, because
 the server returns that document and stores it in every revision. The name
 of the field is open. The API contract story decides it.
 

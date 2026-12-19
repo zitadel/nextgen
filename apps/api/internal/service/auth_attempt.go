@@ -102,6 +102,18 @@ type AuthAttemptService interface {
 	// errors: domain.ErrSSOStateInvalid, domain.ErrInternal
 	SetSSOCallbackResult(ctx context.Context, projectID string, check *domain.SSOCallbackCheck, result *domain.SSOCallbackResult, eventType domain.EventType) error
 
+	// BeginMyPasskeyEnrollment starts adding a passkey to the caller's own
+	// account, once the named attempt proves it.
+	//
+	// errors: domain.ErrAuthAttemptUnmetAuthenticationRequirements, domain.ErrInternal
+	BeginMyPasskeyEnrollment(ctx context.Context, input BeginMyPasskeyEnrollmentInput) (*BeginPasskeyEnrollmentOutput, error)
+
+	// FinishMyPasskeyEnrollment stores the passkey of a ceremony the caller's
+	// session started, once the named attempt still proves it.
+	//
+	// errors: domain.ErrAuthAttemptUnmetAuthenticationRequirements, domain.ErrAuthAttemptNotFound, domain.ErrInternal
+	FinishMyPasskeyEnrollment(ctx context.Context, input FinishMyPasskeyEnrollmentInput) (*FinishPasskeyEnrollmentOutput, error)
+
 	// VerifyProof verifies the submitted proof against the challenge identified by ChallengeID.
 	//
 	// On success, it persists the verification and marks the attempt complete if all
@@ -194,6 +206,9 @@ type FinishPasskeyEnrollmentInput struct {
 	Attestation []byte
 	// Name optionally labels the credential; empty derives a name.
 	Name string
+	// Guard optionally runs first in the transaction that stores the
+	// credential. Its error stores nothing.
+	Guard func(ctx context.Context, stmts AllStatements) error
 }
 
 type FinishPasskeyEnrollmentOutput struct {
@@ -1248,7 +1263,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		case verifyErr != nil:
 			// The caller gave up while the check waited for its slot.
 			return nil, nil, nil, domain.ErrInternal(verifyErr)
-		case updated != "":
+		case !updated.IsZero():
 			// Best-effort: the password already matched, and the next sign-in
 			// rehashes again.
 			if err := s.stmts.Statements().UpdateUserPasswordHash(ctx, password, updated); err != nil {
@@ -1423,7 +1438,14 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 	ctx, end := startSpan(ctx, "AuthAttemptService.BeginPasskeyEnrollment")
 	defer end(&err)
 
-	attempt, err := s.Create(ctx, CreateAuthAttemptInput{ProjectID: input.ProjectID, Internal: true})
+	return s.beginPasskeyEnrollment(ctx, input, nil)
+}
+
+// beginPasskeyEnrollment starts an enrollment ceremony on an internal attempt,
+// bound to sessionID when the user asks for it themselves. NewSession keeps the
+// session's checks out of the attempt.
+func (s *authAttemptService) beginPasskeyEnrollment(ctx context.Context, input BeginPasskeyEnrollmentInput, sessionID *string) (*BeginPasskeyEnrollmentOutput, error) {
+	attempt, err := s.Create(ctx, CreateAuthAttemptInput{ProjectID: input.ProjectID, Internal: true, SessionID: sessionID, NewSession: sessionID != nil})
 	if err != nil {
 		return nil, err
 	}
@@ -1501,6 +1523,11 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 		return nil, err
 	}
 	err = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if input.Guard != nil {
+			if err := input.Guard(ctx, tx.Statements()); err != nil {
+				return err
+			}
+		}
 		if txExtra != nil {
 			if err := txExtra(ctx, tx.Statements()); err != nil {
 				return err

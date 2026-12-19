@@ -130,7 +130,7 @@ func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID,
 }
 
 // RedeemAuthRequestCode implements [service.AuthRequestStatements].
-func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
+func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	rows, err := s.client.Query(ctx, redeemAuthRequestCodeStmt, projectID, codeHash)
 	if err != nil {
 		return nil, wrapError(err)
@@ -145,15 +145,15 @@ func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projec
 
 func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	var (
-		request                     domain.AuthRequest
-		scopes                      string
-		createdNano                 int64
-		expiresNano                 int64
-		codeHash, userID, sessionID sql.NullString
-		correlationID, resource     sql.NullString
-		prompt, loginHint, idpHint  sql.NullString
-		maxAgeSeconds               sql.NullInt64
-		codeExpiresNano             sql.NullInt64
+		request                    domain.AuthRequest
+		scopes                     string
+		createdNano                int64
+		expiresNano                int64
+		userID, sessionID          sql.NullString
+		correlationID, resource    sql.NullString
+		prompt, loginHint, idpHint sql.NullString
+		maxAgeSeconds              sql.NullInt64
+		codeExpiresNano            sql.NullInt64
 	)
 	if err := rows.Scan(
 		&request.ProjectID,
@@ -175,7 +175,7 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 		&maxAgeSeconds,
 		&loginHint,
 		&idpHint,
-		&codeHash,
+		&request.CodeHash,
 		&userID,
 		&sessionID,
 		&codeExpiresNano,
@@ -188,7 +188,6 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	}
 	request.CreatedAt = timeFromUnixNano(createdNano)
 	request.ExpiresAt = timeFromUnixNano(expiresNano)
-	request.CodeHash = codeHash.String
 	request.UserID = userID.String
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String

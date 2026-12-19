@@ -55,12 +55,12 @@ func TestApplicationService_CreateOrRevise(t *testing.T) {
 		assert.True(t, got.Created)
 		assert.Equal(t, "app_1", got.Application.ID)
 		assert.Equal(t, []service.ApplicationClientSecret{
-			{Slug: "web", ClientID: "client_1", Secret: "sk_client_1"},
-			{Slug: "admin", ClientID: "shop-admin", Secret: "sk_client_2"},
+			{Slug: "web", ClientID: "client_1", Secret: domain.NewSecret("sk_client_1")},
+			{Slug: "admin", ClientID: "shop-admin", Secret: domain.NewSecret("sk_client_2")},
 		}, got.Secrets)
 		assert.Equal(t, []*domain.ApplicationClientSecret{
-			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashSecret("sk_client_1")},
-			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashSecret("sk_client_2")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashOf("sk_client_1")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashOf("sk_client_2")},
 		}, *secrets, "each client stores the hash of the secret it was returned")
 
 		require.Len(t, *f.events, 1)
@@ -89,9 +89,9 @@ func TestApplicationService_CreateOrRevise(t *testing.T) {
 
 		got, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, shopDocument(shopSPA, shopAdmin), "")
 		require.NoError(t, err)
-		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "admin", ClientID: "shop-admin", Secret: "sk_client_1"}}, got.Secrets)
+		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "admin", ClientID: "shop-admin", Secret: domain.NewSecret("sk_client_1")}}, got.Secrets)
 		assert.Equal(t, []*domain.ApplicationClientSecret{
-			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashSecret("sk_client_1")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashOf("sk_client_1")},
 		}, *secrets, "only the confidential client stores a secret")
 	})
 
@@ -115,9 +115,9 @@ func TestApplicationService_CreateOrRevise(t *testing.T) {
 		got, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, shopDocument(shopWeb, shopAdmin), "")
 		require.NoError(t, err)
 		assert.False(t, got.Created)
-		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "admin", ClientID: "shop-admin", Secret: "sk_client_1"}}, got.Secrets)
+		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "admin", ClientID: "shop-admin", Secret: domain.NewSecret("sk_client_1")}}, got.Secrets)
 		assert.Equal(t, []*domain.ApplicationClientSecret{
-			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashSecret("sk_client_1")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_2", SecretHash: domain.HashOf("sk_client_1")},
 		}, *secrets)
 
 		require.Len(t, *f.events, 1)
@@ -290,7 +290,7 @@ func TestApplicationService_IdempotencyKey(t *testing.T) {
 	record := func(requestDocument []byte, clientIDs ...string) *domain.ApplicationIdempotencyKey {
 		return &domain.ApplicationIdempotencyKey{
 			ProjectID:     appProjectID,
-			KeyHash:       domain.HashSecret(key),
+			KeyHash:       domain.HashOf(key),
 			RequestHash:   domain.HashSecret(string(requestDocument)),
 			ApplicationID: "app_1",
 			Created:       true,
@@ -299,9 +299,9 @@ func TestApplicationService_IdempotencyKey(t *testing.T) {
 	}
 	expectRecord := func(f applicationFixture, stored *domain.ApplicationIdempotencyKey) *servicemocks.MockAllStatementsGetApplicationIdempotencyKeyCall {
 		if stored == nil {
-			return f.pool.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, domain.HashSecret(key), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+			return f.pool.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, domain.HashOf(key), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 		}
-		return f.pool.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, domain.HashSecret(key), gomock.Any()).Return(stored, nil)
+		return f.pool.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, domain.HashOf(key), gomock.Any()).Return(stored, nil)
 	}
 	// expectReplay expects the replay's locked reads of storedShop, which holds
 	// the client web as row client_1.
@@ -378,9 +378,9 @@ func TestApplicationService_IdempotencyKey(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, got.Created, "a retry answers with the first request's status")
 		assert.Equal(t, "apprev_1", got.Application.RevisionID)
-		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "web", ClientID: "shop-web", Secret: "sk_client_1"}}, got.Secrets)
+		assert.Equal(t, []service.ApplicationClientSecret{{Slug: "web", ClientID: "shop-web", Secret: domain.NewSecret("sk_client_1")}}, got.Secrets)
 		assert.Equal(t, []*domain.ApplicationClientSecret{
-			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashSecret("sk_client_1")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashOf("sk_client_1")},
 		}, *secrets)
 
 		require.Len(t, *f.events, 1)
@@ -623,13 +623,13 @@ func TestApplicationService_AuthenticateRegisteredClient(t *testing.T) {
 	// stored holds the secret a rotation kept an hour ago beside the one it
 	// issued, which keeps the older one working for the rest of the day.
 	stored := []*domain.ApplicationClientSecret{
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("newer"), CreatedAt: now.Add(-time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashOf("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashOf("newer"), CreatedAt: now.Add(-time.Hour)},
 	}
 	// replacedYesterday is the same, a day and an hour later.
 	replacedYesterday := []*domain.ApplicationClientSecret{
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
-		{ApplicationClientID: "appcl_1", SecretHash: domain.HashSecret("newer"), CreatedAt: now.Add(-25 * time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashOf("older"), CreatedAt: now.Add(-30 * 24 * time.Hour)},
+		{ApplicationClientID: "appcl_1", SecretHash: domain.HashOf("newer"), CreatedAt: now.Add(-25 * time.Hour)},
 	}
 	tests := []struct {
 		name       string
@@ -842,10 +842,10 @@ func TestApplicationService_RotateClientSecret(t *testing.T) {
 		got, err := rotate(f, "web", false)
 
 		require.NoError(t, err)
-		assert.Equal(t, service.ApplicationClientSecret{Slug: "web", ClientID: "shop-web", Secret: "sk_client_1"}, got.Secret)
+		assert.Equal(t, service.ApplicationClientSecret{Slug: "web", ClientID: "shop-web", Secret: domain.NewSecret("sk_client_1")}, got.Secret)
 		assert.WithinDuration(t, time.Now(), got.PreviousSecretsEndAt, time.Minute, "revoked secrets end now")
 		assert.Equal(t, []*domain.ApplicationClientSecret{
-			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashSecret("sk_client_1")},
+			{ProjectID: appProjectID, ApplicationClientID: "client_1", SecretHash: domain.HashOf("sk_client_1")},
 		}, *secrets)
 	})
 
@@ -952,7 +952,7 @@ func TestApplicationService_ClientSecretsPerClient(t *testing.T) {
 		for id, secret := range newest {
 			rows := store.secrets[id]
 			require.NotEmpty(t, rows)
-			assert.Equal(t, domain.HashSecret(secret), rows[len(rows)-1].SecretHash, "client %s", id)
+			assert.Equal(t, domain.HashOf(secret), rows[len(rows)-1].SecretHash, "client %s", id)
 		}
 	}
 	rotate := func(t *testing.T, client string, keep bool) string {
@@ -961,17 +961,17 @@ func TestApplicationService_ClientSecretsPerClient(t *testing.T) {
 			ProjectID: appProjectID, ApplicationID: "app_1", Client: client, KeepPrevious: keep,
 		})
 		require.NoError(t, err)
-		return out.Secret.Secret
+		return out.Secret.Secret.Reveal()
 	}
 
 	out, err := f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, created, key)
 	require.NoError(t, err)
 	require.True(t, out.Created)
-	held(t, map[string]int{"client_1": 1}, map[string]string{"client_1": out.Secrets[0].Secret})
+	held(t, map[string]int{"client_1": 1}, map[string]string{"client_1": out.Secrets[0].Secret.Reveal()})
 
 	out, err = f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, shopDocument(shopWebFixed, shopAdmin), "")
 	require.NoError(t, err)
-	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_2": out.Secrets[0].Secret})
+	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_2": out.Secrets[0].Secret.Reveal()})
 
 	web := rotate(t, "web", true)
 	held(t, map[string]int{"client_1": 2, "client_2": 1}, map[string]string{"client_1": web})
@@ -982,7 +982,7 @@ func TestApplicationService_ClientSecretsPerClient(t *testing.T) {
 	// created, the kept ones too.
 	out, err = f.svc.CreateOrReviseRegistered(t.Context(), appProjectID, created, key)
 	require.NoError(t, err)
-	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_1": out.Secrets[0].Secret})
+	held(t, map[string]int{"client_1": 1, "client_2": 1}, map[string]string{"client_1": out.Secrets[0].Secret.Reveal()})
 
 	admin := rotate(t, "admin", true)
 	held(t, map[string]int{"client_1": 1, "client_2": 2}, map[string]string{"client_2": admin})
@@ -1028,8 +1028,8 @@ func newApplicationStore(t *testing.T, f applicationFixture) *applicationStore {
 	for _, stmts := range []*servicemocks.MockAllStatements{f.pool, f.tx} {
 		stmts.EXPECT().GetApplication(gomock.Any(), gomock.Any()).DoAndReturn(read).AnyTimes()
 		stmts.EXPECT().GetApplicationIdempotencyKey(gomock.Any(), appProjectID, gomock.Any(), gomock.Any()).DoAndReturn(
-			func(_ context.Context, _, keyHash string, _ time.Time) (*domain.ApplicationIdempotencyKey, error) {
-				if s.key == nil || s.key.KeyHash != keyHash {
+			func(_ context.Context, _ string, keyHash domain.Hashed, _ time.Time) (*domain.ApplicationIdempotencyKey, error) {
+				if s.key == nil || !s.key.KeyHash.Equal(keyHash) {
 					return nil, database.NewNoRowFoundError(nil)
 				}
 				return s.key, nil

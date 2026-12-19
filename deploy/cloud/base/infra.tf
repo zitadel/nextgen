@@ -3,6 +3,8 @@
 resource "google_project_service" "infra" {
   for_each = toset([
     "artifactregistry.googleapis.com",
+    # Calls from the GitHub identities may be billed here (see sqladmin).
+    "certificatemanager.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",

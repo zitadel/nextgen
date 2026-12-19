@@ -1480,3 +1480,11 @@ func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
 	assert.Same(t, register, ts.fake.gotStartReq.Definition)
 	assert.Equal(t, domain.FlowDefinitionPurposeRegister, ts.fake.gotStartReq.Purpose)
 }
+
+func (stubAuthAttempt) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
+}
+
+func (stubAuthAttempt) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
+}

@@ -2180,6 +2180,184 @@
         }
       }
     },
+    "/projects/{project_id}/users/me/passkeys/registrations": {
+      "post": {
+        "operationId": "createMyPasskeyRegistration",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "summary": "Begin adding a passkey to my account",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The started registration ceremony.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-my-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/users/me/passkeys/registrations/{registration_id}": {
+      "post": {
+        "operationId": "completeMyPasskeyRegistration",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "summary": "Finish adding a passkey to my account",
+        "description": "Verifies the browser's answer and stores the new passkey for the signed-in\nuser. `registration_id` is the one that `createMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations`) returned to this session; a\nregistration of another session or user answers `404 att.not_found`.\n\n`auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks\nit, in the transaction that stores the passkey. The attempt is deleted with\nit, so one attempt adds one passkey.\n\nA rejected attestation leaves the ceremony open for a retry. An expired\nceremony answers `att.stale_challenge`: begin a new registration.\n\nAdding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's\nsessions and personal access tokens as they are.\n\nWith `project_id`, the passkey is stored only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/passkey-registration-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/complete-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The passkey that was added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/finish-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
+            "description": "This session started no registration with this ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/users/me/password": {
       "get": {
         "operationId": "getMyPasswordState",
@@ -16543,6 +16721,180 @@
         "x-zitadel-platform-of": "updateMyPasskey"
       }
     },
+    "/platform/users/me/passkeys/registrations": {
+      "post": {
+        "operationId": "createMyPlatformPasskeyRegistration",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "summary": "Begin adding a passkey to my account on the platform",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The started registration ceremony.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-my-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createMyPasskeyRegistration"
+      }
+    },
+    "/platform/users/me/passkeys/registrations/{registration_id}": {
+      "post": {
+        "operationId": "completeMyPlatformPasskeyRegistration",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "summary": "Finish adding a passkey to my account on the platform",
+        "description": "Verifies the browser's answer and stores the new passkey for the signed-in\nuser. `registration_id` is the one that `createMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations`) returned to this session; a\nregistration of another session or user answers `404 att.not_found`.\n\n`auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks\nit, in the transaction that stores the passkey. The attempt is deleted with\nit, so one attempt adds one passkey.\n\nA rejected attestation leaves the ceremony open for a retry. An expired\nceremony answers `att.stale_challenge`: begin a new registration.\n\nAdding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's\nsessions and personal access tokens as they are.\n\nWith `project_id`, the passkey is stored only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `completeMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-registration-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/complete-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The passkey that was added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/finish-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
+            "description": "This session started no registration with this ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "completeMyPasskeyRegistration"
+      }
+    },
     "/platform/users/me/password": {
       "get": {
         "operationId": "getMyPlatformPasswordState",
@@ -30094,6 +30446,93 @@
             "type": "string",
             "minLength": 1,
             "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
+            "example": "Work laptop"
+          }
+        }
+      },
+      "create-my-passkey-registration-request": {
+        "type": "object",
+        "description": "The request body for starting to add a passkey to the signed-in user's account.",
+        "required": [
+          "auth_attempt_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "auth_attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "username": {
+            "type": "string",
+            "description": "The account label the browser shows in its credential picker. Optional:\nwhen omitted, a neutral default is used.\n",
+            "example": "alice@example.com"
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The display name the browser shows. Optional; defaults to the username.",
+            "example": "Alice Example"
+          }
+        }
+      },
+      "create-my-passkey-registration-response": {
+        "type": "object",
+        "description": "The started registration ceremony.",
+        "required": [
+          "registration_id",
+          "options"
+        ],
+        "properties": {
+          "registration_id": {
+            "type": "string",
+            "description": "The ID of this ceremony. Pass it to `completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) together with\nthe attestation.\n"
+          },
+          "options": {
+            "type": "object",
+            "description": "The `PublicKeyCredentialCreationOptions` object, passed directly to the\nbrowser's `navigator.credentials.create()`.\n",
+            "additionalProperties": true
+          }
+        }
+      },
+      "user-passkeys_not_enabled": {
+        "description": "The user's schema does not enable passkeys.\n\nError code: user.passkeys_not_enabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkeys_not_enabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "complete-my-passkey-registration-request": {
+        "type": "object",
+        "description": "The request body for finishing to add a passkey to the signed-in user's account.",
+        "required": [
+          "auth_attempt_id",
+          "attestation"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "auth_attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "attestation": {
+            "type": "object",
+            "description": "The WebAuthn AttestationResponse object from `navigator.credentials.create()`.",
+            "additionalProperties": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label for the passkey in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
             "example": "Work laptop"
           }
         }
@@ -45390,6 +45829,20 @@
           "message": "Sign in again, then retry."
         }
       },
+      "user-passkeys_not_enabled": {
+        "summary": "user.passkeys_not_enabled",
+        "value": {
+          "code": "user.passkeys_not_enabled",
+          "message": "The user's schema does not enable passkeys."
+        }
+      },
+      "user-password_hashing_busy": {
+        "summary": "user.password_hashing_busy",
+        "value": {
+          "code": "user.password_hashing_busy",
+          "message": "The server is hashing too many passwords right now. Try again in a moment."
+        }
+      },
       "tkn-pat_owner_not_platform": {
         "summary": "tkn.pat_owner_not_platform",
         "value": {
@@ -48914,6 +49367,399 @@
             "examples": {
               "user.passkey_not_found": {
                 "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_proof"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_proof": "#/components/schemas/att-invalid_proof",
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_proof": {
+                "$ref": "#/components/examples/att-invalid_proof"
+              },
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
               }
             }
           }
