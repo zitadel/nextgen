@@ -17,22 +17,23 @@ import {
   journeyMetadataOrSkip,
   logout,
   runCli,
+  runCliFailing,
 } from "./support";
 
 /**
- * Users created on two revisions of one user schema sign in under the same
- * flow (#1672). A flow names its schema by objectType, and a registration
- * lands on the revision the configuration serving the app's origin holds
- * under it (#1673); a user keeps the revision it was created on. So a user
- * created before a schema deploy and one created after it must both sign in,
- * with a password and through the SSO provider, and neither record may
- * change. A revision that is published but not deployed must not take new
- * users. Deploying the first schema file again (#2115) serves revision 1
- * again, which moves new registrations back to it and changes no user:
- * everyone still signs in both ways.
+ * Users created on several revisions of one user schema sign in under the
+ * same flow (#1672). A flow names its schema by objectType, and a
+ * registration lands on the revision the configuration serving the app's
+ * origin holds under it (#1673); a user keeps the revision it was created on.
+ * So a user created before a schema deploy and one created after it must both
+ * sign in, with a password and through the SSO provider, and neither record
+ * may change. A save through the API goes live as a deploy does, so the next
+ * registration lands on its revision. Deploying the first schema file again
+ * (#2115) serves revision 1 again, which moves new registrations back to it
+ * and changes no user: everyone still signs in both ways. That deploy saves
+ * over the API's change, so it asks first and goes through with `--force`.
  * Its own Playwright project runs it after the other specs, because it leaves
- * the app with SSO enabled, an IdP connection, schema revision 3 published
- * and revision 1 deployed again.
+ * the app with SSO enabled, an IdP connection and revision 1 served again.
  */
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
@@ -65,10 +66,11 @@ let schemaA: string;
 /**
  * Applies `.zitadel/` to the project's primary origins. Setup registered the
  * app's own dev URL as one, so the configuration is what the browser's
- * sign-in is served.
+ * sign-in is served. `force` saves over changes made through the API.
  */
-async function deploy(message: string): Promise<void> {
-  await runCli(metadata, ["deploy", "-m", message, "--non-interactive", "--json"]);
+async function deploy(message: string, force = false): Promise<void> {
+  const args = ["deploy", "-m", message, "--non-interactive", "--json"];
+  await runCli(metadata, force ? [...args, "--force"] : args);
 }
 
 /** The schema revision the live configuration serves. */
@@ -144,10 +146,10 @@ test("registers user B through the provider on revision 2", async ({ page }) => 
   recordB = await registerThroughProvider(page, userB, revision2);
 });
 
-test("publishes revision 3 without deploying it", async () => {
+test("serves revision 3 saved through the API", async () => {
   await addSchemaProperty("department");
-  // Published through the API, as an integration might: only a deploy
-  // changes what the app's origin serves.
+  // Saved through the API, as an integration might: a save goes live, so
+  // the app's origin serves it at once.
   await client.publishSchema(
     projectId,
     (await readSchemaFile()) as Parameters<ZitadelApi["publishSchema"]>[1],
@@ -155,11 +157,11 @@ test("publishes revision 3 without deploying it", async () => {
 
   revision3 = await latestRevision();
   expect(revision3).not.toBe(revision2);
-  expect(await servedRevision()).toBe(revision2);
+  expect(await servedRevision()).toBe(revision3);
 });
 
-test("registers user C through the provider on the deployed revision 2", async ({ page }) => {
-  recordC = await registerThroughProvider(page, userC, revision2);
+test("registers user C through the provider on revision 3", async ({ page }) => {
+  recordC = await registerThroughProvider(page, userC, revision3);
 });
 
 test("all sign in with the password", async ({ page }) => {
@@ -174,17 +176,27 @@ test("user records are unchanged", async () => {
   await expectRecordsUnchanged([
     [recordA, revision1],
     [recordB, revision2],
-    [recordC, revision2],
+    [recordC, revision3],
   ]);
 });
 
 test("rolls back by deploying the first schema file again", async () => {
   // A rollback is the earlier files deployed again, as `git revert` would
   // leave them. The same document is the same revision, so revision 1 is
-  // served again.
+  // served again. Revision 3 came through the API since the files last
+  // saved the schema, so the deploy asks before it saves over it.
   await writeFile(schemaFile(), schemaA);
-  await deploy("roll back to the first user schema");
+  const refused = await runCliFailing(metadata, [
+    "deploy",
+    "-m",
+    "roll back to the first user schema",
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(refused.code).toBe("E_CONFIRMATION_REQUIRED");
+  expect(await servedRevision()).toBe(revision3);
 
+  await deploy("roll back to the first user schema", true);
   expect(await servedRevision()).toBe(revision1);
 });
 
@@ -204,7 +216,7 @@ test("the rollback changed no user record", async () => {
   await expectRecordsUnchanged([
     [recordA, revision1],
     [recordB, revision2],
-    [recordC, revision2],
+    [recordC, revision3],
     [recordD, revision1],
   ]);
 });

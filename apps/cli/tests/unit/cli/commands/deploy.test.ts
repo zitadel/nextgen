@@ -180,8 +180,9 @@ describe("deploy", () => {
       const apply = overwriting();
       server.use(servingTheLiveVersion(), apply.handler);
 
-      await deploying(project.cwd);
+      const res = await deploying(project.cwd);
 
+      expect(parseJson(res.stdout)).toMatchObject({ code: "E_CONFIRMATION_REQUIRED" });
       expect(apply.sent.map((body) => body.force)).toEqual([undefined]);
     });
 

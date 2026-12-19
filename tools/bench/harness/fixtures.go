@@ -119,12 +119,12 @@ func deployProject(ctx context.Context, c *api.Client, projectID, schema string)
 	for _, definition := range flows.FlowDefinitions {
 		bundle.FlowDefinitions = append(bundle.FlowDefinitions, definition.FlowDefinition)
 	}
-	applied, err := c.SetConfiguration(ctx, &api.SetConfigurationRequest{Bundle: bundle},
-		api.SetConfigurationParams{ProjectID: api.ProjectID(projectID)})
+	applied, err := c.PublishConfiguration(ctx, &api.ApplyRequest{Bundle: bundle, Force: api.NewOptBool(true)},
+		api.PublishConfigurationParams{ProjectID: api.ProjectID(projectID)})
 	if err != nil {
 		return fmt.Errorf("apply configuration: %w", err)
 	}
-	if _, ok := applied.(*api.SetConfigurationResult); !ok {
+	if _, ok := applied.(*api.ApplyResponse); !ok {
 		return fmt.Errorf("apply configuration: unexpected response %T", applied)
 	}
 	return nil
