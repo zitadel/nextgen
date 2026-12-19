@@ -8,7 +8,7 @@ import { CLIENT_ADDRESS, describeEdgeServer } from "@zitadel/server-sdk-contract
 
 /** Sends a request through the built middleware, the way Astro would, and returns the answer. */
 async function serve(request: Request, options: ZitadelMiddlewareOptions): Promise<Response> {
-  const context = {
+  const event = {
     url: new URL(request.url),
     request,
     cookies: {
@@ -22,7 +22,7 @@ async function serve(request: Request, options: ZitadelMiddlewareOptions): Promi
     isPrerendered: false,
     clientAddress: CLIENT_ADDRESS,
   } as unknown as APIContext;
-  return createZitadelMiddleware(options)(context, async () => new Response("ok"));
+  return createZitadelMiddleware(options)(event, async () => new Response("ok"));
 }
 
 describeEdgeServer(serve);

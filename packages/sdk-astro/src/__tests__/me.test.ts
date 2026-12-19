@@ -23,7 +23,7 @@ async function readMe({ url, projectId, token }: GetMeRequest): Promise<ZitadelM
   const jar = new Map<string, string>(
     token === null ? [] : [[sessionCookieName({ projectId, secure: false }), token]],
   );
-  const context = {
+  const event = {
     url: new URL("http://localhost:3000/account"),
     request: new Request("http://localhost:3000/account"),
     cookies: {
@@ -35,10 +35,10 @@ async function readMe({ url, projectId, token }: GetMeRequest): Promise<ZitadelM
     locals: {},
     isPrerendered: false,
   } as unknown as APIContext;
-  await createZitadelMiddleware({ url, projectId })(context, async () => {
+  await createZitadelMiddleware({ url, projectId })(event, async () => {
     return new Response(null, { status: 204 });
   });
-  return getMe(context);
+  return getMe(event);
 }
 
 describeGetMe({ readMe });

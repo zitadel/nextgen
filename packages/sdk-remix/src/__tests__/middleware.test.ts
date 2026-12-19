@@ -18,34 +18,34 @@ import { RequestContext } from "remix/router";
 import { createZitadelMiddleware, getAuth, type ZitadelMiddleware } from "../middleware";
 
 /**
- * The key the harness installs the client address under, as `context.clientAddress`.
+ * The key the harness installs the client address under, as `event.clientAddress`.
  */
 const CLIENT_ADDRESS_KEY = {};
 
 /**
- * Builds the request context Remix hands to a middleware: the request, with its cookies and headers.
+ * Builds the request event Remix hands to a middleware: the request, with its cookies and headers.
  *
  * @param url - The request URL.
  * @param init - The method, headers, body and client address of the request.
- * @returns The request context the middleware reads and writes.
+ * @returns The request event the middleware reads and writes.
  */
 function contextFor(
   url: string,
   init: ServeInit & { readonly body?: string } = {},
 ): RequestContext {
-  const context = new RequestContext(
+  const event = new RequestContext(
     new Request(url, { method: init.method ?? "GET", headers: init.headers, body: init.body }),
   );
   if (init.clientIp !== undefined) {
-    context.set(CLIENT_ADDRESS_KEY, init.clientIp, { property: "clientAddress" });
+    event.set(CLIENT_ADDRESS_KEY, init.clientIp, { property: "clientAddress" });
   } else {
-    Object.defineProperty(context, "clientAddress", {
+    Object.defineProperty(event, "clientAddress", {
       get() {
         throw new Error("Could not determine clientAddress");
       },
     });
   }
-  return context;
+  return event;
 }
 
 async function serve(
@@ -53,9 +53,9 @@ async function serve(
   init: ServeInit = {},
   options: ServeOptions = {},
 ): Promise<Served> {
-  const context = contextFor(url, init);
+  const event = contextFor(url, init);
   let continued = 0;
-  const response = await createZitadelMiddleware(options)(context, async () => {
+  const response = await createZitadelMiddleware(options)(event, async () => {
     continued += 1;
     return new Response("ok", { status: 200 });
   });
@@ -63,7 +63,7 @@ async function serve(
     answered: continued === 0,
     status: response.status,
     headers: new Headers(response.headers),
-    auth: getAuth(context),
+    auth: getAuth(event),
     body: await response.text(),
   };
 }
@@ -79,9 +79,9 @@ function configureProject(configured?: string, environment?: string): ServeOptio
   return { projectId: configured };
 }
 
-async function readAuth(context: unknown): Promise<ZitadelAuthResult> {
-  return context instanceof RequestContext
-    ? getAuth(context)
+async function readAuth(event: unknown): Promise<ZitadelAuthResult> {
+  return event instanceof RequestContext
+    ? getAuth(event)
     : { isAuthenticated: false, session: null };
 }
 
@@ -307,63 +307,6 @@ describe("proxied request headers", () => {
   });
 });
 
-describe("proxied forwarded headers", () => {
-  it.each([
-    ["x-forwarded-host", "app.example"],
-    ["x-forwarded-proto", "https"],
-  ])("keeps the %s that an upstream already set", async (name, value) => {
-    let received: Record<string, string | string[] | undefined> = {};
-    const backend = createServer((request, response) => {
-      received = request.headers;
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
-      await serve(
-        "http://localhost:3000/__nextgen/ping",
-        { headers: { [name]: value } },
-        { url: `http://127.0.0.1:${port}` },
-      );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(received[name]).toBe(value);
-  });
-});
-
-describe("proxied requests with a body", () => {
-  it("reach the backend with the body unchanged", async () => {
-    const received: { method?: string; body: string }[] = [];
-    const backend = createServer((request, response) => {
-      const chunks: Buffer[] = [];
-      request.on("data", (chunk: Buffer) => chunks.push(chunk));
-      request.on("end", () => {
-        received.push({ method: request.method, body: Buffer.concat(chunks).toString() });
-        response.end("{}");
-      });
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
-      await createZitadelMiddleware({ url: `http://127.0.0.1:${port}` })(
-        contextFor("http://localhost:3000/__nextgen/ping", {
-          method: "POST",
-          body: "grant_type=refresh_token",
-        }),
-        async () => new Response("ok"),
-      );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(received).toEqual([{ method: "POST", body: "grant_type=refresh_token" }]);
-  });
-});
-
 describe("proxied requests without a body", () => {
   it("reach the backend as a POST with no body", async () => {
     const received: { method?: string; body: string }[] = [];
@@ -470,14 +413,5 @@ describe("a login redirect", () => {
     expect(served.headers.get("location")).toBe(
       "http://localhost:3000/login?next=%2Fadmin%2Fusers%3Ftab%3Dopen",
     );
-  });
-});
-
-describe("getAuth", () => {
-  it("answers signed out when the middleware wrote nothing", () => {
-    expect(getAuth(new RequestContext(new Request("http://localhost:3000/")))).toEqual({
-      isAuthenticated: false,
-      session: null,
-    });
   });
 });

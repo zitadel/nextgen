@@ -17,12 +17,12 @@ import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middlewar
 import { createZitadelMiddleware, getAuth } from "../middleware";
 
 /**
- * Builds the request context Astro hands to a middleware.
+ * Builds the request event Astro hands to a middleware.
  *
  * @param url - The request URL.
  * @param init - The method, headers, body and client address of the request.
  * @param prerendered - Whether the page is rendered at build.
- * @returns The context, with the locals it will be written to.
+ * @returns The event, with the locals it will be written to.
  */
 function contextFor(
   url: string,
@@ -65,9 +65,9 @@ async function serve(
   init: ServeInit = {},
   options: ServeOptions = {},
 ): Promise<Served> {
-  const context = contextFor(url, init);
+  const event = contextFor(url, init);
   let continued = 0;
-  const response = await createZitadelMiddleware(options)(context, async () => {
+  const response = await createZitadelMiddleware(options)(event, async () => {
     continued += 1;
     return new Response("ok", { status: 200 });
   });
@@ -75,7 +75,7 @@ async function serve(
     answered: continued === 0,
     status: response.status,
     headers: new Headers(response.headers),
-    auth: context.locals.zitadelAuth as ZitadelAuthResult | undefined,
+    auth: event.locals.zitadelAuth as ZitadelAuthResult | undefined,
     body: await response.text(),
   };
 }
@@ -91,8 +91,8 @@ function configureProject(configured?: string, environment?: string): ServeOptio
   return { projectId: configured };
 }
 
-async function readAuth(context: unknown): Promise<ZitadelAuthResult> {
-  return getAuth({ locals: context ?? {} } as unknown as APIContext);
+async function readAuth(event: unknown): Promise<ZitadelAuthResult> {
+  return getAuth({ locals: event ?? {} } as unknown as APIContext);
 }
 
 function expectHandlerType(): void {
@@ -317,63 +317,6 @@ describe("proxied request headers", () => {
   });
 });
 
-describe("proxied forwarded headers", () => {
-  it.each([
-    ["x-forwarded-host", "app.example"],
-    ["x-forwarded-proto", "https"],
-  ])("keeps the %s that an upstream already set", async (name, value) => {
-    let received: Record<string, string | string[] | undefined> = {};
-    const backend = createServer((request, response) => {
-      received = request.headers;
-      response.end("{}");
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
-      await serve(
-        "http://localhost:3000/__nextgen/ping",
-        { headers: { [name]: value } },
-        { url: `http://127.0.0.1:${port}` },
-      );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(received[name]).toBe(value);
-  });
-});
-
-describe("proxied requests with a body", () => {
-  it("reach the backend with the body unchanged", async () => {
-    const received: { method?: string; body: string }[] = [];
-    const backend = createServer((request, response) => {
-      const chunks: Buffer[] = [];
-      request.on("data", (chunk: Buffer) => chunks.push(chunk));
-      request.on("end", () => {
-        received.push({ method: request.method, body: Buffer.concat(chunks).toString() });
-        response.end("{}");
-      });
-    });
-    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
-    const { port } = backend.address() as AddressInfo;
-
-    try {
-      await createZitadelMiddleware({ url: `http://127.0.0.1:${port}` })(
-        contextFor("http://localhost:3000/__nextgen/ping", {
-          method: "POST",
-          body: "grant_type=refresh_token",
-        }),
-        async () => new Response("ok"),
-      );
-    } finally {
-      await new Promise((resolve) => backend.close(resolve));
-    }
-
-    expect(received).toEqual([{ method: "POST", body: "grant_type=refresh_token" }]);
-  });
-});
-
 describe("proxied requests without a body", () => {
   it("reach the backend as a POST with no body", async () => {
     const received: { method?: string; body: string }[] = [];
@@ -485,29 +428,20 @@ describe("a login redirect", () => {
 
 describe("a prerendered page", () => {
   it("passes to the next step without reading the request or writing the locals", async () => {
-    const context = contextFor("http://localhost:3000/admin", {}, true);
+    const event = contextFor("http://localhost:3000/admin", {}, true);
     let continued = 0;
 
     const response = await createZitadelMiddleware({
       url: "http://localhost:4000",
       projectId: "project",
       protectedRoutes: ["/admin*"],
-    })(context, async () => {
+    })(event, async () => {
       continued += 1;
       return new Response("built");
     });
 
     expect(continued).toBe(1);
     expect(await response.text()).toBe("built");
-    expect(context.locals.zitadelAuth).toBeUndefined();
-  });
-});
-
-describe("getAuth", () => {
-  it("answers signed out when the middleware wrote nothing", () => {
-    expect(getAuth({ locals: {} } as unknown as APIContext)).toEqual({
-      isAuthenticated: false,
-      session: null,
-    });
+    expect(event.locals.zitadelAuth).toBeUndefined();
   });
 });

@@ -15,7 +15,7 @@ import { createZitadelMiddleware } from "../middleware";
 import { getMe } from "../me";
 
 /**
- * Serves one request through the middleware, as Remix does, and calls `getMe` with its context.
+ * Serves one request through the middleware, as Remix does, and calls `getMe` with its event.
  *
  * @param request - The backend, the project and the session of the request.
  * @returns What `getMe` resolved with for the request.
@@ -25,11 +25,11 @@ async function readMe({ url, projectId, token }: GetMeRequest): Promise<ZitadelM
   if (token !== null) {
     headers.set("cookie", `${sessionCookieName({ projectId, secure: false })}=${token}`);
   }
-  const context = new RequestContext(new Request("http://localhost:3000/account", { headers }));
-  await createZitadelMiddleware({ url, projectId })(context, async () => {
+  const event = new RequestContext(new Request("http://localhost:3000/account", { headers }));
+  await createZitadelMiddleware({ url, projectId })(event, async () => {
     return new Response(null, { status: 204 });
   });
-  return getMe(context);
+  return getMe(event);
 }
 
 describeGetMe({ readMe });
