@@ -17,10 +17,10 @@ import { getAuth } from "./middleware.js";
  * fields a page needs to a client island.
  *
  * Naming: a server read is get<Resource>, and this one reads the signed-in user, so it is getMe.
- * It takes the framework's own request context, as {@link getAuth} does, and it is async because
+ * It takes the framework's own request event, as {@link getAuth} does, and it is async because
  * its methods call the backend.
  *
- * @param context - The current Astro request context, which is `Astro` in a page and the
+ * @param event - The current Astro request event, which is `Astro` in a page and the
  *   argument of an endpoint.
  * @returns The signed-in user's reads, or `null` when nobody is signed in.
  *
@@ -38,6 +38,6 @@ import { getAuth } from "./middleware.js";
  * <h1>{profile.id}</h1>
  * ```
  */
-export async function getMe(context: Pick<APIContext, "locals">): Promise<ZitadelMe | null> {
-  return createMe(getAuth(context), context.locals.zitadelConnection);
+export async function getMe(event: Pick<APIContext, "locals">): Promise<ZitadelMe | null> {
+  return createMe(getAuth(event), event.locals.zitadelConnection);
 }

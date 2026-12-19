@@ -17,18 +17,18 @@ import { getAuth, getConnection } from "./middleware.js";
  * fields a page needs to a client island.
  *
  * Naming: a server read is get<Resource>, and this one reads the signed-in user, so it is getMe.
- * It takes the framework's own request context, as {@link getAuth} does, and it is async because
+ * It takes the framework's own request event, as {@link getAuth} does, and it is async because
  * its methods call the backend.
  *
- * @param context - The current Remix request context, such as the context an action receives.
+ * @param event - The current Remix request event, such as the context an action receives.
  * @returns The signed-in user's reads, or `null` when nobody is signed in.
  *
  * @example
  * ```ts
  * import { getMe } from "@zitadel/sdk-remix/server";
  *
- * export async function profile(context) {
- *   const me = await getMe(context);
+ * export async function profile(event) {
+ *   const me = await getMe(event);
  *   if (me === null) {
  *     return new Response(null, { status: 302, headers: { location: "/login" } });
  *   }
@@ -37,6 +37,6 @@ import { getAuth, getConnection } from "./middleware.js";
  * }
  * ```
  */
-export async function getMe(context: Pick<RequestContext, "get">): Promise<ZitadelMe | null> {
-  return createMe(getAuth(context), getConnection(context));
+export async function getMe(event: Pick<RequestContext, "get">): Promise<ZitadelMe | null> {
+  return createMe(getAuth(event), getConnection(event));
 }

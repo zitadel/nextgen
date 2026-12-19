@@ -44,20 +44,20 @@ const PROCESS_ENV: Record<string, string | undefined> =
  *
  * Use it to type a middleware that you compose with {@link createZitadelMiddleware} through
  * `sequence()` from `astro:middleware`. The middleware returns a `Promise` of a `Response` and
- * always receives the request context and the downstream `next` function.
+ * always receives the request event and the downstream `next` function.
  *
  * @example
  * ```ts
  * import type { ZitadelMiddleware } from "@zitadel/sdk-astro/server";
  *
- * export const logRequests: ZitadelMiddleware = async (context, next) => {
- *   console.log(context.request.method, context.url.pathname);
+ * export const logRequests: ZitadelMiddleware = async (event, next) => {
+ *   console.log(event.request.method, event.url.pathname);
  *   return next();
  * };
  * ```
  */
 export type ZitadelMiddleware = (
-  context: APIContext,
+  event: APIContext,
   next: () => Promise<Response>,
 ) => Promise<Response>;
 
@@ -65,7 +65,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace App {
     /**
-     * The shape of `context.locals`, which Astro reads to type the request locals.
+     * The shape of `event.locals`, which Astro reads to type the request locals.
      *
      * Declaring the interface here merges {@link Locals.zitadelAuth} into your own `App.Locals`
      * from `src/env.d.ts`, so {@link getAuth} and pages see the typed auth result without any
@@ -99,18 +99,18 @@ declare global {
  * The function copies every incoming header except the hop-by-hop and SDK-internal ones, then
  * sets the `x-forwarded-*` headers so the backend can see the real client origin. A
  * `x-forwarded-for` chain that a CDN or load balancer already set is kept, and the direct client
- * address from `context.clientAddress` is appended to it, so the backend sees the full proxy
+ * address from `event.clientAddress` is appended to it, so the backend sees the full proxy
  * path. When no chain exists, the chain starts with that address. When the platform adapter
  * cannot resolve a client address, the chain is left as received and the proxy does not fail.
  * `x-forwarded-host` and `x-forwarded-proto` are set only when absent, which preserves the values
  * that an upstream CDN injected.
  *
- * @param context - The current Astro request context.
+ * @param event - The current Astro request event.
  * @returns A `Headers` instance that is safe to forward to the backend.
  */
-function buildUpstreamHeaders(context: APIContext): Headers {
+function buildUpstreamHeaders(event: APIContext): Headers {
   const headers = new Headers();
-  for (const [key, value] of context.request.headers) {
+  for (const [key, value] of event.request.headers) {
     const lower = key.toLowerCase();
     if (HOP_BY_HOP.has(lower) || INTERNAL_HEADERS.has(lower)) {
       continue;
@@ -124,7 +124,7 @@ function buildUpstreamHeaders(context: APIContext): Headers {
   // request reached this server, and our hop must still be recorded.
   let clientIp: string | undefined;
   try {
-    clientIp = context.clientAddress;
+    clientIp = event.clientAddress;
   } catch {
     // clientAddress throws when the adapter cannot resolve a client address;
     // treat that as "no IP" rather than failing the proxy.
@@ -136,11 +136,11 @@ function buildUpstreamHeaders(context: APIContext): Headers {
   }
 
   if (!headers.has("x-forwarded-host")) {
-    headers.set("x-forwarded-host", context.url.host);
+    headers.set("x-forwarded-host", event.url.host);
   }
 
   if (!headers.has("x-forwarded-proto")) {
-    headers.set("x-forwarded-proto", context.url.protocol.replace(":", ""));
+    headers.set("x-forwarded-proto", event.url.protocol.replace(":", ""));
   }
 
   return headers;
@@ -161,7 +161,7 @@ function buildUpstreamHeaders(context: APIContext): Headers {
  * supplied is preserved. A response that sets a session cookie is marked as not cacheable by a
  * shared cache.
  *
- * @param context - The current Astro request context.
+ * @param event - The current Astro request event.
  * @param authUrl - The base URL of the auth backend.
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id this app signs its users in to.
@@ -171,26 +171,26 @@ function buildUpstreamHeaders(context: APIContext): Headers {
  * @throws Error when the backend does not answer within `proxyTimeoutMs` or cannot be reached.
  */
 async function proxyRequest(
-  context: APIContext,
+  event: APIContext,
   authUrl: string,
   route: ZitadelProxyRoute,
   projectId: string | undefined,
   projectSecret: string | undefined,
   proxyTimeoutMs: number,
 ): Promise<Response> {
-  const { url } = context;
+  const { url } = event;
   const suffix = route.path;
   const target = `${joinURL(authUrl, suffix)}${url.search}`;
 
-  const method = context.request.method;
+  const method = event.request.method;
   const hasBody = !["GET", "HEAD"].includes(method);
   // Read the body eagerly so the upstream fetch receives a concrete buffer
   // rather than a streaming body (which would require the `duplex` option and
   // is not supported uniformly across platform adapters).
-  const buffered = hasBody ? await context.request.arrayBuffer() : undefined;
+  const buffered = hasBody ? await event.request.arrayBuffer() : undefined;
   const body = buffered && buffered.byteLength > 0 ? buffered : undefined;
 
-  const upstreamHeaders = buildUpstreamHeaders(context);
+  const upstreamHeaders = buildUpstreamHeaders(event);
   for (const [name, value] of Object.entries(route.headers)) {
     upstreamHeaders.set(name, value);
   }
@@ -199,10 +199,10 @@ async function proxyRequest(
       method,
       path: suffix,
       search: url.search,
-      cookie: context.request.headers.get("cookie"),
+      cookie: event.request.headers.get("cookie"),
       requestUrl: url,
-      forwardedProto: context.request.headers.get("x-forwarded-proto"),
-      forwardedHost: context.request.headers.get("x-forwarded-host"),
+      forwardedProto: event.request.headers.get("x-forwarded-proto"),
+      forwardedHost: event.request.headers.get("x-forwarded-host"),
     },
     projectId,
     { url: authUrl, timeoutMs: proxyTimeoutMs },
@@ -270,8 +270,8 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 /**
  * Verifies the session, records the result, and either continues the request or redirects.
  *
- * The function writes the auth result to `context.locals.zitadelAuth`, and the backend and
- * project it judged the session by to `context.locals.zitadelConnection`, then continues the
+ * The function writes the auth result to `event.locals.zitadelAuth`, and the backend and
+ * project it judged the session by to `event.locals.zitadelConnection`, then continues the
  * request through `next`, or redirects to the login page with status `302` on a protected route
  * that has no valid session. Either way the response carries the session cookies that the verdict
  * asks for. When the backend cannot say whether the session is live, a protected route answers
@@ -285,20 +285,20 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  * attribute given in full, because the response of a page may be built after the middleware
  * returns. Responses that set a session cookie are marked as not cacheable by a shared cache.
  *
- * @param context - The current Astro request context.
+ * @param event - The current Astro request event.
  * @param next - The downstream function from the middleware.
  * @param opts - The route policy and the session verification options.
  * @returns The response to send.
  */
 async function handleAuth(
-  context: APIContext,
+  event: APIContext,
   next: () => Promise<Response>,
   opts: AuthHandlerOptions,
 ): Promise<Response> {
   const { protectedRoutes, loginPath, ...verification } = opts;
-  const { pathname } = context.url;
+  const { pathname } = event.url;
 
-  const authHeader = context.request.headers.get("authorization");
+  const authHeader = event.request.headers.get("authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
   const {
     auth,
@@ -307,16 +307,16 @@ async function handleAuth(
   } = await resolveSession(
     {
       bearer: bearerToken,
-      cookie: (name) => context.cookies.get(name)?.value,
-      requestUrl: context.url,
-      forwardedProto: context.request.headers.get("x-forwarded-proto"),
-      forwardedHost: context.request.headers.get("x-forwarded-host"),
+      cookie: (name) => event.cookies.get(name)?.value,
+      requestUrl: event.url,
+      forwardedProto: event.request.headers.get("x-forwarded-proto"),
+      forwardedHost: event.request.headers.get("x-forwarded-host"),
     },
     verification,
   );
 
-  context.locals.zitadelAuth = auth;
-  context.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
+  event.locals.zitadelAuth = auth;
+  event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
   const setCookies = sessionCookies.map(serializeSessionCookie);
 
   // The backend could not say whether the session is live. The user may well
@@ -332,7 +332,7 @@ async function handleAuth(
   // anonymous one, whose sign-in may still complete, or one of another project)
   // keeps its cookie, and so does one the backend gave no verdict on.
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, context.url).toString() });
+    const headers = new Headers({ location: loginRedirectUrl(loginPath, event.url).toString() });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }
@@ -377,13 +377,13 @@ async function handleAuth(
  *    mutability matters then. The check covers every route, including ignored routes and the
  *    proxy path;
  * 3. passes requests that match {@link ZitadelMiddlewareOptions.ignoredRoutes} straight to
- *    `next`, without proxying, verification or `context.locals.zitadelAuth`;
+ *    `next`, without proxying, verification or `event.locals.zitadelAuth`;
  * 4. proxies requests under {@link ZitadelMiddlewareOptions.proxyPath} to
  *    {@link ZitadelMiddlewareOptions.url}, so the browser talks to the auth backend same-origin.
  *    The project secret is attached as the bearer on the `POST /sessions/exchange` handoff alone
  *    and never reaches the browser;
  * 5. verifies the session token against the server's JWKS with Web Crypto, or asks the backend
- *    about an opaque token, and stores the result in `context.locals.zitadelAuth`. On a protected
+ *    about an opaque token, and stores the result in `event.locals.zitadelAuth`. On a protected
  *    route with no session it redirects to {@link ZitadelMiddlewareOptions.loginPath} with the
  *    requested path in `?next=`, so the user returns there after signing in. When the backend
  *    cannot say whether the session is live, a protected route answers `503` instead of sending a
@@ -468,18 +468,18 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
 
   assertLoginPath(loginPath);
 
-  return async (context, next) => {
+  return async (event, next) => {
     // A page that Astro renders at build has no request headers or cookies,
     // and reading them logs a warning, so it passes untouched.
-    if (context.isPrerendered) {
+    if (event.isPrerendered) {
       return next();
     }
 
-    const { pathname } = context.url;
+    const { pathname } = event.url;
 
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
     // request that carries it, on every route, before anything else runs.
-    if (context.request.headers.has("x-zitadel-auth-token")) {
+    if (event.request.headers.has("x-zitadel-auth-token")) {
       return new Response("Bad Request", { status: 400 });
     }
 
@@ -494,10 +494,10 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       return refusedProxyResponse();
     }
     if (route) {
-      return proxyRequest(context, url, route, projectId, projectSecret, proxyTimeoutMs);
+      return proxyRequest(event, url, route, projectId, projectSecret, proxyTimeoutMs);
     }
 
-    return handleAuth(context, next, {
+    return handleAuth(event, next, {
       url,
       projectId,
       protectedRoutes,
@@ -516,18 +516,18 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  * Reads the auth state of a request inside a page, endpoint or action.
  *
  * Call it after the middleware from {@link createZitadelMiddleware} has run. The function only
- * reads `context.locals.zitadelAuth`, so it performs no verification and no network call. When
+ * reads `event.locals.zitadelAuth`, so it performs no verification and no network call. When
  * the middleware has not written a result, for example on a route in
  * {@link ZitadelMiddlewareOptions.ignoredRoutes} or on a prerendered page, the function returns a
  * signed-out result instead of `undefined`. The result carries the session token, so keep it on
  * the server: pass only the fields you need to a client island, because island props are
  * serialized into the page.
  *
- * Naming: Takes the framework's own request context and returns the verified result that the
+ * Naming: Takes the framework's own request event and returns the verified result that the
  * handler stored on it. It reads and never creates, so it is called getAuth, and it is
- * synchronous because the framework has already handed over the context.
+ * synchronous because the framework has already handed over the event.
  *
- * @param context - The current Astro request context, which is `Astro` in a page and the
+ * @param event - The current Astro request event, which is `Astro` in a page and the
  *   argument of an endpoint.
  * @returns The current {@link ZitadelAuthResult}: signed in with a session, or signed out with a `null`
  *   session.
@@ -545,6 +545,6 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  * ```
  * @see {@link createZitadelMiddleware}
  */
-export function getAuth(context: Pick<APIContext, "locals">): ZitadelAuthResult {
-  return context.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
+export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
+  return event.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
 }

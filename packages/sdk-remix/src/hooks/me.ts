@@ -4,28 +4,15 @@ import { bindResource } from "./bind-resource.js";
 import type { ZitadelRemixHandle } from "./types.js";
 
 /**
- * Reads the signed-in user's own profile for a Remix component's own UI.
+ * Reads the signed-in user's own profile for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `getMyUser` store. The first component that uses it asks the server,
- * and every component on the page shares that one read, so several components cause one request.
- * On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyProfile } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyProfile(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `getMyUser` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyProfile(
   handle: ZitadelRemixHandle,
@@ -35,29 +22,15 @@ export function useMyProfile(
 }
 
 /**
- * Reads the schema that describes the signed-in user's profile fields for a Remix component's own
- * UI.
+ * Reads the schema that describes the signed-in user's profile fields for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `getMyUserSchema` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyUserSchema } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyUserSchema(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `getMyUserSchema` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyUserSchema(
   handle: ZitadelRemixHandle,
@@ -67,28 +40,15 @@ export function useMyUserSchema(
 }
 
 /**
- * Reads the details of the current session for a Remix component's own UI.
+ * Reads the details of the current session for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `getMySession` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMySessionDetails } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMySessionDetails(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `getMySession` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMySessionDetails(
   handle: ZitadelRemixHandle,
@@ -98,28 +58,15 @@ export function useMySessionDetails(
 }
 
 /**
- * Reads the signed-in user's sessions for a Remix component's own UI.
+ * Reads the signed-in user's sessions for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMySessions` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMySessions } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMySessions(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMySessions` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMySessions(
   handle: ZitadelRemixHandle,
@@ -129,28 +76,15 @@ export function useMySessions(
 }
 
 /**
- * Reads the signed-in user's registered passkeys for a Remix component's own UI.
+ * Reads the signed-in user's registered passkeys for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMyPasskeys` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyPasskeys } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyPasskeys(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMyPasskeys` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyPasskeys(
   handle: ZitadelRemixHandle,
@@ -160,28 +94,15 @@ export function useMyPasskeys(
 }
 
 /**
- * Reads the external identities linked to the signed-in user for a Remix component's own UI.
+ * Reads the external identities linked to the signed-in user for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMyIdentityLinks` store. The first component that uses it asks
- * the server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyIdentityLinks } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyIdentityLinks(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMyIdentityLinks` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyIdentityLinks(
   handle: ZitadelRemixHandle,
@@ -191,28 +112,15 @@ export function useMyIdentityLinks(
 }
 
 /**
- * Reads the consents the signed-in user has granted for a Remix component's own UI.
+ * Reads the consents the signed-in user has granted for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMyConsents` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyConsents } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyConsents(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMyConsents` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyConsents(
   handle: ZitadelRemixHandle,
@@ -222,28 +130,15 @@ export function useMyConsents(
 }
 
 /**
- * Reads whether the signed-in user has a password and its state for a Remix component's own UI.
+ * Reads whether the signed-in user has a password and its state for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `getMyPasswordState` store. The first component that uses it asks
- * the server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyPasswordState } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyPasswordState(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `getMyPasswordState` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyPasswordState(
   handle: ZitadelRemixHandle,
@@ -253,28 +148,15 @@ export function useMyPasswordState(
 }
 
 /**
- * Reads the signed-in user's personal access tokens for a Remix component's own UI.
+ * Reads the signed-in user's personal access tokens for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMyPersonalAccessTokens` store. The first component that uses it
- * asks the server, and every component on the page shares that one read, so several components
- * cause one request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyAccessTokens } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyAccessTokens(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMyPersonalAccessTokens` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyAccessTokens(
   handle: ZitadelRemixHandle,
@@ -284,28 +166,15 @@ export function useMyAccessTokens(
 }
 
 /**
- * Reads the teams the signed-in user belongs to for a Remix component's own UI.
+ * Reads the teams the signed-in user belongs to for an app's own UI.
  *
- * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
- * with the `handle` the component receives, and read the result in the render function. It binds
- * the component to the shared `listMyTeams` store. The first component that uses it asks the
- * server, and every component on the page shares that one read, so several components cause one
- * request. On the server nothing is read.
- *
- * @example
- * ```tsx
- * import { useMyTeams } from "@zitadel/sdk-remix";
- * import type { Handle } from "remix/component";
- *
- * export function Section(handle: Handle) {
- *   const data = useMyTeams(handle);
- *   return () => <p>{data.status}</p>;
- * }
- * ```
+ * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
+ * the shared `listMyTeams` store. The first component that uses it asks the server, and every
+ * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error`, and `refresh`, read during render.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
  */
 export function useMyTeams(
   handle: ZitadelRemixHandle,
