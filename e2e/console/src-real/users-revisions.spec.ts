@@ -21,7 +21,12 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
   const suffix = randomUUID();
   const objectType = `e2e-users-revisions-${suffix}`;
   const older = await createSchemaFromSeed(zitadel, { title: `Staff ${suffix}`, objectType });
-  const newer = await createSchemaFromSeed(zitadel, { title: `Staff ${suffix}`, objectType });
+  // The same content would be the same revision: the newer one says so.
+  const newer = await createSchemaFromSeed(zitadel, {
+    title: `Staff ${suffix}`,
+    objectType,
+    description: "The newer revision",
+  });
   const onOlder = `older-${suffix}@example.com`;
   const onNewer = `newer-${suffix}@example.com`;
   for (const [schema, email] of [

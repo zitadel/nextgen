@@ -22,6 +22,7 @@ var (
 		"the release", "the configuration",
 		"a release", "the configuration",
 		"release: ", "",
+		"deployment: ", "",
 	)
 )
 
