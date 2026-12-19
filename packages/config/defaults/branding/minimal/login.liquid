@@ -8,7 +8,7 @@
       the errors above the actions.
     {% endcomment %}
     {% for message in messages %}
-      <zl-alert severity="{{ message.level }}" data-zl-step-message>{{ message.text_key | t }}</zl-alert>
+      <zl-alert severity="{{ message.level }}" data-zl-step-message>{{ message.text }}</zl-alert>
     {% endfor %}
 
     {% assign recover = actions | where: "name", "recover" | first %}
@@ -53,6 +53,8 @@
       The step's two actions, `accept` and `deny`, render below like any
       step's. A template that leaves the summary out gets it back before its
       first button: nobody is asked to allow a client they are not shown.
+      The summary's labels ("App", "Returns you to", …) come from the login's
+      text; write one (`scopes-label="…"`) to word it differently here.
     {% endcomment %}
     {% if consent %}
       <zl-consent
@@ -63,66 +65,50 @@
         {% if consent.client.loopback %}loopback-warning="{{ 'consent.loopback_warning' | t }}"{% endif %}
         {% if consent.resource and consent.resource != blank %}resource="{{ consent.resource }}"{% endif %}
         name="scopes"
-        choices='{{ consent.scopes | consentChoices | json }}'
-        view-label="{{ 'consent.access.read' | t }}"
-        edit-label="{{ 'consent.access.change' | t }}"
-        delete-label="{{ 'consent.access.delete' | t }}"
-        count-label="{{ 'consent.count' | t }}"
-        details-label="{{ 'consent.details' | t }}"
-        offline-hint="{{ 'consent.offline_hint' | t }}"
-        required-label="{{ 'consent.required' | t }}"
-        client-label="{{ 'consent.client' | t }}"
-        document-label="{{ 'consent.document' | t }}"
-        redirect-label="{{ 'consent.redirect' | t }}"
-        resource-label="{{ 'consent.resource' | t }}"
-        scopes-label="{{ 'consent.scopes' | t }}"
-        no-scopes-label="{{ 'consent.no_scopes' | t }}"
+        choices='{{ consent.choices | json }}'
       ></zl-consent>
     {% endif %}
 
     <div class="zl-field-group">
     {% for f in fields %}
-      {% assign field_placeholder = f.text_key | fieldPlaceholder %}
-      {% assign field_help = f.text_key | fieldHelp | fieldRuleHint: f %}
-      {% assign field_err = f.name | fieldError: errors %}
       {% case f.type %}
       {% when 'checkbox' %}
         <zl-checkbox
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
+          data-testid="{{ f.testid }}"
+          label="{{ f.label }}"
           value="true"
           {% if f.value %}checked{% endif %}
           {% if f.validation.const == true %}required{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
+          {% if f.error != "" %}invalid error="{{ f.error }}"{% endif %}
         ></zl-checkbox>
       {% when 'select' %}
         <zl-select
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
+          data-testid="{{ f.testid }}"
+          label="{{ f.label }}"
           value="{{ f.value }}"
-          options='{{ f.validation.enum | selectOptions | json }}'
+          options='{{ f.options | json }}'
           {% if f.required %}required{% endif %}
-          {% if field_placeholder != "" %}placeholder="{{ field_placeholder }}"{% endif %}
-        {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
+          {% if f.placeholder != "" %}placeholder="{{ f.placeholder }}"{% endif %}
+          {% if f.error != "" %}invalid error="{{ f.error }}"{% endif %}
         ></zl-select>
       {% else %}
         <zl-field
           name="{{ f.name }}"
-          data-testid="zitadel-field-{{ f.name | testid }}"
-          label="{{ f.text_key | t }}"
+          data-testid="{{ f.testid }}"
+          label="{{ f.label }}"
           type="{{ f.type }}"
           value="{{ f.value }}"
           {% if f.autocomplete %}autocomplete="{{ f.autocomplete }}"{% endif %}
           {% if f.read_only %}readonly{% endif %}
           {% if f.required %}required{% endif %}
-          {% if field_placeholder != "" %}placeholder="{{ field_placeholder }}"{% endif %}
-          {% if field_err != "" %}invalid error="{{ field_err }}"{% endif %}
-          {% if recover and f.type == 'password' %}forgot-password-href="#" forgot-password-action="{{ recover.name }}" forgot-password-label="{{ recover.text_key | t }}"{% endif %}
+          {% if f.placeholder != "" %}placeholder="{{ f.placeholder }}"{% endif %}
+          {% if f.error != "" %}invalid error="{{ f.error }}"{% endif %}
+          {% if recover and f.type == 'password' %}forgot-password-href="#" forgot-password-action="{{ recover.name }}" forgot-password-label="{{ recover.label }}"{% endif %}
         >
-          {% if field_help != "" %}
-            <span slot="help">{{ field_help }}</span>
+          {% if f.help != "" %}
+            <span slot="help">{{ f.help }}</span>
           {% endif %}
         </zl-field>
       {% endcase %}
@@ -131,10 +117,8 @@
     {% if errors and errors.size > 0 %}
       {% for err in errors %}
         {% if err | formLevelError %}
-          {% assign alert_heading = err.text_key | alertHeading %}
-          {% assign alert_body = err.text_key | alertBody %}
-          <zl-alert data-zl-step-error{% if alert_heading != "" %} heading="{{ alert_heading | t }}"{% endif %}>
-            {% if alert_body != "" %}{{ alert_body | t }}{% elsif err.text_key %}{{ err.text_key | t }}{% else %}{{ err.message }}{% endif %}
+          <zl-alert data-zl-step-error{% if err.heading != "" %} heading="{{ err.heading }}"{% endif %}>
+            {{ err.text }}
             {% comment %} A provider error carries its own words and a link; show both when present. {% endcomment %}
             {%- if err.detail %}<span slot="detail">{{ err.detail }}</span>{% endif -%}
             {%- if err.uri %}<a slot="link" href="{{ err.uri }}" target="_blank" rel="noopener noreferrer">{{ "error.more_info" | t }}</a>{% endif -%}
@@ -152,7 +136,7 @@
     {% endcomment %}
     {% if recover and password_field == nil %}
       <p class="zl-card-forgot">
-        <a href="#" class="zl-card-forgot__link" data-action="recover">{{ recover.text_key | t }}</a>
+        <a href="#" class="zl-card-forgot__link" data-action="recover">{{ recover.label }}</a>
       </p>
     {% endif %}
 
@@ -160,14 +144,13 @@
       {% if a.primary %}
         <zl-button
           hierarchy="primary"
-          size="medium"
           type="submit"
           block
           action="{{ a.name }}"
-          data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
+          data-testid="{{ a.testid }}"
+          label="{{ a.label }}"
           {% comment %} Only the control that started the submit shows progress. {% endcomment %}
-          {% if loading %}{% if pending_action == blank or pending_action == a.name %}loading{% endif %}{% endif %}
+          {% if a.loading %}loading{% endif %}
         ></zl-button>
       {% endif %}
     {% endfor %}
@@ -182,7 +165,6 @@
       <zl-sso-providers
         data-testid="zitadel-sso-providers"
         providers='{{ sso_providers | json }}'
-        label-format="{{ 'sso.continue_with' | t }}"
         {% if loading %}disabled{% endif %}
       ></zl-sso-providers>
     {% endif %}
@@ -191,13 +173,12 @@
       {% unless a.primary or a.kind == 'back' or a.name == 'passkey' or a.name == 'register' or a.name == 'sign_in' or a.name == 'recover' %}
         <zl-button
           hierarchy="secondary"
-          size="medium"
           type="button"
           block
           action="{{ a.name }}"
-          data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
-          {% if loading and pending_action == a.name %}loading{% endif %}
+          data-testid="{{ a.testid }}"
+          label="{{ a.label }}"
+          {% if a.loading %}loading{% endif %}
         ></zl-button>
       {% endunless %}
     {% endfor %}
@@ -207,12 +188,11 @@
       {% unless passkey.primary %}
         <zl-button
           hierarchy="secondary"
-          size="medium"
           block
           action="passkey"
-          data-testid="zitadel-action-passkey"
-          label="{{ passkey.text_key | t }}"
-          {% if loading and pending_action == "passkey" %}loading{% endif %}
+          data-testid="{{ passkey.testid }}"
+          label="{{ passkey.label }}"
+          {% if passkey.loading %}loading{% endif %}
         ></zl-button>
       {% endunless %}
     {% endif %}
@@ -236,7 +216,7 @@
         {% if sign_in.text_key == 'register.action.sign_in.link' %}
           {{ 'register.action.sign_in.lead' | t }}<a href="#" class="zl-card-nav__link" data-action="sign_in" data-testid="zitadel-action-sign_in-link">{{ 'register.action.sign_in.link' | t }}</a>
         {% else %}
-          <a href="#" class="zl-card-nav__link" data-action="sign_in" data-testid="zitadel-action-sign_in-link">{{ sign_in.text_key | t }}</a>
+          <a href="#" class="zl-card-nav__link" data-action="sign_in" data-testid="zitadel-action-sign_in-link">{{ sign_in.label }}</a>
         {% endif %}
       </p>
     {% endif %}
@@ -244,19 +224,11 @@
 
     {% if challenge %}
       {% if challenge.method == "passkey" or challenge.method == "passkey_register" %}
-        {% assign ceremony = "authenticate" %}
-        {% assign submit_method = challenge.method %}
-        {% if challenge.method == "passkey_register" or challenge.options.user %}
-          {% assign ceremony = "register" %}
-          {% assign submit_method = "passkey_register" %}
-        {% endif %}
         <zl-passkey
-          ceremony="{{ ceremony }}"
-          method="{{ submit_method }}"
+          ceremony="{{ challenge.ceremony }}"
+          method="{{ challenge.submit_method }}"
           challenge-id="{{ challenge.challenge_id }}"
           options='{{ challenge.options | json }}'
-          pending-label="{{ 'passkey.pending.status' | t }}"
-          cancel-label="{{ 'action.cancel' | t }}"
         ></zl-passkey>
       {% endif %}
     {% endif %}

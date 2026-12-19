@@ -15,6 +15,8 @@
  */
 import { Liquid } from "liquidjs";
 
+import { ATOMS, type AtomName } from "./generated/atoms.js";
+import { COMMON_ATTRS } from "./template-attributes.js";
 import { MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
 
 export { MANDATORY_GATES_TAG, TEMPLATE_TAGS };
@@ -44,6 +46,7 @@ export const TEMPLATE_VALIDATION_RULES = {
   "no-javascript-urls": { goRef: "brandingJavascriptURL" },
   "no-raw-filter": { goRef: "brandingRawFilter" },
   "mandatory-gates": { goRef: null },
+  "atom-attributes": { goRef: null },
 } as const;
 
 export type TemplateValidationRuleId = keyof typeof TEMPLATE_VALIDATION_RULES;
@@ -98,6 +101,94 @@ export const BANNED_TEMPLATE_PATTERNS: readonly BannedPattern[] = [
 // Derived from the exported tag name so a rename cannot silently diverge
 // the validator from the renderer contract.
 const MANDATORY_GATES_PATTERN = new RegExp(`\\{%-?\\s*${MANDATORY_GATES_TAG}\\s*-?%\\}`);
+
+/** A `{% comment %}` block, whose text may mention atoms it does not write. */
+const LIQUID_COMMENT = /\{%-?\s*comment\s*-?%\}[\s\S]*?\{%-?\s*endcomment\s*-?%\}/g;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+const LIQUID_TAG = /\{%[\s\S]*?%\}/g;
+const LIQUID_OUTPUT = /\{\{[\s\S]*?\}\}/g;
+/** An opening `<zl-*>` tag; a `>` inside a quoted value does not end it. */
+const ATOM_OPEN_TAG = /<(zl-[a-z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+/** An attribute value, quoted or not, after the name and `=`. */
+const ATTRIBUTE_VALUE = /=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/g;
+
+function isAtomName(name: string): name is AtomName {
+  return Object.hasOwn(ATOMS, name);
+}
+
+/**
+ * An attribute the atom takes, or one the sanitiser keeps on any element.
+ * Anything else does nothing at render: the sanitiser drops it, or the atom
+ * ignores it.
+ */
+function takesAttribute(atom: AtomName, name: string): boolean {
+  const own: readonly string[] = ATOMS[atom].attributes;
+  return (
+    own.includes(name) ||
+    COMMON_ATTRS.includes(name) ||
+    name.startsWith("data-") ||
+    name.startsWith("aria-")
+  );
+}
+
+/**
+ * The `<zl-*>` atoms a template writes and the attributes it writes on them,
+ * read from the markup with the Liquid taken out. A Liquid tag between
+ * attributes (`{% if f.required %}required{% endif %}`) leaves the attribute it
+ * writes; an output (`label="{{ f.label }}"`) stays a value. An attribute whose
+ * name Liquid writes cannot be read, so it is not checked.
+ */
+function atomAttributes(template: string): { atom: string; attributes: string[] }[] {
+  const markup = template
+    .replace(LIQUID_COMMENT, " ")
+    .replace(HTML_COMMENT, " ")
+    .replace(LIQUID_TAG, " ")
+    .replace(LIQUID_OUTPUT, "_");
+  const found: { atom: string; attributes: string[] }[] = [];
+  for (const match of markup.matchAll(ATOM_OPEN_TAG)) {
+    const atom = (match[1] ?? "").toLowerCase();
+    const attributes = (match[2] ?? "")
+      .replace(ATTRIBUTE_VALUE, " ")
+      .split(/[\s/]+/)
+      .filter((name) => name !== "")
+      .map((name) => name.toLowerCase());
+    found.push({ atom, attributes });
+  }
+  return found;
+}
+
+/**
+ * Checks each `<zl-*>` the template writes against the generated atom data
+ * (`ATOMS`): an atom that does not exist, or an attribute the atom does not
+ * take, would render nothing or be dropped without a word.
+ */
+function checkAtoms(template: string): TemplateValidationIssue[] {
+  const issues: TemplateValidationIssue[] = [];
+  const reported = new Set<string>();
+  const report = (message: string): void => {
+    if (reported.has(message)) {
+      return;
+    }
+    reported.add(message);
+    issues.push({ severity: "error", rule: "atom-attributes", message });
+  };
+  for (const { atom, attributes } of atomAttributes(template)) {
+    if (!isAtomName(atom)) {
+      report(
+        `<${atom}> is not a login component. The components are ${Object.keys(ATOMS).join(", ")}.`,
+      );
+      continue;
+    }
+    for (const name of attributes) {
+      if (!takesAttribute(atom, name)) {
+        report(
+          `<${atom}> does not take "${name}", so the login would drop it. It takes ${ATOMS[atom].attributes.join(", ")}.`,
+        );
+      }
+    }
+  }
+  return issues;
+}
 
 let parseEngine: Liquid | undefined;
 
@@ -161,6 +252,8 @@ export function validateLoginTemplate(template: string): TemplateValidationIssue
         "Template must contain a trailing {% mandatory_gates %} tag — the runtime safety net that appends any required field and the primary action a template left out.",
     });
   }
+
+  issues.push(...checkAtoms(template));
 
   try {
     getParseEngine().parse(template);

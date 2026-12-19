@@ -95,6 +95,16 @@
       "types": "./dist/template-tags.d.mts",
       "import": "./dist/template-tags.mjs"
     },
+    "./template-attributes": {
+      "@zitadel/source": "./src/template-attributes.ts",
+      "types": "./dist/template-attributes.d.mts",
+      "import": "./dist/template-attributes.mjs"
+    },
+    "./atoms": {
+      "@zitadel/source": "./src/generated/atoms.ts",
+      "types": "./dist/atoms.d.mts",
+      "import": "./dist/atoms.mjs"
+    },
     "./defaults/default-human-user.json": "./defaults/default-human-user.json",
     "./defaults/default-login.json": "./defaults/default-login.json",
     "./defaults/branding/*": "./defaults/branding/*",
