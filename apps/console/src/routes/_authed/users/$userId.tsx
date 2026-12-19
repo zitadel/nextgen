@@ -1,6 +1,5 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { User } from "lucide-react";
-import { useState } from "react";
 import { DeleteUserDialog } from "@/features/users/components/delete-user-dialog";
 import {
   DETAIL_BODY,
@@ -42,9 +41,24 @@ import { UserProfileCard } from "@/features/users/components/user-profile-card";
  * The design's "Project permissions" block is not pending — it has been removed
  * from the design (decisions log D6, and the log's open question on how project,
  * team and access relate).
+ *
+ * The open tab is in the URL (`?tab=`), so a reload or a shared link opens
+ * the same one.
  */
+export interface UserDetailSearch {
+  /** `authentication`, or absent for the default Overview tab. */
+  tab?: "authentication";
+}
+
 export const Route = createFileRoute("/_authed/users/$userId")({
-  staticData: { view: "details", scope: "project", resource: "user" },
+  staticData: {
+    view: "details",
+    tabs: { param: "tab", values: ["overview", "authentication"] },
+    scope: "project",
+    resource: "user",
+  },
+  validateSearch: (search: Record<string, unknown>): UserDetailSearch =>
+    search.tab === "authentication" ? { tab: "authentication" } : {},
   loaderDeps: projectScopeDeps,
   loader: ({ params, deps }) => fetchUserDetail(params.userId, requireProjectScope(deps.project)),
   component: UserDetail,
@@ -69,7 +83,8 @@ function UserDetail() {
   const name = userIdentity(user) ?? userId;
   const secondary = userIdentitySecondary(user);
   const metadata = userMetadata(user);
-  const [tab, setTab] = useState("overview");
+  const tab = Route.useSearch({ select: (search) => search.tab ?? "overview" });
+  const navigate = useNavigate({ from: Route.fullPath });
 
   return (
     <Page>
@@ -90,7 +105,15 @@ function UserDetail() {
         ]}
       />
 
-      <Tabs value={tab} onValueChange={setTab} className={`${DETAIL_BODY} ${DETAIL_STACK}`}>
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          void navigate({
+            search: (prev) => ({ ...prev, tab: next === "authentication" ? next : undefined }),
+          })
+        }
+        className={`${DETAIL_BODY} ${DETAIL_STACK}`}
+      >
         <TabsList aria-label="User detail sections">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="authentication">Authentication</TabsTrigger>
