@@ -13194,9 +13194,10 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens,
-// except that a session ended by a passkey removal names `passkey_removed`. When setting a person's
-// password or removing a passkey ended their personal access tokens, one event stands for all of them
-// and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// except that a session ended by a passkey removal names `passkey_removed`, and one ended by an
+// identity unlink names `identity_unlinked`. When setting a person's password or removing a passkey
+// ended their personal access tokens, one event stands for all of them and says so. When a refresh
+// grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
