@@ -21,13 +21,14 @@ There are two families.
    `sdk-angular`) have one entry, `.`, of kind `ui`. `sdk-angular` adds `./router`
    (kind `other`) for the code that needs its optional `@angular/router` peer.
 2. **Meta-framework SDKs** (`sdk-next`, `sdk-tanstack-start`, `sdk-nuxt`,
-   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`) have a `./server`
-   entry (kind `server`), a `./client` entry (kind `client`) and a
-   `./components` entry (kind `widgets`) that re-exports the widgets of the
-   matching UI SDK (see "Widgets come through the framework SDK"). The widget
+   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`, `sdk-astro`,
+   `sdk-remix`) have a `./server` entry (kind `server`), a `./client` entry
+   (kind `client`) and a `./components` entry (kind `widgets`) that
+   re-exports the widgets of the matching UI SDK (see "Widgets come through
+   the framework SDK"). The widget
    entry has the same name, `./components`, in all six: an SDK never names it
    after its renderer (`./react`). Any other entry has kind `other` and states
-   every name it exports. The handler sits on `./server` in five of them;
+   every name it exports. The handler sits on `./server` in six of them;
    `sdk-next` declares `zitadelMiddleware` and `createProxy` on a separate
    `./middleware` entry (kind `other`) and keeps its auth reader on `./server`.
 
@@ -66,13 +67,15 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-solid-start` | `createZitadelMiddleware` | SolidStart registers middleware through `createMiddleware`; this factory returns the configuration object it takes. |
 | `sdk-nuxt` | `createZitadelMiddleware` | Nuxt calls these server middleware; this factory returns the h3 event handler such a file exports. |
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
+| `sdk-astro` | `createZitadelMiddleware` | Astro calls this layer middleware: it is the `onRequest` export of `src/middleware.ts`, composed with `sequence()`. A factory, so `create`. |
+| `sdk-remix` | `createZitadelMiddleware` | Remix 3 runs the middleware that the router's `middleware` list holds, and this factory returns one. A factory, so `create`. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
 framework's event or context, which is synchronous. `sdk-next` differs in
 signature only: `getAuth()` reads the request from Next.js's async context,
 takes no request and is `async`.
 
-In five SDKs the handler is exported from `./server`. `sdk-next` exports
+In six SDKs the handler is exported from `./server`. `sdk-next` exports
 `zitadelMiddleware` and `createProxy` from `./middleware`, as its
 `public-api.json` declares.
 
@@ -120,6 +123,18 @@ The reasons, so that nobody removes the re-export as redundant:
   ones do, and still declare the UI SDK as a direct dependency of the app,
   because the Svelte and Solid Vite plugins and Qwik's optimizer find the
   libraries they compile in the app's own `package.json`.
+
+`sdk-astro` and `sdk-remix` are the two SDKs with no UI SDK to re-export from. Astro has no
+component lifecycle that a hook could attach to, so the SDK has no `use*` hook,
+no widget wrapper and no `ZitadelSignedIn` or `ZitadelSignedOut`, and its
+`./components` entry has kind `other`. That entry imports `@zitadel/components`
+itself, so the `<zitadel-*>` elements register in the browser, and re-exports
+`sessionStore`, `userStore`, `signIn`, `signOut`, `configureZitadel`,
+`businessLocales` and the widget types by name. The stores are the ones the
+hooks of every other SDK bind to, one per page, so two scripts or islands that
+read them share one read. The server reads are `getAuth` and `getMe`.
+
+`sdk-remix` hooks take the component handle as their first argument (`useSession(handle)`) and keep the names of the other UI SDKs; its `./components` entry is kind `other`, as the Astro one is.
 
 Rules that follow:
 
@@ -268,7 +283,7 @@ a framework may send content that is not shown to the browser. The
 meta-framework SDKs re-export them on `./components`; TanStack Start needs no
 client-only wrapper for them, because they render no custom element.
 
-Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
+Every hook takes no arguments, except the Remix hooks, which take the component handle: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
 `status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:

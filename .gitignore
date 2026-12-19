@@ -85,6 +85,7 @@ test-output
 # Next.js rewrites it on every `next dev`, `next build` and `next typegen`,
 # and dev points it at other route types (apps/AGENTS.md)
 next-env.d.ts
+.astro/
 .nuxt/
 .nuxt-typecheck/
 .output/

@@ -1,0 +1,150 @@
+---
+name: zitadel-sdk-remix
+description: >-
+  Integrate Zitadel authentication into an existing or custom Remix 3 app with
+  @zitadel/sdk-remix. Use when the user wants login, logout, session handling,
+  or protected routes in a Remix 3 app: adding the middleware to the router,
+  reading auth state in an action or component, or rendering the
+  `<zitadel-login>` and `<zitadel-session>` elements.
+---
+
+# @zitadel/sdk-remix
+
+A Remix middleware and helpers that add Zitadel auth to a Remix app. The
+middleware proxies auth traffic same-origin under `/__nextgen`, verifies the
+session JWT via JWKS on the server, stores the result on the router context,
+and redirects unauthenticated requests on protected routes. `/components`
+registers the `<zitadel-*>` widgets in the browser, and the hooks in the package
+root read the session in components, so one package is enough.
+
+## When to use
+
+Use this skill to wire Zitadel sign-in into a Remix app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Remix part.
+
+## Install
+
+```bash
+pnpm add @zitadel/sdk-remix@latest
+```
+
+Peer deps: `remix ^3.5.0`. Create the project with the CLI in the app's
+directory. It writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and
+`ZITADEL_PROJECT_SECRET` to `.env.local`. Use the origin of the dev server.
+Do not invent a value for any of the three. A Remix server runs on plain Node,
+which does not read `.env.local`: start it with
+`node --env-file-if-exists=.env.local`.
+
+## Integrate
+
+**1. Server middleware.** Create the middleware once and put it in the router's
+`middleware` list, before any route that reads the session. Read the three
+settings from `process.env`:
+
+```ts
+createZitadelMiddleware({
+  url: process.env.ZITADEL_URL,
+  projectId: process.env.ZITADEL_PROJECT_ID,
+  projectSecret: process.env.ZITADEL_PROJECT_SECRET,
+  protectedRoutes: ['/profile'], // trailing * matches sub-paths
+  loginPath: '/login',
+}),
+```
+
+Sessions count only in the app's own project: `projectId`, else
+`ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID`. With none set, nobody is
+signed in.
+
+**2. Read auth server-side** with `getAuth(context)` in an action, or in a
+component that receives the router context, and forward only client-safe fields
+to the page, never the raw token. `getMe(context)` reads the signed-in user's
+own data, and resolves to `null` when nobody is signed in.
+
+```ts
+import { getAuth } from '@zitadel/sdk-remix/server';
+
+const auth = getAuth(context);
+if (!auth.isAuthenticated) {
+  return new Response(null, { status: 302, headers: { location: '/login' } });
+}
+```
+
+`protectedRoutes` redirects a signed-out request for a listed route to
+`loginPath`, and the route answers `503` when the backend cannot say whether
+the session is live.
+
+**3. Render the widgets** from `@zitadel/sdk-remix/components`. Allow the SDK's
+package and define `process.env.NODE_ENV` for browser code in the
+`createAssetServer` configuration, so the browser can load the elements:
+
+```ts
+allowPackages: ['remix', '@zitadel/sdk-remix'],
+scripts: {
+  define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
+},
+```
+
+Import the components entry once in the client entry, so the elements register
+in the browser, then render the elements as plain tags in JSX with the project
+id and the proxy path `/__nextgen`:
+
+```tsx
+<zitadel-login
+  project-id={projectId}
+  proxy-path="/__nextgen"
+  purpose="login"
+  post-sign-in-url="/profile"
+></zitadel-login>
+```
+
+For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the
+`types` list in `compilerOptions` of `tsconfig.json`. The entry is types-only.
+
+**4. Read the session in components** with `useSession(handle)` and
+`useUser(handle)` from `@zitadel/sdk-remix`. Remix components receive a
+`handle`, and each hook takes it as its first argument. Call them in the
+component's setup scope. Import `signIn` and `signOut` from
+`@zitadel/sdk-remix/components` in an event handler, and the shared
+`sessionStore` and `userStore` in any other browser code.
+
+## Widget props and events
+
+The elements are `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`.
+Their attributes, properties and events are in the package README and in the
+`components` types. Do not guess an attribute or event name.
+
+## Read these, don't guess
+
+The package README at `node_modules/@zitadel/sdk-remix/README.md` and the
+`.d.ts` types under `dist/` (start at `dist/server.d.ts` for the middleware and
+`dist/index.d.ts` for the hooks, and follow their re-exports) are authoritative
+and versioned with the installed package. Read them before wiring anything, and
+let them override anything remembered. This skill teaches the pattern, not a
+full catalog of options or the shared JWT-verification pipeline (that lives in
+`@zitadel/sdk-core`). Check exact option names and defaults against the
+installed version rather than assuming.
+
+## Gotchas
+
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
+- **Never read the project secret in the browser.** It belongs in the server middleware only.
+- **Import the components entry once.** A second import adds nothing, and a missing one leaves
+  the elements unregistered.
+- **Client address.** Remix gives middleware no client address, so the direct client IP joins
+  `X-Forwarded-For` only when something installs `clientAddress` on the request context; otherwise
+  the platform proxy's header is forwarded unchanged.
+- **Keep the proxy path matching the middleware.** The middleware answers `/__nextgen` by default,
+  so the elements must point at the same `proxyPath`.
+- **Pass `project-id` to every element.** Without it the element has no project to sign in to.
+- **Do not put the middleware after a route that reads the session.** The route would see no
+  verified session.
+- **`useSession` and `useUser` take the handle.** Pass the component `handle` as the first argument,
+  and call the hooks in the setup scope, not in the render function. They read in the browser only:
+  on a server and during hydration they are `loading`, which is unknown, not signed out, so never
+  redirect to sign-in on `error`.
+- **Keep `.env.local` out of source control.** It holds the project secret.

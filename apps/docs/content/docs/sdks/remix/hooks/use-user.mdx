@@ -1,0 +1,37 @@
+---
+title: useUser
+description: Read who is signed in from Remix components.
+---
+
+`useUser(handle)` reads who is signed in, for your own UI that needs only the user. It shares the read of the session hook, so a page that uses both causes one request.
+
+## Usage
+
+```tsx
+import type { Handle } from "remix/component";
+import { useUser } from "@zitadel/sdk-remix";
+
+export function Greeting(handle: Handle) {
+  const user = useUser(handle);
+  return () => {
+    if (user.status !== "authenticated") {
+      return null;
+    }
+    return <p>Hello, {user.user?.display ?? user.user?.identifier}</p>;
+  };
+}
+```
+
+The result is a plain object. Read its fields in the render function, as `user.status`, so each render reads the latest value. `refresh` is also on the result, as `user.refresh()`.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/remix/hooks/use-session#setup) shows. Both hooks read the same configuration.
+
+## Result
+
+The hook returns `status`, `user`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and in a component while it hydrates, every hook reports `loading` and reads nothing, so the first client render matches the server markup. To check the session in a server action or loader, use `getAuth(context)` after the SDK middleware runs. Enforce access on the server as well.
