@@ -11,6 +11,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/cell/cphttp"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/storage/dialect/idgen"
 )
@@ -74,7 +75,9 @@ func TestEveryRouteNamesItsOwner(t *testing.T) {
 	_, patterns, err := buildHTTPRoutes(uiConfig(true), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil),
 		nil, trigger, trigger, handlers,
-		mountMCP(security, nil), mountProjectMCP(security), mountCellCalls(cphttp.PlatformConfig{}))
+		mountMCP(security, &mcp.Discovery{Resource: "https://api.example.com/api/v1/mcp"}),
+		mountProjectMCP(security, &mcp.Discovery{Resource: "https://api.example.com" + projectMCPPath, Path: projectMCPMetadataPath}),
+		mountCellCalls(cphttp.PlatformConfig{}))
 	require.NoError(t, err)
 	require.Greater(t, len(patterns), 20, "the server mounted too few patterns to be the whole server")
 

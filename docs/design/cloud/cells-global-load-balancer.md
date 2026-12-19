@@ -289,17 +289,26 @@ cell's data. Step 7 fixes the cause, not the three symptoms (ADR 103 §12):
   is served by its cell and acts on that project alone. The platform's
   `/api/v1/mcp` keeps its own tools and every project's access, and names
   the project's endpoint when a call for another cell's project is `421`.
+- **MCP sign-in.** The project's endpoint publishes its own
+  protected-resource metadata (RFC 9728), served by its cell and naming
+  the platform's issuer. The platform issues a token whose audience is
+  that one endpoint (RFC 8707 `resource`), and the cell takes it there and
+  nowhere else.
 - **Invitations.** Their metadata is sealed with the platform project's
   key: an invitation is the platform's data (ADR 103 §4).
 
 Checked in the local lab (platform with eu1, us1, ap1 behind the router):
 invitations to all three cells, callbacks on both paths and both prefixes,
 the project MCP endpoint with a PAT and with a project secret on all three
-cells, and the platform's MCP for each. 42 of 42 checks pass.
+cells, and the platform's MCP for each. 42 of 42 checks pass. A second
+script signs a person in as an MCP client does: the `401` names the
+project's metadata, the metadata names the platform's issuer, the platform
+issues a token for the us1 project's endpoint, us1 runs a tool with it, and
+the token is refused on another us1 project, an ap1 project, the platform's
+MCP and the API. 12 of 12 checks pass.
 
-Not built yet: OAuth metadata for a project's MCP endpoint (a token for it
-is the platform endpoint's for now), and forwarding a project's access
-tools from its endpoint to the platform.
+Not built yet: forwarding a project's access tools from its endpoint to
+the platform.
 
 ## Folding back into the stack
 

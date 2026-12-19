@@ -137,6 +137,26 @@ type Discovery struct {
 	// the metadata of one that names no set is not served. Nil checks only
 	// the URL's grammar.
 	Sets func() ([]string, error)
+	// Path is where MetadataHandler is mounted; empty is MetadataPath. A
+	// project's own endpoint names its project in it, in Resource and in
+	// MetadataURL as {project_id}, and sets ProjectOf.
+	Path string
+	// ProjectOf reads the project of a request for the metadata of a
+	// project's own endpoint. Nil for the platform's.
+	ProjectOf func(r *http.Request) string
+}
+
+// forProject is d for project's own endpoint: its project in its URLs.
+func (d Discovery) forProject(project string) Discovery {
+	d.Resource = strings.ReplaceAll(d.Resource, projectWildcard, project)
+	d.MetadataURL = strings.ReplaceAll(d.MetadataURL, projectWildcard, project)
+	d.Path = strings.ReplaceAll(d.Path, projectWildcard, project)
+	return d
+}
+
+// validProject reports whether project can stand in a URL's path segment.
+func validProject(project string) bool {
+	return project != "" && !unsafePathValue(project) && !strings.Contains(project, "/")
 }
 
 // MetadataPath is where the endpoint's protected-resource metadata is served:
@@ -152,8 +172,20 @@ const MetadataPath = "/.well-known/oauth-protected-resource" + Path
 // it: it holds nothing a client does not need before it has a credential.
 func MetadataHandler(d Discovery) http.Handler {
 	scopes := sync.OnceValues(d.Scopes)
+	if d.Path == "" {
+		d.Path = MetadataPath
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		below, ok := strings.CutPrefix(r.URL.Path, MetadataPath)
+		d := d
+		if d.ProjectOf != nil {
+			project := d.ProjectOf(r)
+			if !validProject(project) {
+				http.NotFound(w, r)
+				return
+			}
+			d = d.forProject(project)
+		}
+		below, ok := strings.CutPrefix(r.URL.Path, d.Path)
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -322,11 +354,16 @@ func New(cfg Config) (http.Handler, error) {
 		mount, project := s.cfg.MountPath, ""
 		if s.cfg.ProjectOf != nil {
 			project = s.cfg.ProjectOf(r)
-			if project == "" || unsafePathValue(project) || strings.Contains(project, "/") {
+			if !validProject(project) {
 				http.NotFound(w, r)
 				return
 			}
 			mount = strings.ReplaceAll(mount, projectWildcard, project)
+		}
+		cfg := s.cfg
+		if cfg.Discovery != nil && project != "" {
+			scoped := cfg.Discovery.forProject(project)
+			cfg.Discovery = &scoped
 		}
 		below, ok := strings.CutPrefix(r.URL.Path, mount)
 		if !ok {

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -116,4 +117,75 @@ func TestPlatformEndpointNamesTheProjectEndpointOfAMisdirectedCall(t *testing.T)
 		}
 	}
 	assert.Contains(t, strings.Join(notes, "\n"), apiPrefix+"/projects/"+scopedProject+"/mcp")
+}
+
+// projectDiscovery is the discovery of a project's own endpoint, as the
+// server builds it: its project stands in its URLs as {project_id}.
+var projectDiscovery = Discovery{
+	Resource:             "https://zitadel.example/api/v1/projects/{project_id}/mcp",
+	MetadataURL:          "https://zitadel.example/.well-known/oauth-protected-resource/api/v1/projects/{project_id}/mcp",
+	Path:                 "/.well-known/oauth-protected-resource/api/v1/projects/{project_id}/mcp",
+	ProjectOf:            func(r *http.Request) string { return r.PathValue("project_id") },
+	AuthorizationServers: []string{"https://zitadel.example/oauth"},
+	Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
+}
+
+// A project's own endpoint is a resource of its own (ADR 103 §12): its
+// metadata names its URL and the platform's issuer, so a client signs in at
+// the platform for a token issued for that URL.
+func TestProjectEndpointPublishesItsOwnMetadata(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.Handle(projectDiscovery.Path, MetadataHandler(projectDiscovery))
+	mux.Handle(projectDiscovery.Path+"/", MetadataHandler(projectDiscovery))
+
+	resourceAt := func(path string) (int, string) {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		var document struct {
+			Resource string   `json:"resource"`
+			Servers  []string `json:"authorization_servers"`
+		}
+		if rec.Code == http.StatusOK {
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &document))
+			assert.Equal(t, []string{"https://zitadel.example/oauth"}, document.Servers)
+		}
+		return rec.Code, document.Resource
+	}
+
+	code, resource := resourceAt("/.well-known/oauth-protected-resource/api/v1/projects/" + scopedProject + "/mcp")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "https://zitadel.example/api/v1/projects/"+scopedProject+"/mcp", resource)
+	code, resource = resourceAt("/.well-known/oauth-protected-resource/api/v1/projects/" + scopedProject + "/mcp/x/users")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "https://zitadel.example/api/v1/projects/"+scopedProject+"/mcp/x/users", resource, "a URL below names that URL")
+}
+
+// A project's own endpoint challenges a client with its own metadata, not
+// the platform's endpoint's.
+func TestProjectEndpointChallengeNamesItsOwnMetadata(t *testing.T) {
+	t.Parallel()
+	const mount = apiPrefix + "/projects/{project_id}/mcp"
+	discovery := projectDiscovery
+	handler, err := New(Config{
+		Document:   openapibundled.Reader(),
+		PathPrefix: apiPrefix,
+		MountPath:  mount,
+		ProjectOf:  func(r *http.Request) string { return r.PathValue("project_id") },
+		API:        &fakeAPI{status: http.StatusOK},
+		Authenticate: func(context.Context, string) (Credential, bool, error) {
+			return Credential{}, false, nil
+		},
+		Discovery: &discovery,
+	})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	mux.Handle(mount, handler)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/"+scopedProject+"/mcp", strings.NewReader(`{}`)))
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Equal(t,
+		`Bearer resource_metadata="https://zitadel.example/.well-known/oauth-protected-resource/api/v1/projects/`+scopedProject+`/mcp"`,
+		rec.Header().Get("WWW-Authenticate"))
 }

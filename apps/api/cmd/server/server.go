@@ -927,8 +927,10 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// project's primary origins are its issuers, and the release deployed to
 	// an origin decides whether that issuer answers.
 	var oauthHandlers *oauth.Handlers
-	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
-	var mcpDiscovery *mcp.Discovery
+	// mcpDiscovery is set when something signs tokens for the MCP endpoint,
+	// projectMCPDiscovery when the platform's issuer is there to sign them
+	// for a project's own endpoint.
+	var mcpDiscovery, projectMCPDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -977,6 +979,9 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 				// scopes.
 				Asserted:       endpointAudience(publicBase),
 				AssertedScopes: api.AssertionScopes,
+				// Each project's own MCP endpoint, which its cell serves
+				// (ADR 103 §12): a token for it is taken there alone.
+				Projects: []string{projectEndpointAudience(publicBase)},
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
@@ -1005,6 +1010,18 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 				Sets:                 mcpToolSets,
 			}
 		}
+		// A project's own MCP endpoint names the platform's issuer too, on
+		// every server that serves one: a cell has no issuer for platform
+		// people, and the edge sends the issuer's paths to the platform.
+		projectMCPDiscovery = &mcp.Discovery{
+			Resource:             projectEndpointAudience(publicBase),
+			MetadataURL:          strings.TrimRight(publicBase.String(), "/") + projectMCPMetadataPath,
+			Path:                 projectMCPMetadataPath,
+			ProjectOf:            func(r *http.Request) string { return r.PathValue("project_id") },
+			AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
+			Scopes:               api.PersonScopes,
+			Sets:                 mcpToolSets,
+		}
 	}
 
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off: the
@@ -1015,7 +1032,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 	if cfg.MCP.Enabled && cfg.Role == RoleAll {
-		mounts = append(mounts, mountProjectMCP(securityHandler))
+		mounts = append(mounts, mountProjectMCP(securityHandler, projectMCPDiscovery))
 	}
 	// The cells' calls (ADR 103 §3, §4, §7), on the platform.
 	cells := service.NewCellService(serviceDBPool, platformProjectID)
@@ -1090,7 +1107,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 		var cellMounts []muxMount
 		if cfg.MCP.Enabled {
-			cellMounts = append(cellMounts, mountProjectMCP(cellSecurity))
+			cellMounts = append(cellMounts, mountProjectMCP(cellSecurity, projectMCPDiscovery))
 		}
 		cellSide, err := buildSide(api.SideCell, cellServers, cellEventBuf, cellMounts...)
 		if err != nil {
@@ -1131,7 +1148,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		platformClaims.set(client)
 		var cellMounts []muxMount
 		if cfg.MCP.Enabled {
-			cellMounts = append(cellMounts, mountProjectMCP(securityHandler))
+			cellMounts = append(cellMounts, mountProjectMCP(securityHandler, projectMCPDiscovery))
 		}
 		if served, err = buildSide(api.SideCell, apiServers, cellEventBuf, cellMounts...); err != nil {
 			return nil, err
@@ -1989,15 +2006,27 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 // cell holding the project.
 const projectMCPPath = client.PathPrefix + "/projects/{project_id}/mcp"
 
+// projectMCPMetadataPath is where a project's own MCP endpoint's
+// protected-resource metadata is served (RFC 9728 §3.1).
+const projectMCPMetadataPath = "/.well-known/oauth-protected-resource" + projectMCPPath
+
+// projectEndpointAudience is the identifier of a project's own MCP endpoint,
+// with {project_id} in it: its URL.
+func projectEndpointAudience(publicBase *url.URL) string {
+	return api.ProjectEndpointAudience(endpointAudience(publicBase), "{project_id}")
+}
+
 // mountProjectMCP mounts a project's own MCP endpoint at projectMCPPath, on
 // every server that holds projects: each tool acts on the project the URL
 // names, and only the operations the project's cell serves are tools there.
 // A project's access and the platform's own operations stay on the
-// platform's endpoint (mountMCP). The endpoint names no OAuth metadata of its
-// own yet: it takes a project secret, a personal access token, and a token
-// issued for the platform's endpoint, which a cell asks the platform about
-// as it asks about every platform credential.
-func mountProjectMCP(security *api.SecurityHandler) muxMount {
+// platform's endpoint (mountMCP). It takes a project secret, a personal
+// access token, and a token the platform's issuer signed for this endpoint or
+// for the platform's, which a cell asks the platform about as it asks about
+// every platform credential. With discovery, a client that holds no
+// credential learns from its metadata to sign in at the platform's issuer
+// (RFC 9728) and asks for a token naming this endpoint (RFC 8707).
+func mountProjectMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
 	return func(mux httputil.Mux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
@@ -2011,28 +2040,48 @@ func mountProjectMCP(security *api.SecurityHandler) muxMount {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
 				return mcp.Credential{ProjectID: credential.ProjectID, Person: credential.Person(), Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
 			},
-			Annotate: annotateMCPCall,
-			Logger:   slog.Default(),
+			Annotate:  annotateMCPCall,
+			Logger:    slog.Default(),
+			Discovery: discovery,
 		})
 		if err != nil {
 			return fmt.Errorf("build a project's MCP endpoint: %w", err)
 		}
 		// The URL's project is the path's for every check before a tool
 		// runs, the credential's first.
-		scoped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// held refuses a project this server does not hold by its id,
+		// before the credential is read, as on its API's paths: the
+		// endpoint and its metadata are its cell's alone.
+		held := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 			project := r.PathValue("project_id")
-			// A project this server does not hold is refused by its id,
-			// before the credential is read, as on its API's paths.
-			if project == servers.PlatformProjectID || api.RefuseProjectCell(w, r, project, servers.Placement) {
-				if project == servers.PlatformProjectID {
-					http.NotFound(w, r)
-				}
+			if project == servers.PlatformProjectID {
+				http.NotFound(w, r)
+				return "", false
+			}
+			return project, !api.RefuseProjectCell(w, r, project, servers.Placement)
+		}
+		scoped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			project, ok := held(w, r)
+			if !ok {
 				return
 			}
-			handler.ServeHTTP(w, r.WithContext(api.WithPathProjectContext(r.Context(), project)))
+			// A token issued for this endpoint is taken on its calls, for
+			// its project alone.
+			ctx := api.ThroughProjectEndpointContext(api.WithPathProjectContext(r.Context(), project), project)
+			handler.ServeHTTP(w, r.WithContext(ctx))
 		})
 		mux.Handle(projectMCPPath, observe(scoped))
 		mux.Handle(projectMCPPath+"/", observe(scoped))
+		if discovery != nil {
+			described := mcp.MetadataHandler(*discovery)
+			metadata := observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, ok := held(w, r); ok {
+					described.ServeHTTP(w, r)
+				}
+			}))
+			mux.Handle(projectMCPMetadataPath, metadata)
+			mux.Handle(projectMCPMetadataPath+"/", metadata)
+		}
 		return nil
 	}
 }

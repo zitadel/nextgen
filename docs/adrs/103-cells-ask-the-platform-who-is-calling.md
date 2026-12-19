@@ -488,10 +488,22 @@ of §8 they refine.
   access tools stay on the platform's `/api/v1/mcp`, which serves them for
   every cell's project (§4); §8's forwarding of them from the cell is not
   built. A project tool on `/api/v1/mcp` for another cell's project answers
-  `421` and names the project's own endpoint. The project endpoint
-  publishes no OAuth metadata of its own yet: it takes a project secret, a
-  PAT, or a token issued for `/api/v1/mcp`, which the cell asks the
-  platform about with endpoint `mcp` (§3).
+  `421` and names the project's own endpoint.
+- **A project's MCP endpoint is a resource of its own.** Its cell serves
+  its protected-resource metadata (RFC 9728) at
+  `/.well-known/oauth-protected-resource/api/v1/projects/{id}/mcp`: the
+  resource is the endpoint's URL and the authorization server is the
+  platform's issuer, so a standard MCP client that holds no credential
+  signs the person in at the platform and asks for a token naming that URL
+  (RFC 8707). The platform's issuer accepts such a `resource` only for an
+  id that names a cell, and the token's audience is that one URL. The cell
+  takes it on that project's endpoint alone, and asks the platform about it
+  with endpoint `mcp` and the project (§3); the platform answers only when
+  the audience is that project's endpoint. The same token is refused on
+  another project's endpoint, on `/api/v1/mcp` and on the API. The
+  endpoint also takes a project secret, a PAT, and a token issued for
+  `/api/v1/mcp`. No token chaining (RFC 10092) is needed for this: the
+  person signs in once, at the platform, for the project they named.
 - **The platform never calls a cell** (§11) still holds. Where the
   platform needed a cell's key or data, the data was the platform's, and
   it now uses its own key; where a request needed the cell, it now names
