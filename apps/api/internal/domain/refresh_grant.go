@@ -115,6 +115,12 @@ type RefreshToken struct {
 	Resource string `json:"resource,omitempty"`
 	// Scopes are the granted scopes, `offline_access` among them.
 	Scopes []string `json:"scopes"`
+	// Public is whether the grant was given to a client that authenticated
+	// without a secret. Any other grant refreshes only for a client that
+	// authenticates with one, so a confidential client declared public later
+	// cannot renew the grants it holds without its secret. A token that
+	// lacks the field needs the secret.
+	Public bool `json:"public,omitempty"`
 }
 
 // Seal encrypts the token for the client to hold.

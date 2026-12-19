@@ -63,6 +63,7 @@ A preview is not an environment. It runs on a URL of an existing project and sha
   - a client has no `client_id`;
   - a confidential client does not name its secret as a `${{ NAME }}` project
     variable;
+  - a public client, which holds no secret, names one;
   - two files share a slug, or two clients share a `client_id`;
   - a client's secret variable is one another client or a connection names.
 

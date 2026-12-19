@@ -121,7 +121,7 @@ func TestTokenRefreshes(t *testing.T) {
 			password:          clientSecret,
 			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
-			wantInput:         service.RefreshInput{ClientID: "web"},
+			wantInput:         service.RefreshInput{ClientID: "web", Confidential: true},
 		},
 		{
 			// A public client holds no secret: its client ID is all it sends.
@@ -141,7 +141,7 @@ func TestTokenRefreshes(t *testing.T) {
 			clients:           declaredRefresher{},
 			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
-			wantInput:         service.RefreshInput{ClientID: "shop"},
+			wantInput:         service.RefreshInput{ClientID: "shop", Confidential: true},
 		},
 		{
 			// The platform's grant is for its API: the scopes that API still

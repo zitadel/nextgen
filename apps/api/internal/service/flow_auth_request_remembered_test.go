@@ -381,6 +381,19 @@ func TestFlowAuthRequests_AFirstPartyAnswerIsNotRemembered(t *testing.T) {
 	assert.Nil(t, w.put)
 }
 
+// A first-party client on the person's device is asked as any other client
+// there: its answer is remembered and ticks its next step, which still shows.
+func TestFlowAuthRequests_AFirstPartyClientOnTheDeviceIsAskedEachTime(t *testing.T) {
+	t.Parallel()
+	client := domain.ApplicationClientDocument{Type: "public", IsFirstParty: true}
+	request := withoutSecretScopes(rememberingRequest(loopbackRedirect))
+	remembered := remembers(t, client, request, "user.read", "offline_access")
+
+	consent := asks(t, client, request, remembered)
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read", "offline_access"}, consent.Selected)
+}
+
 // A request that names a scope a consent never remembers shows the step, to
 // a client that could skip it otherwise, ticked as the person answered: a
 // skip never leaves out a scope the request named.

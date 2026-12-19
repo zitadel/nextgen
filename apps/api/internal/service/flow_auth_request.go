@@ -81,9 +81,13 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	// A first-party client is asked no consent, unless the request says
-	// `prompt=consent` or names a scope that is never granted without one.
-	if client.FirstParty && !slices.Contains(request.Prompt, domain.AuthRequestPromptConsent) &&
+	// An assured first-party client is asked no consent, unless the request
+	// says `prompt=consent` or names a scope that is never granted without
+	// one. Any program on the person's device can present a first-party
+	// client that holds no secret and returns there (RFC 8252 §8.6): it is
+	// asked as any other client is.
+	assured := clientIdentityAssured(client, target)
+	if client.FirstParty && assured && !slices.Contains(request.Prompt, domain.AuthRequestPromptConsent) &&
 		!slices.ContainsFunc(request.Scopes, domain.ConsentRequired) {
 		return nil, nil
 	}
@@ -110,7 +114,6 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	}
 	// A client whose identity is assured skips the step when the person
 	// answered for every scope it asks; any other is asked each time.
-	assured := clientIdentityAssured(client, target)
 	// A scope that is never remembered, one that returns a credential or is
 	// granted only on the step (ADR 095 §5), shows the step: a skip never
 	// leaves out a scope the request names.
@@ -204,13 +207,15 @@ func clientIdentityAssured(client *RequestClient, target *url.URL) bool {
 }
 
 // remember stores the person's answer on the consent step: per scope the
-// step offered, granted or declined, over what they answered before.
-func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) error {
+// step offered, granted or declined, over what they answered before. An
+// assured first-party client's answer is not remembered: it is asked only
+// for what is never remembered, or on `prompt=consent`.
+func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest, target *url.URL) error {
 	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
 		return err
 	}
-	if client.FirstParty {
+	if client.FirstParty && clientIdentityAssured(client, target) {
 		return nil
 	}
 	// The client changed while the step showed: the person answered for the
@@ -282,7 +287,7 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	// failed write left without its consent would ask the person again,
 	// which is the safe way round.
 	if in.Answered && request.CodeHash.IsZero() {
-		if err := a.remember(ctx, in, request); err != nil {
+		if err := a.remember(ctx, in, request, target); err != nil {
 			return "", err
 		}
 	}
