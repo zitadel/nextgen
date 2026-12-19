@@ -229,13 +229,16 @@ describe("guardRoute() for signedIn", () => {
     },
   );
 
-  it("throws when its own redirect comes back behind a base path", async () => {
+  it("throws when the sign-in route behind a base path keeps coming back to the guard", async () => {
     await answeredWith(null);
-    await guardRoute("signedIn", { options: {}, url: "/app/profile" });
+    const options = { loginPath: "/entry" };
+    for (let visit = 0; visit < 10; visit += 1) {
+      await guardRoute("signedIn", { options, url: "/app/entry" });
+    }
 
-    await expect(
-      guardRoute("signedIn", { options: {}, url: "/app/login?next=%2Fapp%2Fprofile" }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD" });
+    await expect(guardRoute("signedIn", { options, url: "/app/entry" })).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
+    });
   });
 
   it("throws for hash routing", async () => {
@@ -301,42 +304,49 @@ describe("guardRoute() for signedOut", () => {
       guardRoute("signedOut", { options: { redirectTo: "/profile" }, url: "/profile" }),
     ).resolves.toEqual({ action: "open" });
   });
-
-  it("opens when its redirect comes back to it behind a base path", async () => {
-    await answeredWith(SIGNED_IN);
-    await guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "/app/login" });
-
-    await expect(
-      guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "/app/home" }),
-    ).resolves.toEqual({ action: "open" });
-  });
 });
 
-describe("guardRoute() for a redirect that leads to another guard", () => {
-  it("signedOut lets the guard of the page it led to decide with its own options", async () => {
+describe("guardRoute() for redirects in a row", () => {
+  it("signedOut opens the page once its redirect keeps coming back to it", async () => {
     await answeredWith(SIGNED_IN);
-    await guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "/login" });
+    const options = { redirectTo: "/loop" };
+    for (let visit = 0; visit < 10; visit += 1) {
+      await expect(guardRoute("signedOut", { options, url: "/app/login" })).resolves.toMatchObject({
+        action: "redirect",
+      });
+    }
 
-    await expect(
-      guardRoute("signedOut", { options: { redirectTo: "/dashboard" }, url: "/home" }),
-    ).resolves.toEqual({ action: "redirect", to: "/dashboard" });
+    await expect(guardRoute("signedOut", { options, url: "/app/login" })).resolves.toEqual({
+      action: "open",
+    });
   });
-});
 
-describe("guardRoute() for a redirect nobody followed", () => {
-  it("signedOut reads again for a later visit instead of trusting the old redirect", async () => {
+  it("signedOut keeps redirecting a visitor who navigates again later", async () => {
     await answeredWith(SIGNED_IN);
-    await guardRoute("signedOut", { options: {}, url: "/login" });
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 5000 });
+    const options = { redirectTo: "/later" };
+    vi.useFakeTimers({ toFake: ["Date"] });
 
     try {
-      await expect(guardRoute("signedOut", { options: {}, url: "/login" })).resolves.toEqual({
-        action: "redirect",
-        to: "/",
-      });
+      for (let visit = 0; visit < 20; visit += 1) {
+        await expect(guardRoute("signedOut", { options, url: "/login" })).resolves.toEqual({
+          action: "redirect",
+          to: "/later",
+        });
+        vi.setSystemTime(Date.now() + 1000);
+      }
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("signedOut redirects another signedOut page right after a redirect to /", async () => {
+    await answeredWith(SIGNED_IN);
+    await guardRoute("signedOut", { options: {}, url: "/login" });
+
+    await expect(guardRoute("signedOut", { options: {}, url: "/register" })).resolves.toEqual({
+      action: "redirect",
+      to: "/",
+    });
   });
 });
 
@@ -359,61 +369,14 @@ describe("guardRoute() with a loginPath or redirectTo that is not a router path"
       guardRoute("signedOut", { options: { redirectTo: "https://evil.example/" }, url: "/login" }),
     ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
   });
-
-  it("signedOut remembers a redirect behind a hash URL", async () => {
-    await answeredWith(SIGNED_IN);
-    await guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "#/login" });
-
-    await expect(
-      guardRoute("signedOut", { options: { redirectTo: "/home" }, url: "#/home" }),
-    ).resolves.toEqual({ action: "open" });
-  });
 });
 
-describe("guardRoute() for the root path under a base path", () => {
-  it("signedOut opens the bare base path its redirect to / led to", async () => {
-    await answeredWith(SIGNED_IN);
-    await expect(guardRoute("signedOut", { options: {}, url: "/app/login" })).resolves.toEqual({
-      action: "redirect",
-      to: "/",
-    });
-
-    await expect(guardRoute("signedOut", { options: {}, url: "/app" })).resolves.toEqual({
-      action: "open",
-    });
-  });
-
-  it("signedOut reads auth_request from the fragment of a hash URL", async () => {
+describe("guardRoute() with a hash URL", () => {
+  it("signedOut reads auth_request from the fragment", async () => {
     await answeredWith(SIGNED_IN);
 
     await expect(
       guardRoute("signedOut", { options: {}, url: "#/login?auth_request=abc" }),
     ).resolves.toEqual({ action: "open" });
-  });
-});
-
-describe("guardRoute() after a redirect that read a signed-out answer", () => {
-  it("signedOut does not read again on the page the redirect led to", async () => {
-    await answeredWith(null);
-    await expect(guardRoute("signedIn", { options: {}, url: "/profile" })).resolves.toMatchObject({
-      action: "redirect",
-    });
-    applySession(SIGNED_IN);
-
-    await expect(
-      guardRoute("signedOut", { options: {}, url: "/login?next=%2Fprofile" }),
-    ).resolves.toEqual({
-      action: "open",
-    });
-  });
-
-  it("signedOut reads again when no redirect led to the page", async () => {
-    await answeredWith(null);
-    applySession(SIGNED_IN);
-
-    await expect(guardRoute("signedOut", { options: {}, url: "/login" })).resolves.toEqual({
-      action: "redirect",
-      to: "/",
-    });
   });
 });

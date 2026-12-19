@@ -204,46 +204,47 @@ export interface ZitadelGuardRedirect {
 }
 
 /**
- * The redirect that the last guard call made, so the call that follows can tell it came from it.
+ * A guard call that starts this soon after the same guard redirected was caused by that redirect:
+ * a router asks again at once, and a person needs longer to navigate.
  */
-interface GuardRedirect {
+const REDIRECT_STREAK_GAP_MS = 500;
+
+/**
+ * How many redirects in a row, each asked again at once, make a redirect loop.
+ */
+const REDIRECT_LOOP_LIMIT = 10;
+
+/**
+ * The redirects in a row of one guard with one target.
+ */
+interface RedirectStreak {
   /**
-   * The guard that redirected.
+   * How many redirects the streak holds.
    */
-  readonly guard: "signedIn" | "signedOut";
+  readonly count: number;
 
   /**
-   * The guard's kind and target, so a guard with other options is another guard.
-   */
-  readonly key: string;
-
-  /**
-   * The path it redirected to, without query and fragment.
-   */
-  readonly path: string;
-
-  /**
-   * Whether it had just read a signed-out answer.
-   */
-  readonly signedOut: boolean;
-
-  /**
-   * When it was made, in milliseconds. A redirect that nobody followed stops counting after
-   * {@link REDIRECT_MEMORY_MS}.
+   * When the last of them was returned to the router, in milliseconds.
    */
   readonly at: number;
 }
 
 /**
- * How long a redirect is remembered, which is far more than a router needs to ask a guard again.
+ * The redirect streak of each guard, by its kind and target, which is how a loop is noticed
+ * without knowing the router's base path or its own redirects.
  */
-const REDIRECT_MEMORY_MS = 2000;
+const redirectStreaks = new Map<string, RedirectStreak>();
 
 /**
- * The last redirect of a guard, read by the next guard call and then forgotten, because the
- * navigation that follows a redirect is the next call. A call for another URL does not use it.
+ * How many redirects in a row a guard has made up to now.
+ *
+ * @param key - The guard's kind and target.
+ * @returns The length of the streak, `0` when the last redirect is not recent.
  */
-let lastRedirect: GuardRedirect | undefined;
+function redirectsInARow(key: string): number {
+  const streak = redirectStreaks.get(key);
+  return streak && Date.now() - streak.at < REDIRECT_STREAK_GAP_MS ? streak.count : 0;
+}
 
 /**
  * The path of a router URL, without its query, fragment and trailing slashes, so a router that
@@ -277,17 +278,6 @@ function routerPath(name: "loginPath" | "redirectTo", value: string): string {
     );
   }
   return value;
-}
-
-/**
- * Whether a visited URL, which may carry a base path, is the place a redirect led to.
- *
- * @param url - The URL being visited.
- * @param path - The path of the redirect's target, without the base path.
- * @returns `true` when the visited path is the target path, with or without a base path before it.
- */
-function isAt(url: string, path: string): boolean {
-  return pathOf(url).endsWith(pathOf(path));
 }
 
 /**
@@ -358,19 +348,11 @@ export async function guardRoute(
   },
 ): Promise<ZitadelGuardResult> {
   const { options, url } = input;
-  const visited = url.startsWith("#") ? url.slice(1) : url;
-  const before =
-    lastRedirect &&
-    Date.now() - lastRedirect.at < REDIRECT_MEMORY_MS &&
-    isAt(visited, lastRedirect.path)
-      ? lastRedirect
-      : undefined;
-  lastRedirect = undefined;
   const server = !onPage();
   if (kind === "signedIn") {
-    return decideSignedIn(options, url, server, before);
+    return decideSignedIn(options, url, server);
   }
-  return decideSignedOut(options, url, server, before);
+  return decideSignedOut(options, url, server);
 }
 
 /**
@@ -379,14 +361,12 @@ export async function guardRoute(
  * @param options - The guard's options.
  * @param url - The router URL being visited.
  * @param server - Whether the guard runs on a server.
- * @param before - The redirect that led to this visit, if any.
  * @returns Whether the navigation opens, or where it redirects.
  */
 async function decideSignedIn(
   options: ZitadelSignedInOptions,
   url: string,
   server: boolean,
-  before: GuardRedirect | undefined,
 ): Promise<ZitadelGuardResult> {
   if (server) {
     throw new ZitadelRuntimeError(
@@ -401,8 +381,10 @@ async function decideSignedIn(
     );
   }
   const loginPath = routerPath("loginPath", options.loginPath ?? "/login");
+  const key = `signedIn:${loginPath}`;
+  const redirects = redirectsInARow(key);
   const snapshot = await answer((status) => {
-    return rereadsHeldAnswer("signedIn", status, before?.signedOut ?? false);
+    return rereadsHeldAnswer("signedIn", status, false);
   });
   const verdict = signedInVerdict(snapshot);
   if (verdict === "open") {
@@ -411,7 +393,8 @@ async function decideSignedIn(
   if (verdict === "sign_in") {
     const { origin } = window.location;
     const login = new URL(loginPath, origin);
-    if (pathOf(url) === pathOf(login.pathname) || before?.key === `signedIn:${loginPath}`) {
+    if (pathOf(url) === pathOf(login.pathname) || redirects >= REDIRECT_LOOP_LIMIT) {
+      redirectStreaks.delete(key);
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
@@ -421,13 +404,7 @@ async function decideSignedIn(
     if (next !== undefined) {
       login.searchParams.set("next", next);
     }
-    lastRedirect = {
-      guard: "signedIn",
-      key: `signedIn:${loginPath}`,
-      path: login.pathname,
-      signedOut: true,
-      at: Date.now(),
-    };
+    redirectStreaks.set(key, { count: redirects + 1, at: Date.now() });
     return { action: "redirect", to: `${login.pathname}${login.search}${login.hash}` };
   }
   throw new ZitadelRuntimeError(
@@ -442,14 +419,12 @@ async function decideSignedIn(
  * @param options - The guard's options.
  * @param url - The router URL being visited.
  * @param server - Whether the guard runs on a server.
- * @param before - The redirect that led to this visit, if any.
  * @returns Whether the navigation opens, or where it redirects.
  */
 async function decideSignedOut(
   options: ZitadelSignedOutOptions,
   url: string,
   server: boolean,
-  before: GuardRedirect | undefined,
 ): Promise<ZitadelGuardResult> {
   if (server) {
     return { action: "open" };
@@ -460,22 +435,21 @@ async function decideSignedOut(
   const target = new URL(redirectTo, origin);
   if (
     hasPendingSignIn(new URL(visited, origin).searchParams) ||
-    pathOf(visited) === pathOf(target.pathname) ||
-    before?.key === `signedOut:${redirectTo}`
+    pathOf(visited) === pathOf(target.pathname)
   ) {
     return { action: "open" };
   }
+  const key = `signedOut:${redirectTo}`;
+  const redirects = redirectsInARow(key);
+  if (redirects >= REDIRECT_LOOP_LIMIT) {
+    redirectStreaks.delete(key);
+    return { action: "open" };
+  }
   const snapshot = await answer((status) => {
-    return rereadsHeldAnswer("signedOut", status, before?.signedOut ?? false);
+    return rereadsHeldAnswer("signedOut", status, false);
   });
   if (signedOutVerdict(snapshot) === "leave") {
-    lastRedirect = {
-      guard: "signedOut",
-      key: `signedOut:${redirectTo}`,
-      path: target.pathname,
-      signedOut: false,
-      at: Date.now(),
-    };
+    redirectStreaks.set(key, { count: redirects + 1, at: Date.now() });
     return { action: "redirect", to: redirectTo };
   }
   return { action: "open" };
