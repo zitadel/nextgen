@@ -1021,7 +1021,7 @@ describe("project create", () => {
             code: "cell.misdirected",
             message:
               "The project is created in the cell eu1, its residency: send the request there.",
-            details: { served_by: "cell", cell_id: "eu1" },
+            details: { details: { served_by: "cell", cell_id: "eu1" } },
           },
         },
       });
@@ -1039,7 +1039,11 @@ describe("project create", () => {
       aDeploymentWithCells(server, {
         refusal: {
           status: 421,
-          body: { code: "cell.misdirected", message: "no", details: { cell_id: "eu1" } },
+          body: {
+            code: "cell.misdirected",
+            message: "no",
+            details: { details: { served_by: "cell", cell_id: "eu1" } },
+          },
         },
       });
 

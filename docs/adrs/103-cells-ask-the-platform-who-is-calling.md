@@ -355,7 +355,10 @@ with the release that serves both sides. The `residency` field, the
 - **Search names its project.** `POST /api/v1/platform/search` searches
   the platform's data; a project's search is served by its cell at
   `/api/v1/projects/{id}/search`. Searching the newest 10 of a person's
-  projects at once (ADR 087 §6) stays in `all` only.
+  projects at once (ADR 087 §6) reads, on the platform, only those of its
+  built-in cell; the answer names the others in `other_cell_project_ids`
+  and marks every type incomplete, and the console searches each of them
+  at its own path, so the platform still calls no cell.
 
 ### 9. What a cell can see
 

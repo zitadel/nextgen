@@ -71,7 +71,7 @@ func (h *Handler) Search(ctx context.Context, req *api.SearchRequest, params api
 	if err := requireSearchScopes(ctx, req.Types); err != nil {
 		return nil, err
 	}
-	gates, moreProjects, err := h.searchGates(ctx, params.ProjectID)
+	gates, moreProjects, elsewhere, err := h.searchGates(ctx, params.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,10 +83,11 @@ func (h *Handler) Search(ctx context.Context, req *api.SearchRequest, params api
 		searched = append(searched, api.ProjectID(gate.projectID))
 	}
 	resp := &api.SearchResponse{
-		Results:            []api.SearchResult{},
-		IncompleteTypes:    []api.SearchResultType{},
-		MoreProjects:       moreProjects,
-		SearchedProjectIds: searched,
+		Results:             []api.SearchResult{},
+		IncompleteTypes:     []api.SearchResultType{},
+		MoreProjects:        moreProjects,
+		SearchedProjectIds:  searched,
+		OtherCellProjectIds: elsewhere,
 	}
 	query := domain.NormalizeSearchQuery(req.Query)
 	if query == "" {
@@ -124,7 +125,7 @@ func (h *Handler) Search(ctx context.Context, req *api.SearchRequest, params api
 	var results []domain.SearchResult
 	for j, resultType := range types {
 		candidates := found[resultType].results
-		incomplete := moreProjects || found[resultType].more
+		incomplete := moreProjects || len(elsewhere) > 0 || found[resultType].more
 		for _, gate := range narrowed {
 			results, more, err := h.searchProjectType(ctx, gate, resultType, query, limit)
 			if err != nil {
@@ -259,23 +260,25 @@ const searchDefaultLimitPerType = 5
 // read it is answered as for any project-scoped read. A session without
 // project_id reads the projects the person can act on, listed as
 // listMyProjects lists them; the bool says there are more than one search
-// reads.
-func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) ([]projectListGate, bool, error) {
+// reads. The ids are the listed projects another cell holds, which this
+// server cannot read (ADR 103 §11: the platform calls no cell): the caller
+// searches each at its own path.
+func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) ([]projectListGate, bool, []api.ProjectID, error) {
 	stmts := h.pool.Statements()
 	if _, session := sessionTokenFromContext(ctx); session && !projectID.Set {
 		return h.searchSessionGates(ctx, stmts)
 	}
 	gate, err := decideProjectListGate(ctx, stmts, listProjectID(ctx, projectID), projectAccess)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
-	return []projectListGate{gate}, false, nil
+	return []projectListGate{gate}, false, []api.ProjectID{}, nil
 }
 
-func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzResolverStatements) ([]projectListGate, bool, error) {
+func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzResolverStatements) ([]projectListGate, bool, []api.ProjectID, error) {
 	self, err := requireSelf(ctx, "")
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	scope, _ := GetScopeContext(ctx)
 	// Share the request's resolver for the platform question and the
@@ -283,7 +286,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	r := resolverFromContext(ctx)
 	operator, err := h.platformReader(ctx, r, scope)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	req := service.ListAuthorizedProjectsRequest{
 		HomeProjectID: self.ProjectID(),
@@ -301,26 +304,33 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 		// As listMyProjects answers it: a refused session looks like an
 		// anonymous one, never like a genuine cookie of a deactivated user.
 		if errors.Is(err, domain.ErrSessionTokenInvalid()) {
-			return nil, false, invalidSessionCredential(err)
+			return nil, false, nil, invalidSessionCredential(err)
 		}
-		return nil, false, err
+		return nil, false, nil, err
 	}
 
 	// One access check for all of them: a statement for the grants, and at
-	// most one for the platform admin path.
+	// most one for the platform admin path. A project another cell holds is
+	// not read here, whatever the person's access: its data is in that cell.
 	ids := make([]string, 0, len(listed.Projects))
+	elsewhere := []api.ProjectID{}
 	for _, project := range listed.Projects {
-		if credentialCeiling(scope, project.ProjectID) == nil {
-			ids = append(ids, project.ProjectID)
+		if credentialCeiling(scope, project.ProjectID) != nil {
+			continue
 		}
+		if h.ofAnotherCell(project.ProjectID) {
+			elsewhere = append(elsewhere, api.ProjectID(project.ProjectID))
+			continue
+		}
+		ids = append(ids, project.ProjectID)
 	}
 	gates := make([]projectListGate, 0, len(ids))
 	if len(ids) == 0 {
-		return gates, listed.NextPageToken != "", nil
+		return gates, listed.NextPageToken != "", elsewhere, nil
 	}
 	decisions, paths, err := r.CheckProjects(ctx, stmts, projectCheckRequest(scope, ids[0], opRead, nil), ids)
 	if err != nil {
-		return nil, false, domain.ErrInternal(err).WithMessage("authz permission check failed")
+		return nil, false, nil, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
 	marked := false
 	for i, projectID := range ids {
@@ -337,7 +347,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 			// the check read is reused.
 			params, err := authzListFilterParams(ctx, r, projectID, opRead)
 			if err != nil {
-				return nil, false, err
+				return nil, false, nil, err
 			}
 			gates = append(gates, projectListGate{projectID: projectID, params: params})
 		default:
@@ -346,7 +356,17 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 			// search.
 		}
 	}
-	return gates, listed.NextPageToken != "", nil
+	return gates, listed.NextPageToken != "", elsewhere, nil
+}
+
+// ofAnotherCell reports whether projectID names a cell other than this
+// server's, in a deployment with cells: that cell alone holds its data.
+func (h *Handler) ofAnotherCell(projectID string) bool {
+	if h.placement.Self == "" {
+		return false
+	}
+	place, _ := domain.PlaceProject(projectID, h.placement.Self)
+	return place == domain.ProjectElsewhere
 }
 
 // searchProjectType finds the candidates of one type in one project. The bool
