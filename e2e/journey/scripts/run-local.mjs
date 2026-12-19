@@ -1,5 +1,5 @@
 import { createWriteStream, existsSync } from "node:fs";
-import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,7 @@ import {
 import {
   OIDC_MOCK_CLIENT_ID,
   OIDC_MOCK_CLIENT_SECRET,
-  OIDC_MOCK_REDIRECT_PATH,
+  oidcMockRedirectPath,
 } from "./oidc-mock.mjs";
 import {
   canListen,
@@ -376,9 +376,6 @@ async function runFrameworkJourney(context) {
   try {
     await mkdir(context.diagnosticsDir, { recursive: true });
     const edge = context.remote ? await startLaneEdge(context, prefix) : undefined;
-    if (context.oidcMockPort) {
-      await timed("oidc-mock", () => startLaneOidcMock(context, prefix));
-    }
     log(`[${prefix}] preparing the ${framework.displayName} app`);
     await runPrepareApp(context, {
       ...process.env,
@@ -416,6 +413,11 @@ async function runFrameworkJourney(context) {
       ...(localRuntimeImage ? { ZITADEL_LOCAL_IMAGE: localRuntimeImage } : {}),
     });
 
+    // After prepare-app: the provider's redirect URI names the project it
+    // created.
+    if (context.oidcMockPort) {
+      await timed("oidc-mock", () => startLaneOidcMock(context, prefix));
+    }
     log(`[${prefix}] starting the app at ${context.appUrl}`);
     await timed("app", () => {
       const appProcess = startChild("npm", framework.devServerArgs(context.appPort), {
@@ -516,10 +518,14 @@ async function startLaneEdge(context, prefix) {
 
 /**
  * Starts the mock OIDC provider (tools/oidc-mock) for a framework lane, with
- * the lane's app callback as its redirect URI; teardownJourney stops it.
+ * the lane's app callback for the project prepare-app created as its
+ * redirect URI; teardownJourney stops it.
  */
 async function startLaneOidcMock(context, prefix) {
   await mkdir(context.frameworkWorkDir, { recursive: true });
+  const { projectId } = JSON.parse(
+    await readFile(join(context.frameworkWorkDir, "metadata.json"), "utf8"),
+  );
   // 127.0.0.1, not localhost: the mock listens there only, and the hop back
   // to the app on localhost must be cross-site, as from a real provider. The
   // trailing slash is part of the issuer the relying party compares.
@@ -530,7 +536,7 @@ async function startLaneOidcMock(context, prefix) {
       ...process.env,
       PORT: String(context.oidcMockPort),
       ISSUER: issuer,
-      REDIRECT_URI: `${context.appUrl}${OIDC_MOCK_REDIRECT_PATH}`,
+      REDIRECT_URI: `${context.appUrl}${oidcMockRedirectPath(projectId)}`,
       USERS_FILE: join(repoRoot, "tools/oidc-mock/users.json"),
       CLIENT_ID: OIDC_MOCK_CLIENT_ID,
       CLIENT_SECRET: OIDC_MOCK_CLIENT_SECRET,
