@@ -169,6 +169,29 @@ A page that edits the profile in the browser mounts an island of a UI framework 
 
 If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the elements' `post-sign-in-url` and `post-sign-out-url`. The two `proxyPath` values must match.
 
+Without a base path:
+
+```ts
+createZitadelMiddleware({
+  protectedRoutes: ["/admin"],
+  loginPath: "/login",
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelMiddleware({
+  proxyPath: "/base/__nextgen",
+  protectedRoutes: ["/base/admin"],
+  loginPath: "/base/login",
+});
+
+configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
+```
+
+The check below opens three pages. `/login` renders the login element as shown above, `/register` renders the same element with `purpose="register"`, and `/profile` shows who is signed in.
+
 ## Check that sign-in works
 
 1. Run `npm run dev`. `project create` already wrote the URL, the secret and the project ID to `.env.local`.

@@ -21,10 +21,11 @@ There are two families.
    `sdk-angular`) have one entry, `.`, of kind `ui`. `sdk-angular` adds `./router`
    (kind `other`) for the code that needs its optional `@angular/router` peer.
 2. **Meta-framework SDKs** (`sdk-next`, `sdk-tanstack-start`, `sdk-nuxt`,
-   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`, `sdk-astro`) have a `./server`
-   entry (kind `server`), a `./client` entry (kind `client`) and a
-   `./components` entry (kind `widgets`) that re-exports the widgets of the
-   matching UI SDK (see "Widgets come through the framework SDK"). The widget
+   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`, `sdk-astro`,
+   `sdk-remix`) have a `./server` entry (kind `server`), a `./client` entry
+   (kind `client`) and a `./components` entry (kind `widgets`) that
+   re-exports the widgets of the matching UI SDK (see "Widgets come through
+   the framework SDK"). The widget
    entry has the same name, `./components`, in all six: an SDK never names it
    after its renderer (`./react`). Any other entry has kind `other` and states
    every name it exports. The handler sits on `./server` in six of them;

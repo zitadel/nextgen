@@ -14,9 +14,9 @@ Peer dependencies: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-The app renders pages on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or mark the pages that need a session with `export const prerender = false`. A page that Astro renders at build has no request, so the middleware passes it untouched.
-
 ## Setup
+
+The app renders pages on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or mark the pages that need a session with `export const prerender = false`. A page that Astro renders at build has no request, so the middleware passes it untouched.
 
 ### 1. Server middleware
 
@@ -52,7 +52,7 @@ export const onRequest = createZitadelMiddleware({
 });
 ```
 
-Left out, `url`, `projectSecret` and `projectId` default to the same names on `process.env`, which Astro does not fill from `.env` files.
+Left out, `url`, `projectSecret` and `projectId` default to the same names on `process.env`, which Astro never fills from `.env` files.
 
 The middleware runs on every request and does three things in one pass:
 
@@ -60,7 +60,7 @@ The middleware runs on every request and does three things in one pass:
 2. **Verifies** the session JWT via JWKS using the Web Crypto API and writes the result to `context.locals.zitadelAuth`.
 3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
 
-Compose it with your own middleware through `sequence()`:
+Compose it with your existing middleware via `sequence()`:
 
 ```ts
 import { sequence } from 'astro:middleware';
@@ -126,53 +126,34 @@ To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL
 
 `<zitadel-session>` renders the signed-in "signed in as" card with a sign-out button, and `<zitadel-logout>` a sign-out control on its own. Give them `project` the same way. The widgets fire DOM events, `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a page listens for with `addEventListener`. Set `login.locales = businessLocales` (exported from `@zitadel/sdk-astro/components`) to show work-email copy for a business audience.
 
-## No hooks
-
-Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*`, and no `ZitadelSignedIn` or `ZitadelSignedOut` components. Every other SDK reads the same state, and this SDK gives it to you in the places where Astro runs code:
-
-- On the server, in a page, endpoint or action, read the session with `getAuth(Astro)` and the signed-in user's own data with `await getMe(Astro)`. Show or hide markup with a plain `{auth.isAuthenticated && …}`.
-- In the browser, in a `<script>` or any island, read `sessionStore()` and `userStore()` from `@zitadel/sdk-astro/components`. They are the shared stores that the hooks of the other SDKs bind to. They hold one read for the whole page: every `<script>` and island that calls `sessionStore()` gets the same store, so two separate components share one request and one answer, and a sign-in or sign-out in one place shows in all of them.
-
-```astro
-<span id="who"></span>
-
-<script>
-  import { sessionStore } from '@zitadel/sdk-astro/components';
-
-  const who = document.querySelector('#who');
-  sessionStore().subscribe((snapshot) => {
-    if (who) {
-      who.textContent = snapshot.session?.display ?? '';
-    }
-  });
-</script>
-```
-
-The snapshot has `status` (`loading`, `authenticated`, `unauthenticated` or `error`), `session`, `error`, `isRefreshing` and `refresh()`, as in every SDK. Treat `loading` as unknown, not as signed out, and do not redirect on `error`.
-
-A page that manages the user's own profile reads it on the server with `getMe(Astro)` and renders it, or mounts an island of a UI framework (React, Vue, Svelte, Solid) that uses that SDK's `useMyProfile`. The two work together: they read the same session.
-
-## Signing in and signing out
-
-`signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. On a server `signIn` throws and `signOut` rejects.
-
-```ts
-import { signIn, signOut } from '@zitadel/sdk-astro/components';
-
-signIn({ redirectTo: '/reports' });
-
-await signOut({ redirectTo: '/' });
-```
-
-`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()` and then navigates to `redirectTo` when you pass one. `configureZitadel()` must have run on the page that calls `signOut`.
-
 ## Serving under a base path
 
 If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `post-sign-in-url` and `post-sign-out-url`. The two `proxyPath` values must match.
 
+Without a base path:
+
+```ts
+createZitadelMiddleware({
+  protectedRoutes: ['/admin'],
+  loginPath: '/login',
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelMiddleware({
+  proxyPath: '/base/__nextgen',
+  protectedRoutes: ['/base/admin'],
+  loginPath: '/base/login',
+});
+
+configureZitadel({ projectId: '<project id>', proxyPath: '/base/__nextgen' });
+```
+
 ## Middleware options
 
-An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
+An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). `projectSecret` is a plain option of every server SDK. A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
 
 | Option              | Type                 | Default              | Description                                                                                    |
 | ------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -206,3 +187,45 @@ A signed-out request for a protected route is redirected with an absolute URL on
 ## Testing
 
 To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).
+
+## No hooks
+
+Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*`, and no `ZitadelSignedIn` or `ZitadelSignedOut` components. Every other SDK reads the same state, and this SDK gives it to you in the places where Astro runs code:
+
+- On the server, in a page, endpoint or action, read the session with `getAuth(Astro)` and the signed-in user's own data with `await getMe(Astro)`. Show or hide markup with a plain `{auth.isAuthenticated && …}`.
+- In the browser, in a `<script>` or any island, read `sessionStore()` and `userStore()` from `@zitadel/sdk-astro/components`. They are the shared stores that the hooks of the other SDKs bind to. They hold one read for the whole page: every `<script>` and island that calls `sessionStore()` gets the same store, so two separate components share one request and one answer, and a sign-in or sign-out in one place shows in all of them.
+
+```astro
+<span id="who"></span>
+
+<script>
+  import { sessionStore } from '@zitadel/sdk-astro/components';
+
+  const who = document.querySelector('#who');
+  sessionStore().subscribe((snapshot) => {
+    if (who) {
+      who.textContent = snapshot.session?.display ?? '';
+    }
+  });
+</script>
+```
+
+The snapshot has `status` (`loading`, `authenticated`, `unauthenticated` or `error`), `session`, `error`, `isRefreshing` and `refresh()`, as in every SDK. Treat `loading` as unknown, not as signed out, and do not redirect on `error`.
+
+A page that manages the user's own profile reads it on the server with `getMe(Astro)` and renders it, or mounts an island of a UI framework (React, Vue, Svelte, Solid) that uses that SDK's `useMyProfile`. The two work together: they read the same session.
+
+## Signing in and signing out
+
+`signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. They are not hooks and need no component. On a server `signIn` throws and `signOut` rejects.
+
+```ts
+import { signIn, signOut } from "@zitadel/sdk-astro/components";
+
+signIn({ redirectTo: "/reports" });
+
+await signOut({ redirectTo: "/" });
+```
+
+`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `<zitadel-login>` on that page returns to the path after sign-in, if it has a `post-sign-in-url`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
+
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `<zitadel-logout>` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session stores and any mounted `<zitadel-session>` or `<zitadel-logout>` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.

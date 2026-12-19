@@ -1,21 +1,21 @@
-import type { Handle, RemixNode } from 'remix/component'
-import { css } from 'remix/component'
-import { ImportMap } from 'remix/component/server'
+import type { Handle, RemixNode } from "remix/component";
+import { css } from "remix/component";
+import { ImportMap } from "remix/component/server";
 
-import { getScriptEntry } from '../assets.ts'
+import { getScriptEntry } from "../assets.ts";
 
 export interface DocumentProps {
-  children?: RemixNode
-  head?: RemixNode
-  title?: string
+  children?: RemixNode;
+  head?: RemixNode;
+  title?: string;
 }
 
-const DEFAULT_TITLE = readAppDisplayName('Rmx%20App')
+const DEFAULT_TITLE = "Remix App";
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    let { children, head, title = DEFAULT_TITLE } = handle.props
-    let { href, importMap, preloads } = getScriptEntry()
+    const { children, head, title = DEFAULT_TITLE } = handle.props;
+    const { href, importMap, preloads } = getScriptEntry();
 
     return (
       <html lang="en">
@@ -32,14 +32,8 @@ export function Document(handle: Handle<DocumentProps>) {
           ))}
           <script type="module" src={href}></script>
         </head>
-        <body mix={css({ margin: 0 })}>
-          {children}
-        </body>
+        <body mix={css({ margin: 0 })}>{children}</body>
       </html>
-    )
-  }
-}
-
-function readAppDisplayName(value: string): string {
-  return value.startsWith('%%') ? 'Remix App' : decodeURIComponent(value)
+    );
+  };
 }

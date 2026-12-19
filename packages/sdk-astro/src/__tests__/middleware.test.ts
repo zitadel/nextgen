@@ -20,11 +20,15 @@ import { createZitadelMiddleware, getAuth } from "../middleware";
  * Builds the request context Astro hands to a middleware.
  *
  * @param url - The request URL.
- * @param init - The method, headers and client address of the request.
+ * @param init - The method, headers, body and client address of the request.
  * @param prerendered - Whether the page is rendered at build.
  * @returns The context, with the locals it will be written to.
  */
-function contextFor(url: string, init: ServeInit = {}, prerendered = false): APIContext {
+function contextFor(
+  url: string,
+  init: ServeInit & { readonly body?: string } = {},
+  prerendered = false,
+): APIContext {
   const jar = new Map<string, string>();
   for (const part of (init.headers?.cookie ?? "").split(";")) {
     const idx = part.indexOf("=");
@@ -34,7 +38,11 @@ function contextFor(url: string, init: ServeInit = {}, prerendered = false): API
   }
   return {
     url: new URL(url),
-    request: new Request(url, { method: init.method ?? "GET", headers: init.headers }),
+    request: new Request(url, {
+      method: init.method ?? "GET",
+      headers: init.headers,
+      body: init.body,
+    }),
     cookies: {
       get: (name: string) => {
         const value = jar.get(name);
@@ -306,6 +314,63 @@ describe("proxied request headers", () => {
     expect(received["x-custom"]).toBe("kept");
     expect(received["x-empty"]).toBe("");
     expect(received["keep-alive"]).toBeUndefined();
+  });
+});
+
+describe("proxied forwarded headers", () => {
+  it.each([
+    ["x-forwarded-host", "app.example"],
+    ["x-forwarded-proto", "https"],
+  ])("keeps the %s that an upstream already set", async (name, value) => {
+    let received: Record<string, string | string[] | undefined> = {};
+    const backend = createServer((request, response) => {
+      received = request.headers;
+      response.end("{}");
+    });
+    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+    const { port } = backend.address() as AddressInfo;
+
+    try {
+      await serve(
+        "http://localhost:3000/__nextgen/ping",
+        { headers: { [name]: value } },
+        { url: `http://127.0.0.1:${port}` },
+      );
+    } finally {
+      await new Promise((resolve) => backend.close(resolve));
+    }
+
+    expect(received[name]).toBe(value);
+  });
+});
+
+describe("proxied requests with a body", () => {
+  it("reach the backend with the body unchanged", async () => {
+    const received: { method?: string; body: string }[] = [];
+    const backend = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        received.push({ method: request.method, body: Buffer.concat(chunks).toString() });
+        response.end("{}");
+      });
+    });
+    await new Promise<void>((resolve) => backend.listen(0, "127.0.0.1", resolve));
+    const { port } = backend.address() as AddressInfo;
+
+    try {
+      await createZitadelMiddleware({ url: `http://127.0.0.1:${port}` })(
+        contextFor("http://localhost:3000/__nextgen/ping", {
+          method: "POST",
+          body: "grant_type=refresh_token",
+        }),
+        async () => new Response("ok"),
+      );
+    } finally {
+      await new Promise((resolve) => backend.close(resolve));
+    }
+
+    expect(received).toEqual([{ method: "POST", body: "grant_type=refresh_token" }]);
   });
 });
 

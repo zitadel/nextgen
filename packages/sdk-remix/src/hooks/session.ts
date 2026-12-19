@@ -2,14 +2,14 @@ import { bindResource } from "./bind-resource.js";
 import type { ZitadelRemixHandle, ZitadelSessionResult } from "./types.js";
 
 /**
- * Reads whether a user is signed in, and who, for a Remix component's own UI.
+ * Reads whether a user is signed in, and who, for a Remix component's own UI. Call it in the
+ * component's setup scope, with the `handle` the component receives, and read the result in the
+ * render function. The store reads the project that `configureZitadel()` set up, so the hook takes
+ * no options beyond the handle.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. The store reads the project that `configureZitadel()` set up, so
- * the hook takes no options. Every component on the page shares one read, and the component renders
- * again when that read changes or when `refresh` is called. On
- * the server the component renders the server's snapshot, which is loading until the browser reads
- * the session. Nothing is read or subscribed to on the server.
+ * Every component on the page shares one read, and a component renders again when that read changes
+ * or when `refresh` is called. On the server the component renders the server's snapshot, which is
+ * loading until the browser reads the session. Nothing is read or subscribed to on the server.
  *
  * @example
  * ```tsx

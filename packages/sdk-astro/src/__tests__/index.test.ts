@@ -48,10 +48,9 @@ describe("package manifest", () => {
 });
 
 /**
- * The root, `/client` and `/server` entries export no widget: the `<zitadel-*>` widgets come
- * from the `<zitadel-*>` elements that `/components` registers, and their specs check every config key against
- * the element. If an entry here ever exports a widget wrapper, it needs the same
- * "wrapper config parity" checks, so this fails until they are added.
+ * The root, `/client` and `/server` entries export no widget, because `sdk-astro` has no UI SDK
+ * to re-export from `/components`. If an entry here ever exports a widget wrapper, it needs the
+ * same "wrapper config parity" checks, so this fails until they are added.
  */
 describe("wrapper config parity", () => {
   it("exports no <zitadel-login>, <zitadel-session> or <zitadel-logout> wrapper", () => {

@@ -1,16 +1,8 @@
 {
   "compilerOptions": {
     "strict": true,
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node",
-      "remix/assets/types/hmr",
-      "@zitadel/sdk-remix/jsx"
-    ],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "remix/assets/types/hmr", "@zitadel/sdk-remix/jsx"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "target": "ESNext",
@@ -23,7 +15,5 @@
     "jsxImportSource": "remix/component",
     "noEmit": true
   },
-  "exclude": [
-    "dist"
-  ]
+  "exclude": ["dist"]
 }

@@ -1,4 +1,4 @@
-# Agent Instructions for `packages/sdk-remix`
+# Agent Instructions — `packages/sdk-remix`
 
 The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md).

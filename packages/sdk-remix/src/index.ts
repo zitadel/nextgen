@@ -23,10 +23,5 @@ export {
   useMyUserSchema,
 } from "./hooks/me.js";
 export type { ZitadelRemixHandle, ZitadelSessionResult, ZitadelUserResult } from "./hooks/types.js";
-export {
-  configureZitadel,
-  getApi,
-  getZitadelConfig,
-  type ZitadelConfig,
-  type ZitadelProject,
-} from "@zitadel/sdk-core/config";
+export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
+export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";

@@ -34,14 +34,14 @@ export default defineConfig({
         resolve: { conditions: ["browser"] },
         test: {
           name: "browser",
+          testTimeout: 60_000,
+          // A component's first render loads the mock API and the widget on a cold run, so every
+          // wait allows 30 s, inside the 60 s per-test budget.
+          expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: [WIDGET_SPEC, HOOK_SPECS],
           exclude: [HOOK_SSR_SPECS],
-          // A component's first render loads the mock API and the widget on a cold run, so every
-          // wait allows 30 s, inside the 60 s per-test budget.
-          testTimeout: 60_000,
-          expect: { poll: { timeout: 30_000 } },
           browser: {
             enabled: true,
             provider: playwright(),

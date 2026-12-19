@@ -86,4 +86,21 @@ describe("useSession()", () => {
     first.cleanup();
     second.cleanup();
   });
+
+  it("shows the signed-in user in every component", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const { $$, cleanup } = render(
+      <>
+        <Name />
+        <Name />
+        <Name />
+      </>,
+    );
+
+    await expect
+      .poll(() => [...$$("span")].map((span) => span.textContent))
+      .toEqual(["Bob", "Bob", "Bob"]);
+    cleanup();
+  });
 });

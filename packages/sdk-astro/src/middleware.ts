@@ -317,6 +317,7 @@ async function handleAuth(
 
   context.locals.zitadelAuth = auth;
   context.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
+  const setCookies = sessionCookies.map(serializeSessionCookie);
 
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
@@ -332,24 +333,24 @@ async function handleAuth(
   // keeps its cookie, and so does one the backend gave no verdict on.
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
     const headers = new Headers({ location: loginRedirectUrl(loginPath, context.url).toString() });
-    for (const cookie of sessionCookies) {
-      headers.append("set-cookie", serializeSessionCookie(cookie));
+    for (const cookie of setCookies) {
+      headers.append("set-cookie", cookie);
     }
-    if (sessionCookies.length > 0) {
+    if (setCookies.length > 0) {
       headers.set("cache-control", SESSION_COOKIE_CACHE_CONTROL);
     }
     return new Response(null, { status: 302, headers });
   }
 
   const response = await next();
-  if (sessionCookies.length === 0) {
+  if (setCookies.length === 0) {
     return response;
   }
   // The headers of a response that a page built may be immutable, so the
   // cookies go onto a copy that is always safe to change.
   const answer = new Response(response.body, response);
-  for (const cookie of sessionCookies) {
-    answer.headers.append("set-cookie", serializeSessionCookie(cookie));
+  for (const cookie of setCookies) {
+    answer.headers.append("set-cookie", cookie);
   }
   answer.headers.set("cache-control", SESSION_COOKIE_CACHE_CONTROL);
   return answer;

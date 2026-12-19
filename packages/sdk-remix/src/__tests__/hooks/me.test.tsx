@@ -18,6 +18,7 @@ import {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
+  type ZitadelRemixHandle,
 } from "../../index";
 
 configureZitadel({ projectId: "remix-me", proxyPath: "/__nextgen" });
@@ -52,17 +53,74 @@ const HOOKS = {
   useMyTeams,
 };
 
+/**
+ * A self-scoped hook called with a component's handle, as a test passes it.
+ */
+type SelfRead = (handle: ZitadelRemixHandle) => { readonly status: string };
+
+/**
+ * Every self-scoped hook other than {@link useMyProfile}, with the path of the endpoint it reads.
+ * Each row runs its hook under a component and checks that the endpoint answers the page.
+ */
+const OTHER_READS: readonly (readonly [string, SelfRead, string])[] = [
+  ["useMyUserSchema", useMyUserSchema, "/users/me/schema"],
+  ["useMySessionDetails", useMySessionDetails, "/sessions/me"],
+  ["useMySessions", useMySessions, "/users/me/sessions"],
+  ["useMyPasskeys", useMyPasskeys, "/users/me/passkeys"],
+  ["useMyIdentityLinks", useMyIdentityLinks, "/users/me/identity_links"],
+  ["useMyConsents", useMyConsents, "/users/me/consents"],
+  ["useMyPasswordState", useMyPasswordState, "/users/me/password"],
+  ["useMyAccessTokens", useMyAccessTokens, "/users/me/personal_access_tokens"],
+  ["useMyTeams", useMyTeams, "/users/me/teams"],
+];
+
 type ProfileResult = ReturnType<typeof useMyProfile>;
 
+/**
+ * A component that reads the profile and hands the result to the test.
+ *
+ * @param handle - The component's handle, with the callback that receives the result.
+ * @returns The render function.
+ */
 function Profile(handle: Handle<{ onRead: (profile: ProfileResult) => void }>) {
   const profile = useMyProfile(handle);
   handle.props.onRead(profile);
   return () => <p>{`${profile.status} ${profile.data?.id ?? "none"}`}</p>;
 }
 
+/**
+ * A component that renders the status of the self-scoped hook it is given.
+ *
+ * @param handle - The component's handle, with the hook to call.
+ * @returns The render function.
+ */
+function Status(handle: Handle<{ read: SelfRead }>) {
+  const data = handle.props.read(handle);
+  return () => <p>{data.status}</p>;
+}
+
 describe("self-scoped resource hooks", () => {
   it.each(Object.entries(HOOKS))("exports %s as a function", (_name, hook) => {
     expect(typeof hook).toBe("function");
+  });
+});
+
+describe("the self-scoped hooks other than useMyProfile()", () => {
+  it.for(OTHER_READS)("%s reads its endpoint and renders the answer", async (row, { worker }) => {
+    const [, read, path] = row;
+    const reads: string[] = [];
+    worker.use(
+      http.get(`*${path}`, ({ request }) => {
+        reads.push(new URL(request.url).pathname);
+        return HttpResponse.json({});
+      }),
+    );
+
+    const { $, cleanup } = render(<Status read={read} />);
+
+    await expect.poll(() => $("p")?.textContent).toBe("ready");
+    expect(reads.some((pathname) => pathname.endsWith(path))).toBe(true);
+    cleanup();
   });
 });
 

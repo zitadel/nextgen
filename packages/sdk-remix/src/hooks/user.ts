@@ -18,13 +18,15 @@ import type { ZitadelRemixHandle, ZitadelUserResult } from "./types.js";
  * export function Greeting(handle: Handle) {
  *   const user = useUser(handle);
  *   return () => (
- *     <p>{user.status === "authenticated" ? `Hello, ${user.user?.display ?? user.user?.identifier}` : ""}</p>
+ *     <p>
+ *       {user.status === "authenticated" ? `Hello, ${user.user?.display ?? user.user?.identifier}` : ""}
+ *     </p>
  *   );
  * }
  * ```
  *
  * @param handle - The component's handle, which the component receives as its first argument.
- * @returns The user snapshot and `refresh`, read during render.
+ * @returns The user snapshot and {@link ZitadelUserResult | refresh}, read during render.
  * @see {@link useSession}
  */
 export function useUser(handle: ZitadelRemixHandle): ZitadelUserResult {

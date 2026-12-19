@@ -90,10 +90,7 @@ export { signIn, signOut } from "@zitadel/sdk-core/session";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 
 /**
- * The shared signed-in user read, re-exported by name.
- *
- * It reads the signed-in user in the browser only, like the session read. Use it in a component
- * that shows the user's name or avatar; the server reads the same user with `getMe`.
+ * The shared signed-in user read, re-exported by name. Browser only, like the session read.
  */
 export { userStore } from "@zitadel/sdk-core/session";
 export type { ZitadelUserSnapshot, ZitadelUserStore } from "@zitadel/sdk-core/session";

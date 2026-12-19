@@ -1,14 +1,16 @@
+import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
+
 import { bindResource } from "./bind-resource.js";
 import type { ZitadelRemixHandle } from "./types.js";
-import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
 
 /**
  * Reads the signed-in user's own profile for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `getMyUser` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `getMyUser` store. The first component that uses it asks the server,
+ * and every component on the page shares that one read, so several components cause one request.
+ * On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -33,12 +35,14 @@ export function useMyProfile(
 }
 
 /**
- * Reads the schema that describes the signed-in user's profile fields for a Remix component's own UI.
+ * Reads the schema that describes the signed-in user's profile fields for a Remix component's own
+ * UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `getMyUserSchema` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `getMyUserSchema` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -63,12 +67,13 @@ export function useMyUserSchema(
 }
 
 /**
- * Reads the details of the signed-in user's current session for a Remix component's own UI.
+ * Reads the details of the current session for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `getMySession` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `getMySession` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -95,10 +100,11 @@ export function useMySessionDetails(
 /**
  * Reads the signed-in user's sessions for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMySessions` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMySessions` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -125,10 +131,11 @@ export function useMySessions(
 /**
  * Reads the signed-in user's registered passkeys for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMyPasskeys` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMyPasskeys` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -155,10 +162,11 @@ export function useMyPasskeys(
 /**
  * Reads the external identities linked to the signed-in user for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMyIdentityLinks` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMyIdentityLinks` store. The first component that uses it asks
+ * the server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -185,10 +193,11 @@ export function useMyIdentityLinks(
 /**
  * Reads the consents the signed-in user has granted for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMyConsents` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMyConsents` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -213,12 +222,13 @@ export function useMyConsents(
 }
 
 /**
- * Reads whether the signed-in user has a password, and its state for a Remix component's own UI.
+ * Reads whether the signed-in user has a password and its state for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `getMyPasswordState` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `getMyPasswordState` store. The first component that uses it asks
+ * the server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -245,10 +255,11 @@ export function useMyPasswordState(
 /**
  * Reads the signed-in user's personal access tokens for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMyPersonalAccessTokens` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMyPersonalAccessTokens` store. The first component that uses it
+ * asks the server, and every component on the page shares that one read, so several components
+ * cause one request. On the server nothing is read.
  *
  * @example
  * ```tsx
@@ -275,10 +286,11 @@ export function useMyAccessTokens(
 /**
  * Reads the teams the signed-in user belongs to for a Remix component's own UI.
  *
- * Call it in the component's setup scope, with the `handle` the component receives, and read the
- * result in the render function. It binds the component to the shared `listMyTeams` store. The first
- * component that uses it asks the server, and every component on the page shares that one read, so
- * several components cause one request. On the server nothing is read.
+ * Use it in an account page or menu that shows this data. Call it in the component's setup scope,
+ * with the `handle` the component receives, and read the result in the render function. It binds
+ * the component to the shared `listMyTeams` store. The first component that uses it asks the
+ * server, and every component on the page shares that one read, so several components cause one
+ * request. On the server nothing is read.
  *
  * @example
  * ```tsx

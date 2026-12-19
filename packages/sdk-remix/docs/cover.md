@@ -40,14 +40,15 @@ The middleware renders no markup. It sits in front of every request the router h
 The middleware uses only Web APIs: `fetch`, Web Crypto and `AbortSignal.timeout`. It imports no
 Node module and needs no DOM, and it reads `process.env` only if `process` exists. It therefore
 loads and runs on Cloudflare Workers and other edge adapters, and the package's edge spec runs it
-against the built output.
+against the built output. The client entry only re-exports the API configuration helpers and renders
+nothing, and so does the server entry. Only the components entry registers the `<zitadel-*>` elements.
+
+There is also a types-only `@zitadel/sdk-remix/jsx` entry, which adds the JSX typings of the
+`<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` elements for apps that use the raw
+elements; it declares no values, so it has no page in this reference.
 
 ## Where to go next
 
 - The [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-remix#readme) has install
   and setup steps.
 - Start from {@link server!createZitadelMiddleware}, then {@link server!getAuth}.
-
-There is also a types-only `@zitadel/sdk-remix/jsx` entry, which adds the JSX typings of the
-`<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` elements for apps that use the raw
-elements; it declares no values, so it has no page in this reference.

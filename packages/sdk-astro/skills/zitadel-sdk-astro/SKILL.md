@@ -31,7 +31,7 @@ takes you through the whole job and sends you here for the Astro part.
 pnpm add @zitadel/sdk-astro@latest
 ```
 
-Peer dependency: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`. The app renders pages on
+Peer deps: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`. The app renders pages on
 demand: `output: 'server'` with an adapter, or `export const prerender = false`
 on the pages that need a session. The middleware passes prerendered pages
 untouched.
@@ -144,13 +144,13 @@ The package README at `node_modules/@zitadel/sdk-astro/README.md` and the
 `dist/components.d.ts`) are authoritative and versioned with the installed
 package, so read them before wiring anything and let them override anything
 remembered. This skill teaches the pattern, not a full catalog of options or the
-shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`).
+shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`). Check exact option names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()` from
   `@zitadel/sdk-astro/components` in an event handler in the browser. Do not
-  build the login URL or call the sessions API by hand.
+  build the login URL or call the sessions API by hand. The README has the options.
 - **Import the browser entry only in a `<script>` or island.** `/server` and
   `/client` load on edge runtimes and export no widgets; `/components` registers
   custom elements and belongs in the browser.
