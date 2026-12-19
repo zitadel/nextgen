@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { _setRuntimeForTesting } from "../runtime/runtime";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../router";
+import { NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -40,8 +41,8 @@ function overviewReads(projectReads: string[]) {
       projectReads.push(id);
       return HttpResponse.json({ ...project(id, "Acme"), origins: [], owning_team_id: null });
     }),
-    http.get("http://localhost/api/v1/projects/:projectId/deployments", () =>
-      HttpResponse.json({ deployments: [] }),
+    http.get("http://localhost/api/v1/projects/:projectId/configuration", () =>
+      HttpResponse.json(NOTHING_APPLIED),
     ),
     http.get("http://localhost/api/v1/projects/:projectId/events", () =>
       HttpResponse.json({ events: [] }),

@@ -1,0 +1,86 @@
+get:
+  operationId: getConfiguration
+  x-zitadel-availability: both
+  summary: Get the configuration a project serves
+  description: |
+    Returns what the project's primary origins serve: the version that is
+    live, when it went live, each resource with its revision, and the
+    origins that serve it.
+
+    `version` names what the project serves. It changes whenever a save
+    changes that, so two reads with the same version saw the same
+    configuration.
+
+    A project nothing has been saved to answers `200` with `version` null
+    and no resources.
+
+    Read `version` before checking a change, and pass it as
+    `expected_version` to `publishConfiguration`: the save is then refused
+    if someone else changed the project in between.
+  tags:
+    - Configuration
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
+  security:
+    - oauth2:
+        - release.read
+        - deployment.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: What the project serves.
+      content:
+        application/json:
+          schema:
+            $ref: configuration.yaml
+          examples:
+            live:
+              summary: A project that serves a configuration
+              value:
+                version: dep_01KX3RG8A7F0N9WD3P2E4YM5C1
+                applied_at: '2026-10-02T15:03:00Z'
+                message: add phone_number to human-user
+                git_sha: 4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7
+                git_dirty: false
+                resources:
+                  - kind: branding
+                    handle: default
+                    revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                  - kind: flow_definition
+                    handle: default-login
+                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                  - kind: schema
+                    handle: human-user
+                    revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                origins:
+                  - https://app.acme.com
+            empty:
+              summary: A project nothing has been saved to
+              value:
+                version: null
+                applied_at: null
+                message: null
+                git_sha: null
+                git_dirty: false
+                resources: []
+                origins: []
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/getConfiguration-forbidden.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '404':
+      $ref: errors/getConfiguration-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

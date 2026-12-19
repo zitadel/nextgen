@@ -1,10 +1,9 @@
 import {
-  DeploymentService,
+  ConfigurationService,
   FlowService,
-  type ReleasePointerKind,
-  type ReleaseRecord,
-  ReleaseService,
+  type LiveConfiguration,
   SchemaService,
+  type ServedResourceKind,
   type ZitadelClient,
 } from "@/lib/backend";
 
@@ -17,19 +16,18 @@ export type RevisionBody =
   | Awaited<ReturnType<FlowService["get"]>>["flow_definition"];
 
 /**
- * The configuration a project has published: which release is live, what it
- * pins, and the body of each resource it pins.
+ * The configuration a project serves: which revision is live, the resources
+ * it serves, and the body of each.
  *
  * @remarks
  * A Facade (Gang of Four) and {@link Publisher}'s read-side counterpart, so a
  * command that rebuilds `.zitadel/` from the server holds one object rather
- * than the four services the walk from deployment to resource body needs. It
+ * than the services the walk from configuration to resource body needs. It
  * answers with the server's own bodies and words nothing, so the command
  * decides what a miss means.
  */
 export class PublishedConfiguration {
-  private readonly releases: ReleaseService;
-  private readonly deployments: DeploymentService;
+  private readonly configuration: ConfigurationService;
   private readonly schemas: SchemaService;
   private readonly flows: FlowService;
 
@@ -37,62 +35,34 @@ export class PublishedConfiguration {
    * Bind the configuration to one project.
    *
    * @param client - The client every call goes through.
-   * @param projectId - The project whose published configuration is read.
+   * @param projectId - The project whose served configuration is read.
    */
   constructor(client: ZitadelClient, projectId: string) {
-    this.releases = new ReleaseService(client, projectId);
-    this.deployments = new DeploymentService(client, projectId);
+    this.configuration = new ConfigurationService(client, projectId);
     this.schemas = new SchemaService(client, projectId);
     this.flows = new FlowService(client, projectId);
   }
 
   /**
-   * Fetch the release the newest deployment to a primary origin serves.
+   * Fetch what the primary origins serve.
    *
-   * @remarks
-   * A preview deployment never serves a primary origin, so this is the
-   * project's live configuration rather than a pull-request preview.
-   *
-   * @returns The release's id, or undefined when nothing is deployed to a primary origin.
+   * @returns The revision and each resource it serves; the revision is `null`
+   *   for a project nothing was applied to.
    */
-  async fetchLiveReleaseId(): Promise<string | undefined> {
-    const deployment = await this.deployments.newestPrimary();
-
-    return deployment?.release_id;
+  async fetchLive(): Promise<LiveConfiguration> {
+    return this.configuration.get();
   }
 
   /**
-   * Fetch the release one deployment made live.
-   *
-   * @param deploymentId - The deployment to read.
-   * @returns The release's id.
-   */
-  async fetchReleaseIdOfDeployment(deploymentId: string): Promise<string> {
-    const deployment = await this.deployments.get(deploymentId);
-
-    return deployment.release_id;
-  }
-
-  /**
-   * Fetch one release, with the resource revisions it pins.
-   *
-   * @param releaseId - The release to read.
-   * @returns The release.
-   */
-  async fetchRelease(releaseId: string): Promise<ReleaseRecord> {
-    return this.releases.get(releaseId);
-  }
-
-  /**
-   * Fetch the body of one resource revision a release pins, as the server
+   * Fetch the body of one resource revision the project serves, as the server
    * stores it.
    *
-   * @param kind - The kind of resource the release pinned.
-   * @param revisionId - The revision the release pinned.
+   * @param kind - The kind of resource.
+   * @param revisionId - The revision served.
    * @returns The body, or undefined for a kind that cannot be rebuilt on disk yet.
    */
   async fetchRevision(
-    kind: ReleasePointerKind,
+    kind: ServedResourceKind,
     revisionId: string,
   ): Promise<RevisionBody | undefined> {
     switch (kind) {
@@ -106,7 +76,7 @@ export class PublishedConfiguration {
 
         return response.flow_definition;
       }
-      // A kind the server pins but `.zitadel/` has no file for yet.
+      // A kind the server serves but `.zitadel/` has no file for yet.
       case "branding":
       case "idp":
       case "policy":

@@ -71,7 +71,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"schema": schema.StringAttribute{
 				MarkdownDescription: "The ID of the user schema revision the attributes satisfy, such as " +
-					"`zitadel_release.this.revision_ids[\"schema/human-user\"]`. Changing it moves the user to that " +
+					"`zitadel_configuration.this.revision_ids[\"schema/human-user\"]`. Changing it moves the user to that " +
 					"revision, which must be a revision of the user's current schema.",
 				Required: true,
 			},

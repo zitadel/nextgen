@@ -24,7 +24,11 @@ type CreateDeploymentInput struct {
 	CurrentPrimaryOrigins bool
 	Reason                domain.DeploymentReason
 	Message               *string
-	RollbackTo            *string
+	// GitSHA and GitDirty name the commit the configuration's files were
+	// sent from.
+	GitSHA     *string
+	GitDirty   bool
+	RollbackTo *string
 	// ExpectedDeploymentID makes the write conditional. Not persisted.
 	ExpectedDeploymentID *string
 	// PreviewTTL is the lifetime of the previews a preview deploy renews.
@@ -109,6 +113,8 @@ func (s *DeploymentService) Create(ctx context.Context, input CreateDeploymentIn
 	metadata := domain.DeploymentMetadata{
 		Reason:         input.Reason,
 		Message:        input.Message,
+		GitSHA:         input.GitSHA,
+		GitDirty:       input.GitDirty,
 		RollbackTo:     input.RollbackTo,
 		DeployedBy:     actor.ActorID,
 		DeployedByType: actor.ActorType,
@@ -313,7 +319,7 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 		if err := domain.CheckExpectedDeployment(current, input.ExpectedDeploymentID); err != nil {
 			return err
 		}
-		if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) {
+		if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) && !current.Metadata.CleanerProvenance(metadata) {
 			output = &CreateDeploymentOutput{Deployment: current}
 			return nil
 		}

@@ -86,87 +86,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/origins
 	AddProjectOrigin(ctx context.Context, request *ProjectOrigin, params AddProjectOriginParams) (AddProjectOriginRes, error)
-	// BuildPlatformRelease invokes buildPlatformRelease operation.
-	//
-	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-	// transaction.
-	//
-	// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-	// release. The caller records nothing. The CLI's `deploy` command builds its release with this
-	// operation.
-	//
-	// If the project already holds a release with the same content, the same `content_hash`, the request
-	// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-	// excluded from the comparison, so the same content under a different `message` is the same release.
-	//
-	// Otherwise every resource is compared with the project's newest revision of the same handle.
-	// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-	// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-	// too, so the policy reads back as the config the build carried.
-	//
-	// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-	// Add the missing resource to the bundle.
-	//
-	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-	// Request a token with that scope. An empty kind needs no scope.
-	//
-	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-	// (`POST /deployments`).
-	//
-	// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/releases/build
-	BuildPlatformRelease(ctx context.Context, request *BuildReleaseRequest) (BuildPlatformReleaseRes, error)
-	// BuildRelease invokes buildRelease operation.
-	//
-	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-	// transaction.
-	//
-	// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-	// release. The caller records nothing. The CLI's `deploy` command builds its release with this
-	// operation.
-	//
-	// If the project already holds a release with the same content, the same `content_hash`, the request
-	// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-	// excluded from the comparison, so the same content under a different `message` is the same release.
-	//
-	// Otherwise every resource is compared with the project's newest revision of the same handle.
-	// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-	// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-	// too, so the policy reads back as the config the build carried.
-	//
-	// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-	// Add the missing resource to the bundle.
-	//
-	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-	// Request a token with that scope. An empty kind needs no scope.
-	//
-	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-	// (`POST /deployments`).
-	//
-	// POST /projects/{project_id}/releases/build
-	BuildRelease(ctx context.Context, request *BuildReleaseRequest, params BuildReleaseParams) (BuildReleaseRes, error)
 	// CancelInvitation invokes cancelInvitation operation.
 	//
 	// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
@@ -318,56 +237,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 	CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error)
-	// CreateDeployment invokes createDeployment operation.
-	//
-	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-	//
-	// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-	// and freezes the project's variable values for its kind, with no fallback between primary and preview
-	// values. The call is atomic: on success every target serves the release and the deployment is
-	// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-	// recorded.
-	//
-	// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-	// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-	// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-	// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-	// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-	// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-	//
-	// The project's newest primary deployment also serves every request with no `Origin`, such as a
-	// backend, a native app or the CLI, and the console's login preview of a project that does not list
-	// the console's origin. A preview URL serves only itself.
-	//
-	// `primary` records the project's current primary origins. One added later serves nothing until the
-	// next deployment to `primary`; one removed stops being served at once.
-	//
-	// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-	// release and frozen values and covers exactly the current primary origins. The call then answers
-	// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-	// URLs, that deployment renews their previews.
-	//
-	// If the request is refused, fix the cause and send it again:
-	//
-	//  - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-	//    primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-	//    sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-	//  - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-	//    `details` names the kind and every missing variable. Set each one for that kind with
-	//    `setVariables` (`PATCH /variables`), then deploy again.
-	//  - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-	//    loopback URL. Use a URL that matches a pattern.
-	//  - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-	//    project's releases with `listReleases`.
-	//  - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-	//    `details.deployment` is that deployment. Inspect it, then retry with its ID as
-	//    `expected_deployment_id`, or stop.
-	//  - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-	//    build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-	//    returns the same revoked release.
-	//
-	// POST /projects/{project_id}/deployments
-	CreateDeployment(ctx context.Context, request *CreateDeploymentRequest, params CreateDeploymentParams) (CreateDeploymentRes, error)
 	// CreateFlow invokes createFlow operation.
 	//
 	// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -390,7 +259,8 @@ type Invoker interface {
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 	//    the project lists no origins. Add the origin with `zitadel origin add`.
 	//  - An origin that matches a preview pattern with no live preview answers `403` with
-	//    `proj.preview_not_live`. Run `zitadel preview` on the branch.
+	//    `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+	//    one with `zitadel origin add`.
 	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 	//    `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 	//  - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -573,59 +443,6 @@ type Invoker interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/handoff
 	CreatePlatformAuthAttemptHandoff(ctx context.Context, params CreatePlatformAuthAttemptHandoffParams) (CreatePlatformAuthAttemptHandoffRes, error)
-	// CreatePlatformDeployment invokes createPlatformDeployment operation.
-	//
-	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-	//
-	// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-	// and freezes the project's variable values for its kind, with no fallback between primary and preview
-	// values. The call is atomic: on success every target serves the release and the deployment is
-	// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-	// recorded.
-	//
-	// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-	// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-	// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-	// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-	// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-	// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-	//
-	// The project's newest primary deployment also serves every request with no `Origin`, such as a
-	// backend, a native app or the CLI, and the console's login preview of a project that does not list
-	// the console's origin. A preview URL serves only itself.
-	//
-	// `primary` records the project's current primary origins. One added later serves nothing until the
-	// next deployment to `primary`; one removed stops being served at once.
-	//
-	// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-	// release and frozen values and covers exactly the current primary origins. The call then answers
-	// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-	// URLs, that deployment renews their previews.
-	//
-	// If the request is refused, fix the cause and send it again:
-	//
-	//  - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-	//    primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-	//    sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-	//  - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-	//    `details` names the kind and every missing variable. Set each one for that kind with
-	//    `setVariables` (`PATCH /variables`), then deploy again.
-	//  - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-	//    loopback URL. Use a URL that matches a pattern.
-	//  - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-	//    project's releases with `listReleases`.
-	//  - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-	//    `details.deployment` is that deployment. Inspect it, then retry with its ID as
-	//    `expected_deployment_id`, or stop.
-	//  - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-	//    build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-	//    returns the same revoked release.
-	//
-	// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/deployments
-	CreatePlatformDeployment(ctx context.Context, request *CreateDeploymentRequest) (CreatePlatformDeploymentRes, error)
 	// CreatePlatformFlow invokes createPlatformFlow operation.
 	//
 	// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -648,7 +465,8 @@ type Invoker interface {
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 	//    the project lists no origins. Add the origin with `zitadel origin add`.
 	//  - An origin that matches a preview pattern with no live preview answers `403` with
-	//    `proj.preview_not_live`. Run `zitadel preview` on the branch.
+	//    `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+	//    one with `zitadel origin add`.
 	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 	//    `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 	//  - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -681,48 +499,6 @@ type Invoker interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
-	// CreatePlatformRelease invokes createPlatformRelease operation.
-	//
-	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-	// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-	//
-	// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-	// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-	// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-	// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	//
-	// Each revision must exist in the project and is recorded under the handle it declares. The release
-	// must be complete and consistent:
-	//
-	//  - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-	//    provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-	//    `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-	//    resource and the handle, for example `flow_definition default-login: user_schema
-	//    human-user not found`. Add the missing revision to the request.
-	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
-	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-	//    Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-	//    purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-	//    flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-	//    fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-	//    that count in `details`.
-	//
-	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-	// `200` with the existing release. A new release answers `201`.
-	//
-	// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-	// (`POST /deployments`) to make the release live.
-	//
-	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/releases
-	CreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (CreatePlatformReleaseRes, error)
 	// CreatePlatformSession invokes createPlatformSession operation.
 	//
 	// Creates an anonymous session with no user and no factors (`state: building`).
@@ -900,45 +676,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/claim/init
 	CreateProjectClaim(ctx context.Context, params CreateProjectClaimParams) (CreateProjectClaimRes, error)
-	// CreateRelease invokes createRelease operation.
-	//
-	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-	// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-	//
-	// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-	// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-	// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-	// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	//
-	// Each revision must exist in the project and is recorded under the handle it declares. The release
-	// must be complete and consistent:
-	//
-	//  - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-	//    provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-	//    `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-	//    resource and the handle, for example `flow_definition default-login: user_schema
-	//    human-user not found`. Add the missing revision to the request.
-	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
-	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-	//    Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-	//    purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-	//    flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-	//    fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-	//    that count in `details`.
-	//
-	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-	// `200` with the existing release. A new release answers `201`.
-	//
-	// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-	// (`POST /deployments`) to make the release live.
-	//
-	// POST /projects/{project_id}/releases
-	CreateRelease(ctx context.Context, request *CreateReleaseRequest, params CreateReleaseParams) (CreateReleaseRes, error)
 	// CreateRoleAssignment invokes createRoleAssignment operation.
 	//
 	// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
@@ -1641,6 +1378,21 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetConfiguration invokes getConfiguration operation.
+	//
+	// Returns what the project's primary origins serve: the version that is live, when it went live, each
+	// resource with its revision, and the origins that serve it.
+	//
+	// `version` names what the project serves. It changes whenever a save changes that, so two reads with
+	// the same version saw the same configuration.
+	//
+	// A project nothing has been saved to answers `200` with `version` null and no resources.
+	//
+	// Read `version` before checking a change, and pass it as `expected_version` to
+	// `publishConfiguration`: the save is then refused if someone else changed the project in between.
+	//
+	// GET /projects/{project_id}/configuration
+	GetConfiguration(ctx context.Context, params GetConfigurationParams) (GetConfigurationRes, error)
 	// GetConnection invokes getConnection operation.
 	//
 	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -1668,20 +1420,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/delegations/{delegation_id}
 	GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error)
-	// GetDeployment invokes getDeployment operation.
-	//
-	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-	// still serve it.
-	//
-	// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-	// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-	//
-	// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-	// deployments in projects the caller cannot read.
-	//
-	// GET /projects/{project_id}/deployments/{deployment_id}
-	GetDeployment(ctx context.Context, params GetDeploymentParams) (GetDeploymentRes, error)
 	// GetEvent invokes getEvent operation.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
@@ -1897,11 +1635,11 @@ type Invoker interface {
 	// GetOAuthSettings invokes getOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-	// (`GET /releases/{release_id}`) return.
+	// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 	//
-	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-	// on its own: put `oauth` in the bundle that `buildRelease` takes.
+	// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+	// publishes a revision on its own: put `oauth` in the bundle that `publishConfiguration`
+	// (`POST /apply`) takes.
 	//
 	// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
@@ -1970,6 +1708,24 @@ type Invoker interface {
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformConfiguration invokes getPlatformConfiguration operation.
+	//
+	// Returns what the project's primary origins serve: the version that is live, when it went live, each
+	// resource with its revision, and the origins that serve it.
+	//
+	// `version` names what the project serves. It changes whenever a save changes that, so two reads with
+	// the same version saw the same configuration.
+	//
+	// A project nothing has been saved to answers `200` with `version` null and no resources.
+	//
+	// Read `version` before checking a change, and pass it as `expected_version` to
+	// `publishConfiguration`: the save is then refused if someone else changed the project in between.
+	//
+	// The platform's own `getConfiguration`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/configuration
+	GetPlatformConfiguration(ctx context.Context) (GetPlatformConfigurationRes, error)
 	// GetPlatformConnection invokes getPlatformConnection operation.
 	//
 	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -2006,23 +1762,6 @@ type Invoker interface {
 	//
 	// GET /platform/delegations/{delegation_id}
 	GetPlatformDelegation(ctx context.Context, params GetPlatformDelegationParams) (GetPlatformDelegationRes, error)
-	// GetPlatformDeployment invokes getPlatformDeployment operation.
-	//
-	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-	// still serve it.
-	//
-	// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-	// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-	//
-	// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-	// deployments in projects the caller cannot read.
-	//
-	// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/deployments/{deployment_id}
-	GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (GetPlatformDeploymentRes, error)
 	// GetPlatformEvent invokes getPlatformEvent operation.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
@@ -2083,11 +1822,11 @@ type Invoker interface {
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-	// (`GET /releases/{release_id}`) return.
+	// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 	//
-	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-	// on its own: put `oauth` in the bundle that `buildRelease` takes.
+	// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+	// publishes a revision on its own: put `oauth` in the bundle that `publishConfiguration`
+	// (`POST /apply`) takes.
 	//
 	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
 	// the people who use the console, the CLI and other clients of the platform.
@@ -2124,28 +1863,6 @@ type Invoker interface {
 	//
 	// GET /platform/policies/revisions/{revision_id}
 	GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (GetPlatformPolicyRevisionRes, error)
-	// GetPlatformRelease invokes getPlatformRelease operation.
-	//
-	// Returns one release: its digest, its metadata, whether it was revoked, and the
-	// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-	// configuration.
-	//
-	// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-	// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-	// digest, list with the `content_hash` filter and read the matched entry's `id`.
-	//
-	// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-	// endpoints when the bytes are needed.
-	//
-	// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-	// releases in projects the caller cannot read.
-	//
-	// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/releases/{release_id}
-	GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error)
 	// GetPlatformSchema invokes getPlatformSchema operation.
 	//
 	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
@@ -2329,25 +2046,6 @@ type Invoker interface {
 	//
 	// GET /readyz
 	GetReady(ctx context.Context) (GetReadyRes, error)
-	// GetRelease invokes getRelease operation.
-	//
-	// Returns one release: its digest, its metadata, whether it was revoked, and the
-	// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-	// configuration.
-	//
-	// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-	// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-	// digest, list with the `content_hash` filter and read the matched entry's `id`.
-	//
-	// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-	// endpoints when the bytes are needed.
-	//
-	// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-	// releases in projects the caller cannot read.
-	//
-	// GET /projects/{project_id}/releases/{release_id}
-	GetRelease(ctx context.Context, params GetReleaseParams) (GetReleaseRes, error)
 	// GetRoleAssignment invokes getRoleAssignment operation.
 	//
 	// Returns a role assignment by ID, when this API manages it and it has not been revoked.
@@ -2455,43 +2153,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/connections/{connection_id}/revisions
 	ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (ListConnectionRevisionsRes, error)
-	// ListDeploymentVariables invokes listDeploymentVariables operation.
-	//
-	// Returns the variable values the deployment froze when it was made. Later changes to the project's
-	// variables do not affect them. A secret reads back as `{"secret": true}`.
-	//
-	// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-	// (`GET /deployments`) returns.
-	//
-	// GET /projects/{project_id}/deployments/{deployment_id}/variables
-	ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (ListDeploymentVariablesRes, error)
-	// ListDeployments invokes listDeployments operation.
-	//
-	// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-	// served now.
-	//
-	// A deployment makes a release live on origins. By default the list is the history, newest first:
-	// every deployment of the project, with every target it made the release live on. With `origin`, it is
-	// the history of that origin alone. With `release_id`, it is every deployment of that release,
-	// superseded ones included.
-	//
-	// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-	// primary deployment with every origin it names, an origin the project no longer lists included: that
-	// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-	// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-	// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-	// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-	// the primary deployment only when it is of that release, and the previews serving it.
-	//
-	// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-	// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-	// (`POST /deployments/{deployment_id}/rollback`) take.
-	//
-	// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-	// does not change the ordering or the page tokens.
-	//
-	// GET /projects/{project_id}/deployments
-	ListDeployments(ctx context.Context, params ListDeploymentsParams) (ListDeploymentsRes, error)
 	// ListEvents invokes listEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -2780,49 +2441,6 @@ type Invoker interface {
 	//
 	// GET /platform/connections/{connection_id}/revisions
 	ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (ListPlatformConnectionRevisionsRes, error)
-	// ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
-	//
-	// Returns the variable values the deployment froze when it was made. Later changes to the project's
-	// variables do not affect them. A secret reads back as `{"secret": true}`.
-	//
-	// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-	// (`GET /deployments`) returns.
-	//
-	// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/deployments/{deployment_id}/variables
-	ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (ListPlatformDeploymentVariablesRes, error)
-	// ListPlatformDeployments invokes listPlatformDeployments operation.
-	//
-	// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-	// served now.
-	//
-	// A deployment makes a release live on origins. By default the list is the history, newest first:
-	// every deployment of the project, with every target it made the release live on. With `origin`, it is
-	// the history of that origin alone. With `release_id`, it is every deployment of that release,
-	// superseded ones included.
-	//
-	// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-	// primary deployment with every origin it names, an origin the project no longer lists included: that
-	// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-	// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-	// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-	// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-	// the primary deployment only when it is of that release, and the previews serving it.
-	//
-	// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-	// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-	// (`POST /deployments/{deployment_id}/rollback`) take.
-	//
-	// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-	// does not change the ordering or the page tokens.
-	//
-	// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/deployments
-	ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (ListPlatformDeploymentsRes, error)
 	// ListPlatformEvents invokes listPlatformEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -2902,38 +2520,6 @@ type Invoker interface {
 	//
 	// GET /platform/policies/{policy_id}/revisions
 	ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (ListPlatformPolicyRevisionsRes, error)
-	// ListPlatformPreviews invokes listPlatformPreviews operation.
-	//
-	// Lists the project's live previews, newest first by `created_at`.
-	//
-	// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-	// is not listed. What was deployed to it stays in `GET /deployments`.
-	//
-	// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/previews
-	ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (ListPlatformPreviewsRes, error)
-	// ListPlatformReleases invokes listPlatformReleases operation.
-	//
-	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-	//
-	// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-	// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-	//
-	// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-	// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-	//
-	// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-	// transcript printed. The project holds at most one release per digest, so the filtered list has one
-	// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-	// only, so use the matched entry's `id` there.
-	//
-	// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/releases
-	ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error)
 	// ListPlatformSchemas invokes listPlatformSchemas operation.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
@@ -3060,32 +2646,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/members
 	ListProjectMembers(ctx context.Context, params ListProjectMembersParams) (ListProjectMembersRes, error)
-	// ListProjectPreviews invokes listProjectPreviews operation.
-	//
-	// Lists the project's live previews, newest first by `created_at`.
-	//
-	// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-	// is not listed. What was deployed to it stays in `GET /deployments`.
-	//
-	// GET /projects/{project_id}/previews
-	ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (ListProjectPreviewsRes, error)
-	// ListReleases invokes listReleases operation.
-	//
-	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-	//
-	// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-	// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-	//
-	// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-	// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-	//
-	// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-	// transcript printed. The project holds at most one release per digest, so the filtered list has one
-	// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-	// only, so use the matched entry's `id` there.
-	//
-	// GET /projects/{project_id}/releases
-	ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error)
 	// ListSchemas invokes listSchemas operation.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
@@ -3215,8 +2775,9 @@ type Invoker interface {
 	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
 	// to overwrite it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
-	// the write conditional, and `dry_run` to check a change without writing it.
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version`, as
+	// `getConfiguration` reads it, to make the write conditional, and `dry_run` to check a change without
+	// writing it.
 	//
 	// POST /projects/{project_id}/apply
 	PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error)
@@ -3357,8 +2918,9 @@ type Invoker interface {
 	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
 	// to overwrite it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
-	// the write conditional, and `dry_run` to check a change without writing it.
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version`, as
+	// `getConfiguration` reads it, to make the write conditional, and `dry_run` to check a change without
+	// writing it.
 	//
 	// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 	// in the people who use the console, the CLI and other clients of the platform.
@@ -3738,22 +3300,6 @@ type Invoker interface {
 	//
 	// POST /platform/origins/remove
 	RemovePlatformOrigin(ctx context.Context, request *RemovePlatformOriginReq) (RemovePlatformOriginRes, error)
-	// RemovePlatformPreview invokes removePlatformPreview operation.
-	//
-	// Ends a preview before it expires: the URL stops being served at once.
-	//
-	// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-	// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-	// expiry still succeeds.
-	//
-	// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-	// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-	//
-	// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/previews/remove
-	RemovePlatformPreview(ctx context.Context, request *RemovePreviewRequest) (RemovePlatformPreviewRes, error)
 	// RemoveProjectOrigin invokes removeProjectOrigin operation.
 	//
 	// Removes one origin pattern from the project's origins.
@@ -3766,19 +3312,6 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/origins/remove
 	RemoveProjectOrigin(ctx context.Context, request *RemoveProjectOriginReq, params RemoveProjectOriginParams) (RemoveProjectOriginRes, error)
-	// RemoveProjectPreview invokes removeProjectPreview operation.
-	//
-	// Ends a preview before it expires: the URL stops being served at once.
-	//
-	// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-	// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-	// expiry still succeeds.
-	//
-	// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-	// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-	//
-	// POST /projects/{project_id}/previews/remove
-	RemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
 	// RevokeDelegation invokes revokeDelegation operation.
 	//
 	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
@@ -3925,34 +3458,6 @@ type Invoker interface {
 	//
 	// POST /platform/delegations/{delegation_id}/revoke
 	RevokePlatformDelegation(ctx context.Context, params RevokePlatformDelegationParams) (RevokePlatformDelegationRes, error)
-	// RevokePlatformRelease invokes revokePlatformRelease operation.
-	//
-	// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-	// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-	// returns. It records a `release.revoked` event.
-	//
-	// From then on the release cannot be deployed. Every path that would serve it refuses it with
-	// `rel.revoked`, including a build that pins its digest.
-	//
-	// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-	// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-	// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-	// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-	// down. Deployments that named the release earlier stay in the history.
-	//
-	// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-	// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-	// configuration again, change it and build a new release: rebuilding unchanged content returns the
-	// same revoked release.
-	//
-	// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-	// another project answers not found exactly as an unknown ID does.
-	//
-	// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/releases/{release_id}/revoke
-	RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (RevokePlatformReleaseRes, error)
 	// RevokePlatformSession invokes revokePlatformSession operation.
 	//
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -4005,31 +3510,6 @@ type Invoker interface {
 	//
 	// DELETE /platform/users/{user_id}/consents
 	RevokePlatformUserConsents(ctx context.Context, params RevokePlatformUserConsentsParams) (RevokePlatformUserConsentsRes, error)
-	// RevokeRelease invokes revokeRelease operation.
-	//
-	// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-	// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-	// returns. It records a `release.revoked` event.
-	//
-	// From then on the release cannot be deployed. Every path that would serve it refuses it with
-	// `rel.revoked`, including a build that pins its digest.
-	//
-	// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-	// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-	// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-	// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-	// down. Deployments that named the release earlier stay in the history.
-	//
-	// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-	// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-	// configuration again, change it and build a new release: rebuilding unchanged content returns the
-	// same revoked release.
-	//
-	// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-	// another project answers not found exactly as an unknown ID does.
-	//
-	// POST /projects/{project_id}/releases/{release_id}/revoke
-	RevokeRelease(ctx context.Context, params RevokeReleaseParams) (RevokeReleaseRes, error)
 	// RevokeSession invokes revokeSession operation.
 	//
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -4076,85 +3556,6 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/users/{user_id}/consents
 	RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (RevokeUserConsentsRes, error)
-	// RollbackDeployment invokes rollbackDeployment operation.
-	//
-	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-	// same variable values. A listed primary origin that deployment left out serves nothing until the next
-	// deployment to `primary`, and one it named serves its release again, even when the live deployment
-	// left it out.
-	//
-	// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-	// and freezes the project's variable values with it.
-	//
-	// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-	// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-	//
-	// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-	// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-	// current ones, and creates no release.
-	//
-	// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-	// request body to the newest primary deployment, the one live now. The call then fails with
-	// `409 dep.conflict` if another deployment has replaced it.
-	//
-	// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-	// with the newest primary deployment.
-	//
-	// If the request is refused:
-	//
-	//  - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-	//    the preview again with `createDeployment` (`POST /deployments`).
-	//  - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-	//    variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-	//    pick another.
-	//  - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-	//    `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-	//  - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-	//    a deployment of a release that is not revoked.
-	//
-	// POST /projects/{project_id}/deployments/{deployment_id}/rollback
-	RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
-	// RollbackPlatformDeployment invokes rollbackPlatformDeployment operation.
-	//
-	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-	// same variable values. A listed primary origin that deployment left out serves nothing until the next
-	// deployment to `primary`, and one it named serves its release again, even when the live deployment
-	// left it out.
-	//
-	// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-	// and freezes the project's variable values with it.
-	//
-	// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-	// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-	//
-	// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-	// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-	// current ones, and creates no release.
-	//
-	// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-	// request body to the newest primary deployment, the one live now. The call then fails with
-	// `409 dep.conflict` if another deployment has replaced it.
-	//
-	// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-	// with the newest primary deployment.
-	//
-	// If the request is refused:
-	//
-	//  - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-	//    the preview again with `createDeployment` (`POST /deployments`).
-	//  - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-	//    variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-	//    pick another.
-	//  - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-	//    `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-	//  - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-	//    a deployment of a release that is not revoked.
-	//
-	// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/deployments/{deployment_id}/rollback
-	RollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error)
 	// RotateApplicationClientSecret invokes rotateApplicationClientSecret operation.
 	//
 	// Replaces the secret of one confidential client of an application and returns the new secret once.
@@ -4319,8 +3720,9 @@ type Invoker interface {
 	//
 	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 	//    `zitadel origin add`.
-	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-	//    `zitadel preview` on the branch.
+	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+	//    Nothing deploys to preview URLs any more: add the origin as a primary one with
+	//    `zitadel origin add`.
 	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
@@ -4397,8 +3799,9 @@ type Invoker interface {
 	//
 	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 	//    `zitadel origin add`.
-	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-	//    `zitadel preview` on the branch.
+	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+	//    Nothing deploys to preview URLs any more: add the origin as a primary one with
+	//    `zitadel origin add`.
 	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
@@ -5353,347 +4756,6 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 
 	stage = "DecodeResponse"
 	result, err := decodeAddProjectOriginResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// BuildPlatformRelease invokes buildPlatformRelease operation.
-//
-// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-// transaction.
-//
-// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
-// operation.
-//
-// If the project already holds a release with the same content, the same `content_hash`, the request
-// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-// excluded from the comparison, so the same content under a different `message` is the same release.
-//
-// Otherwise every resource is compared with the project's newest revision of the same handle.
-// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-// too, so the policy reads back as the config the build carried.
-//
-// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-// Add the missing resource to the bundle.
-//
-// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
-//
-// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
-//
-// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases/build
-func (c *Client) BuildPlatformRelease(ctx context.Context, request *BuildReleaseRequest) (BuildPlatformReleaseRes, error) {
-	res, err := c.sendBuildPlatformRelease(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildReleaseRequest) (res BuildPlatformReleaseRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("buildPlatformRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/releases/build"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, BuildPlatformReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/releases/build"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeBuildPlatformReleaseRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, BuildPlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeBuildPlatformReleaseResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// BuildRelease invokes buildRelease operation.
-//
-// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-// transaction.
-//
-// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
-// operation.
-//
-// If the project already holds a release with the same content, the same `content_hash`, the request
-// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-// excluded from the comparison, so the same content under a different `message` is the same release.
-//
-// Otherwise every resource is compared with the project's newest revision of the same handle.
-// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-// too, so the policy reads back as the config the build carried.
-//
-// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-// Add the missing resource to the bundle.
-//
-// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
-//
-// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
-//
-// POST /projects/{project_id}/releases/build
-func (c *Client) BuildRelease(ctx context.Context, request *BuildReleaseRequest, params BuildReleaseParams) (BuildReleaseRes, error) {
-	res, err := c.sendBuildRelease(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendBuildRelease(ctx context.Context, request *BuildReleaseRequest, params BuildReleaseParams) (res BuildReleaseRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("buildRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/releases/build"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, BuildReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/releases/build"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeBuildReleaseRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, BuildReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeBuildReleaseResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -6949,209 +6011,6 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 	return result, nil
 }
 
-// CreateDeployment invokes createDeployment operation.
-//
-// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values for its kind, with no fallback between primary and preview
-// values. The call is atomic: on success every target serves the release and the deployment is
-// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-// recorded.
-//
-// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-//
-// The project's newest primary deployment also serves every request with no `Origin`, such as a
-// backend, a native app or the CLI, and the console's login preview of a project that does not list
-// the console's origin. A preview URL serves only itself.
-//
-// `primary` records the project's current primary origins. One added later serves nothing until the
-// next deployment to `primary`; one removed stops being served at once.
-//
-// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-// release and frozen values and covers exactly the current primary origins. The call then answers
-// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-// URLs, that deployment renews their previews.
-//
-// If the request is refused, fix the cause and send it again:
-//
-//   - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-//     primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-//     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-//   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-//     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
-//   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-//     loopback URL. Use a URL that matches a pattern.
-//   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-//     project's releases with `listReleases`.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID as
-//     `expected_deployment_id`, or stop.
-//   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-//     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-//     returns the same revoked release.
-//
-// POST /projects/{project_id}/deployments
-func (c *Client) CreateDeployment(ctx context.Context, request *CreateDeploymentRequest, params CreateDeploymentParams) (CreateDeploymentRes, error) {
-	res, err := c.sendCreateDeployment(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploymentRequest, params CreateDeploymentParams) (res CreateDeploymentRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createDeployment"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/deployments"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreateDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreateDeploymentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreateDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, CreateDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreateDeploymentResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // CreateFlow invokes createFlow operation.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -7174,7 +6033,8 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 //     the project lists no origins. Add the origin with `zitadel origin add`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
+//     `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+//     one with `zitadel origin add`.
 //   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 //     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -8282,190 +7142,6 @@ func (c *Client) sendCreatePlatformAuthAttemptHandoff(ctx context.Context, param
 	return result, nil
 }
 
-// CreatePlatformDeployment invokes createPlatformDeployment operation.
-//
-// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values for its kind, with no fallback between primary and preview
-// values. The call is atomic: on success every target serves the release and the deployment is
-// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-// recorded.
-//
-// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-//
-// The project's newest primary deployment also serves every request with no `Origin`, such as a
-// backend, a native app or the CLI, and the console's login preview of a project that does not list
-// the console's origin. A preview URL serves only itself.
-//
-// `primary` records the project's current primary origins. One added later serves nothing until the
-// next deployment to `primary`; one removed stops being served at once.
-//
-// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-// release and frozen values and covers exactly the current primary origins. The call then answers
-// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-// URLs, that deployment renews their previews.
-//
-// If the request is refused, fix the cause and send it again:
-//
-//   - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-//     primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-//     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-//   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-//     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
-//   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-//     loopback URL. Use a URL that matches a pattern.
-//   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-//     project's releases with `listReleases`.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID as
-//     `expected_deployment_id`, or stop.
-//   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-//     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-//     returns the same revoked release.
-//
-// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/deployments
-func (c *Client) CreatePlatformDeployment(ctx context.Context, request *CreateDeploymentRequest) (CreatePlatformDeploymentRes, error) {
-	res, err := c.sendCreatePlatformDeployment(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendCreatePlatformDeployment(ctx context.Context, request *CreateDeploymentRequest) (res CreatePlatformDeploymentRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformDeployment"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/deployments"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreatePlatformDeploymentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreatePlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, CreatePlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreatePlatformDeploymentResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // CreatePlatformFlow invokes createPlatformFlow operation.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -8488,7 +7164,8 @@ func (c *Client) sendCreatePlatformDeployment(ctx context.Context, request *Crea
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 //     the project lists no origins. Add the origin with `zitadel origin add`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
+//     `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+//     one with `zitadel origin add`.
 //   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 //     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -8617,167 +7294,6 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 
 	stage = "DecodeResponse"
 	result, err := decodeCreatePlatformFlowResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// CreatePlatformRelease invokes createPlatformRelease operation.
-//
-// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-//
-// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-//
-// Each revision must exist in the project and is recorded under the handle it declares. The release
-// must be complete and consistent:
-//
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
-//
-// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-// `200` with the existing release. A new release answers `201`.
-//
-// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
-//
-// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases
-func (c *Client) CreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (CreatePlatformReleaseRes, error) {
-	res, err := c.sendCreatePlatformRelease(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (res CreatePlatformReleaseRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/releases"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreatePlatformReleaseRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreatePlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreatePlatformReleaseResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -9914,186 +8430,6 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateProjectClaimResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// CreateRelease invokes createRelease operation.
-//
-// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-//
-// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-//
-// Each revision must exist in the project and is recorded under the handle it declares. The release
-// must be complete and consistent:
-//
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
-//
-// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-// `200` with the existing release. A new release answers `201`.
-//
-// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
-//
-// POST /projects/{project_id}/releases
-func (c *Client) CreateRelease(ctx context.Context, request *CreateReleaseRequest, params CreateReleaseParams) (CreateReleaseRes, error) {
-	res, err := c.sendCreateRelease(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendCreateRelease(ctx context.Context, request *CreateReleaseRequest, params CreateReleaseParams) (res CreateReleaseRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/releases"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreateReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreateReleaseRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreateReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreateReleaseResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -15334,6 +13670,162 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 	return result, nil
 }
 
+// GetConfiguration invokes getConfiguration operation.
+//
+// Returns what the project's primary origins serve: the version that is live, when it went live, each
+// resource with its revision, and the origins that serve it.
+//
+// `version` names what the project serves. It changes whenever a save changes that, so two reads with
+// the same version saw the same configuration.
+//
+// A project nothing has been saved to answers `200` with `version` null and no resources.
+//
+// Read `version` before checking a change, and pass it as `expected_version` to
+// `publishConfiguration`: the save is then refused if someone else changed the project in between.
+//
+// GET /projects/{project_id}/configuration
+func (c *Client) GetConfiguration(ctx context.Context, params GetConfigurationParams) (GetConfigurationRes, error) {
+	res, err := c.sendGetConfiguration(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetConfiguration(ctx context.Context, params GetConfigurationParams) (res GetConfigurationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getConfiguration"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetConfigurationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetConnection invokes getConnection operation.
 //
 // Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -15822,182 +14314,6 @@ func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationPara
 
 	stage = "DecodeResponse"
 	result, err := decodeGetDelegationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetDeployment invokes getDeployment operation.
-//
-// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-// still serve it.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-//
-// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// deployments in projects the caller cannot read.
-//
-// GET /projects/{project_id}/deployments/{deployment_id}
-func (c *Client) GetDeployment(ctx context.Context, params GetDeploymentParams) (GetDeploymentRes, error) {
-	res, err := c.sendGetDeployment(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetDeployment(ctx context.Context, params GetDeploymentParams) (res GetDeploymentRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getDeployment"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetDeploymentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -18140,11 +16456,11 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 // GetOAuthSettings invokes getOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+// publishes a revision on its own: put `oauth` in the bundle that `publishConfiguration`
+// (`POST /apply`) takes.
 //
 // GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 func (c *Client) GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error) {
@@ -19033,6 +17349,143 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 	return result, nil
 }
 
+// GetPlatformConfiguration invokes getPlatformConfiguration operation.
+//
+// Returns what the project's primary origins serve: the version that is live, when it went live, each
+// resource with its revision, and the origins that serve it.
+//
+// `version` names what the project serves. It changes whenever a save changes that, so two reads with
+// the same version saw the same configuration.
+//
+// A project nothing has been saved to answers `200` with `version` null and no resources.
+//
+// Read `version` before checking a change, and pass it as `expected_version` to
+// `publishConfiguration`: the save is then refused if someone else changed the project in between.
+//
+// The platform's own `getConfiguration`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/configuration
+func (c *Client) GetPlatformConfiguration(ctx context.Context) (GetPlatformConfigurationRes, error) {
+	res, err := c.sendGetPlatformConfiguration(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformConfiguration(ctx context.Context) (res GetPlatformConfigurationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformConfiguration"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformConfigurationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetPlatformConnection invokes getPlatformConnection operation.
 //
 // Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -19471,163 +17924,6 @@ func (c *Client) sendGetPlatformDelegation(ctx context.Context, params GetPlatfo
 	return result, nil
 }
 
-// GetPlatformDeployment invokes getPlatformDeployment operation.
-//
-// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-// still serve it.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-//
-// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// deployments in projects the caller cannot read.
-//
-// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments/{deployment_id}
-func (c *Client) GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (GetPlatformDeploymentRes, error) {
-	res, err := c.sendGetPlatformDeployment(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (res GetPlatformDeploymentRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformDeployment"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/deployments/{deployment_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformDeploymentResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetPlatformEvent invokes getPlatformEvent operation.
 //
 // Returns one event of a project by its ID. Requires `events.read`.
@@ -20054,11 +18350,11 @@ func (c *Client) sendGetPlatformFlowStep(ctx context.Context, params GetPlatform
 // GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+// publishes a revision on its own: put `oauth` in the bundle that `publishConfiguration`
+// (`POST /apply`) takes.
 //
 // The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.
@@ -20505,168 +18801,6 @@ func (c *Client) sendGetPlatformPolicyRevision(ctx context.Context, params GetPl
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformPolicyRevisionResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPlatformRelease invokes getPlatformRelease operation.
-//
-// Returns one release: its digest, its metadata, whether it was revoked, and the
-// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-// configuration.
-//
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
-//
-// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-// endpoints when the bytes are needed.
-//
-// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// releases in projects the caller cannot read.
-//
-// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/releases/{release_id}
-func (c *Client) GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error) {
-	res, err := c.sendGetPlatformRelease(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (res GetPlatformReleaseRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformRelease"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/releases/{release_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/releases/"
-	{
-		// Encode "release_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "release_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ReleaseID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformReleaseResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -22720,187 +20854,6 @@ func (c *Client) sendGetReady(ctx context.Context) (res GetReadyRes, err error) 
 	return result, nil
 }
 
-// GetRelease invokes getRelease operation.
-//
-// Returns one release: its digest, its metadata, whether it was revoked, and the
-// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-// configuration.
-//
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
-//
-// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-// endpoints when the bytes are needed.
-//
-// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// releases in projects the caller cannot read.
-//
-// GET /projects/{project_id}/releases/{release_id}
-func (c *Client) GetRelease(ctx context.Context, params GetReleaseParams) (GetReleaseRes, error) {
-	res, err := c.sendGetRelease(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetRelease(ctx context.Context, params GetReleaseParams) (res GetReleaseRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getRelease"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/releases/{release_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/releases/"
-	{
-		// Encode "release_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "release_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ReleaseID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetReleaseResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetRoleAssignment invokes getRoleAssignment operation.
 //
 // Returns a role assignment by ID, when this API manages it and it has not been revoked.
@@ -24594,462 +22547,6 @@ func (c *Client) sendListConnectionRevisions(ctx context.Context, params ListCon
 
 	stage = "DecodeResponse"
 	result, err := decodeListConnectionRevisionsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListDeploymentVariables invokes listDeploymentVariables operation.
-//
-// Returns the variable values the deployment froze when it was made. Later changes to the project's
-// variables do not affect them. A secret reads back as `{"secret": true}`.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
-//
-// GET /projects/{project_id}/deployments/{deployment_id}/variables
-func (c *Client) ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (ListDeploymentVariablesRes, error) {
-	res, err := c.sendListDeploymentVariables(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (res ListDeploymentVariablesRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listDeploymentVariables"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}/variables"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListDeploymentVariablesOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/variables"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListDeploymentVariablesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListDeploymentVariablesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListDeployments invokes listDeployments operation.
-//
-// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-// served now.
-//
-// A deployment makes a release live on origins. By default the list is the history, newest first:
-// every deployment of the project, with every target it made the release live on. With `origin`, it is
-// the history of that origin alone. With `release_id`, it is every deployment of that release,
-// superseded ones included.
-//
-// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-// primary deployment with every origin it names, an origin the project no longer lists included: that
-// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-// the primary deployment only when it is of that release, and the previews serving it.
-//
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
-//
-// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-// does not change the ordering or the page tokens.
-//
-// GET /projects/{project_id}/deployments
-func (c *Client) ListDeployments(ctx context.Context, params ListDeploymentsParams) (ListDeploymentsRes, error) {
-	res, err := c.sendListDeployments(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListDeployments(ctx context.Context, params ListDeploymentsParams) (res ListDeploymentsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listDeployments"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/deployments"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListDeploymentsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "origin" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "origin",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Origin.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "release_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "release_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ReleaseID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "live" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "live",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Live.Get(); ok {
-				return e.EncodeValue(conv.BoolToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "expand" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Expand != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Expand {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListDeploymentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListDeploymentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListDeploymentsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -28940,424 +26437,6 @@ func (c *Client) sendListPlatformConnectionRevisions(ctx context.Context, params
 	return result, nil
 }
 
-// ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
-//
-// Returns the variable values the deployment froze when it was made. Later changes to the project's
-// variables do not affect them. A secret reads back as `{"secret": true}`.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
-//
-// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments/{deployment_id}/variables
-func (c *Client) ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (ListPlatformDeploymentVariablesRes, error) {
-	res, err := c.sendListPlatformDeploymentVariables(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (res ListPlatformDeploymentVariablesRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformDeploymentVariables"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/deployments/{deployment_id}/variables"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformDeploymentVariablesOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/platform/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/variables"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformDeploymentVariablesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformDeploymentVariablesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformDeployments invokes listPlatformDeployments operation.
-//
-// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-// served now.
-//
-// A deployment makes a release live on origins. By default the list is the history, newest first:
-// every deployment of the project, with every target it made the release live on. With `origin`, it is
-// the history of that origin alone. With `release_id`, it is every deployment of that release,
-// superseded ones included.
-//
-// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-// primary deployment with every origin it names, an origin the project no longer lists included: that
-// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-// the primary deployment only when it is of that release, and the previews serving it.
-//
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
-//
-// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-// does not change the ordering or the page tokens.
-//
-// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments
-func (c *Client) ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (ListPlatformDeploymentsRes, error) {
-	res, err := c.sendListPlatformDeployments(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (res ListPlatformDeploymentsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformDeployments"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/deployments"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformDeploymentsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/deployments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "origin" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "origin",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Origin.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "release_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "release_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ReleaseID.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "live" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "live",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Live.Get(); ok {
-				return e.EncodeValue(conv.BoolToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "expand" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Expand != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Expand {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformDeploymentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListPlatformDeploymentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformDeploymentsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // ListPlatformEvents invokes listPlatformEvents operation.
 //
 // Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -30540,372 +27619,6 @@ func (c *Client) sendListPlatformPolicyRevisions(ctx context.Context, params Lis
 
 	stage = "DecodeResponse"
 	result, err := decodeListPlatformPolicyRevisionsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformPreviews invokes listPlatformPreviews operation.
-//
-// Lists the project's live previews, newest first by `created_at`.
-//
-// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
-//
-// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/previews
-func (c *Client) ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (ListPlatformPreviewsRes, error) {
-	res, err := c.sendListPlatformPreviews(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (res ListPlatformPreviewsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformPreviews"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/previews"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformPreviewsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/previews"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformPreviewsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformPreviewsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformReleases invokes listPlatformReleases operation.
-//
-// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-//
-// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-//
-// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-//
-// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-// transcript printed. The project holds at most one release per digest, so the filtered list has one
-// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-// only, so use the matched entry's `id` there.
-//
-// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/releases
-func (c *Client) ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error) {
-	res, err := c.sendListPlatformReleases(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (res ListPlatformReleasesRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformReleases"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/releases"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformReleasesOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "content_hash" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "content_hash",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ContentHash.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformReleasesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListPlatformReleasesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformReleasesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -32585,410 +29298,6 @@ func (c *Client) sendListProjectMembers(ctx context.Context, params ListProjectM
 	return result, nil
 }
 
-// ListProjectPreviews invokes listProjectPreviews operation.
-//
-// Lists the project's live previews, newest first by `created_at`.
-//
-// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
-//
-// GET /projects/{project_id}/previews
-func (c *Client) ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (ListProjectPreviewsRes, error) {
-	res, err := c.sendListProjectPreviews(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (res ListProjectPreviewsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listProjectPreviews"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/previews"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListProjectPreviewsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/previews"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListProjectPreviewsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListProjectPreviewsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListReleases invokes listReleases operation.
-//
-// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-//
-// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-//
-// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-//
-// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-// transcript printed. The project holds at most one release per digest, so the filtered list has one
-// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-// only, so use the matched entry's `id` there.
-//
-// GET /projects/{project_id}/releases
-func (c *Client) ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error) {
-	res, err := c.sendListReleases(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams) (res ListReleasesRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listReleases"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/releases"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListReleasesOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/releases"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "content_hash" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "content_hash",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.ContentHash.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListReleasesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListReleasesOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListReleasesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // ListSchemas invokes listSchemas operation.
 //
 // Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
@@ -34631,8 +30940,9 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 // files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
 // to overwrite it.
 //
-// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
-// the write conditional, and `dry_run` to check a change without writing it.
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version`, as
+// `getConfiguration` reads it, to make the write conditional, and `dry_run` to check a change without
+// writing it.
 //
 // POST /projects/{project_id}/apply
 func (c *Client) PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error) {
@@ -35565,8 +31875,9 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 // files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
 // to overwrite it.
 //
-// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
-// the write conditional, and `dry_run` to check a change without writing it.
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version`, as
+// `getConfiguration` reads it, to make the write conditional, and `dry_run` to check a change without
+// writing it.
 //
 // The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -39272,141 +35583,6 @@ func (c *Client) sendRemovePlatformOrigin(ctx context.Context, request *RemovePl
 	return result, nil
 }
 
-// RemovePlatformPreview invokes removePlatformPreview operation.
-//
-// Ends a preview before it expires: the URL stops being served at once.
-//
-// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-// expiry still succeeds.
-//
-// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-//
-// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/previews/remove
-func (c *Client) RemovePlatformPreview(ctx context.Context, request *RemovePreviewRequest) (RemovePlatformPreviewRes, error) {
-	res, err := c.sendRemovePlatformPreview(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendRemovePlatformPreview(ctx context.Context, request *RemovePreviewRequest) (res RemovePlatformPreviewRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("removePlatformPreview"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/previews/remove"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RemovePlatformPreviewOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/previews/remove"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRemovePlatformPreviewRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RemovePlatformPreviewOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRemovePlatformPreviewResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // RemoveProjectOrigin invokes removeProjectOrigin operation.
 //
 // Removes one origin pattern from the project's origins.
@@ -39556,160 +35732,6 @@ func (c *Client) sendRemoveProjectOrigin(ctx context.Context, request *RemovePro
 
 	stage = "DecodeResponse"
 	result, err := decodeRemoveProjectOriginResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RemoveProjectPreview invokes removeProjectPreview operation.
-//
-// Ends a preview before it expires: the URL stops being served at once.
-//
-// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-// expiry still succeeds.
-//
-// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-//
-// POST /projects/{project_id}/previews/remove
-func (c *Client) RemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error) {
-	res, err := c.sendRemoveProjectPreview(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (res RemoveProjectPreviewRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("removeProjectPreview"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/previews/remove"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RemoveProjectPreviewOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/previews/remove"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRemoveProjectPreviewRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RemoveProjectPreviewOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRemoveProjectPreviewResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -41033,175 +37055,6 @@ func (c *Client) sendRevokePlatformDelegation(ctx context.Context, params Revoke
 	return result, nil
 }
 
-// RevokePlatformRelease invokes revokePlatformRelease operation.
-//
-// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
-//
-// From then on the release cannot be deployed. Every path that would serve it refuses it with
-// `rel.revoked`, including a build that pins its digest.
-//
-// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-// down. Deployments that named the release earlier stay in the history.
-//
-// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-// configuration again, change it and build a new release: rebuilding unchanged content returns the
-// same revoked release.
-//
-// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-// another project answers not found exactly as an unknown ID does.
-//
-// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases/{release_id}/revoke
-func (c *Client) RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (RevokePlatformReleaseRes, error) {
-	res, err := c.sendRevokePlatformRelease(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendRevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (res RevokePlatformReleaseRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("revokePlatformRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/releases/{release_id}/revoke"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RevokePlatformReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/platform/releases/"
-	{
-		// Encode "release_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "release_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ReleaseID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/revoke"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RevokePlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, RevokePlatformReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRevokePlatformReleaseResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // RevokePlatformSession invokes revokePlatformSession operation.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -41516,194 +37369,6 @@ func (c *Client) sendRevokePlatformUserConsents(ctx context.Context, params Revo
 
 	stage = "DecodeResponse"
 	result, err := decodeRevokePlatformUserConsentsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RevokeRelease invokes revokeRelease operation.
-//
-// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
-//
-// From then on the release cannot be deployed. Every path that would serve it refuses it with
-// `rel.revoked`, including a build that pins its digest.
-//
-// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-// down. Deployments that named the release earlier stay in the history.
-//
-// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-// configuration again, change it and build a new release: rebuilding unchanged content returns the
-// same revoked release.
-//
-// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-// another project answers not found exactly as an unknown ID does.
-//
-// POST /projects/{project_id}/releases/{release_id}/revoke
-func (c *Client) RevokeRelease(ctx context.Context, params RevokeReleaseParams) (RevokeReleaseRes, error) {
-	res, err := c.sendRevokeRelease(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleaseParams) (res RevokeReleaseRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("revokeRelease"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/releases/{release_id}/revoke"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RevokeReleaseOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/releases/"
-	{
-		// Encode "release_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "release_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ReleaseID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/revoke"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RevokeReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, RevokeReleaseOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRevokeReleaseResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -42063,427 +37728,6 @@ func (c *Client) sendRevokeUserConsents(ctx context.Context, params RevokeUserCo
 
 	stage = "DecodeResponse"
 	result, err := decodeRevokeUserConsentsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RollbackDeployment invokes rollbackDeployment operation.
-//
-// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-// same variable values. A listed primary origin that deployment left out serves nothing until the next
-// deployment to `primary`, and one it named serves its release again, even when the live deployment
-// left it out.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values with it.
-//
-// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-//
-// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-// current ones, and creates no release.
-//
-// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-// request body to the newest primary deployment, the one live now. The call then fails with
-// `409 dep.conflict` if another deployment has replaced it.
-//
-// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-// with the newest primary deployment.
-//
-// If the request is refused:
-//
-//   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
-//   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-//     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-//     pick another.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-//   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-//     a deployment of a release that is not revoked.
-//
-// POST /projects/{project_id}/deployments/{deployment_id}/rollback
-func (c *Client) RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error) {
-	res, err := c.sendRollbackDeployment(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (res RollbackDeploymentRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if value, ok := request.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("rollbackDeployment"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/deployments/{deployment_id}/rollback"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RollbackDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/rollback"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRollbackDeploymentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RollbackDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, RollbackDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRollbackDeploymentResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RollbackPlatformDeployment invokes rollbackPlatformDeployment operation.
-//
-// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-// same variable values. A listed primary origin that deployment left out serves nothing until the next
-// deployment to `primary`, and one it named serves its release again, even when the live deployment
-// left it out.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values with it.
-//
-// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-//
-// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-// current ones, and creates no release.
-//
-// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-// request body to the newest primary deployment, the one live now. The call then fails with
-// `409 dep.conflict` if another deployment has replaced it.
-//
-// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-// with the newest primary deployment.
-//
-// If the request is refused:
-//
-//   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
-//   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-//     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-//     pick another.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-//   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-//     a deployment of a release that is not revoked.
-//
-// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/deployments/{deployment_id}/rollback
-func (c *Client) RollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error) {
-	res, err := c.sendRollbackPlatformDeployment(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendRollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (res RollbackPlatformDeploymentRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if value, ok := request.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("rollbackPlatformDeployment"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/deployments/{deployment_id}/rollback"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RollbackPlatformDeploymentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/platform/deployments/"
-	{
-		// Encode "deployment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "deployment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.DeploymentID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/rollback"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRollbackPlatformDeploymentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, RollbackPlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, RollbackPlatformDeploymentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeRollbackPlatformDeploymentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -43283,8 +38527,9 @@ func (c *Client) sendSetPlatformTeamRole(ctx context.Context, request *SetTeamRo
 //
 //   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 //     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//     Nothing deploys to preview URLs any more: add the origin as a primary one with
+//     `zitadel origin add`.
 //   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 //   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 //     `zitadel deploy`.
@@ -43662,8 +38907,9 @@ func (c *Client) sendSetPlatformVariables(ctx context.Context, request UpdateVar
 //
 //   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 //     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//     Nothing deploys to preview URLs any more: add the origin as a primary one with
+//     `zitadel origin add`.
 //   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 //   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 //     `zitadel deploy`.

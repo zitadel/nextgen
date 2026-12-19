@@ -9,6 +9,7 @@ import { createAppRouter } from "../router";
 import { _resetRuntimeForTesting, _setRuntimeForTesting } from "../runtime/runtime";
 import { THEME_STORAGE_KEY } from "../theme";
 import { server } from "@/test/msw";
+import { NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 /**
  * Console authentication guard (Console ADR 0003): the `_authed` pathless
@@ -70,8 +71,8 @@ beforeEach(() =>
         owning_team_id: null,
       }),
     ),
-    http.get("*/api/v1/projects/:projectId/deployments", () =>
-      HttpResponse.json({ deployments: [] }),
+    http.get("*/api/v1/projects/:projectId/configuration", () =>
+      HttpResponse.json(NOTHING_APPLIED),
     ),
     http.get("*/api/v1/projects/:projectId/events", () => HttpResponse.json({ events: [] })),
     http.post("*/api/v1/projects/:projectId/users/query", () => HttpResponse.json({ users: [] })),

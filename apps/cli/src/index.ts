@@ -16,10 +16,6 @@ import Claim from "./cli/commands/claim";
 import Console from "./cli/commands/server/console";
 import Deploy from "./cli/commands/deploy";
 import Apply from "@/cli/commands/apply";
-import DeploymentCreate from "./cli/commands/deployment/create";
-import DeploymentGet from "./cli/commands/deployment/get";
-import DeploymentList from "./cli/commands/deployment/list";
-import DeploymentRollback from "./cli/commands/deployment/rollback";
 import Doctor from "./cli/commands/doctor/index";
 import Env from "./cli/commands/env/index";
 import EnvList from "./cli/commands/env/list";
@@ -36,7 +32,6 @@ import OriginRm from "./cli/commands/origin/rm";
 import PatCreate from "./cli/commands/personal-access-token/create";
 import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
-import Preview from "./cli/commands/preview/index";
 import PlatformAdminList from "./cli/commands/platform/admin/list";
 import PlatformTeamMemberAdd from "./cli/commands/platform/team/member/add";
 import PlatformTeamMemberRm from "./cli/commands/platform/team/member/rm";
@@ -45,11 +40,7 @@ import PlatformTeamRoleRm from "./cli/commands/platform/team/role/rm";
 import PlatformTeamRoleSet from "./cli/commands/platform/team/role/set";
 import ProjectCreate from "./cli/commands/project/create";
 import ProjectUse from "./cli/commands/project/use";
-import PreviewList from "./cli/commands/preview/list";
-import PreviewRm from "./cli/commands/preview/rm";
 import Pull from "./cli/commands/pull";
-import ReleaseCreate from "./cli/commands/release/create";
-import ReleaseRevoke from "./cli/commands/release/revoke";
 import Reset from "./cli/commands/server/reset";
 import { RESOURCE_COMMANDS, type ResourceTable } from "./cli/commands/resources";
 import ResourcesList from "./cli/commands/resources-list";
@@ -62,7 +53,6 @@ import TeamMemberRm from "./cli/commands/team/member/rm";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
-import VariableResolve from "./cli/commands/variable/resolve";
 import VariableRm from "./cli/commands/variable/rm";
 import VariableSet from "./cli/commands/variable/set";
 import { answeringToPlurals } from "./lib/oclif/plural-aliases";
@@ -91,7 +81,6 @@ export const WORKFLOW_COMMANDS = {
   login: Login,
   logout: Logout,
   logs: Logs,
-  preview: Preview,
   pull: Pull,
   reset: Reset,
   resources: ResourcesList,
@@ -108,10 +97,6 @@ export const WORKFLOW_COMMANDS = {
   "api:ls": ApiLs,
   "application:create": ApplicationCreate,
   "branding:eject": BrandingEject,
-  "deployment:create": DeploymentCreate,
-  "deployment:get": DeploymentGet,
-  "deployment:list": DeploymentList,
-  "deployment:rollback": DeploymentRollback,
   "env:list": EnvList,
   "invitation:cancel": InvitationCancel,
   "invitation:create": InvitationCreate,
@@ -124,8 +109,6 @@ export const WORKFLOW_COMMANDS = {
   "personal-access-token:list": PatList,
   "personal-access-token:revoke": PatRevoke,
   "policy:test": PolicyTest,
-  "preview:list": PreviewList,
-  "preview:rm": PreviewRm,
   "platform:admin:list": PlatformAdminList,
   "platform:team:member:add": PlatformTeamMemberAdd,
   "platform:team:member:rm": PlatformTeamMemberRm,
@@ -134,8 +117,6 @@ export const WORKFLOW_COMMANDS = {
   "platform:team:role:set": PlatformTeamRoleSet,
   "project:create": ProjectCreate,
   "project:use": ProjectUse,
-  "release:create": ReleaseCreate,
-  "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
   "team:member:add": TeamMemberAdd,
   "team:member:rm": TeamMemberRm,
@@ -143,7 +124,6 @@ export const WORKFLOW_COMMANDS = {
   "variable:get": VariableGet,
   "variable:list": VariableList,
   "variable:rm": VariableRm,
-  "variable:resolve": VariableResolve,
 } as const satisfies Record<string, typeof Command>;
 
 /**
@@ -180,6 +160,6 @@ declare module "@/lib/suggestion" {
 
 /**
  * The hand-written commands, then the generated resource commands a
- * hand-written one does not stand in for (`release create`).
+ * hand-written one does not stand in for.
  */
 type CommandTable = typeof WORKFLOW_COMMANDS & Omit<ResourceTable, keyof typeof WORKFLOW_COMMANDS>;

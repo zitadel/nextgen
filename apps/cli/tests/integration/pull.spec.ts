@@ -14,14 +14,14 @@ const platform = usePlatformMock();
 
 const PINNED = [
   {
-    kind: "schema",
-    handle: "human-user",
-    path: ".zitadel/schemas/human-user.json",
-  },
-  {
     kind: "flow_definition",
     handle: "default-login",
     path: ".zitadel/flows/default-login.json",
+  },
+  {
+    kind: "schema",
+    handle: "human-user",
+    path: ".zitadel/schemas/human-user.json",
   },
 ];
 
@@ -31,8 +31,8 @@ const SKIPPED = [
 ];
 
 const SKIPPED_WARNINGS = [
-  'The release pins policy "password", which pull cannot rebuild locally yet; reconcile it by hand.',
-  'The release pins policy "sign_up", which pull cannot rebuild locally yet; reconcile it by hand.',
+  'The project serves policy "password", which pull cannot rebuild locally yet; reconcile it by hand.',
+  'The project serves policy "sign_up", which pull cannot rebuild locally yet; reconcile it by hand.',
 ];
 
 describe("pull", () => {
@@ -51,13 +51,11 @@ describe("pull", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true returned 404/,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration returned 404/,
           ),
           details: {
             status: 404,
-            url: expect.stringMatching(
-              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
-            ),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -80,9 +78,7 @@ describe("pull", () => {
           message: "down",
           details: {
             status: 503,
-            url: expect.stringMatching(
-              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
-            ),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: { code: "unavailable", message: "down" },
           },
         });
@@ -137,7 +133,7 @@ describe("pull", () => {
     });
 
     describe("--json", () => {
-      it("rebuilds the live release into a fresh checkout", async () => {
+      it("rebuilds the live configuration into a fresh checkout", async () => {
         const project = await aSetUpApp();
         const deployed = await project.deployData();
         const checkout = await aFreshCheckoutOf(project);
@@ -150,8 +146,8 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
-            release_id: deployed.release_id,
+            title: `Pulled 2 files from ${deployed.version}`,
+            version: deployed.version,
             pulled: PINNED,
             skipped: SKIPPED,
             next_commands: [
@@ -185,15 +181,15 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
-            release_id: deployed.release_id,
+            title: `Pulled 2 files from ${deployed.version}`,
+            version: deployed.version,
             pulled: [
+              PINNED[0],
               {
                 kind: "schema",
                 handle: "human-user",
                 path: ".zitadel/schemas/default-human-user.json",
               },
-              PINNED[1],
             ],
             skipped: SKIPPED,
             next_commands: [
@@ -214,59 +210,13 @@ describe("pull", () => {
         expect(await checkout.deploy()).toSucceed();
       });
 
-      it("pulls the release a release id names", async () => {
-        const project = await aSetUpApp();
-        const deployed = await project.deployData();
-        const checkout = await aFreshCheckoutOf(project);
-
-        const result = await checkout.run(["pull", deployed.release_id ?? "", "--json"]);
-
-        expect(checkout.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
-            release_id: deployed.release_id,
-            pulled: PINNED,
-            skipped: SKIPPED,
-            next_commands: [],
-          },
-          warnings: SKIPPED_WARNINGS,
-        });
-      });
-
-      it("pulls the release a deployment id names", async () => {
-        const project = await aSetUpApp();
-        const deployed = await project.deployData();
-        const checkout = await aFreshCheckoutOf(project);
-
-        const result = await checkout.run(["pull", deployed.deployment_id ?? "", "--json"]);
-
-        expect(checkout.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
-            release_id: deployed.release_id,
-            pulled: PINNED,
-            skipped: SKIPPED,
-            next_commands: [],
-          },
-          warnings: SKIPPED_WARNINGS,
-        });
-      });
-
-      it("pulls the release a deployment id names with a credential that may not read variables", async () => {
+      it("pulls with a credential that may not read variables", async () => {
         const project = await aSetUpApp();
         const deployed = await project.deployData();
         const checkout = await aFreshCheckoutOf(project);
         platform.refusesVariableReads();
 
-        const result = await checkout.run(["pull", deployed.deployment_id ?? "", "--json"]);
+        const result = await checkout.run(["pull", "--json"]);
 
         expect(checkout.envelopeOf(result)).toEqual({
           status: "ok",
@@ -274,11 +224,13 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
-            release_id: deployed.release_id,
+            title: `Pulled 2 files from ${deployed.version}`,
+            version: deployed.version,
             pulled: PINNED,
             skipped: SKIPPED,
-            next_commands: [],
+            next_commands: [
+              expectedPublicCliCommand(checkout.againAsRun("deploy --message '<what changed>'")),
+            ],
           },
           warnings: SKIPPED_WARNINGS,
         });
@@ -295,98 +247,8 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
-          message: "Nothing is deployed to a primary origin yet",
+          message: "Nothing is deployed to the project yet",
           hint: `Deploy first with ${expectedPublicCliCommand(`deploy --message '<what changed>' --env staging --server ${MOCK_SERVER_URL} --cwd ${project.path}`)}, then pull.`,
-        });
-      });
-
-      it("fails for a release the server does not hold", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "rel_nope", "--json"]);
-
-        expect(project.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          code: "E_NOT_FOUND",
-          message: "release: not found",
-          details: {
-            status: 404,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/rel_nope$/),
-            body: { code: "rel.not_found", message: "release: not found" },
-          },
-        });
-      });
-
-      it("fails for a deployment the server does not hold", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "dep_nope", "--json"]);
-
-        expect(project.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          code: "E_NOT_FOUND",
-          message: "deployment: not found",
-          details: {
-            status: 404,
-            url: expect.stringMatching(
-              /\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\/dep_nope$/,
-            ),
-            body: { code: "dep.not_found", message: "deployment: not found" },
-          },
-        });
-      });
-
-      it("rejects a target that is neither latest nor an id", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "whatever", "--json"]);
-
-        expect(project.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          code: "E_VALIDATION",
-          message: 'Don\'t know how to pull "whatever".',
-          hint: "Pass 'latest', a release id (rel_…), or a deployment id (dep_…).",
-        });
-      });
-
-      it("rejects a target holding an escape sequence, keeping it raw", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "whatever\u001b[2J", "--json"]);
-
-        expect(project.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          code: "E_VALIDATION",
-          message: 'Don\'t know how to pull "whatever\u001b[2J".',
-          hint: "Pass 'latest', a release id (rel_…), or a deployment id (dep_…).",
-        });
-      });
-
-      it("rejects a release id holding an escape sequence before asking the server", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "rel_\u001b[2J", "--json"]);
-
-        expect(project.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "pull",
-          source: MOCK_SERVER_URL,
-          code: "E_VALIDATION",
-          message: 'Don\'t know how to pull "rel_\u001b[2J".',
-          hint: "Pass 'latest', a release id (rel_…), or a deployment id (dep_…).",
         });
       });
 
@@ -404,47 +266,14 @@ describe("pull", () => {
             command: "pull",
             source: MOCK_SERVER_URL,
             data: {
-              title: `Would write 2 files from ${deployed.release_id} (dry run)`,
-              release_id: deployed.release_id,
+              title: `Would write 2 files from ${deployed.version} (dry run)`,
+              version: deployed.version,
               pulled: PINNED,
               skipped: SKIPPED,
               dry_run: true,
               verb: "write",
               topic: "pull",
               next_commands: [expectedPublicCliCommand(checkout.againAsRun("pull"))],
-            },
-            warnings: SKIPPED_WARNINGS,
-          });
-        });
-
-        it("keeps the target it was given on the real command it suggests", async () => {
-          const project = await aSetUpApp();
-          const deployed = await project.deployData();
-          const checkout = await aFreshCheckoutOf(project);
-
-          const result = await checkout.run([
-            "pull",
-            deployed.release_id ?? "",
-            "--dry-run",
-            "--json",
-          ]);
-
-          expect(checkout.envelopeOf(result)).toEqual({
-            status: "ok",
-            cli_version: cliVersion.version,
-            command: "pull",
-            source: MOCK_SERVER_URL,
-            data: {
-              title: `Would write 2 files from ${deployed.release_id} (dry run)`,
-              release_id: deployed.release_id,
-              pulled: PINNED,
-              skipped: SKIPPED,
-              dry_run: true,
-              verb: "write",
-              topic: "pull",
-              next_commands: [
-                expectedPublicCliCommand(checkout.againAsRun(`pull ${deployed.release_id}`)),
-              ],
             },
             warnings: SKIPPED_WARNINGS,
           });
@@ -470,7 +299,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull"]);
 
-        expect(result).toPrint(`Pulled 2 files from ${deployed.release_id}`);
+        expect(result).toPrint(`Pulled 2 files from ${deployed.version}`);
       });
 
       it("lists every file it wrote", async () => {
@@ -481,7 +310,7 @@ describe("pull", () => {
         const result = await checkout.run(["pull"]);
 
         expect(result).toPrint(
-          "Files written:\n  .zitadel/schemas/human-user.json\n  .zitadel/flows/default-login.json",
+          "Files written:\n  .zitadel/flows/default-login.json\n  .zitadel/schemas/human-user.json",
         );
       });
 
@@ -514,7 +343,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull", "--dry-run"]);
 
-        expect(result).toPrint(`Would write 2 files from ${deployed.release_id} (dry run)`);
+        expect(result).toPrint(`Would write 2 files from ${deployed.version} (dry run)`);
       });
 
       it("lists the files a dry run would write", async () => {
@@ -525,7 +354,7 @@ describe("pull", () => {
         const result = await checkout.run(["pull", "--dry-run"]);
 
         expect(result).toPrint(
-          "Files it would write:\n  .zitadel/schemas/human-user.json\n  .zitadel/flows/default-login.json",
+          "Files it would write:\n  .zitadel/flows/default-login.json\n  .zitadel/schemas/human-user.json",
         );
       });
 
@@ -539,20 +368,12 @@ describe("pull", () => {
         expect(result).toSayOnce(expectedPublicCliCommand(checkout.againAsRun("pull")));
       });
 
-      it("spells out an escape sequence in a target it refuses", async () => {
-        const project = await aSetUpApp();
-
-        const result = await project.run(["pull", "whatever\u001b[2J"]);
-
-        expect(result).toSay('Don\'t know how to pull "whatever\\x1b[2J".');
-      });
-
       it("says nothing is deployed without a full stop", async () => {
         const project = await anUndeployedEnvironment();
 
         const result = await project.run(["pull", "--env", "staging"]);
 
-        expect(result).toSay("Nothing is deployed to a primary origin yet (E_NOT_FOUND)");
+        expect(result).toSay("Nothing is deployed to the project yet (E_NOT_FOUND)");
       });
     });
   });

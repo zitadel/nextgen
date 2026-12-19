@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /**
  * The lifecycle status pill, shared by every resource that has one — users
  * (`active`, `suspended`, `deactivated`, `pending_purge`), teams (`active`,
- * `deactivated`), deployments (`live`, `inactive`) and login flows (`draft`),
+ * `deactivated`) and login flows (`draft`),
  * and by a project's members for access that has `expired`.
  *
  * `Badge` is the design-system component and already carries every
@@ -39,7 +39,6 @@ export type StatusTone = "positive" | "caution" | "critical" | "neutral";
  */
 const STATUS_TONE: Record<string, StatusTone> = {
   active: "positive",
-  live: "positive",
   suspended: "caution",
   pending_purge: "critical",
   expired: "critical",

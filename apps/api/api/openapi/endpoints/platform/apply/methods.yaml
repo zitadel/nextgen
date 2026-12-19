@@ -26,8 +26,8 @@ post:
     overwrite it.
 
     An accepted change answers `200` and is live for the next sign-in. Send
-    `expected_version` to make the write conditional, and `dry_run` to
-    check a change without writing it.
+    `expected_version`, as `getConfiguration` reads it, to make the write
+    conditional, and `dry_run` to check a change without writing it.
 
     The platform's own `publishConfiguration`: the same operation for the platform project, which signs in
     the people who use the console, the CLI and other clients of the platform.
@@ -49,6 +49,27 @@ post:
         application/json:
           schema:
             $ref: ../../apply/apply-response.yaml
+          examples:
+            saved:
+              summary: One schema changed, with a warning
+              value:
+                version: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+                live: true
+                changed: true
+                changes:
+                  - kind: schema
+                    handle: human-user
+                    change: changed
+                resources:
+                  - flow_definition/default-login
+                  - schema/human-user
+                origins:
+                  - https://app.acme.com
+                warnings:
+                  - resource: flow_definition/default-login
+                    rule: required_field_not_collected
+                    field: team
+                    message: no step collects the required field team
     '400':
       $ref: ../../apply/errors/publishConfiguration-bad-request.yaml
     '401':

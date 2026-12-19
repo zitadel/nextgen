@@ -5,10 +5,10 @@ import {
 } from "@/features/project-settings/password-policy";
 
 /**
- * The outcome of reading the project's password policy: the config the
- * release on its primary origins pins, `config` undefined when that release
- * pins none, `deployed: false` when nothing is deployed there, or the API's
- * message when the read failed.
+ * The outcome of reading the project's password policy: the config the live
+ * configuration serves, `config` undefined when it serves none,
+ * `deployed: false` when nothing is deployed to the primary origins, or the
+ * API's message when the read failed.
  */
 export type PasswordPolicyRead =
   | { config: PasswordPolicyConfig | undefined }
@@ -17,7 +17,7 @@ export type PasswordPolicyRead =
 
 /** What the card says while the primary origins serve nothing. */
 const NOT_DEPLOYED =
-  "Nothing is deployed to the primary origins yet. The password policy of the release you deploy applies then.";
+  "Nothing is deployed to the primary origins yet. The password policy you deploy applies then.";
 
 /**
  * The project's policies, read-only: one row per policy the catalog lists,
@@ -43,8 +43,8 @@ export function ProjectPolicies({ password }: { password: PasswordPolicyRead }) 
           <dl className="flex min-w-0 flex-col gap-1.5 text-sm leading-5 text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <dt>Minimum length</dt>
-              {/* The value in foreground against the muted label, as the release
-                  detail's rows: the two sit 6px apart with nothing between them. */}
+              {/* The value in foreground against the muted label: the two sit
+                  6px apart with nothing between them. */}
               <dd className="text-foreground">{rules.minimumLength}</dd>
             </div>
             <div className="flex items-center gap-1.5">

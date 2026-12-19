@@ -97,7 +97,7 @@ test("every page answers as HTML, titled, described, in its size and under its p
   // operation and schema of the API, about 900 KB of HTML, on every one of
   // them; lib/source.ts passes the page its operations and what they
   // reference. The largest pages, listEvents (every event type) and
-  // buildRelease (every kind of config), are about 500 KB.
+  // publishConfiguration (every kind of config), are about 500 KB.
   const budget = 550_000;
   const results = await mapLimit(pages, concurrency, async ({ title, url, description }) => {
     const response = await request.get(url);

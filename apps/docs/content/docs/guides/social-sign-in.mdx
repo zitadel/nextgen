@@ -122,7 +122,7 @@ npx @zitadel/cli@latest deploy
 ```
 
 `--dry-run` prints the diff of the files `connection add` wrote, and `deploy` prints
-`Release sha256:<digest> is now live on <origin>`, with the first 12 digits of the digest. Only deploy once the provider's OAuth client exists.
+`Revision sha256:<digest> is now live on <origin>`, with the first 12 digits of the digest. Only deploy once the provider's OAuth client exists.
 Reload the app: the sign-in, registration and password steps show a "Continue
 with Google" button.
 
@@ -353,7 +353,7 @@ there either way.
 To stop publishing the connection, delete its file before you deploy. Once that
 deploy is live, run `variable rm GOOGLE_CLIENT_ID` and
 `variable rm GOOGLE_CLIENT_SECRET`. Removing the variables first breaks the live
-release, and `deploy` then refuses the connection. Keep the file while another
+configuration, and `deploy` then refuses the connection. Keep the file while another
 user schema or flow still offers the provider.
 
 Password and passkey sign-in are switched with `sign-in password` and

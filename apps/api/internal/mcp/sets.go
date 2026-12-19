@@ -20,7 +20,7 @@ import (
 // A set is the operations of one of the spec's tags, named in snake_case
 // (connections), or all of them (all). A tool too heavy for a list
 // every session carries (toolBudget) is in no tag's set: it is in a set of
-// its own, named after its operation (build_release), and listed only where
+// its own, named after its operation (publish_configuration), and listed only where
 // the URL names that set. The platform's own operations (platform,
 // platform_accounts) are listed only where the URL names their set too, but
 // for a person's own, such as getMyPlatformUser (operation.optIn).

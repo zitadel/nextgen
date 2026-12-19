@@ -81,7 +81,7 @@ const NOT_A_RESOURCE_REFUSAL = {
 export default class Apply extends Telemetered(ChangeCommand) {
   static override description =
     "Save your local configuration and make it live.\n\nSaves .zitadel/, or the one file you name, to the project, and it is live at once. Nothing the folder does not hold is removed. The save is refused only for what is wrong with the files it saves; what it leaves wrong elsewhere comes back as a warning, and --strict refuses on those too. It never overwrites what was changed through the API or the console since your files last saved it, unless you pass --force. Use --dry-run to check without saving.";
-  static override group = CommandGroups.releases;
+  static override group = CommandGroups.configuration;
   static override groupOrder = 1;
 
   static override examples = [

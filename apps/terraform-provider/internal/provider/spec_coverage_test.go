@@ -29,7 +29,7 @@ type operationCoverage struct {
 	// a sent object too.
 	sends []string
 	// opaque are fields whose content users write as JSON and the provider
-	// passes through, such as a release's documents; their content is not
+	// passes through, such as the configuration's documents; their content is not
 	// checked.
 	opaque []string
 	// skips are the fields the provider leaves out on purpose, with why.
@@ -57,32 +57,19 @@ var apiCoverage = map[string]operationCoverage{
 	"setVariables":        {sends: []string{"?kind"}},
 	"getVariable":         {sends: []string{"?kind"}},
 	"deleteVariable":      {sends: []string{"?kind"}},
-	"buildRelease": {
-		sends: []string{"bundle", "message", "git_sha", "git_dirty"},
+	"publishConfiguration": {
+		sends: []string{"bundle", "message", "git_sha", "git_dirty", "force"},
 		opaque: []string{
 			"bundle.schemas", "bundle.flow_definitions", "bundle.connections", "bundle.applications",
 			"bundle.policies", "bundle.branding", "bundle.oauth",
 		},
-	},
-	"getRelease": {},
-	"createDeployment": {
-		sends: []string{"release_id", "targets", "ttl", "reason", "message"},
 		skips: map[string]string{
-			"content_hash":           "release_id names the release",
-			"expected_deployment_id": "a deployment made outside Terraform is the one Terraform replaces",
+			"expected_version": "a save made outside Terraform is the one Terraform saves over",
+			"dry_run":          "a plan shows the change; an apply makes it",
+			"strict":           "a warning is a Terraform warning; the apply goes through",
 		},
 	},
-	"getDeployment": {},
-	"listDeployments": {
-		sends: []string{"?origin", "?live"},
-		skips: map[string]string{
-			"?release_id": "the provider asks which deployment one origin serves, whatever its release",
-			"?expand":     "the deployment's release_id is enough",
-			"?limit":      "the live view of one origin holds at most one deployment",
-			"?page_token": "the live view of one origin holds at most one deployment",
-		},
-	},
-	"removeProjectPreview": {sends: []string{"origin"}},
+	"getConfiguration": {},
 	"createUser": {
 		sends:  []string{"?lifecycle_owner_team_id", "schema"},
 		opaque: []string{"attributes"},

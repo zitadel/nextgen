@@ -1,4 +1,4 @@
-import { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
+import { ConfigurationService, SchemaService, UserService, VariableService } from "@/lib/backend";
 import type { StepContext } from "@/lib/publish/pipeline";
 import { type ConfigStore, type ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
@@ -16,10 +16,9 @@ export type StepContextOverrides = Partial<StepContext>;
  *
  * @remarks
  * The bundle is built from the configuration and the store the context ends
- * up with, unless the overrides give one; without a configuration it is empty,
- * as a release of nothing cannot be built.
+ * up with, unless the overrides give one; without a configuration it is empty.
  *
- * The deployment, variable, schema and user services run on a real
+ * The configuration, variable, schema and user services run on a real
  * {@link testClient}, so a test answers what they send through its `server`
  * fixture, and a request it did not answer fails it.
  *
@@ -32,7 +31,7 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
   const store = fields.store ?? new MemoryStore();
   return {
     cwd: "/tmp/project",
-    deployments: new DeploymentService(client, PROJECT_ID),
+    configuration: new ConfigurationService(client, PROJECT_ID),
     variables: new VariableService(client, PROJECT_ID),
     schemas: new SchemaService(client, PROJECT_ID),
     users: new UserService(client, PROJECT_ID),
@@ -53,7 +52,7 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
 }
 
 /**
- * What a release built from the configuration carries.
+ * What a bundle built from the configuration carries.
  *
  * @param config - The configuration, or undefined for none.
  * @param store - Where its `$file` references are read.

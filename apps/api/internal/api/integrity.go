@@ -89,7 +89,7 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 	if h.integrityService == nil {
 		return nil, domain.ErrNotImplemented()
 	}
-	bundle, err := mapBuildReleaseRequest(projectID, &api.BuildReleaseRequest{Bundle: req.Bundle})
+	bundle, err := mapConfigurationBundle(projectID, req.Bundle)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +99,13 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 		Strict:    req.Strict.Or(false),
 		FromFiles: true,
 		Force:     req.Force.Or(false),
+		GitDirty:  req.GitDirty.Or(false),
+	}
+	if message, set := req.Message.Get(); set {
+		input.Message = &message
+	}
+	if sha, set := req.GitSha.Get(); set {
+		input.GitSHA = &sha
 	}
 	if version, set := req.ExpectedVersion.Get(); set {
 		input.ExpectedVersion = &version
@@ -125,7 +132,27 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 			warnings[i].Field = api.NewOptString(warning.Field)
 		}
 	}
-	return &api.ApplyResponse{Version: output.Version, Live: !input.DryRun, Resources: resources, Warnings: warnings}, nil
+	changes := make([]api.ConfigurationChange, len(output.Changes))
+	for i, change := range output.Changes {
+		changes[i] = api.ConfigurationChange{
+			Kind:   api.ReleasePointerKind(change.Kind.String()),
+			Handle: change.Handle,
+			Change: api.ConfigurationChangeChange(change.Change),
+		}
+	}
+	origins := make([]api.Origin, len(output.Origins))
+	for i, origin := range output.Origins {
+		origins[i] = api.Origin(origin)
+	}
+	return &api.ApplyResponse{
+		Version:   output.Version,
+		Live:      !input.DryRun,
+		Changed:   output.Changed,
+		Changes:   changes,
+		Resources: resources,
+		Origins:   origins,
+		Warnings:  warnings,
+	}, nil
 }
 
 type integrityVersionKey struct{}

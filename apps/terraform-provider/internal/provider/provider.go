@@ -125,7 +125,7 @@ func (p *zitadelProvider) Metadata(_ context.Context, _ provider.MetadataRequest
 
 func (p *zitadelProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The Zitadel provider manages projects, their configuration releases and deployments, " +
+		MarkdownDescription: "The Zitadel provider manages projects, the configuration they serve, " +
 			"and the users, teams and role assignments in them, through the Zitadel API.",
 		Attributes: map[string]schema.Attribute{
 			"url": schema.StringAttribute{
@@ -199,8 +199,7 @@ func (p *zitadelProvider) Resources(_ context.Context) []func() resource.Resourc
 		newProjectResource,
 		newProjectOriginResource,
 		newVariableResource,
-		newReleaseResource,
-		newDeploymentResource,
+		newConfigurationResource,
 		newUserResource,
 		newTeamResource,
 		newTeamMembershipResource,

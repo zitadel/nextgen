@@ -14,7 +14,7 @@ import { warnings } from "@/lib/ui";
 import type { JsonObject, JsonValue } from "@/lib/zitadel";
 import { aConfig, aLoginFlow, aUserSchema } from "@tests/helpers/config";
 import { answering, answeringPages, refusal, type Sent } from "@tests/helpers/api-answers";
-import { aDeployment } from "@tests/helpers/records";
+import { aLiveConfiguration } from "@tests/helpers/records";
 import { aStepContext } from "@tests/helpers/step-context";
 import type { StepContext } from "@/lib/publish/pipeline";
 
@@ -37,7 +37,7 @@ const UNFINISHED = "Could not finish checking existing users";
  * The warning the credential check gives when it cannot compare with the live release.
  */
 const CREDENTIALS_SKIPPED =
-  "Skipped the check for users whose only way to sign in this release disables: the live release's schemas could not be read.";
+  "Skipped the check for users whose only way to sign in this change disables: the live configuration's schemas could not be read.";
 
 /**
  * A user of the project, as the fake platform holds one.
@@ -75,11 +75,11 @@ type Platform = Readonly<{
    */
   listing?: readonly Listed[];
   /**
-   * The schema revisions the live release pins; nothing is deployed when left out.
+   * The schema revisions the project serves; nothing is deployed when left out.
    */
   pinned?: readonly string[];
   /**
-   * Whether the live release pins no flow, and so serves no sign-in.
+   * Whether the project serves no flow, and so no sign-in.
    */
   pinsNoFlow?: boolean;
   /**
@@ -190,7 +190,7 @@ function aPlatform(server: SetupServer, platform: Platform = {}): Received {
     }
     return undefined;
   };
-  answeringPages(server, "listDeployments", { deployments: liveOn(platform) });
+  answering(server, "getConfiguration", liveOn(platform));
   return {
     queried: answering(server, "queryUsers", ({ body }) => {
       return pageOf(platform, users, body);
@@ -299,15 +299,15 @@ function pageOf(platform: Platform, users: readonly AUser[], query: QueryUsersBo
 }
 
 /**
- * The deployments live on the primary origins: one serving a release that
- * pins `platform.pinned`, or none when nothing is deployed.
+ * What the primary origins serve: a configuration holding `platform.pinned`,
+ * or nothing when nothing is deployed.
  *
  * @param platform - What the platform holds.
- * @returns The deployments.
+ * @returns The configuration read's answer.
  */
 function liveOn(platform: Platform) {
   if (platform.pinned === undefined) {
-    return [];
+    return aLiveConfiguration({ version: null, applied_at: null });
   }
   const schemas = platform.pinned.map((revision_id) => {
     return { kind: "schema" as const, handle: "human-user", revision_id };
@@ -315,7 +315,7 @@ function liveOn(platform: Platform) {
   const flows = platform.pinsNoFlow
     ? []
     : [{ kind: "flow_definition" as const, handle: "default-login", revision_id: "fl_1" }];
-  return [aDeployment({ release: { pointers: [...schemas, ...flows] } })];
+  return aLiveConfiguration({ resources: [...schemas, ...flows] });
 }
 
 /**
@@ -909,7 +909,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          'of "human-user" is on a schema no flow in this release uses (1 of them has an SSO link)',
+          'of "human-user" is on a schema no flow in this change uses (1 of them has an SSO link)',
         ),
       ]);
     });
@@ -932,7 +932,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          '2 existing users of "human-user" are on a schema no flow in this release uses (1 of them has an SSO link)',
+          '2 existing users of "human-user" are on a schema no flow in this change uses (1 of them has an SSO link)',
         ),
       ]);
     });
@@ -967,7 +967,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          '2 existing users of "human-user" are on a schema no flow in this release uses (2 of them have an SSO link)',
+          '2 existing users of "human-user" are on a schema no flow in this change uses (2 of them have an SSO link)',
         ),
       ]);
     });
@@ -985,7 +985,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          '1 existing user of "human-user" is on a schema no flow in this release uses, so they cannot sign in',
+          '1 existing user of "human-user" is on a schema no flow in this change uses, so they cannot sign in',
         ),
       ]);
     });
@@ -1044,7 +1044,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          '1 existing user of "human-user" is on a schema no flow in this release uses (1 of them has an SSO link)',
+          '1 existing user of "human-user" is on a schema no flow in this change uses (1 of them has an SSO link)',
         ),
       ]);
     });
@@ -1089,7 +1089,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          'of "" is on a schema no flow in this release uses (1 of them has an SSO link)',
+          'of "" is on a schema no flow in this change uses (1 of them has an SSO link)',
         ),
       ]);
     });
@@ -1111,7 +1111,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          '2 existing users of "human-user" are on a schema no flow in this release uses (1 of them has an SSO link)',
+          '2 existing users of "human-user" are on a schema no flow in this change uses (1 of them has an SSO link)',
         ),
       ]);
     });
@@ -1571,7 +1571,7 @@ describe("lockoutStep", () => {
       const said = await everythingSaid(context);
 
       expect(said).toEqual([
-        '1 of 3 existing users of "human-user" can only sign in with passkey, which this release disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
+        '1 of 3 existing users of "human-user" can only sign in with passkey, which this change disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
       ]);
     });
 
@@ -1596,7 +1596,7 @@ describe("lockoutStep", () => {
       const said = await everythingSaid(context);
 
       expect(said).toEqual([
-        '1 of 3 existing users of "human-user" can only sign in with passkey, which this release disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
+        '1 of 3 existing users of "human-user" can only sign in with passkey, which this change disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
       ]);
     });
 
@@ -1656,7 +1656,7 @@ describe("lockoutStep", () => {
       );
 
       expect(warnings).toEqual([
-        '1 of 3 existing users of "human-user" can only sign in with sso, which this release disables, so they cannot sign in after it. Keep sso enabled until they have another way in.',
+        '1 of 3 existing users of "human-user" can only sign in with sso, which this change disables, so they cannot sign in after it. Keep sso enabled until they have another way in.',
       ]);
     });
 
@@ -1690,7 +1690,7 @@ describe("lockoutStep", () => {
         );
 
         expect(warnings).toEqual([
-          '1 of 3 existing users of "human-user" can only sign in with passkey, which this release disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
+          '1 of 3 existing users of "human-user" can only sign in with passkey, which this change disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
         ]);
       },
     );
@@ -1704,7 +1704,7 @@ describe("lockoutStep", () => {
       );
 
       expect(warnings).toEqual([
-        expect.stringContaining("can only sign in with passkey or password, which this release"),
+        expect.stringContaining("can only sign in with passkey or password, which this change"),
       ]);
     });
 
@@ -1931,7 +1931,7 @@ describe("lockoutStep", () => {
 
       expect(said).toEqual([
         expect.stringContaining(
-          "can only sign in with passkey or password, which this release disables, so they cannot sign in after it. Keep them enabled",
+          "can only sign in with passkey or password, which this change disables, so they cannot sign in after it. Keep them enabled",
         ),
       ]);
     });
@@ -1975,7 +1975,7 @@ describe("lockoutStep", () => {
       const said = await everythingSaid(context);
 
       expect(said).toEqual([
-        'at least 1 of 3 existing users of "human-user" can only sign in with passkey, which this release disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
+        'at least 1 of 3 existing users of "human-user" can only sign in with passkey, which this change disables, so they cannot sign in after it. Keep passkey enabled until they have another way in.',
         "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
       ]);
     });
@@ -1987,7 +1987,7 @@ describe("lockoutStep", () => {
         [],
       ],
       ["the schemas cannot be read", { pinned: [HUMAN] }, ["listSchemas"]],
-      ["the live release cannot be read", { listing: liveListing }, ["listDeployments"]],
+      ["the live configuration cannot be read", { listing: liveListing }, ["getConfiguration"]],
     ])("says the check was skipped when %s", async ([_why, platform, failing], { server }) => {
       aPlatform(server, { users, ...platform });
       for (const operation of failing) {

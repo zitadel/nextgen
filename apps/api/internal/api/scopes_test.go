@@ -142,8 +142,9 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 			if projectReads[apigen.OperationName(name)] {
 				usable["project.read"] = true
 			}
-			// A release is built with the scope of each kind its bundle holds.
-			if apigen.OperationName(name) == apigen.BuildReleaseOperation {
+			// A configuration is saved with the scope of each kind its
+			// bundle holds.
+			if apigen.OperationName(name) == apigen.PublishConfigurationOperation {
 				for _, scope := range buildKindScopes {
 					usable[scope] = true
 				}
@@ -151,8 +152,8 @@ func TestPersonScopesAreScopesAPersonsTokenCanUse(t *testing.T) {
 		}
 	}
 	// oauth_settings.write is named by no operation's document: the
-	// buildRelease handler asks for it when a bundle holds OAuth settings.
-	assert.Contains(t, person, "oauth_settings.write", "a person's token can build a release with OAuth settings")
+	// publishConfiguration handler asks for it when a bundle holds OAuth settings.
+	assert.Contains(t, person, "oauth_settings.write", "a person's token can apply OAuth settings")
 	for _, scope := range person {
 		assert.Contains(t, declared, scope)
 		assert.True(t, usable[scope], "%s is named by no operation that takes a person's token", scope)

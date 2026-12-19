@@ -13,7 +13,7 @@ import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
  * Fix: Change the slug in the file named, or delete one of the two files.
  *
  * Origin: #2790; the build bundle's handle rules in
- * `apps/api/api/openapi/endpoints/releases/build/configuration-bundle.yaml`.
+ * `apps/api/api/openapi/endpoints/configuration/configuration-bundle.yaml`.
  */
 export const DUPLICATE_SLUG: Rule = defineRule({
   id: "application/duplicate-slug",

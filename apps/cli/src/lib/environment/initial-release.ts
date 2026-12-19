@@ -4,10 +4,10 @@ import { warnings } from "@/lib/ui";
 import type { InitialDeployment, InitialReleaseInput } from "./types";
 
 /**
- * The first release of a project nothing has been deployed to.
+ * The first deploy of a project nothing has been deployed to.
  *
  * Temporary: `project create` offers this deploy until a project is
- * created with its first release, and it goes with it.
+ * created with its first configuration, and it goes with it.
  */
 export class InitialRelease {
   /** What to publish, to whom, and how the run reports. */
@@ -29,10 +29,10 @@ export class InitialRelease {
 
   /**
    * Publish `.zitadel/` to a project nothing has been deployed to, the way
-   * `deploy` does: build the bundle, validate it, create the release and
-   * deploy it to every primary origin. `deploy`'s diff step is left out,
-   * because there is no live release to diff against, and so is its
-   * optimistic guard, because there is no deployment to race with.
+   * `deploy` does: build the bundle, validate it and make it live on every
+   * primary origin. `deploy`'s diff step is left out, because there is no
+   * live configuration to diff against, and so is its guard, because there
+   * is nothing to race with.
    *
    * @returns What was published.
    * @throws When the bundle does not validate or the platform refuses it.
@@ -52,17 +52,13 @@ export class InitialRelease {
       warnings.report(warning);
     }
     input.narrate(prepared.notices);
-    const { release, deployment } = await publisher.deployInitial({
+    const applied = await publisher.deployInitial({
       prepared,
       message: input.message,
     });
     return {
-      releaseId: release.id,
-      contentHash: release.content_hash,
-      deploymentId: deployment.id,
-      origins: deployment.targets.map((target) => {
-        return target.origin;
-      }),
+      version: applied.version,
+      origins: applied.origins,
     };
   }
 }

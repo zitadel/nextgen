@@ -96,17 +96,11 @@ describe("variable telemetry dimensions", () => {
 
   it("covers every variable command that has a dimension to record", async () => {
     const recorded = await recordedDimensions();
-    expect([...recorded.keys()].sort()).toEqual([
-      "get.ts",
-      "list.ts",
-      "resolve.ts",
-      "rm.ts",
-      "set.ts",
-    ]);
+    expect([...recorded.keys()].sort()).toEqual(["get.ts", "list.ts", "rm.ts", "set.ts"]);
     // `rm` records none: with no per-command shape to report, the lifecycle
     // events already carry everything true of the run.
     expect(recorded.get("rm.ts")).toEqual([]);
-    for (const command of ["get.ts", "list.ts", "resolve.ts", "set.ts"]) {
+    for (const command of ["get.ts", "list.ts", "set.ts"]) {
       expect(recorded.get(command)?.length, `${command} records no dimensions`).toBeGreaterThan(0);
     }
   });

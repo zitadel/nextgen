@@ -9,13 +9,6 @@ type AddProjectOriginParams struct {
 	ProjectID ProjectID
 }
 
-// BuildReleaseParams is parameters of buildRelease operation.
-type BuildReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -83,13 +76,6 @@ type CreateAuthAttemptHandoffParams struct {
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
-}
-
-// CreateDeploymentParams is parameters of createDeployment operation.
-type CreateDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
 }
 
 // CreateFlowParams is parameters of createFlow operation.
@@ -179,13 +165,6 @@ type CreatePlatformUserPasskeyRegistrationParams struct {
 
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
-// CreateReleaseParams is parameters of createRelease operation.
-type CreateReleaseParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
@@ -471,6 +450,13 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetConfigurationParams is parameters of getConfiguration operation.
+type GetConfigurationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // GetConnectionParams is parameters of getConnection operation.
 type GetConnectionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -499,16 +485,6 @@ type GetDelegationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-}
-
-// GetDeploymentParams is parameters of getDeployment operation.
-type GetDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
 }
 
 // GetEventParams is parameters of getEvent operation.
@@ -591,8 +567,8 @@ type GetOAuthSettingsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
-	// `buildRelease` (`POST /releases/build`) or `getRelease` (`GET /releases/{release_id}`) returns.
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` resource that
+	// `getConfiguration` (`GET /configuration`) lists.
 	OAuthSettingsID string
 }
 
@@ -643,13 +619,6 @@ type GetPlatformDelegationParams struct {
 	DelegationID DelegationID
 }
 
-// GetPlatformDeploymentParams is parameters of getPlatformDeployment operation.
-type GetPlatformDeploymentParams struct {
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
 // GetPlatformEventParams is parameters of getPlatformEvent operation.
 type GetPlatformEventParams struct {
 	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /events`) returns.
@@ -673,8 +642,8 @@ type GetPlatformFlowStepParams struct {
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
 type GetPlatformOAuthSettingsParams struct {
-	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
-	// `buildRelease` (`POST /releases/build`) or `getRelease` (`GET /releases/{release_id}`) returns.
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` resource that
+	// `getConfiguration` (`GET /configuration`) lists.
 	OAuthSettingsID string
 }
 
@@ -688,13 +657,6 @@ type GetPlatformPolicyParams struct {
 type GetPlatformPolicyRevisionParams struct {
 	// The identifier of the policy revision.
 	RevisionID PolicyRevisionID
-}
-
-// GetPlatformReleaseParams is parameters of getPlatformRelease operation.
-type GetPlatformReleaseParams struct {
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
 }
 
 // GetPlatformSchemaParams is parameters of getPlatformSchema operation.
@@ -813,16 +775,6 @@ type GetProjectClaimWindowParams struct {
 	ChallengeID ChallengeID
 }
 
-// GetReleaseParams is parameters of getRelease operation.
-type GetReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
-}
-
 // GetRoleAssignmentParams is parameters of getRoleAssignment operation.
 type GetRoleAssignmentParams struct {
 	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
@@ -936,41 +888,6 @@ type ListConnectionRevisionsParams struct {
 	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
 	// `queryConnections` (`POST /connections/query`) lists.
 	ConnectionID string
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
-type ListDeploymentVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
-// ListDeploymentsParams is parameters of listDeployments operation.
-type ListDeploymentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
-	// records it. An origin no deployment targeted answers an empty list, not an error.
-	Origin OptOrigin `json:",omitempty,omitzero"`
-	// Narrows the list to the deployments of this release: the `id` that `createRelease`
-	// (`POST /releases`) returns or `listReleases` (`GET /releases`) lists. A release with nothing to
-	// list, one never deployed, one no longer served with `live=true`, or one of another project, answers
-	// an empty list, not an error.
-	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
-	// Lists what each target serves now instead of the history. Defaults to `false`.
-	Live OptBool `json:",omitempty,omitzero"`
-	// Related objects to embed on each returned deployment.
-	Expand []DeploymentExpand `json:",omitempty"`
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -1254,35 +1171,6 @@ type ListPlatformConnectionRevisionsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
-// ListPlatformDeploymentVariablesParams is parameters of listPlatformDeploymentVariables operation.
-type ListPlatformDeploymentVariablesParams struct {
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
-// ListPlatformDeploymentsParams is parameters of listPlatformDeployments operation.
-type ListPlatformDeploymentsParams struct {
-	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
-	// records it. An origin no deployment targeted answers an empty list, not an error.
-	Origin OptOrigin `json:",omitempty,omitzero"`
-	// Narrows the list to the deployments of this release: the `id` that `createRelease`
-	// (`POST /releases`) returns or `listReleases` (`GET /releases`) lists. A release with nothing to
-	// list, one never deployed, one no longer served with `live=true`, or one of another project, answers
-	// an empty list, not an error.
-	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
-	// Lists what each target serves now instead of the history. Defaults to `false`.
-	Live OptBool `json:",omitempty,omitzero"`
-	// Related objects to embed on each returned deployment.
-	Expand []DeploymentExpand `json:",omitempty"`
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
 // ListPlatformEventsParams is parameters of listPlatformEvents operation.
 type ListPlatformEventsParams struct {
 	// Only events of this category. Repeat the parameter to match any of several categories.
@@ -1382,33 +1270,6 @@ type ListPlatformPoliciesParams struct {
 type ListPlatformPolicyRevisionsParams struct {
 	// The identifier of the policy, shared by all of its revisions.
 	PolicyID PolicyID
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListPlatformPreviewsParams is parameters of listPlatformPreviews operation.
-type ListPlatformPreviewsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListPlatformReleasesParams is parameters of listPlatformReleases operation.
-type ListPlatformReleasesParams struct {
-	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
-	// project holds at most one release per digest, so the result has one entry or none.
-	//
-	// A digest no release of the project carries answers an empty list, not an error: the filter asks
-	// which release has this content, and "none" is a valid answer. Paths never take a digest; read the
-	// matched entry's `id` and use that.
-	ContentHash OptReleaseContentHash `json:",omitempty,omitzero"`
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -1535,39 +1396,6 @@ type ListProjectMembersParams struct {
 	ProjectID ProjectID
 	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
 	Role OptListProjectMembersRole `json:",omitempty,omitzero"`
-}
-
-// ListProjectPreviewsParams is parameters of listProjectPreviews operation.
-type ListProjectPreviewsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListReleasesParams is parameters of listReleases operation.
-type ListReleasesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
-	// project holds at most one release per digest, so the result has one entry or none.
-	//
-	// A digest no release of the project carries answers an empty list, not an error: the filter asks
-	// which release has this content, and "none" is a valid answer. Paths never take a digest; read the
-	// matched entry's `id` and use that.
-	ContentHash OptReleaseContentHash `json:",omitempty,omitzero"`
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
 // ListSchemasParams is parameters of listSchemas operation.
@@ -1925,13 +1753,6 @@ type RemoveProjectOriginParams struct {
 	ProjectID ProjectID
 }
 
-// RemoveProjectPreviewParams is parameters of removeProjectPreview operation.
-type RemoveProjectPreviewParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
 // RevokeDelegationParams is parameters of revokeDelegation operation.
 type RevokeDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
@@ -1987,13 +1808,6 @@ type RevokePlatformDelegationParams struct {
 	DelegationID DelegationID
 }
 
-// RevokePlatformReleaseParams is parameters of revokePlatformRelease operation.
-type RevokePlatformReleaseParams struct {
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
-}
-
 // RevokePlatformSessionParams is parameters of revokePlatformSession operation.
 type RevokePlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
@@ -2007,16 +1821,6 @@ type RevokePlatformUserConsentsParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
-}
-
-// RevokeReleaseParams is parameters of revokeRelease operation.
-type RevokeReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
-	ReleaseID ReleaseID
 }
 
 // RevokeSessionParams is parameters of revokeSession operation.
@@ -2038,23 +1842,6 @@ type RevokeUserConsentsParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
-}
-
-// RollbackDeploymentParams is parameters of rollbackDeployment operation.
-type RollbackDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
-}
-
-// RollbackPlatformDeploymentParams is parameters of rollbackPlatformDeployment operation.
-type RollbackPlatformDeploymentParams struct {
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
-	DeploymentID DeploymentID
 }
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.

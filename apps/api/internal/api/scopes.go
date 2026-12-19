@@ -76,9 +76,9 @@ var PersonScopes = sync.OnceValues(func() ([]string, error) {
 				if projectReads[name] && slices.Contains(named, scopeProjectWrite) {
 					named = append(slices.Clone(named), scopeProjectRead)
 				}
-				// A release is built with the scope of each kind its bundle
-				// holds, which the handler checks ([buildKindScopes]).
-				if name == api.BuildReleaseOperation && len(named) > 0 {
+				// A configuration is saved with the scope of each kind its
+				// bundle holds, which the handler checks ([buildKindScopes]).
+				if name == api.PublishConfigurationOperation && len(named) > 0 {
 					named = append(slices.Clone(named), buildKindScopes...)
 				}
 				for _, scope := range named {

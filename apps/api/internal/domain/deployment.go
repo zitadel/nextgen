@@ -124,6 +124,19 @@ type DeploymentMetadata struct {
 	RollbackTo     *string         `json:"rollback_to"`
 	DeployedBy     *string         `json:"deployed_by"`
 	DeployedByType *EventActorType `json:"deployed_by_type"`
+	// GitSHA names the commit the apply sent its files from, and GitDirty
+	// says they differed from it. A configuration applied again keeps the
+	// record of the apply that made it live, so these describe that apply.
+	GitSHA   *string `json:"git_sha"`
+	GitDirty bool    `json:"git_dirty"`
+}
+
+// CleanerProvenance reports whether next names a committed tree where m
+// names no commit or a dirty one. An apply of the configuration already live
+// is still recorded then, so a reader of what is live gets a commit to diff
+// against instead of a tree nobody can check out.
+func (m DeploymentMetadata) CleanerProvenance(next DeploymentMetadata) bool {
+	return next.GitSHA != nil && !next.GitDirty && (m.GitSHA == nil || m.GitDirty)
 }
 
 // DeploymentTarget is one origin a deployment covered.

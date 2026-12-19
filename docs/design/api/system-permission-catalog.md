@@ -636,15 +636,12 @@ waits for `PATCH /role_assignments/{role_assignment_id}`. They were called
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
-Three do not, each where its gate asks `editor` (the `open` rows of
+Some do not, each where its gate asks `editor` (the `open` rows of
 `authz_contract_internal_test.go`):
 
 - `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
   removes a variable under the same scope, and whoever may overwrite a value
   can already destroy it, so a second scope would protect nothing.
-- `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
-  `release.write`. One ends a preview early and keeps its deployments; the
-  other marks a release revoked and keeps it.
 
 **Project invitations take the role assignment scopes.** An invitation to a project
 ([ADR 086](../../adrs/086-invitations.md)) ends in a role assignment, and its gate asks

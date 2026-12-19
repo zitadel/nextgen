@@ -29,9 +29,7 @@ const ALREADY_ENABLED = "The OAuth authorization server is already enabled";
 /**
  * What to do once the switch is on.
  */
-const NEXT_ACTIONS = [
-  "See the diff with a dry run, then publish the switch with the next release.",
-];
+const NEXT_ACTIONS = ["See the diff with a dry run, then publish the switch with the next deploy."];
 
 describe("settings oauth enable", () => {
   describe("against an invalid server", () => {

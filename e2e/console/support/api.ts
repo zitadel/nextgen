@@ -146,138 +146,57 @@ export async function withErrorBody<T>(call: Promise<T>): Promise<T> {
 }
 
 /**
- * Builds a release pinning the newest revision of every user schema and login
- * flow the instance seeds. Releases are assembled by the CLI from a
+ * Makes `origin` a primary origin of the instance's project and applies a
+ * configuration to every primary origin: the schemas and login flows the
+ * project serves now, read back and sent again, with OAuth settings when
+ * `oauth` is set. The configuration is assembled by the CLI from a
  * repository, so a spec arranges one here rather than through the read-only
- * screens. Returns the release id and the handles it pinned.
+ * screens. The pattern stays: the project admits loopback origins without
+ * one, so the console and the other specs, all on localhost, are unaffected.
+ * Returns the version the project serves after the apply.
  */
-export async function createRelease(
+export async function applyConfiguration(
   zitadel: ConnectedZitadel,
-  message: string,
-): Promise<{ id: string; message: string; handles: string[] }> {
-  const projectId = zitadel.handle.projectId;
-  const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
-  ]);
-  const release = await withErrorBody(
-    zitadel.api.createRelease(projectId, {
-      message,
-      pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
-      ],
-    }),
-  );
-  return {
-    id: release.id,
-    message: release.metadata.message ?? "",
-    handles: release.pointers.map((pointer) => pointer.handle),
-  };
-}
-
-/**
- * Makes `origin` a primary origin of the instance's project and deploys the
- * release to every primary origin. The pattern stays: the project admits
- * loopback origins without one, so the console and the other specs, all on
- * localhost, are unaffected. Adding the same pattern again is idempotent.
- */
-export async function deployToPrimary(
-  zitadel: ConnectedZitadel,
-  releaseId: string,
-  origin: string,
-): Promise<{ id: string }> {
+  { message, origin, oauth = false }: { message: string; origin: string; oauth?: boolean },
+): Promise<{ version: string }> {
   await addPrimaryOrigin(zitadel, origin);
-  return withErrorBody(
-    zitadel.api.createDeployment(zitadel.handle.projectId, {
-      release_id: releaseId,
-      targets: "primary",
+  const projectId = zitadel.handle.projectId;
+  const live = await withErrorBody(zitadel.api.getConfiguration(projectId));
+  const revisionsOf = (kind: string) =>
+    live.resources
+      .filter((resource) => resource.kind === kind)
+      .map((resource) => resource.revision_id);
+  const [schemas, flows] = await Promise.all([
+    Promise.all(
+      revisionsOf("schema").map((id) => withErrorBody(zitadel.api.getSchema(projectId, id))),
+    ),
+    Promise.all(
+      revisionsOf("flow_definition").map((id) =>
+        withErrorBody(zitadel.api.getFlowDefinition(projectId, id)),
+      ),
+    ),
+  ]);
+  const applied = await withErrorBody(
+    zitadel.api.publishConfiguration(projectId, {
+      message,
+      bundle: {
+        schemas: schemas.map((schema) => schema.schema),
+        flow_definitions: flows.map((flow) => flow.flow_definition),
+        ...(oauth ? { oauth: { enabled: true } } : {}),
+      },
     }),
   );
+  return { version: applied.version };
 }
 
 /**
- * Adds a primary origin to the instance's project. The console has no screen
- * for origins yet, and `primary` deploys need one to resolve to.
+ * Adds a primary origin to the instance's project, which an apply needs to
+ * serve its configuration on.
  */
-export async function addPrimaryOrigin(zitadel: ConnectedZitadel, origin: string): Promise<void> {
+async function addPrimaryOrigin(zitadel: ConnectedZitadel, origin: string): Promise<void> {
   await withErrorBody(
     zitadel.api.addProjectOrigin(zitadel.handle.projectId, { pattern: origin, kind: "primary" }),
   );
-}
-
-/**
- * Builds a release unlike any other on the instance: it pins the seeded
- * schemas and flows plus a branding revision published here with a template
- * of its own. A release is one per pinned set, so two calls give two
- * releases, which is what a rollback or a revoke needs.
- */
-export async function createDistinctRelease(
-  zitadel: ConnectedZitadel,
-  message: string,
-): Promise<{ id: string; message: string }> {
-  const projectId = zitadel.handle.projectId;
-  const [schemas, flows, branding] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
-    withErrorBody(
-      zitadel.api.publishBranding(projectId, {
-        liquid_template: `<zl-page-shell>${message} {% mandatory_gates %}</zl-page-shell>`,
-      }),
-    ),
-  ]);
-  const release = await withErrorBody(
-    zitadel.api.createRelease(projectId, {
-      message,
-      pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
-        { kind: "branding" as const, revision_id: branding.id },
-      ],
-    }),
-  );
-  return { id: release.id, message: release.metadata.message ?? "" };
-}
-
-/**
- * Builds a release like {@link createRelease} that also pins OAuth settings
- * with the authorization server on. Those are published only by a release
- * build, so a build of the settings alone mints the revision first.
- */
-export async function createOAuthRelease(
-  zitadel: ConnectedZitadel,
-  message: string,
-): Promise<{ id: string }> {
-  const projectId = zitadel.handle.projectId;
-  const built = await withErrorBody(
-    zitadel.api.buildRelease(projectId, { bundle: { oauth: { enabled: true } } }),
-  );
-  const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
-  if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
-  const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
-  ]);
-  const release = await withErrorBody(
-    zitadel.api.createRelease(projectId, {
-      message,
-      pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
-        { kind: "oauth" as const, revision_id: oauth.revision_id },
-      ],
-    }),
-  );
-  return { id: release.id };
 }
 
 /**

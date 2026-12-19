@@ -317,7 +317,7 @@ describe("the follow-ups of a failure", () => {
 describe("the follow-ups of a failure raised while a flag parsed", () => {
   it("carry the environment and server the command line named", async () => {
     const cmd = new FailingWhileParsing(true, [
-      "release",
+      "schema",
       "--env",
       "production",
       "--server",
@@ -327,13 +327,13 @@ describe("the follow-ups of a failure raised while a flag parsed", () => {
     ]);
 
     await cmd.failParsing(
-      new ZitadelError("E_VALIDATION", "Bad id", { nextCommands: [{ id: "release:list" }] }),
+      new ZitadelError("E_VALIDATION", "Bad id", { nextCommands: [{ id: "schema:list" }] }),
     );
 
     expect(cmd.json).toEqual([
       expect.objectContaining({
         next_commands: [
-          "npx @zitadel/cli@test release list --env production --server https://staging.example --cwd /work/app",
+          "npx @zitadel/cli@test schema list --env production --server https://staging.example --cwd /work/app",
         ],
       }),
     ]);

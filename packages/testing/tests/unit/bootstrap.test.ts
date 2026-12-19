@@ -2,9 +2,8 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 
-import { DEFAULT_FLOW_SCHEMA_URI } from "@zitadel/config/defaults";
-
 import { type BootstrappedProject, bootstrapProject } from "../../src/bootstrap";
+import { APPLIED, SERVED } from "./helpers/bootstrap-api";
 
 // Never resolved on the network: msw intercepts everything, and unhandled
 // requests error out (a stray fetch would otherwise freeze sandboxed vitest).
@@ -12,12 +11,8 @@ const BASE = "http://zitadel-testing.invalid";
 
 interface Captured {
   projectBody?: Record<string, unknown>;
-  schemaBody?: Record<string, unknown>;
-  schemaAuth?: string | null;
-  flowBody?: Record<string, unknown>;
-  flowAuth?: string | null;
-  releaseBody?: Record<string, unknown>;
-  deploymentBody?: Record<string, unknown>;
+  applyBody?: Record<string, unknown>;
+  applyAuth?: string | null;
 }
 
 const captured: Captured = {};
@@ -37,24 +32,12 @@ const server = setupServer(
       { status: 201 },
     );
   }),
-  http.post(`${BASE}/api/v1/projects/:projectId/schemas`, async ({ request }) => {
-    captured.schemaBody = (await request.json()) as Record<string, unknown>;
-    captured.schemaAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "sch_1" }, { status: 201 });
+  http.post(`${BASE}/api/v1/projects/:projectId/apply`, async ({ request }) => {
+    captured.applyBody = (await request.json()) as Record<string, unknown>;
+    captured.applyAuth = request.headers.get("authorization");
+    return HttpResponse.json(APPLIED);
   }),
-  http.post(`${BASE}/api/v1/projects/:projectId/flow_definitions`, async ({ request }) => {
-    captured.flowBody = (await request.json()) as Record<string, unknown>;
-    captured.flowAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "flowdef_1" }, { status: 201 });
-  }),
-  http.post(`${BASE}/api/v1/projects/:projectId/releases`, async ({ request }) => {
-    captured.releaseBody = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({ id: "rel_1" }, { status: 201 });
-  }),
-  http.post(`${BASE}/api/v1/projects/:projectId/deployments`, async ({ request }) => {
-    captured.deploymentBody = (await request.json()) as Record<string, unknown>;
-    return HttpResponse.json({ id: "dep_1" }, { status: 201 });
-  }),
+  http.get(`${BASE}/api/v1/projects/:projectId/configuration`, () => HttpResponse.json(SERVED)),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -87,28 +70,19 @@ describe("bootstrapProject", () => {
       seed_defaults: false,
     });
 
-    // Schema uploads without $id (the server assigns the opaque id) and with
-    // the freshly minted project secret as bearer.
-    expect(captured.schemaBody).not.toHaveProperty("$id");
-    expect(captured.schemaBody).toMatchObject({ objectType: "human-user" });
-    expect(captured.schemaAuth).toBe("Bearer secret_1");
-
-    const flowDefinition = captured.flowBody?.flow_definition as Record<string, unknown>;
-    expect(captured.flowBody).toMatchObject({
-      schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    });
-    expect(flowDefinition.user_schema).toBe("human-user");
-    expect(captured.flowAuth).toBe("Bearer secret_1");
-    expect(captured.releaseBody).toMatchObject({
-      pointers: [
-        { kind: "schema", revision_id: "sch_1" },
-        { kind: "flow_definition", revision_id: "flowdef_1" },
-      ],
-    });
-    expect(captured.deploymentBody).toMatchObject({
-      release_id: "rel_1",
-      targets: "primary",
-    });
+    // One apply carries the schema, without $id (the server assigns the
+    // opaque id), and the flow that names it, with the freshly minted
+    // project secret as bearer.
+    const bundle = captured.applyBody?.bundle as {
+      schemas: Record<string, unknown>[];
+      flow_definitions: Record<string, unknown>[];
+    };
+    expect(bundle.schemas).toHaveLength(1);
+    expect(bundle.schemas[0]).not.toHaveProperty("$id");
+    expect(bundle.schemas[0]).toMatchObject({ kind: "user-schema", objectType: "human-user" });
+    expect(bundle.flow_definitions).toHaveLength(1);
+    expect(bundle.flow_definitions[0]?.user_schema).toBe("human-user");
+    expect(captured.applyAuth).toBe("Bearer secret_1");
   });
 
   it("lists a loopback primary origin when no app origin is given", async () => {

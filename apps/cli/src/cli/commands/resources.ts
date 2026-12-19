@@ -12,7 +12,6 @@ import {
   type ZitadelClient,
 } from "@/lib/backend";
 import {
-  type GetRelease200,
   type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
@@ -38,8 +37,6 @@ import {
   GetConnectionResponse,
   GetPolicyResponse,
   GetProjectResponse,
-  GetReleaseParams,
-  GetReleaseResponse,
   GetSchemaResponse,
   GetSessionParams,
   GetSessionResponse,
@@ -51,7 +48,6 @@ import {
   ListEventsResponse,
   ListFlowDefinitionsResponse,
   ListPoliciesResponse,
-  ListReleasesResponse,
   ListSchemasResponse,
   UpdateProjectBody,
   UpdateUserBody,
@@ -94,7 +90,6 @@ import {
 import { CommandGroups } from "@/cli/commands/groups";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import type { EnvironmentCommand } from "@/cli/core";
-import type { Tabulate } from "@/cli/core/tabulatable";
 import type { Connection } from "@/cli/core/types";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { PlatformAsYou } from "@/cli/commands/signed-in";
@@ -422,32 +417,18 @@ const OPERATIONS: readonly Operation[] = [
   ]),
 ];
 
-/** A release's pointers as an indented table, one pinned revision per row. */
-export const releasePointers = async (
-  release: Pick<GetRelease200, "pointers">,
-  tabulate: Tabulate,
-): Promise<string> => {
-  const { pointers } = release;
-  const table = (await tabulate(["kind", "handle", "revision_id"], pointers))
-    .split("\n")
-    .map((line) => {
-      return `  ${line}`;
-    });
-  return ["resources", ...table].join("\n");
-};
-
 /** The policy names, as the generated publish body names them. */
 const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
- * Config resources (schemas, flows, branding, releases) are deliberately
+ * Config resources (schemas, flows, branding) are deliberately
  * absent: they are published from `.zitadel/**` through `deploy`
  * (ADR 007, ADR 035), and an imperative write path would fork that source of
  * truth. Adding a backend resource is adding an entry here.
  *
  * Config resources (ADR 035) are read-only here: they are authored as files
- * under `.zitadel/` and shipped through a release, so a write verb would be a
+ * under `.zitadel/` and applied by `deploy`, so a write verb would be a
  * second writer over the same state, and reading what the server currently
  * holds is how you check that a deploy landed.
  *
@@ -1054,43 +1035,6 @@ const PROJECT_RESOURCES = {
       call: ({ client, projectId }, reference) => {
         const schemaService = new SchemaService(client, projectId);
         return schemaService.get(reference);
-      },
-    }),
-  }),
-
-  release: resource({
-    group: CommandGroups.releases,
-    groupOrder: 4,
-    singular: "release",
-    plural: "releases",
-    idSchema: GetReleaseParams.shape.release_id,
-    idField: "id",
-    columns: ["id", "metadata.message", "metadata.git_sha", "revoked_at", "metadata.created_at"],
-    heading: "id",
-    detail: [
-      "id",
-      "project_id",
-      "content_hash",
-      "revoked_at",
-      "metadata.message",
-      "metadata.git_sha",
-      "metadata.git_dirty",
-    ],
-    list: list({
-      item: ListReleasesResponse.shape.releases.element,
-      call: ({ client, projectId }: Platform, params: Query<"listReleases">) => {
-        return client.listReleases(projectId, { ...params });
-      },
-      items: pagedFunctions.listReleases.items,
-      next: pagedFunctions.listReleases.next,
-    }),
-    get: get({
-      call: ({ client, projectId }, id) => {
-        return client.getRelease(projectId, id);
-      },
-      response: GetReleaseResponse,
-      sections: async (release, tabulate) => {
-        return [await releasePointers(release, tabulate)];
       },
     }),
   }),

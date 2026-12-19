@@ -1,7 +1,6 @@
 import { Args, Flags } from "@oclif/core";
 import type { Parsed } from "@zitadel/config/idp";
 
-import { previewVerdict } from "@/cli/commands/preview";
 import { type Variable, VariableService, VariableWrite } from "@/lib/backend";
 import { errorMessage, ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -10,7 +9,6 @@ import { dryRunResult } from "@/cli/core/crud/shared";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Tabulatable } from "@/cli/core/tabulatable";
 import { readingFrom, type SuggestInput, WHAT_CHANGED } from "@/lib/suggestion";
-import { runsInCi } from "@/lib/telemetry/dimensions/ci-provider";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { VariableView, type VariableType } from "@/lib/variable";
 import { warnings } from "@/lib/ui";
@@ -252,9 +250,9 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
    * precede the stdin redirection, so the retry is spelled through
    * `readingFrom`. A kind the write stored but nobody could read back
    * afterwards is reported as unknown, not as empty: the value is on the
-   * project either way, and saying it holds nothing would be wrong. The
-   * `preview` command skips other environments, and a CI build that names
-   * none, so it is suggested only when it would run.
+   * project either way, and saying it holds nothing would be wrong. Nothing
+   * deploys to preview URLs any more, so a preview value is said to be stored
+   * and served nowhere.
    *
    * @param input.args - The arguments the command accepts.
    * @param input.flags - The flags the command accepts.
@@ -332,39 +330,15 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
         );
         const primary = unread.has("primary") ? UNKNOWN_STATE : stateOf(written.state.primary);
         const preview = unread.has("preview") ? UNKNOWN_STATE : stateOf(written.state.preview);
-        const verdict = previewVerdict({
-          environment: this.environment.name.value,
-          fromDefault: this.environment.name.source === "default",
-          ci: runsInCi(this.env),
-          credentialSet: true,
-          strict: false,
-        });
-        const applies =
-          "The new preview value applies to the next preview: a preview build keeps using the variables its last deploy froze.";
-        const hint =
-          verdict === "unnamed-ci-build"
-            ? "Name the environment with --env preview: a CI build that names none is not known to be a preview, and preview skips it."
-            : "Run it in the preview or development environment: preview skips any other.";
-        const previewActions = verdict === "preview" ? [applies] : [applies, hint];
         const actions = write.preview
-          ? previewActions
+          ? [
+              "The preview value is stored, but nothing deploys to preview URLs, so it is served nowhere.",
+            ]
           : [
               "The new value applies after the next deploy: sign-ins keep using the variables the last deploy froze.",
             ];
-        const previewCommands =
-          verdict === "preview"
-            ? [
-                this.suggest({
-                  id: "preview",
-                  flags: {
-                    origin: ["<preview-url>"],
-                    message: WHAT_CHANGED,
-                  },
-                }),
-              ]
-            : [];
         const commands = write.preview
-          ? previewCommands
+          ? []
           : [
               this.suggest({
                 id: "deploy",

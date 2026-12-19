@@ -45,7 +45,6 @@ const KNOWN_VIOLATIONS = {
 /** Lists that return one map keyed by name, which has no page to turn. */
 const MAP_LISTS = {
   listVariables: "returns the project's variables as one map keyed by name",
-  listDeploymentVariables: "returns the variables a deployment froze as one map",
 };
 
 /**

@@ -1,0 +1,30 @@
+title: ConfigurationChange
+type: object
+description: One resource a save adds or changes.
+required:
+  - kind
+  - handle
+  - change
+properties:
+  kind:
+    $ref: ../../components/schemas/release-pointer-kind.yaml
+  handle:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: |
+      Which resource of that kind: a schema's `objectType`, a flow
+      definition's `name`, an IdP connection's or application's `slug`, a
+      policy's name, and `default` for branding and OAuth settings.
+    example: human-user
+  change:
+    type: string
+    description: |
+      What the save does to the resource.
+
+      - `added` — the project did not serve it
+      - `changed` — the project served it with other content
+    enum:
+      - added
+      - changed
+    example: changed

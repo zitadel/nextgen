@@ -81,7 +81,7 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"seed_defaults": schema.BoolAttribute{
 				MarkdownDescription: "Whether the project starts with a default user schema and login flow. " +
-					"Only used when the project is created; set it to `false` when a `zitadel_release` provides them.",
+					"Only used when the project is created; set it to `false` when a `zitadel_configuration` provides them.",
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(true),

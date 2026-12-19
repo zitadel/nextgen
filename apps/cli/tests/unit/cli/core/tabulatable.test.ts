@@ -12,16 +12,12 @@ vi.mock("@oclif/table", async (importOriginal) => {
 import { makeTable } from "@oclif/table";
 
 import ApiLs from "@/cli/commands/api/ls";
-import DeploymentGet from "@/cli/commands/deployment/get";
-import DeploymentList from "@/cli/commands/deployment/list";
 import EnvList from "@/cli/commands/env/list";
 import InvitationGet from "@/cli/commands/invitation/get";
 import InvitationList from "@/cli/commands/invitation/list";
 import OriginList from "@/cli/commands/origin/list";
-import PreviewList from "@/cli/commands/preview/list";
 import VariableGet from "@/cli/commands/variable/get";
 import VariableList from "@/cli/commands/variable/list";
-import VariableResolve from "@/cli/commands/variable/resolve";
 import { it } from "@tests/fixtures";
 import { parseFlag } from "@tests/helpers/inputs";
 import { asTerminal, offTerminal, type TerminalFixture } from "@tests/fixtures/terminal";
@@ -911,13 +907,9 @@ describe("--fields on one record", () => {
 describe("every command taking --fields", () => {
   it.each([
     ["variable list", VariableList.flags.fields],
-    ["variable resolve", VariableResolve.flags.fields],
     ["variable get", VariableGet.flags.fields],
-    ["deployment list", DeploymentList.flags.fields],
-    ["deployment get", DeploymentGet.flags.fields],
     ["invitation list", InvitationList.flags.fields],
     ["invitation get", InvitationGet.flags.fields],
-    ["preview list", PreviewList.flags.fields],
     ["origin list", OriginList.flags.fields],
     ["env list", EnvList.flags.fields],
     ["api ls", ApiLs.flags.fields],

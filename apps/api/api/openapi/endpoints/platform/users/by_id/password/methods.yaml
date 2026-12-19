@@ -89,7 +89,8 @@ put:
     - `403 proj.origin_not_allowed`: the project admits no such origin. Add it
       with `zitadel origin add`.
     - `403 proj.preview_not_live`: the origin matches a preview pattern but has
-      no live preview. Run `zitadel preview` on the branch.
+      no live preview. Nothing deploys to preview URLs any more: add the
+      origin as a primary one with `zitadel origin add`.
     - `409 rel.not_deployed`: nothing is deployed to the origin. Run
       `zitadel deploy`.
     - `409 rel.no_default`: the request names no origin and the project has no

@@ -1,0 +1,32 @@
+---
+title: Configuration
+description: Save a whole configuration bundle to a project in one request, and read what the project serves.
+---
+
+An apply takes the resources in `.zitadel/`, grouped by kind, saves them, and
+makes them live on the project's primary origins. It happens in one
+transaction: the project saves all of the bundle, or nothing changed. It never
+removes a resource the bundle leaves out. [Deploy](/docs/guides/deploy) walks
+through the CLI flow, which saves with this operation.
+
+## Save only what you checked
+
+1. Call `getConfiguration` (`GET /projects/{project_id}/configuration`) and note
+   `version`. It is `null` when nothing was saved to the project yet.
+2. Call `publishConfiguration` (`POST /projects/{project_id}/apply`) with
+   `dry_run: true` and read `changes`, the resources the apply would add or
+   change, and `warnings`. A dry run writes nothing.
+3. Call `publishConfiguration` again without `dry_run`, and with
+   `expected_version` set to the version from step 1. If the project serves
+   something else by then, the apply answers `409` with
+   `integrity.version_conflict` and changes nothing.
+   `details.details.version` is what the project serves now.
+
+An apply is refused with `422` and `integrity.would_break` only for what is
+wrong with the resources it saves; `details.details.failures` names each one.
+What it leaves wrong with other resources comes back in `warnings`, and
+`strict: true` refuses on those too. It answers `409` with
+`integrity.would_overwrite` when a resource it saves was changed through the
+API or the console since a bundle last saved it; `force: true` overwrites.
+
+<Operations />

@@ -255,7 +255,7 @@ export type Scaffold<P extends ScaffoldedProvider = ScaffoldedProvider> = {
 };
 
 /**
- * The configuration as `POST /releases/build` takes it, grouped by kind.
+ * The configuration as `publishConfiguration` (`POST /apply`) takes it, grouped by kind.
  *
  * @remarks
  * Loose on purpose: the files are untyped JSON until the deploy's checks have

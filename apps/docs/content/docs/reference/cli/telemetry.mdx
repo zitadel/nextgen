@@ -33,7 +33,7 @@ A few commands add one property of their own. When a failed command's event alre
 | --- | --- | --- |
 | `claim` | `claim_outcome` | How the claim ended, such as `completed`, `link_issued` or `expired`. |
 | `doctor` | `failed_checks` | The names of the checks that failed, never their messages. |
-| `api` | `operation` | The operation it called, such as `listReleases`, never a path, an ID or a field. |
+| `api` | `operation` | The operation it called, such as `queryUsers`, never a path, an ID or a field. |
 | `start` | `runtime` | The runtime: `binary` or `docker`. |
 
 Vercel records a location (country, region and city) worked out from the IP address an event comes from.
@@ -68,9 +68,9 @@ Some commands add what they did, as counts and fixed values:
 
 | Command | Adds |
 | --- | --- |
-| `deploy` | How many resources the release pinned, and how many origins it went live on. |
+| `deploy` | How many resources it deployed, and how many origins it went live on. |
 | `doctor` | How many checks ran, failed and warned, and the names of the checks that failed. |
-| `policy test` | Whether it tested the policy files or a release, and how many cases ran and failed, never a case, an input or a config. |
+| `policy test` | Whether it tested the policy files or the live policies, and how many cases ran and failed, never a case, an input or a config. |
 | `start` | The runtime: `binary` or `docker`. |
 | `claim` | How the claim ended, how often it polled, and whether it opened a browser. |
 | `variable` | Whether a variable is secret, and how many `list` found, never a name or a value. |

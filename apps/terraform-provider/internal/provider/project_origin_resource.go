@@ -40,9 +40,9 @@ func (r *projectOriginResource) Schema(_ context.Context, _ resource.SchemaReque
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "An origin pattern of a project: a web origin the project accepts requests from.\n\n" +
 			"While a project has no patterns, it admits no origin except a loopback origin. Admitting an origin " +
-			"is not serving it: a new `primary` origin serves nothing until the next `zitadel_deployment` to " +
-			"primary. The plan after the origin is added deploys the `zitadel_deployment` again; to deploy in " +
-			"the same apply, set the deployment's `replace_triggered_by` to the origin.",
+			"is not serving it: a new `primary` origin serves nothing until the next apply of the " +
+			"`zitadel_configuration`. The plan after the origin is added applies the configuration again; to " +
+			"apply it in the same run, set the configuration's `replace_triggered_by` to the origin.",
 		Attributes: map[string]schema.Attribute{
 			"project_id": projectIDAttribute(),
 			"pattern": schema.StringAttribute{
@@ -54,7 +54,7 @@ func (r *projectOriginResource) Schema(_ context.Context, _ resource.SchemaReque
 			},
 			"kind": schema.StringAttribute{
 				MarkdownDescription: "What the pattern is for: `primary` admits requests from the origins it matches, " +
-					"`preview` bounds which URLs a preview deployment may target.",
+					"`preview` matches preview URLs, which serve nothing: the API makes no preview deployments.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{oneOfEnum(api.ProjectOriginKind("").AllValues())},

@@ -24,13 +24,13 @@ const PASSWORD_POLICY = ".zitadel/policies/password.json";
 
 let app: string;
 let projectId: string;
-const releases: string[] = [];
+const versions: string[] = [];
 
 test.beforeAll(async () => {
   // A new empty directory for each attempt.
   app = join(await mkdtemp(join(harness().dir, "attempt-")), "cloud-app");
   await mkdir(app);
-  releases.length = 0;
+  versions.length = 0;
 });
 
 test("project create creates a project on the deployment", async () => {
@@ -45,12 +45,12 @@ test("project create creates a project on the deployment", async () => {
   projectId = created.data.project_id;
 });
 
-test("deploy publishes the project's configuration as a release", async () => {
-  const deploy = await zitadel(["deploy", "-m", "First release"], app);
+test("deploy applies the project's configuration", async () => {
+  const deploy = await zitadel(["deploy", "-m", "First deploy"], app);
 
   expect(deploy.status, deploy.transcript).toBe("ok");
-  expect(deploy.data.release_id).toMatch(/^rel_/);
-  releases.push(deploy.data.release_id);
+  expect(deploy.data.version).toMatch(/^dep_/);
+  versions.push(deploy.data.version);
 });
 
 test("variable set stores a variable that variable list reads back", async () => {
@@ -78,43 +78,22 @@ test("origin add allows an origin that origin list reads back", async () => {
   expect(list.data.items).toContainEqual({ pattern: "https://app.example.test", kind: "primary" });
 });
 
-test("deploy publishes a changed configuration as a new release", async () => {
+test("deploy applies a changed configuration as a new version", async () => {
   await changePasswordMinimum(app, 16);
 
-  const deploy = await zitadel(["deploy", "-m", "Second release"], app);
+  const deploy = await zitadel(["deploy", "-m", "Second deploy"], app);
 
   expect(deploy.status, deploy.transcript).toBe("ok");
-  expect(deploy.data.release_id).toMatch(/^rel_/);
-  expect(deploy.data.release_id).not.toBe(releases[0]);
-  releases.push(deploy.data.release_id);
+  expect(deploy.data.version).toMatch(/^dep_/);
+  expect(deploy.data.version).not.toBe(versions[0]);
+  versions.push(deploy.data.version);
 });
 
-test("deployment list shows both deployments, the latest one live", async () => {
-  const list = await zitadel(["deployment", "list"], app);
-
-  expect(list.status, list.transcript).toBe("ok");
-  expect(
-    list.data.items.map((item: { release_id: string; status: string }) => [
-      item.release_id,
-      item.status,
-    ]),
-  ).toEqual([
-    [releases[1], "live"],
-    [releases[0], "inactive"],
-  ]);
-});
-
-test("deployment rollback brings the previous release back live", async () => {
-  const rollback = await zitadel(["deployment", "rollback", "--force"], app);
-  expect(rollback.status, rollback.transcript).toBe("ok");
-  expect(rollback.data.release_id).toBe(releases[0]);
-
-  const live = await zitadel(["deployment", "list", "--live"], app);
+test("the project serves the version the last deploy reported, with its message", async () => {
+  const live = await zitadel(["api", "getConfiguration"], app);
 
   expect(live.status, live.transcript).toBe("ok");
-  expect(live.data.items.map((item: { release_id: string }) => item.release_id)).toEqual([
-    releases[0],
-  ]);
+  expect(live.data).toMatchObject({ version: versions[1], message: "Second deploy" });
 });
 
 test("claim links to the console, where signing up claims the project", async ({ page }) => {

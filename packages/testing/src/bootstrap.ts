@@ -1,6 +1,5 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import {
-  DEFAULT_FLOW_SCHEMA_URI,
   getDefaultHumanUserSchemaBody,
   getDefaultLoginFlow,
   type SetupPreset,
@@ -31,17 +30,16 @@ export interface BootstrappedProject {
 const DEFAULT_PROJECT_NAME = "zitadel-testing";
 
 /**
- * Server-side half of `zitadel project create`, without writing any file:
- * `POST /projects` is unauthenticated and mints the projectSecret used as the
- * bearer for everything else; the schema is uploaded without `$id` so the
- * server assigns an opaque id, which the flow must then reference.
- */
-/**
- * A deployment needs a primary origin. A loopback origin is always admitted, so
+ * An apply needs a primary origin. A loopback origin is always admitted, so
  * listing this one opens nothing up.
  */
 const FALLBACK_APP_ORIGIN = "http://localhost:3000";
 
+/**
+ * Server-side half of `zitadel project create`, without writing any file:
+ * `POST /projects` is unauthenticated and mints the projectSecret used as the
+ * bearer for everything else.
+ */
 export async function bootstrapProject(
   options: BootstrapProjectOptions,
 ): Promise<BootstrappedProject> {
@@ -59,34 +57,31 @@ export async function bootstrapProject(
   });
   const client = createZitadelApi(new ZitadelClient({ baseUrl, token: project.project_secret }));
 
-  const schemaBody = getDefaultHumanUserSchemaBody({
-    preset: options.preset,
-    useCase: options.useCase,
+  // One apply publishes the schema and the flow and makes them live. The
+  // schema goes without `$id`, so the server assigns its opaque id; the flow
+  // names it by `objectType`.
+  await client.publishConfiguration(project.id, {
+    bundle: {
+      schemas: [
+        getDefaultHumanUserSchemaBody({ preset: options.preset, useCase: options.useCase }),
+      ],
+      flow_definitions: [getDefaultLoginFlow({ preset: options.preset, useCase: options.useCase })],
+    },
   });
-  const schema = await client.publishSchema(project.id, schemaBody);
-
-  const flowBody = getDefaultLoginFlow({
-    preset: options.preset,
-    useCase: options.useCase,
-  });
-  const flow = await client.publishFlowDefinition(project.id, {
-    schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    flow_definition: flowBody,
-  });
-
-  const release = await client.createRelease(project.id, {
-    pointers: [
-      { kind: "schema", revision_id: schema.id },
-      { kind: "flow_definition", revision_id: flow.id },
-    ],
-  });
-  await client.createDeployment(project.id, { release_id: release.id, targets: "primary" });
+  const served = await client.getConfiguration(project.id);
+  const revisionOf = (kind: "schema" | "flow_definition"): string => {
+    const pointer = served.resources.find((resource) => resource.kind === kind);
+    if (pointer === undefined) {
+      throw new Error(`bootstrap: the applied configuration serves no ${kind}`);
+    }
+    return pointer.revision_id;
+  };
 
   return {
     projectId: project.id,
     projectSecret: project.project_secret,
     previewSecret: project.preview_secret,
-    schemaId: schema.id,
-    flowId: flow.id,
+    schemaId: revisionOf("schema"),
+    flowId: revisionOf("flow_definition"),
   };
 }

@@ -119,9 +119,9 @@ needs a value in source, as Angular's does, use `data.project_id`.
 ## 5. Deploy the login configuration
 
 Commit `zitadel.json` and `.zitadel/` first (never the env files or
-`.zitadel/secret`, which `.gitignore` keeps out): a release records the commit
-it was deployed from, and the `zitadel-project` skill reads a release with no
-commit as configuration the files do not own.
+`.zitadel/secret`, which `.gitignore` keeps out): the project records the
+commit its configuration was deployed from, and the `zitadel-project` skill
+reads a configuration with no commit as one the files do not own.
 
 ```bash
 git add zitadel.json .zitadel .gitignore && git commit -m "Add Zitadel sign-in"

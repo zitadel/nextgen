@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -39,6 +40,11 @@ type IntegrityApplyInput struct {
 	FromFiles bool
 	// Force lets a save of configuration files overwrite those changes.
 	Force bool
+	// Message, GitSHA and GitDirty are recorded with the save: what it
+	// does, and the commit its files were sent from.
+	Message  *string
+	GitSHA   *string
+	GitDirty bool
 }
 
 // IntegrityApplyOutput is what is live after a save.
@@ -46,6 +52,14 @@ type IntegrityApplyOutput struct {
 	// Version names the live configuration, opaque to clients.
 	Version string
 	Content domain.ReleaseContent
+	// Changed reports that the save replaced what the project serves: a
+	// resource, the origins or the variable values. A save of what is live
+	// already keeps Version.
+	Changed bool
+	// Changes lists each resource the save added or changed.
+	Changes []domain.ConfigurationChange
+	// Origins are the primary origins that serve the configuration, sorted.
+	Origins []string
 	// Warnings lists what the live configuration breaks that did not refuse
 	// the save: a resource the save left unfit, and the requirements of the
 	// authentication policy.
@@ -139,6 +153,7 @@ func (s *IntegrityService) apply(ctx context.Context, input IntegrityApplyInput)
 		}
 		bundle := input.Bundle
 		bundle.Lenient = true
+		bundle.Message, bundle.GitSHA, bundle.GitDirty = input.Message, input.GitSHA, input.GitDirty
 		var live domain.ReleaseContent
 		if current != nil {
 			live, err = liveContent(ctx, &releases, stmts, projectID, current.ReleaseID)
@@ -174,6 +189,9 @@ func (s *IntegrityService) apply(ctx context.Context, input IntegrityApplyInput)
 			OriginKind:            domain.DeploymentOriginKindPrimary,
 			CurrentPrimaryOrigins: true,
 			Reason:                domain.DeploymentReasonDeploy,
+			Message:               input.Message,
+			GitSHA:                input.GitSHA,
+			GitDirty:              input.GitDirty,
 			ExpectedDeploymentID:  input.ExpectedVersion,
 		})
 		if err != nil {
@@ -183,7 +201,26 @@ func (s *IntegrityService) apply(ctx context.Context, input IntegrityApplyInput)
 		if err != nil {
 			return err
 		}
-		output = &IntegrityApplyOutput{Version: deployed.Deployment.ID, Content: content, Warnings: warnings, NewConnections: built.NewConnections}
+		before, err := live.Pointers()
+		if err != nil {
+			return err
+		}
+		after, err := content.Pointers()
+		if err != nil {
+			return err
+		}
+		origins := deployed.Deployment.Origins()
+		slices.Sort(origins)
+		output = &IntegrityApplyOutput{
+			Version:  deployed.Deployment.ID,
+			Content:  content,
+			Changed:  deployed.Created,
+			Changes:  domain.DiffConfiguration(before, after),
+			Origins:  origins,
+			Warnings: warnings,
+			// The connections the save created, as opposed to revised.
+			NewConnections: built.NewConnections,
+		}
 		if input.DryRun {
 			if current != nil {
 				output.Version = current.ID

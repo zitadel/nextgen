@@ -222,3 +222,23 @@ func TestResolvePreviewTTL(t *testing.T) {
 	_, err = ResolvePreviewTTL(new(MaxPreviewTTL + time.Second))
 	assert.ErrorContains(t, err, "at most 365 days")
 }
+
+func TestCleanerProvenance(t *testing.T) {
+	sha := new("4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7")
+	other := new("0000000000000000000000000000000000000000")
+	for name, tc := range map[string]struct {
+		live, next DeploymentMetadata
+		want       bool
+	}{
+		"no commit, then a committed tree": {DeploymentMetadata{}, DeploymentMetadata{GitSHA: sha}, true},
+		"a dirty tree, then a clean one":   {DeploymentMetadata{GitSHA: sha, GitDirty: true}, DeploymentMetadata{GitSHA: other}, true},
+		"clean, then another clean commit": {DeploymentMetadata{GitSHA: sha}, DeploymentMetadata{GitSHA: other}, false},
+		"clean, then a dirty tree":         {DeploymentMetadata{GitSHA: sha}, DeploymentMetadata{GitSHA: other, GitDirty: true}, false},
+		"dirty, then no commit":            {DeploymentMetadata{GitSHA: sha, GitDirty: true}, DeploymentMetadata{}, false},
+		"no commit, then no commit":        {DeploymentMetadata{}, DeploymentMetadata{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, tc.live.CleanerProvenance(tc.next))
+		})
+	}
+}

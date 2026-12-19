@@ -562,8 +562,8 @@ func TestToolDescriptionSaysWhatTheOperationDoes(t *testing.T) {
 		"Returns a page of a project's teams. API: POST /projects/{project_id}/teams/query. "+bodyPagingNote,
 		described["queryTeams"])
 	assert.Equal(t,
-		"Lists the project's releases, newest first. API: GET /projects/{project_id}/releases. "+pagingNote,
-		described["listReleases"])
+		"Lists a project's branding revisions, newest first, paginated with a cursor. API: GET /projects/{project_id}/branding. "+pagingNote,
+		described["listBranding"])
 	assert.Equal(t,
 		"Deactivates a team and removes its memberships. API: DELETE /projects/{project_id}/teams/{team_id}. "+confirmationNote,
 		described["deactivateTeam"])
@@ -595,7 +595,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{"deleteUser", "rollbackDeployment", "setUserPassword"} {
+		for _, name := range []string{"deleteUser", "revokeDelegation", "setUserPassword"} {
 			destroys := hints[name]
 			require.NotNil(t, destroys, name)
 			assert.False(t, destroys.ReadOnlyHint, name)
@@ -618,7 +618,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 		assert.True(t, hints["setUserPassword"].IdempotentHint)
 		assert.True(t, hints["deleteUser"].IdempotentHint)
 		assert.False(t, hints["updateUser"].IdempotentHint)
-		assert.False(t, hints["rollbackDeployment"].IdempotentHint)
+		assert.False(t, hints["revokeDelegation"].IdempotentHint)
 	})
 }
 
@@ -837,9 +837,9 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
-// The question says what the call names: two deployments of different
-// releases are two different questions, each with its project, release and
-// target, which the path alone does not show.
+// The question says what the call names: two removals of different origins
+// are two different questions, each with its project and origin, which the
+// path alone does not show.
 func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{}`}
@@ -847,10 +847,10 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	at := &person{answer: "decline"}
 	session := e.connect(t, at)
 
-	for _, release := range []string{"rel_1", "rel_2"} {
+	for _, origin := range []string{"https://app.example.com", "https://www.example.com"} {
 		_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "createDeployment",
-			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": release, "targets": []any{"https://app.example.com"}}},
+			Name:      "removeProjectOrigin",
+			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"pattern": origin}},
 		})
 		require.NoError(t, err)
 	}
@@ -858,11 +858,10 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	asked := at.questions()
 	require.Len(t, asked, 2)
 	assert.NotEqual(t, asked[0], asked[1])
-	assert.Contains(t, asked[0], `"release_id":"rel_1"`)
-	assert.Contains(t, asked[1], `"release_id":"rel_2"`)
+	assert.Contains(t, asked[0], `"pattern":"https://app.example.com"`)
+	assert.Contains(t, asked[1], `"pattern":"https://www.example.com"`)
 	for _, question := range asked {
 		assert.Contains(t, question, `"project_id":"proj_9"`)
-		assert.Contains(t, question, `"targets":["https://app.example.com"]`)
 	}
 	assert.Empty(t, api.requests())
 }
@@ -964,9 +963,9 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 	t.Parallel()
 	asked := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	call := func(target string) *http.Request { return httptest.NewRequest(http.MethodPost, target, nil) }
-	rollback := apiPrefix + "/projects/proj_9/deployments/dep_1/rollback"
-	arguments := json.RawMessage(`{"deployment_id":"dep_1","project_id":"proj_9"}`)
-	state := confirmationState("Bearer one", call(rollback), arguments, asked)
+	revoke := apiPrefix + "/projects/proj_9/delegations/dlg_1/revoke"
+	arguments := json.RawMessage(`{"delegation_id":"dlg_1","project_id":"proj_9"}`)
+	state := confirmationState("Bearer one", call(revoke), arguments, asked)
 
 	for name, tt := range map[string]struct {
 		state      string
@@ -976,18 +975,18 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 		at         time.Time
 		want       bool
 	}{
-		"at once":                 {state, "Bearer one", rollback, string(arguments), asked, true},
-		"a minute later":          {state, "Bearer one", rollback, string(arguments), asked.Add(time.Minute), true},
-		"the arguments reordered": {state, "Bearer one", rollback, `{"project_id":"proj_9", "deployment_id":"dep_1"}`, asked.Add(time.Minute), true},
-		"when its time is up":     {state, "Bearer one", rollback, string(arguments), asked.Add(confirmationValidity + time.Second), false},
-		"a day later":             {state, "Bearer one", rollback, string(arguments), asked.Add(24 * time.Hour), false},
-		"before it was asked":     {state, "Bearer one", rollback, string(arguments), asked.Add(-time.Minute), false},
-		"another credential":      {state, "Bearer two", rollback, string(arguments), asked, false},
-		"another call":            {state, "Bearer one", apiPrefix + "/projects/proj_9/deployments/dep_2/rollback", string(arguments), asked, false},
-		"other arguments":         {state, "Bearer one", rollback, `{"deployment_id":"dep_1","project_id":"proj_8"}`, asked, false},
-		"a later time written in": {strconv.FormatInt(asked.Add(time.Hour).Unix(), 10) + state[strings.Index(state, "."):], "Bearer one", rollback, string(arguments), asked.Add(time.Hour), false},
-		"no time":                 {state[strings.Index(state, ".")+1:], "Bearer one", rollback, string(arguments), asked, false},
-		"nothing":                 {"", "Bearer one", rollback, string(arguments), asked, false},
+		"at once":                 {state, "Bearer one", revoke, string(arguments), asked, true},
+		"a minute later":          {state, "Bearer one", revoke, string(arguments), asked.Add(time.Minute), true},
+		"the arguments reordered": {state, "Bearer one", revoke, `{"project_id":"proj_9", "delegation_id":"dlg_1"}`, asked.Add(time.Minute), true},
+		"when its time is up":     {state, "Bearer one", revoke, string(arguments), asked.Add(confirmationValidity + time.Second), false},
+		"a day later":             {state, "Bearer one", revoke, string(arguments), asked.Add(24 * time.Hour), false},
+		"before it was asked":     {state, "Bearer one", revoke, string(arguments), asked.Add(-time.Minute), false},
+		"another credential":      {state, "Bearer two", revoke, string(arguments), asked, false},
+		"another call":            {state, "Bearer one", apiPrefix + "/projects/proj_9/delegations/dlg_2/revoke", string(arguments), asked, false},
+		"other arguments":         {state, "Bearer one", revoke, `{"delegation_id":"dlg_1","project_id":"proj_8"}`, asked, false},
+		"a later time written in": {strconv.FormatInt(asked.Add(time.Hour).Unix(), 10) + state[strings.Index(state, "."):], "Bearer one", revoke, string(arguments), asked.Add(time.Hour), false},
+		"no time":                 {state[strings.Index(state, ".")+1:], "Bearer one", revoke, string(arguments), asked, false},
+		"nothing":                 {"", "Bearer one", revoke, string(arguments), asked, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -1657,11 +1656,11 @@ func TestDestructiveCallAsksWithoutFields(t *testing.T) {
 	session := newEndpoint(t, everyScope, api).connect(t, at)
 
 	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name: "createDeployment",
+		Name: "revokeDelegation",
 		Arguments: map[string]any{
-			"project_id":   "proj_9",
-			bodyArgument:   map[string]any{"release_id": "rel_1", "targets": []any{"https://app.example.com"}},
-			fieldsArgument: []string{strings.Repeat("x", maxFieldPath)},
+			"project_id":    "proj_9",
+			"delegation_id": "dlg_1",
+			fieldsArgument:  []string{strings.Repeat("x", maxFieldPath)},
 		},
 	})
 
@@ -1730,12 +1729,12 @@ func TestPlatformToolsAreListedWhereTheURLNamesThem(t *testing.T) {
 	assert.Contains(t, plain, "getMyPlatformUser", "who the agent acts for")
 	assert.Contains(t, plain, "listMyProjects")
 	assert.Contains(t, plain, "queryUsers")
-	for _, name := range []string{"queryPlatformUsers", "listPlatformDeployments", "getMyUser"} {
+	for _, name := range []string{"queryPlatformUsers", "listPlatformEvents", "getMyUser"} {
 		assert.NotContains(t, plain, name)
 	}
 
 	named := toolNames(t, e.connectTo(t, "/x/all,platform,platform_accounts", &person{}, platformPerson))
-	for _, name := range []string{"queryPlatformUsers", "listPlatformDeployments", "getMyPlatformUser", "queryUsers"} {
+	for _, name := range []string{"queryPlatformUsers", "listPlatformEvents", "getMyPlatformUser", "queryUsers"} {
 		assert.Contains(t, named, name)
 	}
 	for _, name := range []string{"queryPlatformRoleAssignments", "listPlatformMembers", "createPlatformInvitation"} {

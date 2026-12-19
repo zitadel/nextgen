@@ -547,7 +547,9 @@ describe("doctor", () => {
             project: { lifecycle: "configured" },
             checks: HEALTHY,
           },
-          warnings: [],
+          warnings: [
+            `${SETUP_ORIGIN.pattern} is a primary origin now, but it serves nothing until the next deploy: deploy in the app.`,
+          ],
         });
         expect(await app.projectOrigins()).toEqual([SETUP_ORIGIN]);
       });

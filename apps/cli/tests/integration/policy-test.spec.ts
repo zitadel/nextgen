@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { usePlatformMock } from "@tests/helpers/platform";
-import { aSetUpApp, MOCK_SERVER_URL, type ScaffoldedApp } from "@tests/helpers/project";
+import {
+  anUndeployedEnvironment,
+  aSetUpApp,
+  MOCK_SERVER_URL,
+  type ScaffoldedApp,
+} from "@tests/helpers/project";
 import { cliVersion, pressCtrlC } from "@tests/helpers/run-cli";
 import { asTerminal, RENDERINGS } from "@tests/fixtures/terminal";
 
@@ -28,11 +33,19 @@ const TOO_SHORT_REFUSED = {
   violations: { min_length: 12 },
 };
 
-/** Build a release of the project as it is and return its id. */
-async function aRelease(app: ScaffoldedApp): Promise<string> {
-  const result = await app.run(["release", "create", "--non-interactive", "--json"]);
-  expect(result, "arranging a release should have succeeded").toSucceed();
-  return app.envelopeOf<{ release_id: string }>(result).data.release_id;
+/** Deploy the project as it is and return the version it serves. */
+async function aLiveConfiguration(app: ScaffoldedApp): Promise<string> {
+  return (await app.publishData()).version ?? "";
+}
+
+/**
+ * Deploy the project without its password policy to `staging`, which nothing
+ * was deployed to, so what it serves holds no policy: a deploy never removes
+ * one that is live. Returns the version `staging` serves.
+ */
+async function aLiveConfigurationWithoutAPolicy(app: ScaffoldedApp): Promise<string> {
+  await app.removePasswordPolicy();
+  return (await app.deployData(["--env", "staging"])).version ?? "";
 }
 
 describe("policy test", () => {
@@ -235,14 +248,14 @@ describe("policy test", () => {
         });
       });
 
-      it("tests the policy a release pins, not the file", async () => {
+      it("tests the policy the project serves, not the file", async () => {
         const app = await aSetUpApp();
         await app.writePasswordPolicy({ min_length: 12 });
-        const releaseId = await aRelease(app);
+        const version = await aLiveConfiguration(app);
         await app.writePasswordPolicy({});
         await app.writePolicyTest([TOO_SHORT]);
 
-        const result = await app.testPolicies(["--release", releaseId, "--json"]);
+        const result = await app.testPolicies(["--live", "--json"]);
 
         expect(result).toSucceed();
         expect(app.envelopeOf(result)).toEqual({
@@ -252,8 +265,8 @@ describe("policy test", () => {
           status: "ok",
           data: {
             title: "1 passed",
-            source: "release",
-            release_id: releaseId,
+            source: "live",
+            version,
             policies: [
               {
                 name: "password",
@@ -276,13 +289,12 @@ describe("policy test", () => {
         });
       });
 
-      it("tests a release that pins no policy as enforcing nothing", async () => {
-        const app = await aSetUpApp();
-        await app.removePasswordPolicy();
-        const releaseId = await aRelease(app);
+      it("tests a live configuration that holds no policy as enforcing nothing", async () => {
+        const app = await anUndeployedEnvironment();
+        const version = await aLiveConfigurationWithoutAPolicy(app);
         await app.writePolicyTest([{ ...TOO_SHORT, expect: { allowed: true } }]);
 
-        const result = await app.testPolicies(["--release", releaseId, "--json"]);
+        const result = await app.testPolicies(["--live", "--json", "--env", "staging"]);
 
         expect(result).toSucceed();
         expect(app.envelopeOf(result)).toEqual({
@@ -292,8 +304,8 @@ describe("policy test", () => {
           status: "ok",
           data: {
             title: "1 passed",
-            source: "release",
-            release_id: releaseId,
+            source: "live",
+            version,
             policies: [
               {
                 name: "password",
@@ -393,28 +405,13 @@ describe("policy test", () => {
         });
       });
 
-      it("reports a release it cannot find as not found", async () => {
-        const app = await aSetUpApp();
+      it("reports a project nothing is deployed to as not found", async () => {
+        const app = await anUndeployedEnvironment();
         await app.writePolicyTest([LONG_ENOUGH]);
 
-        const result = await app.testPolicies(["--release", "rel_nope", "--json"]);
+        const result = await app.testPolicies(["--live", "--env", "staging", "--json"]);
 
         expect(result).toFailWith("E_NOT_FOUND");
-        expect(app.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "policy:test",
-          source: MOCK_SERVER_URL,
-          code: "E_NOT_FOUND",
-          message: "release: not found",
-          details: {
-            status: 404,
-            url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/rel_nope/,
-            ),
-            body: { code: "rel.not_found", message: "release: not found" },
-          },
-        });
       });
 
       it("stops on Ctrl-C while the server is not answering", async () => {
@@ -472,25 +469,24 @@ describe("policy test", () => {
         expect(result).toPrint(`password  (${POLICY_FILE})`);
       });
 
-      it("names the release it tested, piped", async () => {
+      it("names the revision it tested, piped", async () => {
         const app = await aSetUpApp();
-        const releaseId = await aRelease(app);
+        await aLiveConfiguration(app);
         await app.writePolicyTest([TOO_SHORT]);
 
-        const result = await app.testPolicies(["--release", releaseId]);
+        const result = await app.testPolicies(["--live"]);
 
-        expect(result).toPrint(`(release ${releaseId}, revision `);
+        expect(result).toPrint("(served revision ");
       });
 
-      it("says when a release pins no policy, piped", async () => {
-        const app = await aSetUpApp();
-        await app.removePasswordPolicy();
-        const releaseId = await aRelease(app);
+      it("says when the project serves no policy, piped", async () => {
+        const app = await anUndeployedEnvironment();
+        await aLiveConfigurationWithoutAPolicy(app);
         await app.writePolicyTest([{ ...TOO_SHORT, expect: { allowed: true } }]);
 
-        const result = await app.testPolicies(["--release", releaseId]);
+        const result = await app.testPolicies(["--live", "--env", "staging"]);
 
-        expect(result).toPrint(`(release ${releaseId} pins no policy, nothing enforced)`);
+        expect(result).toPrint("(the project serves no policy, nothing enforced)");
       });
 
       it("shows the failing case with the error", async () => {

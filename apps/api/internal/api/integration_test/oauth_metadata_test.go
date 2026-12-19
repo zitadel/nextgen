@@ -143,27 +143,31 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	params := api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)}
+	params := api.PublishConfigurationParams{ProjectID: api.ProjectID(project.ID)}
 	issuerPath := "/oauth/" + project.ID
 	backChannel := helpers.ConsoleOrigin + issuerPath
 
-	// Nothing is deployed yet: the issuer does not exist.
+	// Nothing is applied yet: the issuer does not exist.
 	resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
 
-	// Building a release with oauth pins a revision, and the revision reads
-	// back.
-	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+	// Applying a bundle with oauth writes a revision, which reads back, and
+	// turns the issuers on.
+	applied, err := client.PublishConfiguration(t.Context(), &api.ApplyRequest{
 		Bundle:  api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
 		Message: api.NewOptString("enable oauth"),
 	}, params)
 	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseCreated{}, built, helpers.MustMarshal(t, built))
-	release := api.Release(*built.(*api.BuildReleaseCreated))
-	require.Len(t, release.Pointers, 1)
-	assert.Equal(t, api.ReleasePointerKindOAuth, release.Pointers[0].Kind)
-	assert.Equal(t, domain.ReleaseOAuthHandle, release.Pointers[0].Handle)
-	revisionID := release.Pointers[0].RevisionID
+	require.IsType(t, &api.ApplyResponse{}, applied, helpers.MustMarshal(t, applied))
+	first := applied.(*api.ApplyResponse)
+	live, err := client.GetConfiguration(t.Context(), api.GetConfigurationParams{ProjectID: api.ProjectID(project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.Configuration{}, live, helpers.MustMarshal(t, live))
+	resources := live.(*api.Configuration).Resources
+	require.Len(t, resources, 1)
+	assert.Equal(t, api.ReleasePointerKindOAuth, resources[0].Kind)
+	assert.Equal(t, domain.ReleaseOAuthHandle, resources[0].Handle)
+	revisionID := resources[0].RevisionID
 	assert.True(t, domain.PrefixOAuthSettings.Matches(revisionID), revisionID)
 
 	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
@@ -173,13 +177,14 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, revisionID, revision.ID)
 	assert.True(t, revision.OAuth.Enabled)
 
-	// The same bundle again reuses the revision and the release.
-	again, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+	// The same bundle again reuses the revision and changes nothing.
+	again, err := client.PublishConfiguration(t.Context(), &api.ApplyRequest{
 		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
 	}, params)
 	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
+	require.IsType(t, &api.ApplyResponse{}, again, helpers.MustMarshal(t, again))
+	assert.False(t, again.(*api.ApplyResponse).Changed)
+	assert.Equal(t, first.Version, again.(*api.ApplyResponse).Version)
 
 	// Another project's secret is refused on this project's path.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
@@ -190,15 +195,6 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
 	require.NoError(t, err)
 	assertProjectMismatch(t, denied)
-
-	// Deploying the release to the primary origins turns the issuers on.
-	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
-		ProjectID: project.ID,
-		ReleaseID: string(release.ID),
-		To:        domain.DeployToPrimary(),
-		Reason:    domain.DeploymentReasonDeploy,
-	})
-	require.NoError(t, err)
 
 	t.Run("through the SDK proxy", func(t *testing.T) {
 		resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))

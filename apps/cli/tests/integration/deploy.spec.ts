@@ -32,18 +32,18 @@ const GOOGLE = {
 const NO_BASELINE = {
   against: null,
   files: null,
-  note: "No diff available: nothing is deployed yet, or the live release has no commit.",
+  note: "No diff available: nothing is deployed yet, or the live configuration names no commit.",
 };
 
 const UNCOMMITTED =
-  "A file this release is built from has uncommitted changes, so this release records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.";
+  "A file this deploy reads has uncommitted changes, so the project records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.";
 
 const NO_EMAIL_LOCKOUT = expect.stringContaining(
   '1 of 1 existing user of "human-user" has no "email"',
 );
 
 const LOCKOUT_MESSAGE =
-  "Cannot deploy a release that leaves existing users unable to sign in without --force in non-interactive mode";
+  "Cannot deploy a change that leaves existing users unable to sign in without --force in non-interactive mode";
 
 const A_SHA = expect.stringMatching(/^[0-9a-f]{40}$/);
 
@@ -225,8 +225,7 @@ describe("deploy", () => {
     it("holds its invariants in every rendering", async () => {
       const app = await aSetUpApp();
       await app.addPrimaryOrigin();
-      platform.servesAHostileOrigin();
-      platform.buildsAReleaseWithAHostileHash();
+      platform.appliesAHostileConfiguration();
       const args = ["deploy", "-m", "in every rendering"];
 
       await app.inEveryRendering((how) => app.run(how.json ? [...args, "--json"] : args, how.env));
@@ -265,13 +264,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, PRIMARY_ORIGIN],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -282,12 +281,12 @@ describe("deploy", () => {
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
         expect(await app.enableOAuth()).toSucceed();
 
-        const { release_id } = await app.deployData();
+        await app.deployData();
 
-        expect(await app.releasePointerKinds(release_id ?? "")).toContain("oauth");
+        expect(await app.servedKinds()).toContain("oauth");
       });
 
-      it("re-deploys the same release when nothing changed", async () => {
+      it("keeps the same version live when nothing changed", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
         const first = await app.deployData();
@@ -300,14 +299,14 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
-            release_id: first.release_id,
-            content_hash: first.content_hash,
-            deployment_id: expect.stringMatching(/^dep_/),
+            title: "Nothing changed in 4 resources",
+            version: first.version,
+            changed: false,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -326,13 +325,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -433,36 +432,12 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
-          message: "release: the bundle has invalid resources",
-          hint: "policy password: policy: invalid.",
+          message: "Not deployed. It would break:\n  policy/password: policy: invalid (invalid)",
+          hint: "Fix what is listed. A change that needs two resources at once deploys when both files hold it.",
           details: {
-            status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
-            body: {
-              code: "rel.invalid",
-              message: "release: the bundle has invalid resources",
-              details: {
-                resources: [
-                  {
-                    kind: "policy",
-                    index: 0,
-                    handle: "password",
-                    code: "pol.invalid",
-                    message: "policy: invalid",
-                    details: {
-                      details: {
-                        violations: [
-                          {
-                            config_rule: "min_length_not_above_max_length",
-                            settings: ["max_length", "min_length"],
-                          },
-                        ],
-                      },
-                    },
-                  },
-                ],
-              },
-            },
+            failures: [
+              { resource: "policy/password", rule: "invalid", message: "policy: invalid" },
+            ],
           },
         });
       });
@@ -480,26 +455,18 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
-          message: "release: invalid",
-          hint: 'schema human-user: schema designation invalid: "x-display" names unknown property "nickname".',
+          message:
+            'Not deployed. It would break:\n  schema/human-user: schema designation invalid: "x-display" names unknown property "nickname" (invalid)',
+          hint: "Fix what is listed. A change that needs two resources at once deploys when both files hold it.",
           details: {
-            status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
-            body: {
-              code: "rel.invalid",
-              message: "release: invalid",
-              details: {
-                resources: [
-                  {
-                    kind: "schema",
-                    handle: "human-user",
-                    code: "sch.invalid_request",
-                    message:
-                      'schema designation invalid: "x-display" names unknown property "nickname"',
-                  },
-                ],
+            failures: [
+              {
+                resource: "schema/human-user",
+                rule: "invalid",
+                message:
+                  'schema designation invalid: "x-display" names unknown property "nickname"',
               },
-            },
+            ],
           },
         });
       });
@@ -517,29 +484,19 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
-          message: "release: invalid",
-          hint: 'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier".',
+          message:
+            'Not deployed. It would break:\n  flow_definition/default-login register-password: flow definition: invalid: step "register-password": on_success create_user requires "identifier" (invalid)',
+          hint: "Fix what is listed. A change that needs two resources at once deploys when both files hold it.",
           details: {
-            status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
-            body: {
-              code: "rel.invalid",
-              message: "release: invalid",
-              details: {
-                resources: [
-                  {
-                    kind: "flow",
-                    handle: "default-login",
-                    code: "flowdef.invalid",
-                    message: "flow definition: invalid",
-                    details: {
-                      details:
-                        'step "register-password": on_success create_user requires "identifier"',
-                    },
-                  },
-                ],
+            failures: [
+              {
+                resource: "flow_definition/default-login",
+                rule: "invalid",
+                field: "register-password",
+                message:
+                  'flow definition: invalid: step "register-password": on_success create_user requires "identifier"',
               },
-            },
+            ],
           },
         });
       });
@@ -557,27 +514,19 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
-          message: "release: invalid",
-          hint: "idp google: identity provider connection: the field is fixed for the life of the connection: oidc.issuer.",
+          message:
+            "Not deployed. It would break:\n  idp/google oidc.issuer: identity provider connection: the field is fixed for the life of the connection (invalid)",
+          hint: "Fix what is listed. A change that needs two resources at once deploys when both files hold it.",
           details: {
-            status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
-            body: {
-              code: "rel.invalid",
-              message: "release: invalid",
-              details: {
-                resources: [
-                  {
-                    kind: "idp",
-                    handle: "google",
-                    code: "conn.field_immutable",
-                    message:
-                      "identity provider connection: the field is fixed for the life of the connection",
-                    details: { details: { fields: ["oidc.issuer"] } },
-                  },
-                ],
+            failures: [
+              {
+                resource: "idp/google",
+                rule: "invalid",
+                field: "oidc.issuer",
+                message:
+                  "identity provider connection: the field is fixed for the life of the connection",
               },
-            },
+            ],
           },
         });
       });
@@ -597,9 +546,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -627,9 +575,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -657,9 +604,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
@@ -685,9 +631,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
@@ -717,9 +662,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -745,9 +689,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -773,9 +716,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
@@ -806,7 +748,7 @@ describe("deploy", () => {
           },
           warnings: [
             "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
-            expect.stringContaining("is on a schema no flow in this release uses"),
+            expect.stringContaining("is on a schema no flow in this change uses"),
           ],
         });
       });
@@ -911,11 +853,11 @@ describe("deploy", () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
         platform.holdsAUserWithoutAnEmail();
-        const before = await app.liveDeploymentCount();
+        const before = await app.liveVersion();
 
         await app.deploy();
 
-        expect(await app.liveDeploymentCount()).toBe(before);
+        expect(await app.liveVersion()).toBe(before);
       });
 
       it("deploys a release that leaves existing users unable to sign in with --force", async () => {
@@ -932,13 +874,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [NO_EMAIL_LOCKOUT],
         });
@@ -1011,9 +953,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 4 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 4,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>' --force")),
@@ -1037,13 +978,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [
             "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
@@ -1064,7 +1005,7 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message: "A deploy needs a message in non-interactive mode",
-          hint: "Pass -m/--message with a short summary of what this release changes, or deploy from a clean git commit.",
+          hint: "Pass -m/--message with a short summary of what this deploy changes, or deploy from a clean git commit.",
         });
       });
 
@@ -1085,19 +1026,19 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
       });
 
-      it("records the commit subject as the release and deployment message", async () => {
+      it("records the commit subject as the configuration's message", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
         await app.editUserSchema((schema) => {
@@ -1105,11 +1046,9 @@ describe("deploy", () => {
         });
         await app.commit();
 
-        const result = await app.run(["deploy", "--non-interactive", "--json"]);
+        expect(await app.run(["deploy", "--non-interactive", "--json"])).toSucceed();
 
-        const data = app.envelopeOf<{ release_id: string; deployment_id: string }>(result).data;
-        expect(await app.releaseMessage(data.release_id)).toBe("wip");
-        expect(await app.deploymentMessage(data.deployment_id)).toBe("wip");
+        expect(await app.liveMessage()).toBe("wip");
       });
 
       it("rejects a blank -m rather than falling back", async () => {
@@ -1236,13 +1175,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 5 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 5,
             origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -1269,9 +1208,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 5 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 5,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -1355,12 +1293,12 @@ describe("deploy", () => {
           await app.setVariable("SHOP_WEB_CLIENT_SECRET", "the-shop-secret");
         }
         await app.declareApplication("SHOP_WEB_CLIENT_SECRET");
-        const live = await app.liveDeploymentCount();
+        const live = await app.liveVersion();
 
         const result = await app.deploy();
 
         expect(app.envelopeOf(result)).toMatchObject({ status: "error", code });
-        expect(await app.liveDeploymentCount()).toBe(live);
+        expect(await app.liveVersion()).toBe(live);
       });
 
       it("prints no secret a connection holds", async () => {
@@ -1402,17 +1340,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: ["https://staging.acme.com"],
             diff: NO_BASELINE,
-            next_commands: [
-              expectedPublicCliCommand(
-                `deployment list --env staging --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-              ),
-            ],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -1423,55 +1357,14 @@ describe("deploy", () => {
 
         await app.deploy(["--env", "staging"]);
 
-        const listed = await app.run(["deployment", "list", "--env", "staging", "--json"]);
-        expect(app.envelopeOf<{ count: number }>(listed).data.count).toBe(1);
+        expect(await app.liveVersion(["--env", "staging"])).toMatch(/^dep_/);
       });
 
-      it("passes the observed deployment and re-deploys unchanged content", async () => {
+      it("fails with a conflict when another save lands first", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        const first = await app.deployData();
-
-        const result = await app.deploy();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: cliVersion.version,
-          command: "deploy",
-          source: MOCK_SERVER_URL,
-          data: {
-            title: "Deployed 4 resources",
-            release_id: first.release_id,
-            content_hash: first.content_hash,
-            deployment_id: expect.stringMatching(/^dep_/),
-            resources: 4,
-            origins: [SETUP_ORIGIN.pattern, "https://app.example.com"],
-            diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
-          },
-          warnings: [],
-        });
-      });
-
-      it("says a revoked release cannot be deployed rather than reporting a race", async () => {
-        const app = await aSetUpApp();
-        await app.addPrimaryOrigin();
-        const first = await app.deployData();
-        await app.editUserSchema((schema) => {
-          schema.properties.one = { type: "string" };
-        });
         await app.deployData();
-        await app.run([
-          "release",
-          "revoke",
-          first.release_id ?? "",
-          "--force",
-          "--non-interactive",
-          "--json",
-        ]);
-        await app.editUserSchema((schema) => {
-          delete schema.properties.one;
-        });
+        const current = platform.racesTheNextDeploy();
 
         const result = await app.deploy();
 
@@ -1481,54 +1374,13 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_CONFLICT",
-          message: `This content was already released as ${first.release_id}, which is revoked`,
-          hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
-          details: {
-            release_id: first.release_id,
-            content_hash: first.content_hash,
-          },
+          message: "Another save changed what the project serves since this deploy was prepared",
+          hint: `Rerun ${expectedPublicCliCommand(app.againAsRun("deploy --message 'test deploy'"))}; it will check and deploy against the current state.`,
+          details: { current_version: current },
         });
       });
 
-      it("fails with a conflict when another deploy lands first", async () => {
-        const app = await aSetUpApp();
-        await app.addPrimaryOrigin();
-        await app.deployData();
-        platform.racesTheNextDeploy();
-
-        const result = await app.deploy();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: cliVersion.version,
-          command: "deploy",
-          source: MOCK_SERVER_URL,
-          code: "E_CONFLICT",
-          message: "Another deploy changed the targets since this one was prepared",
-          hint: `Rerun ${expectedPublicCliCommand(app.againAsRun("deploy --message 'test deploy'"))}; it will build and deploy against the current state.`,
-          next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list --live"))],
-          details: {
-            current_deployment: {
-              id: expect.stringMatching(/^dep_/),
-              project_id: expect.stringMatching(/^proj-/),
-              release_id: expect.stringMatching(/^rel_/),
-              targets: [{ origin: SETUP_ORIGIN.pattern }, { origin: "https://app.example.com" }],
-              kind: "primary",
-              status: "live",
-              deployed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-              metadata: {
-                reason: "deploy",
-                message: "test deploy",
-                rollback_to: null,
-                deployed_by: null,
-                deployed_by_type: "service",
-              },
-            },
-          },
-        });
-      });
-
-      it("keeps the flags it was typed with on the command it hints at when another deploy lands first", async () => {
+      it("keeps the flags it was typed with on the command it hints at when another save lands first", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
         await app.deployData();
@@ -1557,9 +1409,8 @@ describe("deploy", () => {
               dry_run: true,
               title: "Would deploy 4 resources (dry run)",
               verb: "deploy",
-              topic: "release",
+              topic: "configuration",
               resources: 4,
-              targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
                 expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -1572,11 +1423,11 @@ describe("deploy", () => {
         it("writes nothing", async () => {
           const app = await aSetUpApp();
           await app.addPrimaryOrigin();
-          const before = await app.liveDeploymentCount();
+          const before = await app.liveVersion();
 
           await app.deployDryRun();
 
-          expect(await app.liveDeploymentCount()).toBe(before);
+          expect(await app.liveVersion()).toBe(before);
         });
 
         it("keeps the message and --force it was typed with on the real command it suggests", async () => {
@@ -1594,9 +1445,8 @@ describe("deploy", () => {
               dry_run: true,
               title: "Would deploy 4 resources (dry run)",
               verb: "deploy",
-              topic: "release",
+              topic: "configuration",
               resources: 4,
-              targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
                 expectedPublicCliCommand(
@@ -1622,9 +1472,8 @@ describe("deploy", () => {
               dry_run: true,
               title: "Would deploy 4 resources (dry run)",
               verb: "deploy",
-              topic: "release",
+              topic: "configuration",
               resources: 4,
-              targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
                 expectedPublicCliCommand(
@@ -1636,7 +1485,7 @@ describe("deploy", () => {
           });
         });
 
-        it("shows what it would change since the live release", async () => {
+        it("shows what it would change since the live configuration", async () => {
           const app = await aCommittedApp();
           await app.editUserSchema((schema) => {
             schema.properties.nickname = { type: "string" };
@@ -1653,9 +1502,8 @@ describe("deploy", () => {
               dry_run: true,
               title: "Would deploy 4 resources (dry run)",
               verb: "deploy",
-              topic: "release",
+              topic: "configuration",
               resources: 4,
-              targets: "primary",
               diff: {
                 against: A_SHA,
                 files: [
@@ -1690,9 +1538,9 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
@@ -1706,7 +1554,6 @@ describe("deploy", () => {
               ],
             },
             next_commands: [
-              expectedPublicCliCommand(app.againAsRun("deployment list")),
               `git -C ${app.path} add .zitadel && git -C ${app.path} commit -m 'test deploy' -- .zitadel`,
             ],
           },
@@ -1729,9 +1576,9 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
@@ -1745,7 +1592,6 @@ describe("deploy", () => {
               ],
             },
             next_commands: [
-              expectedPublicCliCommand(app.againAsRun("deployment list")),
               `git -C ${app.path} add .zitadel && git -C ${app.path} commit -m 'add a nickname' -- .zitadel`,
             ],
           },
@@ -1784,17 +1630,17 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            title: "Nothing changed in 4 resources",
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: false,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
               files: [],
             },
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -1838,27 +1684,26 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           data: {
-            title: "Deployed 4 resources",
-            release_id: expect.stringMatching(/^rel_/),
-            content_hash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
-            deployment_id: expect.stringMatching(/^dep_/),
+            title: "Nothing changed in 4 resources",
+            version: expect.stringMatching(/^dep_[0-9a-f]+$/),
+            changed: false,
+            warnings: [],
             resources: 4,
             origins: [SETUP_ORIGIN.pattern],
             diff: {
               against: A_SHA,
               files: [],
             },
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
       });
 
-      it("keeps a hostile origin and content hash raw", async () => {
+      it("keeps a hostile origin and version raw", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        const origin = platform.servesAHostileOrigin();
-        const hash = platform.buildsAReleaseWithAHostileHash();
+        const { origin, version } = platform.appliesAHostileConfiguration();
 
         const result = await app.deploy();
 
@@ -1869,13 +1714,13 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           data: {
             title: "Deployed 4 resources",
-            release_id: "rel_1",
-            content_hash: hash,
-            deployment_id: "dep_hostile",
+            version,
+            changed: true,
+            warnings: [],
             resources: 4,
             origins: [origin],
             diff: NO_BASELINE,
-            next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list"))],
+            next_commands: [],
           },
           warnings: [],
         });
@@ -1943,9 +1788,8 @@ describe("deploy", () => {
                 dry_run: true,
                 title: "Would deploy 5 resources (dry run)",
                 verb: "deploy",
-                topic: "release",
+                topic: "configuration",
                 resources: 5,
-                targets: "primary",
                 diff: NO_BASELINE,
                 next_commands: [
                   expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -1974,9 +1818,8 @@ describe("deploy", () => {
               dry_run: true,
               title: "Would deploy 5 resources (dry run)",
               verb: "deploy",
-              topic: "release",
+              topic: "configuration",
               resources: 5,
-              targets: "primary",
               diff: NO_BASELINE,
               next_commands: [
                 expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -2008,9 +1851,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 5 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 5,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -2041,9 +1883,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 5 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 5,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -2070,9 +1911,8 @@ describe("deploy", () => {
             dry_run: true,
             title: "Would deploy 5 resources (dry run)",
             verb: "deploy",
-            topic: "release",
+            topic: "configuration",
             resources: 5,
-            targets: "primary",
             diff: NO_BASELINE,
             next_commands: [
               expectedPublicCliCommand(app.againAsRun("deploy --message '<what changed>'")),
@@ -2096,7 +1936,7 @@ describe("deploy", () => {
         expect(result).toPrint("Deployed 4 resources");
       });
 
-      it("names the release and every origin it went to, under the closing line", async () => {
+      it("names the version and every origin it went to, under the closing line", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
 
@@ -2105,34 +1945,24 @@ describe("deploy", () => {
         expect(result).toPrint(`is now live on http://localhost:3000 and ${PRIMARY_ORIGIN}.`);
       });
 
-      it("sets the release line apart from the title when piped, as the terminal does", async () => {
+      it("sets the version line apart from the title when piped, as the terminal does", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin(PRIMARY_ORIGIN);
 
         const result = await offTerminal(() => app.deployRendered());
 
-        expect(result).toPrintExactly("or the live release has no commit.\n\nRelease ");
+        expect(result).toPrintExactly("or the live configuration names no commit.\n\nVersion ");
       });
 
-      it("suggests listing the deployments once", async () => {
+      it("spells out an escape sequence in an origin and a version", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-
-        const result = await app.deployRendered();
-
-        expect(result).toSayOnce(expectedPublicCliCommand(app.againAsRun("deployment list")));
-      });
-
-      it("spells out an escape sequence in an origin and a content hash", async () => {
-        const app = await aSetUpApp();
-        await app.addPrimaryOrigin();
-        platform.servesAHostileOrigin();
-        platform.buildsAReleaseWithAHostileHash();
+        platform.appliesAHostileConfiguration();
 
         const result = await app.deployRendered();
 
         expect(result).toPrint(
-          `Release sha256\\x1b[2Jwiped:aaaaaaaaaaaa is now live on ${PRIMARY_ORIGIN}\\x1b[2Jwiped.`,
+          `Version dep_\\x1b[2Jwiped is now live on ${PRIMARY_ORIGIN}\\x1b[2Jwiped.`,
         );
       });
 
@@ -2165,7 +1995,7 @@ describe("deploy", () => {
         expect(result).toPrint("Would deploy 4 resources (dry run)");
       });
 
-      it("prints what a dry run compares the release against", async () => {
+      it("prints what a dry run compares the configuration against", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
 
@@ -2220,7 +2050,7 @@ describe("deploy", () => {
         expect(result).toPrint("No diff available");
       });
 
-      it("diffs against the commit the live release was built from", async () => {
+      it("diffs against the commit the live configuration was applied from", async () => {
         const app = await aCommittedApp();
         await app.deployRendered();
         await app.editUserSchema((schema) => {

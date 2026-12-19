@@ -339,7 +339,7 @@ describe("IssuerOriginCheck.fix", () => {
       await check.fix(aCheckContext(dir, { consent: forced() }));
 
       expect(warnings.take()).toEqual([
-        `${ISSUER} is a primary origin now, but it serves nothing until a deployment names it: deploy in the app.`,
+        `${ISSUER} is a primary origin now, but it serves nothing until the next deploy: deploy in the app.`,
       ]);
     });
   });

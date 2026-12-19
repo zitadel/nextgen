@@ -1,7 +1,6 @@
 import { Command, type Config } from "@oclif/core";
 import { describe, expect, it } from "vitest";
 
-import { Deployment } from "@/lib/backend";
 import { BaseCommand } from "@/cli/core";
 import { painted, prose } from "@/lib/oclif/rendering";
 import type { CommandResult, JsonEnvelope } from "@/cli/core";
@@ -41,26 +40,58 @@ class EnvelopeCommand extends BaseCommand {
 }
 
 /**
- * The record the API answers a deployment with. It holds more than the entity
- * names as fields of its own — `project_id`, `kind` and `status` among them —
- * which is what a reader of `--json` is promised.
+ * The record the API answers an origin-bound resource with. It holds more than
+ * the entity names as fields of its own — `project_id`, `kind` and `status`
+ * among them — which is what a reader of `--json` is promised.
  */
 const RECORD = {
-  id: "dep_1",
+  id: "rec_1",
   project_id: "proj_1",
-  release_id: "rel_1",
-  kind: "deploy",
+  kind: "primary",
   status: "live",
   targets: [
     {
       origin: "https://app.test",
     },
   ],
-  deployed_at: "2026-01-01T00:00:00Z",
+  created_at: "2026-01-01T00:00:00Z",
   metadata: {
     reason: "deploy",
   },
 };
+
+/**
+ * An entity built the way the backend builds its own: a field of its own, and
+ * the record it stands for kept to itself and answered as its JSON.
+ */
+class Entity {
+  readonly id: string;
+  private readonly record: object;
+
+  private constructor(record: Readonly<{ id: string } & Record<string, unknown>>) {
+    this.id = record.id;
+    this.record = record;
+  }
+
+  /**
+   * Wrap a record the API reported.
+   *
+   * @param record - The record as the API sent it.
+   * @returns The entity.
+   */
+  static of(record: Readonly<{ id: string } & Record<string, unknown>>): Entity {
+    return new Entity(record);
+  }
+
+  /**
+   * The record the API sent, which is what the JSON output carries.
+   *
+   * @returns The record.
+   */
+  toJSON(): object {
+    return this.record;
+  }
+}
 
 /**
  * A command that writes JSON the way oclif does, reached through `super` so the
@@ -88,7 +119,7 @@ describe("BaseCommand envelope", () => {
       summary: { title: "Done", sections: [] },
       status: "ok",
       data: {
-        deployment: Deployment.of(RECORD as never),
+        deployment: Entity.of(RECORD),
       },
     });
 
@@ -108,7 +139,7 @@ describe("BaseCommand envelope", () => {
       summary: { title: "Done", sections: [] },
       status: "ok",
       data: {
-        items: [Deployment.of(RECORD as never)],
+        items: [Entity.of(RECORD)],
       },
     });
 
@@ -125,12 +156,12 @@ describe("BaseCommand envelope", () => {
       summary: { title: "Done", sections: [] },
       status: "ok",
       data: {
-        deployment: Deployment.of({
+        deployment: Entity.of({
           ...RECORD,
           metadata: {
             reason: "\u001b[2Jwiped",
           },
-        } as never),
+        }),
       },
     });
 
@@ -255,13 +286,13 @@ describe("BaseCommand envelope headline", () => {
 
   it("keeps the record an entity stands for beside the headline", async () => {
     const envelope = await makeCommand().finish({
-      summary: { title: "Deployment dep_1", sections: [] },
+      summary: { title: "Record rec_1", sections: [] },
       status: "ok",
-      data: Deployment.of(RECORD as never),
+      data: Entity.of(RECORD),
     });
 
     expect(JSON.parse(JSON.stringify(envelope))).toMatchObject({
-      data: { title: "Deployment dep_1", ...RECORD },
+      data: { title: "Record rec_1", ...RECORD },
     });
   });
 

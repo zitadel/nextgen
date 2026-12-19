@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { Flags } from "@oclif/core";
 import { z } from "zod";
 
-import { Origins } from "@/lib/backend";
+import { type ApplyResult, Origins, type RefusedResource } from "@/lib/backend";
 import { Cmd } from "@/lib/cmd";
 import { ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
@@ -12,7 +12,6 @@ import type { Admitted, Connection, CommandResult } from "@/cli/core";
 import { reads, type Refused } from "@/cli/core/flags";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import {
-  abbreviate,
   deployMessage,
   MESSAGE_MAX_LENGTH,
   type Lockout,
@@ -122,11 +121,24 @@ export function missingPrimaryOrigin(input: {
 /**
  * The action a lockout refusal names: "Cannot … without --force".
  */
-const LOCKOUT_ACTION = "deploy a release that leaves existing users unable to sign in";
+const LOCKOUT_ACTION = "deploy a change that leaves existing users unable to sign in";
+
+/**
+ * The action an overwrite refusal names: "Cannot … without --force".
+ */
+const OVERWRITE_ACTION =
+  "deploy over what was changed through the API or the console since your files last saved it";
+
+/** How a deploy the server refused is reported, with each resource it would break. */
+const NOT_DEPLOYED_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "Not deployed. It would break:{problems}",
+  hint: "Fix what is listed. A change that needs two resources at once deploys when both files hold it.",
+} as const satisfies Refusal;
 
 const NEEDS_MESSAGE_REFUSAL = {
   message: "A deploy needs a message in non-interactive mode",
-  hint: "Pass -m/--message with a short summary of what this release changes, or deploy from a clean git commit.",
+  hint: "Pass -m/--message with a short summary of what this deploy changes, or deploy from a clean git commit.",
 } as const satisfies Refusal;
 
 /** How a project with nowhere to land a deploy is refused. */
@@ -143,7 +155,7 @@ const NO_PRIMARY_ORIGIN_REFUSAL = {
  *
  * @param deployed - The directory that was deployed.
  * @param message - The message the deploy was given, if any.
- * @param referenced - The files the release inlines from outside `.zitadel/`.
+ * @param referenced - The files the bundle inlines from outside `.zitadel/`.
  * @returns `git add` then `git commit` of `.zitadel/` and those files, one after the other.
  */
 function commitConfig(
@@ -173,28 +185,57 @@ function commitConfig(
 }
 
 /**
- * `zitadel deploy` — publish `.zitadel/` to the project's primary origins.
+ * The resources a refusal names, one to a line, with the field and what is
+ * wrong with each when `why` is set.
  *
- * It assembles a release bundle from the files on disk, validates it and syncs
- * identity-provider connections, shows what changed since the live release as a
- * git diff, then creates the release and deploys it to every primary origin
- * (primary origins are never named one by one). `--dry-run` stops after the
+ * @param resources - The resources the server named.
+ * @param why - Whether to say where each is wrong, what is wrong, and the rule it breaks.
+ * @returns The lines, each starting on a new line.
+ */
+function lines(resources: readonly RefusedResource[], why: boolean): string {
+  return resources
+    .map((resource) => {
+      const named = escapeControlCharacters(resource.resource);
+      if (!why) {
+        return `\n  ${named}`;
+      }
+      const where =
+        resource.field === undefined
+          ? named
+          : `${named} ${escapeControlCharacters(resource.field)}`;
+      return `\n  ${where}: ${escapeControlCharacters(resource.message)} (${escapeControlCharacters(resource.rule)})`;
+    })
+    .join("");
+}
+
+/**
+ * `zitadel deploy` — save `.zitadel/` to the project and make it live.
+ *
+ * It assembles a bundle from the files on disk, validates it and syncs
+ * identity-provider connections, shows what changed since the live configuration as a
+ * git diff, then saves the bundle in one request: the project saves every
+ * resource it holds or none, keeps every resource it does not hold, and
+ * serves the change on every primary origin (primary origins are never named
+ * one by one). The deploy is refused when the project serves another version
+ * than the one the bundle was checked against, and asks before it overwrites
+ * what was changed through the API or the console. `--dry-run` stops after the
  * diff, writing nothing to the server.
  */
 export default class Deploy extends Telemetered(
   RemoveCommand(
-    "Deploy even when the release leaves existing users unable to sign in, without asking. Required for that when non-interactive.",
+    "Deploy without asking, even when the change leaves existing users unable to sign in or overwrites what was changed through the API or the console. Required for those when non-interactive.",
   ),
 ) {
   static override description =
-    "Apply your local configuration to Zitadel.\n\nBuilds a release from .zitadel/ and deploys it to the project. Use --dry-run to preview what would change.";
-  static override group = CommandGroups.releases;
+    "Check your local configuration, then save it and make it live.\n\nShows what changes, checks that existing users can still sign in, then saves the resources in .zitadel/ to the project in one step, all of them or none. Nothing the folder does not hold is removed. A change is refused only for what is wrong with the files it saves; what it leaves wrong elsewhere comes back as a warning, and --strict refuses on those too. Use --dry-run to preview what would change.";
+  static override group = CommandGroups.configuration;
   static override groupOrder = 1;
 
   static override examples = [
     "<%= config.bin %> deploy -m 'add phone_number to human-user'",
     "<%= config.bin %> deploy --dry-run",
     "<%= config.bin %> deploy -m 'move users to the new schema' --force",
+    "<%= config.bin %> deploy -m 'require a phone number' --strict",
   ];
   static override flags = {
     message: Flags.custom<string>({
@@ -202,7 +243,11 @@ export default class Deploy extends Telemetered(
     })({
       char: "m",
       description:
-        "A short summary of what this release changes. Defaults to the pull request's title or the current commit's subject.",
+        "A short summary of what this deploy changes. Defaults to the pull request's title or the current commit's subject.",
+    }),
+    strict: Flags.boolean({
+      description:
+        "Refuse the deploy on a warning too: when it leaves another resource unfit, or the authentication policy unmet.",
     }),
   };
 
@@ -210,7 +255,7 @@ export default class Deploy extends Telemetered(
    * Says what the command would do, without doing it.
    *
    * A dry run records nothing, so it needs no message. It asks nobody about the
-   * users the release leaves unable to sign in, as it writes nothing, but it
+   * users the change leaves unable to sign in, as it writes nothing, but it
    * still refuses where the real run would refuse without asking, so a preview
    * never passes a deploy that then fails; its re-run keeps `--dry-run`. It
    * never reaches the deploy, so it is exempt from the primary origin check.
@@ -245,7 +290,7 @@ export default class Deploy extends Telemetered(
     const resources = `${resourceCount} ${new Intl.PluralRules("en").select(resourceCount) === "one" ? "resource" : "resources"}`;
     const result = dryRunResult({
       verb: "deploy",
-      topic: "release",
+      topic: "configuration",
       noun: resources,
       next: await this.again("deploy", {
         without: ["dryRun"],
@@ -258,7 +303,6 @@ export default class Deploy extends Telemetered(
       data: {
         ...(result.data as object),
         resources: resourceCount,
-        targets: "primary",
         ...prepared.report,
       },
       summary: {
@@ -269,7 +313,7 @@ export default class Deploy extends Telemetered(
   }
 
   /**
-   * Publishes the release and deploys it.
+   * Applies the bundle to the project.
    *
    * The message says why the deploy happened: the one it was given, or the one
    * its environment implies. Interactively it can be left off; a scripted run
@@ -286,11 +330,11 @@ export default class Deploy extends Telemetered(
    * again is the one as it was typed (message and `--force` included), so a
    * retry asks for the same thing.
    *
-   * A release pins content, but its git provenance is only exact when the files
-   * it is built from were committed, so a build from a dirty file is recorded
-   * as approximate and warned about, which lets the reader know the commit is
-   * approximate. A change to any other file in the repository does not count.
-   * Once the release is live, committing keeps what was deployed in git.
+   * The project records the commit a deploy came from, but that is only exact
+   * when the files it read were committed, so a deploy from a dirty file is
+   * recorded as approximate and warned about. A change to any other file in the
+   * repository does not count. Once the deploy is live, committing keeps what
+   * was deployed in git.
    *
    * @param input - The flags and arguments the command accepts.
    * @returns The envelope of the run.
@@ -303,6 +347,9 @@ export default class Deploy extends Telemetered(
     const { client, projectId, environment } = await this.connect();
     const publisher = new Publisher(client, projectId);
     await this.requirePrimaryOrigin(publisher, projectId, environment);
+    // Read before the bundle is checked against what is live, so the deploy is
+    // refused if the project serves something else by the time it lands.
+    const expectedVersion = await publisher.liveVersion();
     this.annotate({ stage: "validation" });
     const prepared = await publisher.prepare({
       cwd: this.cwd,
@@ -330,33 +377,21 @@ export default class Deploy extends Telemetered(
 
     if (prepared.gitDirty) {
       warnings.report(
-        "A file this release is built from has uncommitted changes, so this release records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.",
+        "A file this deploy reads has uncommitted changes, so the project records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.",
       );
     }
 
-    const { release, publication } = await publisher.deploy(
-      {
-        prepared,
-        message,
-      },
-      (stage) => {
-        this.annotate({ stage });
-      },
-    );
-    switch (publication.outcome) {
-      case "revoked": {
-        throw new ZitadelError(
-          "E_CONFLICT",
-          `This content was already released as ${release.id}, which is revoked`,
-          {
-            hint: "A revoked release can never be served again. Change the configuration so it builds a new release, then deploy.",
-            details: {
-              release_id: release.id,
-              content_hash: release.content_hash,
-            },
-          },
-        );
-      }
+    this.annotate({ stage: "deployment" });
+    const request = { prepared, message, expectedVersion, strict: flags.strict };
+    const first = await publisher.deploy(request);
+    const settled =
+      first.publication.outcome === "overwrites"
+        ? await this.overwriting(publisher, request, first.publication.resources)
+        : first.publication;
+    if (settled === undefined) {
+      return this.cancelled("deploy");
+    }
+    switch (settled.outcome) {
       case "raced": {
         const again = await this.again("deploy", {
           without: ["dryRun"],
@@ -365,19 +400,27 @@ export default class Deploy extends Telemetered(
 
         throw new ZitadelError(
           "E_CONFLICT",
-          "Another deploy changed the targets since this one was prepared",
+          "Another save changed what the project serves since this deploy was prepared",
           {
-            hint: `Rerun ${again}; it will build and deploy against the current state.`,
+            hint: `Rerun ${again}; it will check and deploy against the current state.`,
             details:
-              publication.current === undefined
-                ? undefined
-                : { current_deployment: publication.current },
-            nextCommands: [
-              this.suggest({
-                id: "deployment:list",
-                flags: { live: true },
-              }),
-            ],
+              settled.current === undefined ? undefined : { current_version: settled.current },
+          },
+        );
+      }
+      case "refused": {
+        throw refusalError(
+          { ...NOT_DEPLOYED_REFUSAL, details: { failures: settled.failures } },
+          { problems: lines(settled.failures, true) },
+        );
+      }
+      case "overwrites": {
+        // A forced deploy overwrites; only a race could bring this back.
+        throw new ZitadelError(
+          "E_CONFLICT",
+          "The deploy would still overwrite changes made outside your files",
+          {
+            hint: "Run the deploy again.",
           },
         );
       }
@@ -385,17 +428,19 @@ export default class Deploy extends Telemetered(
         break;
       }
     }
-    const { deployment } = publication;
     this.annotate({
       stage: undefined,
       changed_configuration_types: prepared.changedConfiguration,
     });
 
-    const servedOrigins = deployment.origins;
+    const servedOrigins = settled.origins;
     this.annotate({ origin_count: servedOrigins.length });
 
-    const title = `Deployed ${resources}`;
-    const released = `Release ${escapeControlCharacters(abbreviate(release.content_hash))} is now live`;
+    const title = settled.changed ? `Deployed ${resources}` : `Nothing changed in ${resources}`;
+    const version = escapeControlCharacters(settled.version);
+    const released = settled.changed
+      ? `Version ${version} is now live`
+      : `Version ${version} stays live`;
     const live =
       servedOrigins.length > 0
         ? `${released} on ${new Intl.ListFormat("en", { type: "conjunction" }).format(
@@ -409,32 +454,58 @@ export default class Deploy extends Telemetered(
       status: "ok",
       data: {
         title,
-        release_id: release.id,
-        content_hash: release.content_hash,
-        deployment_id: deployment.id,
+        version: settled.version,
+        changed: settled.changed,
         resources: resourceCount,
         origins: servedOrigins,
+        warnings: settled.warnings,
         ...prepared.report,
       },
+      warnings: settled.warnings.map((warning) => {
+        return `${escapeControlCharacters(warning.resource)}: ${escapeControlCharacters(warning.message)} (${warning.rule})`;
+      }),
       summary: {
         title,
         sections: [],
         lines: [...diff, ...(diff.length === 0 ? [] : [""]), live],
       },
       next: {
-        commands: [
-          this.suggest({ id: "deployment:list" }),
-          ...(prepared.gitDirty ? [commitConfig(this.cwd, message, prepared.referenced)] : []),
-        ],
+        commands: prepared.gitDirty ? [commitConfig(this.cwd, message, prepared.referenced)] : [],
       },
     };
   }
 
   /**
-   * Reports what preparing the release found and says the notices a person
+   * Asks whether to overwrite what was changed through the API or the console
+   * since the files last saved it, and deploys again over it on a yes.
+   *
+   * @param publisher - The publisher the first deploy went through.
+   * @param request - The deploy as first sent.
+   * @param resources - The resources the deploy would overwrite.
+   * @returns What the forced deploy came to, or `undefined` on a no.
+   */
+  private async overwriting(
+    publisher: Publisher,
+    request: Parameters<Publisher["deploy"]>[0],
+    resources: readonly RefusedResource[],
+  ): Promise<ApplyResult | undefined> {
+    const consent = await this.consent({
+      verb: "deploy",
+      name: OVERWRITE_ACTION,
+      message: `Overwrite what was changed through the API or the console in ${await this.projectOnServer()}?${lines(resources, false)}`,
+    });
+    if (consent === undefined) {
+      return undefined;
+    }
+    const { publication } = await publisher.deploy({ ...request, overwrite: true });
+    return publication;
+  }
+
+  /**
+   * Reports what preparing the bundle found and says the notices a person
    * reads before the steps that can fail or be declined.
    *
-   * @param prepared - The prepared release.
+   * @param prepared - The prepared bundle.
    * @returns The notices as the lines a result carries, which are none on a
    *   terminal, where they were just said.
    */
@@ -447,7 +518,7 @@ export default class Deploy extends Telemetered(
   }
 
   /**
-   * Reports the existing users the release leaves unable to sign in, and
+   * Reports the existing users the change leaves unable to sign in, and
    * words the question that asks whether to go ahead anyway.
    *
    * @param lockouts - What the lockout check found.

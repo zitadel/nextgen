@@ -6,6 +6,10 @@ package api
 func (s *ApplyRequest) setDefaults() {
 	{
 		val := bool(false)
+		s.GitDirty.SetTo(val)
+	}
+	{
+		val := bool(false)
 		s.DryRun.SetTo(val)
 	}
 	{
@@ -31,14 +35,6 @@ func (s *Branding) setDefaults() {
 	{
 		val := BrandingLayout("centered")
 		s.Layout.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *BuildReleaseRequest) setDefaults() {
-	{
-		val := bool(false)
-		s.GitDirty.SetTo(val)
 	}
 }
 
@@ -112,14 +108,6 @@ func (s *CreateProjectRequest) setDefaults() {
 	{
 		val := bool(true)
 		s.SeedDefaults.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *CreateReleaseRequest) setDefaults() {
-	{
-		val := bool(false)
-		s.GitDirty.SetTo(val)
 	}
 }
 
@@ -248,14 +236,6 @@ func (s *QueryUsersRequest) setDefaults() {
 	{
 		val := int(20)
 		s.Limit.SetTo(Limit(val))
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *ReleaseMetadata) setDefaults() {
-	{
-		val := bool(false)
-		s.GitDirty = val
 	}
 }
 

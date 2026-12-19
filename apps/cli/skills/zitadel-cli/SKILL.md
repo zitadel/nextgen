@@ -74,8 +74,8 @@ connected to it always reads the ones that match the server.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, a destructive
-  `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
+  `team member rm`, `invitation cancel`, `reset`, a destructive
+  `api` call, which includes `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
   or come from a pipe: rerun that call yourself, with its `-F` fields or
@@ -87,8 +87,8 @@ connected to it always reads the ones that match the server.
   `project create`, which refuses a folder that already holds a project. The repair rebuilds the file from
   `.env.development.local` and the origins the server reports; without those
   credentials it fails and `doctor` keeps reporting the `secret` check.
-- **Commit `.zitadel/` before you `deploy`.** A release records the commit it
-  was built from, and records it as approximate when a file the release is
+- **Commit `.zitadel/` before you `deploy`.** A deploy records the commit it
+  was applied from, and marks it dirty when a file the configuration is
   built from has uncommitted changes, so the next deploy cannot diff and the
   next session, which remembers nothing of yours, cannot tell your work from
   someone else's. After editing,
@@ -168,7 +168,7 @@ connected to it always reads the ones that match the server.
   environments bound in this folder. Another environment is bound by a
   `.env.<name>.local` that holds its project's `ZITADEL_URL`,
   `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`; a project that has never
-  had a release refuses sign-in until something is deployed to it
+  been deployed to refuses sign-in until it is
   (`deploy --env <name>`).
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
@@ -214,7 +214,7 @@ connected to it always reads the ones that match the server.
   (`connection`), which exists only once someone adds one.
 - **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
-  client's `client_id`. `declared: true` marks an application a release
+  client's `client_id`. `declared: true` marks an application the configuration
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
 - **`apply` saves and makes it live in one step.** `apply` sends the whole
@@ -235,24 +235,23 @@ connected to it always reads the ones that match the server.
   where the app is served, a `preview` pattern (it may hold a `*`) is where
   pull-request builds run. They need the project secret, not the preview token.
   An empty list admits no origin except a loopback origin; `origin rm` asks
-  first and needs `--force` when non-interactive. Removing a preview pattern
-  leaves its live previews served until they expire. A caller with no `Origin`,
-  and the server's own origin when the project does not list it, run the
-  newest primary deployment. Any other origin runs only what is deployed to
+  first and needs `--force` when non-interactive. Nothing deploys to preview
+  patterns any more: a preview URL serves nothing new, so add an origin that
+  must serve sign-in as `--kind primary`. A caller with no `Origin`, and the
+  server's own origin when the project does not list it, run the live
+  configuration. Any other origin runs it only once a `deploy` has reached
   it: a primary origin added since the last `deploy` answers `rel.not_deployed`
   until the next one, and so does a loopback origin the project does not list,
   until it is added with `--kind primary` and deployed to.
   `deploy` lands only on primary origins and fails with `E_VALIDATION` without
   one; its `next_commands` name the step that gives the project one. A
-  deployment freezes its origins: a primary origin added later serves nothing
-  until the next `deploy`, also after a `deployment rollback`, and one removed
-  stops being served at once. The `setup` command of CLI
+  deploy fixes the origins it serves: a primary origin added later serves
+  nothing until the next `deploy`, and one removed stops being served at once. The `setup` command of CLI
   0.1.0 registered the app's URL (`ZITADEL_ISSUER`) as a `preview` origin,
   which `origin add --kind primary` refuses with `E_CONFLICT`: `doctor` warns
   (`issuer-origin`) and `doctor --fix` makes it primary, which asks first;
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
-  The repair deploys the newest primary release to it when there is one;
-  otherwise `warnings` says to `deploy`.
+  The origin serves nothing until the next `deploy`, and `warnings` says so.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for
@@ -474,7 +473,7 @@ what you would assume. A resource's noun is singular (`user list`,
 plural runs the same command (`users list`), but nothing lists it, and every
 output names the singular. A wrong guess costs a failed call and a round of
 recovery; one cheap lookup up front avoids it. `zitadel --help` lists each
-family of commands (`user`, `release`) as one row, so it stays short;
+family of commands (`user`, `team`) as one row, so it stays short;
 `zitadel commands` is the flat list of every command, verbs included, and
 `zitadel <family> --help` lists one family's verbs. `commands`, `version`, `which`, `help` and `autocomplete` answer `--json` like any command: the usual envelope, with what the command prints as `data` (a list as `data.result`). Treat the CLI's own output as authoritative over anything you remember:
 
@@ -487,7 +486,7 @@ npx @zitadel/cli@latest api ls --json        # every API operation, its paramete
 ```
 
 `--help` groups the commands by what you are doing: getting started, local
-server, users and access, sign-in, project settings, releases, API and events,
+server, users and access, sign-in, project settings, configuration, API and events,
 and the CLI itself. A family such as `user` is one row, and
 `zitadel user --help` lists its verbs. Read the groups from `--help` rather than
 from memory, since they change as the CLI gains commands.
@@ -600,17 +599,37 @@ Each invocation prints one JSON object:
   and still carry `next_page_token`: the server matches some filters over a
   bounded number of events per request. Follow the token, or pass `--all`,
   before you report that nothing matched.
-- `deploy` emits `data.content_hash` (the release digest), `data.origins`
-  (the origins it went live on) and `data.resources` (how many it pinned). A
-  re-run on unchanged config returns the same digest. Use it to confirm what
-  went live.
-- When the server refuses a release, `deploy` fails with `E_VALIDATION` and
-  the `hint` lists each refused resource as `<kind> <handle>: <reason>`, such
-  as `schema human-user: …` or `flow default-login: …`. A connection's line
-  ends with the fields it may not change or the endpoints it left out, as in
-  `idp acme-sso: …: oidc.issuer`. Read the hint, not only `message`
-  (`release: invalid`); the same entries are in
-  `details.body.details.resources`.
+- `deploy` emits `data.version` (the version of the configuration now live),
+  `data.changed` (`false` when the project served these files already),
+  `data.origins` (the origins it went live on), `data.resources` (how many
+  resources it holds) and `data.warnings`. A re-run on unchanged config keeps
+  the same version live. Use it to confirm what went live.
+- `deploy` saves every resource in `.zitadel/` in one step and makes it live:
+  the project saves all of them, or the deploy fails and the project serves
+  what it served before. It never removes a resource the folder does not hold
+  (an application or connection added through the API stays). It fails with
+  `E_CONFLICT`, "Another save changed what the project serves since this
+  deploy was prepared", when something else went live after it compared the
+  files with what was live; nothing changed, and `details.current_version` is
+  the version the project serves now. Run `deploy` again.
+- A deploy that would overwrite a resource changed through the API or the
+  console since your files last saved it asks first, naming each resource; a
+  non-interactive run fails with `E_CONFIRMATION_REQUIRED`, and `--force`
+  overwrites. Copy such a change into the files instead when it should stay.
+- What the deploy leaves wrong with a resource it does not save, and the
+  authentication policy's requirements, do not stop it: each comes back in
+  `warnings` and in `data.warnings` as `{resource, rule, field?, message}`.
+  `deploy --strict` refuses on those too.
+- **To roll back**, put the earlier files back (`git revert <commit>`) and
+  `deploy`. Each resource reuses its earlier revision when the content
+  matches; a policy gets a new revision with the same rules. There is no
+  rollback command, and a resource the earlier files did not hold stays live.
+- When the server refuses the configuration, `deploy` fails with `E_VALIDATION`,
+  "Not deployed. It would break:", and lists each failure on its own line as
+  `<kind>/<handle> <field>: <reason> (<rule>)`, such as
+  `schema/human-user: …` or `idp/acme-sso oidc.issuer: …`. A refusal is only
+  ever for what is wrong with the files the deploy saves. The same entries are
+  in `details.failures`, each `{resource, rule, field?, message}`.
 - `deploy`, `deploy --dry-run` and `doctor` check each user schema against
   the meta-schema the server uses. On the schema's root or a property, a key
   JSON Schema does not define, such as `minimumLength`, or an `x-` key the
@@ -624,7 +643,7 @@ Each invocation prints one JSON object:
   when no identifier step comes before it. A step reached through a
   `user_already_exists` collision, such as `sso-conflict`, is exempt: the
   collision names the user.
-- `deploy`, `deploy --dry-run` and `preview` probe the branding image URLs
+- `deploy` and `deploy --dry-run` probe the branding image URLs
   (`logo_url`, `hero_url`, `theme.light.logo_url`, `theme.dark.logo_url`) and
   add one `warnings` line per field whose public `https` URL is unreachable,
   not a 2xx or not an image, naming the field. It never fails the command; set
@@ -636,7 +655,7 @@ Each invocation prints one JSON object:
   collects it (it cannot tell who signs in with a password, so it counts them
   all), users of a schema no flow uses any more, who cannot sign in at all
   (the warning counts those with an SSO link on top), or users whose only
-  credential is a method the release disables on their schema, such as a
+  credential is a method the change disables on their schema, such as a
   passkey once passkeys are off. Each lockout is listed in `warnings`, and a
   non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
   anyway. Ask the user before re-running with `--force`: it is for users they
@@ -646,83 +665,23 @@ Each invocation prints one JSON object:
   or the read limit was reached), `warnings` carries a note saying so, such as
   "Could not finish checking existing users"; that note means the check was
   incomplete, not that users are locked out, and it never stops the deploy.
-- `preview` is `deploy` for a pull-request build: it deploys the release to the
-  build's preview URLs (from the platform, or `--origin`) for `--ttl` and emits
-  `data.previews` plus `data.release_env` (the `NEXT_PUBLIC_ZITADEL_RELEASE`
-  line to pin). Each `data.previews[]` entry is `{ url, expires_at }`, where
-  `expires_at` is the live preview's expiry read after the deploy; a later
-  deploy to the URL renews it (`preview list` reads it again). Every preview
-  expires, so `expires_at: null` means that read failed: the run still answers
-  `ok` with a warning, and the preview and `data.release_env` stand. It uses `ZITADEL_PROJECT_SECRET` until the server accepts the narrower preview token (#1575), never the other credential, and
-  outside a preview or development build it is a no-op — even with an explicit
-  `--origin`, which selects targets but never authorizes a preview deploy. A CI
-  build other than Vercel or Netlify must set `ZITADEL_ENV=preview`, or it is
-  skipped too. `preview list` and `preview rm <url>` read and end live previews.
-- `deploy` and `preview` record `-m` on the release and the deployment. Omitted,
-  they use a GitHub pull request's title, Vercel's commit message, or a clean
-  worktree's commit subject; with none, a non-interactive `deploy` fails. A
-  blank `-m` is refused. A release keeps the message of
-  the run that first built its content, usually the pull request's `preview`.
-  `deployment rollback -m` records why on the rollback.
-- `deployment get`, `deployment rollback`, `deployment create --release`,
-  `release revoke` and the `user`, `session` and `release` commands that take
-  an id refuse a value that is not that kind of id (surrounding whitespace is
+- `deploy` records `-m` with the configuration it applies. Omitted, it uses a
+  GitHub pull request's title, Vercel's commit message, or a clean worktree's
+  commit subject; with none, a non-interactive `deploy` fails. A blank `-m` is
+  refused.
+- The `user` and `session` commands that take an id refuse a value that is not that kind of id (surrounding whitespace is
   trimmed) before they ask or call the server, saying what one looks like and
   suggesting the list command. `claim --challenge-id` refuses a malformed
   challenge id the same way.
-- `release revoke` on a release an origin still serves fails with `E_CONFLICT`.
-  When the server names the origins that serve it, the `hint` names the first
-  three with their kind (`primary` or `preview`) and the deployment that pins
-  the release there, and counts the rest. `details` is `{ release_id, origins }`
-  and `origins` lists every one as `{ origin, deployment_id, kind }`; the
-  server's own `status`, `url` and `body` are not in it. `next_commands` lists
-  what frees them: `deploy` and `deployment rollback` for primary origins (each
-  only helps if the release it puts live is a different one), and
-  `preview rm <url>` for the first three previews, which cannot be rolled back
-  and also stop serving when they expire. Revoke again once none serves it.
-  Without origins the CLI can read, the conflict is the plain one: no `hint`, no
-  `next_commands`, and `details` holds the server's `status`, `url` and `body`.
-- `deployment list` rows carry `kind` (`primary` or `preview`) and `expires`: the
-  live expiry of a live preview deployment's preview (the earliest, when it still
-  serves several), empty for any other deployment, such as a primary one, a replaced
-  one, or one whose preview is gone. It is also empty when the live view or the
-  previews could not be read, and a warning says so. `--json` items are the API's records,
-  unchanged and without `expires`: read a preview's expiry as JSON with
-  `preview list --json`.
-- `deployment get <id>` emits the deployment as the API serves it; on a
-  terminal it also shows the variables the deployment froze, secrets masked.
-  Read them as JSON with `variable resolve <id>`.
-- `variable resolve` reads the variables a deployment froze: the one live on the
-  project (narrowed with `--origin` when several are live), or any deployment
-  named by `variable resolve <deployment_id>`. A deployment id together with
-  `--origin` is refused, since the id already says which deployment. Only the
-  live form's envelope carries `data.origins`, the origins that deployment
-  serves; a named read has none.
 - `variable set` stores the value on the project, but a sign-in keeps using the
   variables the last `deploy` froze, so the change applies after the next
   `deploy`. The envelope's `data.next_actions` says so and `data.next_commands`
-  holds `deploy --message '<what changed>'`. With `--preview` it points to
-  `preview --origin '<preview-url>' --message '<what changed>'` instead, since a primary
-  `deploy` leaves the preview value unapplied; a pull-request build that sets its
-  own preview URL can drop `--origin`. In an environment other than
-  `preview` or `development`, where `preview` skips, no command is suggested; nor in a
-  CI build that names no environment, where it says to pass `--env preview`.
-  A secret written without `--preview` clears the name's preview value; set it again
+  holds `deploy --message '<what changed>'`. With `--preview` the value is
+  stored, but nothing deploys to preview URLs, so it is served nowhere and no
+  command is suggested. A secret written without `--preview` clears the name's preview value; set it again
   with `variable set <name> --secret --preview`.
-- `deployment rollback` emits `data.release_id` (the release live again),
-  `data.origins` (the origins that deployment froze) and `data.pointers`, the
-  `{kind, handle, revision_id}` revisions that release pins; the `schema` one
-  is what new registrations use. It restores the origins that deployment froze:
-  `data.dropped_origins` are listed origins it leaves out, which refuse sign-in
-  until the next `deploy`; `data.restored_origins` are listed origins the live
-  deployment left out, which serve the release again; and
-  `data.unserved_origins` are origins it names that the project no longer
-  lists. All three are absent when that check failed, and a warning says so.
-  Users keep their schema revision and attributes: a rollback does not migrate
-  them back. Without `data.pointers`, a warning says the release could not be
-  read.
 - `deploy --dry-run` and `deploy` emit `data.diff`, the git diff the terminal
-  shows, against the live release's commit (`diff.against`): `diff.files` holds
+  shows, against the commit the live configuration was applied from (`diff.against`): `diff.files` holds
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
@@ -737,18 +696,17 @@ Each invocation prints one JSON object:
   refused as `E_VALIDATION`, and so on Windows is one with a name Windows can
   read as another file, such as `ENV~1.LOC`. Review it before you deploy. `files` is `[]` when nothing changed
   and `null` when there is nothing to diff against, with `diff.note` saying
-  why. The diff is against the commit the live release recorded, not against
-  what the server holds. A deploy from uncommitted `.zitadel/` changes records an
-  approximate commit, so the next deploy cannot show a diff (`files` is `null`,
+  why. The diff is against the commit the live configuration recorded, not
+  against what the server holds. A deploy from uncommitted `.zitadel/` changes
+  records its commit as dirty, so the next deploy cannot show a diff (`files` is `null`,
   with a note); it still publishes the files as they are now, so a revert is
   published too. Commit your `.zitadel/` changes before every `deploy` so the
   next diff is exact, and read the change back from the server afterwards.
   `schema get <objectType> --json` shows the newest uploaded revision, which
-  is not necessarily the one the live deployment serves, so also check that
-  the deployment went through (`deployment list --live`). Never treat `ok` as
+  is not necessarily the one the project serves, so also check that the
+  deploy went through (`api getConfiguration --json` lists the revisions the
+  live configuration holds). Never treat `ok` as
   proof that the change is what you meant to publish.
-- `deploy --dry-run` and `deployment create --dry-run` emit `data.targets` as
-  `POST /projects/{project_id}/deployments` takes it: the string `"primary"`, never a list.
 - `deploy --dry-run` and `deploy` check every flow definition with the rules
   the server enforces: an error stops the deploy with `E_VALIDATION`, and a
   warning goes to `warnings` and does not. A flow warns, for example, when it
@@ -961,9 +919,9 @@ the platform, it attaches the project to the local admin's team
 (`data.team_id`), so there is nothing to claim.
 
 The project serves no sign-in until its first `deploy` publishes `.zitadel/`.
-Commit first: a release records the commit it was built from and `deploy`
-diffs `.zitadel/` against it, so without a commit the first release carries no
-commit and the next deploy reports no diff.
+Commit first: a deploy records the commit it was applied from and the next
+`deploy` diffs `.zitadel/` against it, so without a commit the first deploy
+records no commit and the next deploy reports no diff.
 
 To add sign-in to the app's code, follow the zitadel-add-login skill the
 Zitadel MCP server serves (`skill://zitadel-add-login/SKILL.md`), and the SDK
@@ -973,12 +931,12 @@ To change the configuration later (a field, a login flow, a sign-in method),
 edit `.zitadel/`, commit it, then deploy:
 
 ```sh
-git add .zitadel && git commit -m "<why this release changes>" -- .zitadel
-npx @zitadel/cli@latest deploy -m "<why this release changes>" --non-interactive --json
+git add .zitadel && git commit -m "<why this change>" -- .zitadel
+npx @zitadel/cli@latest deploy -m "<why this change>" --non-interactive --json
 ```
 
-Commit first. A release records the commit it was built from, and records it
-as approximate when a file the release is built from (`.zitadel/`, or a file
+Commit first. A deploy records the commit it was applied from, and marks it
+dirty when a file the configuration is built from (`.zitadel/`, or a file
 a branding template inlines) has uncommitted changes, which leaves the next
 deploy no diff to show (`deploy --dry-run` reports no reliable diff). It also
 leaves a clean tree for the next session, which remembers nothing of yours.
@@ -1088,7 +1046,7 @@ running, name it in `data.next_actions`.
 To move an app to another dev port, add the new origin
 (`origin add http://localhost:<port> --kind primary`), set `ZITADEL_ISSUER` in
 `.env.local` and `.env.development.local` to it, `deploy` so the new origin
-serves the release, then remove the old origin with `origin rm` (which asks
+serves the configuration, then remove the old origin with `origin rm` (which asks
 first). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
@@ -1223,7 +1181,7 @@ missing or outdated (after an upgrade that changed a dialect), and
 the path. `project create`, `branding eject` and `settings oauth enable` write a missing one and replace an
 outdated one the same way, and never replace one when the project pins a newer
 `@zitadel/*` package. `deploy --dry-run` validates without them either way.
-The project's OAuth authorization server is a switch in the release:
+The project's OAuth authorization server is a switch in the configuration:
 `settings oauth enable` writes `{"enabled": true}` into `.zitadel/oauth/oauth.json`
 (the one file under `.zitadel/oauth/`, like branding's descriptor; a second file
 there is refused with `E_VALIDATION`, as `deploy` refuses it) and uploads nothing, reporting the files in
@@ -1231,10 +1189,11 @@ there is refused with `E_VALIDATION`, as `deploy` refuses it) and uploads nothin
 `deploy --dry-run` then `deploy` in `data.next_commands`. A run that finds the
 switch on still writes a missing or outdated meta-schema and answers `ok` with
 it in `data.files_written`; one with nothing to write is `skipped` with
-`reason: already-enabled`, and its dry run is `ok`. The next `deploy` pins the settings as
-the release's `oauth` resource, and a release without the file leaves the
-authorization server off. There is no `disable` command yet: remove the file,
-or set `enabled` to `false`, and deploy.
+`reason: already-enabled`, and its dry run is `ok`. The next `deploy` applies the settings as
+the configuration's `oauth` resource, and a configuration without the file
+leaves the authorization server off. There is no `disable` command yet: set `enabled` to
+`false` and deploy. Removing the file leaves the server as it is, since a deploy never
+removes what the folder does not hold.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.
@@ -1242,7 +1201,7 @@ When `sso/subject-claim-unstable` could apply, `doctor` (like `deploy`) lists
 the project's connections on the server, using `zitadel.json` and
 `.zitadel/secret`; when the listing cannot be read, both leave that one warning
 out rather than give it for connections already deployed.
-`deploy`, `preview` and `release create`, `--dry-run` included, check
+`deploy`, `--dry-run` included, checks
 `.zitadel/` locally before anything is written, and refuse with one
 `E_VALIDATION`, `Configuration validation failed (N issues)`. `details.issues`
 lists every error as `{rule, path, steps?, message}`: the rule's id, the file,
@@ -1256,11 +1215,11 @@ literal `client_secret` (`connection/literal-secret`) to publish it and
 reference it as `"${{ NAME }}"`; the runnable `variable set NAME --secret`
 is in `next_commands`, not in the hint. Warnings in
 `warnings` start with the file's path. The server still applies its own
-release rules when the build is submitted, such as handles being unique, so a
-passing dry run does not promise the release is accepted.
+rules when the configuration is applied, such as handles being unique, so a
+passing local check does not promise the configuration is accepted.
 
-`deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
-release declares those applications, and `POST /projects/{project_id}/applications` may not write
+`deploy` sends every `.zitadel/applications/<slug>.json` with the configuration;
+the configuration declares those applications, and `POST /projects/{project_id}/applications` may not write
 one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
 it checks the shape only, not the two rules that follow. Each client sets its
 `client_id`, and each confidential client names its secret as
@@ -1269,17 +1228,17 @@ with one `slug` (`application/duplicate-slug`), two clients with one
 `client_id` (`application/duplicate-client-id`), and a secret variable that
 another client or a connection's `client_id` or `client_secret` names
 (`application/shared-variable`) are issues of the same `E_VALIDATION`. Before
-the release is built, a secret variable the project lacks fails with
+the configuration is sent, a secret variable the project lacks fails with
 `E_CREDENTIAL_MISSING`, and one that is not a secret with `E_VALIDATION`; both
 name the file and client, with `variable set NAME --secret` in
 `next_commands`.
 
-Only the server, once the build is submitted, refuses these, as
+Only the server, once the configuration is sent, refuses these, as
 `application <slug>: …` lines in the `E_VALIDATION` hint:
 
 - a slug an application registered through `POST /projects/{project_id}/applications` holds
   (`app.registered`): pick another slug;
-- a changed `client_id` on a client a release deployed
+- a changed `client_id` on a client a deploy applied
   (`app.field_immutable`): a client keeps its `client_id`;
 - a `client_id` another client of the project holds or once held
   (`app.client_id_taken`). Renaming an application's slug declares a new
@@ -1292,9 +1251,10 @@ file name at the end of the flow's `user_schema` URL (a schema file that only
 points at an external schema is matched by name alone). The flow and sign-in
 rules apply to every flow a schema matches this way.
 
-`pull` writes `.zitadel/` from the schema and flow revisions a release pins. It
-fetches every revision before it writes a file, and refuses, writing nothing,
-when a pinned handle cannot be a file name (`E_VALIDATION`), when two broken
+`pull` writes `.zitadel/` from the schema and flow revisions the live
+configuration holds; it takes no id. It fails with `E_NOT_FOUND` when nothing
+is deployed yet, fetches every revision before it writes a file, and refuses,
+writing nothing, when a pinned handle cannot be a file name (`E_VALIDATION`), when two broken
 files in `.zitadel/` hold the same handle (`E_CONFLICT`), or when two pinned
 handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
@@ -1314,7 +1274,7 @@ Two more policies are ones `project create` does not write: `authentication`
 (`mfa_enabled`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them. With `mfa_enabled: true` a sign-in
+carries both and the configuration holds them. With `mfa_enabled: true` a sign-in
 completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
 external sign-in alone, the flow stays on its step with
@@ -1326,7 +1286,7 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first, which starts from a flow.
-A sign-in follows the policy of the release it started under. A token refresh and a session
+A sign-in follows the policy of the configuration it started under. A token refresh and a session
 read do not evaluate `authentication` yet, and no enrollment evaluates
 `factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for
@@ -1340,13 +1300,12 @@ is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
-With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
-`release create` add a `warnings` entry, and `doctor` reports one, per flow with
+With `mfa_enabled: true`, `deploy` and `deploy --dry-run` add a `warnings` entry, and `doctor` reports one, per flow with
 a transition that ends it without a passkey action, naming each such step and
 action or outcome. The command still succeeds. Only that last transition is
 checked, so an earlier passkey still counts: a user who has not used one by then
 is refused once the policy is enforced.
-With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+With `mfa_enabled: true` the server refuses the configuration with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and

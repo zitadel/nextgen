@@ -5,7 +5,7 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
  * reason has one wording in `src/cli/core/advice.ts`.
  */
 export type PublishReason =
-  | "publish-release-body-invalid"
+  | "publish-bundle-invalid"
   | "publish-client-secret-missing"
   | "publish-client-secret-not-secret"
   | "publish-credentials-share-variable"

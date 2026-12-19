@@ -49,12 +49,12 @@ const STAGES: Stage[] = [
     icon: Rocket,
     title: "Deploy",
     command: 'deploy -m "…"',
-    body: "Builds a release from .zitadel/ and serves it on the project’s origins. A rollback re-applies an earlier one.",
+    body: "Applies .zitadel/ in one step and serves it on the project’s origins. To roll back, deploy an earlier commit.",
   },
   {
     icon: Layers,
     title: "Add environments",
-    body: "Each environment is a project of its own: preview, staging or production, bound to your app by its .env.<name>.local and serving the release deployed to it.",
+    body: "Each environment is a project of its own: preview, staging or production, bound to your app by its .env.<name>.local and serving what was deployed to it.",
   },
   {
     icon: Users,

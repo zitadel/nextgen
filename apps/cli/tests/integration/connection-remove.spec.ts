@@ -770,7 +770,7 @@ describe("connection remove", () => {
 
           await app.disableSso(GOOGLE);
 
-          const [first, again] = await app.releasesOfTwoDeploys();
+          const [first, again] = await app.versionsOfTwoDeploys();
           expect(again).toBe(first);
         });
       });
