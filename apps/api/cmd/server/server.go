@@ -1008,10 +1008,14 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	}
 
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off: the
-	// platform's, never a cell's.
+	// platform's, never a cell's. A cell serves each of its projects' own
+	// (mountProjectMCP), and so does an `all` server, which is its own cell.
 	var mounts []muxMount
 	if cfg.MCP.Enabled && cfg.Role != RoleCell {
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
+	}
+	if cfg.MCP.Enabled && cfg.Role == RoleAll {
+		mounts = append(mounts, mountProjectMCP(securityHandler))
 	}
 	// The cells' calls (ADR 103 §3, §4, §7), on the platform.
 	cells := service.NewCellService(serviceDBPool, platformProjectID)
@@ -1084,7 +1088,11 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err != nil {
 			return nil, err
 		}
-		cellSide, err := buildSide(api.SideCell, cellServers, cellEventBuf)
+		var cellMounts []muxMount
+		if cfg.MCP.Enabled {
+			cellMounts = append(cellMounts, mountProjectMCP(cellSecurity))
+		}
+		cellSide, err := buildSide(api.SideCell, cellServers, cellEventBuf, cellMounts...)
 		if err != nil {
 			return nil, err
 		}
@@ -1121,7 +1129,11 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 		securityHandler.WithPlatformAuthority(client).WithPlatformIssuer(issuer)
 		platformClaims.set(client)
-		if served, err = buildSide(api.SideCell, apiServers, cellEventBuf); err != nil {
+		var cellMounts []muxMount
+		if cfg.MCP.Enabled {
+			cellMounts = append(cellMounts, mountProjectMCP(securityHandler))
+		}
+		if served, err = buildSide(api.SideCell, apiServers, cellEventBuf, cellMounts...); err != nil {
 			return nil, err
 		}
 	}
@@ -1742,12 +1754,32 @@ func buildHTTPMux(
 	oauthHandlers *oauth.Handlers,
 	mounts ...muxMount,
 ) (http.Handler, error) {
-	mux := http.NewServeMux()
+	handler, _, err := buildHTTPRoutes(cfg, reqIdGen, apiServers, idpCallbackHandler, runtime, requestEvents,
+		retentionTrigger, jobsTrigger, oauthHandlers, mounts...)
+	return handler, err
+}
+
+// buildHTTPRoutes is buildHTTPMux, with every pattern it mounted: routes_test.go
+// holds each to the side that serves it (ADR 103 §8).
+func buildHTTPRoutes(
+	cfg ServerConfig,
+	reqIdGen middleware.RequestIDGenerator,
+	apiServers api.Servers,
+	idpCallbackHandler http.Handler,
+	runtime runtimeResolver,
+	requestEvents *audit.RequestBuffer,
+	retentionTrigger http.Handler,
+	jobsTrigger http.Handler,
+	oauthHandlers *oauth.Handlers,
+	mounts ...muxMount,
+) (http.Handler, []string, error) {
+	served := http.NewServeMux()
+	mux := &httputil.RecordingMux{ServeMux: served}
 
 	if cfg.ConsoleEnabled {
 		consoleHandler, err := embeddedConsole(cfg.ConsolePath)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		mux.Handle(cfg.ConsolePath, consoleHandler)
 		mux.Handle(cfg.ConsolePath+"/", consoleHandler)
@@ -1836,7 +1868,7 @@ func buildHTTPMux(
 	// its own, so the root catch-all does not swallow it.
 	for _, mount := range mounts {
 		if err := mount(mux, chain, observe, apiServers); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	// The API under /api/v1 (including the embedded OpenAPI document), the
@@ -1845,7 +1877,7 @@ func buildHTTPMux(
 	api.MountAPI(mux, chain, observe, apiServers)
 	// Each request's server span is named after the pattern that takes it,
 	// but for the API's catch-alls, where an operation names it or nothing.
-	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
+	return securityheaders.Middleware(middleware.WithMuxRoute(served, "/", client.PathPrefix, client.PathPrefix+"/")), mux.Patterns, nil
 }
 
 // platformLoginPath is the path of the Console's sign-in page on the public
@@ -1900,7 +1932,7 @@ var mcpToolSets = sync.OnceValues(func() ([]string, error) {
 // muxMount puts one more handler on the server's mux. chain is the API's
 // whole middleware, for a handler that answers as the API does; observe is the
 // request ID, the access log and panic recovery, for one that does not.
-type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
+type muxMount func(mux httputil.Mux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
 
 // mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
 // prefix and ahead of its catch-all there. The endpoint sits
@@ -1909,12 +1941,15 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
 func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
-	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+	return func(mux httputil.Mux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
 			Document:   openapibundled.Reader(),
 			PathPrefix: client.PathPrefix,
 			MountPath:  mcp.Path,
+			// A project another cell holds has its tools at its own
+			// endpoint there; a call this server refuses for it says so.
+			ProjectEndpoint: projectMCPPath,
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other.
 			// The path's project goes into the context as the API's mount
@@ -1949,6 +1984,72 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 		return nil
 	}
 }
+
+// projectMCPPath is a project's own MCP endpoint (ADR 103 §8), served by the
+// cell holding the project.
+const projectMCPPath = client.PathPrefix + "/projects/{project_id}/mcp"
+
+// mountProjectMCP mounts a project's own MCP endpoint at projectMCPPath, on
+// every server that holds projects: each tool acts on the project the URL
+// names, and only the operations the project's cell serves are tools there.
+// A project's access and the platform's own operations stay on the
+// platform's endpoint (mountMCP). The endpoint names no OAuth metadata of its
+// own yet: it takes a project secret, a personal access token, and a token
+// issued for the platform's endpoint, which a cell asks the platform about
+// as it asks about every platform credential.
+func mountProjectMCP(security *api.SecurityHandler) muxMount {
+	return func(mux httputil.Mux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		handler, err := mcp.New(mcp.Config{
+			Version:    build.Version(),
+			Document:   openapibundled.Reader(),
+			PathPrefix: client.PathPrefix,
+			MountPath:  projectMCPPath,
+			ProjectOf:  func(r *http.Request) string { return r.PathValue("project_id") },
+			Serves:     cellServes,
+			API:        api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID, servers.Placement))),
+			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
+				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
+				return mcp.Credential{ProjectID: credential.ProjectID, Person: credential.Person(), Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
+			},
+			Annotate: annotateMCPCall,
+			Logger:   slog.Default(),
+		})
+		if err != nil {
+			return fmt.Errorf("build a project's MCP endpoint: %w", err)
+		}
+		// The URL's project is the path's for every check before a tool
+		// runs, the credential's first.
+		scoped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			project := r.PathValue("project_id")
+			// A project this server does not hold is refused by its id,
+			// before the credential is read, as on its API's paths.
+			if project == servers.PlatformProjectID || api.RefuseProjectCell(w, r, project, servers.Placement) {
+				if project == servers.PlatformProjectID {
+					http.NotFound(w, r)
+				}
+				return
+			}
+			handler.ServeHTTP(w, r.WithContext(api.WithPathProjectContext(r.Context(), project)))
+		})
+		mux.Handle(projectMCPPath, observe(scoped))
+		mux.Handle(projectMCPPath+"/", observe(scoped))
+		return nil
+	}
+}
+
+// cellServes reports whether the operation at path, a template of the OpenAPI
+// document, is one a project's cell serves: a project's own, and not its
+// access, which the platform keeps (api.SideOfPath).
+func cellServes(path string) bool {
+	if !strings.HasPrefix(path, "/projects/{project_id}") {
+		return false
+	}
+	sample := strings.ReplaceAll(path, "{project_id}", "proj_cell_01J")
+	return api.SideOfPath(client.PathPrefix+mcpParam.ReplaceAllString(sample, "x_1")) == api.SideCell
+}
+
+// mcpParam is a path parameter of a template.
+var mcpParam = regexp.MustCompile(`\{[a-z_]+\}`)
 
 // withTracing is the edge of the server's handler chain: what an incoming
 // trace context means (withIncomingTraceContext), then the server span of the

@@ -75,10 +75,10 @@ func TestIDPCallbackHandler_SendsACallbackToItsProjectsCell(t *testing.T) {
 	t.Parallel()
 	const us, eu = "proj_us1_01JABC", "proj_eu1_01JABC"
 	for _, tc := range []struct {
-		name, target   string
-		wantStatus     int
-		wantLocation   string
-		wantProcessed  bool
+		name, target    string
+		wantStatus      int
+		wantLocation    string
+		wantProcessed   bool
 		wantPathProject string
 	}{
 		{

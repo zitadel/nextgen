@@ -81,7 +81,23 @@ type Config struct {
 	// endpoint. Nil, the endpoint names no such place: it takes a credential
 	// the client was configured with, and nothing signs a token for it.
 	Discovery *Discovery
+	// ProjectOf, when set, makes this a project's own endpoint (ADR 103
+	// §8): it reads the project from the request, MountPath names it as
+	// {project_id}, and every tool acts on that project alone. A call that
+	// leaves project_id out means it; one that names another is refused.
+	ProjectOf func(r *http.Request) string
+	// Serves, when set, says which of the document's operations the
+	// endpoint offers, by their path template. Nil offers every one.
+	Serves func(path string) bool
+	// ProjectEndpoint, when set, is the path of a project's own endpoint,
+	// with {project_id} in it. A call this endpoint's server answers 421
+	// because another server holds the project names it, so the agent can
+	// tell the person where the project's tools are.
+	ProjectEndpoint string
 }
+
+// projectWildcard is how MountPath and ProjectEndpoint name the project.
+const projectWildcard = "{" + projectArgument + "}"
 
 // Call is what the endpoint knows of the client behind one tool call it
 // sends to the API.
@@ -264,6 +280,11 @@ type caller struct {
 	enriched *atomic.Bool
 	// chosen is what the URL the client connects to lists.
 	chosen selection
+	// mount is where the endpoint the client connects to answers.
+	mount string
+	// project is the project a project's own endpoint serves, empty on
+	// the platform's.
+	project string
 }
 
 type server struct {
@@ -298,7 +319,16 @@ func New(cfg Config) (http.Handler, error) {
 	}
 	s := &server{cfg: cfg}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		below, ok := strings.CutPrefix(r.URL.Path, s.cfg.MountPath)
+		mount, project := s.cfg.MountPath, ""
+		if s.cfg.ProjectOf != nil {
+			project = s.cfg.ProjectOf(r)
+			if project == "" || unsafePathValue(project) || strings.Contains(project, "/") {
+				http.NotFound(w, r)
+				return
+			}
+			mount = strings.ReplaceAll(mount, projectWildcard, project)
+		}
+		below, ok := strings.CutPrefix(r.URL.Path, mount)
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -336,7 +366,7 @@ func New(cfg Config) (http.Handler, error) {
 			}
 			info := auth.TokenInfoFromContext(r.Context())
 			credential, _ := info.Extra[credentialExtra].(Credential)
-			ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen})
+			ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen, mount: mount, project: project})
 			s.tools.ServeHTTP(w, r.WithContext(ctx))
 		}))).ServeHTTP(w, r)
 	}), nil
@@ -388,6 +418,9 @@ func (s *server) buildTools() (http.Handler, error) {
 	}
 	offered := map[string]offering{}
 	for _, offering := range offerings {
+		if s.cfg.Serves != nil && !s.cfg.Serves(offering.op.path) {
+			continue
+		}
 		offered[offering.op.id] = offering
 		mcpServer.AddTool(offering.tool, s.handler(offering.op))
 		switch {
@@ -576,7 +609,7 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 				if params, ok := req.GetParams().(*sdk.CallToolParamsRaw); ok {
 					if named, known := offered[params.Name]; known && !from.chosen.includes(named) {
 						metrics.RecordMCPToolCall(ctx, metrics.MCPCallOutside, revisionOf(from.request))
-						return outside(named, from.chosen, s.cfg.MountPath), nil
+						return outside(named, from.chosen, from.mount), nil
 					}
 				}
 			}
@@ -602,7 +635,7 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 			// 2026-07-28.
 			case *sdk.InitializeResult:
 				opened := *answered
-				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, unlisted(offered, from))
+				opened.Instructions += projectNote(from.project) + " " + setNote(from.chosen, from.mount, s.sets, unlisted(offered, from))
 				// A client that opens with initialize may speak a revision
 				// that cannot ask its user: it learns now which calls are
 				// refused, not at the first one.
@@ -612,12 +645,21 @@ func (s *server) listing(offered map[string]offering) sdk.Middleware {
 				return &opened, nil
 			case *sdk.DiscoverResult:
 				opened := *answered
-				opened.Instructions += " " + setNote(from.chosen, s.cfg.MountPath, s.sets, unlisted(offered, from))
+				opened.Instructions += projectNote(from.project) + " " + setNote(from.chosen, from.mount, s.sets, unlisted(offered, from))
 				return &opened, nil
 			}
 			return result, nil
 		}
 	}
+}
+
+// projectNote tells the agent on a project's own endpoint that its tools act
+// on that project alone; it is empty on the platform's.
+func projectNote(project string) string {
+	if project == "" {
+		return ""
+	}
+	return " This endpoint serves the project " + project + " alone, from the region that holds it: every tool acts on it, and project_id may be left out. Its access (role assignments, members, invitations) and the platform's own tools are on the platform's endpoint, " + Path + "."
 }
 
 // unlisted are the heavy tools the caller's credential covers and its URL
@@ -828,12 +870,38 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		} else {
 			result = recorded.result()
 		}
-		if recorded.succeeded() && op.defaultsProject(args) {
+		if recorded.succeeded() && from.project == "" && op.defaultsProject(args) {
 			readDefaultProject(op, result, body, from.credential.ProjectID)
 		}
+		if recorded.status == http.StatusMisdirectedRequest {
+			s.pointToProjectEndpoint(result, inner)
+		}
+		refused := result.IsError
 		foldNotes(result)
+		result.IsError = refused
 		return result, nil
 	}
+}
+
+// pointToProjectEndpoint tells the agent where the tools of a project this
+// endpoint's server does not hold are: another cell holds it, and serves them
+// at the project's own endpoint (ADR 103 §8). The platform relays no
+// project's data, so the person connects a client there.
+func (s *server) pointToProjectEndpoint(result *sdk.CallToolResult, inner *http.Request) {
+	if s.cfg.ProjectEndpoint == "" {
+		return
+	}
+	rest, ok := strings.CutPrefix(inner.URL.EscapedPath(), s.cfg.PathPrefix+"/projects/")
+	if !ok {
+		return
+	}
+	project, _, _ := strings.Cut(rest, "/")
+	if project == "" || project == "query" {
+		return
+	}
+	result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
+		"The project %s is held in another region, and this endpoint does not reach into it. Its tools are at its own endpoint, %s on this server's address: the person connects a client there to act on it.",
+		project, strings.ReplaceAll(s.cfg.ProjectEndpoint, projectWildcard, project))})
 }
 
 // revisionOf says whether the revision a request names can ask its user.
@@ -917,6 +985,15 @@ func emptyList(body []byte, items string) bool {
 	return len(list) == 0
 }
 
+// ownProject is the project a call on a project's own endpoint acts on: the
+// endpoint's, when the call names it or none.
+func (from caller) ownProject(named string) (string, error) {
+	if named != "" && named != from.project {
+		return "", fmt.Errorf("this endpoint serves the project %s alone, and the call names %s: connect to that project's own endpoint to act on it", from.project, named)
+	}
+	return from.project, nil
+}
+
 // errNoProjectNamed refuses a person's call that names no project: none
 // stands in, so a forgotten project_id never acts on the platform.
 var errNoProjectNamed = errors.New("project_id names the project to act on, and a person's call names it: listMyProjects lists the projects you can act on. The platform's own users, teams and sessions are the tools named with Platform, such as queryPlatformUsers")
@@ -942,6 +1019,11 @@ func (op operation) request(ctx context.Context, prefix string, args map[string]
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", param.name, err)
 		}
+		if param.name == projectArgument && from.project != "" {
+			if value, err = from.ownProject(value); err != nil {
+				return nil, err
+			}
+		}
 		if value == "" && param.name == projectArgument {
 			if from.credential.Person {
 				return nil, errNoProjectNamed
@@ -957,6 +1039,22 @@ func (op operation) request(ctx context.Context, prefix string, args map[string]
 	for _, param := range op.queryParams {
 		known[param.name] = true
 		raw, given := args[param.name]
+		if param.name == projectArgument && from.project != "" {
+			named := ""
+			if given && string(raw) != "null" {
+				var err error
+				if named, err = scalar(raw); err != nil {
+					return nil, fmt.Errorf("%s: %w", param.name, err)
+				}
+			}
+			if _, err := from.ownProject(named); err != nil {
+				return nil, err
+			}
+			if param.required || given {
+				query.Set(param.name, from.project)
+			}
+			continue
+		}
 		if !given || string(raw) == "null" {
 			if param.name == projectArgument && param.required {
 				if from.credential.Person {
