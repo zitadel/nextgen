@@ -1,9 +1,10 @@
 # Plan: route cells with Google's global load balancer
 
-**Status: steps 1 to 5 implemented, step 6 (the try-out) to do.** It lives
-on its own branch on top of the cells prototype (PR 13,
+**Status: steps 1 to 5 and 7 implemented, step 6 (the try-out) to do.** It
+lives on its own branch on top of the cells prototype (PR 13,
 `claude/project-thread-vzrkr8-pr13`). Nothing here goes into the stack's
-branches until the try-out says it works. ADR 103 is not amended yet.
+branches until the try-out says it works. Step 7 is recorded in ADR 103
+§12.
 
 Where the implementation differs from the steps below:
 
@@ -267,6 +268,39 @@ creates billable resources.
 Done when the e2e passes through the load balancer for us1 and ap1, and
 adding ap1 touched only `cells.json` plus the join token.
 
+### 7. Every request names its owner
+
+A local test session behind the router found three high findings, each a
+request the URL map could not route or a platform path that needed a
+cell's data. Step 7 fixes the cause, not the three symptoms (ADR 103 §12):
+
+- **The rule.** A request that acts on a project's data names the project
+  in its path; every other request is the platform's or any server's.
+- **The checks.** `cmd/server/routes_test.go` holds every pattern the
+  server mounts to it, and `internal/api/owners_test.go` every OpenAPI
+  operation. A new route that names no project fails until it is put under
+  its project or listed with its side and the reason.
+- **IdP callback.** `/__nextgen/idp/{project_id}/{slug}/callback` for a
+  project whose id names a cell; the URL map routes it like the project's
+  API. The old path stays for projects created before cells, and a server
+  that gets one there for another cell's project answers `303` to the
+  project's own path.
+- **MCP.** A project's own endpoint, `/api/v1/projects/{project_id}/mcp`,
+  is served by its cell and acts on that project alone. The platform's
+  `/api/v1/mcp` keeps its own tools and every project's access, and names
+  the project's endpoint when a call for another cell's project is `421`.
+- **Invitations.** Their metadata is sealed with the platform project's
+  key: an invitation is the platform's data (ADR 103 §4).
+
+Checked in the local lab (platform with eu1, us1, ap1 behind the router):
+invitations to all three cells, callbacks on both paths and both prefixes,
+the project MCP endpoint with a PAT and with a project secret on all three
+cells, and the platform's MCP for each. 42 of 42 checks pass.
+
+Not built yet: OAuth metadata for a project's MCP endpoint (a token for it
+is the platform endpoint's for now), and forwarding a project's access
+tools from its endpoint to the platform.
+
 ## Folding back into the stack
 
 | Step | Lands in |
@@ -276,15 +310,13 @@ adding ap1 touched only `cells.json` plus the join token.
 | 3 list and URL map | PR 11 (replaces `router.json`) |
 | 4 router runs the URL map | PR 11 and PR 12 (Compose) |
 | 5 `cphttp` Google ID token | PR 7 (cell role); the OpenTofu goes in a new PR after 13 |
-| ADR 103 §8 and §11 amendment | PR 0 |
+| 7 IdP callback path, project MCP endpoint, invitation key, route checks | PR 7 (cell role) for the server, PR 11 for the URL map rule |
+| ADR 103 §8, §11 and §12 amendments | PR 0 |
 
 ## Out of scope
 
 - Self-describing join tokens and `zitadel platform cell add`. They are
   wanted, but separate.
-- IdP callbacks that name the project (`/idp/{project_id}/…`). They are
-  still not built, so a cell project's IdP sign-in still goes to the
-  platform.
 - Vercel. Production's edge is `vercel.json` rewrites. This plan is for the
   Google deployment (`CLOUD_PRODUCTION`).
 - Moving `eu1` into a database of its own.
@@ -300,6 +332,17 @@ adding ap1 touched only `cells.json` plus the join token.
 3. **Keep `nextgen-router` at all?** With step 4 it is a local stand-in
    for the load balancer. Compose could instead use Envoy with the same
    rules, but that is a second translation to keep in step.
-4. **URL map size.** Each cell adds three route rules plus their match
+4. **Chain a platform person's sign-in into a cell (RFC 10092)?** The
+   platform's authorization server exchanges a person's token (RFC 8693)
+   for a short-lived JWT grant whose audience is one cell's authorization
+   server; the cell checks it against the platform's JWKS, maps the
+   subject and issues its own token for the project (RFC 7523), with no
+   refresh token. A cell would check a signature instead of asking
+   `/_cp/v1/authorize` every 10 s, never see the platform's credential,
+   and the same grant could replace the word a cell gives for a project
+   secret. It costs a token per cell in the console and CLI, and a role
+   removed lasts until the cell's token expires. Recorded as an option in
+   ADR 103 "Open", to decide with Zitadel's own OAuth.
+5. **URL map size.** Each cell adds three route rules plus their match
    rules. Check the path matcher's route rule quota before the list grows
    past a handful of cells.
