@@ -26,15 +26,12 @@ const CLIENT_ADDRESS_KEY = {};
  * Builds the request event Remix hands to a middleware: the request, with its cookies and headers.
  *
  * @param url - The request URL.
- * @param init - The method, headers, body and client address of the request.
+ * @param init - The method, headers and client address of the request.
  * @returns The request event the middleware reads and writes.
  */
-function contextFor(
-  url: string,
-  init: ServeInit & { readonly body?: string } = {},
-): RequestContext {
+function contextFor(url: string, init: ServeInit = {}): RequestContext {
   const event = new RequestContext(
-    new Request(url, { method: init.method ?? "GET", headers: init.headers, body: init.body }),
+    new Request(url, { method: init.method ?? "GET", headers: init.headers }),
   );
   if (init.clientIp !== undefined) {
     event.set(CLIENT_ADDRESS_KEY, init.clientIp, { property: "clientAddress" });

@@ -48,4 +48,4 @@ The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, a
 
 ## Server and hydration
 
-On a server the hook reads nothing, and the first browser render shows the value that the server rendered, so the two match. To check the session in a server action or loader, use `getAuth(context)` after the SDK middleware runs. Enforce access on the server as well.
+On a server, and in a component while it hydrates, every hook reports `loading` and reads nothing, so the first client render matches the server markup. To check the session in a server action or loader, use `getAuth(context)` after the SDK middleware runs. Enforce access on the server as well.

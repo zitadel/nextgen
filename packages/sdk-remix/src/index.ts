@@ -6,7 +6,7 @@
  * has no hooks of its own. Call the hooks in the setup scope, not in the render function. The server
  * entry is `@zitadel/sdk-remix/server`, and the widgets are in `@zitadel/sdk-remix/components`.
  *
- * @packageDocumentation
+ * @module
  */
 export { useSession } from "./hooks/session.js";
 export { useUser } from "./hooks/user.js";

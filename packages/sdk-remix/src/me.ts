@@ -7,7 +7,7 @@ import { getAuth, getConnection } from "./middleware.js";
 /**
  * Reads the signed-in user's own data inside a page, endpoint or action.
  *
- * It is the server counterpart of the browser hooks such as `useMyProfile` in the other SDKs: it
+ * It is the server counterpart of the browser hooks such as `useMyProfile`: it
  * answers `null` when nobody is signed in, and otherwise an object with one method per read,
  * which takes the same options as its hook and resolves with the same data as that hook's `data`.
  * It uses the session that the middleware from {@link createZitadelMiddleware} verified for this

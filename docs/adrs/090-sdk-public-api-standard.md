@@ -124,7 +124,7 @@ The reasons, so that nobody removes the re-export as redundant:
   because the Svelte and Solid Vite plugins and Qwik's optimizer find the
   libraries they compile in the app's own `package.json`.
 
-`sdk-astro` is the one SDK with no UI SDK to re-export from. Astro has no
+`sdk-astro` and `sdk-remix` are the two SDKs with no UI SDK to re-export from. Astro has no
 component lifecycle that a hook could attach to, so the SDK has no `use*` hook,
 no widget wrapper and no `ZitadelSignedIn` or `ZitadelSignedOut`, and its
 `./components` entry has kind `other`. That entry imports `@zitadel/components`
@@ -134,7 +134,7 @@ itself, so the `<zitadel-*>` elements register in the browser, and re-exports
 hooks of every other SDK bind to, one per page, so two scripts or islands that
 read them share one read. The server reads are `getAuth` and `getMe`.
 
-`sdk-remix` has no UI SDK to re-export from either. Its hooks take the component handle as their first argument (`useSession(handle)`) and keep the names of the other UI SDKs; its `./components` entry is kind `other`, as the Astro one is.
+`sdk-remix` hooks take the component handle as their first argument (`useSession(handle)`) and keep the names of the other UI SDKs; its `./components` entry is kind `other`, as the Astro one is.
 
 Rules that follow:
 
@@ -283,7 +283,7 @@ a framework may send content that is not shown to the browser. The
 meta-framework SDKs re-export them on `./components`; TanStack Start needs no
 client-only wrapper for them, because they render no custom element.
 
-Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
+Every hook takes no arguments, except the Remix hooks, which take the component handle: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
 `status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:

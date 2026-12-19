@@ -20,15 +20,11 @@ import { createZitadelMiddleware, getAuth } from "../middleware";
  * Builds the request event Astro hands to a middleware.
  *
  * @param url - The request URL.
- * @param init - The method, headers, body and client address of the request.
+ * @param init - The method, headers and client address of the request.
  * @param prerendered - Whether the page is rendered at build.
  * @returns The event, with the locals it will be written to.
  */
-function contextFor(
-  url: string,
-  init: ServeInit & { readonly body?: string } = {},
-  prerendered = false,
-): APIContext {
+function contextFor(url: string, init: ServeInit = {}, prerendered = false): APIContext {
   const jar = new Map<string, string>();
   for (const part of (init.headers?.cookie ?? "").split(";")) {
     const idx = part.indexOf("=");
@@ -41,7 +37,6 @@ function contextFor(
     request: new Request(url, {
       method: init.method ?? "GET",
       headers: init.headers,
-      body: init.body,
     }),
     cookies: {
       get: (name: string) => {

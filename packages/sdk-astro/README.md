@@ -122,7 +122,7 @@ export const prerender = false;
 </script>
 ```
 
-To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL_PROJECT_ID`, which Astro exposes to the browser (`zitadel project create --public-prefix PUBLIC_` writes it to `.env.local`).
+To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL_PROJECT_ID`, which Astro exposes to the browser (`zitadel project create --origin http://localhost:4321 --public-prefix PUBLIC_` writes it to `.env.local`).
 
 `<zitadel-session>` renders the signed-in "signed in as" card with a sign-out button, and `<zitadel-logout>` a sign-out control on its own. Give them `project` the same way. The widgets fire DOM events, `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a page listens for with `addEventListener`. Set `login.locales = businessLocales` (exported from `@zitadel/sdk-astro/components`) to show work-email copy for a business audience.
 

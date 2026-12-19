@@ -3,8 +3,8 @@
  *
  * The login and logout widgets are the custom elements that `@zitadel/sdk-remix/components`
  * registers. This entry only re-exports {@link configureZitadel} so that an app can configure the
- * SDK from the one package it depends on, which strict package managers require. Call it in a
- * page `<script>` before the widget connects.
+ * SDK from the one package it depends on, which strict package managers require. Call it in the
+ * client entry before the widget connects.
  *
  * @module
  */

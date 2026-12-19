@@ -1,4 +1,5 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { businessLocales } from "@zitadel/components";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import * as session from "@zitadel/sdk-core/session";
 import { widgetTags } from "@zitadel/sdk-core/types";
@@ -9,6 +10,7 @@ import * as entry from "../components";
 describe("@zitadel/sdk-astro/components", () => {
   it("re-exports the setup helpers, not a copy", () => {
     expect(entry.configureZitadel).toBe(configureZitadel);
+    expect(entry.businessLocales).toBe(businessLocales);
   });
 
   it("re-exports the shared session stores and actions, not a copy", () => {
@@ -47,7 +49,10 @@ describe("the elements @zitadel/sdk-astro/components registers", () => {
     (host.querySelector(widgetTags.login) as HTMLElement & { project?: unknown }).project = project;
     document.body.appendChild(host);
 
-    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
-    host.remove();
+    try {
+      await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+    } finally {
+      host.remove();
+    }
   });
 });
