@@ -15,19 +15,15 @@
 // A rewrite's has conditions are Vercel's, each {type, key, value}: host (the
 // host the client asked for, value required), header and query (key
 // present, or its first value matching value, an anchored regular
-// expression). One is the router's own: bearer_project (value required)
-// matches a request whose bearer is a sealed token (a JWE) whose protected
-// header names, in zitadel_project, a project matching value: a project's
-// secret, sent to the cell that can open it (ADR 103 §5). The header is read
-// without decrypting anything, only to route; the cell checks the secret.
-// methods, from Vercel's routes, limits a rewrite to those
+// expression). methods, from Vercel's routes, limits a rewrite to those
 // methods. Before a request goes to a service, the request headers
 // dropRequestHeaders names are removed, an entry ending in * naming every
 // header that starts with it, except those keepRequestHeaders names.
 //
-// The same binary routes a deployment with cells by deploy/cells/router.json
-// (ADR 103 §8, §11): the platform, its built-in cell and the remote cells as
-// services, sorted by those rules.
+// With ROUTER_URLMAP set, the same binary routes a deployment with cells
+// (ADR 103 §8, §11) instead, by the URL map cells-urlmap writes from
+// deploy/cells/cells.json, as Google's global load balancer routes it
+// (cells.go, cellsrouter.go).
 //
 // A rewrite to a service the deployment does not run is skipped, so
 // go.zitadel.com's falls through as it does for any other host. Sources are
@@ -47,8 +43,12 @@
 //
 //	PORT              the port to listen on (8080)
 //	ROUTER_CONFIG     the vercel.json to read (/etc/nextgen/vercel.json)
+//	ROUTER_URLMAP     a cells URL map to run instead of a vercel.json, such
+//	                  as /etc/nextgen/urlmap.json
 //	ROUTER_SERVICES   service=URL pairs, comma-separated, such as
-//	                  server=http://127.0.0.1:8081,docs=http://127.0.0.1:3003
+//	                  server=http://127.0.0.1:8081,docs=http://127.0.0.1:3003;
+//	                  with ROUTER_URLMAP, one for every cell's service, or
+//	                  the router does not start
 //	GOOGLE_CLOUD_PROJECT  the project spans and metrics are filed under;
 //	                  unset, nothing is exported
 //	OTEL_*            OpenTelemetry's own variables (service name
@@ -57,7 +57,6 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,18 +94,24 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "cells-urlmap" {
+		if err := printCellsURLMap(os.Args[2:]); err != nil {
+			log.Fatalf("router: cells-urlmap: %v", err)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	shutdown, err := setupTelemetry(ctx)
 	if err != nil {
 		log.Fatalf("router: telemetry: %v", err)
 	}
-	router, err := load(envOr("ROUTER_CONFIG", "/etc/nextgen/vercel.json"), os.Getenv("ROUTER_SERVICES"))
+	router, services, err := loadAny(os.Getenv("ROUTER_URLMAP"), envOr("ROUTER_CONFIG", "/etc/nextgen/vercel.json"), os.Getenv("ROUTER_SERVICES"))
 	if err != nil {
 		log.Fatalf("router: %v", err)
 	}
 	addr := ":" + envOr("PORT", "8080")
-	log.Printf("router: listening on %s, services %s", addr, strings.Join(router.serviceNames(), ", "))
+	log.Printf("router: listening on %s, services %s", addr, strings.Join(services, ", "))
 	srv := &http.Server{
 		Addr: addr,
 		// The span starts as the method alone; ServeHTTP names it after
@@ -261,7 +266,7 @@ type rewrite struct {
 
 // match is one has condition of a rewrite.
 type match struct {
-	kind  string // host, header, query or bearer_project
+	kind  string // host, header or query
 	key   string
 	value *regexp.Regexp // nil: the key need only be present; unused for host
 	host  string         // the host a host condition names, lowercase
@@ -324,6 +329,24 @@ func (f headerFilter) apply(h http.Header) {
 			delete(h, name)
 		}
 	}
+}
+
+// loadAny loads the cells URL map at urlmap when it is set, else the
+// vercel.json at config, and answers the router with the services it
+// forwards to.
+func loadAny(urlmap, config, services string) (http.Handler, []string, error) {
+	if urlmap != "" {
+		r, err := loadCellsRouter(urlmap, services)
+		if err != nil {
+			return nil, nil, err
+		}
+		return r, r.serviceNames(), nil
+	}
+	r, err := load(config, services)
+	if err != nil {
+		return nil, nil, err
+	}
+	return r, r.serviceNames(), nil
 }
 
 func load(path, services string) (*Router, error) {
@@ -440,16 +463,6 @@ func newMatch(cond condition) (match, error) {
 		}
 		m.host = strings.ToLower(cond.Value)
 		return m, nil
-	case "bearer_project":
-		if cond.Value == "" || cond.Key != "" {
-			return m, errors.New("a bearer_project condition takes a value and no key")
-		}
-		re, err := regexp.Compile("^(?:" + cond.Value + ")$")
-		if err != nil {
-			return m, fmt.Errorf("the bearer_project condition: %w", err)
-		}
-		m.value = re
-		return m, nil
 	case "header", "query":
 		if cond.Key == "" {
 			return m, fmt.Errorf("a %s condition takes a key", cond.Type)
@@ -463,7 +476,7 @@ func newMatch(cond condition) (match, error) {
 		}
 		return m, nil
 	}
-	return m, fmt.Errorf("condition type %q is not supported: host, header, query or bearer_project", cond.Type)
+	return m, fmt.Errorf("condition type %q is not supported: host, header or query", cond.Type)
 }
 
 func (m match) matches(req *http.Request, host string) bool {
@@ -471,9 +484,6 @@ func (m match) matches(req *http.Request, host string) bool {
 	switch m.kind {
 	case "host":
 		return m.host == host
-	case "bearer_project":
-		project, ok := bearerProject(req)
-		return ok && m.value.MatchString(project)
 	case "header":
 		values = req.Header.Values(m.key)
 	case "query":
@@ -520,6 +530,15 @@ func (r *Router) serviceNames() []string {
 }
 
 func (r *Router) proxy(target *url.URL) http.Handler {
+	return newProxy(target, r.drop.apply, func(res *http.Response) {
+		r.setHeaders(res.Header, res.Request.URL.Path)
+	})
+}
+
+// newProxy forwards to target, the path and query unchanged. drop removes
+// the request headers a service must not take from a client; respond, if
+// set, sees each response before the client does.
+func newProxy(target *url.URL, drop func(http.Header), respond func(*http.Response)) http.Handler {
 	return &httputil.ReverseProxy{
 		// A client span per request to a service, whose context the
 		// request carries on as traceparent.
@@ -531,7 +550,7 @@ func (r *Router) proxy(target *url.URL) http.Handler {
 			pr.SetURL(target)
 			// A header a service trusts comes from the router or another
 			// server, never from the client (ADR 103 §8).
-			r.drop.apply(pr.Out.Header)
+			drop(pr.Out.Header)
 			// The service sees the host the browser asked for, as on
 			// Vercel, and the proxy in front of this router stays the
 			// first hop of X-Forwarded-For and the scheme's source.
@@ -545,7 +564,9 @@ func (r *Router) proxy(target *url.URL) http.Handler {
 		// Streams (server-sent events, MCP) reach the client as written.
 		FlushInterval: -1,
 		ModifyResponse: func(res *http.Response) error {
-			r.setHeaders(res.Header, res.Request.URL.Path)
+			if respond != nil {
+				respond(res)
+			}
 			return nil
 		},
 	}
@@ -703,26 +724,4 @@ func param(s string) (string, int, error) {
 
 func isWord(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-}
-
-// bearerProject is the project a request's bearer names, when the bearer is
-// a sealed token: a compact JWE (five parts) whose protected header names
-// it in zitadel_project. Nothing is decrypted or verified.
-func bearerProject(req *http.Request) (string, bool) {
-	raw, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-	if !ok || strings.Count(raw, ".") != 4 {
-		return "", false
-	}
-	encoded, _, _ := strings.Cut(raw, ".")
-	decoded, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil {
-		return "", false
-	}
-	var header struct {
-		Project string `json:"zitadel_project"`
-	}
-	if json.Unmarshal(decoded, &header) != nil || header.Project == "" {
-		return "", false
-	}
-	return header.Project, true
 }

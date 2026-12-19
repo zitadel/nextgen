@@ -17,6 +17,7 @@ const (
 	sortPlatform = "proj_platform"
 	sortProject  = "proj_local_01JAAAAAAAAAAAAAAAAAAAAAAA"
 	sortOther    = "proj_local_01JBBBBBBBBBBBBBBBBBBBBBBB"
+	sortUS1      = "proj_us1_01JCCCCCCCCCCCCCCCCCCCCCCC"
 )
 
 // TestClassifyCredential pins ADR 103 §5's table, row by row: what a
@@ -64,6 +65,18 @@ func TestClassifyCredential(t *testing.T) {
 			sorter: &credentialSorter{}, raw: sealedFixture(sortPlatform), pathProject: sortProject,
 			wantErr: domain.ErrAuthProjectMismatch(),
 		},
+
+		// A project secret of a cell's project: zs_<cell>_ before the
+		// sealed token, which must name that cell's project (ADR 103 §8).
+		{name: "prefixed secret of its cell's project", raw: "zs_us1_" + sealedFixture(sortUS1), pathProject: sortUS1, want: credentialProjectSealed},
+		{name: "prefixed secret on a path naming no project", raw: "zs_us1_" + sealedFixture(sortUS1), want: credentialProjectSealed},
+		{name: "unprefixed secret of a cell's project", raw: sealedFixture(sortUS1), pathProject: sortUS1, want: credentialProjectSealed},
+		{name: "prefix naming another cell", raw: "zs_eu1_" + sealedFixture(sortUS1), pathProject: sortUS1, wantErr: refused},
+		{name: "prefix on a project of no cell", raw: "zs_us1_" + sealedFixture(sortPlatform), pathProject: sortPlatform, wantErr: refused},
+		{name: "prefix with a malformed cell", raw: "zs_US1_" + sealedFixture(sortUS1), pathProject: sortUS1, wantErr: refused},
+		{name: "prefix on a secret sealed before tokens named their project", raw: "zs_local_" + sealedFixture(""), pathProject: "proj_01JAAAAAAAAAAAAAAAAAAAAAAA", wantErr: refused},
+		{name: "prefix with nothing after it", raw: "zs_us1_", wantErr: refused},
+		{name: "prefix before a signed token", raw: "zs_us1_" + signedFixture(testPlatformIssuer), wantErr: refused},
 
 		// Any other shape is no credential of this server.
 		{name: "one part", raw: "opaque", wantErr: refused},

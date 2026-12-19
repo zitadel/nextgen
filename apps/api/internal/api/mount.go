@@ -13,6 +13,7 @@ import (
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 // Router is a generated server as MountAPI mounts it: it serves a request,
@@ -86,7 +87,7 @@ func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption
 // registered on mux for paths of their own, the console's and the IdP
 // callbacks', win over it. Until 1.0.0 both the API and the root alias take
 // the deprecated `targets: ["primary"]` on createDeployment.
-func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers Servers) {
+func MountAPI(mux httputil.Mux, chain, observe func(http.Handler) http.Handler, servers Servers) {
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))

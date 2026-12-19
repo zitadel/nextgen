@@ -5,6 +5,7 @@ required:
   - incomplete_types
   - more_projects
   - searched_project_ids
+  - other_cell_project_ids
 properties:
   results:
     type: array
@@ -19,8 +20,9 @@ properties:
     description: |
       The requested types whose matches are not all in `results`: there were
       more than `limit_per_type`, the text was too short to search that type,
-      a project holds more matches of that type than one search reads, or
-      `more_projects` is true. Empty when every requested type is complete.
+      a project holds more matches of that type than one search reads,
+      `more_projects` is true, or `other_cell_project_ids` is not empty.
+      Empty when every requested type is complete.
     items:
       $ref: search-result-type.yaml
   more_projects:
@@ -39,5 +41,17 @@ properties:
       person can act on with a session. Empty when the person can read none.
       A project not listed here was not searched, so a match there is not in
       `results`.
+    items:
+      $ref: ../../components/schemas/project-id.yaml
+  other_cell_project_ids:
+    type: array
+    uniqueItems: true
+    description: |
+      The projects, among the newest the person can act on, whose data lives
+      in another cell of the deployment, newest first. This search did not
+      read them, since only their cell holds their data: search each one at
+      `POST /projects/{project_id}/search`, which reaches its cell. Empty
+      when the request names a project, uses a project secret, or the
+      deployment has no other cells.
     items:
       $ref: ../../components/schemas/project-id.yaml

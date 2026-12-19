@@ -36,6 +36,8 @@ and `.github/actions/cloud-images/`.
   takes any branch; it reaches the `cloud` registry and the preview project.
 - Regenerate `base/staging-routes.json` after a `vercel.json` change:
   `go test ./cmd/cloud-router -update` in `apps/api`.
+- Point `cells-trial/` only at the preview project; it is a sandbox for the
+  cells try-out with local state ([README](cells-trial/README.md)).
 
 ## Workflows
 

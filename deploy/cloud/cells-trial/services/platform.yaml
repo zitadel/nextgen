@@ -1,0 +1,92 @@
+# The platform (NEXTGEN_ROLE=platform) with its built-in cell, rendered by
+# deploy.sh. The load balancer reaches it through its serverless NEG; the
+# cells reach /_cp at its own URL through the VPC. Ingress admits only those
+# two, so invoker IAM is off: the load balancer's requests carry no
+# identity (see README.md).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  labels:
+    trial: cells
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      timeoutSeconds: 300
+      containers:
+        - image: ${IMAGE}
+          args: ["--config", "/etc/nextgen/config/nextgen.yaml", "--migrate", "--user-file", "/etc/nextgen/root/root-user.json"]
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          env:
+            - name: NEXTGEN_SERVER_ADDRESS
+              value: ":8080"
+            - name: NEXTGEN_SERVER_PUBLIC_BASE
+              value: ${URL}
+            - name: NEXTGEN_SERVER_CONSOLE_PATH
+              value: /console
+            # The load balancer appends "<client>, <balancer>".
+            - name: NEXTGEN_SERVER_TRUSTED_PROXY_HOPS
+              value: "2"
+            - name: NEXTGEN_OAUTH_ENABLED
+              value: "true"
+            - name: NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED
+              value: "true"
+            - name: NEXTGEN_ROLE
+              value: platform
+            - name: NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT
+              value: "true"
+            - name: NEXTGEN_PLATFORM_ROOT_USER_ID
+              value: user_platformadmin
+            - name: NEXTGEN_CELL_ID
+              value: ${CELL_ID}
+            - name: NEXTGEN_CELL_JURISDICTION
+              value: ${JURISDICTION}
+            - name: NEXTGEN_DATABASE_POSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: cells-${CELL_ID}-db-url
+                  key: latest
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nextgen/config
+            - name: root
+              mountPath: /etc/nextgen/root
+      volumes:
+        - name: config
+          secret:
+            secretName: cells-${CELL_ID}-config
+            items:
+              - key: latest
+                path: nextgen.yaml
+        - name: root
+          secret:
+            secretName: cells-${CELL_ID}-root-user
+            items:
+              - key: latest
+                path: root-user.json
+  traffic:
+    - latestRevision: true
+      percent: 100

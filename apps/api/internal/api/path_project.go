@@ -25,6 +25,13 @@ func withPathProject(ctx context.Context, projectID string) context.Context {
 	return context.WithValue(ctx, pathProjectKey{}, projectID)
 }
 
+// WithPathProjectContext is ctx with the project a path names, for a check
+// made before the request reaches the API's mount: a project's own MCP
+// endpoint asks about its caller for the project its URL names.
+func WithPathProjectContext(ctx context.Context, projectID string) context.Context {
+	return withPathProject(ctx, projectID)
+}
+
 // PathProject is the project the request's path names. A project secret must
 // be that project's, and a person's lookups by id stay in it.
 func PathProject(ctx context.Context) (string, bool) {

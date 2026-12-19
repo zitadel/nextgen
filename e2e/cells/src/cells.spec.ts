@@ -128,7 +128,7 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 });
 
 // The router cannot know a person's team default (it routes a create by its
-// query and the client's region alone, deploy/cells/README.md rule 4), so a
+// query and the client's region alone, deploy/cells/README.md rule 6), so a
 // signed-in create that names no residency reaches eu1, which answers 421
 // naming the team's default; the client resends there. The console hands
 // the CLI the default as `--residency` instead (PR 10).
@@ -390,13 +390,16 @@ test("a project's sealed credential is refused on another project, in either cel
   }
 
   // Relabelled for the other project, the secret does not open: its key is
-  // the project's own, and the header is sealed with it.
-  const [header = "", ...rest] = sealedFor.secret.split(".");
+  // the project's own, and the header is sealed with it. A secret of us1's
+  // carries the cell prefix zs_us1_ before the sealed token, which both
+  // projects share.
+  const prefix = /^zs_[a-z0-9]+_/.exec(sealedFor.secret)?.[0] ?? "";
+  expect(prefix, "a secret of a cell's project names the cell").toBe("zs_us1_");
+  const [header = "", ...rest] = sealedFor.secret.slice(prefix.length).split(".");
   const claimed = JSON.parse(Buffer.from(header, "base64url").toString("utf8"));
   claimed.zitadel_project = otherInUs1.id;
-  const relabelled = [Buffer.from(JSON.stringify(claimed)).toString("base64url"), ...rest].join(
-    ".",
-  );
+  const relabelled =
+    prefix + [Buffer.from(JSON.stringify(claimed)).toString("base64url"), ...rest].join(".");
   const forged = await call(stack.router, "GET", projectPath(otherInUs1.id), {
     bearer: relabelled,
   });

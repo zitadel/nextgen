@@ -4,6 +4,11 @@
 export type CallbackPath = `/__nextgen/idp/${string}/callback`;
 
 /**
+ * A Project id that names its cell, `proj_<cell>_<ulid>`, as the server reads it.
+ */
+const CELL_PROJECT_ID = /^proj_[a-z][a-z0-9]{1,15}_[^_]+$/;
+
+/**
  * Where a provider sends the browser back to, for the connection `slug`.
  *
  * @remarks
@@ -18,10 +23,19 @@ export type CallbackPath = `/__nextgen/idp/${string}/callback`;
  * attack, RFC 9700 §4.4). A connection's slug never changes, so neither does
  * its URI.
  *
+ * The path names the Project when its id names a cell (`proj_<cell>_<ulid>`), so
+ * the edge of a deployment with cells routes the provider's redirect to the
+ * Project's cell. A Project created before cells keeps the path without it,
+ * which its providers already have registered. The server issues the same.
+ *
  * @param slug - The connection's slug.
- * @returns The path, with the slug encoded as one segment.
+ * @param projectId - The Project's id.
+ * @returns The path, with the Project and the slug each encoded as one segment.
  */
-function idpCallbackPath(slug: string): CallbackPath {
+function idpCallbackPath(slug: string, projectId: string | undefined): CallbackPath {
+  if (projectId !== undefined && CELL_PROJECT_ID.test(projectId)) {
+    return `/__nextgen/idp/${encodeURIComponent(projectId)}/${encodeURIComponent(slug)}/callback`;
+  }
   return `/__nextgen/idp/${encodeURIComponent(slug)}/callback`;
 }
 
@@ -36,10 +50,15 @@ function idpCallbackPath(slug: string): CallbackPath {
  *
  * @param issuer - The Project's origin.
  * @param slug - The connection's slug.
+ * @param projectId - The Project's id, which the path names when it names a cell.
  * @returns The absolute redirect URI.
  */
-export function callbackUriFor(issuer: string, slug: string): `${string}${CallbackPath}` {
+export function callbackUriFor(
+  issuer: string,
+  slug: string,
+  projectId?: string,
+): `${string}${CallbackPath}` {
   const origin = issuer.replace(/\/$/, "");
 
-  return `${origin}${idpCallbackPath(slug)}`;
+  return `${origin}${idpCallbackPath(slug, projectId)}`;
 }

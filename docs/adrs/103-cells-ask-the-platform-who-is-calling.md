@@ -7,6 +7,12 @@
 > [§11](#11-amendment-2026-12-16-what-the-prototype-builds): projects are
 > created in a cell and claimed on the platform, every project id carries
 > a cell, the private protocol stays until Zitadel's own OAuth replaces it.
+>
+> **Amendment (2026-12-19):** every request names its owner, recorded in
+> [§12](#12-amendment-2026-12-19-every-request-names-its-owner): the IdP
+> callback and a project's MCP endpoint name their project, data the
+> platform keeps is sealed with the platform's key, and two tests hold
+> every route to its side.
 > **Context:** The hosted cloud needs customer projects stored in more than
 > one region. Each region runs a cell: a server with a database of its own.
 > The people who manage those projects are the platform's. A cell has to
@@ -349,7 +355,10 @@ with the release that serves both sides. The `residency` field, the
 - **Search names its project.** `POST /api/v1/platform/search` searches
   the platform's data; a project's search is served by its cell at
   `/api/v1/projects/{id}/search`. Searching the newest 10 of a person's
-  projects at once (ADR 087 §6) stays in `all` only.
+  projects at once (ADR 087 §6) reads, on the platform, only those of its
+  built-in cell; the answer names the others in `other_cell_project_ids`
+  and marks every type incomplete, and the console searches each of them
+  at its own path, so the platform still calls no cell.
 
 ### 9. What a cell can see
 
@@ -438,6 +447,71 @@ These decisions replace the parts of §1 to §10 they contradict.
   it, so the grant set carries it and a cell answers such a grant as `all`
   does.
 
+### 12. Amendment (2026-12-19): every request names its owner
+
+A try-out of §8 and §11 behind a router running §8's URL map found three
+requests the edge could not route: an IdP callback (its path named no
+project), an invitation to a remote cell's project (the platform sealed its
+metadata with the project's key, which only the cell holds) and a tool call
+on the platform's MCP endpoint for a remote cell's project (the platform
+answered `421` inside the result). Each broke one of two rules this record
+assumed and did not state. These decisions state them and replace the parts
+of §8 they refine.
+
+- **Every request names its owner in its path.** A request that acts on a
+  project's data names the project in its path, where the edge reads it
+  (§8); every other request is the platform's, or is answered by whichever
+  server gets it (the probes, the OpenAPI document, the operators'
+  triggers, CSP reports). A project id in a query or a body does not route:
+  the one operation that takes one, `POST /api/v1/platform/search`, is the
+  platform's, and answers `421` naming the project's cell.
+- **Two tests hold every route to this.** One walks every pattern the
+  server mounts (`cmd/server/routes_test.go`), the other every operation
+  of the OpenAPI document (`internal/api/owners_test.go`). A route that
+  names no project fails unless it is listed with its side and why no
+  project's data needs its cell there. A third (`cmd/cloud-router`)
+  already holds the URL map to the servers' own sides.
+- **Data is sealed with the key of the side that keeps it.** A project's
+  access is the platform's (§4), so an invitation's metadata is sealed
+  with the platform project's key. One sealed with the project's key
+  before is still read, by the key its value names.
+- **IdP callbacks.** A project whose id names a cell registers
+  `/__nextgen/idp/{project_id}/{slug}/callback`, and the URL map sends it
+  to that cell. A project whose id names no cell (created before cells)
+  keeps `/__nextgen/idp/{slug}/callback`, which its providers have
+  registered. A server that gets a callback on that path whose state names
+  another cell's project answers `303` to the project's own path on the
+  same origin, relative, so an SDK's proxy keeps it on the app. Only the
+  browser carries the code on; nothing of it is read or kept. A server
+  answers `421` to a project's callback path of another cell.
+- **A project's MCP endpoint is its cell's.** `/api/v1/projects/{id}/mcp`
+  lists the operations under the project's own path that its cell serves,
+  and acts on that project alone: a call that leaves `project_id` out
+  means it, and one that names another project is refused. A project's
+  access tools stay on the platform's `/api/v1/mcp`, which serves them for
+  every cell's project (§4); §8's forwarding of them from the cell is not
+  built. A project tool on `/api/v1/mcp` for another cell's project answers
+  `421` and names the project's own endpoint.
+- **A project's MCP endpoint is a resource of its own.** Its cell serves
+  its protected-resource metadata (RFC 9728) at
+  `/.well-known/oauth-protected-resource/api/v1/projects/{id}/mcp`: the
+  resource is the endpoint's URL and the authorization server is the
+  platform's issuer, so a standard MCP client that holds no credential
+  signs the person in at the platform and asks for a token naming that URL
+  (RFC 8707). The platform's issuer accepts such a `resource` only for an
+  id that names a cell, and the token's audience is that one URL. The cell
+  takes it on that project's endpoint alone, and asks the platform about it
+  with endpoint `mcp` and the project (§3); the platform answers only when
+  the audience is that project's endpoint. The same token is refused on
+  another project's endpoint, on `/api/v1/mcp` and on the API. The
+  endpoint also takes a project secret, a PAT, and a token issued for
+  `/api/v1/mcp`. No token chaining (RFC 10092) is needed for this: the
+  person signs in once, at the platform, for the project they named.
+- **The platform never calls a cell** (§11) still holds. Where the
+  platform needed a cell's key or data, the data was the platform's, and
+  it now uses its own key; where a request needed the cell, it now names
+  the cell's project so the edge sends it there.
+
 ## Consequences
 
 ### Positive
@@ -507,6 +581,25 @@ These decisions replace the parts of §1 to §10 they contradict.
 
 ## Open
 
+- **Chaining a platform person's sign-in into a cell (RFC 10092).** RFC
+  10092, OAuth Identity and Authorization Chaining Across Domains
+  (December 2026), fits §3, §9 and the swap §11 plans. The platform's
+  authorization server exchanges a person's token (RFC 8693) for a
+  short-lived JWT authorization grant whose `aud` is one cell's
+  authorization server alone (RFC 10092 §2.3.3); the client presents it
+  there (RFC 7523 jwt-bearer); the cell checks it against the platform's
+  JWKS, maps the subject, and issues its own access token for that
+  project, with no refresh token (§5.4), the client asking the platform
+  again instead. The grant can carry the project and the person's roles,
+  narrowed to that project (claims transcription, §2.5). Gains: a cell
+  never sees the platform's credential (§9, cells run by someone else), a
+  cell checks a signature instead of asking `/_cp/v1/authorize` per
+  credential and project every 10 s, and the same grant could replace the
+  word a cell gives for a project secret (§5, `X-Zitadel-Cell-Vouch`).
+  Costs: the console and CLI hold one token per cell they reach, a role
+  removed takes effect when the cell's token expires instead of within
+  10 s unless the cell still asks for writes, and the platform signs
+  grants for every cell. To decide with Zitadel's own OAuth (§11).
 - Custom domains: the edge needs a host-to-cell map.
 - The SDK's `/__nextgen` proxy on a customer's own domain: how it reaches
   the right cell.

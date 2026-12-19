@@ -1077,6 +1077,10 @@ type SchemaCreatedRes interface {
 	schemaCreatedRes()
 }
 
+type SearchProjectRes interface {
+	searchProjectRes()
+}
+
 type SearchRes interface {
 	searchRes()
 }

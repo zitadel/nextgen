@@ -107,7 +107,7 @@ func (a *LocalPlatformAuthority) verify(ctx context.Context, req cell.AuthorizeR
 		if err != nil {
 			return nil, platformVerifyFailure(err)
 		}
-		if !s.issuedForEndpoint(req.Endpoint, token.Audience) {
+		if !s.issuedForEndpoint(req.Endpoint, req.ProjectID, token.Audience) {
 			return nil, refusedCredential("the access token was not issued for this endpoint")
 		}
 		return &platformCredential{kind: kind, token: token.SessionToken(), accessToken: token}, nil
@@ -269,10 +269,17 @@ func platformVerifyFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
-// issuedForEndpoint is issuedFor for the endpoint a question names.
-func (s SecurityHandler) issuedForEndpoint(endpoint cell.Endpoint, audiences []string) bool {
+// issuedForEndpoint is issuedFor for the endpoint and project a question
+// names. A cell serves only projects' own MCP endpoints, so a question about
+// its endpoint takes a token issued for the platform's endpoint or for that
+// project's.
+func (s SecurityHandler) issuedForEndpoint(endpoint cell.Endpoint, projectID string, audiences []string) bool {
 	if s.audience != "" && slices.Contains(audiences, s.audience) {
 		return true
 	}
-	return endpoint == cell.EndpointMCP && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
+	if endpoint != cell.EndpointMCP || s.endpointAudience == "" {
+		return false
+	}
+	return slices.Contains(audiences, s.endpointAudience) ||
+		(projectID != "" && slices.Contains(audiences, ProjectEndpointAudience(s.endpointAudience, projectID)))
 }

@@ -336,6 +336,7 @@ var projectReads = map[api.OperationName]bool{
 	api.GetProjectOperation:         true,
 	api.ListProjectMembersOperation: true,
 	api.SearchOperation:             true,
+	api.SearchProjectOperation:      true,
 }
 
 const (
@@ -356,12 +357,43 @@ func personScopeCovers(granted []string, operation api.OperationName, needed str
 
 // issuedFor reports whether a token with these audiences may be used on this
 // request: one issued for the API always, one issued for the MCP endpoint
-// only on a call the endpoint makes.
+// only on a call the endpoint makes, and one issued for a project's own MCP
+// endpoint only on a call that endpoint makes for its project.
 func (s SecurityHandler) issuedFor(ctx context.Context, audiences []string) bool {
 	if s.audience != "" && slices.Contains(audiences, s.audience) {
 		return true
 	}
-	return throughEndpoint(ctx) && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
+	if !throughEndpoint(ctx) || s.endpointAudience == "" {
+		return false
+	}
+	if slices.Contains(audiences, s.endpointAudience) {
+		return true
+	}
+	project, ok := throughProjectEndpoint(ctx)
+	return ok && slices.Contains(audiences, ProjectEndpointAudience(s.endpointAudience, project))
+}
+
+// ProjectEndpointAudience is the identifier of projectID's own MCP endpoint
+// (ADR 103 §12): its URL, beside the platform's endpoint, whose identifier
+// is endpoint.
+func ProjectEndpointAudience(endpoint, projectID string) string {
+	return strings.TrimSuffix(endpoint, "/mcp") + "/projects/" + projectID + "/mcp"
+}
+
+type projectEndpointKey struct{}
+
+// ThroughProjectEndpointContext is [ThroughEndpointContext] for a call
+// projectID's own MCP endpoint makes: a token issued for that endpoint is
+// taken on it, for that project alone.
+func ThroughProjectEndpointContext(ctx context.Context, projectID string) context.Context {
+	return context.WithValue(ThroughEndpointContext(ctx), projectEndpointKey{}, projectID)
+}
+
+// throughProjectEndpoint is the project whose own MCP endpoint made the call
+// ctx carries.
+func throughProjectEndpoint(ctx context.Context) (string, bool) {
+	project, ok := ctx.Value(projectEndpointKey{}).(string)
+	return project, ok && project != ""
 }
 
 // ThroughEndpoint marks every request next serves as one the MCP endpoint
@@ -751,6 +783,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryUsersOperation:           true,
 	api.QueryTeamsOperation:           true,
 	api.SearchOperation:               true,
+	api.SearchProjectOperation:        true,
 	api.GetTeamOperation:              true,
 	api.GetMyUserOperation:            true,
 	api.UpdateMyUserOperation:         true,

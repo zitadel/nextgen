@@ -292,6 +292,7 @@ var gateRows = []gateRow{
 
 	// Search answers for the project before it reads any type.
 	{op: "Search", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
+	{op: "SearchProject", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
 
 	// Sessions (ADR 094 §3): read and ended by the session's own user, an
 	// admin of its project and operators; listed to the project's admins.

@@ -12,10 +12,22 @@ import (
 const idpCallbackProxyPrefix = httputil.ProxyPrefix
 const idpCallbackUpstreamPrefix = "/idp"
 
+// IDPCallbackUpstreamPattern is the callback of a project whose id names no
+// cell: the platform project's, and every project a release before cells
+// created. It names no project, so in a deployment with cells it reaches the
+// platform, which sends a callback of another cell's project on to the
+// project's own path (IDPCallbackHandler).
 const IDPCallbackUpstreamPattern = idpCallbackUpstreamPrefix + "/{" + idpCallbackSlugWildcard + "}/callback"
 const IDPCallbackPattern = idpCallbackProxyPrefix + IDPCallbackUpstreamPattern
 
+// IDPProjectCallbackUpstreamPattern is the callback of a project whose id
+// names its cell (ADR 103 §8): the project is in the path, so the edge routes
+// it to the project's cell as it routes the project's API.
+const IDPProjectCallbackUpstreamPattern = idpCallbackUpstreamPrefix + "/{" + idpCallbackProjectWildcard + "}/{" + idpCallbackSlugWildcard + "}/callback"
+const IDPProjectCallbackPattern = idpCallbackProxyPrefix + IDPProjectCallbackUpstreamPattern
+
 const idpCallbackSlugWildcard = "slug"
+const idpCallbackProjectWildcard = "project_id"
 
 func IDPCallbackPath(slug string) string {
 	return idpCallbackProxyPrefix + IDPCallbackUpstreamPath(slug)
@@ -23,6 +35,28 @@ func IDPCallbackPath(slug string) string {
 
 func IDPCallbackUpstreamPath(slug string) string {
 	return idpCallbackUpstreamPrefix + "/" + url.PathEscape(slug) + "/callback"
+}
+
+// IDPProjectCallbackPath is the callback of projectID's connection slug on
+// the browser's origin, with the project in the path.
+func IDPProjectCallbackPath(projectID, slug string) string {
+	return idpCallbackProxyPrefix + IDPProjectCallbackUpstreamPath(projectID, slug)
+}
+
+func IDPProjectCallbackUpstreamPath(projectID, slug string) string {
+	return idpCallbackUpstreamPrefix + "/" + url.PathEscape(projectID) + "/" + url.PathEscape(slug) + "/callback"
+}
+
+// IDPCallbackPathFor is the redirect URI's path a sign-in of projectID with
+// connection slug registers: with the project in it when the project's id
+// names a cell, so the edge can route the provider's redirect to that cell,
+// and without it for an id that names none, whose redirect URI was
+// registered before cells and must not change.
+func IDPCallbackPathFor(projectID, slug string) string {
+	if _, ok := domain.ProjectCell(projectID); ok {
+		return IDPProjectCallbackPath(projectID, slug)
+	}
+	return IDPCallbackPath(slug)
 }
 
 func IDPCallbackPathPrefixes() []string {

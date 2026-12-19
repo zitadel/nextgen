@@ -287,7 +287,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Nil(t, set.body["default_residency"])
 	})
 
-	t.Run("a project's search is served by its cell", func(t *testing.T) {
+	t.Run("a project's search is served by its cell at the project's path", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
 		got := create(t, us1Server, token, "?residency=us1")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
@@ -296,7 +296,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		team := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/teams", token, `{"name":"`+name+`"}`)
 		require.Equal(t, http.StatusCreated, team.status, team.body)
 
-		found := call(t, us1Server, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+		found := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/search", token,
 			`{"query":"`+name+`","types":["team"]}`)
 		require.Equal(t, http.StatusOK, found.status, found.body)
 		assert.Equal(t, []any{id}, found.body["searched_project_ids"])
@@ -308,6 +308,15 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 			`{"query":"`+name+`","types":["team"]}`)
 		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
 		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+		elsewhere = call(t, platformServer, http.MethodPost, "/api/v1/projects/"+id+"/search", token,
+			`{"query":"`+name+`","types":["team"]}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+		// us1 serves no search that names its project in the query any more:
+		// that path is the platform's.
+		misplaced := call(t, us1Server, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+			`{"query":"`+name+`","types":["team"]}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, misplaced.status, misplaced.body)
 	})
 
 	t.Run("a project's secret manages its access through its cell", func(t *testing.T) {

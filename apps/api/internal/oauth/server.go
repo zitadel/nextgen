@@ -138,7 +138,7 @@ func New(cfg Config) *Handlers {
 // them: the well-known paths of RFC 8414 at the root, the OpenID Connect
 // Discovery form under each issuer, and the endpoints under Prefix. The OP
 // handler receives the full path and strips the tenant itself.
-func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
+func (h *Handlers) Mount(mux httputil.Mux, wrap func(http.Handler) http.Handler) {
 	metadata := wrap(h.Metadata)
 	mux.Handle("/.well-known/", metadata)
 	mux.Handle(Prefix+"/{tenant}"+oidc.DiscoveryEndpoint, metadata)

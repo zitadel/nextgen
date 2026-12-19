@@ -4103,6 +4103,22 @@ type Handler interface {
 	//
 	// POST /platform/search
 	Search(ctx context.Context, req *SearchRequest, params SearchParams) (SearchRes, error)
+	// SearchProject implements searchProject operation.
+	//
+	// Finds the resources of one project that match a text, across resource types. It answers as `search`
+	// (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
+	// project's own cell (ADR 103 §8), so an edge routes it by its path.
+	//
+	// `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
+	// path's project, and `more_projects` is always false.
+	//
+	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+	// secret of another project is refused with `403` `auth.project_mismatch`, as on every path of a
+	// project. An access token issued for a person also needs the read scope of each type it names in
+	// `types`.
+	//
+	// POST /projects/{project_id}/search
+	SearchProject(ctx context.Context, req *SearchRequest, params SearchProjectParams) (SearchProjectRes, error)
 	// SetPlatformTeamRole implements setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role

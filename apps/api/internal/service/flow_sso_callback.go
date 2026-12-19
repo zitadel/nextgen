@@ -57,6 +57,10 @@ type FlowSSOCallbackInput struct {
 	// connection has its own redirect URI, so it says which provider sent the
 	// browser back.
 	ConnectionSlug string
+	// PathProjectID is the project the callback path names, empty on the
+	// path that names none (a project whose id names no cell). It must be
+	// the state's.
+	PathProjectID string
 	// State is the state query value, verbatim.
 	State string
 	// Code is the authorization code; empty when the provider failed.
@@ -99,6 +103,12 @@ func (c *FlowSSOCallback) Process(ctx context.Context, in FlowSSOCallbackInput) 
 	// answered exactly like an unknown state.
 	projectID := domain.SSOStateProjectID(in.State)
 	if projectID == "" {
+		return FlowSSOCallbackOutput{}, domain.ErrSSOStateInvalid()
+	}
+	// A path that names another project than the state is answered like an
+	// unknown state, before the state is consumed: whoever sent it cannot
+	// spend another project's attempt from it.
+	if in.PathProjectID != "" && in.PathProjectID != projectID {
 		return FlowSSOCallbackOutput{}, domain.ErrSSOStateInvalid()
 	}
 	check, err := c.attempts.ConsumeSSOState(ctx, projectID, in.State, in.BindingNonce)

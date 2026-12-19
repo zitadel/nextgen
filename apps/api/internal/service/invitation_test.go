@@ -151,11 +151,14 @@ func expectInvitationInsert(s *servicemocks.MockAllStatements, pending int64) *d
 func TestInvitationService_Create(t *testing.T) {
 	t.Parallel()
 
-	t.Run("mints a link, encrypts the metadata and records the creator", func(t *testing.T) {
+	// An invitation is part of the project's access, which the platform
+	// keeps (ADR 103 §4): its metadata is sealed with the platform's key, so
+	// the platform can invite to a project whose keys are in another cell.
+	t.Run("mints a link, encrypts the metadata with the platform's key and records the creator", func(t *testing.T) {
 		t.Parallel()
 		svc, s, keys, events := newMockedInvitationService(t, grantPlatformProjID)
 		expectClaimedProject(s, invitationProjectID)
-		keys.EXPECT().GetProjectCrypter(gomock.Any(), invitationProjectID, domain.EncryptionKeyPurposeSecret).Return(testCrypter(invitationKeyID), nil)
+		keys.EXPECT().GetProjectCrypter(gomock.Any(), grantPlatformProjID, domain.EncryptionKeyPurposeSecret).Return(testCrypter(invitationKeyID), nil)
 		written := expectInvitationInsert(s, 0)
 
 		userID := "user_admin"
@@ -339,7 +342,7 @@ func TestInvitationService_Replace(t *testing.T) {
 	t.Run("keeps its own metadata and reads the original once", func(t *testing.T) {
 		t.Parallel()
 		svc, s, keys, _ := newMockedInvitationService(t, grantPlatformProjID)
-		keys.EXPECT().GetProjectCrypter(gomock.Any(), invitationProjectID, domain.EncryptionKeyPurposeSecret).Return(testCrypter(invitationKeyID), nil)
+		keys.EXPECT().GetProjectCrypter(gomock.Any(), grantPlatformProjID, domain.EncryptionKeyPurposeSecret).Return(testCrypter(invitationKeyID), nil)
 		expectClaimedProject(s, invitationProjectID)
 		s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 		s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").

@@ -319,6 +319,8 @@ paths:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
   /platform/search:
     $ref: endpoints/search/methods.yaml
+  /projects/{project_id}/search:
+    $ref: endpoints/search/project/methods.yaml
   /projects/{project_id}/branding:
     $ref: endpoints/branding/methods.yaml
   /projects/{project_id}/branding/{branding_id}:

@@ -99,11 +99,11 @@ export class PlanChange extends WizardStep<
         });
       },
     });
-    const callbackUri = callbackUriFor(needs.issuer, connection.slug);
+    const callbackUri = callbackUriFor(needs.issuer, connection.slug, needs.remote.projectId);
     const deployedCallbackUris = [
       ...new Set(
         needs.origins.primary.map((origin) => {
-          return callbackUriFor(origin, connection.slug);
+          return callbackUriFor(origin, connection.slug, needs.remote.projectId);
         }),
       ),
     ].filter((uri) => {
@@ -145,7 +145,7 @@ export class PlanChange extends WizardStep<
         previewCallbackUris: [
           ...new Set(
             needs.origins.preview.map((pattern) => {
-              return callbackUriFor(pattern, connection.slug);
+              return callbackUriFor(pattern, connection.slug, needs.remote.projectId);
             }),
           ),
         ].filter((uri) => {

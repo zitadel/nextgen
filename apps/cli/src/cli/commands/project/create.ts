@@ -422,7 +422,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     if (!(error instanceof BackendError) || error.serverCode !== "cell.misdirected") {
       return error;
     }
-    const details = (error.body as { details?: { cell_id?: unknown } } | undefined)?.details;
+    // The server puts what the refusal's producer attached under
+    // `details.details` (ADR 030).
+    const details = (error.body as { details?: { details?: { cell_id?: unknown } } } | undefined)
+      ?.details?.details;
     const cell = typeof details?.cell_id === "string" ? details.cell_id : "another cell";
     return refusalError(RESIDENCY_MISDIRECTED_REFUSAL, { cell, server });
   }

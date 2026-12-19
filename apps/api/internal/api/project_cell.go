@@ -70,3 +70,11 @@ func refuseProjectCell(w http.ResponseWriter, r *http.Request, projectID string,
 	writeErrorResponse(r.Context(), w, errorResponse(err))
 	return true
 }
+
+// RefuseProjectCell answers a request for projectID, on a path of the
+// project's own that the API's mount does not serve (a project's MCP
+// endpoint), as the mount answers one it does not hold: 421 naming the
+// project's cell, or 404. It reports whether it answered.
+func RefuseProjectCell(w http.ResponseWriter, r *http.Request, projectID string, placement ProjectPlacement) bool {
+	return refuseProjectCell(w, r, projectID, placement, false)
+}
