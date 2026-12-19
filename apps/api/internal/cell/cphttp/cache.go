@@ -2,6 +2,8 @@ package cphttp
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -50,7 +52,7 @@ type entry struct {
 	stale time.Time
 }
 
-// answerCache keeps the platform's answers in memory, keyed by the SHA-256
+// answerCache keeps the platform's answers in memory, keyed by an HMAC
 // of the credential, the project and the endpoint. Time ends an entry:
 // revocations take effect when it ends. The cell drops a project's entries
 // itself when it changes who holds the project (forgetProject).
@@ -64,14 +66,25 @@ func newAnswerCache() *answerCache {
 	return &answerCache{entries: make(map[string]entry)}
 }
 
-// cacheKey is the key of a question: the credential's SHA-256, never the
-// credential itself, and what the answer depends on besides (the project
-// and the endpoint, since a token issued for MCP is taken only there). The
-// client's address is not part of it: it informs the platform, it does not
-// change its answer.
+// cacheKeySecret keys the credential's MAC in cacheKey. It is this
+// process's own and never leaves it, so a key read from memory cannot be
+// checked against a guessed credential elsewhere.
+var cacheKeySecret = func() []byte {
+	secret := make([]byte, 32)
+	// crypto/rand.Read does not fail (it crashes the program instead).
+	_, _ = rand.Read(secret)
+	return secret
+}()
+
+// cacheKey is the key of a question: an HMAC-SHA256 of the credential under
+// cacheKeySecret, never the credential itself, and what the answer depends
+// on besides (the project and the endpoint, since a token issued for MCP is
+// taken only there). The client's address is not part of it: it informs
+// the platform, it does not change its answer.
 func cacheKey(req cell.AuthorizeRequest) string {
-	sum := sha256.Sum256([]byte(req.Credential))
-	return base64.RawURLEncoding.EncodeToString(sum[:]) + "\x00" + req.ProjectID + "\x00" + string(req.Endpoint)
+	mac := hmac.New(sha256.New, cacheKeySecret)
+	mac.Write([]byte(req.Credential))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) + "\x00" + req.ProjectID + "\x00" + string(req.Endpoint)
 }
 
 func (c *answerCache) get(key string) (entry, bool) {

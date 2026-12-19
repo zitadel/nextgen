@@ -246,8 +246,8 @@ is the platform's, and the cell answers it `421` naming the platform.
 ### 6. Caching, and what a revocation waits for
 
 - A cell keeps the platform's answer in memory for `cache_for` (10 s),
-  keyed by the credential's SHA-256 and the project, never past the
-  credential's expiry. Refusals are kept 1 s; errors never. Nothing pushes
+  keyed by an HMAC of the credential, under a key the cell process keeps
+  to itself, and the project, never past the credential's expiry. Refusals are kept 1 s; errors never. Nothing pushes
   invalidations to cells.
 - A sign-out, a revoked PAT, a role on a project removed, a person removed
   from a team, a platform role removed or a person deactivated takes
