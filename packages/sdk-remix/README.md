@@ -16,7 +16,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 
 ## Setup
 
-Run `zitadel project create` in the app's directory. It creates the project and writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Pass the origin your dev server listens on, for example `--origin http://localhost:3000`. Read the settings on the server only, from the process environment. The project secret must never reach the browser.
+Run `zitadel project create` in the app's directory. It creates the project and writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Pass the origin your dev server listens on, for example `--origin http://localhost:3000`. A Remix server runs on plain Node, which does not read `.env.local`, so start it with `node --env-file-if-exists=.env.local`. Read the settings on the server only, from the process environment. The project secret must never reach the browser.
 
 ### 1. Server middleware
 

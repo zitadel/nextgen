@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "PORT=3223 NODE_ENV=development node --import remix/node-tsx server.ts",
+    "dev": "PORT=3223 NODE_ENV=development node --env-file-if-exists=.env.local --import remix/node-tsx server.ts",
     "typecheck": "tsc --noEmit",
     "conformance": "playwright test"
   },

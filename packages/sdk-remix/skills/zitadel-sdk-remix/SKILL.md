@@ -34,7 +34,9 @@ pnpm add @zitadel/sdk-remix@latest
 Peer deps: `remix ^3.5.0`. Create the project with the CLI in the app's
 directory. It writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and
 `ZITADEL_PROJECT_SECRET` to `.env.local`. Use the origin of the dev server.
-Do not invent a value for any of the three.
+Do not invent a value for any of the three. A Remix server runs on plain Node,
+which does not read `.env.local`: start it with
+`node --env-file-if-exists=.env.local`.
 
 ## Integrate
 
