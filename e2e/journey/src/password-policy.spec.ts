@@ -32,10 +32,11 @@ import {
  * both sides, and leaves existing ones signing in; `policy test` checks the
  * history depth deployed with them, which no sign-up can reach because a new
  * user has no history; a dry run of a change applies nothing; deploying the
- * earlier file again brings the earlier minimum back; deploying without the
- * file switches the policy off.
- * Its own Playwright project runs it last, because it leaves the app with no
- * password policy deployed.
+ * earlier file again brings the earlier minimum back; deploying the policy
+ * with no settings switches its rules off. A deploy never removes what the
+ * folder does not hold, so deleting the file would leave the policy live.
+ * Its own Playwright project runs it last, because it leaves the app with
+ * every password rule off.
  */
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
@@ -200,9 +201,14 @@ test("deploying the earlier policy file again brings the default minimum back", 
   await logout(page);
 });
 
-test("deploying without the policy file switches the policy off", async ({ page }) => {
-  await rm(join(metadata.appDir, POLICY));
-  await deploy("remove the password policy");
+test("deploying the policy with no settings switches it off", async ({ page }) => {
+  // A setting left out is off, so an empty config switches every rule off.
+  const policy = await readPolicy();
+  await writeFile(
+    join(metadata.appDir, POLICY),
+    `${JSON.stringify({ ...policy, config: {} }, null, 2)}\n`,
+  );
+  await deploy("switch the password policy off");
 
   await gotoLogin(page);
   await registerWithPassword(page, {

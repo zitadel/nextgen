@@ -82,8 +82,8 @@ Every setting of a policy is optional, and a setting left out is off. What
 Zitadel does without a setting depends on the policy:
 
 - The password policy has no defaults: what the file sets is what applies. With
-  no file, or with `"config": {}`, only Zitadel's fixed limits apply: a
-  password may not be empty or longer than 64 characters.
+  no policy deployed, or with `"config": {}`, only Zitadel's fixed limits
+  apply: a password may not be empty or longer than 64 characters.
 - The sign-up policy's protection applies with or without its file. Deleting it
   changes nothing; the file shows the protection beside your other settings.
 

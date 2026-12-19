@@ -1191,8 +1191,9 @@ switch on still writes a missing or outdated meta-schema and answers `ok` with
 it in `data.files_written`; one with nothing to write is `skipped` with
 `reason: already-enabled`, and its dry run is `ok`. The next `deploy` applies the settings as
 the configuration's `oauth` resource, and a configuration without the file
-leaves the authorization server off. There is no `disable` command yet: remove the file,
-or set `enabled` to `false`, and deploy.
+leaves the authorization server off. There is no `disable` command yet: set `enabled` to
+`false` and deploy. Removing the file leaves the server as it is, since a deploy never
+removes what the folder does not hold.
 `doctor`'s `schema` check holds every file under `.zitadel/` to the rules
 `deploy` validates with: it fails on an error and warns on a warning. It holds
 no environment, so `environment/missing-variable` is checked only by `deploy`.

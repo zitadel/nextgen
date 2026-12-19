@@ -90,7 +90,8 @@ server when the configuration is applied, with `rel.invalid`, the policy's entry
 which applies the next time a password is set. A setting left out is off, and
 `"config": {}` switches every rule off. A sign-in, a sign-up and a password
 set through the API use the policy the live configuration carries, so deploying
-without the file switches it off. The API call gets the configuration that
+it with `"config": {}` switches it off; a deploy never removes a policy whose file
+is gone. The API call gets the configuration that
 serves its `Origin`, and the console or a caller with no `Origin`, such as the
 CLI, the live one. With no `Origin` and nothing deployed yet, that call answers
 `409` with `rel.no_default`. `policy list` and
