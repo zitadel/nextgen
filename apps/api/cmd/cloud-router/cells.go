@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 // A deployment with cells (ADR 103 §8, §11) is routed by a URL map that
@@ -201,7 +202,8 @@ func parseCellsConfig(data []byte) (*CellsConfig, error) {
 //     the access requests to the platform with its word for it (ADR 103 §5);
 //  4. every project's access (role_assignments, members, invitations) is
 //     the platform's;
-//  5. a remote cell's project paths, issuer and metadata go to the cell;
+//  5. a remote cell's project paths, issuer, metadata and IdP callbacks go
+//     to the cell;
 //  6. a create names its cell in ?residency=, the platform's own and any
 //     unknown one going to the platform; without one it goes to the
 //     nearest cell;
@@ -284,11 +286,15 @@ func buildCellsURLMap(c *CellsConfig) *CellsURLMap {
 			"/.well-known/openid-configuration/oauth/",
 			"/.well-known/oauth-protected-resource/api/v1/projects/",
 			"/.well-known/oauth-protected-resource/projects/",
+			// Its IdP callbacks: the SDK's proxy strips its prefix, the
+			// instance as the browser's origin keeps it.
+			"/idp/",
+			httputil.ProxyPrefix + "/idp/",
 		} {
 			matches = append(matches, MatchRule{Prefix: prefix + id})
 		}
 		m.RouteRules = append(m.RouteRules, RouteRule{
-			Priority: priorityProject + i, Description: "a " + cell.ID + " project's paths, issuer and metadata",
+			Priority: priorityProject + i, Description: "a " + cell.ID + " project's paths, issuer, metadata and IdP callbacks",
 			MatchRules: matches, Service: cell.ID,
 		})
 	}

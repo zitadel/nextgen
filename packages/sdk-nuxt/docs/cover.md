@@ -24,7 +24,7 @@ The module takes {@link index!ZitadelMiddlewareOptions}, the same options `creat
 | --- | --- | --- |
 | `url` | `ZITADEL_URL`, then `http://localhost:8080` | The Zitadel backend the proxy forwards to. Never read from the build's environment, so one build serves every environment. |
 | `projectId` | `ZITADEL_PROJECT_ID`, then the public project id | The project a session must belong to. A session of another project reads as signed out and its cookie is left alone. |
-| `proxyPath` | `/__nextgen` | The prefix reverse-proxied to the backend. Sign-in with an external provider needs the default, because the provider returns to `/__nextgen/idp/{slug}/callback`. |
+| `proxyPath` | `/__nextgen` | The prefix reverse-proxied to the backend. Sign-in with an external provider needs the default, because the provider returns to `/__nextgen/idp/{project_id}/{slug}/callback`. |
 | `protectedRoutes` | `[]` | Paths that need a session. A trailing `*` matches any sub-path. Visitors without one are redirected to `loginPath`, or get `503` when the backend cannot say whether their session is live. |
 | `ignoredRoutes` | `[]` | Paths the middleware skips entirely: no proxy, no verification, no protection. For webhooks and health checks. |
 | `loginPath` | `/login` | Where visitors are redirected. Must be a relative path; an absolute or protocol-relative URL is refused to prevent an open redirect. The requested path travels in `next`. |

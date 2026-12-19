@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -35,10 +36,21 @@ type ssoCallbackProcessor interface {
 // response is a redirect or an error page, never JSON.
 type IDPCallbackHandler struct {
 	callback ssoCallbackProcessor
+	cell     string
 }
 
 func NewIDPCallbackHandler(callback ssoCallbackProcessor) *IDPCallbackHandler {
-	return &IDPCallbackHandler{callback: callback}
+	return &IDPCallbackHandler{callback: callback, cell: domain.DefaultCellID}
+}
+
+// WithCell sets the cell this server holds the projects of. A callback on the
+// path without a project whose state names another cell's project is sent on
+// to the project's own path, which the edge routes to that cell; one on a
+// project's path that names another cell's project is answered 421, as every
+// project path is.
+func (h *IDPCallbackHandler) WithCell(cellID string) *IDPCallbackHandler {
+	h.cell = cellID
+	return h
 }
 
 func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +68,12 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
+	pathProject := r.PathValue(idpCallbackProjectWildcard)
+	if h.misdirected(w, r, pathProject, query.Get("state")) {
+		return
+	}
 	in := service.FlowSSOCallbackInput{
+		PathProjectID:    pathProject,
 		ConnectionSlug:   r.PathValue(idpCallbackSlugWildcard),
 		State:            query.Get("state"),
 		Code:             query.Get("code"),
@@ -112,6 +129,45 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, out.ReturnTarget, http.StatusSeeOther)
+}
+
+// misdirected answers a callback this server does not hold the project of,
+// and reports whether it did. Only the project's id is read, before any
+// lookup, as for every project path (projectCellRefusal).
+//
+//   - On a project's path (pathProject set), another cell's project is 421,
+//     a page naming no cell: the edge sends the path to the right cell, so
+//     only a misconfigured edge gets here.
+//   - On the path without a project, the state names the project. A
+//     provider registered before the project's cell was in the path sends
+//     the browser here, which in a deployment with cells is the platform: a
+//     project of another cell is sent on, 303, to its own path on the same
+//     origin, relative so that the SDK's proxy keeps it on the app (see
+//     ontoThisApp in sdk-core). Nothing of the callback is read or kept on
+//     the way: the code passes through the browser only.
+func (h *IDPCallbackHandler) misdirected(w http.ResponseWriter, r *http.Request, pathProject, state string) bool {
+	if pathProject != "" {
+		if place, _ := domain.PlaceProject(pathProject, h.cell); place == domain.ProjectHere {
+			return false
+		}
+		errlog.Log(r.Context(), domain.ErrCellMisdirected().WithMessage("the callback names a project of another cell"))
+		writeIDPCallbackErrorPage(w, r, http.StatusMisdirectedRequest)
+		return true
+	}
+	project := domain.SSOStateProjectID(state)
+	if place, _ := domain.PlaceProject(project, h.cell); place != domain.ProjectElsewhere {
+		// Here, or nowhere: an unknown state is the processor's to refuse,
+		// with the one page every failed callback gets.
+		return false
+	}
+	target := "../" + url.PathEscape(project) + "/" + url.PathEscape(r.PathValue(idpCallbackSlugWildcard)) + "/callback"
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Location", target)
+	w.WriteHeader(http.StatusSeeOther)
+	return true
 }
 
 func writeIDPCallbackErrorPage(w http.ResponseWriter, r *http.Request, status int) {

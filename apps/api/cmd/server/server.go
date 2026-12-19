@@ -1029,7 +1029,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// rate limits.
 	httputil.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
 	requestIDs := idgen.NewULID()
-	idpCallback := api.NewIDPCallbackHandler(ssoCallback)
+	idpCallback := api.NewIDPCallbackHandler(ssoCallback).WithCell(cfg.Cell.ID)
 	consoleRuntime := withConsoleAnalytics(
 		withCachedConsoleRuntime(
 			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
@@ -1795,6 +1795,8 @@ func buildHTTPMux(
 	callback := chain(idpCallbackHandler)
 	mux.Handle(api.IDPCallbackPattern, callback)
 	mux.Handle(api.IDPCallbackUpstreamPattern, callback)
+	mux.Handle(api.IDPProjectCallbackPattern, callback)
+	mux.Handle(api.IDPProjectCallbackUpstreamPattern, callback)
 	// Request ID, access log and panic recovery — shared by mounts that sit
 	// outside the API's auth/CSRF chain (retention trigger, CSP reports, the
 	// embedded OpenAPI document).

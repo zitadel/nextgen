@@ -50,17 +50,23 @@ Google error right after, wait and try again.
 
 The provider asks for a redirect URI, also called the callback URI: the address
 it sends the user back to after sign-in. Each connection has its own, on your
-app's origin, ending in the connection's slug:
+app's origin, with your project's id and the connection's slug:
 
 ```text
-<app origin>/__nextgen/idp/<slug>/callback
+<app origin>/__nextgen/idp/<project id>/<slug>/callback
 ```
 
-Locally, for Google, it is:
+Locally, for Google, it looks like:
 
 ```text
-http://localhost:3000/__nextgen/idp/google/callback
+http://localhost:3000/__nextgen/idp/proj_local_01JX4M8Q2N7RB3KZ5W9V6T0YHC/google/callback
 ```
+
+The project id in the path lets a deployment with several regions send the
+provider's redirect straight to the region that holds your project. A project
+created before regions existed has an id without a region (`proj_` and 26
+characters) and keeps the callback URI it had:
+`<app origin>/__nextgen/idp/<slug>/callback`.
 
 Register it with the provider exactly as written. A URI from another connection
 doesn't work. In a terminal, `sso enable` prints the callback URI and where to
@@ -102,7 +108,7 @@ reached the project (`stored`, `deferred` or `failed`):
     "unmapped": [],
     "used_by": ["default-human-user"]
   },
-  "callback_uri": "http://localhost:3000/__nextgen/idp/google/callback",
+  "callback_uri": "http://localhost:3000/__nextgen/idp/proj_local_01JX4M8Q2N7RB3KZ5W9V6T0YHC/google/callback",
   "changed": [".zitadel/schemas/default-human-user.json", ".zitadel/flows/default-login.json"],
   "client_id": { "variable": "GOOGLE_CLIENT_ID", "published": "stored" },
   "secret": { "variable": "GOOGLE_CLIENT_SECRET", "published": "stored" },
@@ -245,7 +251,7 @@ npx @zitadel/cli@latest auth-method sso enable --provider custom \
 ```
 
 - `--slug` names the connection. Schemas and flows refer to it by this name, and
-  it is part of the callback URI (`/__nextgen/idp/acme-sso/callback`).
+  it is part of the callback URI (`/__nextgen/idp/<project id>/acme-sso/callback`).
 - `--display-name` is the text on the sign-in button.
 - `--issuer` is the provider's issuer URL; the server finds its endpoints by
   discovery.

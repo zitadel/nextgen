@@ -160,6 +160,10 @@ func TestCellsURLMapSendsEachPathWhereTheRulesSay(t *testing.T) {
 		{"GET", "/.well-known/oauth-authorization-server/oauth/" + us, nil, "us1"},
 		{"GET", "/.well-known/openid-configuration/oauth/" + ap, nil, "ap1"},
 		{"GET", "/.well-known/oauth-protected-resource/api/v1/projects/" + us + "/mcp", nil, "us1"},
+		// Its IdP callbacks, through the SDK's proxy and on the instance.
+		{"GET", "/idp/" + us + "/okta/callback?state=x", nil, "us1"},
+		{"GET", "/__nextgen/idp/" + ap + "/okta/callback", nil, "ap1"},
+		{"GET", "/idp/" + eu + "/okta/callback", nil, "platform"},
 		// A search naming its project in the query is the platform's, which
 		// answers 421 for another cell's project, whatever the bearer.
 		{"POST", "/api/v1/platform/search?project_id=" + us, nil, "platform"},
@@ -268,6 +272,8 @@ func TestCellsURLMapAgreesWithTheServers(t *testing.T) {
 				"/.well-known/oauth-protected-resource/projects/proj_ap1_01J/mcp",
 				"/.well-known/oauth-authorization-server/oauth/proj_ap1_01J",
 				"/api/v1/mcp", "/api/v1/projects/proj_us1_01J/mcp/x/all", "/idp/okta/callback", "/__nextgen/idp/okta/callback",
+				"/idp/proj_us1_01J/okta/callback", "/__nextgen/idp/proj_ap1_01J/okta/callback", "/idp/proj_eu1_01J/okta/callback",
+				"/idp/proj_01JABCDEFGHJKMNPQRSTVWXYZ0/okta/callback", "/idp/proj_platform/okta/callback",
 				"/console/runtime.json", "/livez", "/csp-report",
 			} {
 				checkMapSide(t, m, remote, http.MethodGet, p)

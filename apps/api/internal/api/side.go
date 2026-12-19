@@ -20,8 +20,10 @@ type Side int
 
 const (
 	// SideAny is served by every server: the probes, the OpenAPI document,
-	// the operators' triggers, CSP reports, the IdP callbacks (which name no
-	// project yet), and every path no operation answers.
+	// the operators' triggers, CSP reports, the IdP callback of a project
+	// whose id names no cell (the callback handler sends one of another
+	// cell's project on to its own path), and every path no operation
+	// answers.
 	SideAny Side = iota
 	// SidePlatform is served by the platform only: /platform/…, the list of
 	// a person's projects, a project's access (role assignments, members,
@@ -29,7 +31,8 @@ const (
 	// cells' calls (/_cp/v1).
 	SidePlatform
 	// SideCell is served by the cell holding the path's project: everything
-	// else about a project, its issuer, and project create.
+	// else about a project, its issuer, its IdP callbacks, and project
+	// create.
 	SideCell
 )
 
@@ -76,6 +79,9 @@ func SideOfPath(path string) Side {
 		}
 		return SideCell
 	}
+	if _, ok := idpCallbackProject(path); ok {
+		return SideCell
+	}
 	// A project's issuer is /oauth/{project_id}, the platform project's
 	// /oauth; their metadata sits under /.well-known with the issuer's path.
 	if hasSegmentPrefix(path, "/oauth") || hasSegmentPrefix(path, "/.well-known") {
@@ -87,6 +93,24 @@ func SideOfPath(path string) Side {
 		return SidePlatform
 	}
 	return SideAny
+}
+
+// idpCallbackProject is the project an IdP callback path names
+// (IDPProjectCallbackUpstreamPattern, also under the proxy prefix).
+func idpCallbackProject(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, idpCallbackProxyPrefix)
+	if !ok || (rest != "" && rest[0] != '/') {
+		rest = path
+	}
+	rest, ok = strings.CutPrefix(rest, idpCallbackUpstreamPrefix+"/")
+	if !ok {
+		return "", false
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) != 3 || parts[1] == "" || parts[2] != "callback" || !domain.PrefixProject.Matches(parts[0]) {
+		return "", false
+	}
+	return parts[0], true
 }
 
 // SideOfRequest is the side that serves r: its path's (SideOfPath), except

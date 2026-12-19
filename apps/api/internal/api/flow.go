@@ -346,7 +346,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		// offer, so the URI is never issued for a slug outside the flow.
 		slug, _ := req.SSOProviderID.Get()
 		submitReq.SSOReturn = &domain.FlowSSOReturn{
-			RedirectURI:  requestOrigin + IDPCallbackPath(slug),
+			RedirectURI:  requestOrigin + IDPCallbackPathFor(state.ProjectID, slug),
 			ReturnTarget: returnTarget.String(),
 		}
 	}

@@ -191,7 +191,7 @@
     },
     {
       "priority": 5000,
-      "description": "a us1 project's paths, issuer and metadata",
+      "description": "a us1 project's paths, issuer, metadata and IdP callbacks",
       "match_rules": [
         {
           "prefix": "/api/v1/projects/proj_us1_"
@@ -213,6 +213,12 @@
         },
         {
           "prefix": "/.well-known/oauth-protected-resource/projects/proj_us1_"
+        },
+        {
+          "prefix": "/idp/proj_us1_"
+        },
+        {
+          "prefix": "/__nextgen/idp/proj_us1_"
         }
       ],
       "service": "us1"
