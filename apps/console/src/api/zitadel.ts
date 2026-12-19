@@ -71,9 +71,34 @@ const apiOrigin = new URL(apiBase || "/", window.location.href).origin;
  */
 export const csrf = new SessionCsrf(apiOrigin);
 
+const answered = new Set<(operation: string) => void>();
+
+/**
+ * Calls `listener` with the name of every operation of {@link api} the server
+ * answered with success, such as `createUser`: a refused or failed call is
+ * never named. What a listener throws is dropped, so it cannot fail the call.
+ *
+ * @returns Stops the calls.
+ */
+export function onAnswered(listener: (operation: string) => void): () => void {
+  answered.add(listener);
+  return () => answered.delete(listener);
+}
+
 /**
  * Typed Zitadel API client: the project's client (base URL, no client-held
  * token), sending through {@link csrf}, with the platform project's requests
  * on the platform's own paths ({@link platformPaths}).
  */
-export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }));
+export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }), {
+  onResponse: (body, operation) => {
+    for (const listener of answered) {
+      try {
+        listener(operation);
+      } catch {
+        // A listener only watches: the call's answer is the caller's.
+      }
+    }
+    return body;
+  },
+});
