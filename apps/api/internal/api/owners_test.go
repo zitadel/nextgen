@@ -102,7 +102,7 @@ func resolve(doc map[string]any, node any) any {
 		return node
 	}
 	var at any = doc
-	for _, part := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+	for part := range strings.SplitSeq(strings.TrimPrefix(ref, "#/"), "/") {
 		at = at.(map[string]any)[part]
 	}
 	return at
