@@ -141,7 +141,9 @@ Each account section has its own `<zitadel-my-*>` tag, which draws that section 
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
 | `<zitadel-my-password>` | Password, changed by giving the current one or set as a first one |
 | `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
+| `<zitadel-my-teams>` | Teams, the teams the signed-in user belongs to (view only) |
 | `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
+| `<zitadel-my-api-keys>` | API keys, the personal access tokens the signed-in user holds |
 | `<zitadel-my-passkeys>` | Passkeys, the passkeys the user can sign in with |
 | `<zitadel-my-deletion>` | Delete account |
 
@@ -192,6 +194,14 @@ The visitor can unlink an account. Pressing Unlink asks for confirmation first. 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 
 A successful unlink shows "Account unlinked." and reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
+
+### Teams
+
+`<zitadel-my-teams>` lists the teams the signed-in user belongs to, with the role the user holds in each. The list is view only: it offers no action that leaves a team. A user in no team sees "You are not in any team."
+
+### API keys
+
+`<zitadel-my-api-keys>` lists the personal access tokens the signed-in user holds, with their expiry. Creating a key takes a name and an expiry of 7, 30 or 90 days, the longest the server allows. The new key's secret is shown once, with Copy and Done. Revoking a key asks the visitor to confirm first.
 
 ### Connected apps
 
