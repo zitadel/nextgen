@@ -312,7 +312,7 @@ export const serverRoutes: ServerRoute[] = [
 
 A guard decides what the router shows. It does not protect data, so your API must still authorize each request.
 
-Use path routing; hash routing is not supported.
+Use path routing; hash routing is not supported. With `withHashLocation()`, `signedIn()` throws.
 
 ## Standard HTML attributes
 

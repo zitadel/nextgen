@@ -252,7 +252,7 @@ If your app renders on the server, `signedIn()` needs Angular's server routing. 
 
 A guard decides what the router shows. Your API must still authorize each request.
 
-Use path routing; hash routing is not supported.
+Use path routing; hash routing is not supported. With `withHashLocation()`, `signedIn()` throws.
 
 ## How requests reach Zitadel
 

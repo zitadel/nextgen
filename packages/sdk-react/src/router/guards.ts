@@ -21,8 +21,8 @@ interface ZitadelLoaderArgs {
  *
  * It waits for the session's answer. A signed-out visitor is redirected to
  * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
- * parameter, base path included. `<ZitadelLogin>` returns there when the sign-in finishes on the
- * page. When the read fails, the guard reads once more and, if that fails too, the navigation
+ * parameter, base path included. `<ZitadelLogin>` returns there when it has a `postSignInUrl` and
+ * the sign-in finishes on the page. When the read fails, the guard reads once more and, if that fails too, the navigation
  * fails with an error: an unknown session is never treated as signed out, and a visitor who was
  * signed in before the reads started to fail keeps the route. A sign-in route that is itself behind
  * this guard does not open: the guard throws an error that says so.
@@ -69,7 +69,7 @@ export function signedIn(
  *
  * It waits for the session's answer and sends a signed-in visitor to
  * {@link ZitadelSignedOutOptions.redirectTo}. It does not read `next`, which belongs to the sign-in
- * widget. It reads again before it turns a visitor away, so an expired session gets the page. If
+ * widget. It reads the session again, so a session that ended or began since is seen. If
  * the redirect leads back to the guarded page, the page opens. Everyone else gets the page,
  * including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its

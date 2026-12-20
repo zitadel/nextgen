@@ -48,8 +48,8 @@ function hrefOf(to: ZitadelRouteLocation): string {
  *
  * It waits for the session's answer. A signed-out visitor is redirected to
  * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
- * parameter, base path included. `<zitadel-login>` returns there when the sign-in finishes on the
- * page. When the read fails, the guard reads once more and, if that fails too, the navigation
+ * parameter, base path included. `<zitadel-login>` returns there when it has a `postSignInUrl` and
+ * the sign-in finishes on the page. When the read fails, the guard reads once more and, if that fails too, the navigation
  * fails with an error: an unknown session is never treated as signed out, and a visitor who was
  * signed in before the reads started to fail keeps the route. A sign-in route that is itself behind
  * this guard does not open: the guard throws an error that says so.
@@ -60,7 +60,8 @@ function hrefOf(to: ZitadelRouteLocation): string {
  * Use path routing; hash routing is not supported.
  *
  * @param options - Where the sign-in route is.
- * @returns A guard for a route's `beforeEnter`, or for the router's `beforeEach`.
+ * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the
+ *   route's params or query change.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server,
  *   with hash routing, and when the sign-in route is behind the guard.
  * @example
@@ -91,14 +92,15 @@ export function signedIn(
  *
  * It waits for the session's answer and sends a signed-in visitor to
  * {@link ZitadelSignedOutOptions.redirectTo}. It does not read `next`, which belongs to the sign-in
- * widget. It reads again before it turns a visitor away, so an expired session gets the page. If
+ * widget. It reads the session again, so a session that ended or began since is seen. If
  * the redirect leads back to the guarded page, the page opens. Everyone else gets the page,
  * including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
  * URL carries `auth_request` or `flow`, because the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
- * @returns A guard for a route's `beforeEnter`, or for the router's `beforeEach`.
+ * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the
+ *   route's params or query change.
  * @example
  * ```ts
  * import { signedOut } from "@zitadel/sdk-vue";
