@@ -22,8 +22,7 @@ This chart deploys the Zitadel nextgen single-binary server. It includes:
 ## Install the Chart
 
 ```bash
-helm repo add zitadel https://zitadel.github.io/nextgen-helm
-helm install zitadel zitadel/zitadel \
+helm install zitadel oci://ghcr.io/zitadel/nextgen-helm/zitadel \
   --set zitadel.database.host=my-postgres.default.svc
 ```
 
