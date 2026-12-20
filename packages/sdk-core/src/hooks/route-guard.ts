@@ -236,13 +236,36 @@ interface GuardRedirect {
    * Whether it had just read a signed-out answer.
    */
   readonly signedOut: boolean;
+
+  /**
+   * The browser's URL when it was made, which stays until the router commits a navigation.
+   */
+  readonly page: string;
 }
 
 /**
- * The last redirect, read and forgotten by the next guard call, because the navigation that
- * follows a redirect is the next call.
+ * The last redirect, read and forgotten by the next guard call. It is also forgotten once the
+ * browser commits a navigation, so redirects of separate navigations never add up.
  */
 let lastRedirect: GuardRedirect | undefined;
+
+/**
+ * Forgets the last redirect.
+ */
+function forgetRedirect(): void {
+  lastRedirect = undefined;
+}
+
+/**
+ * Remembers a redirect until the next guard call or the next committed navigation. A router asks
+ * the guard of the redirect's target before it changes the browser's URL.
+ *
+ * @param redirect - The redirect.
+ */
+function rememberRedirect(redirect: Omit<GuardRedirect, "page">): void {
+  lastRedirect = { ...redirect, page: window.location.href };
+  window.navigation?.addEventListener("currententrychange", forgetRedirect, { once: true });
+}
 
 /**
  * Whether a visit is where a redirect led: the target itself, or the target under the app's base
@@ -378,9 +401,10 @@ export async function guardRoute(
 ): Promise<ZitadelGuardResult> {
   const { options, url } = input;
   const server = !onPage();
-  const before = server ? undefined : lastRedirect;
+  let before: GuardRedirect | undefined;
   if (!server) {
-    lastRedirect = undefined;
+    before = lastRedirect?.page === window.location.href ? lastRedirect : undefined;
+    forgetRedirect();
   }
   if (kind === "signedIn") {
     return decideSignedIn(options, url, server, before);
@@ -444,7 +468,7 @@ async function decideSignedIn(
     if (next !== undefined) {
       login.searchParams.set("next", next);
     }
-    lastRedirect = { key, from: visited, to, count: count + 1, signedOut: true };
+    rememberRedirect({ key, from: visited, to, count: count + 1, signedOut: true });
     return { action: "redirect", to: `${login.pathname}${login.search}${login.hash}` };
   }
   throw new ZitadelRuntimeError(
@@ -493,7 +517,7 @@ async function decideSignedOut(
   });
   if (signedOutVerdict(snapshot) === "leave") {
     const to = pathOf(target.pathname);
-    lastRedirect = { key, from: path, to, count: count + 1, signedOut: false };
+    rememberRedirect({ key, from: path, to, count: count + 1, signedOut: false });
     return { action: "redirect", to: redirectTo };
   }
   return { action: "open" };

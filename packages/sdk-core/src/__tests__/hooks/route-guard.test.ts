@@ -330,6 +330,22 @@ describe("guardRoute() after its own redirect", () => {
     },
   );
 
+  it("signedOut forgets the redirect once a navigation is committed", async () => {
+    await answeredWith(SIGNED_IN);
+    const page = window.location.href;
+    await guardRoute("signedOut", { options: {}, url: "/signup/invite" });
+    window.history.pushState(null, "", "#committed");
+
+    try {
+      await expect(guardRoute("signedOut", { options: {}, url: "/signup" })).resolves.toEqual({
+        action: "redirect",
+        to: "/",
+      });
+    } finally {
+      window.history.replaceState(null, "", page);
+    }
+  });
+
   it("signedOut opens a page that keeps being redirected away from", async () => {
     await answeredWith(SIGNED_IN);
     const options = { redirectTo: "/loop" };
