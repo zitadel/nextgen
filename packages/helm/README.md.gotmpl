@@ -8,7 +8,7 @@
 
 Identity infrastructure, simplified for you.
 
-Learn more about Zitadel by checking out the [source repository on GitHub](https://github.com/zitadel/nextgen)
+Learn more about Zitadel by checking out the [source repository on GitHub](https://github.com/zitadel/nextgen/tree/main/packages/helm)
 
 ## What's in the Chart
 
@@ -22,7 +22,7 @@ This chart deploys the Zitadel single-binary server. It includes:
 ## Install the Chart
 
 ```bash
-helm install zitadel oci://ghcr.io/zitadel/nextgen-helm/zitadel \
+helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
   --set database.dsn="host=postgres port=5432 user=postgres dbname=zitadel sslmode=disable"
 ```
 

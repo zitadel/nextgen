@@ -15,6 +15,7 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
   `helm-docs --chart-search-root=.`.
 - Never hand-edit `tests/assert/zz_generated.go` or `tests/support/zz_generated.go`:
   run `go generate ./tests/...` from the package.
-- Bump `version` in `Chart.yaml` with every change to the chart. Nothing
-  publishes the chart yet.
+- Bump `version` in `Chart.yaml` with every change to the chart. The chart will
+  be served from `oci://ghcr.io/zitadel/nextgen/charts/zitadel`; nothing
+  publishes it yet.
 - MIT, not AGPL ([LICENSING.md](../../LICENSING.md)).

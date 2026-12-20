@@ -7,7 +7,7 @@ version: 0.1.0
 kubeVersion: '>= 1.30.0-0'
 home: https://zitadel.com
 sources:
-  - https://github.com/zitadel/nextgen
+  - https://github.com/zitadel/nextgen/tree/main/packages/helm
 icon: https://zitadel.com/zitadel-logo-dark.svg
 keywords:
   - identity
