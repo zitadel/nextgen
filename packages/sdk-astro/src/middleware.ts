@@ -120,7 +120,7 @@ function buildUpstreamHeaders(event: APIContext): Headers {
 
   // Always append the direct client IP to the X-Forwarded-For chain so the
   // upstream auth server sees the full proxy path. We never skip this even when
-  // a chain is already present: a load balancer may have set XFF before the
+  // a chain is already present — a load balancer may have set XFF before the
   // request reached this server, and our hop must still be recorded.
   let clientIp: string | undefined;
   try {
@@ -213,7 +213,7 @@ async function proxyRequest(
     upstreamHeaders.set("cookie", sessionCookies.upstreamCookie);
   }
 
-  // ADR 036: attach the project secret only to the handoff exchange. On every
+  // ADR 036: attach the project secret only to the handoff exchange — on every
   // operation it would make this public boundary an open relay with project
   // authority. A caller-supplied credential is preserved.
   if (

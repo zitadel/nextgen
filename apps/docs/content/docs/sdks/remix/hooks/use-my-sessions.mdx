@@ -25,7 +25,7 @@ export function Sessions(handle: Handle) {
 }
 ```
 
-The result is a plain object. Read its fields in the render function, as `sessions.status`, so each render reads the latest value. `refresh` is also on the result.
+The result is a plain object. Read its fields in the render function, as `sessions.status`, so each render reads the latest value. Do not destructure it, because that reads the value once. `refresh` is also on the result.
 
 ## Options
 
