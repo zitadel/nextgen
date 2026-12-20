@@ -554,10 +554,10 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				Name:                "Work laptop",
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
 					assert.Equal(t, "user_minted01", userID,
 						"the factory must receive the challenge's authoritative handle")
-					return createUser, nil
+					return []service.UserAction{createUser}, nil
 				},
 			},
 		})
@@ -631,7 +631,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
+				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
 					t.Error("an existing user's enrollment must not build a create-user action")
 					return nil, domain.ErrFlowIntegrity()
 				},
@@ -696,7 +696,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
+				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
 					return nil, domain.ErrFlowProofInvalid()
 				},
 			},
@@ -769,6 +769,6 @@ func newSignUpAction(ctrl *gomock.Controller, userID string) *service.CreateUser
 
 // createUserFactory is a provisional registration's factory that builds the
 // given action and refuses nothing.
-func createUserFactory(action *service.CreateUserAction) func(context.Context, string) (*service.CreateUserAction, error) {
-	return func(context.Context, string) (*service.CreateUserAction, error) { return action, nil }
+func createUserFactory(action *service.CreateUserAction) func(context.Context, string) ([]service.UserAction, error) {
+	return func(context.Context, string) ([]service.UserAction, error) { return []service.UserAction{action}, nil }
 }

@@ -342,7 +342,7 @@ func (r *recordingSignupProtection) Consume(_ context.Context, state *flowengine
 // submitRegistration runs a passkey registration through FlowAuthAttempts and
 // returns the create-user factory it handed the attempt service, which calls
 // it only for a provisional ceremony.
-func submitRegistration(t *testing.T, protection service.SignupProtection, in flowengine.VerifyChallengeInput) func(context.Context, string) (*service.CreateUserAction, error) {
+func submitRegistration(t *testing.T, protection service.SignupProtection, in flowengine.VerifyChallengeInput) func(context.Context, string) ([]service.UserAction, error) {
 	t.Helper()
 	fake := &fakeAuthAttempts{verifyAttempt: &domain.AuthAttempt{}}
 	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, protection)
@@ -380,9 +380,11 @@ func TestFlowAuthAttempts_VerifyPasskeyRegistration_SpendsTheSignupProof(t *test
 	createUser := submitRegistration(t, protection, registrationInput(state))
 	assert.Empty(t, protection.consumed, "verification decides whether the ceremony creates a user")
 
-	action, err := createUser(t.Context(), "user_minted")
+	actions, err := createUser(t.Context(), "user_minted")
 	require.NoError(t, err)
-	require.NotNil(t, action)
+	require.Len(t, actions, 1)
+	action, ok := actions[0].(*service.CreateUserAction)
+	require.True(t, ok, "expected a create-user action")
 	assert.Equal(t, "user_minted", action.ID)
 	assert.Equal(t, []string{"proof-1"}, protection.consumed)
 	assert.Same(t, state, protection.state, "the proof is bound to the flow it was issued for")
@@ -392,9 +394,9 @@ func TestFlowAuthAttempts_VerifyPasskeyRegistration_RefusedProofBuildsNoUser(t *
 	protection := &recordingSignupProtection{err: domain.ErrFlowProofInvalid()}
 	createUser := submitRegistration(t, protection, registrationInput(&flowengine.State{ID: "flow-1", ProjectID: "proj-1"}))
 
-	action, err := createUser(t.Context(), "user_minted")
+	actions, err := createUser(t.Context(), "user_minted")
 	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
-	assert.Nil(t, action)
+	assert.Nil(t, actions)
 }
 
 func TestFlowAuthAttempts_VerifyPasskeyRegistration_NeedsItsFlow(t *testing.T) {

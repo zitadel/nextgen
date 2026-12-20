@@ -113,8 +113,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				Name:                "Work laptop",
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
-					return newRegistrationCreateUserAction(t, projectID, userID, "alice@example.com"), nil
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "alice@example.com")}, nil
 				},
 			},
 		})
@@ -159,8 +159,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
-					return newRegistrationCreateUserAction(t, projectID, userID, "taken@example.com"), nil
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "taken@example.com")}, nil
 				},
 			},
 		})
@@ -193,8 +193,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
-					return newRegistrationCreateUserAction(t, projectID, userID, "signup@example.com"), nil
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "signup@example.com")}, nil
 				},
 			},
 		})
@@ -311,8 +311,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
-					return newRegistrationCreateUserAction(t, projectID, userID, "retry@example.com"), nil
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "retry@example.com")}, nil
 				},
 			},
 		})
