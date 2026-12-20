@@ -1947,7 +1947,7 @@ type SetPasswordUserAction struct {
 	hashers ProjectHasherResolver
 	gate    PasswordGate
 
-	hash  string
+	hash  domain.Hashed
 	check PasswordCheck
 	// replaces is the ID of the password this write must replace, empty when
 	// the user must still have none; nil replaces whatever there is.

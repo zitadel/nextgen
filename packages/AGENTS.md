@@ -32,6 +32,9 @@ change needs a changeset, and the whole train versions together.
 - **Every meta-framework SDK re-exports the widgets of its UI SDK** from a
   `./components` entry (kind `widgets`); never remove, narrow or "deduplicate" it
   ([why](../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk)).
+  `sdk-astro` has no UI SDK and no hooks: its `./components` entry is kind `other`, and
+  nothing re-exports into it. `sdk-remix` has no UI SDK either: its widget components are its own,
+  and its hooks take the component `handle` as their first argument.
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
   components so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,
@@ -176,10 +179,14 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
   `sdk-core/session` and re-exported by every UI SDK and widget entry. Never add a hook for an action.
 - Outside a component, browser code uses `sessionStore` or `userStore`, which every
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
+- Angular, Vue and React route guards decide in `guardRoute()` of `sdk-core`; an adapter only says
+  which redirects led to a navigation. Run shared cases through `client-sdk-contract/route-guards`.
+- Angular also exposes both stores as root services (`ZitadelSessionService`,
+  `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the
   signed-in person's own data comes from one signed-in client, `getMe()`.
 - No UI or meta-framework SDK exports a browser one-shot read, and no two functions
-  share a name; `sdk-core/session` keeps `getSession`, the read its stores run.
+  share a name.
 - Write each hook as one call of its SDK's `bindResource` (`hooks/bind-resource.ts`;
   `useBindResource` in React); change the hook shape there, in all six SDKs.
 - A new resource is a store, a hook per framework and a server read, all

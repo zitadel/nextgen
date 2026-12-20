@@ -2,72 +2,70 @@ post:
   operationId: completeMyPasskeyRegistration
   x-zitadel-availability: both
   x-zitadel-self: true
-  summary: Finish registering a passkey for me
+  summary: Finish adding a passkey to my account
   description: |
-    Verifies the browser's answer from `navigator.credentials.create()` and
-    stores the new passkey for the signed-in user. `registration_id` is the one
-    `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`)
-    returned. Emits `auth.factor.passkey.enrolled`.
+    Verifies the browser's answer and stores the new passkey for the signed-in
+    user. `registration_id` is the one that `createMyPasskeyRegistration`
+    (`POST /users/me/passkeys/registrations`) returned to this session; a
+    registration of another session or user answers `404 att.not_found`.
 
-    The session must still have signed in within the last 15 minutes, or the
-    request answers `403 user.sign_in_required`: sign in again and start over.
+    `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks
+    it, in the transaction that stores the passkey. The attempt is deleted with
+    it, so one attempt adds one passkey.
 
-    A rejected attestation leaves the registration open for a retry. An expired
-    one answers `att.stale_challenge`: begin a new one. An unknown or used
-    registration ID answers `att.not_found`.
+    A rejected attestation leaves the ceremony open for a retry. An expired
+    ceremony answers `att.stale_challenge`: begin a new registration.
+
+    Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's
+    sessions and personal access tokens as they are.
 
     With `project_id`, the passkey is stored only when the session belongs to
     that project. The request carries the `X-Zitadel-CSRF` header that
     `GET /sessions/me/csrf` returns.
 
-    The root account is managed by configuration only, so the request is refused with
-    `user.root_protected`, whoever asks.
+    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
   tags:
     - Users
   parameters:
-    - $ref: ../../../../../../components/parameters/my-passkey-registration-id.yaml
     - $ref: ../../../../../../components/parameters/project-id-path.yaml
-  security:
-    - sessionCookie: []
+    - $ref: ../../../../../../components/parameters/passkey-registration-id.yaml
   requestBody:
     required: true
     content:
       application/json:
         schema:
-          $ref: ../../../../by_id/passkeys/registrations/by_id/finish-user-passkey-registration-request.yaml
+          $ref: complete-my-passkey-registration-request.yaml
+  security:
+    - sessionCookie: []
   responses:
     '201':
-      description: The registered passkey.
+      description: The passkey that was added.
       content:
         application/json:
           schema:
             $ref: ../../../../by_id/passkeys/registrations/by_id/finish-user-passkey-registration-response.yaml
     '400':
       $ref: errors/completeMyPasskeyRegistration-bad-request.yaml
-      description: |
-        The request or the attestation was not valid.
     '401':
       $ref: ../../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
     '403':
       $ref: errors/completeMyPasskeyRegistration-forbidden.yaml
-      description: |
-        `user.sign_in_required`: sign in again. `user.passkey_disabled` when the
-        user's schema turns passkey sign-in off in the deployment that serves the request.
-        Otherwise the session belongs to a different project than
-        `project_id`, or the CSRF token is missing.
     '404':
       $ref: errors/completeMyPasskeyRegistration-not-found.yaml
+      description: This session started no registration with this ID.
+    '409':
+      $ref: errors/completeMyPasskeyRegistration-conflict.yaml
       description: |
-        The user has no open registration with this ID.
+        `att.unmet_authentication_requirements`: the attempt that
+        `auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:
+        the user's schema does not enable passkeys.
     '500':
       $ref: ../../../../../../components/responses/internal-server-error-response.yaml
     '501':
       $ref: ../../../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../../../components/responses/service-unavailable-response.yaml
-    '409':
-      $ref: errors/completeMyPasskeyRegistration-conflict.yaml
     '429':
       $ref: errors/completeMyPasskeyRegistration-too-many-requests.yaml
     default:

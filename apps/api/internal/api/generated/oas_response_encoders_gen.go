@@ -2743,7 +2743,7 @@ func encodeCreateInvitationResponse(response CreateInvitationRes, w http.Respons
 
 func encodeCreateMyPasskeyRegistrationResponse(response CreateMyPasskeyRegistrationRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *BeginUserPasskeyRegistrationResponse:
+	case *CreateMyPasskeyRegistrationResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(201)
 
@@ -3028,7 +3028,7 @@ func encodeCreateMyPersonalAccessTokenResponse(response CreateMyPersonalAccessTo
 
 func encodeCreateMyPlatformPasskeyRegistrationResponse(response CreateMyPlatformPasskeyRegistrationRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *BeginUserPasskeyRegistrationResponse:
+	case *CreateMyPasskeyRegistrationResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(201)
 

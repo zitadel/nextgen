@@ -146,7 +146,12 @@ export const sessionsSection: AccountSection<SessionsData> = {
                   async (client, init) => {
                     const results = await Promise.allSettled(
                       others.map((session) => {
-                        return revokeOtherSession(client, context.projectId, session.session_id, init);
+                        return revokeOtherSession(
+                          client,
+                          context.projectId,
+                          session.session_id,
+                          init,
+                        );
                       }),
                     );
                     const failed = results.find((result) => {

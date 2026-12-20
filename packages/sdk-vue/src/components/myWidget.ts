@@ -16,7 +16,9 @@ import { defineComponent, h, type PropType, ref, toRaw } from "vue";
 import "@zitadel/components";
 
 import { widgetHandlers } from "./events";
-import { forceAttr, proxyPathAttr } from "./forceAttr";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
+
+import { forceAttr } from "./forceAttr";
 
 /**
  * What one `<zitadel-my-*>` wrapper is made of.

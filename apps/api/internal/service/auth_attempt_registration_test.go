@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"testing"
 	"time"
@@ -113,6 +114,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 			UserID:       passkeyUserID,
 			CredentialID: base64.RawURLEncoding.EncodeToString([]byte("existing-cred")),
 		}})
+		expectRegistrationUser(stmts, `{"type":"object"}`, nil)
 		stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), "proj", "att-1", gomock.Any()).
 			DoAndReturn(func(_ context.Context, _, _ string, ch domain.AuthChallenge) error {
 				ch.SetID("ch-reg-1")
@@ -274,6 +276,184 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_CreationOptions(t
 	assert.Empty(t, user["displayName"])
 }
 
+const registrationUserSchemaURL = "https://s/human"
+
+// expectRegistrationUser serves the user-ref reads for passkeyUserID: the
+// project's one user schema, and the user with the given attributes, or no
+// user when attributes is nil.
+func expectRegistrationUser(stmts *mocks.MockAllStatements, schemaDocument string, attributes map[string]any) {
+	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
+		Items: []*domain.JSONSchema{{
+			ProjectID: "proj",
+			URL:       registrationUserSchemaURL,
+			Kind:      domain.JSONSchemaKindUserSchema,
+			Schema:    []byte(schemaDocument),
+		}},
+	}, nil)
+	var users []*domain.User
+	if attributes != nil {
+		users = append(users, &domain.User{
+			ProjectID:  "proj",
+			ID:         passkeyUserID,
+			SchemaURL:  registrationUserSchemaURL,
+			Attributes: domain.AttributesFromMap(attributes),
+		})
+	}
+	stmts.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{Items: users}, nil)
+}
+
+// TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels pins the
+// user labels of a ceremony that enrolls a signed-in user.
+func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing.T) {
+	const identifierSchema = `{"type":"object","x-identifier":"email","properties":{"email":{"type":"string"}}}`
+	signedIn := func() *domain.AuthAttempt {
+		return &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+		}
+	}
+	tests := []struct {
+		name            string
+		attempt         func() *domain.AuthAttempt
+		username        string
+		expect          func(stmts *mocks.MockAllStatements)
+		wantName        string
+		wantDisplayName string
+	}{
+		{
+			name:    "no typed identifier uses the designated identifier",
+			attempt: signedIn,
+			expect: func(stmts *mocks.MockAllStatements) {
+				expectRegistrationUser(stmts, identifierSchema, map[string]any{"email": "a@example.com"})
+			},
+			wantName:        "a@example.com",
+			wantDisplayName: "a@example.com",
+		},
+		{
+			name:            "typed identifier wins",
+			attempt:         signedIn,
+			username:        "b@example.com",
+			wantName:        "b@example.com",
+			wantDisplayName: "b@example.com",
+		},
+		{
+			name:    "schema without x-identifier keeps the default",
+			attempt: signedIn,
+			expect: func(stmts *mocks.MockAllStatements) {
+				expectRegistrationUser(stmts, `{"type":"object"}`, map[string]any{"email": "a@example.com"})
+			},
+			wantName: "Passkey account",
+		},
+		{
+			name:    "user without the identifier value keeps the default",
+			attempt: signedIn,
+			expect: func(stmts *mocks.MockAllStatements) {
+				expectRegistrationUser(stmts, identifierSchema, map[string]any{"name": "Alice"})
+			},
+			wantName: "Passkey account",
+		},
+		{
+			name:     "deleted user keeps the default",
+			attempt:  signedIn,
+			expect:   func(stmts *mocks.MockAllStatements) { expectRegistrationUser(stmts, identifierSchema, nil) },
+			wantName: "Passkey account",
+		},
+		{
+			name: "internal attempt keeps the default",
+			attempt: func() *domain.AuthAttempt {
+				return &domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1", Internal: true,
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+				}
+			},
+			wantName: "Passkey account",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(tt.attempt(), nil)
+			expectListUserPasskeys(stmts, nil)
+			if tt.expect != nil {
+				tt.expect(stmts)
+			}
+			stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), "proj", "att-1", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, ch domain.AuthChallenge) error {
+					ch.SetID("ch-reg-1")
+					ch.SetLastChallengedAt(time.Now())
+					return nil
+				})
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyRegistrationChallenge{
+					Username:  tt.username,
+					RPID:      passkeyRPID,
+					RPOrigins: passkeyTestOrigins(t),
+				},
+			})
+			require.NoError(t, err)
+
+			check, ok := attempt.ChallengeByType(domain.AuthCheckTypePasskeyRegistration)
+			require.True(t, ok)
+			options, err := domain.BuildPasskeyCreationOptions(check.(*domain.AuthChallengePasskeyRegistration))
+			require.NoError(t, err)
+			var parsed struct {
+				User struct {
+					Name        string `json:"name"`
+					DisplayName string `json:"displayName"`
+				} `json:"user"`
+			}
+			require.NoError(t, json.Unmarshal(options, &parsed))
+			assert.Equal(t, tt.wantName, parsed.User.Name)
+			assert.Equal(t, tt.wantDisplayName, parsed.User.DisplayName)
+		})
+	}
+
+	t.Run("storage fault is an internal error", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(signedIn(), nil)
+		expectListUserPasskeys(stmts, nil)
+		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("database down"))
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyRegistrationChallenge{
+				RPID:      passkeyRPID,
+				RPOrigins: passkeyTestOrigins(t),
+			},
+		})
+		assert.ErrorIs(t, err, domain.ErrInternal(nil))
+	})
+
+	t.Run("identified user without a credential is refused before the label is read", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		// No ListJSONSchemas or ListUsers expectation: the guard refuses first.
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
+		}, nil)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyRegistrationChallenge{
+				RPID:      passkeyRPID,
+				RPOrigins: passkeyTestOrigins(t),
+			},
+		})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+}
+
 // TestAuthAttemptService_VerifyProof_DiscoverableLoginPersistsUserFactor pins
 // that a usernameless assertion writes the resolved user as a real check row:
 // exchange user binding, password step-up, and enrollment targeting all key
@@ -374,10 +554,10 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				Name:                "Work laptop",
-				CreateUser: func(_ context.Context, userID string) (*service.CreateUserAction, error) {
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
 					assert.Equal(t, "user_minted01", userID,
 						"the factory must receive the challenge's authoritative handle")
-					return createUser, nil
+					return []service.UserAction{createUser}, nil
 				},
 			},
 		})
@@ -451,7 +631,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
+				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
 					t.Error("an existing user's enrollment must not build a create-user action")
 					return nil, domain.ErrFlowIntegrity()
 				},
@@ -516,7 +696,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			ChallengeID: "ch-reg-1",
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(context.Context, string) (*service.CreateUserAction, error) {
+				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
 					return nil, domain.ErrFlowProofInvalid()
 				},
 			},
@@ -589,6 +769,6 @@ func newSignUpAction(ctrl *gomock.Controller, userID string) *service.CreateUser
 
 // createUserFactory is a provisional registration's factory that builds the
 // given action and refuses nothing.
-func createUserFactory(action *service.CreateUserAction) func(context.Context, string) (*service.CreateUserAction, error) {
-	return func(context.Context, string) (*service.CreateUserAction, error) { return action, nil }
+func createUserFactory(action *service.CreateUserAction) func(context.Context, string) ([]service.UserAction, error) {
+	return func(context.Context, string) ([]service.UserAction, error) { return []service.UserAction{action}, nil }
 }

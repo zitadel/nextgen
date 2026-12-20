@@ -3,7 +3,7 @@ import { type ZitadelWidgetName, widgetNames } from "@zitadel/sdk-core/types";
 import { describe, expect, it } from "vitest";
 
 /** The SDKs that write widget attributes into markup, as the table's `gaps` name them. */
-export type Sdk = "react" | "vue" | "angular" | "svelte" | "solid" | "qwik";
+export type Sdk = "react" | "vue" | "angular" | "svelte" | "solid" | "qwik" | "remix";
 
 /** The attributes on the widget's element in the markup a server would send. */
 export type RenderAttributes = (

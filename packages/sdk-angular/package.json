@@ -13,6 +13,9 @@
   },
   "license": "MIT",
   "type": "module",
+  "sideEffects": [
+    "./dist/index.js"
+  ],
   "files": [
     "dist",
     "!dist/api-docs"
@@ -23,6 +26,10 @@
     ".": {
       "types": "./dist/types/public-api.d.ts",
       "default": "./dist/index.js"
+    },
+    "./router": {
+      "types": "./dist/types/router/public-api.d.ts",
+      "default": "./dist/router.js"
     }
   },
   "publishConfig": {
@@ -43,7 +50,13 @@
   },
   "peerDependencies": {
     "@angular/common": ">=19",
-    "@angular/core": ">=19"
+    "@angular/core": ">=19",
+    "@angular/router": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "@angular/router": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "^2.9.6",

@@ -1376,15 +1376,18 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 
 // handleCompleteMyPasskeyRegistrationRequest handles completeMyPasskeyRegistration operation.
 //
-// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
-// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
-// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+// this session; a registration of another session or user answers `404 att.not_found`.
 //
-// The session must still have signed in within the last 15 minutes, or the request answers
-// `403 user.sign_in_required`: sign in again and start over.
+// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
 //
-// A rejected attestation leaves the registration open for a retry. An expired one answers
-// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+// `att.stale_challenge`: begin a new registration.
+//
+// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+// access tokens as they are.
 //
 // With `project_id`, the passkey is stored only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1541,25 +1544,25 @@ func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [2]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CompleteMyPasskeyRegistrationOperation,
-			OperationSummary: "Finish registering a passkey for me",
+			OperationSummary: "Finish adding a passkey to my account",
 			OperationID:      "completeMyPasskeyRegistration",
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "registration_id",
-					In:   "path",
-				}: params.RegistrationID,
-				{
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "registration_id",
+					In:   "path",
+				}: params.RegistrationID,
 			},
 			Raw: r,
 		}
 
 		type (
-			Request  = *FinishUserPasskeyRegistrationRequest
+			Request  = *CompleteMyPasskeyRegistrationRequest
 			Params   = CompleteMyPasskeyRegistrationParams
 			Response = CompleteMyPasskeyRegistrationRes
 		)
@@ -1596,15 +1599,18 @@ func (s *Server) handleCompleteMyPasskeyRegistrationRequest(args [2]string, args
 
 // handleCompleteMyPlatformPasskeyRegistrationRequest handles completeMyPlatformPasskeyRegistration operation.
 //
-// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
-// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
-// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+// this session; a registration of another session or user answers `404 att.not_found`.
 //
-// The session must still have signed in within the last 15 minutes, or the request answers
-// `403 user.sign_in_required`: sign in again and start over.
+// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
 //
-// A rejected attestation leaves the registration open for a retry. An expired one answers
-// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+// `att.stale_challenge`: begin a new registration.
+//
+// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+// access tokens as they are.
 //
 // With `project_id`, the passkey is stored only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1764,7 +1770,7 @@ func (s *Server) handleCompleteMyPlatformPasskeyRegistrationRequest(args [1]stri
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CompleteMyPlatformPasskeyRegistrationOperation,
-			OperationSummary: "Finish registering a passkey for me on the platform",
+			OperationSummary: "Finish adding a passkey to my account on the platform",
 			OperationID:      "completeMyPlatformPasskeyRegistration",
 			Body:             request,
 			RawBody:          rawBody,
@@ -1778,7 +1784,7 @@ func (s *Server) handleCompleteMyPlatformPasskeyRegistrationRequest(args [1]stri
 		}
 
 		type (
-			Request  = *FinishUserPasskeyRegistrationRequest
+			Request  = *CompleteMyPasskeyRegistrationRequest
 			Params   = CompleteMyPlatformPasskeyRegistrationParams
 			Response = CompleteMyPlatformPasskeyRegistrationRes
 		)
@@ -2494,8 +2500,9 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, ar
 //  3. `verifyAuthAttemptChallenge`
 //     (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 //     challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-//     `required_factors` is verified.
+//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+//     `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+//     the methods that can complete it.
 //  4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 //     returns the `handoff_token`.
 //  5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -2925,14 +2932,14 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEsc
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
-// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
 // `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-// such as a passkey after a password, then call again. The refusal is recorded as a
-// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 // best-effort, and it is not recorded when the server records no denied decisions.
 //
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -3850,23 +3857,42 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 
 // handleCreateMyPasskeyRegistrationRequest handles createMyPasskeyRegistration operation.
 //
-// Starts a WebAuthn registration for the signed-in user and returns the options for
-// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
-// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
-// already has are excluded.
+// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+// browser, and `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+// the passkey.
 //
-// A passkey is a new way into the account, so the session must have signed in within the last 15
-// minutes, and since the user's current password was set. Otherwise the request answers
-// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
-// failed.
+// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+// attempt, within the last 15 minutes, the user must have completed:
 //
-// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
-// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+//   - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+//     one of their passkeys without it together with a check of their current password;
+//   - when they have no passkey, a check of their current password.
 //
-// The relying party is the host of the request's `Origin` header, which browsers send automatically
-// and the project must admit. With `project_id`, the registration starts only when the session belongs
-// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
-// returns.
+// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
+// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+// user verification and no password. They need an administrator.
+//
+// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+// Otherwise the user would answer the browser for nothing.
+//
+// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+// adds a passkey for a user whose schema does not enable them.
+//
+// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
+// the ceremony within five minutes. Nothing is stored for the user until then.
+//
+// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
@@ -3999,15 +4025,30 @@ func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEs
 	}
 
 	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateMyPasskeyRegistrationRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
 
 	var response CreateMyPasskeyRegistrationRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateMyPasskeyRegistrationOperation,
-			OperationSummary: "Begin registering a passkey for me",
+			OperationSummary: "Begin adding a passkey to my account",
 			OperationID:      "createMyPasskeyRegistration",
-			Body:             nil,
+			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
@@ -4023,7 +4064,7 @@ func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEs
 		}
 
 		type (
-			Request  = struct{}
+			Request  = *CreateMyPasskeyRegistrationRequest
 			Params   = CreateMyPasskeyRegistrationParams
 			Response = CreateMyPasskeyRegistrationRes
 		)
@@ -4036,12 +4077,12 @@ func (s *Server) handleCreateMyPasskeyRegistrationRequest(args [1]string, argsEs
 			mreq,
 			unpackCreateMyPasskeyRegistrationParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateMyPasskeyRegistration(ctx, params)
+				response, err = s.h.CreateMyPasskeyRegistration(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateMyPasskeyRegistration(ctx, params)
+		response, err = s.h.CreateMyPasskeyRegistration(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -4287,23 +4328,42 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 
 // handleCreateMyPlatformPasskeyRegistrationRequest handles createMyPlatformPasskeyRegistration operation.
 //
-// Starts a WebAuthn registration for the signed-in user and returns the options for
-// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
-// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
-// already has are excluded.
+// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+// browser, and `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+// the passkey.
 //
-// A passkey is a new way into the account, so the session must have signed in within the last 15
-// minutes, and since the user's current password was set. Otherwise the request answers
-// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
-// failed.
+// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+// attempt, within the last 15 minutes, the user must have completed:
 //
-// When the user's schema turns passkey sign-in off in the deployment that serves the request, the
-// request is refused with `user.passkey_disabled` before the sign-in check, and nothing changes.
+//   - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+//     one of their passkeys without it together with a check of their current password;
+//   - when they have no passkey, a check of their current password.
 //
-// The relying party is the host of the request's `Origin` header, which browsers send automatically
-// and the project must admit. With `project_id`, the registration starts only when the session belongs
-// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
-// returns.
+// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
+// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+// user verification and no password. They need an administrator.
+//
+// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+// Otherwise the user would answer the browser for nothing.
+//
+// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+// adds a passkey for a user whose schema does not enable them.
+//
+// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
+// the ceremony within five minutes. Nothing is stored for the user until then.
+//
+// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
@@ -4439,15 +4499,30 @@ func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string
 	}
 
 	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateMyPlatformPasskeyRegistrationRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
 
 	var response CreateMyPlatformPasskeyRegistrationRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateMyPlatformPasskeyRegistrationOperation,
-			OperationSummary: "Begin registering a passkey for me on the platform",
+			OperationSummary: "Begin adding a passkey to my account on the platform",
 			OperationID:      "createMyPlatformPasskeyRegistration",
-			Body:             nil,
+			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
@@ -4459,7 +4534,7 @@ func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string
 		}
 
 		type (
-			Request  = struct{}
+			Request  = *CreateMyPasskeyRegistrationRequest
 			Params   = CreateMyPlatformPasskeyRegistrationParams
 			Response = CreateMyPlatformPasskeyRegistrationRes
 		)
@@ -4472,12 +4547,12 @@ func (s *Server) handleCreateMyPlatformPasskeyRegistrationRequest(args [0]string
 			mreq,
 			unpackCreateMyPlatformPasskeyRegistrationParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateMyPlatformPasskeyRegistration(ctx, params)
+				response, err = s.h.CreateMyPlatformPasskeyRegistration(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateMyPlatformPasskeyRegistration(ctx, params)
+		response, err = s.h.CreateMyPlatformPasskeyRegistration(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -4708,8 +4783,9 @@ func (s *Server) handleCreatePlatformAdminRequest(args [0]string, argsEscaped bo
 //  3. `verifyAuthAttemptChallenge`
 //     (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
 //     challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-//     `required_factors` is verified.
+//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+//     `in_progress` after a verified password, passkey or external sign-in, `required_factors` names
+//     the methods that can complete it.
 //  4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
 //     returns the `handoff_token`.
 //  5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
@@ -5126,14 +5202,14 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
-// exchange. Call this after every required factor is verified and the attempt is in `completed` state.
-// Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
+// exchange. Call this once the attempt is in `completed` state. An attempt with no verified password,
+// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
 // `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
-// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
-// such as a passkey after a password, then call again. The refusal is recorded as a
-// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
+// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
+// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
 // best-effort, and it is not recorded when the server records no denied decisions.
 //
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
@@ -14703,8 +14779,9 @@ func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped
 //
 // Returns the current state of an authentication attempt, one sign-in round.
 //
-// The response holds the attempt's state, available factors for the next challenge, challenges issued
-// so far, and any errors preventing progress.
+// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+// can complete the attempt.
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
@@ -19703,8 +19780,9 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 //
 // Returns the current state of an authentication attempt, one sign-in round.
 //
-// The response holds the attempt's state, available factors for the next challenge, challenges issued
-// so far, and any errors preventing progress.
+// The response holds the attempt's state, the factors verified and the challenges issued so far. While
+// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
+// can complete the attempt.
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
@@ -49339,6 +49417,17 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // auth attempt, so the user identifies again there. The refusal is recorded as a
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 //
+// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+// count. Without such a check, the response is the step of the action with
+// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+// completes a check and asks again.
+//
+// A login flow started for a session checks a password against the session's user, when the flow's
+// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+// in the flow.
+//
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
@@ -49569,6 +49658,17 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
 // auth attempt, so the user identifies again there. The refusal is recorded as a
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+//
+// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+// count. Without such a check, the response is the step of the action with
+// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+// completes a check and asks again.
+//
+// A login flow started for a session checks a password against the session's user, when the flow's
+// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+// in the flow.
 //
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
@@ -52510,9 +52610,10 @@ func (s *Server) handleUpdateUserRequest(args [2]string, argsEscaped bool, w htt
 //   - `passkey` method: { passkey: { assertion: "…" } }
 //   - `recovery_code` method: { recovery_code: "…" }
 //
-// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-// pending challenge, or completes when every required factor is verified. Then call
-// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+// On success, the factor is recorded on the authentication attempt, and the response holds the
+// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+// one of the methods in `required_factors`.
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
@@ -52738,9 +52839,10 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEsc
 //   - `passkey` method: { passkey: { assertion: "…" } }
 //   - `recovery_code` method: { recovery_code: "…" }
 //
-// On success, the factor is recorded on the authentication attempt. The attempt moves to the next
-// pending challenge, or completes when every required factor is verified. Then call
-// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+// On success, the factor is recorded on the authentication attempt, and the response holds the
+// attempt. Once its state is `completed`, call `createAuthAttemptHandoff`
+// (`POST /auth_attempts/{attempt_id}/handoff`). While it stays `in_progress`, issue a challenge for
+// one of the methods in `required_factors`.
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.

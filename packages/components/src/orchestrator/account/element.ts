@@ -653,7 +653,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       return;
     }
     this.patchState(section, { busy: true, writeError: "", writeNotice: "" });
-    await this.session.signOut();
+    await this.session.signOut(undefined);
     // The controller keeps the reason it failed; it is empty after a sign-out that went through.
     if (this.session.errorMessage) {
       this.patchState(section, {

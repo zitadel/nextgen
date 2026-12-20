@@ -17,6 +17,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 )
@@ -74,7 +75,7 @@ func TestAuthAttemptService_VerifyProof_Password_wrongPasswordSpan(t *testing.T)
 			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
 		},
 	}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
 	verifier.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "wrong").Return("", errors.New("mismatch"))
 	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 

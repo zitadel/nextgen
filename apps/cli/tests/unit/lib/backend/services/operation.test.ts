@@ -515,6 +515,8 @@ describe("Operation.all", () => {
       "completeMyPasskeyRegistration",
       "deleteMyPasskey",
       "updateMyPasskey",
+      "createMyPasskeyRegistration",
+      "completeMyPasskeyRegistration",
       "listPlatformUserPasskeys",
       "deletePlatformUserPasskey",
       "createPlatformUserPasskeyRegistration",
@@ -522,6 +524,8 @@ describe("Operation.all", () => {
       "listMyPlatformPasskeys",
       "deleteMyPlatformPasskey",
       "updateMyPlatformPasskey",
+      "createMyPlatformPasskeyRegistration",
+      "completeMyPlatformPasskeyRegistration",
     ]);
   });
 

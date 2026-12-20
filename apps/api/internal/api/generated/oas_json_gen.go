@@ -33170,6 +33170,54 @@ func (s CompleteMyPasskeyRegistrationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_empty")
+		{
+			s := s.UserPasswordEmpty
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_policy_violation")
+		{
+			s := s.UserPasswordPolicyViolation
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_too_long")
+		{
+			s := s.UserPasswordTooLong
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -33211,6 +33259,15 @@ func (s *CompleteMyPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error {
 				case "user.invalid":
 					s.Type = UserInvalidCompleteMyPasskeyRegistrationBadRequest
 					found = true
+				case "user.password_empty":
+					s.Type = UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest
+					found = true
+				case "user.password_policy_violation":
+					s.Type = UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest
+					found = true
+				case "user.password_too_long":
+					s.Type = UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -33243,6 +33300,18 @@ func (s *CompleteMyPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case UserInvalidCompleteMyPasskeyRegistrationBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordEmptyCompleteMyPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordEmpty.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordPolicyViolationCompleteMyPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordTooLongCompleteMyPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -33337,11 +33406,11 @@ func (s CompleteMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNoDefaultCompleteMyPasskeyRegistrationConflict:
+	case AttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict:
 		e.FieldStart("code")
-		e.Str("rel.no_default")
+		e.Str("att.unmet_authentication_requirements")
 		{
-			s := s.RelNoDefault
+			s := s.AttUnmetAuthenticationRequirements
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33353,27 +33422,11 @@ func (s CompleteMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotDeployedCompleteMyPasskeyRegistrationConflict:
+	case UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict:
 		e.FieldStart("code")
-		e.Str("rel.not_deployed")
+		e.Str("user.passkeys_not_enabled")
 		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedCompleteMyPasskeyRegistrationConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
+			s := s.UserPasskeysNotEnabled
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33423,14 +33476,11 @@ func (s *CompleteMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeCompleteMyPasskeyRegistrationConflict
 					found = true
-				case "rel.no_default":
-					s.Type = RelNoDefaultCompleteMyPasskeyRegistrationConflict
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict
 					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedCompleteMyPasskeyRegistrationConflict
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedCompleteMyPasskeyRegistrationConflict
+				case "user.passkeys_not_enabled":
+					s.Type = UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -33462,16 +33512,12 @@ func (s *CompleteMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
 			return err
 		}
-	case RelNoDefaultCompleteMyPasskeyRegistrationConflict:
-		if err := s.RelNoDefault.Decode(d); err != nil {
+	case AttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
-	case RelNotDeployedCompleteMyPasskeyRegistrationConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedCompleteMyPasskeyRegistrationConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
+	case UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict:
+		if err := s.UserPasskeysNotEnabled.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -33518,38 +33564,6 @@ func (s CompleteMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden:
-		e.FieldStart("code")
-		e.Str("proj.origin_not_allowed")
-		{
-			s := s.ProjOriginNotAllowed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden:
-		e.FieldStart("code")
-		e.Str("proj.preview_not_live")
-		{
-			s := s.ProjPreviewNotLive
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SessProjectMismatchCompleteMyPasskeyRegistrationForbidden:
 		e.FieldStart("code")
 		e.Str("sess.project_mismatch")
@@ -33571,22 +33585,6 @@ func (s CompleteMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 		e.Str("user.root_protected")
 		{
 			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserSignInRequiredCompleteMyPasskeyRegistrationForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33627,20 +33625,11 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCompleteMyPasskeyRegistrationForbidden
 					found = true
-				case "proj.origin_not_allowed":
-					s.Type = ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden
-					found = true
-				case "proj.preview_not_live":
-					s.Type = ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden
-					found = true
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchCompleteMyPasskeyRegistrationForbidden
 					found = true
 				case "user.root_protected":
 					s.Type = UserRootProtectedCompleteMyPasskeyRegistrationForbidden
-					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredCompleteMyPasskeyRegistrationForbidden
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -33660,24 +33649,12 @@ func (s *CompleteMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
 			return err
 		}
-	case ProjOriginNotAllowedCompleteMyPasskeyRegistrationForbidden:
-		if err := s.ProjOriginNotAllowed.Decode(d); err != nil {
-			return err
-		}
-	case ProjPreviewNotLiveCompleteMyPasskeyRegistrationForbidden:
-		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
-			return err
-		}
 	case SessProjectMismatchCompleteMyPasskeyRegistrationForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case UserRootProtectedCompleteMyPasskeyRegistrationForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredCompleteMyPasskeyRegistrationForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -33724,27 +33701,11 @@ func (s CompleteMyPasskeyRegistrationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjNotFoundCompleteMyPasskeyRegistrationNotFound:
+	case UserNotFoundCompleteMyPasskeyRegistrationNotFound:
 		e.FieldStart("code")
-		e.Str("proj.not_found")
+		e.Str("user.not_found")
 		{
-			s := s.ProjNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundCompleteMyPasskeyRegistrationNotFound:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
+			s := s.UserNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33785,11 +33746,8 @@ func (s *CompleteMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCompleteMyPasskeyRegistrationNotFound
 					found = true
-				case "proj.not_found":
-					s.Type = ProjNotFoundCompleteMyPasskeyRegistrationNotFound
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundCompleteMyPasskeyRegistrationNotFound
+				case "user.not_found":
+					s.Type = UserNotFoundCompleteMyPasskeyRegistrationNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -33809,12 +33767,8 @@ func (s *CompleteMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 		if err := s.AttNotFound.Decode(d); err != nil {
 			return err
 		}
-	case ProjNotFoundCompleteMyPasskeyRegistrationNotFound:
-		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundCompleteMyPasskeyRegistrationNotFound:
-		if err := s.RelNotFound.Decode(d); err != nil {
+	case UserNotFoundCompleteMyPasskeyRegistrationNotFound:
+		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -33832,6 +33786,190 @@ func (s CompleteMyPasskeyRegistrationNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CompleteMyPasskeyRegistrationNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CompleteMyPasskeyRegistrationRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CompleteMyPasskeyRegistrationRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("auth_attempt_id")
+		s.AuthAttemptID.Encode(e)
+	}
+	{
+		e.FieldStart("attestation")
+		s.Attestation.Encode(e)
+	}
+	{
+		if s.Name.Set {
+			e.FieldStart("name")
+			s.Name.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfCompleteMyPasskeyRegistrationRequest = [3]string{
+	0: "auth_attempt_id",
+	1: "attestation",
+	2: "name",
+}
+
+// Decode decodes CompleteMyPasskeyRegistrationRequest from json.
+func (s *CompleteMyPasskeyRegistrationRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CompleteMyPasskeyRegistrationRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "auth_attempt_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.AuthAttemptID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
+			}
+		case "attestation":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Attestation.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"attestation\"")
+			}
+		case "name":
+			if err := func() error {
+				s.Name.Reset()
+				if err := s.Name.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CompleteMyPasskeyRegistrationRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCompleteMyPasskeyRegistrationRequest) {
+					name = jsonFieldsNameOfCompleteMyPasskeyRegistrationRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CompleteMyPasskeyRegistrationRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CompleteMyPasskeyRegistrationRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s CompleteMyPasskeyRegistrationRequestAttestation) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s CompleteMyPasskeyRegistrationRequestAttestation) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes CompleteMyPasskeyRegistrationRequestAttestation from json.
+func (s *CompleteMyPasskeyRegistrationRequestAttestation) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CompleteMyPasskeyRegistrationRequestAttestation to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CompleteMyPasskeyRegistrationRequestAttestation")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CompleteMyPasskeyRegistrationRequestAttestation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CompleteMyPasskeyRegistrationRequestAttestation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -34495,6 +34633,54 @@ func (s CompleteUserPasskeyRegistrationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_empty")
+		{
+			s := s.UserPasswordEmpty
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_policy_violation")
+		{
+			s := s.UserPasswordPolicyViolation
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_too_long")
+		{
+			s := s.UserPasswordTooLong
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -34536,6 +34722,15 @@ func (s *CompleteUserPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error 
 				case "user.invalid":
 					s.Type = UserInvalidCompleteUserPasskeyRegistrationBadRequest
 					found = true
+				case "user.password_empty":
+					s.Type = UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest
+					found = true
+				case "user.password_policy_violation":
+					s.Type = UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest
+					found = true
+				case "user.password_too_long":
+					s.Type = UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34568,6 +34763,18 @@ func (s *CompleteUserPasskeyRegistrationBadRequest) Decode(d *jx.Decoder) error 
 		}
 	case UserInvalidCompleteUserPasskeyRegistrationBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordEmptyCompleteUserPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordEmpty.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordPolicyViolationCompleteUserPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest:
+		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -34662,6 +34869,22 @@ func (s CompleteUserPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -34700,6 +34923,9 @@ func (s *CompleteUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeCompleteUserPasskeyRegistrationConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34728,6 +34954,10 @@ func (s *CompleteUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeCompleteUserPasskeyRegistrationConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -34822,22 +35052,6 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -34876,9 +35090,6 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredCompleteUserPasskeyRegistrationForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -34907,10 +35118,6 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredCompleteUserPasskeyRegistrationForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -42474,6 +42681,22 @@ func (s CreateAuthAttemptChallengeConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -42506,6 +42729,9 @@ func (s *CreateAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateAuthAttemptChallengeConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -42526,6 +42752,10 @@ func (s *CreateAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttInvalidStateCreateAuthAttemptChallengeConflict:
 		if err := s.AttInvalidState.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -48456,11 +48686,11 @@ func (s CreateMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNoDefaultCreateMyPasskeyRegistrationConflict:
+	case AttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict:
 		e.FieldStart("code")
-		e.Str("rel.no_default")
+		e.Str("att.unmet_authentication_requirements")
 		{
-			s := s.RelNoDefault
+			s := s.AttUnmetAuthenticationRequirements
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -48472,27 +48702,11 @@ func (s CreateMyPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotDeployedCreateMyPasskeyRegistrationConflict:
+	case UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict:
 		e.FieldStart("code")
-		e.Str("rel.not_deployed")
+		e.Str("user.passkeys_not_enabled")
 		{
-			s := s.RelNotDeployed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelRevokedCreateMyPasskeyRegistrationConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
+			s := s.UserPasskeysNotEnabled
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -48536,14 +48750,11 @@ func (s *CreateMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateMyPasskeyRegistrationConflict
 					found = true
-				case "rel.no_default":
-					s.Type = RelNoDefaultCreateMyPasskeyRegistrationConflict
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict
 					found = true
-				case "rel.not_deployed":
-					s.Type = RelNotDeployedCreateMyPasskeyRegistrationConflict
-					found = true
-				case "rel.revoked":
-					s.Type = RelRevokedCreateMyPasskeyRegistrationConflict
+				case "user.passkeys_not_enabled":
+					s.Type = UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -48567,16 +48778,12 @@ func (s *CreateMyPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		if err := s.AttInvalidState.Decode(d); err != nil {
 			return err
 		}
-	case RelNoDefaultCreateMyPasskeyRegistrationConflict:
-		if err := s.RelNoDefault.Decode(d); err != nil {
+	case AttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
-	case RelNotDeployedCreateMyPasskeyRegistrationConflict:
-		if err := s.RelNotDeployed.Decode(d); err != nil {
-			return err
-		}
-	case RelRevokedCreateMyPasskeyRegistrationConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
+	case UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict:
+		if err := s.UserPasskeysNotEnabled.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -48687,22 +48894,6 @@ func (s CreateMyPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserSignInRequiredCreateMyPasskeyRegistrationForbidden:
-		e.FieldStart("code")
-		e.Str("user.sign_in_required")
-		{
-			s := s.UserSignInRequired
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -48744,9 +48935,6 @@ func (s *CreateMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.root_protected":
 					s.Type = UserRootProtectedCreateMyPasskeyRegistrationForbidden
 					found = true
-				case "user.sign_in_required":
-					s.Type = UserSignInRequiredCreateMyPasskeyRegistrationForbidden
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -48779,10 +48967,6 @@ func (s *CreateMyPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserRootProtectedCreateMyPasskeyRegistrationForbidden:
 		if err := s.UserRootProtected.Decode(d); err != nil {
-			return err
-		}
-	case UserSignInRequiredCreateMyPasskeyRegistrationForbidden:
-		if err := s.UserSignInRequired.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -48829,54 +49013,6 @@ func (s CreateMyPasskeyRegistrationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjNotFoundCreateMyPasskeyRegistrationNotFound:
-		e.FieldStart("code")
-		e.Str("proj.not_found")
-		{
-			s := s.ProjNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case RelNotFoundCreateMyPasskeyRegistrationNotFound:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case UserNotFoundCreateMyPasskeyRegistrationNotFound:
-		e.FieldStart("code")
-		e.Str("user.not_found")
-		{
-			s := s.UserNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -48906,15 +49042,6 @@ func (s *CreateMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateMyPasskeyRegistrationNotFound
 					found = true
-				case "proj.not_found":
-					s.Type = ProjNotFoundCreateMyPasskeyRegistrationNotFound
-					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundCreateMyPasskeyRegistrationNotFound
-					found = true
-				case "user.not_found":
-					s.Type = UserNotFoundCreateMyPasskeyRegistrationNotFound
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -48933,18 +49060,6 @@ func (s *CreateMyPasskeyRegistrationNotFound) Decode(d *jx.Decoder) error {
 		if err := s.AttNotFound.Decode(d); err != nil {
 			return err
 		}
-	case ProjNotFoundCreateMyPasskeyRegistrationNotFound:
-		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundCreateMyPasskeyRegistrationNotFound:
-		if err := s.RelNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserNotFoundCreateMyPasskeyRegistrationNotFound:
-		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
 	default:
 		return errors.Errorf("inferred invalid type: %s", s.Type)
 	}
@@ -48960,6 +49075,303 @@ func (s CreateMyPasskeyRegistrationNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CreateMyPasskeyRegistrationNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CreateMyPasskeyRegistrationRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CreateMyPasskeyRegistrationRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("auth_attempt_id")
+		s.AuthAttemptID.Encode(e)
+	}
+	{
+		if s.Username.Set {
+			e.FieldStart("username")
+			s.Username.Encode(e)
+		}
+	}
+	{
+		if s.DisplayName.Set {
+			e.FieldStart("display_name")
+			s.DisplayName.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfCreateMyPasskeyRegistrationRequest = [3]string{
+	0: "auth_attempt_id",
+	1: "username",
+	2: "display_name",
+}
+
+// Decode decodes CreateMyPasskeyRegistrationRequest from json.
+func (s *CreateMyPasskeyRegistrationRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateMyPasskeyRegistrationRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "auth_attempt_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.AuthAttemptID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
+			}
+		case "username":
+			if err := func() error {
+				s.Username.Reset()
+				if err := s.Username.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"username\"")
+			}
+		case "display_name":
+			if err := func() error {
+				s.DisplayName.Reset()
+				if err := s.DisplayName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"display_name\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CreateMyPasskeyRegistrationRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCreateMyPasskeyRegistrationRequest) {
+					name = jsonFieldsNameOfCreateMyPasskeyRegistrationRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreateMyPasskeyRegistrationRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateMyPasskeyRegistrationRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CreateMyPasskeyRegistrationResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CreateMyPasskeyRegistrationResponse) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("registration_id")
+		e.Str(s.RegistrationID)
+	}
+	{
+		e.FieldStart("options")
+		s.Options.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCreateMyPasskeyRegistrationResponse = [2]string{
+	0: "registration_id",
+	1: "options",
+}
+
+// Decode decodes CreateMyPasskeyRegistrationResponse from json.
+func (s *CreateMyPasskeyRegistrationResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateMyPasskeyRegistrationResponse to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "registration_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.RegistrationID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registration_id\"")
+			}
+		case "options":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Options.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CreateMyPasskeyRegistrationResponse")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCreateMyPasskeyRegistrationResponse) {
+					name = jsonFieldsNameOfCreateMyPasskeyRegistrationResponse[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreateMyPasskeyRegistrationResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateMyPasskeyRegistrationResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s CreateMyPasskeyRegistrationResponseOptions) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s CreateMyPasskeyRegistrationResponseOptions) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes CreateMyPasskeyRegistrationResponseOptions from json.
+func (s *CreateMyPasskeyRegistrationResponseOptions) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateMyPasskeyRegistrationResponseOptions to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CreateMyPasskeyRegistrationResponseOptions")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CreateMyPasskeyRegistrationResponseOptions) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateMyPasskeyRegistrationResponseOptions) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -55971,6 +56383,22 @@ func (s CreateUserPasskeyRegistrationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -56003,6 +56431,9 @@ func (s *CreateUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 				case "att.invalid_state":
 					s.Type = AttInvalidStateCreateUserPasskeyRegistrationConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -56023,6 +56454,10 @@ func (s *CreateUserPasskeyRegistrationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttInvalidStateCreateUserPasskeyRegistrationConflict:
 		if err := s.AttInvalidState.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -136801,6 +137236,40 @@ func (s *OptUserPasskeyNotFoundDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes UserPasskeysNotEnabledDetails as json.
+func (o OptUserPasskeysNotEnabledDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes UserPasskeysNotEnabledDetails from json.
+func (o *OptUserPasskeysNotEnabledDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptUserPasskeysNotEnabledDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(UserPasskeysNotEnabledDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptUserPasskeysNotEnabledDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptUserPasskeysNotEnabledDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes UserPasswordDisabledDetails as json.
 func (o OptUserPasswordDisabledDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -209164,6 +209633,194 @@ func (s *UserPasskeyNotFoundDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *UserPasskeysNotEnabled) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UserPasskeysNotEnabled) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("user.passkeys_not_enabled")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfUserPasskeysNotEnabled = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes UserPasskeysNotEnabled from json.
+func (s *UserPasskeysNotEnabled) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserPasskeysNotEnabled to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserPasskeysNotEnabled")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUserPasskeysNotEnabled) {
+					name = jsonFieldsNameOfUserPasskeysNotEnabled[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UserPasskeysNotEnabled) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserPasskeysNotEnabled) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s UserPasskeysNotEnabledDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s UserPasskeysNotEnabledDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes UserPasskeysNotEnabledDetails from json.
+func (s *UserPasskeysNotEnabledDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserPasskeysNotEnabledDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserPasskeysNotEnabledDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UserPasskeysNotEnabledDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserPasskeysNotEnabledDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *UserPasswordDisabled) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -216251,6 +216908,54 @@ func (s VerifyAuthAttemptChallengeBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_empty")
+		{
+			s := s.UserPasswordEmpty
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_policy_violation")
+		{
+			s := s.UserPasswordPolicyViolation
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest:
+		e.FieldStart("code")
+		e.Str("user.password_too_long")
+		{
+			s := s.UserPasswordTooLong
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -216292,6 +216997,15 @@ func (s *VerifyAuthAttemptChallengeBadRequest) Decode(d *jx.Decoder) error {
 				case "user.invalid":
 					s.Type = UserInvalidVerifyAuthAttemptChallengeBadRequest
 					found = true
+				case "user.password_empty":
+					s.Type = UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest
+					found = true
+				case "user.password_policy_violation":
+					s.Type = UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest
+					found = true
+				case "user.password_too_long":
+					s.Type = UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -216324,6 +217038,18 @@ func (s *VerifyAuthAttemptChallengeBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case UserInvalidVerifyAuthAttemptChallengeBadRequest:
 		if err := s.UserInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordEmptyVerifyAuthAttemptChallengeBadRequest:
+		if err := s.UserPasswordEmpty.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordPolicyViolationVerifyAuthAttemptChallengeBadRequest:
+		if err := s.UserPasswordPolicyViolation.Decode(d); err != nil {
+			return err
+		}
+	case UserPasswordTooLongVerifyAuthAttemptChallengeBadRequest:
+		if err := s.UserPasswordTooLong.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -216418,6 +217144,22 @@ func (s VerifyAuthAttemptChallengeConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserAlreadyExistsVerifyAuthAttemptChallengeConflict:
 		e.FieldStart("code")
 		e.Str("user.already_exists")
@@ -216472,6 +217214,9 @@ func (s *VerifyAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 				case "att.stale_challenge":
 					s.Type = AttStaleChallengeVerifyAuthAttemptChallengeConflict
 					found = true
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict
+					found = true
 				case "user.already_exists":
 					s.Type = UserAlreadyExistsVerifyAuthAttemptChallengeConflict
 					found = true
@@ -216503,6 +217248,10 @@ func (s *VerifyAuthAttemptChallengeConflict) Decode(d *jx.Decoder) error {
 		}
 	case AttStaleChallengeVerifyAuthAttemptChallengeConflict:
 		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
+	case AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
 			return err
 		}
 	case UserAlreadyExistsVerifyAuthAttemptChallengeConflict:
@@ -216667,6 +217416,22 @@ func (s VerifyAuthAttemptChallengeNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserNotFoundVerifyAuthAttemptChallengeNotFound:
+		e.FieldStart("code")
+		e.Str("user.not_found")
+		{
+			s := s.UserNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -216696,6 +217461,9 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundVerifyAuthAttemptChallengeNotFound
 					found = true
+				case "user.not_found":
+					s.Type = UserNotFoundVerifyAuthAttemptChallengeNotFound
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -216712,6 +217480,10 @@ func (s *VerifyAuthAttemptChallengeNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundVerifyAuthAttemptChallengeNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserNotFoundVerifyAuthAttemptChallengeNotFound:
+		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:

@@ -5,19 +5,11 @@ import {
   UserRootProtectedError,
   UserSignInRequiredError,
 } from "@zitadel/api/generated/errors";
-import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { css, html, nothing } from "lit";
 
 import type { ZlField } from "../../atoms/zl-field.js";
-import { createPasskeyCredential, serializePasskeyCredential } from "../../internal/webauthn.js";
 import { t } from "../../styles/index.js";
-import {
-  completePasskeyRegistration,
-  createPasskeyRegistration,
-  deletePasskey,
-  listPasskeys,
-  renamePasskey,
-} from "../api-client.js";
+import { deletePasskey, listPasskeys, renamePasskey } from "../api-client.js";
 
 import { renderConfirmed } from "./confirm.js";
 import { formatTimestamp, listStyles } from "./list.js";
@@ -27,6 +19,11 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
  * This browser has no WebAuthn, so it cannot make a passkey.
  */
 class PasskeysUnsupportedError extends Error {}
+
+/**
+ * Thrown while adding a passkey needs an auth attempt the account page cannot create.
+ */
+class PasskeyAddUnavailableError extends Error {}
 
 /**
  * Turns a refusal of a passkey name into what the visitor is told.
@@ -114,30 +111,8 @@ function removeRefusal(context: AccountSectionContext, error: unknown): string |
  * @throws DOMException when the visitor dismisses the prompt.
  * @throws ApiError when the server refuses.
  */
-async function register(
-  client: ZitadelClient,
-  projectId: string,
-  name: string,
-  init: RequestInit,
-): Promise<void> {
-  if (!window.PublicKeyCredential) {
-    throw new PasskeysUnsupportedError();
-  }
-  const registration = await createPasskeyRegistration(client, projectId, init);
-  const credential = await createPasskeyCredential(registration.options);
-  if (!credential) {
-    throw new DOMException("No credential returned by the browser.", "NotAllowedError");
-  }
-  await completePasskeyRegistration(
-    client,
-    projectId,
-    registration.registration_id,
-    {
-      attestation: serializePasskeyCredential(credential),
-      ...(name ? { name } : {}),
-    },
-    init,
-  );
+function register(): never {
+  throw new PasskeyAddUnavailableError();
 }
 
 /**
@@ -321,18 +296,13 @@ export const passkeysSection: AccountSection<readonly ListMyPasskeys200PasskeysI
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
           const form = event.currentTarget as HTMLFormElement;
-          const name = nameOf(form);
+          void nameOf(form);
           void context
-            .write(
-              (client, init) => {
-                return register(client, context.projectId, name, init);
-              },
-              {
-                errorMessage: (error) => addRefusal(context, error),
-                successMessage: context.text("account.passkeys.saved"),
-                action: "add",
-              },
-            )
+            .write(() => register(), {
+              errorMessage: (error) => addRefusal(context, error),
+              successMessage: context.text("account.passkeys.saved"),
+              action: "add",
+            })
             .then((added) => {
               if (added) {
                 form.reset();

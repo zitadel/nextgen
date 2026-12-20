@@ -3,31 +3,54 @@ post:
   operationId: createMyPlatformPasskeyRegistration
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: Begin registering a passkey for me on the platform
+  summary: Begin adding a passkey to my account on the platform
   description: |
-    Starts a WebAuthn registration for the signed-in user and returns the
-    options for `navigator.credentials.create()`. Complete it with
-    `completeMyPasskeyRegistration`
-    (`POST /users/me/passkeys/registrations/{registration_id}`) within five
-    minutes. Passkeys the user already has are excluded.
+    Starts adding a passkey to the signed-in user's account, and returns the
+    creation options for `navigator.credentials.create()`. A passkey is added
+    in two steps: this one returns options for the browser, and
+    `completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)
+    verifies the browser's answer and stores the passkey.
 
-    A passkey is a new way into the account, so the session must have signed
-    in within the last 15 minutes, and since the user's current password was
-    set. Otherwise the request answers `403 user.sign_in_required`: sign in
-    again and retry. `details.details.reason` says which rule failed.
+    A session alone does not allow this. `auth_attempt_id` names an auth
+    attempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)
+    returned for this session's `session_id`. That call needs a project secret
+    with `auth_attempt.write`, so the application's backend makes it. In that
+    attempt, within the last 15 minutes, the user must have completed:
 
-    When the user's schema turns passkey sign-in off in the deployment that serves the request, the
-    request is refused with `user.passkey_disabled` before the
-    sign-in check, and nothing changes.
+    - when they have a passkey, a check of one of their passkeys with user
+      verification, or a check of one of their passkeys without it together
+      with a check of their current password;
+    - when they have no passkey, a check of their current password.
 
-    The relying party is the host of the request's `Origin` header, which
-    browsers send automatically and the project must admit. With `project_id`,
-    the registration starts only when the session belongs to that project. The
-    request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
-    returns.
+    A password counts only when the user's schema enables it. A check copied
+    from the session, a passkey registered in the attempt and an external
+    sign-in do not count. An attempt that does not prove the change answers
+    `409 att.unmet_authentication_requirements`. A user whose schema does not
+    enable passkeys answers `409 user.passkeys_not_enabled`. There is no
+    fallback to the sign-in of the session. A user who has neither a passkey
+    nor a password, such as one who signs in only through an external provider,
+    cannot add a passkey here, and neither can a user who has only passkeys
+    without user verification and no password. They need an administrator.
 
-    The root account is managed by configuration only, so the request is refused with
-    `user.root_protected`, whoever asks.
+    The check must still hold for the five minutes that the ceremony lasts, so
+    it must be at most 10 minutes old, and the attempt must not expire within
+    five minutes, when this operation runs. Otherwise the user would answer the
+    browser for nothing.
+
+    `createUserPasskeyRegistration`, which an administrator uses, does not apply
+    the schema rule: it adds a passkey for a user whose schema does not enable
+    them.
+
+    The passkey is stored for the hostname of the request's `Origin` header,
+    which must be one the project allows. A relying party ID that is a parent
+    domain of that hostname is not supported. Finish the ceremony within five
+    minutes. Nothing is stored for the user until then.
+
+    With `project_id`, the ceremony starts only when the session belongs to
+    that project. The request carries the `X-Zitadel-CSRF` header that
+    `GET /sessions/me/csrf` returns.
+
+    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
 
     The platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.
@@ -36,39 +59,43 @@ post:
   parameters:
     - name: Origin
       in: header
-      required: false
+      required: true
       description: |
-        Standard browser `Origin` header. Its host becomes the passkey's
-        relying party. Browsers send it automatically; a request without it is
-        refused.
+        Standard browser `Origin` header. The WebAuthn relying-party ID and the
+        allowed origin of the ceremony are derived from it, and it must be an
+        origin of the project. Browsers send it on every `POST`.
       schema:
         type: string
         format: uri
         example: https://www.acme.com
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../../../../users/me/passkeys/registrations/create-my-passkey-registration-request.yaml
   security:
     - sessionCookie: []
   responses:
     '201':
-      description: The started registration.
+      description: The started registration ceremony.
       content:
         application/json:
           schema:
-            $ref: ../../../../../users/by_id/passkeys/registrations/begin-user-passkey-registration-response.yaml
+            $ref: ../../../../../users/me/passkeys/registrations/create-my-passkey-registration-response.yaml
     '400':
       $ref: ../../../../../users/me/passkeys/registrations/errors/createMyPasskeyRegistration-bad-request.yaml
-      description: |
-        The request was not valid, or carried no `Origin`.
     '401':
       $ref: ../../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
     '403':
       $ref: ../../../../../users/me/passkeys/registrations/errors/createMyPasskeyRegistration-forbidden.yaml
+    '409':
+      $ref: ../../../../../users/me/passkeys/registrations/errors/createMyPasskeyRegistration-conflict.yaml
       description: |
-        `user.sign_in_required`: sign in again. `user.passkey_disabled` when the
-        user's schema turns passkey sign-in off in the deployment that serves the request.
-        Otherwise the session belongs to a different project than
-        `project_id`, the CSRF token is missing, or the project does not admit
-        the `Origin`.
+        `att.unmet_authentication_requirements`: the attempt that
+        `auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:
+        the user's schema does not enable passkeys.
     '500':
       $ref: ../../../../../../components/responses/internal-server-error-response.yaml
     '501':
@@ -77,8 +104,6 @@ post:
       $ref: ../../../../../../components/responses/service-unavailable-response.yaml
     '404':
       $ref: ../../../../../users/me/passkeys/registrations/errors/createMyPasskeyRegistration-not-found.yaml
-    '409':
-      $ref: ../../../../../users/me/passkeys/registrations/errors/createMyPasskeyRegistration-conflict.yaml
     default:
       description: Any other error, with the shared error body.
       content:

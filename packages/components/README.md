@@ -325,8 +325,8 @@ cancelable, and a host listener cannot substitute its own navigation. Use it
 to record the hand-off (analytics, a spinner, saving scroll state) before the
 page goes away. The detail carries `waitUntil(promise)`: the widget waits for
 the promises its listeners pass, up to two seconds, before it navigates.
-`zitadel-flow-complete` and `zitadel-signout` carry it too, for the navigation
-that follows them. The framework wrappers surface it as `onFlowRedirect`, except
+`zitadel-flow-complete` carries it too, for the navigation
+that follows it. The framework wrappers surface it as `onFlowRedirect`, except
 Vue and Angular, which emit `flowRedirect`, and Qwik, which takes
 `onFlowRedirect$`.
 A login page the OAuth authorization endpoint sends a browser to carries the

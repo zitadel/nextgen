@@ -6,7 +6,8 @@
   import type { ZitadelLoginProps } from './types';
   import { assignGiven } from './given';
   import { withDetail } from '@zitadel/sdk-core/types';
-  import { flag, onClient, proxyPathAttr, serverOnly } from './attributes';
+    import { flagAttr, proxyPathAttr } from '@zitadel/sdk-core/types';
+  import { onClient, serverOnly } from './attributes';
 
   let {
     project,
@@ -106,9 +107,9 @@
     variant,
     theme,
     lang,
-    'suppress-header': flag(suppressHeader),
-    'suppress-password-toggle': flag(suppressPasswordToggle),
-    'force-post-sign-in-url': flag(forcePostSignInUrl)
+    'suppress-header': flagAttr(suppressHeader),
+    'suppress-password-toggle': flagAttr(suppressPasswordToggle),
+    'force-post-sign-in-url': flagAttr(forcePostSignInUrl)
   })}
   project-id={project?.projectId ?? projectId}
   proxy-path={proxyPathAttr(project?.proxyPath ?? proxyPath)}
@@ -140,8 +141,8 @@
 
   A callback may return a promise. The component registers it on the `waitUntil` of the event
   detail, so the widget waits for it, for at most two seconds, before it navigates. Only
-  `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
-  events carry no `waitUntil`, so nothing waits for them.
+  `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+  events, `zitadel-signout` included, carry none, so nothing waits for them.
 
   Use it on the page that signs a visitor in or up. Props are typed by {@link ZitadelLoginProps}.
   `getElement()` returns the underlying element, or `undefined` before mount, and is reachable

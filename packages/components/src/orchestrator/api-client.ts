@@ -103,6 +103,11 @@ const CSRF_HEADER = "X-Zitadel-CSRF";
 export const apiRequestInit: RequestInit = { credentials: "include" };
 
 /**
+ * A session read is never answered from the browser's cache: it decides who is shown as signed in.
+ */
+const sessionReadInit: RequestInit = { ...apiRequestInit, cache: "no-store" };
+
+/**
  * The signed-in session as the orchestrator renders it. `GET .../sessions/me`
  * hydrates the user's conventional identity attributes, so the generated
  * schema carries optional `name` and `email` alongside `user_id`; both stay
@@ -224,8 +229,8 @@ export async function getSession(
     const id = projectIdOf(project);
     const session =
       id === undefined
-        ? await getMyPlatformSession(client, apiRequestInit)
-        : await getMySession(client, id, apiRequestInit);
+        ? await getMyPlatformSession(client, sessionReadInit)
+        : await getMySession(client, id, sessionReadInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (error instanceof SessProjectMismatchError) {
@@ -245,7 +250,8 @@ export async function getSession(
  *
  * Both calls name the element's project. Two refusals leave nothing of this
  * app's to revoke, so the call resolves: a session that is already gone, signed
- * out in another tab or expired (`401 auth.unauthorized`), and a session of
+ * out in another tab or expired (`401 auth.unauthorized`, or `404 sess.not_found` when it ended
+ * between the two requests), and a session of
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
  *
@@ -276,7 +282,11 @@ export async function revokeSession(
       : revokeMySession(client, id, init));
     return true;
   } catch (error) {
-    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
+    if (
+      error instanceof AuthUnauthorizedError ||
+      error instanceof SessNotFoundError ||
+      error instanceof SessProjectMismatchError
+    ) {
       return false;
     }
     throw error;
@@ -291,7 +301,10 @@ export async function revokeSession(
  * @param projectId - The element's project.
  * @returns The `RequestInit` to pass to the write.
  */
-export async function csrfRequestInit(client: ZitadelClient, projectId: string): Promise<RequestInit> {
+export async function csrfRequestInit(
+  client: ZitadelClient,
+  projectId: string,
+): Promise<RequestInit> {
   const { csrf_token } = await getMySessionCsrfToken(client, projectId, apiRequestInit);
   return { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
 }
@@ -327,7 +340,11 @@ async function readAllPages<Item>(
  * @param init - The request options, carrying the session cookie.
  * @returns The user.
  */
-export async function readMyUser(client: ZitadelClient, projectId: string, init: RequestInit): Promise<GetMyUser200> {
+export async function readMyUser(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<GetMyUser200> {
   return getMyUser(client, projectId, init);
 }
 
@@ -531,7 +548,11 @@ export async function revokeConsent(
  * @param projectId - The project the user signed in to.
  * @param init - The request options, carrying the session cookie and CSRF token.
  */
-export async function revokeAllConsents(client: ZitadelClient, projectId: string, init: RequestInit): Promise<void> {
+export async function revokeAllConsents(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<void> {
   await revokeMyConsents(client, projectId, init);
 }
 
@@ -565,9 +586,10 @@ export async function listPasskeys(
 export async function createPasskeyRegistration(
   client: ZitadelClient,
   projectId: string,
+  authAttemptId: string,
   init: RequestInit,
 ): Promise<CreateMyPasskeyRegistration201> {
-  return createMyPasskeyRegistration(client, projectId, init);
+  return createMyPasskeyRegistration(client, projectId, { auth_attempt_id: authAttemptId }, init);
 }
 
 /**
@@ -638,6 +660,10 @@ export async function deletePasskey(
  * @param projectId - The project the user signed in to.
  * @param init - The request options, carrying the session cookie and CSRF token.
  */
-export async function deleteAccount(client: ZitadelClient, projectId: string, init: RequestInit): Promise<void> {
+export async function deleteAccount(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<void> {
   await deleteMyUser(client, projectId, init);
 }

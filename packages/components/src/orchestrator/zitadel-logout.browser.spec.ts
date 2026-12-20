@@ -4,6 +4,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { Session } from "../state/domains/session/index.js";
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
 
@@ -21,17 +22,19 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  */
 const PROJECT_ID = "proj_demo";
 
-beforeEach(() => {
+beforeEach(async () => {
   _resetConfigForTesting();
   applySession({
     project_id: PROJECT_ID,
     user_id: "user_test",
   });
-  const logout = document.createElement("zitadel-logout");
-  logout.project = configureZitadel({
+  const project = configureZitadel({
     proxyPath: "/__nextgen",
     projectId: PROJECT_ID,
   });
+  await Session.of(project).refresh();
+  const logout = document.createElement("zitadel-logout");
+  logout.project = project;
   document.body.appendChild(logout);
 });
 

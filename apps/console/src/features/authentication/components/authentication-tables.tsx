@@ -15,12 +15,14 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { InlineCode } from "@/components/ui/inline-code";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { formatDate } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import {
   type IdpConnection,
   type IdpReference,
@@ -38,8 +40,8 @@ export interface Loaded {
   idps: IdpConnection[] | null;
 }
 
-/** The first and last columns; the user schema column takes the rest. */
-const COLUMN = "w-1/4";
+/** The User schema column: a third, so what the row names stays the widest. */
+const SCHEMA_COLUMN = "w-1/3";
 
 /**
  * One row per sign-in method in use — Passkey, Password, then each provider
@@ -54,9 +56,9 @@ export function SignInMethods({ loaded }: { loaded: Loaded }) {
       <Table className={RESOURCE_TABLE_FIXED}>
         <TableHeader>
           <ResourceHeaderRow>
-            <ResourceHeadCell className={COLUMN}>Method</ResourceHeadCell>
-            <ResourceHeadCell>User schema</ResourceHeadCell>
-            <ResourceHeadCell className={COLUMN}>Last change</ResourceHeadCell>
+            <ResourceHeadCell>Method</ResourceHeadCell>
+            <ResourceHeadCell className={SCHEMA_COLUMN}>User schema</ResourceHeadCell>
+            <ResourceHeadCell className={RESOURCE_COLUMN.date}>Last change</ResourceHeadCell>
           </ResourceHeaderRow>
         </TableHeader>
         <TableBody>
@@ -148,12 +150,12 @@ export function IdentityProviders({
 
   return (
     <ResourceScrollCard>
-      <Table className={RESOURCE_TABLE_FIXED}>
+      <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[46rem]")}>
         <TableHeader>
           <ResourceHeaderRow>
-            <ResourceHeadCell className={COLUMN}>Provider</ResourceHeadCell>
-            <ResourceHeadCell>User schema</ResourceHeadCell>
-            <ResourceHeadCell className="w-[18%]">Last change</ResourceHeadCell>
+            <ResourceHeadCell>Provider</ResourceHeadCell>
+            <ResourceHeadCell className={SCHEMA_COLUMN}>User schema</ResourceHeadCell>
+            <ResourceHeadCell className={RESOURCE_COLUMN.date}>Last change</ResourceHeadCell>
             <ResourceMenuHead narrow />
           </ResourceHeaderRow>
         </TableHeader>

@@ -1,4 +1,5 @@
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 import type { ZitadelLogin as ZitadelLoginElement } from "@zitadel/components";
 import type {
   ZitadelFlowPurpose,
@@ -20,7 +21,7 @@ import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
 import { widgetHandlers } from "./events";
-import { forceAttr, proxyPathAttr } from "./forceAttr";
+import { forceAttr } from "./forceAttr";
 
 /**
  * The component that {@link ZitadelLogin} is typed from, before the standard HTML attributes are added to
@@ -380,8 +381,8 @@ const Base = defineComponent({
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * On the server, and on edge runtimes where the element is not defined, the component renders the
  * tag with its `project-id` and `proxy-path` attributes and nothing inside. The flow itself renders

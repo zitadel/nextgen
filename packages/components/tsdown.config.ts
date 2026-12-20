@@ -52,6 +52,7 @@ const THIRD_PARTY = [
   "lucide",
   /^lucide\//,
   "bowser",
+  "nanostores",
 ] as const;
 
 // The HTML and CSS inside the Lit templates are intentionally not minified:
@@ -80,6 +81,8 @@ export default defineConfig([
       "tokens/index": "src/tokens/index.ts",
       "orchestrator/index": "src/orchestrator/index.ts",
       locales: "src/locales.ts",
+      // Lit-free: the SDKs' session store and `signOut()` share it with the session elements.
+      session: "src/state/domains/session/index.ts",
       // Not a public subpath. As its own entry it stays a separate file that
       // the entries import ahead of the chunks that load `lit`; inlined, it
       // would land below the hoisted `import "lit"` and run too late (see

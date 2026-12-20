@@ -186,6 +186,33 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
 }
 
 /**
+ * Refuses a login path that could send the browser to another site.
+ *
+ * An absolute URL such as `https://evil.com/phish` or a protocol-relative one such as `//evil.com`
+ * would redirect the browser to an external host, and a backslash can be read as a slash. The
+ * middleware of every SDK checks its `loginPath` with this once, when it is created.
+ *
+ * @param loginPath - The login page, a path that starts with a single `/`.
+ * @throws When the path is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * assertLoginPath("/login");
+ * ```
+ *
+ * @internal
+ */
+export function assertLoginPath(loginPath: string): void {
+  if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
+    throw new Error(
+      `[zitadel] loginPath must be a relative path starting with a single "/". ` +
+        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
+        `would allow open-redirect attacks.`,
+    );
+  }
+}
+
+/**
  * Returns the operation that a proxied path names: the path without the API prefix.
  *
  * `/api/v1/projects/p/sessions/me` and `/projects/p/sessions/me` name the same operation. Until version 1.0.0 the server
@@ -1478,13 +1505,12 @@ export interface ZitadelClientAuthState {
 /**
  * The union of the client-safe auth states.
  *
- * The client session reads return it, such as `getSession` in `@zitadel/sdk-core/session` and the
- * helpers that the framework SDKs re-export. The token is absent on purpose: use the server-side
+ * It is what a framework SDK hands to browser code after a server-side read. The token is absent on purpose: use the server-side
  * helpers when the raw token is needed.
  *
  * @example
  * ```ts
- * const auth: ZitadelClientAuthResult = await getSession();
+ * const auth: ZitadelClientAuthResult = { isAuthenticated: false, session: null };
  * if (!auth.isAuthenticated) {
  *   showSignInButton();
  * }

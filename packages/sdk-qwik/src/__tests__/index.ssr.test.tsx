@@ -9,7 +9,13 @@ import { renderToString } from "@qwik.dev/core/server";
 import { createDocument } from "@qwik.dev/core/testing";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession, ZitadelSignedIn, ZitadelMyProfile } from "../index";
+import {
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelMyProfile,
+} from "../index";
 import { ZitadelMyDetails } from "../index";
 import { ZitadelMyPassword } from "../index";
 import { ZitadelMyAccounts } from "../index";

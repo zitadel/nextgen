@@ -1,6 +1,5 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { leavesDocument } from "../internal/leaves-document.js";
 import { property } from "../internal/property.js";
 import { syncStates } from "../internal/states.js";
 
@@ -188,6 +187,11 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   /**
+   * Signs out. A refused `postSignOutUrl` is shown as the error message.
+   *
+   * @returns Once the sign-out has settled and any navigation has started.
+   */
+  /**
    * Forwards the parts of the atoms and sets the custom states after every render.
    */
   override updated(): void {
@@ -201,47 +205,10 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   /**
-   * Signs out, then optionally navigates to `postSignOutUrl`. A failed sign-out keeps the card. A
-   * page that is not left stops showing the identity, and a refused address shows why.
-   *
-   * @returns Once the sign-out has settled and any navigation has started.
+   * Signs out, then optionally navigates to `postSignOutUrl`.
    */
   private async doLogout(): Promise<void> {
-    if (!(await this.session.signOut())) {
-      return;
-    }
-    if (this.postSignOutUrl && typeof window !== "undefined") {
-      const navigated = this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
-      if (navigated && leavesDocument(this.postSignOutUrl)) {
-        return;
-      }
-    }
-    this.session.clearIdentity();
-  }
-
-  /**
-   * Navigates the browser to `target` when it resolves to an `http:` or
-   * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message.
-   *
-   * @param target - The app-supplied URL to navigate to.
-   * @param assign - Performs the navigation once the scheme is allowed.
-   * @returns Whether the navigation was started.
-   */
-  private navigateTo(target: string, assign: (url: string) => void): boolean {
-    let allowed = false;
-    try {
-      const { protocol } = new URL(target, document.baseURI);
-      allowed = protocol === "http:" || protocol === "https:";
-    } catch {
-      allowed = false;
-    }
-    if (!allowed) {
-      this.session.fail("signed-in.refused");
-      return false;
-    }
-    assign(target);
-    return true;
+    await this.session.signOut(this.postSignOutUrl || undefined);
   }
 
   private handleLogout(event: Event): void {
@@ -250,7 +217,7 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   override render() {
-    if (this.session.signedOut) {
+    if (this.session.signedOut && !this.session.refusedRedirect) {
       return nothing;
     }
     // Static template, so widget polarity is a plain binding — unlike

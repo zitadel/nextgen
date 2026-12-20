@@ -105,7 +105,7 @@ test("a platform admin reaches every management screen without an error", async 
   await expectNoErrorBoundary(page);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("link", { name: "Project settings" })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/project/general\\?project=${zitadel.handle.projectId}$`),

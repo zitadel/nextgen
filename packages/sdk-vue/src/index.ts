@@ -36,6 +36,13 @@ export type {
  */
 export { signIn, signOut } from "@zitadel/sdk-core/session";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
+
+/*
+ * The route guards. They read the session in the browser and decide what the router shows.
+ */
+export { signedIn, signedOut } from "./router/guards.js";
+export type { ZitadelSignedInOptions, ZitadelSignedOutOptions } from "@zitadel/sdk-core/session";
+
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export { useUser } from "./hooks/user.js";

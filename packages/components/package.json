@@ -70,6 +70,10 @@
       "types": "./dist/locales.d.mts",
       "import": "./dist/locales.mjs"
     },
+    "./session": {
+      "types": "./dist/session.d.mts",
+      "import": "./dist/session.mjs"
+    },
     "./tokens": {
       "types": "./dist/tokens/index.d.mts",
       "import": "./dist/tokens/index.mjs"
@@ -103,7 +107,8 @@
     "dompurify": "catalog:",
     "liquidjs": "catalog:",
     "lit": "catalog:",
-    "lucide": "catalog:"
+    "lucide": "catalog:",
+    "nanostores": "catalog:"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "catalog:",
