@@ -103,6 +103,9 @@ func (stubAuthAttempt) GetByID(context.Context, string, string) (*domain.AuthAtt
 func (stubAuthAttempt) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
 	return errors.New("stub auth attempt")
 }
+func (stubAuthAttempt) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("stub auth attempt")
+}
 func (stubAuthAttempt) IssueChallenge(context.Context, service.IssueChallengeInput) (*domain.AuthAttempt, error) {
 	return nil, errors.New("stub auth attempt")
 }
@@ -1476,4 +1479,12 @@ func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
 	assert.Same(t, register, ts.fake.gotStartReq.Definition)
 	assert.Equal(t, domain.FlowDefinitionPurposeRegister, ts.fake.gotStartReq.Purpose)
+}
+
+func (stubAuthAttempt) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
+}
+
+func (stubAuthAttempt) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
 }

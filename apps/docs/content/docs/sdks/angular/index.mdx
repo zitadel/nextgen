@@ -165,7 +165,7 @@ Name it in `angular.json`, under the project's `architect.serve.options`: `"prox
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-Each component event reaches the callback input in the last column. The callback receives the event's `detail` payload. The callbacks are inputs and not outputs, so bind the function itself and not a call, and the component registers whatever the callback returns on the detail's `waitUntil`: an `async` callback finishes before the widget navigates.
+Each component event reaches the callback input in the last column. The callback receives the event's `detail` payload. The callbacks are inputs and not outputs, so bind the function itself and not a call, and the component registers whatever the callback returns on the detail's `waitUntil`, so an `async` callback finishes before the widget navigates. The `zitadel-signout` event carries no `waitUntil`, so nothing waits for its callback.
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |
@@ -213,6 +213,47 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`injectMyAccessTokens`](/docs/sdks/angular/hooks/inject-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`injectMyTeams`](/docs/sdks/angular/hooks/inject-my-teams) reads the teams the signed-in user belongs to.
 
+## Services
+
+`ZitadelSessionService` and `ZitadelUserService` are the same read as injectable services, for resolvers and your own services. Both are provided in root, so you register nothing. Each has the signals `status`, `error` and `isRefreshing`, the signal `session` or `user`, and the methods `refresh()` and `settled()`.
+
+```ts
+import { inject } from "@angular/core";
+import type { ResolveFn } from "@angular/router";
+import { ZitadelSessionService } from "@zitadel/sdk-angular";
+
+export const displayName: ResolveFn<string | null> = async () => {
+  const { session } = await inject(ZitadelSessionService).settled();
+  return session?.display ?? null;
+};
+```
+
+The services, the guards, `injectSession()` and `injectUser()` take their store from the `ZITADEL_SESSION_STORE` injection token, which is the store of `sessionStore()` by default. To put another store behind all of them, for example in a test, provide the token in your application's providers. The widgets do not read it.
+
+## Protect routes
+
+Import the guards from `@zitadel/sdk-angular/router`. That entry needs `@angular/router`. Both guards work in `canActivate` and in `canActivateChild`:
+
+```ts
+import type { Routes } from "@angular/router";
+import { signedIn, signedOut } from "@zitadel/sdk-angular/router";
+
+export const routes: Routes = [
+  { path: "login", component: LoginPage, canActivate: [signedOut({ redirectTo: "/profile" })] },
+  { path: "profile", component: ProfilePage, canActivate: [signedIn()] },
+];
+```
+
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
+
+If your app renders on the server, `signedIn()` needs Angular's server routing. Set `renderMode: RenderMode.Client` for each protected route in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error.
+
+A guard decides what the router shows. Your API must still authorize each request.
+
+`signedIn()` needs path routing. With `withHashLocation()` it throws, because the sign-in widget cannot return to a page named in the URL fragment.
+
 ## How requests reach Zitadel
 
 <Steps>
@@ -256,6 +297,8 @@ The check below opens three pages. `/login` renders the login component as shown
 ```
 
 Import `ZitadelSession` from `@zitadel/sdk-angular` into the profile page's `imports`.
+
+The signals of `ZitadelSessionService` and `ZitadelUserService` are shared by the whole application, so a page that the initial navigation hydrates can show the answer in its first render. If a page must hydrate with the server's `loading` markup, use `injectSession()` or `injectUser()` in its component.
 
 ## Check that sign-in works
 

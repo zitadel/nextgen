@@ -1,33 +1,6 @@
 # Staging's global load balancer: one URL map in front of the four Cloud Run
-# services, with Cloud CDN and Cloud Armor. The routes come from vercel.json
-# by the router's own reading of it (apps/api/cmd/cloud-router, urlmap):
-# staging-routes.json is that output, and the router's tests fail when it
-# no longer matches vercel.json. Regenerate it with
-#
-#   go test ./cmd/cloud-router -run TestURLMapMatchesTheCommittedStagingRoutes -update
-#
-# from apps/api.
-
-locals {
-  staging_routes = jsondecode(file("${path.module}/staging-routes.json"))
-
-  # One route rule per match, in vercel.json's order: a URL map tries rules
-  # by priority, and the first that matches wins, as on Vercel.
-  staging_route_rules = flatten([
-    for route in local.staging_routes.routes : [
-      for match in route.matches : {
-        service  = try(route.service, null)
-        redirect = try(route.redirect, null)
-        match    = match
-      }
-    ]
-  ])
-
-  staging_services = toset(["server", "cloud-functions", "docs", "website"])
-
-  # Browsers keep to HTTPS for two years, as Vercel tells them.
-  staging_hsts = "Strict-Transport-Security: max-age=63072000"
-}
+# services, with Cloud CDN and Cloud Armor, routed as vercel.json routes
+# (lb.tf).
 
 resource "google_compute_global_address" "staging" {
   project = local.staging.id
@@ -39,7 +12,7 @@ resource "google_compute_global_address" "staging" {
 # A serverless NEG names a Cloud Run service; cloud-staging.yml creates the
 # services, and a NEG may exist before its service does.
 resource "google_compute_region_network_endpoint_group" "staging" {
-  for_each = local.staging_services
+  for_each = local.lb_services
 
   project               = local.staging.id
   name                  = "staging-${each.key}"
@@ -54,7 +27,7 @@ resource "google_compute_region_network_endpoint_group" "staging" {
 }
 
 resource "google_compute_backend_service" "staging" {
-  for_each = local.staging_services
+  for_each = local.lb_services
 
   project               = local.staging.id
   name                  = "staging-${each.key}"
@@ -84,7 +57,7 @@ resource "google_compute_backend_service" "staging" {
   custom_response_headers = [
     "X-Cache-Status: {cdn_cache_status}",
     "X-Cache-Id: {cdn_cache_id}",
-    local.staging_hsts,
+    local.hsts,
   ]
 
   log_config {
@@ -96,7 +69,7 @@ resource "google_compute_backend_service" "staging" {
 resource "google_compute_url_map" "staging" {
   project         = local.staging.id
   name            = "staging"
-  default_service = google_compute_backend_service.staging[local.staging_routes.default_service].id
+  default_service = google_compute_backend_service.staging[local.routes.default_service].id
 
   host_rule {
     hosts        = ["*"]
@@ -105,12 +78,12 @@ resource "google_compute_url_map" "staging" {
 
   path_matcher {
     name            = "vercel"
-    default_service = google_compute_backend_service.staging[local.staging_routes.default_service].id
+    default_service = google_compute_backend_service.staging[local.routes.default_service].id
 
     # vercel.json's headers for every path.
     header_action {
       dynamic "response_headers_to_add" {
-        for_each = local.staging_routes.headers
+        for_each = local.routes.headers
         content {
           header_name  = response_headers_to_add.value.key
           header_value = response_headers_to_add.value.value
@@ -133,7 +106,7 @@ resource "google_compute_url_map" "staging" {
     }
 
     dynamic "route_rules" {
-      for_each = local.staging_route_rules
+      for_each = local.route_rules
       content {
         priority = (route_rules.key + 1) * 10
         service  = route_rules.value.service == null ? null : google_compute_backend_service.staging[route_rules.value.service].id
