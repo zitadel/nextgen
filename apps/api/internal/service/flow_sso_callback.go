@@ -223,20 +223,20 @@ func (c *FlowSSOCallback) exchange(ctx context.Context, projectID, deploymentID,
 // variable the connection names. A plain value is refused: it is readable
 // through the variables surface, and refusing it makes the misconfiguration
 // visible.
-func (c *FlowSSOCallback) resolveClientSecret(ctx context.Context, projectID, deploymentID string, conn idp.Connection) (string, error) {
+func (c *FlowSSOCallback) resolveClientSecret(ctx context.Context, projectID, deploymentID string, conn idp.Connection) (domain.Secret, error) {
 	name, ok := domain.VariableReferenceName(conn.OIDC.ClientSecretRef)
 	if !ok {
 		// The schema accepts only a whole-value `${{ NAME }}` reference. The
 		// value is not echoed: it may be a pasted secret, and this error is
 		// logged.
-		return "", errors.New("client_secret is not a variable reference")
+		return domain.Secret{}, errors.New("client_secret is not a variable reference")
 	}
 	secret, err := secretVariable(ctx, c.variables, decrypterOfWritingKey(ctx, c.keys), projectID, deploymentID, name)
 	if err != nil {
-		return "", err
+		return domain.Secret{}, err
 	}
-	if secret == "" {
-		return "", fmt.Errorf("client_secret variable %q is missing, not a secret, or not a string", name)
+	if secret.IsZero() {
+		return domain.Secret{}, fmt.Errorf("client_secret variable %q is missing, not a secret, or not a string", name)
 	}
 	return secret, nil
 }

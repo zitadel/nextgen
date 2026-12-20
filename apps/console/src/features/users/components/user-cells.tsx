@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Braces } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { AttributeFields } from "./attribute-fields";
 import { SECONDARY_LINK } from "@/components/typography";
@@ -17,6 +17,7 @@ import { TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { InlineCode } from "@/components/ui/inline-code";
+import { Separator } from "@/components/ui/separator";
 import {
   Popover,
   PopoverContent,
@@ -72,7 +73,10 @@ export function UserIdentityCell({
       {card ? (
         <HoverCard openDelay={400} closeDelay={100}>
           <HoverCardTrigger asChild>{link}</HoverCardTrigger>
-          <HoverCardContent align="start" className="w-80 overflow-hidden p-3">
+          <HoverCardContent
+            align="start"
+            className="w-90 max-w-[calc(100vw-2rem)] border-foreground/10"
+          >
             <UserIdentityCard user={user} context={card} />
           </HoverCardContent>
         </HoverCard>
@@ -101,48 +105,43 @@ interface IdentityCardContext {
  * in with, what the console calls them), their memberships and the team that
  * owns their lifecycle, which is not a membership (ADR 024).
  *
+ * What the user signs in with is left out where it is the title already.
+ *
  * Supplementary by design: a hover card opens on the link's hover and focus
  * but its content is not reachable by keyboard, and everything in it is on the
  * detail screen too.
  */
 function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityCardContext }) {
-  const display = user.secondary ? user.name : undefined;
   const owner = user.lifecycleOwnerTeamId;
   const ownerName = owner && user.teams.find((team) => team.id === owner)?.name;
   return (
-    <div className="text-xs">
-      <div className="border-border border-b pb-2.5">
-        <p className="text-foreground truncate text-sm font-medium">{user.name}</p>
-        {/* The schema's glyph, as its sidebar entry draws it, and its name
-            opening it: the schema is what decides everything below. */}
-        <p className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5">
-          <Braces aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
-          {user.schemaId ? (
-            <Link
-              to="/schemas/$schemaId"
-              params={{ schemaId: user.schemaId }}
-              className={cn(SECONDARY_LINK, "truncate")}
-            >
-              {context.schemaTitle}
-            </Link>
-          ) : (
-            <span className="truncate">No user schema</span>
-          )}
-        </p>
+    <div className="flex flex-col gap-3 text-xs leading-4">
+      <div className="-mt-0.5 flex flex-col gap-px">
+        <p className="truncate">{user.name}</p>
+        {user.schemaId ? (
+          <Link
+            to="/schemas/$schemaId"
+            params={{ schemaId: user.schemaId }}
+            className={cn(SECONDARY_LINK, "w-fit max-w-full truncate")}
+          >
+            {context.schemaTitle}
+          </Link>
+        ) : (
+          <p className="text-muted-foreground">No user schema</p>
+        )}
       </div>
-      <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 pt-2.5 leading-4.5">
-        <dt className="text-muted-foreground">Signs in with</dt>
-        <dd className="min-w-0 truncate">
-          {user.identifier ? (
-            user.identifier
-          ) : (
-            <span className="text-muted-foreground">No identifier</span>
-          )}
-        </dd>
-        <dt className="text-muted-foreground">Display name</dt>
-        <dd className={display ? "truncate" : "text-muted-foreground"}>{display ?? "None"}</dd>
-        <dt className="text-muted-foreground">Member of</dt>
-        <dd className={user.teams.length > 0 ? "" : "text-muted-foreground"}>
+      <Separator className="bg-foreground/10" />
+      {user.identifier !== user.name && (
+        <dl className="flex flex-col gap-0.75">
+          <dt className="text-muted-foreground">Signs in with</dt>
+          <dd className={user.identifier ? "truncate" : "text-muted-foreground"}>
+            {user.identifier ?? "No identifier"}
+          </dd>
+        </dl>
+      )}
+      <dl className="-my-0.5 flex flex-col gap-1">
+        {user.secondary && <IdentityCardRow label="Display name">{user.name}</IdentityCardRow>}
+        <IdentityCardRow label="Member of" empty={user.teams.length === 0}>
           {!context.teamsKnown
             ? "Not readable with your access"
             : user.teams.length > 0
@@ -154,26 +153,34 @@ function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityC
                   )
                   .join(", ")
               : "No teams"}
-        </dd>
+        </IdentityCardRow>
         {owner !== undefined && (
-          <>
-            <dt className="text-muted-foreground">Lifecycle owner</dt>
-            <dd className="min-w-0 truncate">
-              {owner === null ? (
-                <span className="text-muted-foreground">Self-owned</span>
-              ) : (
-                (ownerName ?? <InlineCode>{owner}</InlineCode>)
-              )}
-            </dd>
-          </>
+          <IdentityCardRow label="Lifecycle owner">
+            {owner === null ? "Self-owned" : (ownerName ?? <InlineCode>{owner}</InlineCode>)}
+          </IdentityCardRow>
         )}
         {user.createdAt && (
-          <>
-            <dt className="text-muted-foreground">Created</dt>
-            <dd>{formatDate(user.createdAt)}</dd>
-          </>
+          <IdentityCardRow label="Created">{formatDate(user.createdAt)}</IdentityCardRow>
         )}
       </dl>
+    </div>
+  );
+}
+
+/** One labelled fact of the identity card; `empty` mutes a value that is none. */
+function IdentityCardRow({
+  label,
+  empty = false,
+  children,
+}: {
+  label: string;
+  empty?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex gap-3">
+      <dt className="text-muted-foreground w-29 shrink-0">{label}</dt>
+      <dd className={cn("min-w-0 wrap-anywhere", empty && "text-muted-foreground")}>{children}</dd>
     </div>
   );
 }

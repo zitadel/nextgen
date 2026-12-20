@@ -528,7 +528,12 @@ describe("a flow that finishes before the callbacks attach", () => {
 
   it("covers every SDK that implements the widgets itself", () => {
     const implementors = readdirSync(packagesDir).filter((dir) => {
-      if (!dir.startsWith("sdk-") || !existsSync(`${packagesDir}${dir}/package.json`)) {
+      if (
+        !dir.startsWith("sdk-") ||
+        // sdk-core depends on the components for the session and renders no widget.
+        dir === "sdk-core" ||
+        !existsSync(`${packagesDir}${dir}/package.json`)
+      ) {
         return false;
       }
       const deps: Record<string, string> =
@@ -1118,5 +1123,25 @@ describe("server SDK sources ↔ the default backend URL", () => {
     for (const address of addresses) {
       expect(address).toBe("http://localhost:8080");
     }
+  });
+});
+
+/**
+ * Next's webpack build and other bundlers that do not set the `import` condition
+ * resolve a package through `default`, so an `exports` entry that lists only `import`
+ * fails there with "Package path is not exported".
+ */
+describe("SDK exports ↔ the default condition", () => {
+  it.each(EXPECTED_SDK_DIRS)("%s gives every import target a default", (dir) => {
+    const manifest = JSON.parse(readFileSync(`${PACKAGES_ROOT}/${dir}/package.json`, "utf8")) as {
+      exports: Record<string, string | Record<string, unknown>>;
+    };
+    const withoutDefault = Object.entries(manifest.exports).flatMap(([entry, conditions]) => {
+      if (typeof conditions === "string") {
+        return [];
+      }
+      return "import" in conditions && !("default" in conditions) ? [entry] : [];
+    });
+    expect(withoutDefault).toEqual([]);
   });
 });

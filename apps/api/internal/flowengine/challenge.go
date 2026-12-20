@@ -74,6 +74,11 @@ func (r *Runtime) issueChallenge(pc *processCtx, method string, resolved, fields
 		AttemptID: state.AuthAttemptID,
 		Params:    params,
 	})
+	if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
+		// An enrollment for a user who completed no check in this attempt:
+		// the step stays, so the user completes one and asks again.
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, err))
+	}
 	if err != nil {
 		return StepResult{}, fmt.Errorf("flow state machine: issue %s: %w", declared.label, err)
 	}
@@ -144,9 +149,18 @@ func (r *Runtime) verifyChallenge(pc *processCtx, resolved, fields domain.FlowRe
 		// The ceremony window is tighter than the attempt TTL, and a deploy
 		// can strand an in-flight ceremony too. Both a rejected and a stale
 		// proof render on the step with the pending ceremony cleared, so a
-		// retry mints a fresh challenge.
+		// retry mints a fresh challenge. A provisional ceremony's user does
+		// not exist: the flow drops it, so the retry is provisional again
+		// and is not taken for a user whose password the step checks.
+		if state.PendingChallenge != nil && state.PendingChallenge.Provisional {
+			state.CollectedData.UserID = ""
+		}
 		state.ClearPendingChallenge()
 		return r.renderStepError(pc, resolved, domain.FlowStepFailed(declared.invalidError, err))
+	}
+	if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
+		state.ClearPendingChallenge()
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, err))
 	}
 	if declared.createsUser && errors.Is(err, domain.ErrUserAlreadyExists()) {
 		return r.routeCreatedUserConflict(pc, resolved, fields)

@@ -264,6 +264,10 @@ paths:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /projects/{project_id}/users/me/passkeys/{passkey_id}:
     $ref: endpoints/users/me/passkeys/by_id/methods.yaml
+  /projects/{project_id}/users/me/passkeys/registrations:
+    $ref: endpoints/users/me/passkeys/registrations/methods.yaml
+  /projects/{project_id}/users/me/passkeys/registrations/{registration_id}:
+    $ref: endpoints/users/me/passkeys/registrations/by_id/methods.yaml
   /projects/{project_id}/users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
   /platform/users/me/personal_access_tokens:
@@ -479,6 +483,10 @@ paths:
     $ref: endpoints/platform/users/me/passkeys/methods.yaml
   /platform/users/me/passkeys/{passkey_id}:
     $ref: endpoints/platform/users/me/passkeys/by_id/methods.yaml
+  /platform/users/me/passkeys/registrations:
+    $ref: endpoints/platform/users/me/passkeys/registrations/methods.yaml
+  /platform/users/me/passkeys/registrations/{registration_id}:
+    $ref: endpoints/platform/users/me/passkeys/registrations/by_id/methods.yaml
   /platform/users/me/password:
     $ref: endpoints/platform/users/me/password/methods.yaml
   /platform/users/me/schema:
