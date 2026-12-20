@@ -92,6 +92,28 @@ export const prerender = false;
 </script>
 ```
 
+On your profile page, `<zitadel-session>` shows who is signed in, with a sign-out button. Give it the project the same way:
+
+```astro
+---
+export const prerender = false;
+---
+<zitadel-session post-sign-out-url="/login"></zitadel-session>
+
+<script>
+  import { configureZitadel } from "@zitadel/sdk-astro/components";
+
+  const project = configureZitadel({
+    projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID,
+    proxyPath: "/__nextgen",
+  });
+  const card = document.querySelector("zitadel-session");
+  if (card) {
+    card.project = project;
+  }
+</script>
+```
+
 <Callout type="warn">
   The proxy path has no page, so Astro answers it from its 404 route and the middleware takes the request there. Keep that route on demand: do not prerender `src/pages/404.astro`, or `/__nextgen/*` answers 404.
 </Callout>
