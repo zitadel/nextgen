@@ -140,6 +140,44 @@ describe("signedIn() and signedOut()", () => {
     expect(router.state.location.pathname).toBe("/login");
     expect(router.state.errors).toBeNull();
   });
+
+  it("signedIn() redirects again when a link is clicked while the sign-in route still loads", async () => {
+    await answeredWith(null);
+    const page = window.location.href;
+    window.history.replaceState(null, "", "/waiting");
+    const waiting: (() => void)[] = [];
+    const router = createBrowserRouter([
+      { path: "/waiting", Component: Page },
+      {
+        path: "/login",
+        Component: Page,
+        loader: () => {
+          return new Promise<null>((resolve) => {
+            waiting.push(() => {
+              resolve(null);
+            });
+          });
+        },
+      },
+      { id: "profile", path: "/profile", Component: Page, loader: signedIn() },
+    ]);
+    onTestFinished(() => {
+      router.dispose();
+      window.history.replaceState(null, "", page);
+    });
+
+    void router.navigate("/profile");
+    await expect.poll(() => waiting.length).toBe(1);
+    document.body.click();
+    void router.navigate("/profile");
+    await expect.poll(() => waiting.length).toBe(2);
+    waiting.forEach((release) => {
+      release();
+    });
+
+    await expect.poll(() => router.state.location.pathname).toBe("/login");
+    expect(router.state.errors).toBeNull();
+  });
 });
 
 /*
@@ -155,7 +193,7 @@ describeRouteGuards({
     window.history.replaceState(null, "", `${basename}/start`);
     const router = createBrowserRouter(
       [
-        { path: "/start", Component: Page },
+        { path: "/waiting", Component: Page },
         ...routes.map((route): RouteObject => {
           const { path, redirectTo } = route;
           if (redirectTo !== undefined) {
