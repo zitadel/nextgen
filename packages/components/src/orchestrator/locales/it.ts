@@ -404,6 +404,8 @@ export const it: Locale = {
   "account.api_keys.created_title": "Nuova chiave {name}",
   "account.api_keys.created_hint": "Copiala ora. Viene mostrata una sola volta.",
   "account.api_keys.copy": "Copia",
+  "account.api_keys.copied": "Copiata.",
+  "account.api_keys.copy_failed": "Copia non riuscita. Seleziona la chiave e copiala a mano.",
   "account.api_keys.done": "Fatto",
   "account.api_keys.revoke": "Revoca",
   "account.api_keys.revoke_question":

@@ -49,6 +49,44 @@ describe("the API keys section", () => {
     expect(Math.max(...values)).toBe(90);
   });
 
+  accountTest("offers the create form when the user holds no key", async ({ api, mount }) => {
+    api.use(
+      http.get("*/users/me/personal_access_tokens", () => {
+        return HttpResponse.json({ personal_access_tokens: [] });
+      }),
+    );
+
+    const element = mount("zitadel-my-api-keys");
+
+    await found(element, "[data-api-key-form]");
+  });
+
+  accountTest("posts the token with a non-empty scope", async ({ api, mount }) => {
+    let posted: { scopes: string[] } | undefined;
+    api.use(
+      http.get("*/users/me/personal_access_tokens", () => {
+        return HttpResponse.json({ personal_access_tokens: [] });
+      }),
+      http.post("*/users/me/personal_access_tokens", async ({ request }) => {
+        posted = (await request.json()) as { scopes: string[] };
+        return HttpResponse.json(
+          { ...key("pat_new", "Deploy"), token: "secret-token" },
+          { status: 201 },
+        );
+      }),
+    );
+
+    const element = mount("zitadel-my-api-keys");
+
+    const form = await found<HTMLFormElement>(element, "[data-api-key-form]");
+    (form.querySelector("input[name=name]") as HTMLInputElement).value = "Deploy";
+    form.requestSubmit();
+
+    await vi.waitFor(() => {
+      expect(posted?.scopes.length).toBeGreaterThan(0);
+    });
+  });
+
   accountTest("shows a new key once, and Done hides it", async ({ api, mount }) => {
     let keys: ReturnType<typeof key>[] = [];
     api.use(

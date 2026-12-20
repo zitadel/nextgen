@@ -19,6 +19,17 @@ const MAX_EXPIRY_DAYS = 90;
 const EXPIRY_DAYS = [7, 30, MAX_EXPIRY_DAYS] as const;
 
 /**
+ * The scope a new token is created with, because the server requires at least one.
+ */
+const DEFAULT_SCOPE = "openid";
+
+/**
+ * How long before the limit an expiry stops, in milliseconds. It absorbs the difference between
+ * the browser's clock and the server's, so a 90-day token is never refused for being too late.
+ */
+const EXPIRY_MARGIN_MS = 60 * 1000;
+
+/**
  * One token the user just created, shown once with its secret until the user is done with it.
  */
 interface CreatedKey {
@@ -47,7 +58,7 @@ const createdKeys = new Map<string, CreatedKey>();
  * @returns The expiry as an RFC 3339 timestamp.
  */
 function expiryIn(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000 - EXPIRY_MARGIN_MS).toISOString();
 }
 
 /**
@@ -95,6 +106,27 @@ function renderKey(
 }
 
 /**
+ * Copies the token to the clipboard and says so on the button, or says that copying failed, so
+ * the user never loses the secret without knowing it.
+ *
+ * @param button - The Copy button, which shows the outcome.
+ * @param token - The secret to copy.
+ * @param context - The helpers that translate the text.
+ */
+async function copyToken(
+  button: HTMLButtonElement,
+  token: string,
+  context: AccountSectionContext,
+): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(token);
+    button.textContent = context.text("account.api_keys.copied");
+  } catch {
+    button.textContent = context.text("account.api_keys.copy_failed");
+  }
+}
+
+/**
  * Draws the one-time panel that shows a token just created, with Copy and Done.
  *
  * @param created - The token to show.
@@ -112,8 +144,8 @@ function renderCreated(created: CreatedKey, context: AccountSectionContext) {
           part="button"
           type="button"
           data-copy
-          @click=${() => {
-            void navigator.clipboard?.writeText(created.token);
+          @click=${(event: Event) => {
+            void copyToken(event.currentTarget as HTMLButtonElement, created.token, context);
           }}
         >${context.text("account.api_keys.copy")}</button>
         <button
@@ -151,7 +183,7 @@ function renderCreateForm(context: AccountSectionContext) {
           async (client, init) => {
             const created = await createApiKey(
               client,
-              { name, scopes: [], expires_at: expiryIn(days) },
+              { name, scopes: [DEFAULT_SCOPE], expires_at: expiryIn(days) },
               init,
             );
             createdKeys.set(context.user.userId, { name: created.name, token: created.token });
@@ -162,7 +194,7 @@ function renderCreateForm(context: AccountSectionContext) {
     >
       <label part="label">
         ${context.text("account.api_keys.name")}
-        <input part="input" name="name" type="text" required maxlength="64" />
+        <input part="input" name="name" type="text" required maxlength="200" />
       </label>
       <label part="label">
         ${context.text("account.api_keys.expires_label")}
@@ -184,7 +216,6 @@ function renderCreateForm(context: AccountSectionContext) {
 export const apiKeysSection: AccountSection<ApiKeysView> = {
   id: "api-keys",
   title: "account.api_keys.title",
-  emptyMessage: "account.api_keys.empty",
   styles: css`
     ${listStyles}
     .api-keys {
@@ -212,20 +243,23 @@ export const apiKeysSection: AccountSection<ApiKeysView> = {
     const keys = await context.read((client, init) => {
       return listApiKeys(client, init);
     });
-    return { keys, created: createdKeys.get(context.user.userId) ?? null };
-  },
-  isEmpty(view) {
-    return view.keys.length === 0 && view.created === null;
+    const created = createdKeys.get(context.user.userId) ?? null;
+    createdKeys.delete(context.user.userId);
+    return { keys, created };
   },
   render(view, context) {
     return html`
       <div part="group" class="api-keys">
         ${view.created ? renderCreated(view.created, context) : nothing}
-        <ul part="list" class="account-list">
-          ${view.keys.map((key) => {
-            return renderKey(key, context);
-          })}
-        </ul>
+        ${
+          view.keys.length === 0
+            ? html`<p part="state" class="state">${context.text("account.api_keys.empty")}</p>`
+            : html`<ul part="list" class="account-list">
+                ${view.keys.map((key) => {
+                  return renderKey(key, context);
+                })}
+              </ul>`
+        }
         ${renderCreateForm(context)}
       </div>
     `;

@@ -418,6 +418,9 @@ export const de: Locale = {
   "account.api_keys.created_title": "Neuer Schlüssel {name}",
   "account.api_keys.created_hint": "Kopiere ihn jetzt. Er wird nur einmal angezeigt.",
   "account.api_keys.copy": "Kopieren",
+  "account.api_keys.copied": "Kopiert.",
+  "account.api_keys.copy_failed":
+    "Kopieren fehlgeschlagen. Markiere den Schlüssel und kopiere ihn von Hand.",
   "account.api_keys.done": "Fertig",
   "account.api_keys.revoke": "Widerrufen",
   "account.api_keys.revoke_question":

@@ -437,6 +437,8 @@ export const en: Record<string, string> = {
   "account.api_keys.created_title": "New key {name}",
   "account.api_keys.created_hint": "Copy it now. It is shown only once.",
   "account.api_keys.copy": "Copy",
+  "account.api_keys.copied": "Copied.",
+  "account.api_keys.copy_failed": "Copying failed. Select the key and copy it by hand.",
   "account.api_keys.done": "Done",
   "account.api_keys.revoke": "Revoke",
   "account.api_keys.revoke_question": "Revoke the key {name}? Anything that uses it stops working.",
