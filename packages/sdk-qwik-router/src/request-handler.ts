@@ -721,3 +721,97 @@ export function getAuth(ev: { sharedMap: Map<string, unknown> }): ZitadelAuthRes
     }
   );
 }
+
+/**
+ * Stops a signed-out request inside a route loader, action or endpoint, and returns the signed-in
+ * state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `303` to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. The
+ * `303` is the status this function chooses, where `protectedRoutes` sends `302`. When the session
+ * could not be judged it answers `503` with the body `Service Unavailable` and never redirects.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed
+ * out, so it is called ensureAuthenticated, and it is synchronous because the handler has already
+ * read the session.
+ *
+ * @param ev - The current Qwik Router request event.
+ * @param options - The sign-in page.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
+ *   sign-in path.
+ * @example
+ * ```ts
+ * import { routeLoader$ } from "@qwik.dev/router";
+ * import { ensureAuthenticated } from "@zitadel/sdk-qwik-router/server";
+ *
+ * export const useReports = routeLoader$((ev) => {
+ *   const { session } = ensureAuthenticated(ev);
+ *   return { userId: session.userId };
+ * });
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  ev: Pick<ZitadelQwikRequestEvent, "url" | "sharedMap" | "redirect"> & {
+    error(statusCode: number, message: string): unknown;
+  },
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    {
+      auth: getAuth(ev),
+      undecided: ev.sharedMap.get(UNDECIDED_SHARED_MAP_KEY) === true,
+      url: ev.url,
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw ev.redirect(303, decision.to);
+  }
+  if (decision.action === "unavailable") {
+    throw ev.error(ENSURE_UNAVAILABLE_STATUS, ENSURE_UNAVAILABLE_TEXT);
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a route loader, action or endpoint of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `303` to
+ * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
+ * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
+ * in.
+ *
+ * @param ev - The current Qwik Router request event.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```ts
+ * import { routeLoader$ } from "@qwik.dev/router";
+ * import { ensureUnauthenticated } from "@zitadel/sdk-qwik-router/server";
+ *
+ * export const useLoginLoader = routeLoader$((ev) => {
+ *   ensureUnauthenticated(ev);
+ * });
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  ev: Pick<ZitadelQwikRequestEvent, "url" | "sharedMap" | "redirect">,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    {
+      auth: getAuth(ev),
+      undecided: ev.sharedMap.get(UNDECIDED_SHARED_MAP_KEY) === true,
+      url: ev.url,
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw ev.redirect(303, decision.to);
+  }
+}

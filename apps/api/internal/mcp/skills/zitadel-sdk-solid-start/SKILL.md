@@ -93,9 +93,14 @@ export function requireUser() {
 ```
 
 `protectedRoutes` only guards full page loads. To keep a route from rendering at
-all without a session, check the session in a `query` that `throw redirect('/login')`
-and call it from the route's `preload` — it runs on the server for client-side
-navigation too.
+all without a session, check the session in a `query` that calls
+`ensureAuthenticated(getRequestEvent()!)` and call it from the route's `preload` — it
+runs on the server for client-side navigation too. `ensureAuthenticated` returns the
+signed-in state, so `session` needs no null check. A signed-out visitor goes to
+`loginPath` (default `/login`) with the page in `next`. A session that cannot be
+judged yet answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })`
+is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`),
+and a sign-in pending through `auth_request` or `flow` stays.
 
 **3. Render the widgets** from `@zitadel/sdk-solid-start/components`, loaded with SolidStart's
 `clientOnly` so they are created in the browser and the package stays out of the

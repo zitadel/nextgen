@@ -16,6 +16,8 @@ SolidStart from one package; the middleware supplies what the widgets talk to.
   plugin; use it once per app.
 - {@link index!getAuth} reads the session verdict the middleware stored, inside a
   server function or route, so you can guard data and pages.
+- {@link index!ensureAuthenticated} stops a signed-out request for a page or server function and
+  returns the signed-in state; {@link index!ensureUnauthenticated} stops a signed-in request for a sign-in page.
 - {@link index!configureZitadel}, {@link index!getApi} and {@link index!getZitadelConfig} set up
   and read the typed Zitadel API client (also exported from the `./client`
   entry, so an app needs only this one dependency).

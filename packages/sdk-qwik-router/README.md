@@ -70,14 +70,15 @@ export const onRequest = [createZitadelOnRequest({ /* … */ }), myOnRequest];
 
 ```ts
 import { routeLoader$ } from '@qwik.dev/router';
-import { getAuth } from '@zitadel/sdk-qwik-router/server';
+import { ensureAuthenticated } from '@zitadel/sdk-qwik-router/server';
 
 export const useAuthLoader = routeLoader$((ev) => {
-  const auth = getAuth(ev);
-  if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
-  return { userId: auth.session.userId };
+  const { session } = ensureAuthenticated(ev);
+  return { userId: session.userId };
 });
 ```
+
+`ensureAuthenticated` returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Use `getAuth(ev)` where you only need to read the state. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays.
 
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 handler redirects before anything renders. Do not rely on it for client-side
@@ -88,19 +89,18 @@ pressed.
 
 To keep a route from rendering at all without a session, export a loader like
 the one above from the route itself. Qwik Router runs a route's `routeLoader$` on
-the server for a `<Link>` navigation too, so its redirect sends the visitor to
+the server for a `<Link>` navigation too, so its guard sends the visitor to
 `/login` before the route renders:
 
 ```tsx
 // src/routes/profile/index.tsx
 import { component$ } from '@qwik.dev/core';
 import { routeLoader$ } from '@qwik.dev/router';
-import { getAuth } from '@zitadel/sdk-qwik-router/server';
+import { ensureAuthenticated } from '@zitadel/sdk-qwik-router/server';
 
 export const useSessionState = routeLoader$((ev) => {
-  const auth = getAuth(ev);
-  if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
-  return { userId: auth.session.userId };
+  const { session } = ensureAuthenticated(ev);
+  return { userId: session.userId };
 });
 
 export default component$(() => {

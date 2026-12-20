@@ -118,6 +118,8 @@ export default defineEventHandler((event) => {
 });
 ```
 
+To guard a server route, call `ensureAuthenticated(event)` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. An API route that should answer `401` keeps the `getAuth` check.
+
 The other middleware options (`ignoredRoutes`, `audience`,
 `allowedAlgorithms`, `clockSkewMs`, the timeouts) go under `zitadel` too, and a
 built server takes each one from `NUXT_ZITADEL_<OPTION>` (a list as JSON). Only

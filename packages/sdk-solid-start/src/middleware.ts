@@ -596,3 +596,90 @@ export function createZitadelMiddleware(
 export function getAuth(event: ZitadelSolidFetchEvent): ZitadelAuthResult {
   return event.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
 }
+
+/**
+ * Stops a signed-out request inside a server function or route, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the
+ * session could not be judged it answers `503` and never redirects. Both answers are thrown as a Web
+ * `Response`, which SolidStart returns in place of the page. The redirect status is `303`, set
+ * explicitly, not the framework's default `302`, because the `Response` is built with the Web API
+ * rather than a router helper, so the SDK keeps its framework imports out of its runtime.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed out, so it is
+ * called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
+ *
+ * @param event - The current SolidStart request event.
+ * @param options - The sign-in page.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws {Response} A `303` redirect to the sign-in page, or a `503` when the session could not be judged.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @example
+ * ```ts
+ * import { getRequestEvent } from "solid-js/web";
+ * import { ensureAuthenticated } from "@zitadel/sdk-solid-start/server";
+ *
+ * export async function loadReports() {
+ *   "use server";
+ *   const { session } = ensureAuthenticated(getRequestEvent()!);
+ *   return { userId: session.userId };
+ * }
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: ZitadelSolidFetchEvent,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.request.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw new Response(null, { status: 303, headers: { location: decision.to } });
+  }
+  if (decision.action === "unavailable") {
+    throw new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS });
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a server function or route of a sign-in page.
+ *
+ * A signed-in visitor is redirected to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. The redirect
+ * is thrown as a Web `Response` with status `303`, set explicitly rather than the framework's default
+ * `302`, for the same reason as {@link ensureAuthenticated}. A request with a sign-in pending
+ * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
+ *
+ * @param event - The current SolidStart request event.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws {Response} A `303` redirect to `redirectTo` when the visitor is signed in.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```ts
+ * import { getRequestEvent } from "solid-js/web";
+ * import { ensureUnauthenticated } from "@zitadel/sdk-solid-start/server";
+ *
+ * export async function loadLogin() {
+ *   "use server";
+ *   ensureUnauthenticated(getRequestEvent()!);
+ * }
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: ZitadelSolidFetchEvent,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.request.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw new Response(null, { status: 303, headers: { location: decision.to } });
+  }
+}

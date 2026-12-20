@@ -23,7 +23,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | Import                         | Runs in                          | Provides                                         |
 | ------------------------------ | -------------------------------- | ------------------------------------------------ |
 | `@zitadel/sdk-next/middleware` | Edge middleware                  | `zitadelMiddleware`, `createProxy`               |
-| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `getMe()`, `ZitadelProvider`           |
+| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ensureAuthenticated()`, `ensureUnauthenticated()`, `getMe()`, `ZitadelProvider` |
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
 | `@zitadel/sdk-next/session`    | Client Components                | `ZitadelClientAuthResult` and the client-safe session types |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |
@@ -115,6 +115,23 @@ follow:
 upstream APIs. Never forward it into client components yourself —
 `ZitadelProvider` strips it for you (next section).
 
+To guard a page, call `ensureAuthenticated()` instead of checking `getAuth()` by hand. It returns the signed-in state, so `session` needs no null check:
+
+```tsx
+import { ensureAuthenticated } from "@zitadel/sdk-next/server";
+
+export default async function Page() {
+  const { session } = await ensureAuthenticated();
+  return <p>Hello {session.userId}</p>;
+}
+```
+
+`ensureAuthenticated` stops the request for a signed-out visitor and sends them to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Like `getAuth()`, it reads the request, so render it inside `<Suspense>`.
+
+`ensureUnauthenticated` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged, so the sign-in can finish.
+
+The middleware `matcher` must cover the guarded route. The guard reads the visited URL from the `x-zitadel-request-url` header that the middleware sets, and `getAuth()` sees a session only on routes the `matcher` covers.
+
 ### 3. Reading auth in a Client Component
 
 Seed the client tree once in your root layout (a Server Component), then
@@ -200,8 +217,7 @@ The `ZitadelLogin` component (the `@zitadel/sdk-react` wrapper, re-exported from
 
 ```tsx
 // app/login/page.tsx (server)
-import { getAuth } from '@zitadel/sdk-next/server';
-import { redirect } from 'next/navigation';
+import { ensureUnauthenticated } from '@zitadel/sdk-next/server';
 import { Suspense } from 'react';
 import { LoginWidget } from './widget';
 
@@ -214,8 +230,7 @@ export default function LoginPage() {
 }
 
 async function SignedOutOnly() {
-  const session = await getAuth();
-  if (session.isAuthenticated) redirect('/admin');
+  await ensureUnauthenticated({ redirectTo: '/admin' });
   return <LoginWidget />;
 }
 ```

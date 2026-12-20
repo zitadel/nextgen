@@ -89,16 +89,16 @@ export {};
 ### 3. Reading auth in a load function or endpoint
 
 ```ts
-import { getAuth } from '@zitadel/sdk-sveltekit/server';
-import { redirect } from '@sveltejs/kit';
+import { ensureAuthenticated } from '@zitadel/sdk-sveltekit/server';
 
 export const load = (event) => {
-  const auth = getAuth(event);
-  if (!auth.isAuthenticated) throw redirect(302, '/login');
+  const { session } = ensureAuthenticated(event);
   // Forward only client-safe fields to the page — never the raw token.
-  return { identifier: auth.session.identifier };
+  return { identifier: session.identifier };
 };
 ```
+
+`ensureAuthenticated` returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Use `getAuth(event)` where you only need to read the state, such as to show or hide part of the page.
 
 `protectedRoutes` guards full page loads (a direct visit or a reload): the hook
 redirects before anything renders. Client-side navigation, such as following a
@@ -114,14 +114,15 @@ before the page renders either way:
 
 ```ts
 // src/routes/profile/+page.server.ts
-import { redirect } from '@sveltejs/kit';
-import { getAuth } from '@zitadel/sdk-sveltekit/server';
+import { ensureAuthenticated } from '@zitadel/sdk-sveltekit/server';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => {
-  if (!getAuth(event).isAuthenticated) throw redirect(303, '/login');
+  ensureAuthenticated(event);
 };
 ```
+
+`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 A universal `+page.ts` load does not work for this: it runs in the browser on
 client-side navigation, where the hook's `locals` are not available.

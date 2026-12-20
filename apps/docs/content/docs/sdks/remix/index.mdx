@@ -123,6 +123,23 @@ A component that a route renders on the server writes the element and its attrib
   <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in.</Step>
 </Steps>
 
+## Guard a page
+
+To keep an action or loader from running without a session, call `ensureAuthenticated(context)` first. It returns the signed-in state, so `session` needs no null check:
+
+```ts
+import { ensureAuthenticated } from "@zitadel/sdk-remix/server";
+
+export function loader(context) {
+  const { session } = ensureAuthenticated(context);
+  return { userId: session.userId };
+}
+```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects.
+
+`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+
 ## Read the session
 
 On the server, in an action, read the verified session with `getAuth` and redirect when no one is signed in:

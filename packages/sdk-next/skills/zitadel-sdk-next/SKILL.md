@@ -40,7 +40,7 @@ where the code runs, not the root, from client modules:
 | Import                         | Runs in                           | Provides                           |
 | ------------------------------ | --------------------------------- | ---------------------------------- |
 | `@zitadel/sdk-next/middleware` | Edge middleware                   | `zitadelMiddleware`, `createProxy` |
-| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ZitadelProvider`        |
+| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ensureAuthenticated()`, `ensureUnauthenticated()`, `ZitadelProvider` |
 | `@zitadel/sdk-next/react`      | Client Components                 | `useAuth()`, `AuthContextProvider` |
 | `@zitadel/sdk-next/session`    | Client Components                 | client-safe session types          |
 | `@zitadel/sdk-next/client`     | Client boundary                   | `configureZitadel()`, web components |
@@ -99,6 +99,8 @@ async function Greeting() {
   return <p>Hello {session.session.display ?? session.session.userId}</p>;
 }
 ```
+
+To guard a page, call `ensureAuthenticated()` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated({ redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Both take only options and are awaited. The middleware `matcher` must cover the guarded route, because the guard reads the visited URL from `x-zitadel-request-url`.
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,

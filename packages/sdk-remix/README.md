@@ -53,16 +53,15 @@ Compose it with your own middleware by listing both in the same `middleware` arr
 
 ### 2. Reading auth in an action or a component
 
-In an action, or in a component that receives the router context, read the verified session with `getAuth`. It reads what the middleware already verified and makes no network call:
+In an action or loader, `ensureAuthenticated(context)` returns the verified session, so `session` needs no null check. It reads what the middleware already verified and makes no network call:
 
 ```ts
-import { getAuth } from '@zitadel/sdk-remix/server';
+import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 
-const auth = getAuth(context);
-if (!auth.isAuthenticated) {
-  return new Response(null, { status: 302, headers: { location: '/login' } });
-}
+const { session } = ensureAuthenticated(context);
 ```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default `/login`), with the requested path in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays, as does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` in a component that receives the router context and only needs to read the state.
 
 Read the signed-in user's own data with `getMe`. It resolves to `null` when nobody is signed in, and otherwise to an object with one method per read, such as `profile()`:
 

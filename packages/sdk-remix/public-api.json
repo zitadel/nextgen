@@ -11,9 +11,13 @@
         "ZitadelAuthSession",
         "ZitadelConfig",
         "ZitadelMiddlewareOptions",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "ZitadelProject",
         "configureZitadel",
         "createZitadelMiddleware",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
         "getApi",
         "getAuth",
         "getZitadelConfig"
@@ -31,7 +35,11 @@
         "why": "Takes the framework's own request context and returns the verified result that the handler stored on it. It reads and never creates, so it is called getAuth, and it is synchronous because the framework has already handed over the context."
       },
       "extras": [
-        "ZitadelMiddleware"
+        "ZitadelMiddleware",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
+        "ensureAuthenticated",
+        "ensureUnauthenticated"
       ]
     },
     "./client": {

@@ -58,19 +58,18 @@ Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID`. With none set, nobody is
 signed in.
 
-**2. Read auth server-side** with `getAuth(context)` in an action, or in a
-component that receives the router context, and forward only client-safe fields
-to the page, never the raw token. `getMe(context)` reads the signed-in user's
-own data, and resolves to `null` when nobody is signed in.
+**2. Read auth server-side** with `ensureAuthenticated(context)` in an action or
+loader, which returns the signed-in state, so `session` needs no null check. Forward
+only client-safe fields to the page, never the raw token. `getMe(context)` reads the
+signed-in user's own data, and resolves to `null` when nobody is signed in.
 
 ```ts
-import { getAuth } from '@zitadel/sdk-remix/server';
+import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 
-const auth = getAuth(context);
-if (!auth.isAuthenticated) {
-  return new Response(null, { status: 302, headers: { location: '/login' } });
-}
+const { session } = ensureAuthenticated(context);
 ```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` in a component that only reads the state.
 
 `protectedRoutes` redirects a signed-out request for a listed route to
 `loginPath`, and the route answers `503` when the backend cannot say whether

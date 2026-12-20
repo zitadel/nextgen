@@ -118,6 +118,23 @@ export default defineEventHandler(async (event) => {
 });
 ```
 
+## Guard a server route
+
+To send a signed-out visitor to sign in, call `ensureAuthenticated(event)` instead of checking `getAuth(event)` by hand. It returns the signed-in state, so `session` needs no null check:
+
+```ts
+import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";
+
+export default defineEventHandler((event) => {
+  const { session } = ensureAuthenticated(event);
+  return { userId: session.userId };
+});
+```
+
+A signed-out visitor is redirected to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects.
+
+`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+
 ## Component events
 
 The components are plain custom elements, so each event is a DOM `CustomEvent` that carries its payload in `detail`. Every SPA SDK exposes the same events and payloads as callbacks.

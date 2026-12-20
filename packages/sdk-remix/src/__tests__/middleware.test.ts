@@ -398,3 +398,20 @@ describe("a login redirect", () => {
     );
   });
 });
+
+describe("a thrown response", () => {
+  it("is the answer of the request, as a page that stops with ensureAuthenticated sends it", async () => {
+    const event = new RequestContext(new Request("http://localhost:3000/reports"));
+
+    const response = await createZitadelMiddleware({
+      url: "http://localhost:4000",
+      projectId: "project",
+      protectedRoutes: [],
+    })(event, async () => {
+      throw new Response(null, { status: 303, headers: { location: "/login" } });
+    });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+});

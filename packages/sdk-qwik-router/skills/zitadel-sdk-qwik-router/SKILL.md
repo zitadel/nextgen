@@ -68,14 +68,15 @@ endpoint:
 
 ```ts
 import { routeLoader$ } from '@qwik.dev/router';
-import { getAuth } from '@zitadel/sdk-qwik-router/server';
+import { ensureAuthenticated } from '@zitadel/sdk-qwik-router/server';
 
 export const useAuthLoader = routeLoader$((ev) => {
-  const auth = getAuth(ev);
-  if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
-  return { userId: auth.session.userId };
+  const { session } = ensureAuthenticated(ev);
+  return { userId: session.userId };
 });
 ```
+
+`ensureAuthenticated(ev)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(ev)` for reading the state without stopping the request.
 
 `protectedRoutes` only guards full page loads. To keep a route from rendering at
 all without a session, export a loader like this one from the route itself —

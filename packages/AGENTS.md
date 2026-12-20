@@ -181,6 +181,8 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
 - Angular, Vue and React route guards decide in `guardRoute()` of `sdk-core`; an adapter only says
   which redirects led to a navigation. Run shared cases through `client-sdk-contract/route-guards`.
+- The full-stack SDKs' `ensureAuthenticated` and `ensureUnauthenticated` decide in `sdk-core/middleware`; a
+  wrapper only stops the request the way its framework does and stores `zitadelUndecided` beside `getAuth`'s state.
 - Angular also exposes both stores as root services (`ZitadelSessionService`,
   `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the

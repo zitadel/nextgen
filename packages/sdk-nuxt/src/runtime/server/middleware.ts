@@ -1,5 +1,8 @@
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -11,6 +14,10 @@ import type { EventHandler, H3Event } from "h3";
 import { useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -25,6 +32,7 @@ import {
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
 import {
+  createError,
   defineEventHandler,
   getCookie,
   appendResponseHeader,
@@ -61,6 +69,13 @@ declare module "h3" {
      * through {@link getAuth}, which answers signed out in that case.
      */
     zitadelAuth?: ZitadelAuthResult;
+    /**
+     * Whether the backend gave no verdict on the session of the request.
+     *
+     * The middleware sets it beside `zitadelAuth`. {@link ensureAuthenticated} reads it so it never
+     * sends a visitor who may be signed in to the login page. It is absent where `zitadelAuth` is.
+     */
+    zitadelUndecided?: boolean;
     /**
      * The backend and the project the middleware judged the session of the request by.
      *
@@ -424,6 +439,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   );
 
   event.context.zitadelAuth = auth;
+  event.context.zitadelUndecided = undecided;
   event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
@@ -483,4 +499,118 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  */
 export function getAuth(event: H3Event): ZitadelAuthResult {
   return event.context.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * Answers a request with a `303` redirect to `to` and stops the code that called it.
+ *
+ * h3 1.x has no redirect that a helper can throw, and `sendRedirect` writes its answer
+ * asynchronously, so this sets the status and the `Location` header on the response and throws an
+ * H3 error with the same status. h3 sends that error only while nothing has answered, so the
+ * response keeps the `303` and the `Location`; its body is h3's JSON error body, which browsers
+ * ignore on a redirect.
+ *
+ * @param event - The current H3 event.
+ * @param to - The path to redirect to.
+ * @throws The H3 error that stops the request.
+ */
+function redirectAndStop(event: H3Event, to: string): never {
+  setResponseStatus(event, 303);
+  setResponseHeader(event, "location", to);
+  throw createError({ statusCode: 303, statusMessage: "See Other" });
+}
+
+/**
+ * Stops a signed-out request inside a server route, a server middleware or a page's server handler,
+ * and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. The
+ * redirect answers `303`, where `protectedRoutes` answers `302`. When the session could not be judged
+ * it answers `503` and never redirects.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed
+ * out, so it is called ensureAuthenticated, and it is synchronous because the middleware has already
+ * read the session.
+ *
+ * @param event - The current H3 event.
+ * @param options - The sign-in page.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
+ *   when the session could not be judged.
+ * @example
+ * ```ts
+ * import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";
+ *
+ * export default defineEventHandler((event) => {
+ *   const { session } = ensureAuthenticated(event);
+ *   return { userId: session.userId };
+ * });
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: H3Event,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    {
+      auth: getAuth(event),
+      undecided: event.context.zitadelUndecided,
+      url: getRequestURL(event),
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    redirectAndStop(event, decision.to);
+  }
+  if (decision.action === "unavailable") {
+    throw createError({
+      statusCode: ENSURE_UNAVAILABLE_STATUS,
+      statusMessage: ENSURE_UNAVAILABLE_TEXT,
+    });
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a server route or handler of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `303` to
+ * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
+ * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
+ * in, so it is called ensureUnauthenticated.
+ *
+ * @param event - The current H3 event.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @throws The H3 error that stops the request, when the visitor is signed in.
+ * @example
+ * ```ts
+ * import { ensureUnauthenticated } from "@zitadel/sdk-nuxt/server";
+ *
+ * export default defineEventHandler((event) => {
+ *   ensureUnauthenticated(event);
+ *   return { ok: true };
+ * });
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: H3Event,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    {
+      auth: getAuth(event),
+      undecided: event.context.zitadelUndecided,
+      url: getRequestURL(event),
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    redirectAndStop(event, decision.to);
+  }
 }
