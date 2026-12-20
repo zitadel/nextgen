@@ -19,6 +19,7 @@
  * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
  * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
  * - `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD`: `ensureAuthenticated()` ran on the sign-in path itself, so a redirect to it would loop.
+ * - `E_ZITADEL_ENSURE_SESSION_UNKNOWN`: `ensureAuthenticated()` of the Next.js SDK could not judge the session, and Next.js cannot answer `503` from a page.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

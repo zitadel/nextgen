@@ -79,7 +79,9 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     requestHeaders.set("x-zitadel-auth-token", sessionToken());
     requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
     const { ensureAuthenticated } = await importAuth();
-    expect(((await thrown(() => ensureAuthenticated(OPTIONS))) as Response).status).toBe(503);
+    expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
+      code: "E_ZITADEL_ENSURE_SESSION_UNKNOWN",
+    });
   });
 });
 

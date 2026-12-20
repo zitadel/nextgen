@@ -607,9 +607,10 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * @see {@link getAuth}
  */
 export function ensureAuthenticated(
-  event: Pick<APIContext, "locals" | "url">,
+  event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
   options: ZitadelEnsureAuthenticatedOptions = {},
 ): ZitadelAuthState | { readonly redirect: Response } {
+  assertRequestPage(event);
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
     options,
@@ -656,9 +657,10 @@ export function ensureAuthenticated(
  * @see {@link ensureAuthenticated}
  */
 export function ensureUnauthenticated(
-  event: Pick<APIContext, "locals" | "url">,
+  event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
   options: ZitadelEnsureUnauthenticatedOptions = {},
 ): { readonly redirect: Response } | undefined {
+  assertRequestPage(event);
   const decision = decideEnsureUnauthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
     options,
@@ -667,4 +669,18 @@ export function ensureUnauthenticated(
     return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };
   }
   return undefined;
+}
+
+/**
+ * Refuses a page that Astro renders at build, which has no request to judge.
+ *
+ * @param event - The Astro context of the page.
+ * @throws When the page is prerendered, because every visitor would get the redirect.
+ */
+function assertRequestPage(event: Pick<APIContext, "url" | "isPrerendered">): void {
+  if (event.isPrerendered) {
+    throw new Error(
+      `${event.url.pathname} is prerendered, so ensureAuthenticated() and ensureUnauthenticated() have no request to judge. Add \`export const prerender = false\` to the page.`,
+    );
+  }
 }

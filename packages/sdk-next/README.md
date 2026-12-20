@@ -126,7 +126,7 @@ export default async function Page() {
 }
 ```
 
-`ensureAuthenticated` stops the request for a signed-out visitor and sends them to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Like `getAuth()`, it reads the request, so render it inside `<Suspense>`.
+`ensureAuthenticated` stops the request for a signed-out visitor and sends them to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. Like `getAuth()`, it reads the request, so render it inside `<Suspense>`.
 
 `ensureUnauthenticated` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged, so the sign-in can finish.
 

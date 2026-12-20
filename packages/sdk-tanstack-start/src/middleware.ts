@@ -751,6 +751,10 @@ function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
  * middleware has already read the session.
  *
  * @param context - The context a server function or route guard receives, or `undefined`.
+ * The visited URL is the one the request middleware saw. A call from a server function that the browser
+ * invokes during client-side navigation sees the `/_serverFn/` URL of that call, not the page, so `next` and the
+ * pending sign-in check are only right on a full page load. Call it from a route's server `beforeLoad` or a loader.
+ *
  * @param options - The sign-in page.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws A TanStack Router redirect (status `303`) to the sign-in page when the visitor is signed out.

@@ -5,8 +5,7 @@ import {
   checkOpaqueSessionToken,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
-  ENSURE_UNAVAILABLE_STATUS,
-  ENSURE_UNAVAILABLE_TEXT,
+  ZitadelRuntimeError,
   type ZitadelEnsureAuthenticatedOptions,
   type ZitadelEnsureUnauthenticatedOptions,
   jwtNamesProject,
@@ -265,7 +264,7 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  *
  * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `redirect()` from
  * `next/navigation` to {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in
- * `next`. When the session could not be judged it throws a `503` response and never redirects. The middleware
+ * `next`. `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose. When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. The middleware
  * hands the visited URL to the render on the internal `x-zitadel-request-url` header, so the middleware
  * `matcher` must cover the route, as it must for {@link getAuth}.
  *
@@ -274,7 +273,7 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  *
  * @param options - The sign-in page, and the verification settings of {@link getAuth}.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path, and `E_ZITADEL_ENSURE_SESSION_UNKNOWN` when the session could not be judged.
  * @example
  * ```tsx
  * import { ensureAuthenticated } from "@zitadel/sdk-next/server";
@@ -298,7 +297,10 @@ export async function ensureAuthenticated(
     redirect(decision.to);
   }
   if (decision.action === "unavailable") {
-    throw new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS });
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_SESSION_UNKNOWN",
+      "ensureAuthenticated() could not tell whether a user is signed in, so it did not redirect. Catch this error in a Route Handler to answer 503, or let the error boundary show it.",
+    );
   }
   return decision.auth;
 }

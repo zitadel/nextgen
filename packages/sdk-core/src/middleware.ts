@@ -18,6 +18,8 @@ import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
+export { ZitadelRuntimeError };
+
 /**
  * The names of the headers that a proxy must never forward to the upstream service.
  *
