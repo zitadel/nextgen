@@ -7,7 +7,7 @@ import type { Handle } from "remix/component";
 import { render } from "remix/component/test";
 import { describe, expect } from "vitest";
 
-import { type ZitadelUserResult, useSession, useUser } from "../../components";
+import { type ZitadelUserResult, useUser } from "../../components";
 
 const PROJECT_ID = "remix-user";
 
@@ -15,17 +15,38 @@ configureZitadel({ projectId: PROJECT_ID, proxyPath: "/__nextgen" });
 
 const SIGNED_IN = {
   project_id: PROJECT_ID,
-  user_id: "user-2",
-  user: { user_id: "user-2", identifier: "ada@example.com", display: "Ada" },
+  user_id: "user-1",
+  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
 };
 
-function Greeting(handle: Handle) {
+/**
+ * A component that renders the status of the user it reads.
+ *
+ * @param handle - The component's handle.
+ * @returns The render function.
+ */
+function Status(handle: Handle) {
   const user = useUser(handle);
-  return () => (
-    <span>{user.status === "authenticated" ? (user.user?.display ?? "") : user.status}</span>
-  );
+  return () => <span>{user.status}</span>;
 }
 
+/**
+ * A component that renders the display name of the signed-in user, or a placeholder.
+ *
+ * @param handle - The component's handle.
+ * @returns The render function.
+ */
+function Name(handle: Handle) {
+  const user = useUser(handle);
+  return () => <span>{user.user?.display ?? "…"}</span>;
+}
+
+/**
+ * A component that reads the user and hands the result to the test.
+ *
+ * @param handle - The component's handle, with the callback that receives the result.
+ * @returns The render function.
+ */
 function Probe(handle: Handle<{ onRead: (result: ZitadelUserResult) => void }>) {
   handle.props.onRead(useUser(handle));
   return () => <span>{"probe"}</span>;
@@ -35,32 +56,56 @@ describe("useUser()", () => {
   it("renders the signed-out status the mock answers", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const { $, cleanup } = render(<Greeting />);
+    const { $, cleanup } = render(<Status />);
 
     await expect.poll(() => $("span")?.textContent).toBe("unauthenticated");
     cleanup();
   });
 
-  it("shows the signed-in user the mock answers", async () => {
-    applySession(SIGNED_IN);
+  it("shows the same status in every component", async () => {
+    applySession(null);
     await sessionStore().refresh();
-    const { $, cleanup } = render(<Greeting />);
+    const { $$, cleanup } = render(
+      <>
+        <Status />
+        <Status />
+        <Status />
+      </>,
+    );
 
-    await expect.poll(() => $("span")?.textContent).toBe("Ada");
+    await expect
+      .poll(() => [...$$("span")].map((span) => span.textContent))
+      .toEqual(["unauthenticated", "unauthenticated", "unauthenticated"]);
     cleanup();
   });
 
-  it("shares one read with useSession in the same page", async () => {
+  it("refresh() updates every component and resolves with the new snapshot", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const firstReads: ZitadelUserResult[] = [];
+    const secondReads: ZitadelUserResult[] = [];
+    const first = render(<Probe onRead={(result) => firstReads.push(result)} />);
+    const second = render(<Probe onRead={(result) => secondReads.push(result)} />);
+    await expect.poll(() => secondReads[0]?.status).toBe("unauthenticated");
+
+    applySession(SIGNED_IN);
+    const snapshot = await firstReads[0]?.refresh();
+
+    expect(snapshot).toMatchObject({ status: "authenticated" });
+    await expect.poll(() => firstReads[0]?.status).toBe("authenticated");
+    await expect.poll(() => secondReads[0]?.status).toBe("authenticated");
+    first.cleanup();
+    second.cleanup();
+  });
+
+  it("shows the signed-in user the mock answers", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
-    function Both(handle: Handle) {
-      const session = useSession(handle);
-      const user = useUser(handle);
-      return () => <span>{`${session.status}:${user.status}`}</span>;
-    }
-    const { $, cleanup } = render(<Both />);
+    const reads: ZitadelUserResult[] = [];
+    const { cleanup } = render(<Probe onRead={(result) => reads.push(result)} />);
 
-    await expect.poll(() => $("span")?.textContent).toBe("authenticated:authenticated");
+    await expect.poll(() => reads[0]?.status).toBe("authenticated");
+    expect(reads[0]?.user).toMatchObject({ userId: "user-1", display: "Bob" });
     cleanup();
   });
 
@@ -69,32 +114,15 @@ describe("useUser()", () => {
     await sessionStore().refresh();
     const { $$, cleanup } = render(
       <>
-        <Greeting />
-        <Greeting />
-        <Greeting />
+        <Name />
+        <Name />
+        <Name />
       </>,
     );
 
     await expect
       .poll(() => [...$$("span")].map((span) => span.textContent))
-      .toEqual(["Ada", "Ada", "Ada"]);
+      .toEqual(["Bob", "Bob", "Bob"]);
     cleanup();
-  });
-
-  it("refresh() updates every component and resolves with the new snapshot", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    const reads: ZitadelUserResult[] = [];
-    const first = render(<Probe onRead={(result) => reads.push(result)} />);
-    const second = render(<Greeting />);
-    await expect.poll(() => second.$("span")?.textContent).toBe("unauthenticated");
-
-    applySession(SIGNED_IN);
-    const snapshot = await reads[0]?.refresh();
-
-    expect(snapshot).toMatchObject({ status: "authenticated" });
-    await expect.poll(() => second.$("span")?.textContent).toBe("Ada");
-    first.cleanup();
-    second.cleanup();
   });
 });

@@ -22,14 +22,11 @@ import { createZitadelMiddleware, getAuth, type ZitadelMiddleware } from "../mid
  */
 const CLIENT_ADDRESS_KEY = {};
 
-/**
- * Builds the request event Remix hands to a middleware: the request, with its cookies and headers.
- *
- * @param url - The request URL.
- * @param init - The method, headers and client address of the request.
- * @returns The request event the middleware reads and writes.
- */
-function contextFor(url: string, init: ServeInit = {}): RequestContext {
+async function serve(
+  url: string,
+  init: ServeInit = {},
+  options: ServeOptions = {},
+): Promise<Served> {
   const event = new RequestContext(
     new Request(url, { method: init.method ?? "GET", headers: init.headers }),
   );
@@ -42,15 +39,6 @@ function contextFor(url: string, init: ServeInit = {}): RequestContext {
       },
     });
   }
-  return event;
-}
-
-async function serve(
-  url: string,
-  init: ServeInit = {},
-  options: ServeOptions = {},
-): Promise<Served> {
-  const event = contextFor(url, init);
   let continued = 0;
   const response = await createZitadelMiddleware(options)(event, async () => {
     continued += 1;
@@ -76,10 +64,8 @@ function configureProject(configured?: string, environment?: string): ServeOptio
   return { projectId: configured };
 }
 
-async function readAuth(event: unknown): Promise<ZitadelAuthResult> {
-  return event instanceof RequestContext
-    ? getAuth(event)
-    : { isAuthenticated: false, session: null };
+async function readAuth(): Promise<ZitadelAuthResult> {
+  return getAuth(new RequestContext(new Request("http://localhost:3000/")));
 }
 
 function expectHandlerType(): void {

@@ -21,11 +21,11 @@ import { getMe } from "../me";
  * @returns What `getMe` resolved with for the request.
  */
 async function readMe({ url, projectId, token }: GetMeRequest): Promise<ZitadelMe | null> {
-  const headers = new Headers();
-  if (token !== null) {
-    headers.set("cookie", `${sessionCookieName({ projectId, secure: false })}=${token}`);
-  }
-  const event = new RequestContext(new Request("http://localhost:3000/account", { headers }));
+  const cookie =
+    token === null ? "" : `${sessionCookieName({ projectId, secure: false })}=${token}`;
+  const event = new RequestContext(
+    new Request("http://localhost:3000/account", { headers: { cookie } }),
+  );
   await createZitadelMiddleware({ url, projectId })(event, async () => {
     return new Response(null, { status: 204 });
   });

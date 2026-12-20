@@ -39,3 +39,17 @@ export async function renderServerLogin(props: LoginEntryProps): Promise<string>
   )) as typeof import("./login-entry");
   return web.renderToString(component.createElement(entry.LoginEntry, props));
 }
+
+/**
+ * Renders the bind harness on the server, so the hydration spec starts from the markup a server
+ * would send. The harness reads nothing on the server and stays `loading`.
+ */
+export async function renderBindHarness(): Promise<string> {
+  const vite = await serverBuild();
+  const component = await vite.ssrLoadModule("remix/component");
+  const web = await vite.ssrLoadModule("remix/component/server");
+  const harness = (await vite.ssrLoadModule(
+    "/src/__tests__/hooks/bind-harness.tsx",
+  )) as typeof import("./hooks/bind-harness");
+  return web.renderToString(component.createElement(harness.BindHarness, {}));
+}

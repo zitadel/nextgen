@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
-import { renderServerLogin } from "./src/__tests__/server-markup.node";
+import { renderBindHarness, renderServerLogin } from "./src/__tests__/server-markup.node";
 
 /** The spec that mounts the widgets this SDK re-exports, which needs a real browser. */
 const WIDGET_SPEC = "src/__tests__/components.test.ts";
@@ -57,6 +57,7 @@ export default defineConfig({
             instances: [{ browser: "chromium" }],
             commands: {
               renderServerLogin: (_context, props) => renderServerLogin(props),
+              renderBindHarness: () => renderBindHarness(),
             },
           },
         },

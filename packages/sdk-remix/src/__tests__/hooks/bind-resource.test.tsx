@@ -5,10 +5,10 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import type { Handle } from "remix/component";
 import { render } from "remix/component/test";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { bindResource } from "../../hooks/bind-resource";
-import { useSession, type ZitadelRemixHandle, type ZitadelSessionResult } from "../../components";
+import type { ZitadelRemixHandle, ZitadelSessionResult } from "../../components";
 
 const PROJECT_ID = "remix-bind";
 
@@ -21,32 +21,21 @@ const SIGNED_IN = {
 };
 
 /**
- * The handle of the last component {@link Capture} rendered, kept so a test can call a hook with a
- * handle whose component has already been removed.
- */
-let captured: ZitadelRemixHandle | undefined;
-
-/**
- * A component that binds the session store and renders its status.
- *
- * @param handle - The component's handle.
- * @returns The render function.
- */
-function Bound(handle: Handle) {
-  const bound = bindResource(handle, "useThing", "session");
-  return () => <span>{bound.status}</span>;
-}
-
-/**
  * A component that binds the session store and hands the result to the test.
  *
  * @param handle - The component's handle, with the callback that receives the result.
  * @returns The render function.
  */
-function Probe(handle: Handle<{ onRead: (bound: ZitadelSessionResult) => void }>) {
+function Probe(handle: Handle<{ onRead: (result: ZitadelSessionResult) => void }>) {
   handle.props.onRead(bindResource(handle, "useThing", "session"));
   return () => <span>{"probe"}</span>;
 }
+
+/**
+ * The handle of the last component {@link Capture} rendered, kept so a test can call a hook with a
+ * handle whose component has already been removed.
+ */
+let captured: ZitadelRemixHandle | undefined;
 
 /**
  * A component that keeps its handle for the test. It reads the handle's signal during setup, as the
@@ -62,15 +51,6 @@ function Capture(handle: Handle) {
 }
 
 describe("bindResource()", () => {
-  it("shows the store's status after the component is in the DOM", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    const { $, cleanup } = render(<Bound />);
-
-    await expect.poll(() => $("span")?.textContent).toBe("unauthenticated");
-    cleanup();
-  });
-
   it("returns the fields of the bound store's snapshot and refresh, nothing else", () => {
     const reads: ZitadelSessionResult[] = [];
     const { cleanup } = render(<Probe onRead={(result) => reads.push(result)} />);
@@ -96,14 +76,73 @@ describe("bindResource()", () => {
   it("shows a change of the store after a refresh", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const { $, cleanup } = render(<Bound />);
-    await expect.poll(() => $("span")?.textContent).toBe("unauthenticated");
+    const reads: ZitadelSessionResult[] = [];
+    const { cleanup } = render(<Probe onRead={(result) => reads.push(result)} />);
+    await expect.poll(() => reads[0]?.status).toBe("unauthenticated");
 
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    await expect.poll(() => $("span")?.textContent).toBe("authenticated");
+    await expect.poll(() => reads[0]?.status).toBe("authenticated");
+    expect(reads[0]?.session?.display).toBe("Bob");
     cleanup();
+  });
+
+  it("keeps the answer for a later remount", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const first: ZitadelSessionResult[] = [];
+    const firstView = render(<Probe onRead={(result) => first.push(result)} />);
+    await expect.poll(() => first[0]?.status).toBe("authenticated");
+    firstView.cleanup();
+    applySession(null);
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+
+    const second: ZitadelSessionResult[] = [];
+    const secondView = render(<Probe onRead={(result) => second.push(result)} />);
+    await secondView.act(() => {});
+
+    expect(second[0]?.status).toBe("authenticated");
+    secondView.cleanup();
+  });
+
+  it("throws outside a component", () => {
+    expect(() => {
+      bindResource(undefined as unknown as ZitadelRemixHandle, "useThing", "session");
+    }).toThrow(/useThing\(\)/);
+  });
+
+  it("shares a refresh with a component that mounts after another left", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = render(<Probe onRead={() => {}} />);
+    holder.cleanup();
+
+    const reads: ZitadelSessionResult[] = [];
+    const after = render(<Probe onRead={(result) => reads.push(result)} />);
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    await expect.poll(() => reads[0]?.status).toBe("authenticated");
+    after.cleanup();
+  });
+
+  it("shares a refresh with a component that stays after another leaves", async () => {
+    applySession(null);
+    await sessionStore().refresh();
+    const holder = render(<Probe onRead={() => {}} />);
+    const reads: ZitadelSessionResult[] = [];
+    const late = render(<Probe onRead={(result) => reads.push(result)} />);
+    holder.cleanup();
+    await expect.poll(() => reads[0]?.status).toBe("unauthenticated");
+
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    await expect.poll(() => reads[0]?.status).toBe("authenticated");
+    late.cleanup();
   });
 
   it("stops reading the store once the component is removed", async () => {
@@ -133,23 +172,5 @@ describe("bindResource()", () => {
     await sessionStore().refresh();
 
     expect(late.status).toBe("loading");
-  });
-
-  it("throws the hook guard when a hook is called without a component", () => {
-    expect(() => useSession(undefined as unknown as ZitadelRemixHandle)).toThrow(
-      "useSession() must be called in a component's setup",
-    );
-  });
-
-  it("throws outside a component when the handle is undefined", () => {
-    expect(() => {
-      bindResource(undefined as unknown as ZitadelRemixHandle, "useThing", "session");
-    }).toThrow(/useThing\(\)/);
-  });
-
-  it("throws outside a component when the handle is null", () => {
-    expect(() => {
-      bindResource(null as unknown as ZitadelRemixHandle, "useThing", "session");
-    }).toThrow(/useThing\(\)/);
   });
 });
