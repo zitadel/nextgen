@@ -117,6 +117,29 @@ describe("signedIn() and signedOut()", () => {
 
     expect(where(router, "").path).toBe("/profile");
   });
+
+  it("signedIn() redirects again after Back returned to the page that was left", async () => {
+    await answeredWith(null);
+    const page = window.location.href;
+    window.history.replaceState(null, "", "/start");
+    const router = createBrowserRouter([
+      { path: "/start", Component: Page },
+      { path: "/login", Component: Page },
+      { id: "profile", path: "/profile", Component: Page, loader: signedIn() },
+    ]);
+    onTestFinished(() => {
+      router.dispose();
+      window.history.replaceState(null, "", page);
+    });
+
+    await router.navigate("/profile");
+    await router.navigate(-1);
+    await expect.poll(() => router.state.location.pathname).toBe("/start");
+    await router.navigate("/profile");
+
+    expect(router.state.location.pathname).toBe("/login");
+    expect(router.state.errors).toBeNull();
+  });
 });
 
 /*
@@ -124,6 +147,7 @@ describe("signedIn() and signedOut()", () => {
  */
 describeRouteGuards({
   it,
+  projectId: PROJECT_ID,
   applySession,
   open: async (routes: readonly GuardedRoute[]) => {
     const page = window.location.href;

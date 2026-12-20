@@ -21,7 +21,8 @@ interface ZitadelLoaderArgs {
 
 /**
  * The last redirect of these guards. React Router does not tell a loader what led to it, so the
- * guards remember it until the next navigation reaches them or the browser's history changes.
+ * guards remember it until the next navigation reaches them, the browser's history entry changes
+ * or the visitor goes Back or Forward.
  */
 interface Redirected {
   /**
@@ -54,6 +55,14 @@ interface Redirected {
  * The last redirect.
  */
 let last: Redirected | undefined;
+
+// Back and Forward restore a history entry exactly, so one of them that returns to the entry a
+// redirect was made on would otherwise read as the chain of that redirect.
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    last = undefined;
+  });
+}
 
 /**
  * The browser's history entry. React Router gives every entry it adds a key of its own, so this
