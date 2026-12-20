@@ -8,7 +8,7 @@ import type { AddonPage } from "@/addon/contract";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { makeTestSession } from "@/test/session.fixture";
-import { createAppRouter } from "../router";
+import { createAppRouter } from "@/router";
 
 const fetchSession = vi.fn();
 vi.mock("@/auth/session", async (importOriginal) => {

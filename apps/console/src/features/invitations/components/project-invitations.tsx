@@ -24,7 +24,7 @@ import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
-import { type InvitationsRead, readInvitations } from "../api";
+import { type InvitationsRead, readInvitations } from "@/features/invitations/api";
 import {
   type CreatedInvitation,
   describeExpiry,
@@ -33,7 +33,7 @@ import {
   type InvitationStatus,
   inviterLabel,
   roleLabel,
-} from "../model";
+} from "@/features/invitations/model";
 import { ACTIONS, InvitationActions } from "./invitation-actions";
 import { InvitationCreatedDialog } from "./invitation-created";
 import { InviteMemberDialog } from "./invite-member-dialog";
