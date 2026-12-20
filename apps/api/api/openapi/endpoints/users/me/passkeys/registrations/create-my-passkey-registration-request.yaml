@@ -1,0 +1,18 @@
+type: object
+description: The request body for starting to add a passkey to the signed-in user's account.
+required:
+  - auth_attempt_id
+additionalProperties: false
+properties:
+  auth_attempt_id:
+    $ref: ../../../../../components/schemas/attempt-id.yaml
+  username:
+    type: string
+    description: |
+      The account label the browser shows in its credential picker. Optional:
+      when omitted, a neutral default is used.
+    example: alice@example.com
+  display_name:
+    type: string
+    description: The display name the browser shows. Optional; defaults to the username.
+    example: Alice Example

@@ -116,7 +116,7 @@ class MissingConfigurationError extends Error {
 
 /**
  * The request options of every self-scoped read. The session cookie is sent even when `proxyPath`
- * is an absolute URL on another origin, as `getSession()` sends it.
+ * is an absolute URL on another origin.
  */
 const SELF_READ_INIT: RequestInit = { credentials: "include" };
 
@@ -266,8 +266,9 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
 /**
  * Makes account stores follow the signed-in user of a session store. When a settled answer names
  * another user than the previous settled answer, signed out to signed in, signed in to signed out,
- * or one user to another, every store that `stores` returns reads again. The session's first settled
- * answer only records the user, because an account store already reads on its own first subscribe,
+ * or one user to another, every store that `stores` returns reads again. When the session's first
+ * settled answer is signed out, the stores that hold data read again. Otherwise the first answer
+ * only records the user, because an account store already reads on its own first subscribe,
  * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
  *
  * @param session - The session store to follow.
@@ -278,7 +279,7 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
  */
 export function followSession(
   session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "subscribe">,
-  stores: () => Iterable<Pick<AnyAccountStore, "refresh">>,
+  stores: () => Iterable<Pick<AnyAccountStore, "getSnapshot" | "refresh">>,
 ): () => void {
   const seen: { user: string | null | undefined } = { user: undefined };
   return session.subscribe((snapshot) => {
@@ -288,11 +289,15 @@ export function followSession(
     }
     const previous = seen.user;
     seen.user = user;
-    if (previous === undefined || previous === user) {
+    if (previous === user || (previous === undefined && user !== null)) {
       return;
     }
     for (const store of stores()) {
-      void store.refresh();
+      // With no earlier answer to compare to, only a signed-out answer says something: data that a
+      // store already holds belongs to somebody who is no longer signed in.
+      if (previous !== undefined || (user === null && store.getSnapshot().data !== null)) {
+        void store.refresh();
+      }
     }
   });
 }
@@ -300,7 +305,7 @@ export function followSession(
 /**
  * Makes the page's account stores follow the page's session store, once per page.
  */
-function followPageSession(): void {
+function followSessionStore(): void {
   if (following.started) {
     return;
   }
@@ -356,7 +361,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
     if (known) {
       return known;
     }
-    followPageSession();
+    followSessionStore();
     const definition: ZitadelStoreDefinition<ZitadelResourceSnapshot<Data<K>>> = {
       loading,
       read: async (project) => {
@@ -368,7 +373,6 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
-      readsOnSessionChange: false,
       mounted: () => {
         // A store released while a caller kept it comes back on that caller's next subscribe.
         if (!stores.has(key)) {

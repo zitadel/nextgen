@@ -35,7 +35,6 @@ beforeEach(() => {
 
 afterEach(() => {
   element.remove();
-  vi.restoreAllMocks();
   server.resetHandlers();
 });
 
@@ -153,11 +152,7 @@ describe("<zitadel-login> purpose navigation", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const fetch = globalThis.fetch;
-    vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (...args) => {
-      await pending;
-      return fetch(...args);
-    });
+    mock.delayNextSubmitUntil(pending);
 
     try {
       clickLink("register");
