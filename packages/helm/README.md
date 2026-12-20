@@ -1,6 +1,6 @@
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/zitadel)](https://artifacthub.io/packages/search?repo=zitadel)
 
-# Zitadel Nextgen
+# Zitadel
 
 ![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.0.0](https://img.shields.io/badge/AppVersion-v0.0.0-informational?style=flat-square)
 
@@ -12,7 +12,7 @@ Learn more about Zitadel by checking out the [source repository on GitHub](https
 
 ## What's in the Chart
 
-This chart deploys the Zitadel nextgen single-binary server. It includes:
+This chart deploys the Zitadel single-binary server. It includes:
 
 - A Deployment running the Zitadel server
 - An init Job (database schema migration)
