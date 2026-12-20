@@ -34,7 +34,7 @@ pnpm add @zitadel/sdk-astro@latest
 Peer deps: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`. The app renders pages on
 demand: `output: 'server'` with an adapter, or `export const prerender = false`
 on the pages that need a session. The middleware passes prerendered pages
-untouched.
+untouched, and fails the build for one that is in `protectedRoutes`.
 
 The project admits the app by its origin, so run the dev server on that port
 and keep it there: set `server: { port: 4321 }` in `astro.config.mjs` and run

@@ -93,7 +93,7 @@ if (!auth.isAuthenticated) {
 <p>Signed in as {auth.session.identifier}</p>
 ```
 
-`protectedRoutes` guards every request the middleware sees, which on Astro is every on-demand page load, including a view-transition navigation, because Astro fetches the next page from the server. A prerendered page does not run the middleware, so protect only pages that render on demand.
+`protectedRoutes` guards every request the middleware sees, which on Astro is every on-demand page load, including a view-transition navigation, because Astro fetches the next page from the server. A prerendered page is served without a session check, so a page in `protectedRoutes` must render on demand. The build fails for a prerendered one.
 
 Pass only client-safe fields from `getAuth()` to an island: island props are serialized into the page, and the result of `getAuth()` carries the session token.
 

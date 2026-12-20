@@ -365,12 +365,13 @@ async function handleAuth(
  * knows whether the visitor is signed in. Create it once per app in `src/middleware.ts`, export
  * it as `onRequest`, and compose it with your own middleware through `sequence()` from
  * `astro:middleware`. Pages that Astro renders ahead of time at build do not run it, because
- * they have no request to judge, so protect only pages that render on demand.
+ * they have no request to judge, so a page in `protectedRoutes` must render on demand: the
+ * middleware throws for a prerendered one, which fails the build.
  *
  * For each request the middleware, in order:
  *
  * 1. passes a prerendered page straight to `next`, because the page has no request headers or
- *    cookies at build time;
+ *    cookies at build time, and throws if the page matches `protectedRoutes`;
  * 2. answers `400` to any request that carries `x-zitadel-auth-token`. The header is an internal
  *    channel that only the SDK writes after verifying a session, so a client has no reason to send
  *    it, and refusing it outright is safer than removing it, because no framework's header
@@ -470,8 +471,14 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
 
   return async (event, next) => {
     // A page that Astro renders at build has no request headers or cookies,
-    // and reading them logs a warning, so it passes untouched.
+    // and reading them logs a warning, so it passes untouched. It is then
+    // served to anyone, so one that must be protected fails the build.
     if (event.isPrerendered) {
+      if (matchesRoutes(event.url.pathname, protectedRoutes)) {
+        throw new Error(
+          `${event.url.pathname} is in protectedRoutes but is prerendered, so anyone can read it. Add \`export const prerender = false\` to the page.`,
+        );
+      }
       return next();
     }
 

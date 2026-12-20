@@ -423,7 +423,7 @@ describe("a login redirect", () => {
 
 describe("a prerendered page", () => {
   it("passes to the next step without reading the request or writing the locals", async () => {
-    const event = contextFor("http://localhost:3000/admin", {}, true);
+    const event = contextFor("http://localhost:3000/about", {}, true);
     let continued = 0;
 
     const response = await createZitadelMiddleware({
@@ -438,5 +438,15 @@ describe("a prerendered page", () => {
     expect(continued).toBe(1);
     expect(await response.text()).toBe("built");
     expect(event.locals.zitadelAuth).toBeUndefined();
+  });
+
+  it("throws when the page is protected, so a build cannot publish it", async () => {
+    const event = contextFor("http://localhost:3000/admin", {}, true);
+
+    await expect(
+      createZitadelMiddleware({ protectedRoutes: ["/admin*"] })(event, async () => {
+        return new Response("built");
+      }),
+    ).rejects.toThrow("/admin is in protectedRoutes but is prerendered");
   });
 });
