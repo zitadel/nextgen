@@ -834,7 +834,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 			err = err.WithDetails(userAttributeFieldPaths(taken))
 		}
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserConflict().Code:
+	case domain.ErrUserConflict().Code,
+		domain.ErrUserPasskeysNotEnabled().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.

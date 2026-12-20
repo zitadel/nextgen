@@ -28,6 +28,7 @@ import {
   RowMenu,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -211,10 +212,10 @@ function ProjectsScreen() {
             <Table className={RESOURCE_TABLE}>
               <TableHeader>
                 <ResourceHeaderRow>
-                  <ResourceHeadCell>Name</ResourceHeadCell>
+                  <ResourceHeadCell className="min-w-55">Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
-                  <ResourceHeadCell>Created</ResourceHeadCell>
-                  <ResourceMenuHead narrow="phone" className="w-15" />
+                  <ResourceHeadCell className={RESOURCE_COLUMN.date}>Created</ResourceHeadCell>
+                  <ResourceMenuHead narrow="phone" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>

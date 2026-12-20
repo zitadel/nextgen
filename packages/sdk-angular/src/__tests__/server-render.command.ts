@@ -42,3 +42,30 @@ export async function renderServerMarkup(
   };
   return renderServer(template, bindings);
 }
+
+/**
+ * Runs a route guard in the server build, for a browser spec to assert on.
+ *
+ * @param guard - The guard to run, by name.
+ * @returns `"rendered"` when the guard lets the route through, and otherwise the message it threw.
+ */
+export async function runGuardOnServer(guard: "signedIn" | "signedOut"): Promise<string> {
+  const vite = await serverBuild();
+  const { renderGuardedServer } = (await vite.ssrLoadModule("/src/__tests__/server-render.ts")) as {
+    renderGuardedServer: typeof ServerRender.renderGuardedServer;
+  };
+  return renderGuardedServer(guard);
+}
+
+/**
+ * Renders the routed application to a server document, for a browser spec to hydrate.
+ *
+ * @returns The rendered document.
+ */
+export async function renderRoutedMarkup(): Promise<string> {
+  const vite = await serverBuild();
+  const { renderRoutedServer } = (await vite.ssrLoadModule("/src/__tests__/server-render.ts")) as {
+    renderRoutedServer: typeof ServerRender.renderRoutedServer;
+  };
+  return renderRoutedServer();
+}

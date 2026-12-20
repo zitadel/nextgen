@@ -5,7 +5,7 @@ import { chmod, copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { run, runReplayed } from "./dev-process.mjs";
+import { run, runReplayed, withWorkspaceTools } from "./dev-process.mjs";
 import { mapAll } from "./map-all.mjs";
 import {
   PUBLIC_PACKAGE_DIRS,
@@ -292,9 +292,15 @@ export async function packPublicPackages(options = {}) {
     async (dir) => {
       const manifest = await readPackageManifest(repoRoot, join(dir, "package.json"));
       await assertPublishDirectoryReady({ repoRoot, dir, manifest });
-      await runFn("corepack", ["pnpm", "--dir", dir, "pack", "--pack-destination", tarballsDir], {
+      // A bare `pnpm`, not `corepack pnpm`: every `prepack` runs publint,
+      // which packs again with the `pnpm` on PATH. Under corepack that inner
+      // pnpm refuses to switch to the pinned version (ERR_PNPM_BAD_PM_VERSION)
+      // whenever a global pnpm of another version is installed. Without a
+      // pnpm on PATH, withWorkspaceTools puts scripts/shims/pnpm there, which
+      // runs `corepack pnpm`.
+      await runFn("pnpm", ["--dir", dir, "pack", "--pack-destination", tarballsDir], {
         cwd: repoRoot,
-        env: process.env,
+        env: withWorkspaceTools(process.env, { repoRoot }),
       });
     },
     8,

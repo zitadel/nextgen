@@ -6,7 +6,8 @@
   import type { ZitadelLogoutProps } from './types';
   import { assignGiven } from './given';
   import { withDetail } from '@zitadel/sdk-core/types';
-  import { onClient, proxyPathAttr, serverOnly } from './attributes';
+    import { proxyPathAttr } from '@zitadel/sdk-core/types';
+  import { onClient, serverOnly } from './attributes';
 
   let {
     project,
@@ -81,8 +82,7 @@
   `proxy-path` attributes so server-rendered markup carries them, assigns the project handle as a
   property in the browser (the handle wins over the plain values when both are given), and
   forwards the element's `zitadel-signout` event to `onSignout`. A callback may return a promise.
-  The component registers it on the `waitUntil` of the event detail, so the widget waits for it,
-  for at most two seconds, before it navigates. Only `zitadel-signout` carries `waitUntil`.
+  Nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`.
   `theme` is assigned only when set, so an unset prop keeps the element's own default, and it is
   written as an attribute on the server together with `publishable-key`. An empty
   `postSignOutUrl` writes no attribute.

@@ -452,7 +452,7 @@ machine is neither.
   ([ADR 065](065-background-jobs.md)).
 - A role change: an editor who could manage webhooks needs the admin role.
 - A webhook's page shows the last result, not a history of attempts.
-- One new table on all three dialects. `event_sinks`, its cursors and the
+- One new table on both dialects (Postgres and SQLite). `event_sinks`, its cursors and the
   operator's export are untouched.
 - The shipper reads two sources: the operator's sinks with their cursor
   table, and webhooks with the cursor on the row.

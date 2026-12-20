@@ -17,7 +17,7 @@ import {
   RESOURCE_CELL_MUTED,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
-  RESOURCE_TABLE,
+  RESOURCE_TABLE_FIXED,
   RESOURCE_TITLE,
   ResourceEmptyRow,
   ResourceHeadCell,
@@ -27,6 +27,7 @@ import {
   ResourceRow,
   ResourceScrollCard,
   RowMenu,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -63,19 +64,6 @@ export const Route = createFileRoute("/_authed/teams/")({
   },
   component: TeamsScreen,
 });
-
-/**
- * `Status` and `Created` hold short values, so they keep 248px each and the
- * menu column 112px; `Name` takes the rest and truncates a long team name.
- * From `sm` the table is at least 974px, which leaves `Name` 366px, and the
- * card scrolls it sideways where that does not fit; the 2px are the card's
- * border, so a 1280px window fits without scrolling. A phone gives `Name`
- * 248px too, so `Status` starts on screen.
- */
-const TEAMS_TABLE = "table-fixed sm:min-w-[calc(61rem-2px)]";
-const NAME_COLUMN = "max-sm:w-62";
-const COLUMN = "w-62";
-const MENU_COLUMN = "w-28";
 
 /** Creates a team by name (`zitadel team create`). */
 const CLI_TEAM_CREATE = `${CLI} team create --name "My team"`;
@@ -157,13 +145,13 @@ function TeamsScreen() {
               <NoTeams />
             ) : (
               <ResourceScrollCard>
-                <Table className={`${TEAMS_TABLE} ${RESOURCE_TABLE}`}>
+                <Table className={`${RESOURCE_TABLE_FIXED} sm:min-w-[40rem]`}>
                   <TableHeader>
                     <ResourceHeaderRow>
-                      <ResourceHeadCell className={NAME_COLUMN}>Name</ResourceHeadCell>
-                      <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
-                      <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-                      <ResourceMenuHead narrow="phone" className={MENU_COLUMN} />
+                      <ResourceHeadCell>Name</ResourceHeadCell>
+                      <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
+                      <ResourceHeadCell className={RESOURCE_COLUMN.date}>Created</ResourceHeadCell>
+                      <ResourceMenuHead narrow="phone" />
                     </ResourceHeaderRow>
                   </TableHeader>
                   <TableBody>
