@@ -1,0 +1,111 @@
+import { applySession } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+
+const ISSUER = "http://issuer.test";
+const PROJECT = "proj-1";
+const OPTIONS = { url: ISSUER, projectId: PROJECT };
+
+const requestHeaders = new Map<string, string>();
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(() =>
+    Promise.resolve({
+      get: (name: string) => requestHeaders.get(name) ?? null,
+    }),
+  ),
+}));
+
+function sessionToken(): string {
+  const header = Buffer.from(JSON.stringify({ alg: "A256GCMKW", enc: "A256GCM" })).toString(
+    "base64url",
+  );
+  return `${header}.enckey.iv.ciphertext.tag`;
+}
+
+async function importAuth() {
+  return import("../auth.js");
+}
+
+async function thrown(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+beforeEach(() => {
+  requestHeaders.clear();
+  vi.resetModules();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("ensureAuthenticated", { timeout: 30_000 }, () => {
+  it("returns the state of a signed-in visitor", async () => {
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
+    requestHeaders.set("x-zitadel-auth-token", sessionToken());
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
+    const { ensureAuthenticated } = await importAuth();
+    expect(await ensureAuthenticated(OPTIONS)).toMatchObject({
+      isAuthenticated: true,
+      session: { userId: "user-1" },
+    });
+  });
+
+  it("redirects a signed-out visitor to the login page with next", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports?tab=open");
+    const { ensureAuthenticated } = await importAuth();
+    expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
+      digest: expect.stringContaining("/login?next=%2Freports%3Ftab%3Dopen"),
+    });
+  });
+
+  it("does not redirect when the session could not be judged", async ({ mock }) => {
+    mock.refuseNextSessionRead(500, { error: "boom" });
+    requestHeaders.set("x-zitadel-auth-token", sessionToken());
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
+    const { ensureAuthenticated } = await importAuth();
+    expect(((await thrown(() => ensureAuthenticated(OPTIONS))) as Response).status).toBe(503);
+  });
+});
+
+describe("ensureUnauthenticated", { timeout: 30_000 }, () => {
+  it("sends a signed-in visitor to redirectTo", async () => {
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
+    requestHeaders.set("x-zitadel-auth-token", sessionToken());
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/login");
+    const { ensureUnauthenticated } = await importAuth();
+    expect(await thrown(() => ensureUnauthenticated({ ...OPTIONS, redirectTo: "/home" }))).toMatchObject({
+      digest: expect.stringContaining("/home"),
+    });
+  });
+
+  it("leaves a signed-out visitor on the page", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/login");
+    const { ensureUnauthenticated } = await importAuth();
+    expect(await thrown(() => ensureUnauthenticated(OPTIONS))).toBeUndefined();
+  });
+});

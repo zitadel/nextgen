@@ -1,5 +1,8 @@
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -9,6 +12,10 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -85,6 +92,14 @@ export interface ZitadelSolidFetchEvent {
      * `getMe` then answers `null`.
      */
     zitadelConnection?: ZitadelServerConnection;
+    /**
+     * Whether the backend gave no verdict on this request's session.
+     *
+     * The middleware writes it beside `zitadelAuth`. {@link ensureAuthenticated} reads it so it
+     * never sends a visitor who may be signed in to the login page. It is absent where
+     * `zitadelAuth` is.
+     */
+    zitadelUndecided?: boolean;
   };
   /**
    * The direct client address, when the platform adapter resolves one.
@@ -368,6 +383,7 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelUndecided = undecided;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
   // A dead session's cookie is cleared so the browser stops replaying it (each
   // replay costs a backend session check), and a session of this project still

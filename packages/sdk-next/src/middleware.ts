@@ -171,9 +171,9 @@ export async function zitadelMiddleware(
 
   assertLoginPath(loginPath);
 
-  // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
-  // request that carries it, on every route, before anything else runs.
-  if (req.headers.has("x-zitadel-auth-token")) {
+  // Clients never send x-zitadel-auth-token or x-zitadel-request-url: they are an internal
+  // channel. Refuse any request that carries one, on every route, before anything else runs.
+  if (req.headers.has("x-zitadel-auth-token") || req.headers.has("x-zitadel-request-url")) {
     return new Response("Bad Request", { status: 400 });
   }
 
@@ -391,7 +391,10 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
 
   let response: NextResponse;
   if (auth.isAuthenticated) {
-    const tunnelled = tunnelHeaders(req, { "x-zitadel-auth-token": auth.session.token });
+    const tunnelled = tunnelHeaders(req, {
+      "x-zitadel-auth-token": auth.session.token,
+      "x-zitadel-request-url": req.url,
+    });
     response = NextResponse.next({ request: { headers: tunnelled } });
   } else if (undecided && isProtected) {
     // The backend could not say whether the session is live. The user may well
@@ -401,7 +404,10 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
   } else if (isProtected) {
     response = NextResponse.redirect(loginRedirectUrl(loginPath, req.url), { status: 302 });
   } else {
-    const tunnelled = tunnelHeaders(req, { "x-zitadel-auth-token": unchecked ?? "" });
+    const tunnelled = tunnelHeaders(req, {
+      "x-zitadel-auth-token": unchecked ?? "",
+      "x-zitadel-request-url": req.url,
+    });
     response = NextResponse.next({ request: { headers: tunnelled } });
   }
 

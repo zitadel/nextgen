@@ -1,6 +1,9 @@
 import type { APIContext } from "astro";
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -10,6 +13,10 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -81,6 +88,13 @@ declare global {
        * turns the missing case into a signed-out result.
        */
       zitadelAuth?: ZitadelAuthResult;
+      /**
+       * Whether the backend gave no verdict on the session of the current request.
+       *
+       * The middleware writes it beside {@link Locals.zitadelAuth}. {@link ensureAuthenticated} reads it so
+       * it never sends a visitor who may be signed in to the login page.
+       */
+      zitadelUndecided?: boolean;
       /**
        * The backend and the project the middleware judged the session of the current request by.
        *
@@ -316,6 +330,7 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelUndecided = undecided;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
   const setCookies = sessionCookies.map(serializeSessionCookie);
 
@@ -555,4 +570,101 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  */
 export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
   return event.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * Stops a signed-out request inside a page, endpoint or action, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor gets a `303` response whose `Location` is
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the session
+ * could not be judged it gets a `503` response with the body `Service Unavailable` and never a redirect.
+ *
+ * This is the one framework-specific difference from the SvelteKit `ensureAuthenticated`. Astro cannot throw
+ * a redirect out of a page, so the function returns the response instead, under the field `redirect`, and the
+ * caller returns it. The field holds a response for a redirect and also for the `503`, because both stop the
+ * request in the same way. The `303` is set explicitly rather than taken from `Astro.redirect()`, which
+ * answers `302`, so the answer matches the other SDKs.
+ *
+ * Naming: Takes the framework's own request context and stops the request when the visitor is signed out, so it
+ * is called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
+ *
+ * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
+ * @param options - The sign-in page.
+ * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @example
+ * ```astro
+ * ---
+ * import { ensureAuthenticated } from "@zitadel/sdk-astro/server";
+ *
+ * const guard = ensureAuthenticated(Astro);
+ * if ("redirect" in guard) {
+ *   return guard.redirect;
+ * }
+ * ---
+ * <p>Hello {guard.session.userId}</p>
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: Pick<APIContext, "locals" | "url">,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState | { readonly redirect: Response } {
+  const decision = decideEnsureAuthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };
+  }
+  if (decision.action === "unavailable") {
+    return {
+      redirect: new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS }),
+    };
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a sign-in page, and lets a signed-out one stay.
+ *
+ * A signed-in visitor gets a `303` response whose `Location` is {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
+ * A request with a sign-in pending (`auth_request` or `flow`), a signed-out visitor and a session that could not be
+ * judged all stay, and the function returns `undefined`.
+ *
+ * As with {@link ensureAuthenticated}, the response is returned under the field `redirect` rather than thrown,
+ * because Astro cannot throw a redirect out of a page. The caller returns `redirect` when it is present.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it returns the response that stops the request when the
+ * visitor is signed in.
+ *
+ * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
+ * @param options - The page a signed-in visitor is sent to.
+ * @returns `{ redirect }` holding the response to return from the page, or `undefined` when the visitor stays.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```astro
+ * ---
+ * import { ensureUnauthenticated } from "@zitadel/sdk-astro/server";
+ *
+ * const guard = ensureUnauthenticated(Astro);
+ * if (guard) {
+ *   return guard.redirect;
+ * }
+ * ---
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: Pick<APIContext, "locals" | "url">,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): { readonly redirect: Response } | undefined {
+  const decision = decideEnsureUnauthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };
+  }
+  return undefined;
 }

@@ -1,5 +1,8 @@
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -9,6 +12,10 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -413,6 +420,13 @@ async function proxyResponse(
 const SHARED_MAP_KEY = "zitadelAuth";
 
 /**
+ * The key under which the handler stores whether the backend gave no verdict on the session, on
+ * {@link ZitadelQwikRequestEvent.sharedMap}, beside the auth result. {@link ensureAuthenticated}
+ * reads it so it never sends a visitor who may be signed in to the login page.
+ */
+const UNDECIDED_SHARED_MAP_KEY = "zitadelUndecided";
+
+/**
  * The key under which the backend and the project the handler judged the session by are stored on
  * {@link ZitadelQwikRequestEvent.sharedMap}, beside the auth result, so `getMe` reads the signed-in
  * user's data from the same backend for the same project.
@@ -483,6 +497,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
   );
 
   ev.sharedMap.set(SHARED_MAP_KEY, auth);
+  ev.sharedMap.set(UNDECIDED_SHARED_MAP_KEY, undecided);
   ev.sharedMap.set(CONNECTION_SHARED_MAP_KEY, {
     url: verification.url,
     projectId: verification.projectId,
