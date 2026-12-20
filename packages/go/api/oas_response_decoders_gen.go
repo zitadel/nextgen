@@ -6797,7 +6797,7 @@ func decodeCreateMyPasskeyRegistrationResponse(resp *http.Response) (res CreateM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BeginUserPasskeyRegistrationResponse
+			var response CreateMyPasskeyRegistrationResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7502,7 +7502,7 @@ func decodeCreateMyPlatformPasskeyRegistrationResponse(resp *http.Response) (res
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BeginUserPasskeyRegistrationResponse
+			var response CreateMyPasskeyRegistrationResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

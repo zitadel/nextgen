@@ -227,7 +227,7 @@ var (
 		"GET": "Authorization",
 	}
 	rn38AllowedHeaders = map[string]string{
-		"POST": "Origin",
+		"POST": "Content-Type,Origin",
 	}
 	rn16AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
@@ -530,7 +530,7 @@ var (
 		"GET": "Authorization",
 	}
 	rn35AllowedHeaders = map[string]string{
-		"POST": "Origin",
+		"POST": "Content-Type,Origin",
 	}
 	rn14AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
@@ -3149,7 +3149,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 																	s.notAllowed(w, r, notAllowedParams{
 																		allowedMethods: "POST",
 																		allowedHeaders: rn38AllowedHeaders,
-																		acceptPost:     "",
+																		acceptPost:     "application/json",
 																		acceptPatch:    "",
 																	})
 																}
@@ -6627,7 +6627,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 																	s.notAllowed(w, r, notAllowedParams{
 																		allowedMethods: "POST",
 																		allowedHeaders: rn35AllowedHeaders,
-																		acceptPost:     "",
+																		acceptPost:     "application/json",
 																		acceptPatch:    "",
 																	})
 																}
@@ -9942,7 +9942,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 																switch method {
 																case "POST":
 																	r.name = CreateMyPlatformPasskeyRegistrationOperation
-																	r.summary = "Begin registering a passkey for me on the platform"
+																	r.summary = "Begin adding a passkey to my account on the platform"
 																	r.operationID = "createMyPlatformPasskeyRegistration"
 																	r.operationGroup = ""
 																	r.pathPattern = "/platform/users/me/passkeys/registrations"
@@ -9976,7 +9976,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 																	switch method {
 																	case "POST":
 																		r.name = CompleteMyPlatformPasskeyRegistrationOperation
-																		r.summary = "Finish registering a passkey for me on the platform"
+																		r.summary = "Finish adding a passkey to my account on the platform"
 																		r.operationID = "completeMyPlatformPasskeyRegistration"
 																		r.operationGroup = ""
 																		r.pathPattern = "/platform/users/me/passkeys/registrations/{registration_id}"
@@ -13327,7 +13327,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 																switch method {
 																case "POST":
 																	r.name = CreateMyPasskeyRegistrationOperation
-																	r.summary = "Begin registering a passkey for me"
+																	r.summary = "Begin adding a passkey to my account"
 																	r.operationID = "createMyPasskeyRegistration"
 																	r.operationGroup = ""
 																	r.pathPattern = "/projects/{project_id}/users/me/passkeys/registrations"
@@ -13361,7 +13361,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 																	switch method {
 																	case "POST":
 																		r.name = CompleteMyPasskeyRegistrationOperation
-																		r.summary = "Finish registering a passkey for me"
+																		r.summary = "Finish adding a passkey to my account"
 																		r.operationID = "completeMyPasskeyRegistration"
 																		r.operationGroup = ""
 																		r.pathPattern = "/projects/{project_id}/users/me/passkeys/registrations/{registration_id}"

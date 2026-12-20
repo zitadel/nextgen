@@ -334,22 +334,15 @@ func decodeCancelInvitationParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // CompleteMyPasskeyRegistrationParams is parameters of completeMyPasskeyRegistration operation.
 type CompleteMyPasskeyRegistrationParams struct {
-	// The `registration_id` that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`)
-	// returns.
-	RegistrationID AttemptID
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /users/{user_id}/passkeys/registrations`) returns.
+	RegistrationID AttemptID
 }
 
 func unpackCompleteMyPasskeyRegistrationParams(packed middleware.Parameters) (params CompleteMyPasskeyRegistrationParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "registration_id",
-			In:   "path",
-		}
-		params.RegistrationID = packed[key].(AttemptID)
-	}
 	{
 		key := middleware.ParameterKey{
 			Name: "project_id",
@@ -357,70 +350,17 @@ func unpackCompleteMyPasskeyRegistrationParams(packed middleware.Parameters) (pa
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "registration_id",
+			In:   "path",
+		}
+		params.RegistrationID = packed[key].(AttemptID)
+	}
 	return params
 }
 
 func decodeCompleteMyPasskeyRegistrationParams(args [2]string, argsEscaped bool, r *http.Request) (params CompleteMyPasskeyRegistrationParams, _ error) {
-	// Decode path: registration_id.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "registration_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotRegistrationIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRegistrationIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.RegistrationID = AttemptID(paramsDotRegistrationIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.RegistrationID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "registration_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -481,13 +421,73 @@ func decodeCompleteMyPasskeyRegistrationParams(args [2]string, argsEscaped bool,
 			Err:  err,
 		}
 	}
+	// Decode path: registration_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "registration_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotRegistrationIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotRegistrationIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.RegistrationID = AttemptID(paramsDotRegistrationIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.RegistrationID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "registration_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
 // CompleteMyPlatformPasskeyRegistrationParams is parameters of completeMyPlatformPasskeyRegistration operation.
 type CompleteMyPlatformPasskeyRegistrationParams struct {
-	// The `registration_id` that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`)
-	// returns.
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /users/{user_id}/passkeys/registrations`) returns.
 	RegistrationID AttemptID
 }
 
@@ -1764,9 +1764,10 @@ type CreateMyPasskeyRegistrationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// Standard browser `Origin` header. Its host becomes the passkey's relying party. Browsers send it
-	// automatically; a request without it is refused.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 func unpackCreateMyPasskeyRegistrationParams(packed middleware.Parameters) (params CreateMyPasskeyRegistrationParams) {
@@ -1782,9 +1783,7 @@ func unpackCreateMyPasskeyRegistrationParams(packed middleware.Parameters) (para
 			Name: "Origin",
 			In:   "header",
 		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
+		params.Origin = packed[key].(url.URL)
 	}
 	return params
 }
@@ -1859,28 +1858,23 @@ func decodeCreateMyPasskeyRegistrationParams(args [1]string, argsEscaped bool, r
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.Origin.SetTo(paramsDotOriginVal)
+
+				c, err := conv.ToURL(val)
+				if err != nil {
+					return err
+				}
+
+				params.Origin = c
 				return nil
 			}); err != nil {
 				return err
 			}
+		} else {
+			return err
 		}
 		return nil
 	}(); err != nil {
@@ -1895,9 +1889,10 @@ func decodeCreateMyPasskeyRegistrationParams(args [1]string, argsEscaped bool, r
 
 // CreateMyPlatformPasskeyRegistrationParams is parameters of createMyPlatformPasskeyRegistration operation.
 type CreateMyPlatformPasskeyRegistrationParams struct {
-	// Standard browser `Origin` header. Its host becomes the passkey's relying party. Browsers send it
-	// automatically; a request without it is refused.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 func unpackCreateMyPlatformPasskeyRegistrationParams(packed middleware.Parameters) (params CreateMyPlatformPasskeyRegistrationParams) {
@@ -1906,9 +1901,7 @@ func unpackCreateMyPlatformPasskeyRegistrationParams(packed middleware.Parameter
 			Name: "Origin",
 			In:   "header",
 		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
+		params.Origin = packed[key].(url.URL)
 	}
 	return params
 }
@@ -1923,28 +1916,23 @@ func decodeCreateMyPlatformPasskeyRegistrationParams(args [0]string, argsEscaped
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.Origin.SetTo(paramsDotOriginVal)
+
+				c, err := conv.ToURL(val)
+				if err != nil {
+					return err
+				}
+
+				params.Origin = c
 				return nil
 			}); err != nil {
 				return err
 			}
+		} else {
+			return err
 		}
 		return nil
 	}(); err != nil {

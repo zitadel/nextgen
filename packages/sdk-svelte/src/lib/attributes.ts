@@ -10,15 +10,6 @@ export function onClient<T>(value: T): T | undefined {
 }
 
 /**
- * An empty proxy path as `/`. A widget treats an empty `proxy-path` attribute
- * as unset and falls back to its default path, while `/` survives that and
- * normalizes to the site root.
- */
-export function proxyPathAttr(path: string | undefined): string | undefined {
-  return path === "" ? "/" : path;
-}
-
-/**
  * Returns the given attributes on the server and none in the browser.
  *
  * A prop the element has a property for, such as `variant`, `theme`, `lang` or `heading`, is
@@ -31,12 +22,4 @@ export function serverOnly(
   attributes: Record<string, string | undefined>,
 ): Record<string, string | undefined> {
   return typeof document === "undefined" ? attributes : {};
-}
-
-/**
- * A boolean prop as a boolean attribute: present, as an empty string, when `true`, otherwise
- * omitted.
- */
-export function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
 }

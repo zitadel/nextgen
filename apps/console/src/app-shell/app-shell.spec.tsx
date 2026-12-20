@@ -51,16 +51,16 @@ vi.mock("@/addon", () => ({
 // other list, the account's.
 const NAV_ORDER = [
   "Overview",
+  "Users",
   "Teams",
   "Applications",
-  "Users",
   "User schemas",
+  "Authentication",
   "Login flows",
   "Branding",
   "Deployments",
-  "Authentication",
   "Events",
-  "Settings",
+  "Project settings",
 ];
 // The root's list (D42) for someone who holds nothing on the platform project:
 // Projects, the spine, then Settings. No project's screens: those are reached
@@ -71,14 +71,14 @@ const ACCOUNT_ORDER = ["Projects", "Settings"];
 // is Projects) and its Settings pages join the root's Settings list.
 const PLATFORM_ROOT_ORDER = [
   "Projects",
+  "Users",
   "Teams",
   "Applications",
-  "Users",
   "User schemas",
+  "Authentication",
   "Login flows",
   "Branding",
   "Deployments",
-  "Authentication",
   "Events",
   "Settings",
 ];
@@ -88,8 +88,8 @@ const SETTINGS_ORDER = ["Settings", "Invoices"];
 // For someone who may act on the platform project, its own Settings pages
 // come first: that project is the root (D42).
 const PLATFORM_SETTINGS_ORDER = ["Settings", "General", "Members", "Invoices"];
-// The project's Settings list (D40): the heading that leads back, then its pages.
-const PROJECT_SETTINGS_ORDER = ["Settings", "General", "Members"];
+// The project's settings list (D40): the heading that leads back, then its pages.
+const PROJECT_SETTINGS_ORDER = ["Project settings", "General", "Members"];
 // Absent for two different reasons, both deliberate:
 //   - the first three have no endpoint at all
 //   - Sessions was built, but `POST /sessions/query` answers 501 (#699)
@@ -242,7 +242,7 @@ describe("app shell navigation", () => {
       .getAllByRole("link")
       .filter((link) => link.querySelector("[data-opens-list]"))
       .map((link) => link.textContent?.trim());
-    expect(arrowed).toEqual(["Events", "Settings"]);
+    expect(arrowed).toEqual(["Events", "Project settings"]);
   });
 
   it("draws the home, Projects, in the frame every screen has", async () => {
@@ -1050,11 +1050,11 @@ describe("project settings view", () => {
     );
   });
 
-  it("opens the project's Settings list from its Settings row, on General", async () => {
+  it("opens the project's settings list from its Project settings row, on General", async () => {
     const router = renderShell();
     const primary = within(await screen.findByRole("navigation", { name: "Primary" }));
 
-    await userEvent.click(primary.getByRole("link", { name: "Settings" }));
+    await userEvent.click(primary.getByRole("link", { name: "Project settings" }));
 
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/project/general"));
     const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
@@ -1084,11 +1084,11 @@ describe("project settings view", () => {
     expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
   });
 
-  it("goes back up to the project's list from the Settings heading", async () => {
+  it("goes back up to the project's list from the Project settings heading", async () => {
     const router = renderShell(scopedPath("/project/members", "proj_1"));
     const nav = within(await screen.findByRole("navigation", { name: "Project settings" }));
     // Named for where it leads, as Events' heading is: the project's landing.
-    const heading = nav.getByRole("link", { name: "Settings: back to the project" });
+    const heading = nav.getByRole("link", { name: "Project settings: back to the project" });
     expect(heading).toHaveAttribute("href", scopedPath("/", "proj_1"));
 
     await userEvent.click(heading);
@@ -1199,14 +1199,14 @@ describe("team switcher", () => {
     expect(screen.queryByRole("button", { name: "Switch team" })).not.toBeInTheDocument();
   });
 
-  it("names the open team and switches to another", async () => {
+  it("names the open team, and keeps Team settings open when switching to another", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
       http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
     );
-    const router = renderShell(scopedPath("/teams/team_a", "proj_1"));
+    const router = renderShell(scopedPath("/teams/team_a/settings", "proj_1"));
     const switcher = await screen.findByRole("button", { name: "Switch team" });
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
 
@@ -1215,11 +1215,13 @@ describe("team switcher", () => {
     expect(list.getByText("Acme Inc").closest("li")).toHaveAttribute("aria-current", "true");
     await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
 
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/settings"),
+    );
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
   });
 
-  it("keeps the team's page when switching to another team", async () => {
+  it("keeps Users open when switching to another team", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
       http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
@@ -1301,7 +1303,9 @@ describe("team switcher", () => {
     await userEvent.click(within(drawer).getByRole("button", { name: "Add team" }));
 
     expect(created).toEqual([{ name: "Acme Labs" }]);
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_new"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_new/users"),
+    );
   });
 });
 
@@ -1914,15 +1918,14 @@ describe("search", () => {
     await userEvent.type(field, "invo");
     expect(await dialog.findByRole("option", { name: /^Invoices/ })).toHaveTextContent("Settings");
 
-    // The project's Settings is a list too (D40): its pages stand in for it,
-    // marked Settings and then the project, which is what tells them apart
-    // from the root's Settings page. The project's come first.
+    // The project's settings are a list too (D40): its pages stand in for it,
+    // marked Project settings and then the project. The project's come first.
     await userEvent.clear(field);
     await userEvent.type(field, "sett");
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
-        "General · Settings · console-dev",
-        "Members · Settings · console-dev",
+        "General · Project settings · console-dev",
+        "Members · Project settings · console-dev",
         "Invoices · Settings",
       ]),
     );
@@ -1977,7 +1980,9 @@ describe("search", () => {
       types: ["team", "application", "schema", "flow_definition", "connection"],
       limit_per_type: 5,
     });
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s/users"),
+    );
   });
 
   it("asks for users only once there is enough to match them by", async () => {
@@ -2243,7 +2248,9 @@ describe("search", () => {
       "sup",
     );
     await userEvent.click(await dialog.findByRole("option", { name: /Support/ }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s/users"),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "Search…" }));
     dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
@@ -2946,7 +2953,9 @@ describe("search", () => {
       ]),
     );
     await userEvent.click(dialog.getByRole("option", { name: /Delta/ }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_d"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_d/users"),
+    );
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" });
   });
 });

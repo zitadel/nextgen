@@ -58,10 +58,10 @@ type Screen = {
 
 const SCREENS: Screen[] = [
   { name: "Projects", path: "/projects" },
-  { name: "Settings — General", path: "/project/general" },
-  { name: "Settings — Members", path: "/project/members" },
+  { name: "Project settings — General", path: "/project/general" },
+  { name: "Project settings — Members", path: "/project/members" },
   { name: "Teams", path: "/teams" },
-  { name: "Team detail", path: "/teams", firstRow: "/teams/" },
+  { name: "Team users", path: "/teams", firstRow: "/teams/" },
   { name: "Users", path: "/users" },
   { name: "User detail", path: "/users", firstRow: "/users/" },
   {

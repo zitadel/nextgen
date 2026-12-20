@@ -24,7 +24,7 @@ export class Greeting {
 }
 ```
 
-Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `user`, `error` and `isRefreshing` are read-only signals, so you read them as `user.status()`.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `user`, `error` and `isRefreshing` are read-only signals, so you read them as `user.status()`.
 
 ## Setup
 

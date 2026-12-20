@@ -10,6 +10,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
@@ -134,7 +135,7 @@ func TestFlowCreateUserWithPassword_PreMintsSharedUserID(t *testing.T) {
 	require.NotNil(t, password)
 	assert.Equal(t, "user_premint01", created.ID, "create and password must share the pre-minted id")
 	assert.Equal(t, "user_premint01", password.UserID)
-	assert.Equal(t, "hash-s3cret", password.EncodedHash)
+	assert.Equal(t, domaintest.Hashed(t, "hash-s3cret"), password.EncodedHash)
 
 	require.Len(t, recordedFactors, 2)
 	userFactor, ok := recordedFactors[0].(*domain.AuthFactorUser)

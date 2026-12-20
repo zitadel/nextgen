@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { afterEach, test } from "vitest";
 
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
 import { APP_RELEASE_PACKAGES } from "../../../scripts/release-manifest.mjs";
+// @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
+import { withWorkspaceTools } from "../../../scripts/dev-process.mjs";
 import {
   localRegistryPaths,
   localRegistryPort,
@@ -65,7 +67,7 @@ test("prepares local package tarballs and publishes them to Verdaccio", async ()
 
   assert.ok(
     logs.includes(
-      "building release npm tarballs for @zitadel/cli, @zitadel/server, @zitadel/server-linux-x64, @zitadel/server-linux-arm64, @zitadel/server-darwin-x64, @zitadel/server-darwin-arm64, @zitadel/server-win32-x64, @zitadel/api, @zitadel/config, @zitadel/components, @zitadel/sdk-core, @zitadel/sdk-next, @zitadel/sdk-nuxt, @zitadel/sdk-react, @zitadel/sdk-vue, @zitadel/sdk-angular, @zitadel/sdk-solid, @zitadel/sdk-svelte, @zitadel/sdk-qwik, @zitadel/sdk-sveltekit, @zitadel/sdk-solid-start, @zitadel/sdk-qwik-router, @zitadel/sdk-tanstack-start, @zitadel/testing",
+      "building release npm tarballs for @zitadel/cli, @zitadel/server, @zitadel/server-linux-x64, @zitadel/server-linux-arm64, @zitadel/server-darwin-x64, @zitadel/server-darwin-arm64, @zitadel/server-win32-x64, @zitadel/api, @zitadel/config, @zitadel/components, @zitadel/sdk-core, @zitadel/sdk-next, @zitadel/sdk-nuxt, @zitadel/sdk-react, @zitadel/sdk-vue, @zitadel/sdk-angular, @zitadel/sdk-solid, @zitadel/sdk-svelte, @zitadel/sdk-qwik, @zitadel/sdk-sveltekit, @zitadel/sdk-astro, @zitadel/sdk-remix, @zitadel/sdk-solid-start, @zitadel/sdk-qwik-router, @zitadel/sdk-tanstack-start, @zitadel/testing",
     ),
     logs.join("\n"),
   );
@@ -200,7 +202,8 @@ test("builds and packs only what a generated app installs for the app package se
   const workDir = await mkdtemp(join(tmpdir(), "zitadel-local-registry-"));
   tempDirs.push(workDir);
   const paths = localRegistryPaths(workDir);
-  const env = { PATH: "/bin" };
+  // A PATH dir that does not exist, so no host pnpm decides whether the shim goes on.
+  const env = { PATH: join(repoRoot, "no-pnpm-here") };
   const runCalls = [];
   const packs = [];
 
@@ -231,13 +234,15 @@ test("builds and packs only what a generated app installs for the app package se
   });
   assert.ok(!runCalls.some((call) => call.args.includes("@zitadel/release#pack")));
   assert.deepEqual(
-    packs.map((call) => call.args[2]).sort(),
+    packs.map((call) => call.args[1]).sort(),
     APP_RELEASE_PACKAGES.map((pkg) => pkg.dir).sort(),
   );
   for (const call of packs) {
-    assert.equal(call.command, "corepack");
-    assert.deepEqual(call.args.slice(3), ["pack", "--pack-destination", paths.tarballsDir]);
-    assert.equal(call.options.env, env);
+    assert.equal(call.command, "pnpm");
+    assert.deepEqual(call.args.slice(2), ["pack", "--pack-destination", paths.tarballsDir]);
+    assert.deepEqual(call.options.env, withWorkspaceTools(env, { repoRoot }));
+    // With no pnpm on PATH, the shim that runs `corepack pnpm` stands in for it.
+    assert.equal(call.options.env.PATH.split(delimiter)[0], join(repoRoot, "scripts", "shims"));
   }
   assert.deepEqual(
     runCalls.find((call) => call.args[0] === "e2e/journey/scripts/verify-tarballs.mjs").args,
@@ -278,7 +283,7 @@ test("packs a CI journey's own set from the builds turbo ran, without a turbo ru
   });
 
   assert.ok(!runCalls.some((call) => call.command === "turbo"));
-  assert.deepEqual(packs.map((call) => call.args[2]).sort(), packageDirs);
+  assert.deepEqual(packs.map((call) => call.args[1]).sort(), packageDirs);
   assert.deepEqual(
     runCalls.find((call) => call.args[0] === "e2e/journey/scripts/verify-tarballs.mjs").args,
     [
@@ -310,7 +315,7 @@ test("copies the tarballs every journey shares and packs only the journey's own"
       runCalls.push({ command, args });
     },
     runCapture: async (_command, args) => {
-      packs.push(args[2]);
+      packs.push(args[1]);
       return { stdout: "", stderr: "" };
     },
     shared: { dirs: ["apps/cli"], tarballsDir: sharedDir },

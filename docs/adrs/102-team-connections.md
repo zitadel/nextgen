@@ -2,6 +2,10 @@
 
 > **Status:** Proposed
 > **Date:** 2026-12-07
+> **Amendment (2026-12-17):** uses the names from the rename of identity
+> providers to connections (#4116, #4118, #4120): `/connections`,
+> `publishConnection`, the `connection` document, `zitadel connection create`
+> and `.zitadel/connections/`. No decision changed.
 > **Context:** Enterprise SSO: one OIDC provider per customer Team
 > ([#3354](https://github.com/zitadel/nextgen/issues/3354),
 > [#3408](https://github.com/zitadel/nextgen/issues/3408)).
@@ -10,7 +14,7 @@
 > §11. ADR 081 leaves two things to the IdP design: the connection that
 > belongs to a Team, and the field on the step. This ADR decides both. The
 > text of ADR 081 stays as it is.
-> **Amends:** [ADR 094](094-project-permission-model.md) §5 (`publishIdp` takes a
+> **Amends:** [ADR 094](094-project-permission-model.md) §5 (`publishConnection` takes a
 > secret, §1) and §7 (one more way to a Team membership, §6 and §7). ADR 094
 > carries an amendment note.
 > **Related:** [ADR 024](024-user-team-lifecycle-ownership.md),
@@ -64,10 +68,10 @@ The connection document gets an optional `team_id`. A connection with a
 connection**, which is what exists today.
 
 ```http
-POST /projects/proj_01K9…/idps HTTP/1.1
+POST /projects/proj_01K9…/connections HTTP/1.1
 
 {
-  "idp": {
+  "connection": {
     "slug": "acme-okta",
     "protocol": "oidc",
     "display_name": "Acme Okta",
@@ -79,7 +83,7 @@ POST /projects/proj_01K9…/idps HTTP/1.1
 }
 ```
 
-- A team connection has no file in `.zitadel/idps/`, and it can only be created with `POST /projects/{project_id}/idps`, the call behind `zitadel idp create`.
+- A team connection has no file in `.zitadel/connections/`, and it can only be created with `POST /projects/{project_id}/connections`, the call behind `zitadel connection create`.
   So, a connection file with `team_id` will be rejected by `zitadel deploy`. The server refuses it too: `buildRelease` and `createRelease` do not accept a team connection.
 
 - The `team_id` indicates a team under the same project. The server checks at write time that the Team exists and is active.
@@ -87,19 +91,19 @@ POST /projects/proj_01K9…/idps HTTP/1.1
 - Due to users getting a membership in the team, the team ID cannot be altered after it is written. A new revision cannot add it, change it or remove it. This prevents users being moved without notice to a different team.
 
 - A slug stays unique in the Project, across both kinds of connection. The
-  caller of `POST /projects/{project_id}/idps` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
+  caller of `POST /projects/{project_id}/connections` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
 
 - Writing requires `editor` role on the Project. The operation also carries the client secret of the provider, in a field
-  beside the `idp` document. The server stores it encrypted with the
+  beside the `connection` document. The server stores it encrypted with the
   project's `secret` key, beside the connection, and never returns it.
 
-- The secret is never inside the `idp` document, so no revision holds it. In
+- The secret is never inside the `connection` document, so no revision holds it. In
   a project connection,
   `oidc.client_secret` holds the name of a project variable. A team
   connection does not have this field, and the server refuses a write that
   contains it.
 
-- `POST /projects/{project_id}/idps` (`publishIdp`) now receives a secret. So it gets the marker
+- `POST /projects/{project_id}/connections` (`publishConnection`) now receives a secret. So it gets the marker
   `x-zitadel-takes-secret` in the API contract, which ADR 094 §5 requires
   for such an operation. With this marker, a consent for the operation is
   never remembered: the person sees the consent step each time a client
@@ -139,7 +143,7 @@ affected.
   on a project connection. `id_jag.enabled` is another field and does not change.
 
 - A change of `enabled` is a new revision of the connection, written with
-  `POST /projects/{project_id}/idps`. It takes effect at once, for every sign-in that starts after
+  `POST /projects/{project_id}/connections`. It takes effect at once, for every sign-in that starts after
   the write. No deployment is needed.
 
 - In the first iteration, only one connection per Team has `enabled: true`.
@@ -313,7 +317,7 @@ explains each one.
 
 ## Open questions
 
-- The name of the secret field in the body of `POST /projects/{project_id}/idps` (§1). The API
+- The name of the secret field in the body of `POST /projects/{project_id}/connections` (§1). The API
   contract story decides it.
 - How to switch a project connection off at once, without a deployment
   ("imperative runtime disable",
