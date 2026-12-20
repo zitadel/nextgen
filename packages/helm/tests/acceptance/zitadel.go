@@ -36,7 +36,7 @@ func init() {
 
 const (
 	zitadelRelease   = "zitadel-test"
-	defaultMasterkey = "x123456789012345678901234567891y"
+	defaultMasterkey = `{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`
 )
 
 // ZitadelOption configures Zitadel installation.

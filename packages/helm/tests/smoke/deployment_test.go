@@ -70,7 +70,7 @@ func TestDeploymentMatrix(t *testing.T) {
 								{
 									Name:            assert.Some("zitadel"),
 									ImagePullPolicy: assert.Some(corev1.PullIfNotPresent),
-									Args:            assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml"}),
+									Args:            assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema", "--seed=false"}),
 									Ports: assert.Some([]assert.ContainerPortAssertion{
 										{
 											Name:          assert.Some("http"),
@@ -93,7 +93,6 @@ func TestDeploymentMatrix(t *testing.T) {
 										},
 									},
 									Env: assert.Matching[[]assert.EnvVarAssertion](gomega.And(
-										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_MASTERKEY"))),
 										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES"))),
 									)),
 									LivenessProbe: assert.CoreProbeAssertion{
@@ -132,13 +131,18 @@ func TestDeploymentMatrix(t *testing.T) {
 										FailureThreshold:    assert.Some(int32(30)),
 										SuccessThreshold:    assert.Some(int32(1)),
 									},
-									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](
+									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](gomega.And(
 										gomega.ContainElement(gomega.And(
 											gomega.HaveField("Name", gomega.Equal("config")),
 											gomega.HaveField("MountPath", gomega.Equal("/etc/nextgen")),
 											gomega.HaveField("ReadOnly", gomega.BeTrue()),
 										)),
-									),
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("masterkey")),
+											gomega.HaveField("MountPath", gomega.Equal("/var/lib/nextgen/master-keys")),
+											gomega.HaveField("ReadOnly", gomega.BeTrue()),
+										)),
+									)),
 								},
 							}),
 							Volumes: assert.Matching[[]assert.VolumeAssertion](

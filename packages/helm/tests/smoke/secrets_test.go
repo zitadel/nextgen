@@ -37,19 +37,19 @@ func TestMasterkeySecretMatrix(t *testing.T) {
 				Immutable: assert.SomePtr(true),
 				Type:      assert.Some(corev1.SecretTypeOpaque),
 				Data: assert.Matching[map[string][]byte](
-					gomega.HaveKeyWithValue("masterkey", gomega.Not(gomega.BeEmpty())),
+					gomega.HaveKeyWithValue("masterkey", gomega.MatchRegexp(`^\{"kty":"oct","k":"[A-Za-z0-9_-]{43}"\}$`)),
 				),
 			},
 		},
 		{
 			name: "explicit-masterkey-value",
 			setValues: map[string]string{
-				"zitadel.masterkey": "my-custom-masterkey-32-characters",
+				"zitadel.masterkey": `{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`,
 			},
 			masterkey: &assert.SecretAssertion{
 				Immutable: assert.SomePtr(true),
 				Data: assert.Matching[map[string][]byte](
-					gomega.HaveKeyWithValue("masterkey", gomega.Not(gomega.BeEmpty())),
+					gomega.HaveKeyWithValue("masterkey", gomega.MatchJSON(`{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`)),
 				),
 			},
 		},

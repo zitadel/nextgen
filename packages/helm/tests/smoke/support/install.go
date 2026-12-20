@@ -44,7 +44,7 @@ func InstallZitadel(t *testing.T, env *testsupport.Env, testName string, setValu
 	WithPostgres(t, env)
 
 	commonSetValues := map[string]string{
-		"zitadel.masterkey":     "x123456789012345678901234567891y",
+		"zitadel.masterkey":     `{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`,
 		"zitadel.database.host": fmt.Sprintf("db-postgresql.%s.svc", env.Namespace),
 	}
 

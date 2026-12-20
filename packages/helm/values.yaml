@@ -96,9 +96,12 @@ zitadel:
   # docs/operations/nextgen.example.yaml). It is merged over everything above.
   # The database connection is not set here: the chart passes it through the
   # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
-  # out of the ConfigMap. Telemetry is pushed over OTLP, not scraped: set
+  # out of the ConfigMap. Telemetry is pushed over OTLP: set
   # instrumentation.trace.exporter, instrumentation.metric.exporter and their
   # endpoints here, or the standard OTEL_* variables through extraEnvVars.
+  # instrumentation.metric.exporter.type "prometheus" is accepted, but the
+  # server mounts no /metrics endpoint yet, so metrics.serviceMonitor has
+  # nothing to scrape until it does.
   config: {}
 
   ## @subsection Database
@@ -426,6 +429,8 @@ autoscaling:
 
 ## @section Metrics
 
+# Needs a /metrics endpoint on the server, which it does not serve yet (see
+# zitadel.config).
 metrics:
   enabled: false
   serviceMonitor:

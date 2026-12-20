@@ -21,14 +21,14 @@ func TestInitJobMatrix(t *testing.T) {
 		zitadel   *assert.JobAssertion
 	}{
 		{
-			name:      "init-defaults",
+			name:      "migrate-defaults",
 			setValues: map[string]string{},
 			zitadel: &assert.JobAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
 					Labels: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
-						gomega.HaveKeyWithValue("app.kubernetes.io/component", "init"),
+						gomega.HaveKeyWithValue("app.kubernetes.io/component", "migrate"),
 					)),
 					Annotations: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade"),
@@ -51,10 +51,10 @@ func TestInitJobMatrix(t *testing.T) {
 							EnableServiceLinks:           assert.SomePtr(false),
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
-									Name: assert.Some("init"),
-									Args: assert.Some([]string{"init", "--config", "/etc/nextgen/nextgen.yaml"}),
+									Name: assert.Some("migrate"),
+									Args: assert.Some([]string{"migrate", "--config", "/etc/nextgen/nextgen.yaml"}),
 									Env: assert.Matching[[]assert.EnvVarAssertion](
-										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_MASTERKEY"))),
+										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES"))),
 									),
 									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](
 										gomega.ContainElement(gomega.And(
@@ -75,9 +75,9 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "init-custom-pod-labels",
+			name: "migrate-custom-pod-labels",
 			setValues: map[string]string{
-				"initJob.podLabels.team": "platform",
+				"migrateJob.podLabels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -92,9 +92,9 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "init-custom-pod-annotations",
+			name: "migrate-custom-pod-annotations",
 			setValues: map[string]string{
-				"initJob.podAnnotations.prometheus\\.io/scrape": "enabled",
+				"migrateJob.podAnnotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -109,9 +109,9 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "init-ttl-seconds",
+			name: "migrate-ttl-seconds",
 			setValues: map[string]string{
-				"initJob.ttlSecondsAfterFinished": "120",
+				"migrateJob.ttlSecondsAfterFinished": "120",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -120,10 +120,10 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "init-resources",
+			name: "migrate-resources",
 			setValues: map[string]string{
-				"initJob.resources.requests.cpu":    "50m",
-				"initJob.resources.requests.memory": "64Mi",
+				"migrateJob.resources.requests.cpu":    "50m",
+				"migrateJob.resources.requests.memory": "64Mi",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -131,7 +131,7 @@ func TestInitJobMatrix(t *testing.T) {
 						Spec: assert.PodSpecAssertion{
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
-									Name: assert.Some("init"),
+									Name: assert.Some("migrate"),
 									Resources: assert.ResourceRequirementsAssertion{
 										Requests: assert.Matching[corev1.ResourceList](gomega.And(
 											gomega.HaveKey(corev1.ResourceCPU),
@@ -146,7 +146,7 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "init-common-annotations",
+			name: "migrate-common-annotations",
 			setValues: map[string]string{
 				"commonAnnotations.managed-by": "terraform",
 			},
@@ -167,7 +167,7 @@ func TestInitJobMatrix(t *testing.T) {
 				releaseName := setup.InstallZitadel(t, env, tc.name, tc.setValues)
 
 				if tc.zitadel != nil {
-					env.AssertPartial(t, releaseName+"-init", *tc.zitadel)
+					env.AssertPartial(t, releaseName+"-migrate", *tc.zitadel)
 				}
 			})
 		})
@@ -184,14 +184,14 @@ func TestSetupJobMatrix(t *testing.T) {
 		zitadel   *assert.JobAssertion
 	}{
 		{
-			name:      "setup-defaults",
+			name:      "seed-defaults",
 			setValues: map[string]string{},
 			zitadel: &assert.JobAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
 					Labels: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
-						gomega.HaveKeyWithValue("app.kubernetes.io/component", "setup"),
+						gomega.HaveKeyWithValue("app.kubernetes.io/component", "seed"),
 					)),
 					Annotations: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade"),
@@ -214,10 +214,10 @@ func TestSetupJobMatrix(t *testing.T) {
 							EnableServiceLinks:           assert.SomePtr(false),
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
-									Name: assert.Some("setup"),
-									Args: assert.Some([]string{"setup", "--config", "/etc/nextgen/nextgen.yaml"}),
+									Name: assert.Some("seed"),
+									Args: assert.Some([]string{"seed", "--config", "/etc/nextgen/nextgen.yaml"}),
 									Env: assert.Matching[[]assert.EnvVarAssertion](
-										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_MASTERKEY"))),
+										gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES"))),
 									),
 									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](
 										gomega.ContainElement(gomega.And(
@@ -238,9 +238,9 @@ func TestSetupJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "setup-custom-pod-labels",
+			name: "seed-custom-pod-labels",
 			setValues: map[string]string{
-				"setupJob.podLabels.team": "platform",
+				"seedJob.podLabels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -255,9 +255,9 @@ func TestSetupJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "setup-custom-pod-annotations",
+			name: "seed-custom-pod-annotations",
 			setValues: map[string]string{
-				"setupJob.podAnnotations.prometheus\\.io/scrape": "enabled",
+				"seedJob.podAnnotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -272,9 +272,9 @@ func TestSetupJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "setup-ttl-seconds",
+			name: "seed-ttl-seconds",
 			setValues: map[string]string{
-				"setupJob.ttlSecondsAfterFinished": "60",
+				"seedJob.ttlSecondsAfterFinished": "60",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -283,10 +283,10 @@ func TestSetupJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "setup-resources",
+			name: "seed-resources",
 			setValues: map[string]string{
-				"setupJob.resources.requests.cpu":    "100m",
-				"setupJob.resources.requests.memory": "128Mi",
+				"seedJob.resources.requests.cpu":    "100m",
+				"seedJob.resources.requests.memory": "128Mi",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -294,7 +294,7 @@ func TestSetupJobMatrix(t *testing.T) {
 						Spec: assert.PodSpecAssertion{
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
-									Name: assert.Some("setup"),
+									Name: assert.Some("seed"),
 									Resources: assert.ResourceRequirementsAssertion{
 										Requests: assert.Matching[corev1.ResourceList](gomega.And(
 											gomega.HaveKey(corev1.ResourceCPU),
@@ -309,7 +309,7 @@ func TestSetupJobMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "setup-common-annotations",
+			name: "seed-common-annotations",
 			setValues: map[string]string{
 				"commonAnnotations.managed-by": "terraform",
 			},
@@ -330,7 +330,7 @@ func TestSetupJobMatrix(t *testing.T) {
 				releaseName := setup.InstallZitadel(t, env, tc.name, tc.setValues)
 
 				if tc.zitadel != nil {
-					env.AssertPartial(t, releaseName+"-setup", *tc.zitadel)
+					env.AssertPartial(t, releaseName+"-seed", *tc.zitadel)
 				}
 			})
 		})
