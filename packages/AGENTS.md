@@ -33,8 +33,8 @@ change needs a changeset, and the whole train versions together.
   `./components` entry (kind `widgets`); never remove, narrow or "deduplicate" it
   ([why](../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk)).
   `sdk-astro` has no UI SDK and no hooks: its `./components` entry is kind `other`, and
-  nothing re-exports into it. `sdk-remix` has no UI SDK either; its hooks take the component
-  `handle` as their first argument.
+  nothing re-exports into it. `sdk-remix` has no UI SDK either: its widget components are its own,
+  and its hooks take the component `handle` as their first argument.
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
   three widgets so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,

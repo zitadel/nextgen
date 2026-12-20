@@ -190,7 +190,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## No hooks
 
-Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*`, and no `ZitadelSignedIn` or `ZitadelSignedOut` components. Every other SDK reads the same state, and this SDK gives it to you in the places where Astro runs code:
+Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*`, and no wrapper components such as `ZitadelLogin` or `ZitadelSignedIn`. You write the elements as plain tags. Every other SDK reads the same state, and this SDK gives it to you in the places where Astro runs code:
 
 - On the server, in a page, endpoint or action, read the session with `getAuth(Astro)` and the signed-in user's own data with `await getMe(Astro)`. Show or hide markup with a plain `{auth.isAuthenticated && …}`.
 - In the browser, in a `<script>` or any island, read `sessionStore()` and `userStore()` from `@zitadel/sdk-astro/components`. They are the shared stores that the hooks of the other SDKs bind to. They hold one read for the whole page: every `<script>` and island that calls `sessionStore()` gets the same store, so two separate components share one request and one answer, and a sign-in or sign-out in one place shows in all of them.

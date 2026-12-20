@@ -1,9 +1,6 @@
-// Types-only shim: scaffolded Remix apps depend on @zitadel/sdk-remix, not
-// @zitadel/components, so the JSX declarations for the <zitadel-*> elements are
-// declared here and exposed as `@zitadel/sdk-remix/jsx`. Remix reads the global
-// JSX namespace, so they stay out of @zitadel/components/jsx, which React apps
-// load. The declaration pass copies this file verbatim into dist/
-// (`copyDtsFiles` in vite.config.ts).
+// The JSX typings of the <zitadel-*> elements, which src/widgets.tsx renders.
+// They are internal: apps use the components. Remix reads the global JSX
+// namespace, so they stay out of @zitadel/components/jsx, which React apps load.
 import type { ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/components";
 
 /**

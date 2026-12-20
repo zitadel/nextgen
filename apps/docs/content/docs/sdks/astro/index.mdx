@@ -107,7 +107,7 @@ export const prerender = false;
 
 ## Read the session
 
-Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*` hooks. It gives you the same state where Astro runs code.
+Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*` hooks, and no `ZitadelLogin`, `ZitadelSession`, `ZitadelSignedIn` or `ZitadelSignedOut` components. You write the elements as plain tags. It gives you the same state where Astro runs code.
 
 On the server, in a page, endpoint or action, read the session with `getAuth` and show or hide markup with plain conditions:
 
