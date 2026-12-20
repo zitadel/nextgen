@@ -21,11 +21,13 @@ function requestEvent(
   path: string,
   auth: ZitadelAuthResult,
   undecided = false,
-): Pick<APIContext, "locals" | "url"> {
+  isPrerendered = false,
+): Pick<APIContext, "locals" | "url" | "isPrerendered"> {
   return {
     url: new URL(`https://app.example.com${path}`),
+    isPrerendered,
     locals: { zitadelAuth: auth, zitadelUndecided: undecided },
-  } as unknown as Pick<APIContext, "locals" | "url">;
+  } as unknown as Pick<APIContext, "locals" | "url" | "isPrerendered">;
 }
 
 function redirectOf(result: unknown): Response {
@@ -33,6 +35,12 @@ function redirectOf(result: unknown): Response {
 }
 
 describe("ensureAuthenticated", () => {
+  it("refuses a prerendered page", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, true));
+    }).toThrow("prerendered");
+  });
+
   it("returns the state of a signed-in visitor", () => {
     expect(ensureAuthenticated(requestEvent("/reports", SIGNED_IN))).toEqual(SIGNED_IN);
   });
