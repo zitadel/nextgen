@@ -27,9 +27,78 @@ zitadel:
     name: ""
     key: "masterkey"
 
-  # Additional application config rendered into nextgen.yaml ConfigMap.
-  # Database connection is handled via env vars (NEXTGEN_DATABASE_POSTGRES, PGPASSWORD, etc.)
-  # so it should NOT be placed here.
+  # The origin browsers reach this deployment at, such as https://id.example.com.
+  # It feeds the URLs the server hands out. Empty, it comes from the ingress
+  # hostname when there is one, else the server's own default applies.
+  publicBase: ""
+  # Number of X-Forwarded-For entries the proxies in front append, counted from
+  # the right. Unset, the first entry is taken, for an edge that overwrites the
+  # header. A Google load balancer appends two: set 2.
+  trustedProxyHops: null
+  # Header a proxy sets to its own request ID (such as x-vercel-id). Only behind
+  # a proxy that overwrites it.
+  requestIdHeader: ""
+  # How long an idle connection stays open, such as 60s. Keep it longer than
+  # the proxy's.
+  idleTimeout: ""
+
+  # Every setting below is written to the config file only when set; unset, the
+  # server's default applies (the comment names it).
+  console:
+    # Serve the embedded console (default true).
+    enabled: null
+    # Path it is served at (default /ui/console).
+    path: ""
+    # Other origins the console is reached at, beside publicBase.
+    origins: []
+  consoleAnalytics:
+    # Let the console send page views to Zitadel's product analytics (default true).
+    enabled: null
+  platform:
+    # Create the platform project when the server seeds (default false). Without
+    # a platform project the console signs in to the first project created.
+    bootstrapProject: null
+    projectId: ""
+    # Users, by id, who administer every project.
+    operators: []
+    # The last-resort platform admin, by user id.
+    rootUserId: ""
+  oauth:
+    # Mount the OAuth 2.0 authorization server (default false).
+    enabled: null
+    # How long a verifier may cache a project's JWKS (default 5m).
+    jwksMaxAge: ""
+    # Admit clients that present a client ID metadata document (default true).
+    clientDocuments: null
+    # Narrow which hosts those documents may be served from (default: any).
+    clientDocumentHosts: []
+    # Let a remembered consent skip the consent step (default true).
+    consentSkip: null
+    # Clients of the platform issuer that are asked no consent, by client ID.
+    firstPartyClients: []
+  personalAccessTokens:
+    # Let people create personal access tokens (default false).
+    enabled: null
+  mcp:
+    # Serve the MCP endpoint (default true).
+    enabled: null
+  session:
+    # Default and maximum session lifetime, such as 24h and 720h.
+    defaultTtl: ""
+    maxTtl: ""
+  logging:
+    # debug, info, warn or error (default info).
+    level: ""
+    # text or json (default text). json suits a log collector.
+    format: ""
+
+  # Any other server setting, in the server's own snake_case keys (see
+  # docs/operations/nextgen.example.yaml). It is merged over everything above.
+  # The database connection is not set here: the chart passes it through the
+  # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
+  # out of the ConfigMap. Telemetry is pushed over OTLP, not scraped: set
+  # instrumentation.trace.exporter, instrumentation.metric.exporter and their
+  # endpoints here, or the standard OTEL_* variables through extraEnvVars.
   config: {}
 
   ## @subsection Database
@@ -76,6 +145,11 @@ image:
 imagePullSecrets: []
 
 ## @section Deployment
+
+# Port the server listens on (server.address). The Service, the probes and the
+# container port follow it.
+containerPorts:
+  http: 8080
 
 replicaCount: 1
 command: []

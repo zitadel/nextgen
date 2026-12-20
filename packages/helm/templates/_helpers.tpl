@@ -244,12 +244,58 @@ Return the image name
 {{- end }}
 
 {{/*
+Origin the deployment is reached at: zitadel.publicBase, else the ingress
+hostname, else empty (the server's own default applies).
+*/}}
+{{- define "zitadel.publicBase" -}}
+{{- if .Values.zitadel.publicBase }}
+{{- .Values.zitadel.publicBase }}
+{{- else if and .Values.ingress.enabled .Values.ingress.hostname }}
+{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) .Values.ingress.hostname }}
+{{- end }}
+{{- end }}
+
+{{/*
 Server configuration: the chart's settings, then zitadel.config on top.
-Master keys come from files, never a generated key, so every replica and job
-unwraps with the same key.
+A setting left unset (null or empty) is not written, so the server's own
+default applies. Master keys come from files, never a generated key, so every
+replica and job unwraps with the same key.
 */}}
 {{- define "zitadel.config" -}}
-{{- $server := dict "data_dir" (include "zitadel.dataDir" .) "generate_master_key" false }}
-{{- $config := dict "server" $server }}
-{{- toYaml (mustMergeOverwrite $config (deepCopy .Values.zitadel.config)) }}
+{{- $z := .Values.zitadel -}}
+{{- $server := dict "address" (printf ":%d" (int .Values.containerPorts.http)) "data_dir" (include "zitadel.dataDir" .) "generate_master_key" false -}}
+{{- with (include "zitadel.publicBase" .) }}{{ $_ := set $server "public_base" . }}{{ end -}}
+{{- if not (kindIs "invalid" $z.console.enabled) }}{{ $_ := set $server "console_enabled" $z.console.enabled }}{{ end -}}
+{{- with $z.console.path }}{{ $_ := set $server "console_path" . }}{{ end -}}
+{{- with $z.console.origins }}{{ $_ := set $server "console_origins" . }}{{ end -}}
+{{- if not (kindIs "invalid" $z.trustedProxyHops) }}{{ $_ := set $server "trusted_proxy_hops" $z.trustedProxyHops }}{{ end -}}
+{{- with $z.requestIdHeader }}{{ $_ := set $server "request_id_header" . }}{{ end -}}
+{{- with $z.idleTimeout }}{{ $_ := set $server "idle_timeout" . }}{{ end -}}
+{{- $config := dict "server" $server -}}
+{{- $platform := dict -}}
+{{- if not (kindIs "invalid" $z.platform.bootstrapProject) }}{{ $_ := set $platform "bootstrap_project" $z.platform.bootstrapProject }}{{ end -}}
+{{- with $z.platform.projectId }}{{ $_ := set $platform "project_id" . }}{{ end -}}
+{{- with $z.platform.operators }}{{ $_ := set $platform "operators" . }}{{ end -}}
+{{- with $z.platform.rootUserId }}{{ $_ := set $platform "root_user_id" . }}{{ end -}}
+{{- if $platform }}{{ $_ := set $config "platform" $platform }}{{ end -}}
+{{- $oauth := dict -}}
+{{- if not (kindIs "invalid" $z.oauth.enabled) }}{{ $_ := set $oauth "enabled" $z.oauth.enabled }}{{ end -}}
+{{- with $z.oauth.jwksMaxAge }}{{ $_ := set $oauth "jwks_max_age" . }}{{ end -}}
+{{- if not (kindIs "invalid" $z.oauth.clientDocuments) }}{{ $_ := set $oauth "client_documents" $z.oauth.clientDocuments }}{{ end -}}
+{{- with $z.oauth.clientDocumentHosts }}{{ $_ := set $oauth "client_document_hosts" . }}{{ end -}}
+{{- if not (kindIs "invalid" $z.oauth.consentSkip) }}{{ $_ := set $oauth "consent_skip" $z.oauth.consentSkip }}{{ end -}}
+{{- with $z.oauth.firstPartyClients }}{{ $_ := set $oauth "first_party_clients" . }}{{ end -}}
+{{- if $oauth }}{{ $_ := set $config "oauth" $oauth }}{{ end -}}
+{{- if not (kindIs "invalid" $z.personalAccessTokens.enabled) }}{{ $_ := set $config "personal_access_tokens" (dict "enabled" $z.personalAccessTokens.enabled) }}{{ end -}}
+{{- if not (kindIs "invalid" $z.mcp.enabled) }}{{ $_ := set $config "mcp" (dict "enabled" $z.mcp.enabled) }}{{ end -}}
+{{- if not (kindIs "invalid" $z.consoleAnalytics.enabled) }}{{ $_ := set $config "console" (dict "analytics" (dict "enabled" $z.consoleAnalytics.enabled)) }}{{ end -}}
+{{- $session := dict -}}
+{{- with $z.session.defaultTtl }}{{ $_ := set $session "default_ttl" . }}{{ end -}}
+{{- with $z.session.maxTtl }}{{ $_ := set $session "max_ttl" . }}{{ end -}}
+{{- if $session }}{{ $_ := set $config "session" $session }}{{ end -}}
+{{- $log := dict -}}
+{{- with $z.logging.level }}{{ $_ := set $log "level" . }}{{ end -}}
+{{- with $z.logging.format }}{{ $_ := set $log "format" . }}{{ end -}}
+{{- if $log }}{{ $_ := set $config "instrumentation" (dict "log" $log) }}{{ end -}}
+{{- toYaml (mustMergeOverwrite $config (deepCopy $z.config)) }}
 {{- end }}
