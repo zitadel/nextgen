@@ -74,6 +74,15 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("defaults to the loginPath of the middleware", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
+    requestHeaders.set("x-zitadel-login-path", "/sign-in");
+    const { ensureAuthenticated } = await importAuth();
+    expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
+      digest: expect.stringContaining("/sign-in?next=%2Freports"),
+    });
+  });
+
   it("does not redirect when the session could not be judged", async ({ mock }) => {
     mock.refuseNextSessionRead(500, { error: "boom" });
     requestHeaders.set("x-zitadel-auth-token", sessionToken());

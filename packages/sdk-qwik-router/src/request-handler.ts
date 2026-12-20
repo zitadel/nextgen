@@ -427,6 +427,14 @@ const SHARED_MAP_KEY = "zitadelAuth";
 const UNDECIDED_SHARED_MAP_KEY = "zitadelUndecided";
 
 /**
+ * The key under which the handler stores the `loginPath` it was built with, on
+ * {@link ZitadelQwikRequestEvent.sharedMap}, beside the auth result. {@link ensureAuthenticated}
+ * reads it so a signed-out visitor is sent to the sign-in page the middleware names, unless the
+ * call passes its own `loginPath`.
+ */
+const LOGIN_PATH_SHARED_MAP_KEY = "zitadelLoginPath";
+
+/**
  * The key under which the backend and the project the handler judged the session by are stored on
  * {@link ZitadelQwikRequestEvent.sharedMap}, beside the auth result, so `getMe` reads the signed-in
  * user's data from the same backend for the same project.
@@ -498,6 +506,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
 
   ev.sharedMap.set(SHARED_MAP_KEY, auth);
   ev.sharedMap.set(UNDECIDED_SHARED_MAP_KEY, undecided);
+  ev.sharedMap.set(LOGIN_PATH_SHARED_MAP_KEY, loginPath);
   ev.sharedMap.set(CONNECTION_SHARED_MAP_KEY, {
     url: verification.url,
     projectId: verification.projectId,
@@ -731,12 +740,17 @@ export function getAuth(ev: { sharedMap: Map<string, unknown> }): ZitadelAuthRes
  * `303` is the status this function chooses, where `protectedRoutes` sends `302`. When the session
  * could not be judged it answers `503` with the body `Service Unavailable` and never redirects.
  *
+ * The sign-in page defaults to the `loginPath` of the middleware, the one
+ * {@link createZitadelOnRequest} was built with, so a route guard and the protected routes send
+ * visitors to the same page. An explicit `loginPath` in `options` wins over it. Without a
+ * middleware that set one, the default is `/login`.
+ *
  * Naming: Takes the framework's own request event and stops the request when the visitor is signed
  * out, so it is called ensureAuthenticated, and it is synchronous because the handler has already
  * read the session.
  *
  * @param ev - The current Qwik Router request event.
- * @param options - The sign-in page.
+ * @param options - The sign-in page. It defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path.
@@ -758,13 +772,14 @@ export function ensureAuthenticated(
   },
   options: ZitadelEnsureAuthenticatedOptions = {},
 ): ZitadelAuthState {
+  const middlewareLoginPath = ev.sharedMap.get(LOGIN_PATH_SHARED_MAP_KEY) as string | undefined;
   const decision = decideEnsureAuthenticated(
     {
       auth: getAuth(ev),
       undecided: ev.sharedMap.get(UNDECIDED_SHARED_MAP_KEY) === true,
       url: ev.url,
     },
-    options,
+    { loginPath: options.loginPath ?? middlewareLoginPath },
   );
   if (decision.action === "redirect") {
     throw ev.redirect(303, decision.to);

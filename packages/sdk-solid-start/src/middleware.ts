@@ -100,6 +100,14 @@ export interface ZitadelSolidFetchEvent {
      * `zitadelAuth` is.
      */
     zitadelUndecided?: boolean;
+    /**
+     * The sign-in page the middleware sends signed-out visitors of `protectedRoutes` to.
+     *
+     * The middleware writes it beside `zitadelAuth`, from its `loginPath` option. {@link ensureAuthenticated}
+     * reads it so a page that names no `loginPath` of its own sends the visitor to the same page. It is
+     * absent where `zitadelAuth` is.
+     */
+    zitadelLoginPath?: string;
   };
   /**
    * The direct client address, when the platform adapter resolves one.
@@ -384,6 +392,7 @@ async function handleAuth(
 
   event.locals.zitadelAuth = auth;
   event.locals.zitadelUndecided = undecided;
+  event.locals.zitadelLoginPath = loginPath;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
   // A dead session's cookie is cleared so the browser stops replaying it (each
   // replay costs a backend session check), and a session of this project still
@@ -601,8 +610,9 @@ export function getAuth(event: ZitadelSolidFetchEvent): ZitadelAuthResult {
  * Stops a signed-out request inside a server function or route, and returns the signed-in state otherwise.
  *
  * It decides as `protectedRoutes` does: a signed-out visitor is redirected to
- * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the
- * session could not be judged it answers `503` and never redirects. Both answers are thrown as a Web
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. That
+ * page defaults to the `loginPath` of the middleware, so an explicit option is needed only for a page
+ * that signs visitors in elsewhere. When the session could not be judged it answers `503` and never redirects. Both answers are thrown as a Web
  * `Response`, which SolidStart returns in place of the page. The redirect status is `303`, set
  * explicitly, not the framework's default `302`, because the `Response` is built with the Web API
  * rather than a router helper, so the SDK keeps its framework imports out of its runtime.
@@ -611,7 +621,7 @@ export function getAuth(event: ZitadelSolidFetchEvent): ZitadelAuthResult {
  * called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
  *
  * @param event - The current SolidStart request event.
- * @param options - The sign-in page.
+ * @param options - The sign-in page. Its `loginPath` defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {Response} A `303` redirect to the sign-in page, or a `503` when the session could not be judged.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
@@ -634,7 +644,7 @@ export function ensureAuthenticated(
 ): ZitadelAuthState {
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.request.url },
-    options,
+    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath },
   );
   if (decision.action === "redirect") {
     throw new Response(null, { status: 303, headers: { location: decision.to } });

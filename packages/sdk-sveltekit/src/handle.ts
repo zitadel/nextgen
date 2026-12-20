@@ -98,6 +98,14 @@ declare global {
        */
       zitadelUndecided?: boolean;
       /**
+       * The sign-in page the hook redirects a signed-out visitor to, as resolved from `loginPath`.
+       *
+       * The hook writes it beside {@link Locals.zitadelAuth}. {@link ensureAuthenticated} reads it
+       * when its own options set no `loginPath`, so a page guard sends the visitor to the same page
+       * as `protectedRoutes`. It is `undefined` where the hook did not run, and the default then applies.
+       */
+      zitadelLoginPath?: string;
+      /**
        * The backend and the project the hook judged the session of the current request by.
        *
        * The hook writes it beside {@link Locals.zitadelAuth}, so `getMe` reads the signed-in
@@ -333,6 +341,7 @@ async function handleAuth(
 
   event.locals.zitadelAuth = auth;
   event.locals.zitadelUndecided = undecided;
+  event.locals.zitadelLoginPath = loginPath;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
@@ -594,11 +603,14 @@ export function getAuth(event: RequestEvent): ZitadelAuthResult {
  * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the
  * session could not be judged it answers `503` and never redirects.
  *
+ * The sign-in page is the `loginPath` given here. When this option is not set, it defaults to the
+ * loginPath of the middleware, so a page guard sends the visitor to the same page as `protectedRoutes`.
+ *
  * Naming: Takes the framework's own request event and stops the request when the visitor is signed out, so it is
  * called ensureAuthenticated, and it is synchronous because the hook has already read the session.
  *
  * @param event - The current SvelteKit request event.
- * @param options - The sign-in page.
+ * @param options - The sign-in page. Its `loginPath` defaults to the loginPath of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @example
@@ -618,7 +630,7 @@ export function ensureAuthenticated(
 ): ZitadelAuthState {
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
-    options,
+    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath },
   );
   if (decision.action === "redirect") {
     redirect(303, decision.to);

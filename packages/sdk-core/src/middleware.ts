@@ -2574,6 +2574,8 @@ export interface ZitadelEnsureAuthenticatedOptions {
   /**
    * The sign-in page that a signed-out visitor is sent to, a path that starts with a single `/`.
    *
+   * The SDKs default it to the `loginPath` of their middleware.
+   *
    * @defaultValue `"/login"`
    */
   readonly loginPath?: string;

@@ -16,10 +16,16 @@ const SIGNED_IN: ZitadelAuthResult = {
 };
 const SIGNED_OUT: ZitadelAuthResult = { isAuthenticated: false, session: null };
 
-function requestContext(path: string, auth: ZitadelAuthResult, undecided = false) {
+function requestContext(
+  path: string,
+  auth: ZitadelAuthResult,
+  undecided = false,
+  loginPath?: string,
+) {
   return {
     zitadelAuth: auth,
     zitadelUndecided: undecided,
+    zitadelLoginPath: loginPath,
     zitadelRequestUrl: `https://app.example.com${path}`,
   };
 }
@@ -45,6 +51,16 @@ describe("ensureAuthenticated", () => {
     expect({ status: response.status, location: response.headers.get("location") }).toEqual({
       status: 303,
       location: "/login?next=%2Freports%3Ftab%3Dopen",
+    });
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/reports", SIGNED_OUT, false, "/sign-in"));
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location: "/sign-in?next=%2Freports",
     });
   });
 

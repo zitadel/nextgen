@@ -22,10 +22,11 @@ function requestEvent(
   path: string,
   auth: ZitadelAuthResult,
   undecided = false,
+  loginPath?: string,
 ): ZitadelSolidFetchEvent {
   return {
     request: new Request(`https://app.example.com${path}`),
-    locals: { zitadelAuth: auth, zitadelUndecided: undecided },
+    locals: { zitadelAuth: auth, zitadelUndecided: undecided, zitadelLoginPath: loginPath },
   };
 }
 
@@ -48,6 +49,13 @@ describe("ensureAuthenticated", () => {
       return ensureAuthenticated(requestEvent("/reports?tab=open", SIGNED_OUT));
     });
     expect(response?.headers.get("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    const response = thrownResponse(() => {
+      return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, "/sign-in"));
+    });
+    expect(response?.headers.get("location")).toBe("/sign-in?next=%2Freports");
   });
 
   it("does not redirect when the session could not be judged", () => {

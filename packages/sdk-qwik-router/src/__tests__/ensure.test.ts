@@ -16,12 +16,18 @@ const SIGNED_IN: ZitadelAuthResult = {
 };
 const SIGNED_OUT: ZitadelAuthResult = { isAuthenticated: false, session: null };
 
-function requestEvent(path: string, auth: ZitadelAuthResult, undecided = false) {
+function requestEvent(
+  path: string,
+  auth: ZitadelAuthResult,
+  undecided = false,
+  loginPath?: string,
+) {
   return {
     url: new URL(`https://app.example.com${path}`),
     sharedMap: new Map<string, unknown>([
       ["zitadelAuth", auth],
       ["zitadelUndecided", undecided],
+      ["zitadelLoginPath", loginPath],
     ]),
     redirect: (status: number, location: string) => ({ status, location }),
     error: (status: number, message: string) => ({ status, message }),
@@ -48,6 +54,14 @@ describe("ensureAuthenticated", () => {
         return ensureAuthenticated(requestEvent("/reports?tab=open", SIGNED_OUT));
       }),
     ).toMatchObject({ status: 303, location: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, "/sign-in"));
+      }),
+    ).toMatchObject({ status: 303, location: "/sign-in?next=%2Freports" });
   });
 
   it("does not redirect when the session could not be judged", () => {

@@ -96,6 +96,15 @@ declare global {
        */
       zitadelUndecided?: boolean;
       /**
+       * The login page the middleware of the current request redirects a signed-out visitor to.
+       *
+       * The middleware writes it beside {@link Locals.zitadelAuth}, from its
+       * {@link ZitadelMiddlewareOptions.loginPath}. {@link ensureAuthenticated} reads it as the default of
+       * its own `loginPath`, so a page sends the visitor to the same sign-in page as the middleware does.
+       * It is `undefined` where {@link Locals.zitadelAuth} is.
+       */
+      zitadelLoginPath?: string;
+      /**
        * The backend and the project the middleware judged the session of the current request by.
        *
        * The middleware writes it beside {@link Locals.zitadelAuth}, so `getMe` reads the signed-in
@@ -332,6 +341,7 @@ async function handleAuth(
   event.locals.zitadelAuth = auth;
   event.locals.zitadelUndecided = undecided;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
+  event.locals.zitadelLoginPath = loginPath;
   const setCookies = sessionCookies.map(serializeSessionCookie);
 
   // The backend could not say whether the session is live. The user may well
@@ -588,8 +598,11 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * Naming: Takes the framework's own request context and stops the request when the visitor is signed out, so it
  * is called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
  *
+ * The sign-in page defaults to the loginPath of the middleware, which the middleware stores beside the auth result.
+ * An explicit `loginPath` in `options` wins over it.
+ *
  * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
- * @param options - The sign-in page.
+ * @param options - The sign-in page. It defaults to the loginPath of the middleware.
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @example
@@ -613,7 +626,7 @@ export function ensureAuthenticated(
   assertRequestPage(event);
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
-    options,
+    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath },
   );
   if (decision.action === "redirect") {
     return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };

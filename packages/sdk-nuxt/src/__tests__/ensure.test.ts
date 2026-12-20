@@ -51,6 +51,15 @@ describe("ensureAuthenticated", () => {
     expect(event.node.res.getHeader("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  it("defaults to the loginPath of the middleware", () => {
+    const event = requestEvent("/reports", SIGNED_OUT);
+    event.context.zitadelLoginPath = "/sign-in";
+    thrown(() => {
+      return ensureAuthenticated(event);
+    });
+    expect(event.node.res.getHeader("location")).toBe("/sign-in?next=%2Freports");
+  });
+
   it("does not redirect when the session could not be judged", () => {
     expect(
       thrown(() => {

@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import { RequestContext } from "remix/router";
 
-import { AUTH_KEY, ensureAuthenticated, ensureUnauthenticated, UNDECIDED_KEY } from "../middleware";
+import {
+  AUTH_KEY,
+  ensureAuthenticated,
+  ensureUnauthenticated,
+  LOGIN_PATH_KEY,
+  UNDECIDED_KEY,
+} from "../middleware";
 
 const SIGNED_IN: ZitadelAuthResult = {
   isAuthenticated: true,
@@ -48,6 +54,16 @@ describe("ensureAuthenticated", () => {
     expect((response as Response).headers.get("location")).toBe(
       "/login?next=%2Freports%3Ftab%3Dopen",
     );
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    const event = requestEvent("/reports", SIGNED_OUT);
+    event.set(LOGIN_PATH_KEY, "/sign-in");
+    const response = thrown(() => {
+      return ensureAuthenticated(event);
+    });
+
+    expect((response as Response).headers.get("location")).toBe("/sign-in?next=%2Freports");
   });
 
   it("does not redirect when the session could not be judged", () => {

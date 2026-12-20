@@ -22,11 +22,12 @@ function requestEvent(
   auth: ZitadelAuthResult,
   undecided = false,
   isPrerendered = false,
+  zitadelLoginPath?: string,
 ): Pick<APIContext, "locals" | "url" | "isPrerendered"> {
   return {
     url: new URL(`https://app.example.com${path}`),
     isPrerendered,
-    locals: { zitadelAuth: auth, zitadelUndecided: undecided },
+    locals: { zitadelAuth: auth, zitadelUndecided: undecided, zitadelLoginPath },
   } as unknown as Pick<APIContext, "locals" | "url" | "isPrerendered">;
 }
 
@@ -49,6 +50,13 @@ describe("ensureAuthenticated", () => {
     const response = redirectOf(ensureAuthenticated(requestEvent("/reports?tab=open", SIGNED_OUT)));
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    const response = redirectOf(
+      ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, false, "/sign-in")),
+    );
+    expect(response.headers.get("location")).toBe("/sign-in?next=%2Freports");
   });
 
   it("does not redirect when the session could not be judged", () => {

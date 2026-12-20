@@ -77,6 +77,14 @@ declare module "h3" {
      */
     zitadelUndecided?: boolean;
     /**
+     * The `loginPath` the middleware redirects a signed-out visitor to on a protected route.
+     *
+     * The middleware sets it beside `zitadelAuth`. {@link ensureAuthenticated} reads it when the
+     * call names no `loginPath`, so the page it sends a visitor to is the one the middleware uses.
+     * It is absent where the middleware did not run.
+     */
+    zitadelLoginPath?: string;
+    /**
      * The backend and the project the middleware judged the session of the request by.
      *
      * The middleware sets it beside `zitadelAuth`, so `getMe` reads the signed-in user's data from
@@ -440,6 +448,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
 
   event.context.zitadelAuth = auth;
   event.context.zitadelUndecided = undecided;
+  event.context.zitadelLoginPath = loginPath;
   event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
@@ -529,12 +538,15 @@ function redirectAndStop(event: H3Event, to: string): never {
  * redirect answers `303`, where `protectedRoutes` answers `302`. When the session could not be judged
  * it answers `503` and never redirects.
  *
+ * The sign-in page defaults to the `loginPath` of the middleware, so a call that names none sends
+ * the visitor where the middleware does. An explicit `loginPath` wins over it.
+ *
  * Naming: Takes the framework's own request event and stops the request when the visitor is signed
  * out, so it is called ensureAuthenticated, and it is synchronous because the middleware has already
  * read the session.
  *
  * @param event - The current H3 event.
- * @param options - The sign-in page.
+ * @param options - The sign-in page. Omit it to use the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
  *   when the session could not be judged.
@@ -559,7 +571,7 @@ export function ensureAuthenticated(
       undecided: event.context.zitadelUndecided,
       url: getRequestURL(event),
     },
-    options,
+    { loginPath: options.loginPath ?? event.context.zitadelLoginPath },
   );
   if (decision.action === "redirect") {
     redirectAndStop(event, decision.to);
