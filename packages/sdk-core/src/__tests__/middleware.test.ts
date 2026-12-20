@@ -13,6 +13,8 @@ import {
   clearSessionCheckCache,
   filterResponseHeaders,
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
   loginRedirectUrl,
   matchesRoutes,
   jwtNamesProject,
@@ -2248,4 +2250,96 @@ describe("assertLoginPath", () => {
       expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
     },
   );
+});
+
+describe("decideEnsureAuthenticated", () => {
+  const signedIn = {
+    isAuthenticated: true,
+    session: { userId: "u1", identifier: null, identifierProperty: null, display: null, token: "t" },
+  } as const;
+  const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("returns the state of a signed-in visitor", () => {
+    expect(decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("redirects a signed-out visitor to the login path with next", () => {
+    expect(decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports?tab=open` })).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Freports%3Ftab%3Dopen",
+    });
+  });
+
+  it("honors a custom login path", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { loginPath: "/app/sign-in" }),
+    ).toEqual({ action: "redirect", to: "/app/sign-in?next=%2Fa" });
+  });
+
+  it("does not redirect when the session could not be judged", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, undecided: true, url: `${APP}/reports` }),
+    ).toEqual({ action: "unavailable" });
+  });
+
+  it("replaces a next the request already carries", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a?next=https%3A%2F%2Fevil.com&x=1` }),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Fa%3Fx%3D1" });
+  });
+
+  it("refuses a hostile login path", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { loginPath: "//evil.com" });
+    }).toThrow("loginPath");
+  });
+
+  it("throws when the request is for the login path", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/login/` });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+});
+
+describe("decideEnsureUnauthenticated", () => {
+  const signedIn = {
+    isAuthenticated: true,
+    session: { userId: "u1", identifier: null, identifierProperty: null, display: null, token: "t" },
+  } as const;
+  const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("redirects a signed-in visitor to the default page", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
+      action: "redirect",
+      to: "/",
+    });
+  });
+
+  it("redirects a signed-in visitor to redirectTo", () => {
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo: "/home" }),
+    ).toEqual({ action: "redirect", to: "/home" });
+  });
+
+  it("leaves a signed-out visitor on the page", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedOut, url: `${APP}/login` })).toEqual({
+      action: "open",
+      auth: signedOut,
+    });
+  });
+
+  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action).toBe(
+      "open",
+    );
+  });
+
+  it("refuses a hostile redirectTo", () => {
+    expect(() => {
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo: "https://evil.com" });
+    }).toThrow("loginPath");
+  });
 });

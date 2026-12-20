@@ -18,6 +18,7 @@
  * - `E_ZITADEL_GUARD_HASH_ROUTING`: a route guard that returns the visitor to a path ran in an app with hash routing.
  * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
  * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
+ * - `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD`: `ensureAuthenticated()` ran on the sign-in path itself, so a redirect to it would loop.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

@@ -15,6 +15,8 @@ import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
+import { hasPendingSignIn } from "./pending-sign-in.js";
+import { ZitadelRuntimeError } from "./runtime-error.js";
 
 /**
  * The names of the headers that a proxy must never forward to the upstream service.
@@ -2519,4 +2521,155 @@ export async function resolveSession(
     undecided: check.verdict === "undecided",
     cookies: check.verdict === "refused" ? cleared() : [],
   };
+}
+
+/**
+ * Drops a trailing slash so `/login/` and `/login` compare equal.
+ *
+ * @param path - A URL path.
+ * @returns The path without a trailing slash, except the root.
+ */
+function withoutTrailingSlash(path: string): string {
+  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+}
+
+/**
+ * The HTTP status that a server page answers when the session of a request could not be judged.
+ *
+ * It is the status that `protectedRoutes` answers in the same case.
+ */
+export const ENSURE_UNAVAILABLE_STATUS = 503;
+
+/**
+ * The body text of the answer to a request whose session could not be judged.
+ */
+export const ENSURE_UNAVAILABLE_TEXT = "Service Unavailable";
+
+/**
+ * What a server page needs to decide whether a visitor may stay.
+ */
+export interface ZitadelEnsureInput {
+  /**
+   * The auth result that the middleware computed for the request.
+   */
+  readonly auth: ZitadelAuthResult;
+  /**
+   * Whether the backend gave no verdict on the session, see {@link ZitadelResolvedSession.undecided}.
+   *
+   * @defaultValue `false`
+   */
+  readonly undecided?: boolean;
+  /**
+   * The full URL of the request.
+   */
+  readonly url: string | URL;
+}
+
+/**
+ * The options of {@link decideEnsureAuthenticated}.
+ */
+export interface ZitadelEnsureAuthenticatedOptions {
+  /**
+   * The sign-in page that a signed-out visitor is sent to, a path that starts with a single `/`.
+   *
+   * @defaultValue `"/login"`
+   */
+  readonly loginPath?: string;
+}
+
+/**
+ * The options of {@link decideEnsureUnauthenticated}.
+ */
+export interface ZitadelEnsureUnauthenticatedOptions {
+  /**
+   * The page that a signed-in visitor is sent to, a path that starts with a single `/`.
+   *
+   * @defaultValue `"/"`
+   */
+  readonly redirectTo?: string;
+}
+
+/**
+ * What a server page does with a visitor.
+ *
+ * - `open`: the visitor may stay; `auth` is the signed-in state when the page needs one.
+ * - `redirect`: send the visitor to `to`, a path with a query on the origin of the request.
+ * - `unavailable`: the session could not be judged, so answer `503` and never redirect.
+ */
+export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthResult> =
+  | { readonly action: "open"; readonly auth: TAuth }
+  | { readonly action: "redirect"; readonly to: string }
+  | { readonly action: "unavailable" };
+
+/**
+ * Decides whether a server page may be shown to a visitor who must be signed in.
+ *
+ * It does what `protectedRoutes` does: a signed-out visitor goes to `loginPath` with the page they
+ * asked for in `next`, see {@link loginRedirectUrl}, and a session that could not be judged is never
+ * redirected.
+ *
+ * @param input - The auth result, whether it was undecided, and the request URL.
+ * @param options - The sign-in page.
+ * @returns The decision; `open` carries the signed-in state.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
+ * sign-in path itself, because the redirect would loop.
+ * @throws When `loginPath` is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * decideEnsureAuthenticated({ auth, url: "https://app.example.com/reports?tab=open" });
+ * // { action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" } when signed out
+ * ```
+ */
+export function decideEnsureAuthenticated(
+  input: ZitadelEnsureInput,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelEnsureDecision<ZitadelAuthState> {
+  const loginPath = options.loginPath ?? "/login";
+  assertLoginPath(loginPath);
+  if (input.auth.isAuthenticated) {
+    return { action: "open", auth: input.auth };
+  }
+  if (input.undecided === true) {
+    return { action: "unavailable" };
+  }
+  const login = loginRedirectUrl(loginPath, input.url);
+  const requested = new URL(input.url);
+  if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(login.pathname)) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
+      `ensureAuthenticated() sent a signed-out visitor to "${loginPath}" from "${requested.pathname}", so the sign-in route is behind it. Move the sign-in route out of the pages that call ensureAuthenticated(), or set loginPath to it.`,
+    );
+  }
+  return { action: "redirect", to: `${login.pathname}${login.search}` };
+}
+
+/**
+ * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
+ *
+ * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request` or
+ * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * @param input - The auth result, whether it was undecided, and the request URL.
+ * @param options - The page a signed-in visitor is sent to.
+ * @returns The decision; it is never `unavailable`.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * decideEnsureUnauthenticated({ auth, url: "https://app.example.com/login" });
+ * // { action: "redirect", to: "/" } when signed in
+ * ```
+ */
+export function decideEnsureUnauthenticated(
+  input: ZitadelEnsureInput,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): ZitadelEnsureDecision {
+  const redirectTo = options.redirectTo ?? "/";
+  assertLoginPath(redirectTo);
+  const requested = new URL(input.url);
+  if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
+    return { action: "open", auth: input.auth };
+  }
+  return { action: "redirect", to: redirectTo };
 }
