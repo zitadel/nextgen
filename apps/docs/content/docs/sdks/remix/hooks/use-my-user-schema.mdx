@@ -9,7 +9,7 @@ description: Read the user schema that describes the signed-in user's profile fi
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyUserSchema } from "@zitadel/sdk-remix";
+import { useMyUserSchema } from "@zitadel/sdk-remix/components";
 
 export function Schema(handle: Handle) {
   const schema = useMyUserSchema(handle);

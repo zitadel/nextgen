@@ -7,8 +7,9 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 
 - This SDK has no separate UI SDK. Its hooks take the component handle as their first argument, such
   as `useSession(handle)`, and keep the names the other UI SDKs use.
+- The widget components live in `src/widgets.tsx`; keep their names and props equal to the other UI SDKs'.
 - Keep `src/components.ts` importing `@zitadel/components` (it registers the `<zitadel-*>` elements) and
-  re-exporting `sessionStore`, `userStore`, `signIn`, `signOut` and the widget types by name; never `export *`.
+  re-exporting the widgets, hooks, stores, actions and types by name; never `export *`.
 - Keep widgets out of `./server` and `./client`: those entries load on edge runtimes.
 - Keep `@zitadel/components` a runtime `dependency` (not a peer) that builds first.
 

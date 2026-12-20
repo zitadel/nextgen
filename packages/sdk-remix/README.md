@@ -16,7 +16,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 
 ## Setup
 
-Run `zitadel project create` in the app's directory. It creates the project and writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Pass the origin your dev server listens on, for example `--origin http://localhost:3000`. A Remix server runs on plain Node, which does not read `.env.local`, so start it with `node --env-file-if-exists=.env.local`. Read the settings on the server only, from the process environment. The project secret must never reach the browser.
+Run `zitadel project create` in the app's directory. It creates the project and writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Pass the origin your dev server listens on, for example `--origin http://localhost:3000`, and `--public-prefix PUBLIC_`, which also writes `PUBLIC_ZITADEL_PROJECT_ID` for the browser code. A Remix server runs on plain Node, which does not read `.env.local`, so start it with `node --env-file-if-exists=.env.local`. Read the settings on the server only, from the process environment. The project secret must never reach the browser.
 
 ### 1. Server middleware
 
@@ -47,7 +47,7 @@ The middleware runs on every request and does three things in one pass:
 
 1. **Proxies** `/__nextgen/*` requests to the auth backend. The project secret is attached as the bearer only on the `POST /projects/{project_id}/sessions/exchange` handoff, and never reaches the browser.
 2. **Verifies** the session JWT via JWKS using the Web Crypto API and stores the result on the router context.
-3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
+3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `ZitadelLogin` returns after sign-in.
 
 Compose it with your own middleware by listing both in the same `middleware` array.
 
@@ -96,7 +96,7 @@ export const assets = createAssetServer({
 });
 ```
 
-Import the components entry once in your client entry. The import registers the custom elements in the browser, and the stores and helpers come from the same module:
+Import the components entry in your client entry. The import registers the custom elements in the browser:
 
 ```ts
 import { configureZitadel } from '@zitadel/sdk-remix/components';
@@ -107,32 +107,36 @@ configureZitadel({
 });
 ```
 
-`configureZitadel()` tells the widgets, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Then render the elements as plain tags in your components:
+`configureZitadel()` tells the widgets, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Render the components. They are the same five as in the other SDKs:
 
 ```tsx
-<zitadel-login
-  purpose="login"
-  post-sign-in-url="/profile"
-></zitadel-login>
-```
+import { ZitadelLogin } from "@zitadel/sdk-remix/components";
 
-The `proxyPath` of `configureZitadel()` must match the `proxyPath` option of the middleware, which is `/__nextgen` by default.
-
-For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the `types` list in `compilerOptions` of `tsconfig.json`:
-
-```json
-{
-  "compilerOptions": {
-    "types": ["node", "remix/assets/types/hmr", "@zitadel/sdk-remix/jsx"]
-  }
+export function LoginPage() {
+  return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
 }
 ```
 
-The `./jsx` entry is types-only. It declares no values, and it adds the typings of `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` to JSX.
+`ZitadelSession` renders the signed-in "signed in as" card with a sign-out button, and `ZitadelLogout` a sign-out control on its own. `ZitadelSignedIn` and `ZitadelSignedOut` show their content by session:
+
+```tsx
+<ZitadelSignedIn>
+  <a href="/profile">Profile</a>
+</ZitadelSignedIn>
+<ZitadelSignedOut>
+  <a href="/login">Sign in</a>
+</ZitadelSignedOut>
+```
+
+The events of the widgets are optional callbacks: `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and `onSignout` and `onSessionError` on `ZitadelLogout` and `ZitadelSession`. Pass `locales={businessLocales}` to show work-email copy for a business audience.
+
+A component that a route renders on the server writes the element and its attributes. The callbacks, `locales`, `ZitadelSignedIn` and `ZitadelSignedOut` run in the browser, so put them inside a `clientEntry` component.
+
+The `proxyPath` of `configureZitadel()` must match the `proxyPath` option of the middleware, which is `/__nextgen` by default.
 
 ## Serving under a base path
 
-If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `post-sign-in-url` and `post-sign-out-url`. The two `proxyPath` values must match.
+If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `postSignInUrl` and `postSignOutUrl`. The two `proxyPath` values must match.
 
 Without a base path:
 
@@ -194,12 +198,12 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## Reading the session in components
 
-`useSession` from `@zitadel/sdk-remix` is the Remix hook for the session. Remix components receive a `handle`, and the hook takes it as its first argument. It reads the session in the browser only.
+`useSession` from `@zitadel/sdk-remix/components` is the Remix hook for the session. Remix components receive a `handle`, and the hook takes it as its first argument. It reads the session in the browser only.
 
 Call the hook in the component's setup scope, with the `handle` the component receives, and read the result in the render function:
 
 ```tsx
-import { useSession } from '@zitadel/sdk-remix';
+import { useSession } from '@zitadel/sdk-remix/components';
 import type { Handle } from 'remix/component';
 
 export function AccountMenu(handle: Handle) {
@@ -212,7 +216,7 @@ export function AccountMenu(handle: Handle) {
 }
 ```
 
-`useSession(handle)` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `<zitadel-session>` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `<zitadel-session>` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, when another tab of the site signs in or out with the components or `signOut()`, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and it shows a sign-out by `signOut()` or the stock components at once.
+`useSession(handle)` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, when another tab of the site signs in or out with the components or `signOut()`, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and it shows a sign-out by `signOut()` or the stock components at once.
 
 The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. Read the result by property access during render, as in `session.status`, so that it stays current; do not destructure it. The result holds the snapshot's fields and `refresh`:
 
@@ -242,18 +246,18 @@ signIn({ redirectTo: "/reports" });
 await signOut({ redirectTo: "/" });
 ```
 
-`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `<zitadel-login>` on that page returns to the path after sign-in, if it has a `post-sign-in-url`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
+`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `post-sign-in-url`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `<zitadel-logout>` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `<zitadel-session>` or `<zitadel-logout>` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 
 ## Reading the signed-in user in components
 
-`useUser` from `@zitadel/sdk-remix` is the Remix hook for the signed-in user. It takes the component `handle` as its first argument, and it reads in the browser only.
+`useUser` from `@zitadel/sdk-remix/components` is the Remix hook for the signed-in user. It takes the component `handle` as its first argument, and it reads in the browser only.
 
 `useUser(handle)` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession(handle)` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Read the result by property access during render, as in `user.status`, so that it stays current. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```tsx
-import { useUser } from '@zitadel/sdk-remix';
+import { useUser } from '@zitadel/sdk-remix/components';
 import type { Handle } from 'remix/component';
 
 export function Greeting(handle: Handle) {

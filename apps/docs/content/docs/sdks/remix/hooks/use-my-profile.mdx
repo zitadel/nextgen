@@ -9,7 +9,7 @@ description: Read the signed-in user's own profile from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyProfile } from "@zitadel/sdk-remix";
+import { useMyProfile } from "@zitadel/sdk-remix/components";
 
 export function Profile(handle: Handle) {
   const profile = useMyProfile(handle);

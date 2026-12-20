@@ -76,7 +76,7 @@ const APP_ENV_FILE = ".env.local";
 
 /**
  * The prefixes under which a framework hands a variable to the app's browser
- * code: Next.js, Nuxt, Vite, Qwik City and Astro.
+ * code: Next.js, Nuxt, Vite, Qwik Router, Astro and Remix.
  */
 const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"] as const;
 
@@ -126,7 +126,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       })(),
       "public-prefix": Flags.option({
         description:
-          "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City and Astro.",
+          "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.",
         options: PUBLIC_PREFIXES,
       })(),
       force: Flags.boolean({

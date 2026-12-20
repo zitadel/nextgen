@@ -12,7 +12,7 @@ import type { ZitadelRemixHandle, ZitadelUserResult } from "./types.js";
  *
  * @example
  * ```tsx
- * import { useUser } from "@zitadel/sdk-remix";
+ * import { useUser } from "@zitadel/sdk-remix/components";
  * import type { Handle } from "remix/component";
  *
  * export function Greeting(handle: Handle) {

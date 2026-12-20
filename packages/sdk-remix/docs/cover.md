@@ -4,7 +4,7 @@ The server side of Zitadel sign-in for Remix 3. It is a middleware that you add 
 middleware list, plus a few helpers: the middleware proxies the auth backend same-origin, verifies
 the session on every request, and guards the routes you mark as protected. It is for developers
 wiring Zitadel into a Remix app; `zitadel project create` creates the project and writes its keys to
-`.env.local`. The browser side is the `<zitadel-*>` custom elements and two shared stores, both from
+`.env.local`. The browser side is the widget components, the hooks and two shared stores, all from
 `@zitadel/sdk-remix/components`.
 
 ## Main components
@@ -17,6 +17,8 @@ wiring Zitadel into a Remix app; `zitadel project create` creates the project an
 - {@link server!ZitadelMiddleware} is the type of the middleware, so it can be composed and typed.
 - {@link server!ZitadelMiddlewareOptions} lists every setting the middleware accepts (`url`,
   `projectId`, `protectedRoutes`, `loginPath`, token checks, timeouts).
+- {@link components!ZitadelLogin}, {@link components!ZitadelLogout} and
+  {@link components!ZitadelSession} render the widgets.
 - {@link components!sessionStore} and {@link components!userStore} are the shared browser stores
   that every component on a page reads.
 - {@link client!configureZitadel}, {@link client!getApi} and {@link client!getZitadelConfig}
@@ -42,10 +44,6 @@ Node module and needs no DOM, and it reads `process.env` only if `process` exist
 loads and runs on Cloudflare Workers and other edge adapters, and the package's edge spec runs it
 against the built output. The client entry only re-exports the API configuration helpers and renders
 nothing, and so does the server entry. Only the components entry registers the `<zitadel-*>` elements.
-
-There is also a types-only `@zitadel/sdk-remix/jsx` entry, which adds the JSX typings of the
-`<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` elements for apps that use the raw
-elements; it declares no values, so it has no page in this reference.
 
 ## Where to go next
 

@@ -12,7 +12,7 @@ The Astro SDK (`@zitadel/sdk-astro`) is a middleware, the Astro function that ru
 ## Prerequisites
 
 - Node.js 24 or newer. Run `node --version` to check.
-- Astro 5 or newer, with pages rendered on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or add `export const prerender = false` to the pages that need a session.
+- Astro 5, 6 or 7, with pages rendered on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or add `export const prerender = false` to the pages that need a session.
 - A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:4321 --public-prefix PUBLIC_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
 - The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `PUBLIC_ZITADEL_PROJECT_ID`, the name Astro exposes to the browser, when you pass `--public-prefix PUBLIC_`.
 

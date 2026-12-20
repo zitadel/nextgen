@@ -9,7 +9,7 @@ description: Read the identity provider accounts linked to the signed-in user fr
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyIdentityLinks } from "@zitadel/sdk-remix";
+import { useMyIdentityLinks } from "@zitadel/sdk-remix/components";
 
 export function IdentityLinks(handle: Handle) {
   const links = useMyIdentityLinks(handle);

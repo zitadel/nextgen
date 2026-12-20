@@ -9,7 +9,7 @@ description: Read who is signed in from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useUser } from "@zitadel/sdk-remix";
+import { useUser } from "@zitadel/sdk-remix/components";
 
 export function Greeting(handle: Handle) {
   const user = useUser(handle);

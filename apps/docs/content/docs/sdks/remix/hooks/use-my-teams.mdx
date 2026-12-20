@@ -9,7 +9,7 @@ description: Read the teams the signed-in user belongs to from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyTeams } from "@zitadel/sdk-remix";
+import { useMyTeams } from "@zitadel/sdk-remix/components";
 
 export function Teams(handle: Handle) {
   const teams = useMyTeams(handle);

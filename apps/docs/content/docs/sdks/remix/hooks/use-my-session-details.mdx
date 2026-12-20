@@ -9,7 +9,7 @@ description: Read the details of the current session from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMySessionDetails } from "@zitadel/sdk-remix";
+import { useMySessionDetails } from "@zitadel/sdk-remix/components";
 
 export function SessionDetails(handle: Handle) {
   const details = useMySessionDetails(handle);

@@ -80,7 +80,7 @@ test-output
 ## vitest cache (per-package Vite/Vitest cacheDir)
 .vitest/
 
-## Framework build outputs (Next.js / Nuxt / SvelteKit)
+## Framework build outputs (Next.js / Nuxt / SvelteKit / Astro)
 .next/
 # Next.js rewrites it on every `next dev`, `next build` and `next typegen`,
 # and dev points it at other route types (apps/AGENTS.md)

@@ -134,7 +134,9 @@ itself, so the `<zitadel-*>` elements register in the browser, and re-exports
 hooks of every other SDK bind to, one per page, so two scripts or islands that
 read them share one read. The server reads are `getAuth` and `getMe`.
 
-`sdk-remix` hooks take the component handle as their first argument (`useSession(handle)`) and keep the names of the other UI SDKs; its `./components` entry is kind `other`, as the Astro one is.
+`sdk-remix` implements the widget components itself and its `./components` entry
+has kind `widgets`. Its hooks take the component handle as their first argument
+(`useSession(handle)`) and keep the names of the other UI SDKs.
 
 Rules that follow:
 

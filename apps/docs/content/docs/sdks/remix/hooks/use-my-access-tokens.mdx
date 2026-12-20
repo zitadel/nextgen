@@ -9,7 +9,7 @@ description: Read the signed-in user's personal access tokens from Remix compone
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyAccessTokens } from "@zitadel/sdk-remix";
+import { useMyAccessTokens } from "@zitadel/sdk-remix/components";
 
 export function AccessTokens(handle: Handle) {
   const tokens = useMyAccessTokens(handle);

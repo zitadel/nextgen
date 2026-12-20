@@ -13,8 +13,8 @@ The Remix SDK (`@zitadel/sdk-remix`) is a middleware that you add to the Remix r
 
 - Node.js 24 or newer. Run `node --version` to check.
 - Remix 3.5 or a later 3.x release.
-- A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:3000`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`.
+- A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:3000 --public-prefix PUBLIC_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
+- The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `PUBLIC_ZITADEL_PROJECT_ID`, the name the browser code reads, when you pass `--public-prefix PUBLIC_`.
 
 ## Install the SDK
 
@@ -86,39 +86,41 @@ configureZitadel({
 });
 ```
 
-`configureZitadel()` tells the elements, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Then render the login element as a plain tag:
+`configureZitadel()` tells the widgets, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Render the components. They are the same five as in the other SDKs:
 
 ```tsx
-<zitadel-login
-  purpose="login"
-  post-sign-in-url="/profile"
-></zitadel-login>
-```
+import { ZitadelLogin } from "@zitadel/sdk-remix/components";
 
-<Callout type="warn">
-  The proxy path is answered by the middleware, not by a page. Do not point the elements at any other path, and keep the middleware before the routes that read the session.
-</Callout>
-
-For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the `types` list in
-`compilerOptions` of `tsconfig.json`:
-
-```json
-{
-  "compilerOptions": {
-    "types": ["node", "remix/assets/types/hmr", "@zitadel/sdk-remix/jsx"]
-  }
+export function LoginPage() {
+  return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
 }
 ```
 
-The `/jsx` entry is types-only. It declares no values and adds the typings of `<zitadel-login>`,
-`<zitadel-logout>` and `<zitadel-session>` to JSX.
+`ZitadelSession` renders the signed-in "signed in as" card with a sign-out button, and `ZitadelLogout` a sign-out control on its own. `ZitadelSignedIn` and `ZitadelSignedOut` show their content by session:
+
+```tsx
+<ZitadelSignedIn>
+  <a href="/profile">Profile</a>
+</ZitadelSignedIn>
+<ZitadelSignedOut>
+  <a href="/login">Sign in</a>
+</ZitadelSignedOut>
+```
+
+The events of the widgets are optional callbacks: `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and `onSignout` and `onSessionError` on `ZitadelLogout` and `ZitadelSession`. Pass `locales={businessLocales}` to show work-email copy for a business audience.
+
+A component that a route renders on the server writes the element and its attributes. The callbacks, `locales`, `ZitadelSignedIn` and `ZitadelSignedOut` run in the browser, so put them inside a `clientEntry` component.
+
+<Callout type="warn">
+  The proxy path is answered by the middleware, not by a page. Do not point the widgets at any other path, and keep the middleware before the routes that read the session.
+</Callout>
 
 ## What the middleware does on each request
 
 <Steps>
-  <Step>A request to `/__nextgen/*` is proxied to the backend, attaching the project secret only to the session exchange, the call that turns a completed sign-in into a session.</Step>
-  <Step>Any other request has its session token verified, and the result is stored on the router context.</Step>
-  <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `next`, where the login element returns after sign-in.</Step>
+  <Step>The middleware proxies same-origin `/__nextgen/*` requests to the backend, attaching the project secret only to the session exchange, the call that turns a completed sign-in into a session.</Step>
+  <Step>It verifies the session token and puts the result on the router context; read it with `getAuth(context)` in an action or a component.</Step>
+  <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in.</Step>
 </Steps>
 
 ## Read the session
@@ -201,7 +203,7 @@ createZitadelMiddleware({
 configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
 ```
 
-The check below opens three pages. `/login` renders the login element as shown above, `/register` renders the same element with `purpose="register"`, and `/profile` shows who is signed in.
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` shows who is signed in.
 
 ## Check that sign-in works
 

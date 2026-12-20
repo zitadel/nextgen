@@ -9,7 +9,7 @@ description: Read the signed-in user's passkeys from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyPasskeys } from "@zitadel/sdk-remix";
+import { useMyPasskeys } from "@zitadel/sdk-remix/components";
 
 export function Passkeys(handle: Handle) {
   const passkeys = useMyPasskeys(handle);

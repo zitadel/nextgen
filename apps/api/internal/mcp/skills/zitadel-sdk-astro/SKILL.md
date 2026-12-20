@@ -141,7 +141,7 @@ attribute or event name.
 
 The package README at `node_modules/@zitadel/sdk-astro/README.md` and the
 `.d.ts` types under `dist/` (start at `dist/server.d.ts` and
-`dist/components.d.ts`) are authoritative and versioned with the installed
+`dist/components.d.ts`, with `dist/client.d.ts` for the configuration) are authoritative and versioned with the installed
 package, so read them before wiring anything and let them override anything
 remembered. This skill teaches the pattern, not a full catalog of options or the
 shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`). Check exact option names and defaults against the installed version rather than assuming.

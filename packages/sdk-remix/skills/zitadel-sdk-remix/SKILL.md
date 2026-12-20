@@ -5,7 +5,7 @@ description: >-
   @zitadel/sdk-remix. Use when the user wants login, logout, session handling,
   or protected routes in a Remix 3 app: adding the middleware to the router,
   reading auth state in an action or component, or rendering the
-  `<zitadel-login>` and `<zitadel-session>` elements.
+  `ZitadelLogin` and `ZitadelSession` components.
 ---
 
 # @zitadel/sdk-remix
@@ -14,8 +14,7 @@ A Remix middleware and helpers that add Zitadel auth to a Remix app. The
 middleware proxies auth traffic same-origin under `/__nextgen`, verifies the
 session JWT via JWKS on the server, stores the result on the router context,
 and redirects unauthenticated requests on protected routes. `/components`
-registers the `<zitadel-*>` widgets in the browser, and the hooks in the package
-root read the session in components, so one package is enough.
+holds the widget components and the hooks, so one package is enough.
 
 ## When to use
 
@@ -95,7 +94,7 @@ scripts: {
 
 In the client entry, import the components entry and call `configureZitadel()`.
 The elements, the hooks, `signIn` and `signOut` all read the project from it.
-Then render the elements as plain tags in JSX:
+Then render the components:
 
 ```ts
 import { configureZitadel } from '@zitadel/sdk-remix/components';
@@ -107,17 +106,13 @@ configureZitadel({
 ```
 
 ```tsx
-<zitadel-login
-  purpose="login"
-  post-sign-in-url="/profile"
-></zitadel-login>
+import { ZitadelLogin } from '@zitadel/sdk-remix/components';
+
+<ZitadelLogin purpose="login" postSignInUrl="/profile" />
 ```
 
-For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the
-`types` list in `compilerOptions` of `tsconfig.json`. The entry is types-only.
-
 **4. Read the session in components** with `useSession(handle)` and
-`useUser(handle)` from `@zitadel/sdk-remix`. Remix components receive a
+`useUser(handle)` from `@zitadel/sdk-remix/components`. Remix components receive a
 `handle`, and each hook takes it as its first argument. Call them in the
 component's setup scope. Import `signIn` and `signOut` from
 `@zitadel/sdk-remix/components` in an event handler, and the shared
@@ -125,15 +120,16 @@ component's setup scope. Import `signIn` and `signOut` from
 
 ## Widget props and events
 
-The elements are `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`.
-Their attributes, properties and events are in the package README and in the
-`components` types. Do not guess an attribute or event name.
+The components are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
+`ZitadelSignedIn` and `ZitadelSignedOut`. Their props and event callbacks are in
+the package README and in the `components` types. Do not guess a prop or
+callback name.
 
 ## Read these, don't guess
 
 The package README at `node_modules/@zitadel/sdk-remix/README.md` and the
 `.d.ts` types under `dist/` (start at `dist/server.d.ts` for the middleware and
-`dist/index.d.ts` for the hooks, and follow their re-exports) are authoritative
+`dist/components.d.ts` for the components and hooks, `dist/client.d.ts` for the configuration, and follow their re-exports) are authoritative
 and versioned with the installed package. Read them before wiring anything, and
 let them override anything remembered. This skill teaches the pattern, not a
 full catalog of options or the shared JWT-verification pipeline (that lives in
@@ -153,7 +149,9 @@ installed version rather than assuming.
   the platform proxy's header is forwarded unchanged.
 - **Keep the proxy path matching the middleware.** The middleware answers `/__nextgen` by default,
   so the elements must point at the same `proxyPath`.
-- **Pass `project-id` to every element.** Without it the element has no project to sign in to.
+- **Call `configureZitadel()` in the client entry.** Without it the widgets have no project to sign in to.
+- **Callbacks need the browser.** A widget with a callback, `ZitadelSignedIn` and `ZitadelSignedOut` go
+  inside a `clientEntry` component.
 - **Do not put the middleware after a route that reads the session.** The route would see no
   verified session.
 - **`useSession` and `useUser` take the handle.** Pass the component `handle` as the first argument,

@@ -9,7 +9,7 @@ description: Read the consents the signed-in user has granted from Remix compone
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMyConsents } from "@zitadel/sdk-remix";
+import { useMyConsents } from "@zitadel/sdk-remix/components";
 
 export function Consents(handle: Handle) {
   const consents = useMyConsents(handle);

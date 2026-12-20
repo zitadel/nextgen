@@ -9,7 +9,7 @@ description: Read whether a user is signed in, and who, from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useSession } from "@zitadel/sdk-remix";
+import { useSession } from "@zitadel/sdk-remix/components";
 
 export function Account(handle: Handle) {
   const session = useSession(handle);
@@ -35,7 +35,7 @@ The result is a plain object. Read its fields in the render function, as `sessio
 The hook reads the project from `configureZitadel()`, which you call once in your client entry, the code that runs in the browser on every page. Call it next to the `@zitadel/sdk-remix/components` import, before any component reads the session:
 
 ```ts
-import { configureZitadel } from "@zitadel/sdk-remix";
+import { configureZitadel } from "@zitadel/sdk-remix/components";
 
 configureZitadel({ projectId: "<project id>", proxyPath: "/__nextgen" });
 ```

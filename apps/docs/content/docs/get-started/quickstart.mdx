@@ -54,7 +54,7 @@ npx @zitadel/cli@latest project create --server local --origin http://localhost:
 `project create` creates your Zitadel project, the container for your app's users and configuration, and links the directory to it.
 
 - `--origin` is the URL your app's dev server serves, exactly: `localhost`, not `127.0.0.1`, and the port it runs on. The project admits it as a primary origin, a URL your project serves; the origin allowlist and passkeys are bound to it. A passkey registered under one hostname can never be used under another. Keep the dev server on that port, as your SDK's page shows.
-- `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router and Astro. Angular needs none. Your SDK's page names it.
+- `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router, Astro and Remix. Angular needs none. Your SDK's page names it.
 - `--preset` picks which sign-in method users see first:
   - `password-first` (the default) shows email and password first; passkeys are enabled but not shown at sign-in.
   - `passkey-first` shows a passkey first, with email and password as the alternative.

@@ -9,7 +9,7 @@ description: Read the signed-in user's sessions from Remix components.
 
 ```tsx
 import type { Handle } from "remix/component";
-import { useMySessions } from "@zitadel/sdk-remix";
+import { useMySessions } from "@zitadel/sdk-remix/components";
 
 export function Sessions(handle: Handle) {
   const sessions = useMySessions(handle);

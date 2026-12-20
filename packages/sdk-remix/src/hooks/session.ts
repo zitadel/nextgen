@@ -13,7 +13,7 @@ import type { ZitadelRemixHandle, ZitadelSessionResult } from "./types.js";
  *
  * @example
  * ```tsx
- * import { useSession } from "@zitadel/sdk-remix";
+ * import { useSession } from "@zitadel/sdk-remix/components";
  * import type { Handle } from "remix/component";
  *
  * export function AccountMenu(handle: Handle) {

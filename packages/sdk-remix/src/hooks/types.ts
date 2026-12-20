@@ -17,7 +17,7 @@ import type {
  * @example
  * ```tsx
  * import type { Handle } from "remix/component";
- * import { useSession, type ZitadelRemixHandle } from "@zitadel/sdk-remix";
+ * import { useSession, type ZitadelRemixHandle } from "@zitadel/sdk-remix/components";
  *
  * function describe(handle: ZitadelRemixHandle) {
  *   return useSession(handle);
