@@ -13,7 +13,6 @@ import {
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import type { ZitadelAuthResult, ZitadelAuthState, ZitadelMiddlewareOptions } from "./types.js";
@@ -294,6 +293,7 @@ export async function ensureAuthenticated(
     { loginPath: options.loginPath },
   );
   if (decision.action === "redirect") {
+    const { redirect } = await import("next/navigation");
     redirect(decision.to);
   }
   if (decision.action === "unavailable") {
@@ -336,6 +336,7 @@ export async function ensureUnauthenticated(
     { redirectTo: options.redirectTo },
   );
   if (decision.action === "redirect") {
+    const { redirect } = await import("next/navigation");
     redirect(decision.to);
   }
 }
