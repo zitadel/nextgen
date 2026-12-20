@@ -503,6 +503,7 @@ const EARLY_EVENT_SPECS = [
   "sdk-angular/src/__tests__/lib/components.test.ts",
   "sdk-svelte/src/__tests__/index.test.ts",
   "sdk-solid/src/__tests__/index.hydrate.test.tsx",
+  "sdk-remix/src/__tests__/widgets.hydrate.test.tsx",
 ] as const;
 
 /**
@@ -540,9 +541,8 @@ describe("a flow that finishes before the callbacks attach", () => {
         !dir.startsWith("sdk-") ||
         // sdk-core depends on the components for the session and renders no widget.
         dir === "sdk-core" ||
-        // sdk-astro and sdk-remix register the elements and have no wrapper, so they have no callbacks to attach.
+        // sdk-astro registers the elements and has no wrapper, so it has no callbacks to attach.
         dir === "sdk-astro" ||
-        dir === "sdk-remix" ||
         !existsSync(`${packagesDir}${dir}/package.json`)
       ) {
         return false;
@@ -617,6 +617,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-solid/src/__tests__/index.edge.test.tsx",
         "sdk-qwik/src/__tests__/index.edge.test.tsx",
         "sdk-next/src/__tests__/client.edge.test.ts",
+        "sdk-remix/src/__tests__/widgets.edge.test.tsx",
       ],
       // `@zitadel/sdk-next/client` renders no widget: Next renders through the
       // React SDK's components, which sdk-react's own edge spec covers.
@@ -627,6 +628,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.edge.test.ts",
         "sdk-solid/src/__tests__/index.edge.test.tsx",
         "sdk-qwik/src/__tests__/index.edge.test.tsx",
+        "sdk-remix/src/__tests__/widgets.edge.test.tsx",
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
@@ -635,6 +637,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       // Angular's component tag already is the element that carries the standard
       // attributes, so its wrapper forwards none and runs neither of the two
@@ -645,6 +648,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       "describeSessionComponents(": [
         "sdk-react/src/__tests__/index.test.tsx",
@@ -653,6 +657,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.test.ts",
         "sdk-solid/src/__tests__/index.test.tsx",
         "sdk-qwik/src/__tests__/index.test.tsx",
+        "sdk-remix/src/__tests__/widgets.test.tsx",
       ],
       "describeSessionComponentsServerRender(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
@@ -661,6 +666,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       "describeSharedConfigHelpers(": [
         "sdk-react/src/__tests__/index.test.tsx",
@@ -676,6 +682,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.test.ts",
         "sdk-solid/src/__tests__/index.test.tsx",
         "sdk-qwik/src/__tests__/index.test.tsx",
+        "sdk-remix/src/__tests__/widgets.test.tsx",
       ],
     },
   };

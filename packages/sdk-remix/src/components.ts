@@ -1,32 +1,24 @@
 /**
- * The browser entry of `@zitadel/sdk-remix`, for the client side of a Remix app.
+ * The browser entry of `@zitadel/sdk-remix`: the widget components and the reads of the session.
  *
- * Importing this entry registers the `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`
- * custom elements, so a component renders them as plain tags. Outside a component, the session is read
- * from {@link sessionStore} and {@link userStore}. Those are shared stores: every component on the page
- * that reads one reads the same state, and a sign-in or sign-out in one place shows in all of them.
- * Inside a component, the hooks from the package root take the component handle as their first
+ * {@link ZitadelLogin}, {@link ZitadelLogout} and {@link ZitadelSession} wrap the
+ * `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` custom elements, and
+ * {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show content by session. Importing this entry
+ * registers the elements. Inside a component, the hooks take the component handle as their first
  * argument. On the server, a route reads the session with `getAuth` and `getMe` from
  * `@zitadel/sdk-remix/server`.
  *
- * Call {@link configureZitadel} before the elements connect, or give each element a `project`.
+ * Call {@link configureZitadel} before the widgets connect, or pass a project handle to each one.
  * This entry is separate from the server entry on purpose. The server entry has to load on edge
  * runtimes and must not pull the widget package, and its custom-element registration, into a
  * server bundle.
  *
  * @example
  * ```tsx
- * import "@zitadel/sdk-remix/components";
+ * import { ZitadelLogin } from "@zitadel/sdk-remix/components";
  *
- * export function SignIn({ projectId }: { projectId: string }) {
- *   return (
- *     <zitadel-login
- *       project-id={projectId}
- *       proxy-path="/__nextgen"
- *       purpose="login"
- *       post-sign-in-url="/profile"
- *     ></zitadel-login>
- *   );
+ * export function SignIn() {
+ *   return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
  * }
  * ```
  *
@@ -38,6 +30,38 @@
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
+
+export {
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
+} from "./widgets.js";
+export type {
+  ZitadelLoginProps,
+  ZitadelLogoutProps,
+  ZitadelSessionProps,
+} from "./widgets.js";
+
+/*
+ * The hooks, re-exported so a component imports everything from one place, as in the other SDKs.
+ */
+export { useSession } from "./hooks/session.js";
+export { useUser } from "./hooks/user.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+} from "./hooks/me.js";
+export type { ZitadelRemixHandle, ZitadelSessionResult, ZitadelUserResult } from "./hooks/types.js";
 
 /*
  * Re-exported so scaffolded apps can wire the business copy overlay without a
@@ -54,9 +78,6 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
-  ZitadelLoginProps,
-  ZitadelLogoutProps,
-  ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";

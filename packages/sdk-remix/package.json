@@ -33,9 +33,6 @@
       "types": "./dist/components.d.ts",
       "import": "./dist/components.js",
       "default": "./dist/components.js"
-    },
-    "./jsx": {
-      "types": "./dist/jsx.d.ts"
     }
   },
   "files": [
@@ -69,6 +66,7 @@
     "@vitest/coverage-v8": "catalog:",
     "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",
+    "@zitadel/client-sdk-contract": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",

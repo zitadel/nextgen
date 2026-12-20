@@ -19,17 +19,6 @@ describe("@zitadel/sdk-remix/components", () => {
     expect(entry.signIn).toBe(session.signIn);
     expect(entry.signOut).toBe(session.signOut);
   });
-
-  it("exports no hook and no wrapper component, only helpers", () => {
-    expect(Object.keys(entry).sort()).toEqual([
-      "businessLocales",
-      "configureZitadel",
-      "sessionStore",
-      "signIn",
-      "signOut",
-      "userStore",
-    ]);
-  });
 });
 
 describe("the elements @zitadel/sdk-remix/components registers", () => {

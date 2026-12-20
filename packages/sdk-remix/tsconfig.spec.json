@@ -19,6 +19,7 @@
     "src/**/__tests__/**/*.ts",
     "src/**/__tests__/**/*.tsx",
     "src/test-setup.ts",
+    "src/browser-commands.d.ts",
     "tests/**/*.ts",
     "tests/**/*.tsx"
   ],

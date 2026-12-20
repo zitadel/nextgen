@@ -13,13 +13,22 @@
     // edge specs run the cases of @zitadel/server-sdk-contract, whose
     // typecheck edge puts its source in this task's hash.
     "typecheck": {
-      "dependsOn": ["build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": [
+        "build",
+        "@zitadel/client-sdk-contract#typecheck",
+        "@zitadel/server-sdk-contract#typecheck"
+      ]
     },
     "build": {
       "dependsOn": ["@zitadel/sdk-core#build", "@zitadel/components#build"]
     },
     "test": {
-      "dependsOn": ["@zitadel/api-mock#build", "build", "@zitadel/server-sdk-contract#typecheck"]
+      "dependsOn": [
+        "@zitadel/api-mock#build",
+        "build",
+        "@zitadel/client-sdk-contract#typecheck",
+        "@zitadel/server-sdk-contract#typecheck"
+      ]
     },
     // The declaration pass resolves the workspace packages, which need
     // api's generated client and the built dependencies.

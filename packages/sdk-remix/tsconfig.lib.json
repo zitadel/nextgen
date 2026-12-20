@@ -4,6 +4,8 @@
     "rootDir": "src",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "remix/component",
     "declaration": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
@@ -13,6 +15,7 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/__tests__/**",
-    "src/test-setup.ts"
+    "src/test-setup.ts",
+    "src/browser-commands.d.ts"
   ]
 }

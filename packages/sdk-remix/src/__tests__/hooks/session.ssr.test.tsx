@@ -4,7 +4,7 @@ import type { Handle } from "remix/component";
 import { renderToString } from "remix/component/server";
 import { describe, expect, it } from "vitest";
 
-import { useSession } from "../../index";
+import { useSession } from "../../components";
 
 configureZitadel({ projectId: "remix-session-ssr", proxyPath: "/__nextgen" });
 

@@ -7,7 +7,7 @@ import type { Handle } from "remix/component";
 import { render } from "remix/component/test";
 import { describe, expect } from "vitest";
 
-import { type ZitadelSessionResult, useSession } from "../../index";
+import { type ZitadelSessionResult, useSession } from "../../components";
 
 const PROJECT_ID = "remix-session";
 

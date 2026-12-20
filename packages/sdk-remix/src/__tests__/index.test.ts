@@ -10,7 +10,7 @@ import type {
   ZitadelAuthState,
   ZitadelAuthSession,
   ZitadelUnauthState,
-} from "../types";
+} from "../index";
 
 // The package ships only what its build emits, so an `exports` target the build
 // misses breaks every consumer that imports it. `test` runs after `build`.
@@ -48,9 +48,10 @@ describe("package manifest", () => {
 });
 
 /**
- * The root, `/client` and `/server` entries export no widget, because `sdk-remix` has no UI SDK
- * to re-export from `/components`. If an entry here ever exports a widget wrapper, it needs the
- * same "wrapper config parity" checks, so this fails until they are added.
+ * The root, `/client` and `/server` entries export no widget: the `<zitadel-*>` widgets come
+ * from this package through `/components`, and its specs check every config key against
+ * the element. If an entry here ever exports a widget wrapper, it needs the same
+ * "wrapper config parity" checks, so this fails until they are added.
  */
 describe("wrapper config parity", () => {
   it("exports no <zitadel-login>, <zitadel-session> or <zitadel-logout> wrapper", () => {
@@ -64,14 +65,10 @@ describe("wrapper config parity", () => {
 });
 
 describe("index entry", () => {
-  it("exports the session and user hooks", () => {
-    expect(typeof index.useSession).toBe("function");
-    expect(typeof index.useUser).toBe("function");
-  });
-
-  // The helpers live on the server entry, so their types are checked there.
+  // A server route imports its helpers and their types from one place, as it
+  // does with every other server SDK.
   it("exports the types its helpers answer with", () => {
-    expectTypeOf(server.getAuth).returns.toEqualTypeOf<ZitadelAuthResult>();
+    expectTypeOf(index.getAuth).returns.toEqualTypeOf<ZitadelAuthResult>();
     expectTypeOf<ZitadelAuthState["session"]>().toEqualTypeOf<ZitadelAuthSession>();
     expectTypeOf<ZitadelUnauthState["session"]>().toEqualTypeOf<null>();
   });

@@ -3,33 +3,20 @@
     ".": {
       "source": "src/index.ts",
       "kind": "other",
-      "session": {
-        "name": "useSession",
-        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading session.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
-      },
-      "user": {
-        "name": "useUser",
-        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading user.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
-      },
       "extras": [
-        "ZitadelRemixHandle",
-        "ZitadelSessionResult",
-        "ZitadelUserResult",
+        "ZitadelAuthResult",
+        "ZitadelAuthState",
+        "ZitadelClientAuthResult",
+        "ZitadelUnauthState",
+        "ZitadelAuthSession",
         "ZitadelConfig",
+        "ZitadelMiddlewareOptions",
         "ZitadelProject",
         "configureZitadel",
+        "createZitadelMiddleware",
         "getApi",
-        "getZitadelConfig",
-        "useMyProfile",
-        "useMyUserSchema",
-        "useMySessionDetails",
-        "useMySessions",
-        "useMyPasskeys",
-        "useMyIdentityLinks",
-        "useMyConsents",
-        "useMyPasswordState",
-        "useMyAccessTokens",
-        "useMyTeams"
+        "getAuth",
+        "getZitadelConfig"
       ]
     },
     "./server": {
@@ -54,43 +41,30 @@
     },
     "./components": {
       "source": "src/components.ts",
-      "kind": "other",
+      "kind": "widgets",
       "extras": [
-        "ZitadelClientSession",
-        "ZitadelFlowBehavior",
-        "ZitadelFlowCompleteDetail",
-        "ZitadelFlowErrorDetail",
-        "ZitadelFlowInputDetail",
-        "ZitadelFlowPurpose",
-        "ZitadelFlowRedirectDetail",
-        "ZitadelFlowStep",
-        "ZitadelFlowStepDetail",
-        "ZitadelLoginProps",
-        "ZitadelLogoutProps",
-        "ZitadelSessionError",
-        "ZitadelSessionErrorCode",
-        "ZitadelSessionErrorDetail",
-        "ZitadelSessionProps",
-        "ZitadelSessionSnapshot",
-        "ZitadelSessionStatus",
-        "ZitadelSessionStore",
-        "ZitadelSignInOptions",
-        "ZitadelSignOutOptions",
-        "ZitadelSignoutDetail",
-        "ZitadelUserSnapshot",
-        "ZitadelUserStore",
+        "ZitadelRemixHandle",
         "businessLocales",
         "configureZitadel",
-        "sessionStore",
-        "signIn",
-        "signOut",
-        "userStore"
-      ]
-    },
-    "./jsx": {
-      "source": "src/jsx.d.ts",
-      "kind": "other",
-      "extras": []
+        "useMyAccessTokens",
+        "useMyConsents",
+        "useMyIdentityLinks",
+        "useMyPasskeys",
+        "useMyPasswordState",
+        "useMyProfile",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyTeams",
+        "useMyUserSchema"
+      ],
+      "session": {
+        "name": "useSession",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading session.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading user.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      }
     }
   }
 }

@@ -8,7 +8,7 @@ import { render } from "remix/component/test";
 import { describe, expect } from "vitest";
 
 import { bindResource } from "../../hooks/bind-resource";
-import { useSession, type ZitadelRemixHandle, type ZitadelSessionResult } from "../../index";
+import { useSession, type ZitadelRemixHandle, type ZitadelSessionResult } from "../../components";
 
 const PROJECT_ID = "remix-bind";
 

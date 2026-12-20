@@ -19,7 +19,7 @@ import {
   useMyAccessTokens,
   useMyTeams,
   type ZitadelRemixHandle,
-} from "../../index";
+} from "../../components";
 
 configureZitadel({ projectId: "remix-me", proxyPath: "/__nextgen" });
 
