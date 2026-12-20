@@ -5,6 +5,7 @@ import { RemoveMemberDialog } from "./remove-member-dialog";
 import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_COLUMN,
   RESOURCE_TABLE_FIXED,
   ResourceHeadCell,
   ResourceHeaderRow,
@@ -117,9 +118,8 @@ export function ProjectMembers({
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>Member</ResourceHeadCell>
-              {/* The design's 200 and 248 of 976px, so the member column keeps the rest. */}
-              <ResourceHeadCell className="w-[20%]">Role</ResourceHeadCell>
-              <ResourceHeadCell className="w-[25%]">Expires at</ResourceHeadCell>
+              <ResourceHeadCell className="w-40">Role</ResourceHeadCell>
+              <ResourceHeadCell className={RESOURCE_COLUMN.date}>Expires at</ResourceHeadCell>
               <ResourceMenuHead narrow />
             </ResourceHeaderRow>
           </TableHeader>
