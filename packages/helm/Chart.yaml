@@ -1,0 +1,24 @@
+apiVersion: v2
+name: zitadel
+description: A Helm chart for Zitadel
+type: application
+appVersion: v0.0.0
+version: 0.1.0
+kubeVersion: '>= 1.30.0-0'
+home: https://zitadel.com
+sources:
+  - https://github.com/zitadel/nextgen
+icon: https://zitadel.com/zitadel-logo-dark.svg
+keywords:
+  - identity
+  - oidc
+  - oauth
+  - auth
+  - saml
+  - iam
+  - sso
+  - idp
+maintainers:
+  - name: zitadel
+    email: support@zitadel.com
+    url: https://zitadel.com

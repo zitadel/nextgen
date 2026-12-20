@@ -1,0 +1,57 @@
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/zitadel)](https://artifacthub.io/packages/search?repo=zitadel)
+
+# Zitadel Nextgen
+
+{{ template "chart.versionBadge" . }}{{ template "chart.typeBadge" . }}{{ template "chart.appVersionBadge" . }}
+
+## A Better Identity and Access Management Solution
+
+Identity infrastructure, simplified for you.
+
+Learn more about Zitadel by checking out the [source repository on GitHub](https://github.com/zitadel/nextgen)
+
+## What's in the Chart
+
+This chart deploys the Zitadel nextgen single-binary server. It includes:
+
+- A Deployment running the Zitadel server
+- An init Job (database schema migration)
+- A setup Job (application bootstrap)
+- Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
+
+## Install the Chart
+
+```bash
+helm repo add zitadel https://zitadel.github.io/nextgen-helm
+helm install zitadel zitadel/zitadel \
+  --set database.dsn="host=postgres port=5432 user=postgres dbname=zitadel sslmode=disable"
+```
+
+## Uninstalling the Chart
+
+The Zitadel chart uses Helm hooks for the init/setup jobs and masterkey secret.
+These are not garbage collected by `helm uninstall`. To remove them:
+
+```bash
+helm uninstall my-zitadel
+kubectl delete job,secret,configmap,serviceaccount \
+  --selector app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
+```
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}
+
+## Contributing
+
+### Validate Helm Charts
+
+```bash
+make check
+```
+
+### Test the chart
+
+```bash
+make test
+```

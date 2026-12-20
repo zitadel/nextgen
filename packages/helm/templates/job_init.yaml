@@ -1,0 +1,243 @@
+{{- if .Values.initJob.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "zitadel.fullname" . }}-init
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zitadel.init.labels" . | nindent 4 }}
+  annotations:
+    {{- toYaml .Values.initJob.annotations | nindent 4 }}
+    {{- with .Values.commonAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  backoffLimit: {{ .Values.initJob.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.initJob.activeDeadlineSeconds }}
+  {{- if ne (toString .Values.initJob.ttlSecondsAfterFinished) "" }}
+  ttlSecondsAfterFinished: {{ .Values.initJob.ttlSecondsAfterFinished }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "zitadel.init.selectorLabels" . | nindent 8 }}
+        {{- with .Values.initJob.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.initJob.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      enableServiceLinks: {{ .Values.enableServiceLinks }}
+      {{- if .Values.hostNetwork }}
+      hostNetwork: true
+      {{- end }}
+      {{- if .Values.hostPID }}
+      hostPID: true
+      {{- end }}
+      {{- if .Values.hostIPC }}
+      hostIPC: true
+      {{- end }}
+      {{- if .Values.shareProcessNamespace }}
+      shareProcessNamespace: true
+      {{- end }}
+      {{- with .Values.dnsPolicy }}
+      dnsPolicy: {{ . }}
+      {{- end }}
+      {{- with .Values.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- if .Values.podSecurityContext.enabled }}
+      securityContext:
+        runAsNonRoot: {{ .Values.podSecurityContext.runAsNonRoot }}
+        runAsUser: {{ .Values.podSecurityContext.runAsUser }}
+        {{- if not (kindIs "invalid" .Values.podSecurityContext.runAsGroup) }}
+        runAsGroup: {{ .Values.podSecurityContext.runAsGroup }}
+        {{- end }}
+        fsGroup: {{ .Values.podSecurityContext.fsGroup }}
+        {{- with .Values.podSecurityContext.fsGroupChangePolicy }}
+        fsGroupChangePolicy: {{ . }}
+        {{- end }}
+        {{- with .Values.podSecurityContext.supplementalGroups }}
+        supplementalGroups:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.podSecurityContext.sysctls }}
+        sysctls:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      {{- end }}
+      {{- if ne (toString .Values.terminationGracePeriodSeconds) "" }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- end }}
+      restartPolicy: Never
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.schedulerName }}
+      schedulerName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.initJob.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: init
+          image: {{ include "zitadel.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - init
+            - --config
+            - /etc/nextgen/nextgen.yaml
+          {{- if .Values.containerSecurityContext.enabled }}
+          securityContext:
+            runAsNonRoot: {{ .Values.containerSecurityContext.runAsNonRoot }}
+            runAsUser: {{ .Values.containerSecurityContext.runAsUser }}
+            {{- if not (kindIs "invalid" .Values.containerSecurityContext.runAsGroup) }}
+            runAsGroup: {{ .Values.containerSecurityContext.runAsGroup }}
+            {{- end }}
+            readOnlyRootFilesystem: {{ .Values.containerSecurityContext.readOnlyRootFilesystem }}
+            privileged: {{ .Values.containerSecurityContext.privileged }}
+            allowPrivilegeEscalation: {{ .Values.containerSecurityContext.allowPrivilegeEscalation }}
+            {{- with .Values.containerSecurityContext.capabilities }}
+            capabilities:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            {{- with .Values.containerSecurityContext.seccompProfile }}
+            seccompProfile:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.terminationMessagePolicy }}
+          terminationMessagePolicy: {{ . }}
+          {{- end }}
+          env:
+            - name: NEXTGEN_MASTERKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zitadel.masterkeySecretName" . }}
+                  key: {{ include "zitadel.masterkeySecretKey" . }}
+            {{- if .Values.zitadel.database.host }}
+            - name: NEXTGEN_DATABASE_POSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zitadel.dbSecretName" . }}
+                  key: dsn
+            {{- end }}
+            {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zitadel.dbPasswordSecretName" . }}
+                  key: {{ include "zitadel.dbPasswordSecretKey" . }}
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.caCertRef.name }}
+            - name: PGSSLROOTCERT
+              value: /etc/zitadel/db-certs/ca.crt
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+            - name: PGSSLCERT
+              value: /etc/zitadel/db-certs/tls.crt
+            - name: PGSSLKEY
+              value: /etc/zitadel/db-certs/tls.key
+            {{- end }}
+            {{- with .Values.extraEnvVars }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if or .Values.extraEnvVarsCM .Values.extraEnvVarsSecret }}
+          envFrom:
+            {{- if .Values.extraEnvVarsCM }}
+            - configMapRef:
+                name: {{ .Values.extraEnvVarsCM }}
+            {{- end }}
+            {{- if .Values.extraEnvVarsSecret }}
+            - secretRef:
+                name: {{ .Values.extraEnvVarsSecret }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.initJob.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nextgen
+              readOnly: true
+            {{- if .Values.zitadel.database.tls.caCertRef.name }}
+            - name: db-ca-cert
+              mountPath: /etc/zitadel/db-certs/ca.crt
+              subPath: {{ .Values.zitadel.database.tls.caCertRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+            - name: db-client-cert
+              mountPath: /etc/zitadel/db-certs/tls.crt
+              subPath: {{ .Values.zitadel.database.tls.clientCertRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientKeyRef.name }}
+            - name: db-client-key
+              mountPath: /etc/zitadel/db-certs/tls.key
+              subPath: {{ .Values.zitadel.database.tls.clientKeyRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- with .Values.initJob.sidecars }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "zitadel.configmapName" . }}
+        {{- if .Values.zitadel.database.tls.caCertRef.name }}
+        - name: db-ca-cert
+          secret:
+            secretName: {{ .Values.zitadel.database.tls.caCertRef.name }}
+        {{- end }}
+        {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+        - name: db-client-cert
+          secret:
+            secretName: {{ .Values.zitadel.database.tls.clientCertRef.name }}
+        {{- end }}
+        {{- if .Values.zitadel.database.tls.clientKeyRef.name }}
+        - name: db-client-key
+          secret:
+            secretName: {{ .Values.zitadel.database.tls.clientKeyRef.name }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

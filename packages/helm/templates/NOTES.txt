@@ -1,0 +1,26 @@
+Thank you for installing {{ .Chart.Name }}.
+
+{{- if .Values.ingress.enabled }}
+
+Your Zitadel instance is accessible at:
+  http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.hostname }}{{ .Values.ingress.path }}
+
+{{- else if contains "NodePort" .Values.service.type }}
+
+Get the application URL by running:
+  export NODE_PORT=$(kubectl get -n {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "zitadel.fullname" . }})
+  export NODE_IP=$(kubectl get nodes -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+
+{{- else if contains "LoadBalancer" .Values.service.type }}
+
+Get the application URL by running:
+  export SERVICE_IP=$(kubectl get svc -n {{ .Release.Namespace }} {{ include "zitadel.fullname" . }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+  echo http://$SERVICE_IP:{{ .Values.service.ports.http }}
+
+{{- else }}
+
+Get the application URL by running:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "zitadel.fullname" . }} {{ .Values.service.ports.http }}:{{ .Values.service.ports.http }}
+
+{{- end }}
