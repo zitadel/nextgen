@@ -2255,7 +2255,13 @@ describe("assertLoginPath", () => {
 describe("decideEnsureAuthenticated", () => {
   const signedIn = {
     isAuthenticated: true,
-    session: { userId: "u1", identifier: null, identifierProperty: null, display: null, token: "t" },
+    session: {
+      userId: "u1",
+      identifier: null,
+      identifierProperty: null,
+      display: null,
+      token: "t",
+    },
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
 
@@ -2275,7 +2281,10 @@ describe("decideEnsureAuthenticated", () => {
 
   it("honors a custom login path", () => {
     expect(
-      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { loginPath: "/app/sign-in" }),
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/a` },
+        { loginPath: "/app/sign-in" },
+      ),
     ).toEqual({ action: "redirect", to: "/app/sign-in?next=%2Fa" });
   });
 
@@ -2287,7 +2296,10 @@ describe("decideEnsureAuthenticated", () => {
 
   it("replaces a next the request already carries", () => {
     expect(
-      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a?next=https%3A%2F%2Fevil.com&x=1` }),
+      decideEnsureAuthenticated({
+        auth: signedOut,
+        url: `${APP}/a?next=https%3A%2F%2Fevil.com&x=1`,
+      }),
     ).toEqual({ action: "redirect", to: "/login?next=%2Fa%3Fx%3D1" });
   });
 
@@ -2307,7 +2319,13 @@ describe("decideEnsureAuthenticated", () => {
 describe("decideEnsureUnauthenticated", () => {
   const signedIn = {
     isAuthenticated: true,
-    session: { userId: "u1", identifier: null, identifierProperty: null, display: null, token: "t" },
+    session: {
+      userId: "u1",
+      identifier: null,
+      identifierProperty: null,
+      display: null,
+      token: "t",
+    },
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
 
@@ -2332,14 +2350,17 @@ describe("decideEnsureUnauthenticated", () => {
   });
 
   it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
-    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action).toBe(
-      "open",
-    );
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+    ).toBe("open");
   });
 
   it("refuses a hostile redirectTo", () => {
     expect(() => {
-      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo: "https://evil.com" });
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "https://evil.com" },
+      );
     }).toThrow("loginPath");
   });
 });

@@ -98,7 +98,9 @@ describe("ensureUnauthenticated", { timeout: 30_000 }, () => {
     requestHeaders.set("x-zitadel-auth-token", sessionToken());
     requestHeaders.set("x-zitadel-request-url", "https://app.example.com/login");
     const { ensureUnauthenticated } = await importAuth();
-    expect(await thrown(() => ensureUnauthenticated({ ...OPTIONS, redirectTo: "/home" }))).toMatchObject({
+    expect(
+      await thrown(() => ensureUnauthenticated({ ...OPTIONS, redirectTo: "/home" })),
+    ).toMatchObject({
       digest: expect.stringContaining("/home"),
     });
   });

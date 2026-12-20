@@ -125,14 +125,14 @@ async function readAuth(options: ZitadelAuthOptions): Promise<ZitadelAuthRead> {
       return {
         undecided: false,
         auth: {
-        isAuthenticated: true,
-        session: {
-          userId: payload.sub,
-          identifier: payload.email ?? null,
-          identifierProperty: null,
-          display: payload.name ?? null,
-          token,
-        },
+          isAuthenticated: true,
+          session: {
+            userId: payload.sub,
+            identifier: payload.email ?? null,
+            identifierProperty: null,
+            display: payload.name ?? null,
+            token,
+          },
         },
       };
     }
@@ -159,18 +159,21 @@ async function readAuth(options: ZitadelAuthOptions): Promise<ZitadelAuthRead> {
     return {
       undecided: false,
       auth: {
-      isAuthenticated: true,
-      session: {
-        userId: check.session.userId,
-        identifier: check.session.identifier,
-        identifierProperty: check.session.identifierProperty,
-        display: check.session.display,
-        token,
-      },
+        isAuthenticated: true,
+        session: {
+          userId: check.session.userId,
+          identifier: check.session.identifier,
+          identifierProperty: check.session.identifierProperty,
+          display: check.session.display,
+          token,
+        },
       },
     };
   }
-  return { auth: { isAuthenticated: false, session: null }, undecided: check.verdict === "undecided" };
+  return {
+    auth: { isAuthenticated: false, session: null },
+    undecided: check.verdict === "undecided",
+  };
 }
 
 /**
