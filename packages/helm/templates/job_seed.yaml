@@ -1,30 +1,30 @@
-{{- if .Values.setupJob.enabled }}
+{{- if .Values.seedJob.enabled }}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "zitadel.fullname" . }}-setup
+  name: {{ include "zitadel.fullname" . }}-seed
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "zitadel.setup.labels" . | nindent 4 }}
+    {{- include "zitadel.seed.labels" . | nindent 4 }}
   annotations:
-    {{- toYaml .Values.setupJob.annotations | nindent 4 }}
+    {{- toYaml .Values.seedJob.annotations | nindent 4 }}
     {{- with .Values.commonAnnotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  backoffLimit: {{ .Values.setupJob.backoffLimit }}
-  activeDeadlineSeconds: {{ .Values.setupJob.activeDeadlineSeconds }}
-  {{- if ne (toString .Values.setupJob.ttlSecondsAfterFinished) "" }}
-  ttlSecondsAfterFinished: {{ .Values.setupJob.ttlSecondsAfterFinished }}
+  backoffLimit: {{ .Values.seedJob.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.seedJob.activeDeadlineSeconds }}
+  {{- if ne (toString .Values.seedJob.ttlSecondsAfterFinished) "" }}
+  ttlSecondsAfterFinished: {{ .Values.seedJob.ttlSecondsAfterFinished }}
   {{- end }}
   template:
     metadata:
       labels:
-        {{- include "zitadel.setup.selectorLabels" . | nindent 8 }}
-        {{- with .Values.setupJob.podLabels }}
+        {{- include "zitadel.seed.selectorLabels" . | nindent 8 }}
+        {{- with .Values.seedJob.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.setupJob.podAnnotations }}
+      {{- with .Values.seedJob.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -92,16 +92,16 @@ spec:
       {{- with .Values.schedulerName }}
       schedulerName: {{ . | quote }}
       {{- end }}
-      {{- with .Values.setupJob.initContainers }}
+      {{- with .Values.seedJob.initContainers }}
       initContainers:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: setup
+        - name: seed
           image: {{ include "zitadel.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
-            - setup
+            - seed
             - --config
             - /etc/nextgen/nextgen.yaml
           {{- if .Values.containerSecurityContext.enabled }}
@@ -165,7 +165,7 @@ spec:
                 name: {{ .Values.extraEnvVarsSecret }}
             {{- end }}
           {{- end }}
-          {{- with .Values.setupJob.resources }}
+          {{- with .Values.seedJob.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -195,7 +195,7 @@ spec:
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-        {{- with .Values.setupJob.sidecars }}
+        {{- with .Values.seedJob.sidecars }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       volumes:

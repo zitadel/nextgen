@@ -189,9 +189,13 @@ annotations: {}
 podAnnotations: {}
 podLabels: {}
 
-## @section Init and Setup Jobs
+## @section Migrate and seed jobs
 
-initJob:
+# Runs `migrate` before each install and upgrade, so the server starts on a
+# database that is ready and refuses one that is not (--require-schema).
+# Disabled, every replica applies the migrations when it starts (--migrate);
+# they take a database lock, so replicas starting together are safe.
+migrateJob:
   enabled: true
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
@@ -210,7 +214,10 @@ initJob:
   podAnnotations: {}
   podLabels: {}
 
-setupJob:
+# Runs `seed` after the migration: the platform project, bootstrap users and
+# platform admins. Needs the master key the servers use. Disabled, the server
+# seeds when it starts.
+seedJob:
   enabled: true
   annotations:
     helm.sh/hook: pre-install,pre-upgrade

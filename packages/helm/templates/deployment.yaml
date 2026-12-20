@@ -128,6 +128,14 @@ spec:
             - server
             - --config
             - /etc/nextgen/nextgen.yaml
+            {{- if .Values.migrateJob.enabled }}
+            - --require-schema
+            {{- else }}
+            - --migrate
+            {{- end }}
+            {{- if .Values.seedJob.enabled }}
+            - --seed=false
+            {{- end }}
           {{- end }}
           {{- if .Values.containerSecurityContext.enabled }}
           securityContext:

@@ -59,35 +59,35 @@ app.kubernetes.io/component: {{ . }}
 {{- end }}
 
 {{/*
-Init job labels
+Migrate job labels
 */}}
-{{- define "zitadel.init.labels" -}}
+{{- define "zitadel.migrate.labels" -}}
 {{ include "zitadel.labels" . }}
-{{ include "componentSelectorLabel" "init" }}
+{{ include "componentSelectorLabel" "migrate" }}
 {{- end }}
 
 {{/*
-Init job selector labels
+Migrate job selector labels
 */}}
-{{- define "zitadel.init.selectorLabels" -}}
+{{- define "zitadel.migrate.selectorLabels" -}}
 {{ include "zitadel.selectorLabels" . }}
-{{ include "componentSelectorLabel" "init" }}
+{{ include "componentSelectorLabel" "migrate" }}
 {{- end }}
 
 {{/*
-Setup job labels
+Seed job labels
 */}}
-{{- define "zitadel.setup.labels" -}}
+{{- define "zitadel.seed.labels" -}}
 {{ include "zitadel.labels" . }}
-{{ include "componentSelectorLabel" "setup" }}
+{{ include "componentSelectorLabel" "seed" }}
 {{- end }}
 
 {{/*
-Setup job selector labels
+Seed job selector labels
 */}}
-{{- define "zitadel.setup.selectorLabels" -}}
+{{- define "zitadel.seed.selectorLabels" -}}
 {{ include "zitadel.selectorLabels" . }}
-{{ include "componentSelectorLabel" "setup" }}
+{{ include "componentSelectorLabel" "seed" }}
 {{- end }}
 
 {{/*

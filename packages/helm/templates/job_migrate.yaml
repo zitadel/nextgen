@@ -1,30 +1,30 @@
-{{- if .Values.initJob.enabled }}
+{{- if .Values.migrateJob.enabled }}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "zitadel.fullname" . }}-init
+  name: {{ include "zitadel.fullname" . }}-migrate
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "zitadel.init.labels" . | nindent 4 }}
+    {{- include "zitadel.migrate.labels" . | nindent 4 }}
   annotations:
-    {{- toYaml .Values.initJob.annotations | nindent 4 }}
+    {{- toYaml .Values.migrateJob.annotations | nindent 4 }}
     {{- with .Values.commonAnnotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  backoffLimit: {{ .Values.initJob.backoffLimit }}
-  activeDeadlineSeconds: {{ .Values.initJob.activeDeadlineSeconds }}
-  {{- if ne (toString .Values.initJob.ttlSecondsAfterFinished) "" }}
-  ttlSecondsAfterFinished: {{ .Values.initJob.ttlSecondsAfterFinished }}
+  backoffLimit: {{ .Values.migrateJob.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrateJob.activeDeadlineSeconds }}
+  {{- if ne (toString .Values.migrateJob.ttlSecondsAfterFinished) "" }}
+  ttlSecondsAfterFinished: {{ .Values.migrateJob.ttlSecondsAfterFinished }}
   {{- end }}
   template:
     metadata:
       labels:
-        {{- include "zitadel.init.selectorLabels" . | nindent 8 }}
-        {{- with .Values.initJob.podLabels }}
+        {{- include "zitadel.migrate.selectorLabels" . | nindent 8 }}
+        {{- with .Values.migrateJob.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.initJob.podAnnotations }}
+      {{- with .Values.migrateJob.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -92,16 +92,16 @@ spec:
       {{- with .Values.schedulerName }}
       schedulerName: {{ . | quote }}
       {{- end }}
-      {{- with .Values.initJob.initContainers }}
+      {{- with .Values.migrateJob.initContainers }}
       initContainers:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: init
+        - name: migrate
           image: {{ include "zitadel.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
-            - init
+            - migrate
             - --config
             - /etc/nextgen/nextgen.yaml
           {{- if .Values.containerSecurityContext.enabled }}
@@ -165,7 +165,7 @@ spec:
                 name: {{ .Values.extraEnvVarsSecret }}
             {{- end }}
           {{- end }}
-          {{- with .Values.initJob.resources }}
+          {{- with .Values.migrateJob.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -194,7 +194,7 @@ spec:
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-        {{- with .Values.initJob.sidecars }}
+        {{- with .Values.migrateJob.sidecars }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       volumes:
