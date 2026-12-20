@@ -95,7 +95,7 @@ server, so the middleware does not run, and nothing else redirects: the
 `ZitadelSession` card shows no one signed in and stays on the page, and it goes
 to its `postSignOutUrl` only after its sign-out button is pressed.
 
-`ensureAuthenticated(getRequestEvent()!)` is the guard for a page or server function: it returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays.
+`ensureAuthenticated(getRequestEvent()!)` is the guard for a page or server function: it returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays.
 
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side

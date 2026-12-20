@@ -98,7 +98,7 @@ export const load = (event) => {
 };
 ```
 
-`ensureAuthenticated` returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Use `getAuth(event)` where you only need to read the state, such as to show or hide part of the page.
+`ensureAuthenticated` returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the session cannot be judged yet, it answers `503` and never redirects. Use `getAuth(event)` where you only need to read the state, such as to show or hide part of the page.
 
 `protectedRoutes` guards full page loads (a direct visit or a reload): the hook
 redirects before anything renders. Client-side navigation, such as following a

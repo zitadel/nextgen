@@ -145,7 +145,7 @@ if ("redirect" in guard) {
 <p>Signed in as {guard.session.identifier}</p>
 ```
 
-`ensureAuthenticated(Astro)` returns `{ redirect }` instead of the signed-in state, because Astro cannot throw a redirect out of a page. That field holds the response for a signed-out visitor, which goes to `loginPath` (default `/login`) with the page they asked for in `next`, and also the response for a session that cannot be judged yet, which answers `503` and never redirects. Return `guard.redirect` when it is present. Otherwise `guard` is the signed-in state, so `session` needs no null check.
+`ensureAuthenticated(Astro)` returns `{ redirect }` instead of the signed-in state, because Astro cannot throw a redirect out of a page. That field holds the response for a signed-out visitor, which goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page they asked for in `next`, and also the response for a session that cannot be judged yet, which answers `503` and never redirects. Return `guard.redirect` when it is present. Otherwise `guard` is the signed-in state, so `session` needs no null check.
 
 `ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page. It returns `{ redirect }` for a signed-in visitor, which goes to `redirectTo` (default `/`), and `undefined` otherwise. A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page.
 

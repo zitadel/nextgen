@@ -89,7 +89,7 @@ export const load = (event) => {
 };
 ```
 
-`ensureAuthenticated(event)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(event)` for reading the state without stopping the request.
+`ensureAuthenticated(event)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(event)` for reading the state without stopping the request.
 
 `protectedRoutes` only guards full page loads. To keep a page from rendering at
 all without a session, guard it in a `+page.server.ts` load like the one above —

@@ -105,7 +105,7 @@ export const Route = createFileRoute('/admin')({
 });
 ```
 
-`ensureAuthenticated(context)` in a server function returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected with `303` to `loginPath` (default `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` for reading the state without stopping the request.
+`ensureAuthenticated(context)` in a server function returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` for reading the state without stopping the request.
 
 **3. Render the widgets** from the `/components` entry, with `configureZitadel` from
 `/client`:
