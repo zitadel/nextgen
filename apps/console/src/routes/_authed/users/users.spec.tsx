@@ -297,6 +297,39 @@ describe("users screen", () => {
     expect(headers.at(-1)).toHaveClass("sticky", "right-0");
   });
 
+  it.each([
+    {
+      identifier: "evelyn@acme.com",
+      display: "Evelyn",
+      signsIn: "evelyn@acme.com",
+      name: "Evelyn",
+    },
+    { identifier: undefined, display: undefined, signsIn: "No identifier", name: undefined },
+  ])(
+    "says what a user signs in with where the card's title does not: $signsIn",
+    async ({ identifier, display, signsIn, name }) => {
+      server.use(
+        http.post(USERS_QUERY_URL, () =>
+          HttpResponse.json({
+            users: [{ id: "user_1", schema: "sch_staff", identifier, display, attributes: {} }],
+          }),
+        ),
+        http.get(`${SCHEMAS_URL}/sch_staff`, () =>
+          HttpResponse.json({ id: "sch_staff", schema: { title: "Employees", properties: {} } }),
+        ),
+      );
+      await renderUsers();
+
+      await userEvent.hover(await screen.findByRole("link", { name: display ?? "user_1" }));
+      expect((await screen.findByText("Signs in with")).nextElementSibling).toHaveTextContent(
+        signsIn,
+      );
+      const shown = screen.queryByText("Display name");
+      if (name) expect(shown?.nextElementSibling).toHaveTextContent(name);
+      else expect(shown).not.toBeInTheDocument();
+    },
+  );
+
   it("explains the user's identity in a hover card", async () => {
     // What the schema designates (what the user signs in with, what the console
     // calls them), the memberships, and the lifecycle owner, which is a
@@ -339,7 +372,7 @@ describe("users screen", () => {
 
     await userEvent.hover(await screen.findByRole("link", { name: "evelyn.berezin" }));
     const card = within(
-      (await screen.findByText("Signs in with")).closest(
+      (await screen.findByText("Field Ops, Platform (pending)")).closest(
         '[data-slot="hover-card-content"]',
       ) as HTMLElement,
     );
@@ -348,13 +381,11 @@ describe("users screen", () => {
       "href",
       scopedPath("/schemas/sch_staff"),
     );
-    expect(card.getByText("Signs in with").nextElementSibling).toHaveTextContent(
-      /^evelyn\.berezin$/,
-    );
-    expect(card.getByText("None")).toBeInTheDocument();
+    // The title is what they sign in with, so neither is said twice.
+    expect(card.queryByText("Signs in with")).not.toBeInTheDocument();
+    expect(card.queryByText("Display name")).not.toBeInTheDocument();
     // Schema mechanics belong to the schema's docs, not to this card.
     expect(card.queryByText(/x-identifier|x-display/)).not.toBeInTheDocument();
-    expect(card.getByText("Field Ops, Platform (pending)")).toBeInTheDocument();
     expect(card.getByText("Lifecycle owner").nextElementSibling).toHaveTextContent("Field Ops");
     expect(card.getByText("Created").nextElementSibling).toHaveTextContent(
       new Date("2026-02-01T09:00:00Z").toLocaleString(undefined, {
@@ -1506,7 +1537,7 @@ describe("users screen", () => {
     serveLineage();
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
     const router = await renderUsers();
-    await screen.findByRole("table");
+    await screen.findByText("No users yet");
     expect(bodies.at(-1)).not.toHaveProperty("filter");
     await userEvent.click(screen.getByRole("button", { name: "Add filter" }));
     expect(await screen.findByRole("option", { name: /^Revision/ })).toHaveAttribute(
@@ -1702,7 +1733,7 @@ describe("users screen", () => {
     );
     await renderUsers();
 
-    await screen.findByRole("table");
+    await screen.findByText("No users yet");
     await userEvent.click(screen.getByRole("button", { name: "Add filter" }));
     for (const property of [/^User schema/, /^Revision/]) {
       expect(await screen.findByRole("option", { name: property })).toHaveAttribute(
@@ -1940,7 +1971,7 @@ describe("users screen", () => {
 
     expect(await screen.findByText("Loading…", undefined, { timeout: 1500 })).toBeInTheDocument();
     expect(
-      await screen.findByText("No users yet.", undefined, { timeout: 3000 }),
+      await screen.findByText("No users yet", undefined, { timeout: 3000 }),
     ).toBeInTheDocument();
   });
 
@@ -1981,7 +2012,15 @@ describe("users screen", () => {
     recordQueries(() => HttpResponse.json({ users: [] }));
     await renderUsers(scopedPath("/users"));
 
-    expect(await screen.findByText("No users yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No users yet" })).toBeInTheDocument();
+    expect(screen.getByRole("code")).toHaveTextContent(
+      "npx @zitadel/cli@latest user create --schema <schema> --attributes <key>=<value>",
+    );
+    expect(screen.getByRole("link", { name: "Read documentation" })).toHaveAttribute(
+      "href",
+      "https://preview.zitadel.com/docs/reference/api/users",
+    );
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
@@ -2006,14 +2045,14 @@ describe("users screen", () => {
     const router = await renderUsers(`${scopedPath("/users")}&q=nobody`);
 
     expect(await screen.findByText("No users match this search.")).toBeInTheDocument();
-    expect(screen.queryByText("No users yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No users yet")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     const field = screen.getByRole("searchbox", { name: "Search by identifier" });
     expect(field).toHaveFocus();
     await waitFor(() => expect(router.state.resolvedLocation?.search).not.toHaveProperty("q"));
     await waitFor(() => expect(bodies.at(-1)).not.toHaveProperty("filter"));
-    expect(await screen.findByText("No users yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No users yet")).toBeInTheDocument();
     // The term the row was for is gone, and the field stays where focus went.
     expect(screen.getByRole("searchbox", { name: "Search by identifier" })).toBe(field);
     expect(field).toHaveValue("");
@@ -2025,7 +2064,7 @@ describe("users screen", () => {
     serveLineage();
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
     const router = await renderUsers();
-    await screen.findByRole("table");
+    await screen.findByText("No users yet");
 
     // A status is one of a set.
     await userEvent.click(screen.getByRole("button", { name: "Add filter" }));
@@ -2068,7 +2107,7 @@ describe("users screen", () => {
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
     const router = await renderUsers(`${scopedPath("/users")}&status=gone&created=yesterday`);
 
-    await screen.findByRole("table");
+    await screen.findByText("No users yet");
     expect(bodies.at(-1)).not.toHaveProperty("filter");
     expect(router.state.resolvedLocation?.search).toEqual({ project: "proj_test" });
   });

@@ -225,20 +225,25 @@ its card below 576px rather than squeezing the cells. The card is a
 | Row menu | `RowMenu`, always the vertical ellipsis; `size` is `icon` or `icon-xs` |
 | Row icon | 16px, stroke 1.5, `muted-foreground`, 10px to its label |
 
-Two things are deliberately **not** shared, because the designs genuinely differ:
+**Column widths** follow
+[UI-01](../../../docs/design/console/ui-patterns/01-tables-and-resource-lists.md#5-variants--exceptions):
 
-- **Column widths.** The rules are in
-  [UI-01](../../../docs/design/console/ui-patterns/01-tables-and-resource-lists.md#5-variants--exceptions);
-  each screen applies them. The identifying column is `RESOURCE_CELL_LEAD` on
-  Users and Projects and the Name column on Teams; an
-  ID column is 200px and cuts its id in the middle (`ResourceIdCell`). Teams fixes Status and Created at 248px and its menu column at 112px.
-  The Users table takes the properties a viewer
-  pins, so it has no fixed grid to share, and bounds its width (D23): the
-  unpinned attributes share one 280px Attributes column. A table wider than
-  its card scrolls under its sticky row-menu column, and from 640px its sticky User column
-  (`ResourceMenuCell`, and `RESOURCE_STICKY_START` with `ResourceScrollCard`).
-- **The header block above the table.** Each frame places its own toolbar, so
-  the table's top margin stays with the screen.
+- `RESOURCE_COLUMN` fixes Status (160px) and dates (180px), an ID column is 200px
+  and cuts its id in the middle (`ResourceIdCell`), and the menu column is as
+  wide as its cell (`ResourceMenuHead`). A column that holds more or less than
+  the badge or the date sets its own: an invitation's status with its reason, a
+  request's status code, an event's time to the millisecond.
+- The identifying column takes what the others leave: it has no width in a
+  `RESOURCE_TABLE_FIXED` table, and is `RESOURCE_CELL_LEAD` in the others. What
+  is left is the screen's, narrower than the identifying column.
+- The Users table takes the properties a viewer pins, so it has no fixed grid,
+  and bounds its width (D23): the unpinned attributes share one 280px Attributes
+  column. A table wider than its card scrolls under its sticky row-menu column,
+  and from 640px its sticky User column (`ResourceMenuCell`, and
+  `RESOURCE_STICKY_START` with `ResourceScrollCard`).
+
+The header block above the table is deliberately **not** shared: each frame
+places its own toolbar, so the table's top margin stays with the screen.
 
 Where a design reserves a trailing column for a row menu, keep the column even if
 the menu is not built — dropping it re-spreads every other column and moves them

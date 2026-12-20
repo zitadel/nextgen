@@ -65,22 +65,22 @@ func (p SSOStatePayload) MatchesBindingNonce(plain string) bool {
 }
 
 // DecryptPKCEVerifier returns the plaintext verifier for the token exchange,
-// or "" when the record was issued without PKCE. Call it only after
+// or no secret when the record was issued without PKCE. Call it only after
 // ConsumeSSOState succeeded.
 //
 // dec must resolve the key from the ciphertext's own kid, the way
 // decrypterOfWritingKey in internal/service/variables.go does, never from the
 // project's currently active secret key. The ceremony lives up to the attempt
 // TTL, so a key rotation in between would otherwise strand it.
-func (p SSOStatePayload) DecryptPKCEVerifier(dec crypto.Decrypter) (string, error) {
+func (p SSOStatePayload) DecryptPKCEVerifier(dec crypto.Decrypter) (Secret, error) {
 	if p.EncryptedPKCEVerifier == "" {
-		return "", nil
+		return Secret{}, nil
 	}
 	verifier, err := dec.Decrypt(p.EncryptedPKCEVerifier)
 	if err != nil {
-		return "", ErrDecryptionFailed(err)
+		return Secret{}, ErrDecryptionFailed(err)
 	}
-	return verifier, nil
+	return NewSecret(verifier), nil
 }
 
 // LogValue implements [slog.LogValuer]. The nonces and the PKCE verifier are
