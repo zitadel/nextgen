@@ -361,6 +361,10 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
+## Route guards
+
+Angular, Vue and React export the route guards `signedIn()` and `signedOut()` and their options types `ZitadelSignedInOptions` and `ZitadelSignedOutOptions`. All three decide in `guardRoute()` in `@zitadel/sdk-core/session`, which answers `open` or `redirect` and keeps a guard from redirecting twice in one chain of redirects. Each adapter only says which redirects led to a navigation (Angular's navigation id, Vue's `redirectedFrom`, and in React the last redirect of the current history entry, because a loader is told nothing) and turns the answer into what its router expects. The Vue and React guards take the minimal shape of the router's argument, so neither SDK has a router peer. The six full-stack SDKs protect routes with `protectedRoutes` in their server middleware, and guards need path routing.
+
 ## Reading the signed-in person's own data
 
 Every UI SDK has one hook per self read, `useMy<Resource>` (`injectMy<Resource>` in Angular), such as `useMyProfile` and `useMySessions`, each one call of `bindResource(hook, kind, options)`. The stores behind them stay inside `sdk-core`: an export can be added later without a breaking change, and a removal cannot. The data keeps the generated types. On the server, every meta-framework SDK has one `getMe()` beside `getAuth`, like Clerk's `currentUser()`: it resolves to `null` when nobody is signed in, and otherwise to one signed-in client with a method per self read, named after the hook without `useMy` (`me.profile()`, `me.sessions()`). It never exposes the raw API client.

@@ -179,6 +179,8 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
   `sdk-core/session` and re-exported by every UI SDK and widget entry. Never add a hook for an action.
 - Outside a component, browser code uses `sessionStore` or `userStore`, which every
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
+- Angular, Vue and React route guards decide in `guardRoute()` of `sdk-core`; an adapter only says
+  which redirects led to a navigation. Run shared cases through `client-sdk-contract/route-guards`.
 - Angular also exposes both stores as root services (`ZitadelSessionService`,
   `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the
