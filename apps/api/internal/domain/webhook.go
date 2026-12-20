@@ -40,7 +40,7 @@ type Webhook struct {
 	ProjectID   string
 	URL         string
 	Description string
-	// EventTypes is the filter: event types as GET /events names them, or the
+	// EventTypes is the filter: event types as GET /projects/{project_id}/events names them, or the
 	// single entry "*".
 	EventTypes []string
 	Enabled    bool

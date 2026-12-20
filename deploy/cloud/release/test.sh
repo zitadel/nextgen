@@ -160,7 +160,7 @@ rolled="rolled server,rolled cloud-functions,rolled docs,rolled website"
 
 code=0; deploy "$h0" CHECK_ADDRESS=192.0.2.1 || code=$?
 expect "an environment's first deploy" 0 "job,$kept,$rolled"
-grep -q -- '--resolve zitadel.ai:443:192.0.2.1' "$FAKE_STATE/curl" || fail "CHECK_ADDRESS did not reach curl"
+grep -q -- '--resolve preview.zitadel.com:443:192.0.2.1' "$FAKE_STATE/curl" || fail "CHECK_ADDRESS did not reach curl"
 grep -qx "server:prod-$h0" "$FAKE_STATE/tags" || fail "the server's image is not tagged prod-<commit>"
 
 code=0; deploy "$h0" || code=$?

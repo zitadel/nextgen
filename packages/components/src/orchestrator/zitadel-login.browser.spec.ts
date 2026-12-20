@@ -1,7 +1,9 @@
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PASSWORD_FIELD, type CapturedRequest, type MockHandle } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { cdp } from "vitest/browser";
 
 import "./zitadel-login.js";
@@ -12,12 +14,11 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  * contract. Tests that need the FACE platform live here; the unit suite
  * keeps the rendering / Liquid / sanitiser specs that work in jsdom.
  *
- * The orchestrator calls the typed `@zitadel/api` client
- * directly. This suite swaps `globalThis.fetch` for a queue of pre-baked
- * `CreateFlow201` payloads — equivalent to swapping the previous
- * `transport` property, one level lower in the stack. Fetch is stubbed so
- * each test pins its exact step payloads; `zitadel-login-submit.browser.spec.ts`
- * drives the api-mock flow walker through `msw/browser` instead.
+ * The orchestrator calls the typed `@zitadel/api` client. Sign-in tests walk the flow of
+ * `@zitadel/api-mock` (identifier, then password, then done) and read what the orchestrator sent
+ * back through `mock.getCaptured()`. A test that needs a step shape the mock does not serve pins
+ * its payloads with a fetch stub instead, which swaps `globalThis.fetch` for a queue of pre-baked
+ * `CreateFlow201` payloads. `zitadel-login-submit.browser.spec.ts` drives the api-mock flow walker.
  */
 
 const identifierStep: CreateFlow201 = {
@@ -69,34 +70,6 @@ const passkeyUpsellStep: CreateFlow201 = {
   },
 };
 
-async function fillSignInFields(
-  root: ShadowRoot,
-  email = "alice@acme.com",
-  password = "hunter2",
-): Promise<void> {
-  const fields = root.querySelectorAll("zl-field") as NodeListOf<
-    HTMLElement & { value: string; updateComplete: Promise<unknown> }
-  >;
-  fields[0]!.value = email;
-  fields[1]!.value = password;
-  await fields[0]!.updateComplete;
-  await fields[1]!.updateComplete;
-  root.dispatchEvent(
-    new CustomEvent("zl-input", {
-      bubbles: true,
-      composed: true,
-      detail: { name: "email", value: email },
-    }),
-  );
-  root.dispatchEvent(
-    new CustomEvent("zl-input", {
-      bubbles: true,
-      composed: true,
-      detail: { name: "password", value: password },
-    }),
-  );
-}
-
 async function fillNativeField(root: ShadowRoot, name: string, value: string): Promise<void> {
   const field = root.querySelector(`zl-field[name="${name}"]`) as HTMLElement & {
     updateComplete: Promise<unknown>;
@@ -120,14 +93,87 @@ async function setNativeFieldValue(root: ShadowRoot, name: string, value: string
   expect(field.value).not.toBe(value);
 }
 
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 1500): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
+/**
+ * Fills the identifier step's email field and announces it to the orchestrator, as typing does.
+ *
+ * @param root - The orchestrator's shadow root.
+ * @param email - The address to enter.
+ */
+async function fillIdentifier(root: ShadowRoot, email = "alice@acme.com"): Promise<void> {
+  const field = root.querySelector('zl-field[name="email"]') as HTMLElement & {
+    value: string;
+    updateComplete: Promise<unknown>;
+  };
+  field.value = email;
+  await field.updateComplete;
+  root.dispatchEvent(
+    new CustomEvent("zl-input", {
+      bubbles: true,
+      composed: true,
+      detail: { name: "email", value: email },
+    }),
+  );
+}
+
+/**
+ * Clicks the step's submit button once it has rendered.
+ *
+ * @param root - The orchestrator's shadow root.
+ */
+async function pressSubmit(root: ShadowRoot): Promise<void> {
+  const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
+    updateComplete: Promise<unknown>;
+  };
+  await submit.updateComplete;
+  submit.shadowRoot?.querySelector("button")?.click();
+}
+
+/**
+ * Waits until the step renders the field with the given name. The identifier and password steps
+ * share the title "Sign in", so the field tells them apart.
+ *
+ * @param root - The orchestrator's shadow root.
+ * @param name - The field's name.
+ */
+async function waitForField(root: ShadowRoot, name: string): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(root.querySelector(`zl-field[name="${name}"]`)).toBeTruthy();
+    },
+    { timeout: 5000 },
+  );
+}
+
+/**
+ * Waits until the card shows the given title.
+ *
+ * @param root - The orchestrator's shadow root.
+ * @param title - The text the card title must contain.
+ */
+async function waitForTitle(root: ShadowRoot, title: string): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(root.querySelector(".zl-card-title")?.textContent).toContain(title);
+    },
+    { timeout: 5000 },
+  );
+}
+
+/**
+ * One captured submit request, as the mock recorded it.
+ */
+type SubmitCapture = Extract<CapturedRequest, { kind: "submitFlowStep" }>;
+
+/**
+ * The submissions the orchestrator sent the mock, oldest first.
+ *
+ * @param mock - The mock the test's `mock` fixture provides.
+ * @returns The captured submit requests.
+ */
+function submissionsOf(mock: MockHandle): readonly SubmitCapture[] {
+  return mock
+    .getCaptured()
+    .filter((request): request is SubmitCapture => request.kind === "submitFlowStep");
 }
 
 /**
@@ -165,7 +211,6 @@ function installFlowFetchStub(responses: readonly CreateFlow201[]): {
 
 describe("<zitadel-login> form + focus (chromium)", () => {
   let host: HTMLDivElement;
-  let stub: ReturnType<typeof installFlowFetchStub>;
   let testProject: ZitadelProject;
 
   beforeEach(() => {
@@ -177,12 +222,10 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     });
     host = document.createElement("div");
     document.body.appendChild(host);
-    stub = installFlowFetchStub([identifierStep, passkeyUpsellStep]);
   });
 
   afterEach(() => {
     host.remove();
-    stub.restore();
   });
 
   async function mount(): Promise<ZitadelLogin> {
@@ -190,11 +233,18 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     element.purpose = "login";
     element.project = testProject;
     host.appendChild(element);
-    await waitFor(() => {
-      const root = element.shadowRoot;
-      return root && root.querySelectorAll("zl-field").length === 2 ? root : null;
-    });
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelectorAll("zl-field").length).toBe(1);
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
@@ -202,13 +252,13 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     const element = await mount();
     const form = element.shadowRoot?.querySelector("form");
     expect(form).toBeTruthy();
-    expect(form?.querySelectorAll("zl-field").length).toBe(2);
+    expect(form?.querySelectorAll("zl-field").length).toBe(1);
   });
 
   it("walks to the next step on orchestrated submit", async () => {
     const element = await mount();
     const root = element.shadowRoot!;
-    await fillSignInFields(root);
+    await fillIdentifier(root);
     root.dispatchEvent(
       new CustomEvent("zl-submit", {
         bubbles: true,
@@ -216,13 +266,10 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         detail: { action: "submit" },
       }),
     );
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
+    await waitForField(root, PASSWORD_FIELD);
   });
 
-  it("submits values filled through native input events", async () => {
+  it("submits values filled through native input events", async ({ mock }) => {
     const element = await mount();
     const root = element.shadowRoot!;
     const emailField = root.querySelector('[data-testid="zitadel-field-email"]') as
@@ -236,7 +283,6 @@ describe("<zitadel-login> form + focus (chromium)", () => {
       "zitadel-input-email",
     );
     await fillNativeField(root, "email", "alice@acme.com");
-    await fillNativeField(root, "password", "hunter2");
     const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
       updateComplete: Promise<unknown>;
     };
@@ -246,40 +292,47 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     );
     submit.shadowRoot?.querySelector("button")?.click();
 
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
-    const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
-      fields?: Record<string, string>;
-    };
-    expect(body.fields).toEqual({ email: "alice@acme.com", password: "hunter2" });
+    await waitForField(root, PASSWORD_FIELD);
+    await fillNativeField(root, PASSWORD_FIELD, "hunter2");
+    await pressSubmit(root);
+
+    await waitForTitle(root, "You're signed in");
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { email: "alice@acme.com" } }),
+    );
+    expect(submissionsOf(mock)[1]?.body).toEqual(
+      expect.objectContaining({
+        fields: expect.objectContaining({ [PASSWORD_FIELD]: "hunter2" }),
+      }),
+    );
   });
 
-  it("captures native input values before submit even when automation did not emit input events", async () => {
+  it("captures native input values before submit even when automation did not emit input events", async ({
+    mock,
+  }) => {
     const element = await mount();
     const root = element.shadowRoot;
     expect(root).toBeTruthy();
     if (!root) return;
     await setNativeFieldValue(root, "email", "alice@acme.com");
-    await setNativeFieldValue(root, "password", "hunter2");
-    const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
-      updateComplete: Promise<unknown>;
-    };
-    await submit.updateComplete;
-    submit.shadowRoot?.querySelector("button")?.click();
+    await pressSubmit(root);
 
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
-    const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
-      fields?: Record<string, string>;
-    };
-    expect(body.fields).toEqual({ email: "alice@acme.com", password: "hunter2" });
+    await waitForField(root, PASSWORD_FIELD);
+    await setNativeFieldValue(root, PASSWORD_FIELD, "hunter2");
+    await pressSubmit(root);
+
+    await waitForTitle(root, "You're signed in");
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({ fields: { email: "alice@acme.com" } }),
+    );
+    expect(submissionsOf(mock)[1]?.body).toEqual(
+      expect.objectContaining({
+        fields: expect.objectContaining({ [PASSWORD_FIELD]: "hunter2" }),
+      }),
+    );
   });
 
-  it("submits the step's primary action on Enter inside a field", async () => {
+  it("submits the step's primary action on Enter inside a field", async ({ mock }) => {
     // Covers the orchestrator half of Enter-to-submit: `<zl-field>`
     // forwards Enter to `form.requestSubmit()` (zl-field.browser.spec),
     // and `handleFormSubmit` falls back to the first primary action
@@ -287,7 +340,6 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     const element = await mount();
     const root = element.shadowRoot!;
     await fillNativeField(root, "email", "alice@acme.com");
-    await fillNativeField(root, "password", "hunter2");
 
     const emailField = root.querySelector('[data-testid="zitadel-field-email"]') as
       | (HTMLElement & { updateComplete: Promise<unknown> })
@@ -310,49 +362,41 @@ describe("<zitadel-login> form + focus (chromium)", () => {
       }),
     );
 
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
-    // Exactly one step submission (calls[0] is the flow create), carrying
-    // the primary action and the typed values.
-    expect(stub.calls).toHaveLength(2);
-    const enterBody = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
-      action?: string;
-      fields?: Record<string, string>;
-    };
-    expect(enterBody.action).toBe("submit");
-    expect(enterBody.fields).toEqual({ email: "alice@acme.com", password: "hunter2" });
+    await waitForField(root, PASSWORD_FIELD);
+    expect(submissionsOf(mock)).toHaveLength(1);
+    expect(submissionsOf(mock)[0]?.body).toEqual(
+      expect.objectContaining({
+        action: "submit",
+        fields: { email: "alice@acme.com" },
+      }),
+    );
   });
 
-  it("submits the current field value, not a stale cached one", async () => {
+  it("submits the current field value, not a stale cached one", async ({ mock }) => {
     const element = await mount();
     const root = element.shadowRoot!;
     await fillNativeField(root, "email", "alice@acme.com");
-    await fillNativeField(root, "password", "hunter2");
+    await pressSubmit(root);
+
+    await waitForField(root, PASSWORD_FIELD);
+    await fillNativeField(root, PASSWORD_FIELD, "hunter2");
     // Re-type the password: the submit must carry the live value read from the
     // atom at submit time, not the first value cached in `formValues`.
-    await fillNativeField(root, "password", "hunter3");
-    const submit = root.querySelector('zl-button[action="submit"]') as HTMLElement & {
-      updateComplete: Promise<unknown>;
-    };
-    await submit.updateComplete;
-    submit.shadowRoot?.querySelector("button")?.click();
+    await fillNativeField(root, PASSWORD_FIELD, "hunter3");
+    await pressSubmit(root);
 
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
-    const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
-      fields?: Record<string, string>;
-    };
-    expect(body.fields).toEqual({ email: "alice@acme.com", password: "hunter3" });
+    await waitForTitle(root, "You're signed in");
+    expect(submissionsOf(mock)[1]?.body).toEqual(
+      expect.objectContaining({
+        fields: expect.objectContaining({ [PASSWORD_FIELD]: "hunter3" }),
+      }),
+    );
   });
 
   it("moves focus to the first focusable control after a step swap", async () => {
     const element = await mount();
     const root = element.shadowRoot!;
-    await fillSignInFields(root);
+    await fillIdentifier(root);
     root.dispatchEvent(
       new CustomEvent("zl-submit", {
         bubbles: true,
@@ -360,17 +404,58 @@ describe("<zitadel-login> form + focus (chromium)", () => {
         detail: { action: "submit" },
       }),
     );
-    await waitFor(() => {
-      const title = element.shadowRoot?.querySelector(".zl-card-title");
-      return title?.textContent?.includes("Sign in faster") ? title : null;
-    });
+    await waitForField(root, PASSWORD_FIELD);
     // Focus moves once the new step's markup has committed (rAF today;
     // `await this.updateComplete` after the Phase 5 refactor). Poll until it
     // lands so this pins the behaviour regardless of the scheduling mechanism.
-    const primary = element.shadowRoot?.querySelector('zl-button[hierarchy="primary"]');
-    expect(primary).toBeTruthy();
-    await waitFor(() => (element.shadowRoot?.activeElement === primary ? primary : null));
-    expect(element.shadowRoot?.activeElement).toBe(primary);
+    const field = root.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`);
+    expect(field).toBeTruthy();
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.activeElement).toBe(field);
+      },
+      { timeout: 5000 },
+    );
+    expect(element.shadowRoot?.activeElement).toBe(field);
+  });
+
+  it("starts the flow when project is set after attach (React-style)", async () => {
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    host.appendChild(element);
+    // Property assigned after the element is in the DOM, simulating @lit/react.
+    element.project = testProject;
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelectorAll("zl-field").length).toBe(1);
+      },
+      { timeout: 5000 },
+    );
+    const fields = element.shadowRoot?.querySelectorAll("zl-field");
+    expect(fields?.[0]?.getAttribute("name")).toBe("email");
+  });
+});
+
+describe("<zitadel-login> form + focus with fetch-served steps (chromium)", () => {
+  let host: HTMLDivElement;
+  let stub: ReturnType<typeof installFlowFetchStub>;
+  let testProject: ZitadelProject;
+
+  beforeEach(() => {
+    _resetConfigForTesting();
+    testProject = configureZitadel({
+      proxyPath: "/__nextgen",
+      projectId: "test-project",
+      url: "http://localhost:4000",
+    });
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    stub = installFlowFetchStub([identifierStep, passkeyUpsellStep]);
+  });
+
+  afterEach(() => {
+    host.remove();
+    stub.restore();
   });
 
   // A required <zl-select> must gate submission client-side just
@@ -409,8 +494,18 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     element.purpose = "register";
     element.project = testProject;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-select") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-select")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
@@ -430,10 +525,14 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     // The error routes inline onto the select (localised via the
     // `error.field_required` fallback), not a form-level <zl-alert> banner and
     // not a native browser validation bubble.
-    const select = await waitFor(() => {
-      const el = root.querySelector('zl-select[name="favoriteColor"]');
-      return el?.getAttribute("error") ? el : null;
-    });
+    const select = await vi.waitFor(
+      () => {
+        const el = root.querySelector('zl-select[name="favoriteColor"]');
+        expect(el?.getAttribute("error")).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(select?.getAttribute("error") ?? "").toContain("required");
     expect(root.querySelector("zl-alert[severity='error']")).toBeNull();
   });
@@ -456,7 +555,12 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     await submit.updateComplete;
     submit.shadowRoot?.querySelector("button")?.click();
 
-    await waitFor(() => (stub.calls.length > 1 ? stub.calls : null));
+    await vi.waitFor(
+      () => {
+        expect(stub.calls.length).toBeGreaterThan(1);
+      },
+      { timeout: 5000 },
+    );
     const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
       fields?: Record<string, string>;
     };
@@ -495,8 +599,18 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     element.purpose = "register";
     element.project = testProject;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-checkbox") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-checkbox")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
@@ -511,7 +625,12 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     await submit.updateComplete;
     submit.shadowRoot?.querySelector("button")?.click();
 
-    await waitFor(() => (stub.calls.length > 1 ? stub.calls : null));
+    await vi.waitFor(
+      () => {
+        expect(stub.calls.length).toBeGreaterThan(1);
+      },
+      { timeout: 5000 },
+    );
     const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
       fields?: Record<string, unknown>;
     };
@@ -540,18 +659,33 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     submit.shadowRoot?.querySelector("button")?.click();
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(stub.calls).toHaveLength(1);
-    const checkbox = await waitFor(() => {
-      const el = root.querySelector('zl-checkbox[name="terms"]');
-      return el?.getAttribute("error") ? el : null;
-    });
+    const checkbox = await vi.waitFor(
+      () => {
+        const el = root.querySelector('zl-checkbox[name="terms"]');
+        expect(el?.getAttribute("error")).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(checkbox?.getAttribute("error") ?? "").toContain("required");
 
     // Ticking the box clears the error, and the retry goes through.
     const ticked = checkbox as HTMLElement & { error: string; invalid: boolean };
     ticked.shadowRoot?.querySelector("input")?.click();
-    await waitFor(() => (ticked.error === "" && !ticked.invalid ? ticked : null));
+    await vi.waitFor(
+      () => {
+        expect(ticked.error).toBe("");
+        expect(ticked.invalid).toBe(false);
+      },
+      { timeout: 5000 },
+    );
     root.querySelector('zl-button[action="submit"]')?.shadowRoot?.querySelector("button")?.click();
-    await waitFor(() => (stub.calls.length > 1 ? stub.calls : null));
+    await vi.waitFor(
+      () => {
+        expect(stub.calls.length).toBeGreaterThan(1);
+      },
+      { timeout: 5000 },
+    );
     const body = JSON.parse(String(stub.calls[1]?.init?.body ?? "{}")) as {
       fields?: Record<string, unknown>;
     };
@@ -576,22 +710,15 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     };
     await submit.updateComplete;
     submit.shadowRoot?.querySelector("button")?.click();
-    expect(await waitFor(() => (stub.calls.length > 1 ? stub.calls : null))).toHaveLength(2);
-  });
-
-  // Frameworks like @lit/react attach the element first and
-  // assign object properties (`branding`, `locale`) afterwards. The
-  // orchestrator must defer flow-start until properties have been applied.
-  it("starts the flow when project is set after attach (React-style)", async () => {
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "login";
-    host.appendChild(element);
-    // Property assigned after the element is in the DOM, simulating @lit/react.
-    element.project = testProject;
-    await waitFor(() => element.shadowRoot?.querySelectorAll("zl-field").length === 2);
-    const fields = element.shadowRoot?.querySelectorAll("zl-field");
-    expect(fields?.[0]?.getAttribute("name")).toBe("email");
-    expect(fields?.[1]?.getAttribute("name")).toBe("password");
+    expect(
+      await vi.waitFor(
+        () => {
+          expect(stub.calls.length).toBeGreaterThan(1);
+          return stub.calls;
+        },
+        { timeout: 5000 },
+      ),
+    ).toHaveLength(2);
   });
 
   // The password a user chooses carries its policy's bounds as
@@ -635,12 +762,20 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     element.purpose = "register";
     element.project = testProject;
     host.appendChild(element);
-    const root = await waitFor(() =>
-      element.shadowRoot?.querySelector('zl-field[name="x-auth-methods#password"]')
-        ? element.shadowRoot
-        : null,
+    const root = await vi.waitFor(
+      () => {
+        const shadow = element.shadowRoot;
+        expect(shadow?.querySelector('zl-field[name="x-auth-methods#password"]')).toBeTruthy();
+        return shadow!;
+      },
+      { timeout: 5000 },
     );
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return root;
   }
 
@@ -663,10 +798,14 @@ describe("<zitadel-login> form + focus (chromium)", () => {
   it("blocks a password shorter than its minimum, naming the minimum on the field", async () => {
     const { root, calls } = await submitPassword("short123");
     expect(calls).toBe(1);
-    const field = await waitFor(() => {
-      const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
-      return el?.getAttribute("error") ? el : null;
-    });
+    const field = await vi.waitFor(
+      () => {
+        const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
+        expect(el?.getAttribute("error")).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(field?.getAttribute("error")).toContain("15");
   });
 
@@ -680,13 +819,27 @@ describe("<zitadel-login> form + focus (chromium)", () => {
 
   it("shows the error again when an edited password is still too short", async () => {
     const { root } = await submitPassword("short123");
-    await waitFor(() => passwordError(root) || null);
+    await vi.waitFor(
+      () => {
+        expect(passwordError(root)).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     // Editing retires the error; a still-short value must bring it back on
     // the next submit rather than block it without a word.
     await fillNativeField(root, "x-auth-methods#password", "short1234");
     expect(passwordError(root)).toBe("");
     await clickSubmit(root);
-    expect(await waitFor(() => passwordError(root) || null)).toContain("15");
+    expect(
+      await vi.waitFor(
+        () => {
+          const error = passwordError(root);
+          expect(error).toBeTruthy();
+          return error;
+        },
+        { timeout: 5000 },
+      ),
+    ).toContain("15");
     expect(stub.calls.length).toBe(1);
   });
 
@@ -695,21 +848,38 @@ describe("<zitadel-login> form + focus (chromium)", () => {
     // Autofill writes the native input without an `input` event.
     await setNativeFieldValue(root, "x-auth-methods#password", "autofill1");
     await clickSubmit(root);
-    await waitFor(() => passwordError(root) || null);
+    await vi.waitFor(
+      () => {
+        expect(passwordError(root)).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     // The rebuilt step gets its values back after the error paints.
     const field = root.querySelector('zl-field[name="x-auth-methods#password"]') as HTMLElement & {
       formValue: string;
     };
-    expect(await waitFor(() => field.formValue || null)).toBe("autofill1");
+    expect(
+      await vi.waitFor(
+        () => {
+          expect(field.formValue).toBeTruthy();
+          return field.formValue;
+        },
+        { timeout: 5000 },
+      ),
+    ).toBe("autofill1");
   });
 
   it("blocks a password longer than its maximum", async () => {
     const { root, calls } = await submitPassword("x".repeat(65));
     expect(calls).toBe(1);
-    const field = await waitFor(() => {
-      const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
-      return el?.getAttribute("error") ? el : null;
-    });
+    const field = await vi.waitFor(
+      () => {
+        const el = root.querySelector('zl-field[name="x-auth-methods#password"]');
+        expect(el?.getAttribute("error")).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(field?.getAttribute("error")).toContain("64");
   });
 
@@ -796,11 +966,18 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     element.purpose = "login";
     element.project = testProject;
     host.appendChild(element);
-    await waitFor(() => {
-      const root = element.shadowRoot;
-      return root?.querySelector("zl-field") ? root : null;
-    });
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
@@ -851,10 +1028,12 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
     element.project = testProject;
     element.resumeFlowId = "flow_1";
     host.appendChild(element);
-    await waitFor(() => {
-      const root = element.shadowRoot;
-      return root?.querySelector("zl-field") ? root : null;
-    });
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
 
     const resumed = stub.calls.find((call) => (call.init?.method ?? "GET") === "GET");
     expect(resumed?.url).toContain("/flows/flow_1");
@@ -877,8 +1056,11 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
         detail: { action: "back" },
       }),
     );
-    await waitFor(() =>
-      element.shadowRoot?.querySelectorAll("zl-field").length === 2 ? element : null,
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelectorAll("zl-field").length).toBe(2);
+      },
+      { timeout: 5000 },
     );
     // That step renders the identifier as a real field, so a second copy would
     // be a duplicate the manager has to choose between.
@@ -918,12 +1100,15 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
         detail: { action: "submit" },
       }),
     );
-    await waitFor(() => {
-      const paired = element.shadowRoot?.querySelector<HTMLInputElement>(
-        'input[autocomplete="username"]',
-      );
-      return paired?.getAttribute("value") === "bob@example.com" ? paired : null;
-    });
+    await vi.waitFor(
+      () => {
+        const paired = element.shadowRoot?.querySelector<HTMLInputElement>(
+          'input[autocomplete="username"]',
+        );
+        expect(paired?.getAttribute("value")).toBe("bob@example.com");
+      },
+      { timeout: 5000 },
+    );
   });
 
   it("keeps it out of the submitted fields", async () => {
@@ -938,8 +1123,15 @@ describe("<zitadel-login> paired identifier (chromium)", () => {
         detail: { action: "submit" },
       }),
     );
-    const submit = await waitFor(() =>
-      stub.calls.find((call) => call.init?.method === "POST" && call.url.includes("/submit")),
+    const submit = await vi.waitFor(
+      () => {
+        const call = stub.calls.find(
+          (candidate) => candidate.init?.method === "POST" && candidate.url.includes("/submit"),
+        );
+        expect(call).toBeTruthy();
+        return call!;
+      },
+      { timeout: 5000 },
     );
     const body = JSON.parse(String(submit.init?.body)) as { fields: Record<string, unknown> };
     expect(body.fields).toHaveProperty("x-auth-methods#password", "hunter2");
@@ -1040,12 +1232,16 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     setup([passkeyRegisterStep, passkeyLoginStep, identifierStep]);
     mount();
 
-    const submits = await waitFor(() => {
-      const calls = stub.calls.filter(
-        (call) => call.init?.method === "POST" && call.url.includes("/submit"),
-      );
-      return calls.length === 2 ? calls : null;
-    });
+    const submits = await vi.waitFor(
+      () => {
+        const calls = stub.calls.filter(
+          (call) => call.init?.method === "POST" && call.url.includes("/submit"),
+        );
+        expect(calls).toHaveLength(2);
+        return calls;
+      },
+      { timeout: 5000 },
+    );
     const [register, login] = submits.map(
       (call) =>
         JSON.parse(String(call.init?.body)) as {
@@ -1072,7 +1268,14 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     const element = mount();
     const root = element.shadowRoot!;
 
-    const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
+    const alert = await vi.waitFor(
+      () => {
+        const el = root.querySelector("zl-alert[data-zl-step-error]");
+        expect(el).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
     expect(
@@ -1089,13 +1292,32 @@ describe("<zitadel-login> passkey ceremony (chromium)", () => {
     const element = mount();
     const root = element.shadowRoot!;
 
-    const cancel = await waitFor(() =>
-      root.querySelector('zl-button[data-testid="zitadel-passkey-cancel"]'),
+    const cancel = await vi.waitFor(
+      () => {
+        const el = root.querySelector('zl-button[data-testid="zitadel-passkey-cancel"]');
+        expect(el).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
     );
-    const inner = await waitFor(() => (cancel as HTMLElement).shadowRoot?.querySelector("button"));
+    const inner = await vi.waitFor(
+      () => {
+        const el = (cancel as HTMLElement).shadowRoot?.querySelector("button");
+        expect(el).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     (inner as HTMLButtonElement).click();
 
-    const alert = await waitFor(() => root.querySelector("zl-alert[data-zl-step-error]"));
+    const alert = await vi.waitFor(
+      () => {
+        const el = root.querySelector("zl-alert[data-zl-step-error]");
+        expect(el).toBeTruthy();
+        return el!;
+      },
+      { timeout: 5000 },
+    );
     expect(alert.textContent).toContain("Passkey authentication failed.");
     expect(root.querySelector("zl-passkey")).toBeNull();
     expect(

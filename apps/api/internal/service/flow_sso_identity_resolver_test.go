@@ -15,6 +15,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
@@ -842,7 +843,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID},
 			}, written, "the sso factor carries the link id the insert minted")
 			if password != "" {
-				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: "hash-s3cret"}, stored)
+				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: domaintest.Hashed(t, "hash-s3cret")}, stored)
 			}
 		})
 	}
