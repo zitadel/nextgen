@@ -1,5 +1,6 @@
 import {
   guardRoute,
+  type ZitadelGuardChain,
   ZitadelRuntimeError,
   type ZitadelSignedInOptions,
   type ZitadelSignedOutOptions,
@@ -16,6 +17,17 @@ interface ZitadelRouteLocation {
    * makes the type a shape that a route location fits.
    */
   readonly path: string;
+
+  /**
+   * The path, query and fragment of the location, without the router's base path.
+   */
+  readonly fullPath: string;
+
+  /**
+   * The location the chain of redirects behind this navigation started with. The router passes the
+   * same object to every guard of the chain.
+   */
+  readonly redirectedFrom?: object | undefined;
 
   /**
    * The full URL of the location, with the router's base path. The router sets it on the location
@@ -44,6 +56,59 @@ function hrefOf(to: ZitadelRouteLocation): string {
 }
 
 /**
+ * The part of the location being left that the guards read.
+ */
+interface ZitadelLeftLocation {
+  /**
+   * The matched routes, none for the location a router starts at.
+   */
+  readonly matched: readonly unknown[];
+}
+
+/**
+ * The redirects of these guards, by the location each chain started with.
+ */
+const chains = new WeakMap<object, ZitadelGuardChain>();
+
+/**
+ * What the router tells a guard about a navigation, and the chain of redirects behind it.
+ *
+ * @param to - The location being visited.
+ * @param from - The location being left.
+ * @returns The navigation for the shared decision.
+ */
+function navigationOf(to: ZitadelRouteLocation, from: ZitadelLeftLocation) {
+  const href = hrefOf(to);
+  const hashRouting = href.startsWith("#");
+  const pageLoad = hashRouting && from.matched.length === 0 && typeof window !== "undefined";
+  return {
+    url: to.fullPath,
+    href,
+    hashRouting,
+    pageQuery: pageLoad ? new URLSearchParams(window.location.search) : undefined,
+    chain: to.redirectedFrom && chains.get(to.redirectedFrom),
+  };
+}
+
+/**
+ * What a guard returns to the router for a decision.
+ *
+ * @param to - The location being visited.
+ * @param result - The decision.
+ * @returns `true`, or the path to redirect to.
+ */
+function outcome(
+  to: ZitadelRouteLocation,
+  result: Awaited<ReturnType<typeof guardRoute>>,
+): true | string {
+  if (result.action === "open") {
+    return true;
+  }
+  chains.set(to.redirectedFrom ?? to, result.chain);
+  return result.to;
+}
+
+/**
  * A route guard that lets only a signed-in visitor through.
  *
  * It waits for the session's answer. A signed-out visitor is redirected to
@@ -63,7 +128,8 @@ function hrefOf(to: ZitadelRouteLocation): string {
  * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the
  *   route's params or query change.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server,
- *   with hash routing, and when the sign-in route is behind the guard.
+ *   with hash routing, when `loginPath` is not a router path, and when the sign-in route is behind the
+ *   guard.
  * @example
  * ```ts
  * import { signedIn } from "@zitadel/sdk-vue";
@@ -80,10 +146,10 @@ function hrefOf(to: ZitadelRouteLocation): string {
  */
 export function signedIn(
   options: ZitadelSignedInOptions = {},
-): (to: ZitadelRouteLocation) => Promise<true | string> {
-  return async (to) => {
-    const result = await guardRoute("signedIn", { options, url: hrefOf(to) });
-    return result.action === "redirect" ? result.to : true;
+): (to: ZitadelRouteLocation, from: ZitadelLeftLocation) => Promise<true | string> {
+  return async (to, from) => {
+    const result = await guardRoute("signedIn", { options, ...navigationOf(to, from) });
+    return outcome(to, result);
   };
 }
 
@@ -101,6 +167,7 @@ export function signedIn(
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the
  *   route's params or query change.
+ * @throws {ZitadelRuntimeError} When `redirectTo` is not a router path.
  * @example
  * ```ts
  * import { signedOut } from "@zitadel/sdk-vue";
@@ -116,9 +183,9 @@ export function signedIn(
  */
 export function signedOut(
   options: ZitadelSignedOutOptions = {},
-): (to: ZitadelRouteLocation) => Promise<true | string> {
-  return async (to) => {
-    const result = await guardRoute("signedOut", { options, url: hrefOf(to) });
-    return result.action === "redirect" ? result.to : true;
+): (to: ZitadelRouteLocation, from: ZitadelLeftLocation) => Promise<true | string> {
+  return async (to, from) => {
+    const result = await guardRoute("signedOut", { options, ...navigationOf(to, from) });
+    return outcome(to, result);
   };
 }

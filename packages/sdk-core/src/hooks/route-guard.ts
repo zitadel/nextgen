@@ -201,100 +201,95 @@ export interface ZitadelGuardRedirect {
    * Where the navigation goes, as a router URL without the base path.
    */
   readonly to: string;
+
+  /**
+   * The redirects behind the navigation that `to` starts. The adapter keeps it and passes it back
+   * when that navigation asks a guard.
+   */
+  readonly chain: ZitadelGuardChain;
 }
 
 /**
- * How often in a row one guard may redirect away from the same page before that is a loop.
+ * The redirects of these guards that led to a navigation.
  */
-const REDIRECT_LOOP_LIMIT = 10;
-
-/**
- * The redirect of the last guard call.
- */
-interface GuardRedirect {
+export interface ZitadelGuardChain {
   /**
-   * The guard's kind and target.
+   * The guards that redirected, each by its kind and target, so that a guard an application builds
+   * again on every run is still the same guard.
    */
-  readonly key: string;
+  readonly guards: ReadonlySet<string>;
 
   /**
-   * The path of the page it redirected away from.
-   */
-  readonly from: string;
-
-  /**
-   * The path it redirected to.
-   */
-  readonly to: string;
-
-  /**
-   * How many times in a row this guard redirected away from that page.
-   */
-  readonly count: number;
-
-  /**
-   * Whether it had just read a signed-out answer.
+   * Whether the last of them had just read a signed-out answer.
    */
   readonly signedOut: boolean;
+}
+
+/**
+ * The session read a guard decides from. A `ZitadelSessionStore` is one.
+ */
+export interface ZitadelGuardSession {
+  /**
+   * The answer held now.
+   */
+  getSnapshot(): Pick<ZitadelSessionSnapshot, "status">;
 
   /**
-   * The browser's URL when it was made, which stays until the router commits a navigation.
+   * The newest answer once no read is running.
    */
-  readonly page: string;
+  settled(): Promise<ZitadelSessionSnapshot>;
+
+  /**
+   * Reads the session again.
+   */
+  refresh(): Promise<ZitadelSessionSnapshot>;
 }
 
 /**
- * The last redirect, read and forgotten by the next guard call. It is also forgotten once the
- * browser commits a navigation, so redirects of separate navigations never add up.
+ * What a router's adapter tells {@link guardRoute} about one navigation.
  */
-let lastRedirect: GuardRedirect | undefined;
+export interface ZitadelGuardNavigation {
+  /**
+   * The URL being visited, as the router knows it: path, query and fragment.
+   */
+  readonly url: string;
 
-/**
- * Forgets the last redirect.
- */
-function forgetRedirect(): void {
-  lastRedirect = undefined;
-}
+  /**
+   * The same URL with the router's base path, which is the page a sign-in returns to. Defaults to
+   * `url`.
+   */
+  readonly href?: string;
 
-/**
- * Remembers a redirect until the next guard call or the next committed navigation. A router asks
- * the guard of the redirect's target before it changes the browser's URL.
- *
- * @param redirect - The redirect.
- */
-function rememberRedirect(redirect: Omit<GuardRedirect, "page">): void {
-  lastRedirect = { ...redirect, page: window.location.href };
-  window.navigation?.addEventListener("currententrychange", forgetRedirect, { once: true });
-}
+  /**
+   * The redirects of these guards that led here. Leave it out for a navigation they did not cause.
+   */
+  readonly chain?: ZitadelGuardChain | undefined;
 
-/**
- * Whether a visit is where a redirect led: the target itself, or the target under the app's base
- * path. The base path is not known here, so it is taken to be a part of the path of the page the
- * guard redirected away from, cut at a `/`.
- *
- * @param visited - The path being visited.
- * @param redirect - The redirect.
- * @returns `true` when the visit can be the redirect's landing page.
- */
-function landed(visited: string, redirect: GuardRedirect): boolean {
-  const { from, to } = redirect;
-  if (!visited.endsWith(to) || (to === "" && visited === from)) {
-    return false;
-  }
-  const base = visited.slice(0, visited.length - to.length);
-  return base === "" || base === from || from.startsWith(`${base}/`);
-}
+  /**
+   * Whether the router keeps its route in the URL's fragment.
+   */
+  readonly hashRouting?: boolean;
 
-/**
- * How many times in a row a guard has redirected away from the page being visited.
- *
- * @param redirect - The redirect of the last guard call, if any.
- * @param key - The guard's kind and target.
- * @param visited - The path being visited.
- * @returns The count, `0` when the last call was another guard's or for another page.
- */
-function repeats(redirect: GuardRedirect | undefined, key: string, visited: string): number {
-  return redirect?.key === key && redirect.from === visited ? redirect.count : 0;
+  /**
+   * The query of the page itself, which a hash router's URL does not carry. Pass it for the page
+   * load only.
+   */
+  readonly pageQuery?: URLSearchParams | undefined;
+
+  /**
+   * Whether the guard runs on a server. Defaults to whether there is no page.
+   */
+  readonly server?: boolean;
+
+  /**
+   * What an app of this framework does to run the guard in the browser, for the server error.
+   */
+  readonly serverHint?: string;
+
+  /**
+   * Where the session is read. Defaults to the page's session store.
+   */
+  readonly session?: ZitadelGuardSession;
 }
 
 /**
@@ -303,8 +298,10 @@ function repeats(redirect: GuardRedirect | undefined, key: string, visited: stri
  *
  * @param url - The router URL.
  * @returns The path.
+ *
+ * @internal
  */
-function pathOf(url: string): string {
+export function guardPath(url: string): string {
   const path = url.split(/[?#]/, 1)[0] ?? "";
   let end = path.length;
   while (end > 0 && path[end - 1] === "/") {
@@ -314,15 +311,16 @@ function pathOf(url: string): string {
 }
 
 /**
- * Makes sure that an option is a router path, which starts with a single slash.
+ * Makes sure that an option is a router path, which starts with a single slash and has no
+ * backslash, because a URL parser reads `\` as `/`.
  *
  * @param name - The option's name, for the error.
  * @param value - The option's value.
  * @returns The value.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is a full URL or `//host`.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is anything else.
  */
 function routerPath(name: "loginPath" | "redirectTo", value: string): string {
-  if (!value.startsWith("/") || value.startsWith("//")) {
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
@@ -336,19 +334,36 @@ function routerPath(name: "loginPath" | "redirectTo", value: string): string {
  * this navigation: after a failed read, and when the kept answer is the one that would turn the
  * visitor away, because a session can begin or end without a page load.
  *
+ * @param session - Where the session is read.
  * @param recheck - Whether a kept answer of this status is read again.
  * @returns The answer, which still carries its `error` if the second read failed too.
  */
 async function answer(
+  session: ZitadelGuardSession,
   recheck: (status: ZitadelSessionSnapshot["status"]) => boolean,
 ): Promise<ZitadelSessionSnapshot> {
-  const store = sessionStore();
-  const held = store.getSnapshot().status !== "loading";
-  const snapshot = await store.settled();
+  const held = session.getSnapshot().status !== "loading";
+  const snapshot = await session.settled();
   if (snapshot.error || (held && recheck(snapshot.status))) {
-    return store.refresh();
+    return session.refresh();
   }
   return snapshot;
+}
+
+/**
+ * The chain behind a redirect by the guard `key`.
+ *
+ * @param navigation - The navigation the guard redirects.
+ * @param key - The guard's kind and target.
+ * @param signedOut - Whether the guard just read a signed-out answer.
+ * @returns The chain for the navigation the redirect starts.
+ */
+function extend(
+  navigation: ZitadelGuardNavigation,
+  key: string,
+  signedOut: boolean,
+): ZitadelGuardChain {
+  return { guards: new Set([...(navigation.chain?.guards ?? []), key]), signedOut };
 }
 
 /**
@@ -360,90 +375,77 @@ async function answer(
  * to {@link ZitadelSignedOutOptions.redirectTo} and lets everyone else through, including when the
  * session cannot be read, so a sign-in page stays reachable. Both read the session once more when
  * the read failed. `signedIn` also reads again for a kept signed-out answer, and `signedOut` for any
- * kept answer, except right after `signedIn` read a signed-out one.
+ * kept answer, except right after a redirect that read a signed-out one.
+ *
+ * A guard redirects once in a chain of redirects. Asked again, `signedIn` throws, because the
+ * sign-in route is behind it, and `signedOut` opens the page.
  *
  * The guard runs in the browser only. It throws on a server for `signedIn`, and opens the page for
  * `signedOut`.
  *
  * @param kind - Which guard decides.
- * @param input - The guard's options, and the router URL being visited: path, query and fragment,
- *   with the router's base path.
+ * @param navigation - The guard's options and what the adapter knows about the navigation.
  * @returns Whether the navigation opens, or where it redirects.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_GUARD_SERVER_RENDER` for `signedIn` on a server,
- *   `E_ZITADEL_GUARD_HASH_ROUTING` when the URL is a fragment, `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`
- *   when the sign-in route is behind the guard, and `E_ZITADEL_GUARD_SESSION_UNKNOWN` when the
- *   session stays unknown after a second read.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` for an option that is not a router
+ *   path, `E_ZITADEL_GUARD_SERVER_RENDER` for `signedIn` on a server,
+ *   `E_ZITADEL_GUARD_HASH_ROUTING` for `signedIn` with hash routing,
+ *   `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD` when the sign-in route is behind the guard, and
+ *   `E_ZITADEL_GUARD_SESSION_UNKNOWN` when the session stays unknown after a second read.
  *
  * @example
  * ```ts
  * import { guardRoute } from "@zitadel/sdk-core/session";
  *
  * const result = await guardRoute("signedIn", { options: {}, url: "/profile?tab=keys" });
- * // { action: "redirect", to: "/login?next=%2Fprofile%3Ftab%3Dkeys" } for a signed-out visitor
+ * // { action: "redirect", to: "/login?next=%2Fprofile%3Ftab%3Dkeys", chain } when signed out
  * ```
  *
  * @internal
  */
 export async function guardRoute(
   kind: "signedIn",
-  input: { readonly options: ZitadelSignedInOptions; readonly url: string },
+  navigation: ZitadelGuardNavigation & { readonly options: ZitadelSignedInOptions },
 ): Promise<ZitadelGuardResult>;
 export async function guardRoute(
   kind: "signedOut",
-  input: { readonly options: ZitadelSignedOutOptions; readonly url: string },
+  navigation: ZitadelGuardNavigation & { readonly options: ZitadelSignedOutOptions },
 ): Promise<ZitadelGuardResult>;
 export async function guardRoute(
   kind: "signedIn" | "signedOut",
-  input: {
+  navigation: ZitadelGuardNavigation & {
     readonly options: ZitadelSignedInOptions & ZitadelSignedOutOptions;
-    readonly url: string;
   },
 ): Promise<ZitadelGuardResult> {
-  const { options, url } = input;
-  const server = !onPage();
-  let before: GuardRedirect | undefined;
-  if (!server) {
-    before = lastRedirect?.page === window.location.href ? lastRedirect : undefined;
-    forgetRedirect();
-  }
-  if (kind === "signedIn") {
-    return decideSignedIn(options, url, server, before);
-  }
-  return decideSignedOut(options, url, server, before);
+  return kind === "signedIn" ? decideSignedIn(navigation) : decideSignedOut(navigation);
 }
 
 /**
  * The decision of `signedIn`.
  *
- * @param options - The guard's options.
- * @param url - The router URL being visited.
- * @param server - Whether the guard runs on a server.
- * @param before - The redirect of the last guard call, if any.
+ * @param navigation - The guard's options and the navigation.
  * @returns Whether the navigation opens, or where it redirects.
  */
 async function decideSignedIn(
-  options: ZitadelSignedInOptions,
-  url: string,
-  server: boolean,
-  before: GuardRedirect | undefined,
+  navigation: ZitadelGuardNavigation & { readonly options: ZitadelSignedInOptions },
 ): Promise<ZitadelGuardResult> {
-  if (server) {
+  const { options, url, chain } = navigation;
+  if (navigation.server ?? !onPage()) {
+    const hint = navigation.serverHint ?? "Run this route's guard in the browser only";
     throw new ZitadelRuntimeError(
       "E_ZITADEL_GUARD_SERVER_RENDER",
-      `signedIn() cannot protect "${url}" during server rendering, because the session is read in the browser. Run this route's guard in the browser only, or protect the route on the server.`,
+      `signedIn() cannot protect "${url}" during server rendering, because the session is read in the browser. ${hint}, or protect the route on the server.`,
     );
   }
-  if (url.startsWith("#")) {
+  if (navigation.hashRouting) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_GUARD_HASH_ROUTING",
-      "signedIn() does not support hash routing, because <zitadel-login> returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
+      "signedIn() does not support hash routing, because the sign-in component returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
     );
   }
   const loginPath = routerPath("loginPath", options.loginPath ?? "/login");
   const key = `signedIn:${loginPath}`;
-  const visited = pathOf(url);
-  const snapshot = await answer((status) => {
-    return rereadsHeldAnswer("signedIn", status, false);
+  const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
+    return rereadsHeldAnswer("signedIn", status, chain?.signedOut ?? false);
   });
   const verdict = signedInVerdict(snapshot);
   if (verdict === "open") {
@@ -452,24 +454,25 @@ async function decideSignedIn(
   if (verdict === "sign_in") {
     const { origin } = window.location;
     const login = new URL(loginPath, origin);
-    const to = pathOf(login.pathname);
-    const count = repeats(before, key, visited);
-    if (
-      visited === to ||
-      (before?.key === key && landed(visited, before)) ||
-      count >= REDIRECT_LOOP_LIMIT
-    ) {
+    if (guardPath(url) === guardPath(login.pathname) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
       );
     }
-    const next = sameOriginPath(new URL(url, origin), origin);
+    const page = new URL(navigation.href ?? url, origin);
+    if (page.searchParams.has("next")) {
+      page.searchParams.delete("next");
+    }
+    const next = sameOriginPath(page, origin);
     if (next !== undefined) {
       login.searchParams.set("next", next);
     }
-    rememberRedirect({ key, from: visited, to, count: count + 1, signedOut: true });
-    return { action: "redirect", to: `${login.pathname}${login.search}${login.hash}` };
+    return {
+      action: "redirect",
+      to: `${login.pathname}${login.search}${login.hash}`,
+      chain: extend(navigation, key, true),
+    };
   }
   throw new ZitadelRuntimeError(
     "E_ZITADEL_GUARD_SESSION_UNKNOWN",
@@ -480,45 +483,34 @@ async function decideSignedIn(
 /**
  * The decision of `signedOut`.
  *
- * @param options - The guard's options.
- * @param url - The router URL being visited.
- * @param server - Whether the guard runs on a server.
- * @param before - The redirect of the last guard call, if any.
+ * @param navigation - The guard's options and the navigation.
  * @returns Whether the navigation opens, or where it redirects.
  */
 async function decideSignedOut(
-  options: ZitadelSignedOutOptions,
-  url: string,
-  server: boolean,
-  before: GuardRedirect | undefined,
+  navigation: ZitadelGuardNavigation & { readonly options: ZitadelSignedOutOptions },
 ): Promise<ZitadelGuardResult> {
-  if (server) {
+  const { options, url, chain } = navigation;
+  if (navigation.server ?? !onPage()) {
     return { action: "open" };
   }
   const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/");
   const { origin } = window.location;
-  const visited = url.startsWith("#") ? url.slice(1) : url;
-  const target = new URL(redirectTo, origin);
+  const key = `signedOut:${redirectTo}`;
   if (
-    hasPendingSignIn(new URL(visited, origin).searchParams) ||
-    pathOf(visited) === pathOf(target.pathname)
+    hasPendingSignIn(
+      new URL(url, origin).searchParams,
+      navigation.pageQuery ?? new URLSearchParams(),
+    ) ||
+    guardPath(url) === guardPath(new URL(redirectTo, origin).pathname) ||
+    chain?.guards.has(key)
   ) {
     return { action: "open" };
   }
-  const key = `signedOut:${redirectTo}`;
-  const path = pathOf(visited);
-  const count = repeats(before, key, path);
-  if ((before?.key === key && landed(path, before)) || count >= REDIRECT_LOOP_LIMIT) {
-    return { action: "open" };
-  }
-  const arrivedSignedOut = before !== undefined && before.signedOut && landed(path, before);
-  const snapshot = await answer((status) => {
-    return rereadsHeldAnswer("signedOut", status, arrivedSignedOut);
+  const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
+    return rereadsHeldAnswer("signedOut", status, chain?.signedOut ?? false);
   });
   if (signedOutVerdict(snapshot) === "leave") {
-    const to = pathOf(target.pathname);
-    rememberRedirect({ key, from: path, to, count: count + 1, signedOut: false });
-    return { action: "redirect", to: redirectTo };
+    return { action: "redirect", to: redirectTo, chain: extend(navigation, key, false) };
   }
   return { action: "open" };
 }

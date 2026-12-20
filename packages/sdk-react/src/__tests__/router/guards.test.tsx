@@ -1,10 +1,11 @@
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { describeRouteGuards, type GuardedRoute } from "@zitadel/client-sdk-contract/route-guards";
 import { configureZitadel } from "@zitadel/api/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { HttpResponse, http } from "msw";
-import { createMemoryRouter } from "react-router";
-import { describe, expect } from "vitest";
+import { createBrowserRouter, createMemoryRouter, type RouteObject } from "react-router";
+import { describe, expect, onTestFinished } from "vitest";
 
 import { signedIn, signedOut } from "../../index";
 
@@ -116,4 +117,55 @@ describe("signedIn() and signedOut()", () => {
 
     expect(where(router, "").path).toBe("/profile");
   });
+});
+
+/*
+ * A browser router, because the guards tell navigations apart by the browser's history entry.
+ */
+describeRouteGuards({
+  it,
+  applySession,
+  open: async (routes: readonly GuardedRoute[]) => {
+    const page = window.location.href;
+    const basename = "/guarded-app";
+    window.history.replaceState(null, "", `${basename}/start`);
+    const router = createBrowserRouter(
+      [
+        { path: "/start", Component: Page },
+        ...routes.map((route): RouteObject => {
+          const { path, redirectTo } = route;
+          if (redirectTo !== undefined) {
+            return {
+              id: path,
+              path,
+              Component: Page,
+              loader: () => new Response(null, { status: 302, headers: { Location: redirectTo } }),
+            };
+          }
+          const loader = route.signedIn
+            ? signedIn(route.signedIn)
+            : route.signedOut
+              ? signedOut(route.signedOut)
+              : undefined;
+          return { id: path, path, Component: Page, ...(loader ? { loader } : {}) };
+        }),
+      ],
+      { basename },
+    );
+    onTestFinished(() => {
+      router.dispose();
+      window.history.replaceState(null, "", page);
+    });
+    return async (url) => {
+      await router.navigate(url);
+      await expect.poll(() => router.state.navigation.state).toBe("idle");
+      const { pathname, search } = router.state.location;
+      const [error] = Object.values(router.state.errors ?? {});
+      return {
+        path: pathname.slice(basename.length) || "/",
+        next: new URLSearchParams(search).get("next"),
+        error: (error as { code: string } | undefined)?.code ?? null,
+      };
+    };
+  },
 });

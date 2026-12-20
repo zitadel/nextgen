@@ -1,5 +1,6 @@
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { describeRouteGuards, type GuardedRoute } from "@zitadel/client-sdk-contract/route-guards";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { HttpResponse, http } from "msw";
@@ -128,8 +129,10 @@ describe("signedIn() and signedOut()", () => {
   it("signedIn() drops a next that is not a path on the app's origin", async () => {
     await answeredWith(null);
 
+    const url = "//evil.example/profile";
+
     await expect(
-      signedIn()({ path: "//evil.example/profile", href: "//evil.example/profile" }),
+      signedIn()({ path: url, fullPath: url, href: url }, { matched: [] }),
     ).resolves.toBe("/login");
   });
 
@@ -141,4 +144,40 @@ describe("signedIn() and signedOut()", () => {
       expect(visitor.where().path, `vue-router ${visitor.version}`).toBe("/profile");
     }
   });
+});
+
+describeRouteGuards({
+  it,
+  applySession,
+  open: async (routes: readonly GuardedRoute[]) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/start", component: Page },
+        ...routes.map((route): RouteRecordRaw => {
+          const path = route.path === "*" ? "/:rest(.*)" : route.path;
+          if (route.redirectTo !== undefined) {
+            return { path, redirect: route.redirectTo };
+          }
+          const beforeEnter = route.signedIn
+            ? signedIn(route.signedIn)
+            : route.signedOut
+              ? signedOut(route.signedOut)
+              : [];
+          return { path, component: Page, beforeEnter };
+        }),
+      ],
+    });
+    await router.push("/start");
+    return async (url) => {
+      let error: string | null = null;
+      try {
+        await router.push(url);
+      } catch (thrown) {
+        error = (thrown as { code: string }).code;
+      }
+      const { path, query } = router.currentRoute.value;
+      return { path, next: typeof query.next === "string" ? query.next : null, error };
+    };
+  },
 });

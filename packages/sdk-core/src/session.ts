@@ -31,7 +31,11 @@ export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js"
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
+  guardPath,
   guardRoute,
+  type ZitadelGuardChain,
+  type ZitadelGuardNavigation,
+  type ZitadelGuardSession,
   hasPendingSignIn,
   PENDING_SIGN_IN_PARAMS,
   rereadsHeldAnswer,
