@@ -76,7 +76,7 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
 
   it("defaults to the loginPath of the middleware", async () => {
     requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
-    requestHeaders.set("x-zitadel-login-path", "/sign-in");
+    requestHeaders.set("x-zitadel-ensure-login-path", "/sign-in");
     const { ensureAuthenticated } = await importAuth();
     expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
       digest: expect.stringContaining("/sign-in?next=%2Freports"),

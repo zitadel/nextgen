@@ -264,7 +264,7 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `redirect()` from
  * `next/navigation` to {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in
  * `next`. That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render
- * on the internal `x-zitadel-login-path` header, and to `/login` when neither sets one. `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose. When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. The middleware
+ * on the internal `x-zitadel-ensure-login-path` header, and to `/login` when neither sets one. `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose. When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. The middleware
  * hands the visited URL to the render on the internal `x-zitadel-request-url` header, so the middleware
  * `matcher` must cover the route, as it must for {@link getAuth}.
  *
@@ -357,7 +357,7 @@ async function requestUrl(): Promise<string> {
  * @returns The login path of the middleware, or `undefined` when the middleware did not run on this route, so the default applies.
  */
 async function requestLoginPath(): Promise<string | undefined> {
-  return (await headers()).get("x-zitadel-login-path") ?? undefined;
+  return (await headers()).get("x-zitadel-ensure-login-path") ?? undefined;
 }
 
 /**
