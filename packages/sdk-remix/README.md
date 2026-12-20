@@ -82,11 +82,16 @@ Remix serves your client modules through its asset server. Allow the SDK's packa
 ```ts
 import { createAssetServer } from 'remix/assets';
 
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+
 export const assets = createAssetServer({
   // The rest of your configuration.
   allowPackages: ['remix', '@zitadel/sdk-remix'],
   scripts: {
-    define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(nodeEnv),
+      'process.env.PUBLIC_ZITADEL_PROJECT_ID': JSON.stringify(process.env.PUBLIC_ZITADEL_PROJECT_ID ?? ''),
+    },
   },
 });
 ```
@@ -94,21 +99,24 @@ export const assets = createAssetServer({
 Import the components entry once in your client entry. The import registers the custom elements in the browser, and the stores and helpers come from the same module:
 
 ```ts
-import '@zitadel/sdk-remix/components';
+import { configureZitadel } from '@zitadel/sdk-remix/components';
+
+configureZitadel({
+  projectId: process.env.PUBLIC_ZITADEL_PROJECT_ID ?? '',
+  proxyPath: '/__nextgen',
+});
 ```
 
-Then render the elements as plain tags in your components. Pass the project id and the proxy path:
+`configureZitadel()` tells the widgets, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Then render the elements as plain tags in your components:
 
 ```tsx
 <zitadel-login
-  project-id={projectId}
-  proxy-path="/__nextgen"
   purpose="login"
   post-sign-in-url="/profile"
 ></zitadel-login>
 ```
 
-`<zitadel-session>` and `<zitadel-logout>` take the same `project-id` and `proxy-path` attributes. The `proxy-path` must match the `proxyPath` option of the middleware, which is `/__nextgen` by default.
+The `proxyPath` of `configureZitadel()` must match the `proxyPath` option of the middleware, which is `/__nextgen` by default.
 
 For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the `types` list in `compilerOptions` of `tsconfig.json`:
 

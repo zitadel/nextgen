@@ -34,7 +34,12 @@ export const assets = createAssetServer({
     : undefined,
   scripts: {
     loaders: isHmr ? [componentHmr()] : undefined,
-    define: { "process.env.NODE_ENV": JSON.stringify(nodeEnv) },
+    define: {
+      "process.env.PUBLIC_ZITADEL_PROJECT_ID": JSON.stringify(
+        process.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+      ),
+      "process.env.NODE_ENV": JSON.stringify(nodeEnv),
+    },
   },
 });
 

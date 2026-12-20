@@ -1,10 +1,15 @@
-import "@zitadel/sdk-remix/components";
+import { configureZitadel } from "@zitadel/sdk-remix/components";
 import {
   detectMultipleImportMapSupport,
   importModule,
   preloadShim,
 } from "remix/multiple-import-maps-polyfill";
 import { run } from "remix/component";
+
+configureZitadel({
+  projectId: process.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+  proxyPath: "/__nextgen",
+});
 
 const app = run({
   async loadModule(moduleUrl, exportName) {

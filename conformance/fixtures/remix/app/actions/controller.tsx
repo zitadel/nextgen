@@ -4,8 +4,6 @@ import { assets } from "../assets.ts";
 import { routes } from "../routes.ts";
 import { Page } from "./page.tsx";
 
-const projectId = process.env.ZITADEL_PROJECT_ID;
-
 export default createController(routes, {
   actions: {
     async assets(context) {
@@ -18,8 +16,6 @@ export default createController(routes, {
       return context.render(
         <Page title="Sign in">
           <zitadel-login
-            project-id={projectId}
-            proxy-path="/__nextgen"
             purpose="login"
             post-sign-in-url="/profile"
           ></zitadel-login>
@@ -30,8 +26,6 @@ export default createController(routes, {
       return context.render(
         <Page title="Register">
           <zitadel-login
-            project-id={projectId}
-            proxy-path="/__nextgen"
             purpose="register"
             post-sign-in-url="/profile"
           ></zitadel-login>
@@ -42,8 +36,6 @@ export default createController(routes, {
       return context.render(
         <Page title="Profile">
           <zitadel-session
-            project-id={projectId}
-            proxy-path="/__nextgen"
             post-sign-out-url="/login"
           ></zitadel-session>
         </Page>,

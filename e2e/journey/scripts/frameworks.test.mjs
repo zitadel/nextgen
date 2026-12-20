@@ -87,7 +87,7 @@ test.each([
   ["solid-start", "VITE_"],
   ["qwik-router", "PUBLIC_"],
   ["astro", "PUBLIC_"],
-  ["remix", undefined],
+  ["remix", "PUBLIC_"],
 ])("framework registry gives %s the public prefix %s", (id, expected) => {
   assert.equal(frameworkForId(id).publicPrefix, expected);
 });

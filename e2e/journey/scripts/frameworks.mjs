@@ -209,8 +209,7 @@ export const frameworks = [
     id: "remix",
     displayName: "Remix",
     sdkPackageDir: "packages/sdk-remix",
-    // The app reads the project id on the server, so its browser code needs no public name.
-    publicPrefix: undefined,
+    publicPrefix: "PUBLIC_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,

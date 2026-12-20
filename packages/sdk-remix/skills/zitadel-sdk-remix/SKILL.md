@@ -33,8 +33,9 @@ pnpm add @zitadel/sdk-remix@latest
 
 Peer deps: `remix ^3.5.0`. Create the project with the CLI in the app's
 directory. It writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and
-`ZITADEL_PROJECT_SECRET` to `.env.local`. Use the origin of the dev server.
-Do not invent a value for any of the three. A Remix server runs on plain Node,
+`ZITADEL_PROJECT_SECRET` to `.env.local`, and with `--public-prefix PUBLIC_`
+also `PUBLIC_ZITADEL_PROJECT_ID`. Use the origin of the dev server.
+Do not invent a value for any of them. A Remix server runs on plain Node,
 which does not read `.env.local`: start it with
 `node --env-file-if-exists=.env.local`.
 
@@ -81,20 +82,32 @@ package and define `process.env.NODE_ENV` for browser code in the
 `createAssetServer` configuration, so the browser can load the elements:
 
 ```ts
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+
 allowPackages: ['remix', '@zitadel/sdk-remix'],
 scripts: {
-  define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(nodeEnv),
+    'process.env.PUBLIC_ZITADEL_PROJECT_ID': JSON.stringify(process.env.PUBLIC_ZITADEL_PROJECT_ID ?? ''),
+  },
 },
 ```
 
-Import the components entry once in the client entry, so the elements register
-in the browser, then render the elements as plain tags in JSX with the project
-id and the proxy path `/__nextgen`:
+In the client entry, import the components entry and call `configureZitadel()`.
+The elements, the hooks, `signIn` and `signOut` all read the project from it.
+Then render the elements as plain tags in JSX:
+
+```ts
+import { configureZitadel } from '@zitadel/sdk-remix/components';
+
+configureZitadel({
+  projectId: process.env.PUBLIC_ZITADEL_PROJECT_ID ?? '',
+  proxyPath: '/__nextgen',
+});
+```
 
 ```tsx
 <zitadel-login
-  project-id={projectId}
-  proxy-path="/__nextgen"
   purpose="login"
   post-sign-in-url="/profile"
 ></zitadel-login>

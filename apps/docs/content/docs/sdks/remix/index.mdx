@@ -43,10 +43,15 @@ Allow the SDK's package in the asset server, and define `process.env.NODE_ENV` f
 ```ts
 import { createAssetServer } from "remix/assets";
 
+const nodeEnv = process.env.NODE_ENV ?? "development";
+
 export const assets = createAssetServer({
   allowPackages: ["remix", "@zitadel/sdk-remix"],
   scripts: {
-    define: { "process.env.NODE_ENV": JSON.stringify(nodeEnv) },
+    define: {
+      "process.env.NODE_ENV": JSON.stringify(nodeEnv),
+      "process.env.PUBLIC_ZITADEL_PROJECT_ID": JSON.stringify(process.env.PUBLIC_ZITADEL_PROJECT_ID ?? ""),
+    },
   },
 });
 ```
@@ -73,15 +78,18 @@ export const router = createRouter({
 Import the components entry once in your client entry. The import registers the elements in the browser:
 
 ```ts
-import "@zitadel/sdk-remix/components";
+import { configureZitadel } from "@zitadel/sdk-remix/components";
+
+configureZitadel({
+  projectId: process.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+  proxyPath: "/__nextgen",
+});
 ```
 
-Then render the login element as a plain tag, with the project id and the proxy path:
+`configureZitadel()` tells the elements, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Then render the login element as a plain tag:
 
 ```tsx
 <zitadel-login
-  project-id={projectId}
-  proxy-path="/__nextgen"
   purpose="login"
   post-sign-in-url="/profile"
 ></zitadel-login>
