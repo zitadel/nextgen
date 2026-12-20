@@ -45,6 +45,11 @@ export interface GuardedVisit {
   readonly next: string | null;
 
   /**
+   * The `tab` parameter of the URL, or `null`.
+   */
+  readonly tab: string | null;
+
+  /**
    * The code of the error the guard failed or reported the navigation with, or `null`.
    */
   readonly error: string | null;
@@ -88,7 +93,12 @@ export function describeRouteGuards<Fixtures extends object>(
       await answeredWith(true);
       const visit = await glue.open([profile]);
 
-      expect(await visit("/profile")).toEqual({ path: "/profile", next: null, error: null });
+      expect(await visit("/profile")).toEqual({
+        path: "/profile",
+        next: null,
+        tab: null,
+        error: null,
+      });
     });
 
     test("send a signed-out visitor to /login each time, with the page in next", async () => {
@@ -132,6 +142,20 @@ export function describeRouteGuards<Fixtures extends object>(
       ]);
 
       expect(await visit("/one")).toMatchObject({ path: "/one", error: null });
+    });
+
+    test("leave the query of a sign-in page that is its own redirectTo", async () => {
+      await answeredWith(true);
+      const visit = await glue.open([{ path: "/home", signedOut: { redirectTo: "/home" } }]);
+
+      expect(await visit("/home?tab=1")).toMatchObject({ path: "/home", tab: "1", error: null });
+    });
+
+    test("refuse a guarded sign-in route without redirecting to it first", async () => {
+      await answeredWith(false);
+      const visit = await glue.open([{ path: "/login", signedIn: {} }]);
+
+      expect(await visit("/login")).toMatchObject({ next: null, error: behind });
     });
 
     test.each([

@@ -17,6 +17,22 @@ interface ZitadelLoaderArgs {
    * The request of the navigation. Its URL carries the router's base path.
    */
   readonly request: Request;
+
+  /**
+   * The pattern of the matched routes without the router's base path, such as `/teams/:team`.
+   * React Router before version 8 names it `unstable_pattern` or does not pass it.
+   */
+  readonly pattern?: string;
+
+  /**
+   * The earlier name of `pattern`.
+   */
+  readonly unstable_pattern?: string;
+
+  /**
+   * The values of the pattern's dynamic segments.
+   */
+  readonly params?: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -56,9 +72,22 @@ interface Redirected {
  */
 let last: Redirected | undefined;
 
-// A click and Back or Forward start something new. A second click while a redirect is still loading
-// would otherwise read as its chain, and so would Back to the entry the redirect was made on.
-if (typeof window !== "undefined") {
+/**
+ * Whether the listeners that forget the last redirect are on the window.
+ */
+let listening = false;
+
+/**
+ * Forgets the last redirect on a click and on Back or Forward, which start something new. A second
+ * click while a redirect is still loading would otherwise read as its chain, and so would Back to the
+ * entry the redirect was made on. The listeners are added by the first guard that runs, so an app
+ * without guards has none.
+ */
+function forgetOnUserNavigation(): void {
+  if (listening) {
+    return;
+  }
+  listening = true;
   for (const type of ["click", "popstate"]) {
     window.addEventListener(
       type,
@@ -78,6 +107,43 @@ if (typeof window !== "undefined") {
  */
 function entry(): string {
   return `${window.location.href} ${JSON.stringify(window.history.state)}`;
+}
+
+/**
+ * The path as the router knows it, without its base path. A loader's request carries the base path,
+ * and React Router does not tell a loader what it is, so the path is cut to as many segments as the
+ * matched pattern has.
+ *
+ * @param args - The loader's argument.
+ * @param pathname - The path of its request.
+ * @returns The path without the base path, or `pathname` when the pattern does not tell.
+ */
+function routerPathname(args: ZitadelLoaderArgs, pathname: string): string {
+  const pattern = args.pattern ?? args.unstable_pattern;
+  if (pattern === undefined) {
+    return pathname;
+  }
+  let count = 0;
+  for (const segment of pattern.split("/")) {
+    const name = segment.replace(/^:|\?$/g, "");
+    if (segment === "*") {
+      count += (args.params?.["*"] ?? "").split("/").filter(Boolean).length;
+    } else if (segment.endsWith("?")) {
+      // A static optional segment does not say whether the path has it.
+      if (!segment.startsWith(":")) {
+        return pathname;
+      }
+      count += args.params?.[name] === undefined ? 0 : 1;
+    } else if (segment !== "") {
+      count += 1;
+    }
+  }
+  const segments = pathname.split("/").filter(Boolean);
+  const path = `/${segments.slice(segments.length - count).join("/")}`;
+  if (count === 0) {
+    return "/";
+  }
+  return pathname.endsWith("/") ? `${path}/` : path;
 }
 
 /**
@@ -128,28 +194,35 @@ function take(visited: string): Redirected | undefined {
  * which is a page load or Back and Forward, so Back does not come to the guarded page again. A link
  * adds an entry.
  *
- * @param request - The loader's request.
+ * @param args - The loader's argument.
  * @param decide - The shared decision, from what the adapter knows about the navigation.
  * @returns `null` to open the route, or a redirect response.
  */
 async function load(
-  request: Request,
+  args: ZitadelLoaderArgs,
   decide: (navigation: {
     url: string;
+    href: string;
     chain: ZitadelGuardChain | undefined;
     hashRouting: boolean;
     pageQuery: URLSearchParams | undefined;
   }) => Promise<ZitadelGuardResult>,
 ): Promise<Response | null> {
+  const { request } = args;
   const { pathname, search } = new URL(request.url);
-  const url = pathname + search;
+  const href = pathname + search;
+  const url = routerPathname(args, pathname) + search;
   const browser = typeof window !== "undefined";
+  if (browser) {
+    forgetOnUserNavigation();
+  }
   const visited = guardPath(url);
   const redirected = browser ? take(visited) : undefined;
   const hash = browser ? window.location.hash : "";
   const hashRouting = hash.startsWith("#/") && window.location.pathname !== pathname;
   const result = await decide({
     url,
+    href,
     chain: redirected?.chain,
     hashRouting,
     pageQuery:
@@ -163,7 +236,7 @@ async function load(
   const headers = new Headers({ Location: result.to });
   if (browser && !request.signal.aborted) {
     const replace =
-      redirected?.replace ?? url === window.location.pathname + window.location.search;
+      redirected?.replace ?? href === window.location.pathname + window.location.search;
     if (replace) {
       headers.set("X-Remix-Replace", "true");
     }
@@ -218,8 +291,8 @@ async function load(
 export function signedIn(
   options: ZitadelSignedInOptions = {},
 ): (args: ZitadelLoaderArgs) => Promise<Response | null> {
-  return async ({ request }) => {
-    return load(request, (navigation) => {
+  return async (args) => {
+    return load(args, (navigation) => {
       return guardRoute("signedIn", { options, ...navigation });
     });
   };
@@ -252,8 +325,8 @@ export function signedIn(
 export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): (args: ZitadelLoaderArgs) => Promise<Response | null> {
-  return async ({ request }) => {
-    return load(request, (navigation) => {
+  return async (args) => {
+    return load(args, (navigation) => {
       return guardRoute("signedOut", { options, ...navigation });
     });
   };

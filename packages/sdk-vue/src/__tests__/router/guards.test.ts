@@ -178,7 +178,12 @@ describeRouteGuards({
         error = (thrown as { code: string }).code;
       }
       const { path, query } = router.currentRoute.value;
-      return { path, next: typeof query.next === "string" ? query.next : null, error };
+      return {
+        path,
+        next: typeof query.next === "string" ? query.next : null,
+        tab: typeof query.tab === "string" ? query.tab : null,
+        error,
+      };
     };
   },
 });

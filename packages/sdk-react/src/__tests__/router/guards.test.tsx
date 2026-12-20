@@ -226,6 +226,7 @@ describeRouteGuards({
       return {
         path: pathname.slice(basename.length) || "/",
         next: new URLSearchParams(search).get("next"),
+        tab: new URLSearchParams(search).get("tab"),
         error: (error as { code: string } | undefined)?.code ?? null,
       };
     };
