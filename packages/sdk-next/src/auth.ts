@@ -294,7 +294,7 @@ export async function ensureAuthenticated(
   );
   if (decision.action === "redirect") {
     const { redirect } = await import("next/navigation");
-    redirect(decision.to);
+    return redirect(decision.to);
   }
   if (decision.action === "unavailable") {
     throw new ZitadelRuntimeError(
