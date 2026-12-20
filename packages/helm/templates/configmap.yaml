@@ -14,4 +14,4 @@ metadata:
     {{- end }}
 data:
   nextgen.yaml: |
-    {{- toYaml .Values.zitadel.config | nindent 4 }}
+    {{- include "zitadel.config" . | nindent 4 }}

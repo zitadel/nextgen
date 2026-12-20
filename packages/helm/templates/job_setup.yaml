@@ -127,11 +127,6 @@ spec:
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
-            - name: NEXTGEN_MASTERKEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "zitadel.masterkeySecretName" . }}
-                  key: {{ include "zitadel.masterkeySecretKey" . }}
             {{- if .Values.zitadel.database.host }}
             - name: NEXTGEN_DATABASE_POSTGRES
               valueFrom:
@@ -178,6 +173,7 @@ spec:
             - name: config
               mountPath: /etc/nextgen
               readOnly: true
+            {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -206,6 +202,7 @@ spec:
         - name: config
           configMap:
             name: {{ include "zitadel.configmapName" . }}
+        {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert
           secret:

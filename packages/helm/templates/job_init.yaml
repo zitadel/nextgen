@@ -127,11 +127,6 @@ spec:
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
-            - name: NEXTGEN_MASTERKEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "zitadel.masterkeySecretName" . }}
-                  key: {{ include "zitadel.masterkeySecretKey" . }}
             {{- if .Values.zitadel.database.host }}
             - name: NEXTGEN_DATABASE_POSTGRES
               valueFrom:

@@ -30,7 +30,7 @@
       "command": ["helm", "lint", "."],
       "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**"]
     },
-    // Renders the chart once with the two values it requires, so a template
+    // Renders the chart once with the value it requires, so a template
     // that no longer renders fails here and not in a cluster.
     "helm-template": {
       "command": [
@@ -38,8 +38,6 @@
         "template",
         "zitadel",
         ".",
-        "--set",
-        "zitadel.masterkey=x123456789012345678901234567891y",
         "--set",
         "database.dsn=postgres://postgres@localhost:5432/zitadel"
       ],

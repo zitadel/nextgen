@@ -144,6 +144,36 @@ Masterkey Secret key.
 {{- end }}
 
 {{/*
+Data directory the server uses. The master key Secret is mounted under its
+master-keys directory, where the server looks for key files.
+*/}}
+{{- define "zitadel.dataDir" -}}
+/var/lib/nextgen
+{{- end }}
+
+{{/*
+Volume that holds the master key as the file master-key.jwk.
+*/}}
+{{- define "zitadel.masterkeyVolume" -}}
+- name: masterkey
+  secret:
+    secretName: {{ include "zitadel.masterkeySecretName" . }}
+    defaultMode: 256
+    items:
+      - key: {{ include "zitadel.masterkeySecretKey" . }}
+        path: master-key.jwk
+{{- end }}
+
+{{/*
+Mount of the master key volume where the server discovers key files.
+*/}}
+{{- define "zitadel.masterkeyVolumeMount" -}}
+- name: masterkey
+  mountPath: {{ include "zitadel.dataDir" . }}/master-keys
+  readOnly: true
+{{- end }}
+
+{{/*
 Database DSN Secret name.
 */}}
 {{- define "zitadel.dbSecretName" -}}
@@ -211,4 +241,15 @@ Return the image name
 {{- define "zitadel.image" -}}
 {{- $tag := .Values.image.tag | default .Chart.AppVersion }}
 {{- printf "%s:%s" .Values.image.repository $tag }}
+{{- end }}
+
+{{/*
+Server configuration: the chart's settings, then zitadel.config on top.
+Master keys come from files, never a generated key, so every replica and job
+unwraps with the same key.
+*/}}
+{{- define "zitadel.config" -}}
+{{- $server := dict "data_dir" (include "zitadel.dataDir" .) "generate_master_key" false }}
+{{- $config := dict "server" $server }}
+{{- toYaml (mustMergeOverwrite $config (deepCopy .Values.zitadel.config)) }}
 {{- end }}

@@ -15,11 +15,14 @@ diagnosticMode:
 ## @section Zitadel application parameters
 
 zitadel:
-  # Masterkey for symmetric encryption (32 bytes).
-  # If empty, auto-generated on first install and stored in an immutable Secret.
-  # The Secret is never overwritten on upgrade.
+  # Master key as an AES-256 JWK, {"kty":"oct","k":"<32 bytes, base64url>"}.
+  # If empty, one is generated on first install and kept in an immutable Secret
+  # that is never overwritten on upgrade. Under GitOps tools that render the
+  # chart without a cluster (Argo CD, `helm template`) generation cannot see
+  # that Secret and mints a new key each render: set masterkeyRef there.
   masterkey: ""
-  # Reference an existing Secret instead of providing the masterkey inline.
+  # Reference an existing Secret instead of providing the master key inline.
+  # Its key holds the JWK; the server reads it as the file master-key.jwk.
   masterkeyRef:
     name: ""
     key: "masterkey"
