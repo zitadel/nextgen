@@ -8,12 +8,14 @@ import type { AppLocales } from "../locales/translations.js";
 import { TAB_EXPORTPARTS } from "./parts.js";
 
 import "../zitadel-my-accounts.js";
+import "../zitadel-my-api-keys.js";
 import "../zitadel-my-apps.js";
 import "../zitadel-my-deletion.js";
 import "../zitadel-my-details.js";
 import "../zitadel-my-password.js";
 import "../zitadel-my-passkeys.js";
 import "../zitadel-my-sessions.js";
+import "../zitadel-my-teams.js";
 
 /**
  * The properties `<zitadel-my-profile>` hands to the element of its active tab. They are the same
@@ -120,6 +122,8 @@ export const MY_TABS: readonly MyTab[] = [
   sectionTab("password", "account.password.title", literal`zitadel-my-password`),
   sectionTab("passkeys", "account.passkeys.title", literal`zitadel-my-passkeys`),
   sectionTab("accounts", "account.accounts.title", literal`zitadel-my-accounts`),
+  sectionTab("teams", "account.teams.title", literal`zitadel-my-teams`),
   sectionTab("apps", "account.apps.title", literal`zitadel-my-apps`),
+  sectionTab("api-keys", "account.api_keys.title", literal`zitadel-my-api-keys`),
   sectionTab("deletion", "account.deletion.title", literal`zitadel-my-deletion`),
 ];

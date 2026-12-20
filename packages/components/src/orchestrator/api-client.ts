@@ -50,6 +50,10 @@ import {
   getMyUserSchema,
   getPlatformFlowStep,
   listMyConsents,
+  listMyPersonalAccessTokens,
+  createMyPersonalAccessToken,
+  revokeMyPersonalAccessToken,
+  listMyTeams,
   listMyIdentityLinks,
   listMyPasskeys,
   listMySessions,
@@ -65,6 +69,10 @@ import {
   updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
+  CreateMyPersonalAccessToken201,
+  CreateMyPersonalAccessTokenBody,
+  ListMyPersonalAccessTokens200PersonalAccessTokensItem,
+  ListMyTeams200TeamsItem,
   CompleteMyPasskeyRegistrationBody,
   CreateFlow201,
   CreateFlowBody,
@@ -666,4 +674,71 @@ export async function deleteAccount(
   init: RequestInit,
 ): Promise<void> {
   await deleteMyUser(client, projectId, init);
+}
+
+/**
+ * Lists every team the signed-in user belongs to in the project, across all pages.
+ *
+ * @param client - The client that calls the API.
+ * @param projectId - The project the user signed in to.
+ * @param init - The request options, carrying the session cookie.
+ * @returns The teams, each with the user's role and membership status.
+ */
+export async function listTeams(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<ListMyTeams200TeamsItem[]> {
+  return readAllPages(async (pageToken) => {
+    const page = await listMyTeams(client, projectId, { page_token: pageToken }, init);
+    return { items: page.teams, next: page.next_page_token };
+  });
+}
+
+/**
+ * Lists every personal access token the signed-in user holds, across all pages.
+ *
+ * @param client - The client that calls the API.
+ * @param init - The request options, carrying the session cookie.
+ * @returns The tokens without their secret; each token is shown once, when created.
+ */
+export async function listApiKeys(
+  client: ZitadelClient,
+  init: RequestInit,
+): Promise<ListMyPersonalAccessTokens200PersonalAccessTokensItem[]> {
+  return readAllPages(async (pageToken) => {
+    const page = await listMyPersonalAccessTokens(client, { page_token: pageToken }, init);
+    return { items: page.personal_access_tokens, next: page.next_page_token };
+  });
+}
+
+/**
+ * Creates a personal access token for the signed-in user.
+ *
+ * @param client - The client that calls the API.
+ * @param body - The name, scopes and expiry of the token.
+ * @param init - The request options, carrying the session cookie and CSRF token.
+ * @returns The new token, including its secret, which the server returns only once.
+ */
+export async function createApiKey(
+  client: ZitadelClient,
+  body: CreateMyPersonalAccessTokenBody,
+  init: RequestInit,
+): Promise<CreateMyPersonalAccessToken201> {
+  return createMyPersonalAccessToken(client, body, init);
+}
+
+/**
+ * Revokes one of the signed-in user's personal access tokens.
+ *
+ * @param client - The client that calls the API.
+ * @param id - The token's ID.
+ * @param init - The request options, carrying the session cookie and CSRF token.
+ */
+export async function revokeApiKey(
+  client: ZitadelClient,
+  id: string,
+  init: RequestInit,
+): Promise<void> {
+  return revokeMyPersonalAccessToken(client, id, init);
 }
