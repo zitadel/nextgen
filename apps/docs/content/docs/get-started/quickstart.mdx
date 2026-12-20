@@ -21,7 +21,7 @@ npx @zitadel/cli@latest deploy --message "Default configuration"
 ## Prerequisites
 
 - Node.js 24 or newer. Check it with `node --version`.
-- An app in one of the frameworks the SDKs support: Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, React, Vue, Angular, Solid, Svelte or Qwik. To start a new one, use the framework's own tool, such as `npx create-next-app@latest myapp` or `npm create vite@latest myapp`.
+- An app in one of the frameworks the SDKs support: Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, Astro, Remix, React, Vue, Angular, Solid, Svelte or Qwik. To start a new one, use the framework's own tool, such as `npx create-next-app@latest myapp` or `npm create vite@latest myapp`.
 - A web browser, to register a user in your app.
 - Docker only if you intentionally choose the Docker runtime backend. Check it with `docker --version`.
 
@@ -54,7 +54,7 @@ npx @zitadel/cli@latest project create --server local --origin http://localhost:
 `project create` creates your Zitadel project, the container for your app's users and configuration, and links the directory to it.
 
 - `--origin` is the URL your app's dev server serves, exactly: `localhost`, not `127.0.0.1`, and the port it runs on. The project admits it as a primary origin, a URL your project serves; the origin allowlist and passkeys are bound to it. A passkey registered under one hostname can never be used under another. Keep the dev server on that port, as your SDK's page shows.
-- `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router. Angular needs none. Your SDK's page names it.
+- `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router, Astro and Remix. Angular needs none. Your SDK's page names it.
 - `--preset` picks which sign-in method users see first:
   - `password-first` (the default) shows email and password first; passkeys are enabled but not shown at sign-in.
   - `passkey-first` shows a passkey first, with email and password as the alternative.
@@ -91,7 +91,7 @@ The project starts with nothing deployed, so sign-in is refused until you deploy
 
 Install the SDK for your framework and wire it into your app as its page shows: the request boundary or dev proxy, and the login, register and profile pages.
 
-- Server frameworks: [Next.js](/docs/sdks/next), [Nuxt](/docs/sdks/nuxt), [SvelteKit](/docs/sdks/sveltekit), [SolidStart](/docs/sdks/solid-start), [Qwik Router](/docs/sdks/qwik-router), [TanStack Start](/docs/sdks/tanstack-start).
+- Server frameworks: [Next.js](/docs/sdks/next), [Nuxt](/docs/sdks/nuxt), [SvelteKit](/docs/sdks/sveltekit), [SolidStart](/docs/sdks/solid-start), [Qwik Router](/docs/sdks/qwik-router), [TanStack Start](/docs/sdks/tanstack-start), [Astro](/docs/sdks/astro), [Remix](/docs/sdks/remix).
 - Single-page apps: [React](/docs/sdks/react), [Vue](/docs/sdks/vue), [Angular](/docs/sdks/angular), [Solid](/docs/sdks/solid), [Svelte](/docs/sdks/svelte), [Qwik](/docs/sdks/qwik).
 
 An agent connected to Zitadel reads the same steps from the framework's skill, such as `zitadel-sdk-next`.
