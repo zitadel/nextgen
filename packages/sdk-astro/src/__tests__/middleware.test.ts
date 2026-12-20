@@ -449,4 +449,17 @@ describe("a prerendered page", () => {
       }),
     ).rejects.toThrow("/admin is in protectedRoutes but is prerendered");
   });
+
+  it("passes an ignored page that is also protected, as at runtime", async () => {
+    const event = contextFor("http://localhost:3000/admin/help", {}, true);
+
+    const response = await createZitadelMiddleware({
+      protectedRoutes: ["/admin*"],
+      ignoredRoutes: ["/admin/help"],
+    })(event, async () => {
+      return new Response("built");
+    });
+
+    expect(await response.text()).toBe("built");
+  });
 });

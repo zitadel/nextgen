@@ -474,9 +474,10 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     // and reading them logs a warning, so it passes untouched. It is then
     // served to anyone, so one that must be protected fails the build.
     if (event.isPrerendered) {
-      if (matchesRoutes(event.url.pathname, protectedRoutes)) {
+      const { pathname } = event.url;
+      if (!matchesRoutes(pathname, ignoredRoutes) && matchesRoutes(pathname, protectedRoutes)) {
         throw new Error(
-          `${event.url.pathname} is in protectedRoutes but is prerendered, so anyone can read it. Add \`export const prerender = false\` to the page.`,
+          `${pathname} is in protectedRoutes but is prerendered, so anyone can read it. Add \`export const prerender = false\` to the page.`,
         );
       }
       return next();
