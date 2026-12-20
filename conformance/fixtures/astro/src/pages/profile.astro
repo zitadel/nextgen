@@ -1,29 +1,22 @@
 ---
 // zitadel-cli: managed-file v1
-export const prerender = false;
+import Layout from "../layouts/Layout.astro";
 ---
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Profile</title>
-  </head>
-  <body style="margin:0;background:#0f0f11;color-scheme:dark">
-    <main style="position:fixed;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:48px;box-sizing:border-box">
-      <zitadel-session post-sign-out-url="/login"></zitadel-session>
-    </main>
+<Layout title="Profile">
+  <main style="position:fixed;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:48px;box-sizing:border-box">
+    <zitadel-session post-sign-out-url="/login"></zitadel-session>
+  </main>
 
-    <script>
-      import { configureZitadel } from "@zitadel/sdk-astro/components";
+  <script>
+    import { configureZitadel } from "@zitadel/sdk-astro/components";
 
-      const project = configureZitadel({
-        projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
-        proxyPath: "/__nextgen",
-      });
-      const widget = document.querySelector<HTMLElement & { project?: unknown }>("zitadel-session");
-      if (widget) {
-        widget.project = project;
-      }
-    </script>
-  </body>
-</html>
+    const project = configureZitadel({
+      projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+      proxyPath: "/__nextgen",
+    });
+    const widget = document.querySelector<HTMLElement & { project?: unknown }>("zitadel-session");
+    if (widget) {
+      widget.project = project;
+    }
+  </script>
+</Layout>
