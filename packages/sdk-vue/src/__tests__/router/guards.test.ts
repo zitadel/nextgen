@@ -148,6 +148,7 @@ describe("signedIn() and signedOut()", () => {
 
 describeRouteGuards({
   it,
+  projectId: PROJECT_ID,
   applySession,
   open: async (routes: readonly GuardedRoute[]) => {
     const router = createRouter({

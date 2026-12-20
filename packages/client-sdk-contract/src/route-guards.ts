@@ -53,6 +53,11 @@ export interface GuardedVisit {
 export interface RouteGuardsGlue<Fixtures extends object> {
   /** The `it` of `@zitadel/api-mock/vitest-browser`. */
   readonly it: TestAPI<Fixtures>;
+  /**
+   * The project the SDK's spec configured. The mock refuses the session of any other project, which
+   * a guard reads as signed out.
+   */
+  readonly projectId: string;
   /** `applySession` of `@zitadel/api-mock`. */
   applySession(session: { project_id: string; user_id: string } | null): void;
   /**
@@ -71,7 +76,7 @@ export function describeRouteGuards<Fixtures extends object>(
 ): void {
   const test = glue.it;
   const answeredWith = async (signedIn: boolean): Promise<void> => {
-    glue.applySession(signedIn ? { project_id: "route-guards", user_id: "user-1" } : null);
+    glue.applySession(signedIn ? { project_id: glue.projectId, user_id: "user-1" } : null);
     await sessionStore().refresh();
   };
   const login = { path: "/login", signedOut: {} };

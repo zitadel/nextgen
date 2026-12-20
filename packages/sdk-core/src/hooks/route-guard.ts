@@ -246,7 +246,7 @@ export interface ZitadelGuardSession {
 }
 
 /**
- * What a router's adapter tells {@link guardRoute} about one navigation.
+ * What a router's adapter tells `guardRoute()` about one navigation.
  */
 export interface ZitadelGuardNavigation {
   /**

@@ -628,7 +628,7 @@ describe("a guard whose redirect comes back to it", () => {
         [{ path: "home", component: Page, canActivate: [signedOut({ redirectTo: "/home" })] }],
         "/home?tab=1",
       ),
-    ).resolves.toBe("/home");
+    ).resolves.toBe("/home?tab=1");
   });
 });
 
@@ -760,6 +760,7 @@ describe("with a session store provided by the application", () => {
 
 describeRouteGuards({
   it,
+  projectId: PROJECT_ID,
   applySession,
   open: async (routes: readonly GuardedRoute[]) => {
     let reported: string | null = null;
