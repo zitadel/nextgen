@@ -35,7 +35,7 @@ import {
   highlightStep,
   layoutFlowCanvas,
   sameCardSizes,
-} from "../canvas";
+} from "@/features/flow-definitions/canvas";
 import {
   ZOOM_STEP,
   anchoredScroll,
@@ -44,8 +44,8 @@ import {
   fitZoom,
   openZoom,
   wheelZoom,
-} from "../canvas-viewport";
-import type { FlowDefinition } from "../model";
+} from "@/features/flow-definitions/canvas-viewport";
+import type { FlowDefinition } from "@/features/flow-definitions/model";
 import { StepCard } from "./step-card";
 
 const EDGE_KINDS: CanvasEdgeKind[] = ["action", "outcome", "purpose"];
