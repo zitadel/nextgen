@@ -84,6 +84,18 @@ SQLite always migrates in the server.
   so restart the pods after a rotation.
 - Pass secrets through Secret references. Never put them in the ConfigMap.
 
+## Environment variables and zero config
+
+The chart works with a DSN and a master key and nothing else; put platform
+settings in environment variables, not the config file. The chart has values for
+the common ones: `zitadel.proxy.*` (HTTP_PROXY, HTTPS_PROXY, NO_PROXY),
+`zitadel.trustedCA.secretName` or `configMapName` (extra CAs through
+SSL_CERT_DIR, system bundle kept), `zitadel.timezone` (TZ, needs tzdata in the
+image), `container.podIdentityEnv` (POD_NAME, POD_NAMESPACE, POD_IP, NODE_NAME)
+and `zitadel.logging.*`. Anything else goes through `container.extraEnvVars`
+(OTEL_* for telemetry). The new variables reach the migrate init container and the
+jobs. Setting both a Secret and a ConfigMap for trustedCA fails the render.
+
 ## Traffic
 
 - Ingress, a Gateway API `HTTPRoute` and an OpenShift `Route` are separate

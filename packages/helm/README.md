@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.3.2](https://img.shields.io/badge/Version-0.3.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -61,12 +61,24 @@ Settings that describe where and how the server runs come through environment
 variables, and settings about Zitadel itself go in the configuration file. The
 chart sets the log level and format, the listen address, the idle timeout and
 the database through `NEXTGEN_*` variables, and the server's own configuration
-keys work the same way. For telemetry, proxies and certificates, use the
-standard variables through `container.extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
-the other `OTEL_*` variables, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and
-`SSL_CERT_FILE`. To trust a private CA, mount it with `pod.extraVolumes` and
-`container.extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
-same key in the configuration file.
+keys work the same way. A variable outranks the same key in the configuration
+file. The chart aims to work with no configuration file at all: a database DSN
+and the master key are enough.
+
+| Need | Value | Variable it sets |
+| --- | --- | --- |
+| Outbound proxy | `zitadel.proxy.http`, `zitadel.proxy.https`, `zitadel.proxy.noProxy` | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (defaults to `localhost,127.0.0.1,.svc,.cluster.local`) |
+| Extra trusted CA certificates | `zitadel.trustedCA.secretName` or `zitadel.trustedCA.configMapName` (PEM files, mounted at `/etc/zitadel/ca`) | `SSL_CERT_DIR=/etc/ssl/certs:/etc/zitadel/ca`, so the system bundle stays trusted |
+| Time zone | `zitadel.timezone` | `TZ` (the image needs tzdata) |
+| Pod identity | `container.podIdentityEnv` (default on) | `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `NODE_NAME` from the downward API |
+| Log level and format | `zitadel.logging.level`, `zitadel.logging.format` | `NEXTGEN_INSTRUMENTATION_LOG_LEVEL`, `NEXTGEN_INSTRUMENTATION_LOG_FORMAT` |
+| Telemetry | `container.extraEnvVars` | the standard `OTEL_*` variables |
+| Anything else | `container.extraEnvVars`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
+
+Go reads `SSL_CERT_FILE`, `SSL_CERT_DIR`, the proxy variables and `GOMAXPROCS` itself, and
+the server sets its memory limit from the container limit, so the chart sets
+none of those from resources. The same variables reach the migrate init
+container and the jobs.
 
 ## Bootstrap users
 
@@ -249,6 +261,7 @@ Kubernetes: `>= 1.30.0-0`
 | container.livenessProbe.periodSeconds | int | `5` |  |
 | container.livenessProbe.successThreshold | int | `1` |  |
 | container.livenessProbe.timeoutSeconds | int | `5` |  |
+| container.podIdentityEnv | bool | `true` |  |
 | container.ports.http | int | `8080` |  |
 | container.readinessProbe.enabled | bool | `true` |  |
 | container.readinessProbe.failureThreshold | int | `3` |  |
@@ -614,6 +627,9 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.platform.operators | list | `[]` |  |
 | zitadel.platform.projectId | string | `""` |  |
 | zitadel.platform.rootUserId | string | `""` |  |
+| zitadel.proxy.http | string | `""` |  |
+| zitadel.proxy.https | string | `""` |  |
+| zitadel.proxy.noProxy | string | `""` |  |
 | zitadel.publicBase | string | `""` |  |
 | zitadel.requestIdHeader | string | `""` |  |
 | zitadel.schema.builtinPublicBase | string | `""` |  |
@@ -630,6 +646,9 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.session.gc.enabled | string | `nil` |  |
 | zitadel.session.gc.period | string | `""` |  |
 | zitadel.session.maxTtl | string | `""` |  |
+| zitadel.timezone | string | `""` |  |
+| zitadel.trustedCA.configMapName | string | `""` |  |
+| zitadel.trustedCA.secretName | string | `""` |  |
 | zitadel.trustedProxyHops | string | `nil` |  |
 | zitadel.userFiles | object | `{}` |  |
 | zitadel.userFilesRef.keys | list | `[]` |  |

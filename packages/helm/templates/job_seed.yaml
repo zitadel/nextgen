@@ -173,6 +173,7 @@ spec:
             {{- if include "zitadel.userFilesEnabled" . }}
             {{- include "zitadel.userFilesVolumeMount" . | nindent 12 }}
             {{- end }}
+            {{- include "zitadel.trustedCAVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -205,6 +206,7 @@ spec:
         {{- if include "zitadel.userFilesEnabled" . }}
         {{- include "zitadel.userFilesVolume" . | nindent 8 }}
         {{- end }}
+        {{- include "zitadel.trustedCAVolume" . | nindent 8 }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert
           secret:

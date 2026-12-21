@@ -175,6 +175,7 @@ spec:
             - name: config
               mountPath: /etc/nextgen
               readOnly: true
+            {{- include "zitadel.trustedCAVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -344,6 +345,7 @@ spec:
             {{- include "zitadel.userFilesVolumeMount" . | nindent 12 }}
             {{- end }}
             {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
+            {{- include "zitadel.trustedCAVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -381,6 +383,7 @@ spec:
         {{- include "zitadel.userFilesVolume" . | nindent 8 }}
         {{- end }}
         {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
+        {{- include "zitadel.trustedCAVolume" . | nindent 8 }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert
           secret:

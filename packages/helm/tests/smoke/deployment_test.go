@@ -442,6 +442,60 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name:      "pod-identity-env-default",
+			setValues: map[string]string{},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Env: assert.Matching[[]assert.EnvVarAssertion](
+										gomega.And(
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("POD_NAME"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("POD_NAMESPACE"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("POD_IP"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NODE_NAME"))),
+										),
+									),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "proxy-timezone-trusted-ca",
+			setValues: map[string]string{
+				"zitadel.proxy.https":          "http://proxy:3128",
+				"zitadel.timezone":             "Europe/Berlin",
+				"zitadel.trustedCA.secretName": "corp-ca",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Env: assert.Matching[[]assert.EnvVarAssertion](
+										gomega.And(
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("HTTPS_PROXY"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NO_PROXY"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("TZ"))),
+											gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("SSL_CERT_DIR"))),
+										),
+									),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "extra-env-vars",
 			setValues: map[string]string{
 				"container.extraEnvVars[0].name":  "MY_CUSTOM_VAR",

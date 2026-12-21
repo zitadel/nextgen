@@ -131,6 +131,9 @@
                         }
                     }
                 },
+                "podIdentityEnv": {
+                    "type": "boolean"
+                },
                 "ports": {
                     "type": "object",
                     "properties": {
@@ -1861,6 +1864,20 @@
                         }
                     }
                 },
+                "proxy": {
+                    "type": "object",
+                    "properties": {
+                        "http": {
+                            "type": "string"
+                        },
+                        "https": {
+                            "type": "string"
+                        },
+                        "noProxy": {
+                            "type": "string"
+                        }
+                    }
+                },
                 "publicBase": {
                     "type": "string"
                 },
@@ -1942,6 +1959,20 @@
                             }
                         },
                         "maxTtl": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "timezone": {
+                    "type": "string"
+                },
+                "trustedCA": {
+                    "type": "object",
+                    "properties": {
+                        "configMapName": {
+                            "type": "string"
+                        },
+                        "secretName": {
                             "type": "string"
                         }
                     }

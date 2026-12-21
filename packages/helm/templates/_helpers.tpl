@@ -460,6 +460,77 @@ written, so the server's own default applies.
 - name: NEXTGEN_INSTRUMENTATION_LOG_FORMAT
   value: {{ . | quote }}
 {{- end }}
+{{- if .Values.container.podIdentityEnv }}
+- name: POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+- name: POD_NAMESPACE
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.namespace
+- name: POD_IP
+  valueFrom:
+    fieldRef:
+      fieldPath: status.podIP
+- name: NODE_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: spec.nodeName
+{{- end }}
+{{- with .Values.zitadel.timezone }}
+- name: TZ
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.zitadel.proxy.http }}
+- name: HTTP_PROXY
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.zitadel.proxy.https }}
+- name: HTTPS_PROXY
+  value: {{ . | quote }}
+{{- end }}
+{{- if or .Values.zitadel.proxy.http .Values.zitadel.proxy.https }}
+- name: NO_PROXY
+  value: {{ .Values.zitadel.proxy.noProxy | default "localhost,127.0.0.1,.svc,.cluster.local" | quote }}
+{{- end }}
+{{- if include "zitadel.trustedCAEnabled" . }}
+- name: SSL_CERT_DIR
+  value: "/etc/ssl/certs:/etc/zitadel/ca"
+{{- end }}
+{{- end }}
+
+{{/*
+Extra CA certificates the server trusts for outbound TLS (identity providers,
+webhooks), mounted from a Secret or a ConfigMap as a directory. The system
+bundle stays trusted.
+*/}}
+{{- define "zitadel.trustedCAEnabled" -}}
+{{- if and .Values.zitadel.trustedCA.secretName .Values.zitadel.trustedCA.configMapName }}
+{{- fail "zitadel.trustedCA.secretName and zitadel.trustedCA.configMapName are mutually exclusive: set one" }}
+{{- end }}
+{{- if or .Values.zitadel.trustedCA.secretName .Values.zitadel.trustedCA.configMapName }}true{{ end }}
+{{- end }}
+
+{{- define "zitadel.trustedCAVolume" -}}
+{{- if include "zitadel.trustedCAEnabled" . }}
+- name: trusted-ca
+  {{- if .Values.zitadel.trustedCA.secretName }}
+  secret:
+    secretName: {{ .Values.zitadel.trustedCA.secretName }}
+  {{- else }}
+  configMap:
+    name: {{ .Values.zitadel.trustedCA.configMapName }}
+  {{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "zitadel.trustedCAVolumeMount" -}}
+{{- if include "zitadel.trustedCAEnabled" . }}
+- name: trusted-ca
+  mountPath: /etc/zitadel/ca
+  readOnly: true
+{{- end }}
 {{- end }}
 
 {{/*

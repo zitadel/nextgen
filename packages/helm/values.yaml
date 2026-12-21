@@ -289,13 +289,33 @@ zitadel:
   # docs/operations/nextgen.example.yaml). It is merged over everything above.
   # The database connection is not set here: the chart passes it through the
   # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
-  # out of the ConfigMap. Telemetry, proxies and certificates are platform
-  # settings: use the standard variables through container.extraEnvVars (OTEL_*,
-  # HTTP_PROXY, HTTPS_PROXY, NO_PROXY, SSL_CERT_FILE).
+  # out of the ConfigMap. Telemetry is a platform setting: use the standard
+  # OTEL_* variables through container.extraEnvVars. Proxies, extra CA
+  # certificates and the time zone have their own values above.
   # instrumentation.metric.exporter.type "prometheus" is accepted, but the
   # server mounts no /metrics endpoint yet, so metrics.serviceMonitor has
   # nothing to scrape until it does.
   config: {}
+
+  # Time zone for log timestamps, as TZ (an IANA name such as Europe/Berlin).
+  # Unset, the server logs in UTC. The image must carry tzdata, or Go falls back
+  # to UTC.
+  timezone: ""
+  # Outbound HTTP proxy for the server's calls to identity providers and
+  # webhooks, as the standard HTTP_PROXY, HTTPS_PROXY and NO_PROXY variables
+  # (Go reads them itself). Unset, no proxy is used. noProxy defaults to
+  # localhost, 127.0.0.1, .svc and .cluster.local once a proxy is set.
+  proxy:
+    http: ""
+    https: ""
+    noProxy: ""
+  # Extra CA certificates the server trusts for outbound TLS, such as a private
+  # identity provider. Name a Secret or a ConfigMap whose files are PEM
+  # certificates; they are mounted at /etc/zitadel/ca and added through
+  # SSL_CERT_DIR, so the system bundle stays trusted.
+  trustedCA:
+    secretName: ""
+    configMapName: ""
 
   ## @subsection Database
   # With no host, dsnRef or config.database, the server runs standalone: one
@@ -470,6 +490,9 @@ container:
   # container port follow it.
   ports:
     http: 8080
+  # Set POD_NAME, POD_NAMESPACE, POD_IP and NODE_NAME from the downward API, so
+  # logs and telemetry (OTEL_RESOURCE_ATTRIBUTES) can name the pod.
+  podIdentityEnv: true
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
   extraEnvVars: []
   # - name: OTEL_EXPORTER_OTLP_ENDPOINT
