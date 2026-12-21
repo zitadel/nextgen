@@ -26,23 +26,6 @@ function isSinglySlashed(value: string): boolean {
 }
 
 /**
- * A pathname without the slashes at its end.
- */
-function withoutTrailingSlashes(pathname: string): string {
-  return pathname.replace(/\/+$/, "");
-}
-
-/**
- * A pathname without the base path the app is served under, or as it is when it is outside it.
- */
-function withoutBase(pathname: string, basePath: string): string {
-  if (basePath === "" || (pathname !== basePath && !pathname.startsWith(`${basePath}/`))) {
-    return pathname;
-  }
-  return pathname.slice(basePath.length) || "/";
-}
-
-/**
  * Splits a path into its pathname, its query (with the `?`) and its fragment (with the `#`).
  */
 function split(path: string): [pathname: string, query: string, hash: string] {
@@ -168,9 +151,15 @@ export class LocalPath {
       return this;
     }
     const [pathname, query, hash] = split(this.#path);
+    const [returnPathname, returnQuery, returnHash] = split(page.#path);
+    const returnParams = new URLSearchParams(returnQuery);
+    returnParams.delete(RETURN_PARAM);
     const params = new URLSearchParams(query);
-    params.set(RETURN_PARAM, page.#withoutNext());
-    return new LocalPath(`${pathname}?${params.toString()}${hash}`);
+    params.set(
+      RETURN_PARAM,
+      `${returnPathname}${returnParams.size > 0 ? `?${returnParams}` : ""}${returnHash}`,
+    );
+    return new LocalPath(`${pathname}?${params}${hash}`);
   }
 
   /**
@@ -214,11 +203,16 @@ export class LocalPath {
    * @returns `true` when both name the same page.
    */
   isRoute(other: LocalPath | undefined, basePath = ""): boolean {
-    return (
-      other !== undefined &&
-      withoutTrailingSlashes(withoutBase(this.pathname, basePath)) ===
-        withoutTrailingSlashes(withoutBase(other.pathname, basePath))
-    );
+    if (other === undefined) {
+      return false;
+    }
+    const page = [this.pathname, other.pathname].map((pathname) => {
+      const inside = pathname === basePath || pathname.startsWith(`${basePath}/`);
+      const relative =
+        basePath !== "" && inside ? pathname.slice(basePath.length) || "/" : pathname;
+      return relative.replace(/\/+$/, "");
+    });
+    return page[0] === page[1];
   }
 
   /**
@@ -226,18 +220,5 @@ export class LocalPath {
    */
   toString(): string {
     return this.#path;
-  }
-
-  /**
-   * This path without a `next` query parameter of its own.
-   */
-  #withoutNext(): string {
-    const [pathname, query, hash] = split(this.#path);
-    const kept = query
-      .slice(1)
-      .split("&")
-      .filter((pair) => pair !== "" && !new URLSearchParams(pair).has(RETURN_PARAM))
-      .join("&");
-    return `${pathname}${kept === "" ? "" : `?${kept}`}${hash}`;
   }
 }

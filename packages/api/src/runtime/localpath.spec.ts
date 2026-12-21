@@ -1,11 +1,67 @@
-import {
-  DOT_SEGMENT_PATHS,
-  HOSTILE_PATHS,
-  LOCAL_PATHS,
-} from "@zitadel/vitest-config/hostile-paths";
+import { faker } from "@faker-js/faker";
 import { describe, expect, it } from "vitest";
 
 import { LocalPath } from "./localpath.js";
+
+/**
+ * Strings a browser can turn into a navigation to another host, or that name one outright. Every
+ * place that decides whether a string is a local path must refuse every one, whether it judges
+ * the text alone or resolves it against a real address.
+ */
+const HOSTILE_PATHS: [string, ...string[]][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a protocol-relative URL with a path", "//evil.example/dashboard"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["two leading backslashes", "\\\\evil.example"],
+  ["a backslash further in", "/dashboard\\..\\..\\evil"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a line feed between the slashes", "/\n/evil.example"],
+  ["a carriage return between the slashes", "/\r/evil.example"],
+  ["a NUL", "/dashboard\u0000"],
+  ["a unit separator", "/dashboard\u001f"],
+  ["a DEL", "/dashboard\u007f"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["a parent segment that collapses to two slashes", "/a/..//evil.example"],
+  ["a parent segment at the root", "/..//evil.example"],
+  ["an encoded dot segment that collapses to two slashes", "/%2e//evil.example"],
+  ["a mixed-case encoded parent segment", "/x/%2E%2e//evil.example"],
+  ["a half-encoded parent segment", "/.%2e//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+  ["an absolute URL with userinfo", "https://user:pass@evil.example/"],
+  ["userinfo without a scheme", "user@evil.example"],
+  ["a javascript: URL", "javascript:alert(document.domain)"],
+  ["a data: URL", "data:text/html,<script>alert(1)</script>"],
+  ["a relative path", "dashboard"],
+  ["a percent-encoded slash pair without a leading slash", "%2F%2Fevil.example"],
+  ["a leading space", " /dashboard"],
+  ["an empty string", ""],
+];
+
+/**
+ * Paths that are local under both rules, as `[name, value, resolved]`: `resolved` is the path with
+ * its query and fragment as a browser reads it.
+ */
+const LOCAL_PATHS: [string, ...string[]][] = [
+  ["the root", "/", "/"],
+  ["a path", "/dashboard", "/dashboard"],
+  ["a trailing slash", "/login/", "/login/"],
+  ["a query and a fragment", "/admin/users?tab=roles#top", "/admin/users?tab=roles#top"],
+  ["an encoded slash pair", "/%2F%2Fevil.example", "/%2F%2Fevil.example"],
+  ["a URL in the query", "/login?return=//evil.example", "/login?return=//evil.example"],
+  ["a URL in the fragment", "/dashboard#//evil.example", "/dashboard#//evil.example"],
+];
+
+/**
+ * Paths with a dot or empty segment that stays on the site. A value judged by its text alone, such
+ * as a login path in the configuration, refuses them. A value resolved against a real address,
+ * such as a `next` query parameter, accepts them as `[name, value, resolved]`.
+ */
+const DOT_SEGMENT_PATHS: [string, ...string[]][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+  ["a dot segment", "/./dashboard", "/dashboard"],
+  ["an encoded dot segment", "/%2e/dashboard", "/dashboard"],
+  ["an empty segment", "/a//b", "/a//b"],
+];
 
 const PAGE = "https://app.example.com/login?next=%2Fdashboard";
 
@@ -167,19 +223,6 @@ describe("LocalPath#on", () => {
 });
 
 /**
- * A seeded pseudo-random generator, so a failure reproduces.
- */
-function seeded(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
  * The characters and fragments that change how a URL parser reads a path.
  */
 const PARTS = [
@@ -228,14 +271,12 @@ const BASES = [
 
 describe("a LocalPath built from any string", () => {
   it("never leaves the origin of the page it is put on", () => {
-    const random = seeded(4189);
+    faker.seed(4189);
     let built = 0;
     for (let round = 0; round < 200_000; round += 1) {
-      const length = 1 + Math.floor(random() * 9);
-      let value = "";
-      for (let part = 0; part < length; part += 1) {
-        value += PARTS[Math.floor(random() * PARTS.length)];
-      }
+      const value = faker.helpers
+        .multiple(() => faker.helpers.arrayElement(PARTS), { count: { min: 1, max: 9 } })
+        .join("");
       for (const base of BASES) {
         const resolved = LocalPath.of(value, base);
         for (const path of [resolved, LocalPath.parse(value)]) {

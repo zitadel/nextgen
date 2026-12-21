@@ -1,11 +1,27 @@
-import {
-  DOT_SEGMENT_PATHS,
-  HOSTILE_PATHS,
-  LOCAL_PATHS,
-} from "@zitadel/vitest-config/hostile-paths";
 import { describe, expect, it } from "vitest";
 
 import { signIn } from "../session.js";
+
+const LOCAL_PATHS: [string, string, string][] = [
+  [
+    "a path with a query and a fragment",
+    "/admin/users?tab=roles#top",
+    "/admin/users?tab=roles#top",
+  ],
+  ["the root", "/", "/"],
+];
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
 
 /**
  * The page the tests stand on.
