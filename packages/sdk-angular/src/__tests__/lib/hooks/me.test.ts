@@ -72,9 +72,103 @@ const it = mockIt.extend<{ resetTestBed: undefined }>({
   ],
 });
 
+const CONSENT = {
+  id: "consent-1",
+  client_id: "client-1",
+  scopes: ["openid"],
+  declined_scopes: [],
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+  expires_at: "2027-01-01T00:00:00Z",
+};
+
+@Component({
+  selector: "test-consents",
+  template: `
+    <span data-testid="count">{{ consents.data()?.consents?.length ?? "none" }}</span>
+    <button type="button" (click)="consents.remove('consent-1')">Remove</button>
+  `,
+})
+class Consents {
+  protected readonly consents = injectMyConsents();
+}
+
 describe("self-scoped resource hooks", () => {
   it.each(Object.entries(HOOKS))("exports %s as a function", (_name, hook) => {
     expect(typeof hook).toBe("function");
+  });
+});
+
+describe("self-scoped action hooks", () => {
+  it("injectMyConsents returns remove() next to refresh", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyConsents();
+    });
+
+    expect(typeof result.remove).toBe("function");
+    expect(typeof result.refresh).toBe("function");
+  });
+
+  it("injectMyPasskeys returns add(), rename() and remove()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyPasskeys();
+    });
+
+    expect(typeof result.add).toBe("function");
+    expect(typeof result.rename).toBe("function");
+    expect(typeof result.remove).toBe("function");
+  });
+
+  it("injectMySessions returns signOut()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMySessions();
+    });
+
+    expect(typeof result.signOut).toBe("function");
+  });
+
+  it("injectMyProfile returns update()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyProfile();
+    });
+
+    expect(typeof result.update).toBe("function");
+  });
+
+  it("injectMyAccessTokens returns remove()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyAccessTokens();
+    });
+
+    expect(typeof result.remove).toBe("function");
+  });
+
+  it("injectMyConsents remove() reads the list again", async ({ worker }) => {
+    let removed = false;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ csrf_token: "csrf-1" });
+      }),
+      http.get("*/users/me/consents", () => {
+        return HttpResponse.json({ consents: removed ? [] : [CONSENT] });
+      }),
+      http.delete("*/users/me/consents/:id", () => {
+        removed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { fixture } = await render(Consents);
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("count").textContent).toBe("1");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("count").textContent).toBe("0");
+    });
   });
 });
 

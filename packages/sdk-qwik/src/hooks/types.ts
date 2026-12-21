@@ -1,5 +1,9 @@
+import type { QRL } from "@qwik.dev/core";
 import type {
+  ZitadelActionsOf,
+  ZitadelResourceKind,
   ZitadelResourceResult,
+  ZitadelResourceSnapshots,
   ZitadelSessionSnapshot,
   ZitadelUserSnapshot,
 } from "@zitadel/sdk-core/session";
@@ -22,3 +26,24 @@ export type ZitadelSessionResult = ZitadelResourceResult<ZitadelSessionSnapshot>
  * {@link ZitadelUserSnapshot}. The user never carries a token.
  */
 export type ZitadelUserResult = ZitadelResourceResult<ZitadelUserSnapshot>;
+
+/**
+ * The actions of a resource, each one wrapped as a QRL, so a component passes it to an event
+ * handler such as `onClick$`. The action keeps its parameters and its promise.
+ *
+ * @typeParam K - The resource, such as `myConsents`. A resource with no actions has none.
+ */
+export type ZitadelResourceActionQrls<K extends ZitadelResourceKind> = {
+  [N in keyof ZitadelActionsOf<K>]: QRL<ZitadelActionsOf<K>[N]>;
+};
+
+/**
+ * What a resource hook returns in Qwik: the snapshot's fields as a store, `refresh`, and a QRL for
+ * each action of the resource.
+ *
+ * @typeParam K - The resource, such as `myProfile` or `myConsents`.
+ */
+export type ZitadelQrlResource<K extends ZitadelResourceKind> = ZitadelResourceResult<
+  ZitadelResourceSnapshots[K]
+> &
+  ZitadelResourceActionQrls<K>;

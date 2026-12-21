@@ -10,7 +10,8 @@ import { useBindResource } from "./bind-resource.js";
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`. It also returns
+ * the action `update`, which saves the profile fields. A successful `update` reads the data again.
  */
 export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
   return useBindResource("useMyProfile", "myProfile", options);
@@ -52,7 +53,9 @@ export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionD
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`. It also returns
+ * the action `signOut`, which ends one session by its id. A successful `signOut` reads the data
+ * again.
  */
 export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
   return useBindResource("useMySessions", "mySessions", options);
@@ -66,7 +69,8 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`. It also returns
+ * the actions `add`, `rename` and `remove`. A successful action reads the data again.
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return useBindResource("useMyPasskeys", "myPasskeys", options);
@@ -94,7 +98,9 @@ export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityL
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`. It also returns
+ * the action `remove`, which revokes one consent by its id. A successful `remove` reads the data
+ * again.
  */
 export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
   return useBindResource("useMyConsents", "myConsents", options);
@@ -122,7 +128,9 @@ export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordS
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`. It also returns
+ * the action `remove`, which revokes one personal access token by its id. A successful `remove`
+ * reads the data again.
  */
 export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
   return useBindResource("useMyAccessTokens", "myAccessTokens", options);

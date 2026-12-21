@@ -266,3 +266,25 @@ export function Greeting(handle: Handle) {
     user.status === 'authenticated' ? <p>Hello, {user.user?.display ?? user.user?.identifier}</p> : null;
 }
 ```
+
+## Changing the signed-in user's account in components
+
+`useMyConsents` and the other `useMy*` hooks come from `@zitadel/sdk-remix/components`, and each takes the component `handle` as its first argument.
+
+The `useMy*` hooks read the signed-in user's own data, and each one also returns the actions that change it. An action is a method beside `refresh` on the hook's result: `update(fields)` on `useMyProfile()`, `signOut(id)` on `useMySessions()`, `add`, `rename(id, name)` and `remove(id)` on `useMyPasskeys()`, `remove(id)` on `useMyConsents()`, and `remove(id)` on `useMyAccessTokens()`. A successful action reads the data again, so every component on the page that uses the hook shows the change. The actions run in the browser only, after `configureZitadel()` has run.
+
+Adding a passkey needs a sign-in attempt that your backend creates. Pass its id as `authAttemptId`: `add({ authAttemptId, username?, displayName?, name? })`. `remove(id, { authAttemptId? })` takes the same optional id.
+
+An action that fails throws an error with one of these error codes: `E_ZITADEL_ACTION_NO_PROJECT` when `configureZitadel()` has not run, `E_ZITADEL_ACTION_INVALID_ARGUMENT` when an argument is missing or wrong, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, `E_ZITADEL_ACTION_FAILED` when the server refuses the change or cannot be reached, and `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the passkey step in the browser fails.
+
+```tsx
+import { on, type Handle } from 'remix/component';
+import { useMyConsents } from '@zitadel/sdk-remix/components';
+
+export function RevokeConsent(handle: Handle) {
+  const consents = useMyConsents(handle);
+  return () => (
+    <button mix={on('click', () => void consents.remove('consent-1'))}>Revoke</button>
+  );
+}
+```

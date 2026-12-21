@@ -181,6 +181,23 @@ export function Greeting() {
 }
 ```
 
+## Changing the signed-in user's account
+
+The `useMy*` hooks read the signed-in user's own data, and each one also returns the actions that change it. An action is a method beside `refresh` on the hook's result: `update(fields)` on `useMyProfile()`, `signOut(id)` on `useMySessions()`, `add`, `rename(id, name)` and `remove(id)` on `useMyPasskeys()`, `remove(id)` on `useMyConsents()`, and `remove(id)` on `useMyAccessTokens()`. A successful action reads the data again, so every component on the page that uses the hook shows the change. The actions run in the browser only, after `configureZitadel()` has run. Read the actions by property access, as you read the fields, so the result stays reactive.
+
+Adding a passkey needs a sign-in attempt that your backend creates. Pass its id as `authAttemptId`: `add({ authAttemptId, username?, displayName?, name? })`. `remove(id, { authAttemptId? })` takes the same optional id.
+
+An action that fails throws an error with one of these error codes: `E_ZITADEL_ACTION_NO_PROJECT` when `configureZitadel()` has not run, `E_ZITADEL_ACTION_INVALID_ARGUMENT` when an argument is missing or wrong, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, `E_ZITADEL_ACTION_FAILED` when the server refuses the change or cannot be reached, and `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the passkey step in the browser fails.
+
+```tsx
+import { useMyConsents } from '@zitadel/sdk-solid';
+
+export function RevokeConsent(props: { consentId: string }) {
+  const consents = useMyConsents();
+  return <button onClick={() => void consents.remove(props.consentId)}>Revoke</button>;
+}
+```
+
 ## Standard HTML attributes
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.

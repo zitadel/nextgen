@@ -17,6 +17,8 @@ import {
   useMyAccessTokens,
   useMyTeams,
 } from "../../index";
+import { ActionsHarness } from "./actions-harness";
+import { ConsentsHarness } from "./consents-harness";
 import { ProfileHarness } from "./profile-harness";
 
 configureZitadel({ projectId: "qwik-me", proxyPath: "/__nextgen" });
@@ -63,6 +65,22 @@ const status = (host: HTMLElement): string => {
 const id = (host: HTMLElement): string => {
   return host.querySelector("[data-id]")?.textContent ?? "";
 };
+
+const text = (host: HTMLElement, selector: string): string => {
+  return host.querySelector(selector)?.textContent ?? "";
+};
+
+/**
+ * Renders the actions harness into a new host and returns the host.
+ *
+ * @returns The host the actions harness rendered into.
+ */
+async function mountActions(): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  pages.push(await render(host, <ActionsHarness />));
+  return host;
+}
 
 /**
  * `it` that removes the pages a test rendered once it ends, so no test sees another's pages.
@@ -129,5 +147,63 @@ describe("useMyProfile()", () => {
 
     await expect.poll(() => status(host)).toBe("error");
     expect(id(host)).toBe("none");
+  });
+});
+
+describe("self-scoped resource hooks with actions", () => {
+  it("useMyConsents returns remove() next to refresh", async () => {
+    const host = await mountActions();
+
+    await expect.poll(() => text(host, "[data-consents-refresh]")).toBe("function");
+    expect(text(host, "[data-consents-remove]")).toBe("function");
+  });
+
+  it("useMyPasskeys returns add(), rename() and remove()", async () => {
+    const host = await mountActions();
+
+    await expect.poll(() => text(host, "[data-passkeys-add]")).toBe("function");
+    expect(text(host, "[data-passkeys-rename]")).toBe("function");
+    expect(text(host, "[data-passkeys-remove]")).toBe("function");
+  });
+
+  it("useMySessions returns signOut()", async () => {
+    const host = await mountActions();
+
+    await expect.poll(() => text(host, "[data-sessions-sign-out]")).toBe("function");
+  });
+
+  it("useMyProfile returns update()", async () => {
+    const host = await mountActions();
+
+    await expect.poll(() => text(host, "[data-profile-update]")).toBe("function");
+  });
+
+  it("useMyAccessTokens returns remove()", async () => {
+    const host = await mountActions();
+
+    await expect.poll(() => text(host, "[data-tokens-remove]")).toBe("function");
+  });
+
+  it("useMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/projects/qwik-me/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/projects/qwik-me/users/me/consents/:consentId", () => {
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const removals = createSignal(0);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    pages.push(await render(host, <ConsentsHarness removals={removals} />));
+    await expect.poll(() => text(host, "[data-count]")).toBe("0");
+
+    const before = reads;
+    removals.value = 1;
+
+    await expect.poll(() => reads).toBeGreaterThan(before);
   });
 });

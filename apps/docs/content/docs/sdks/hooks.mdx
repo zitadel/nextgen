@@ -112,6 +112,32 @@ When nobody is signed in, the server answers `401`. The hook then reports `error
 
 A later SDK version may add statuses, so handle an unknown one with a default branch.
 
+### Account actions
+
+Some account hooks also return one-word actions that change the user's own data. Each action has the same name and meaning in every UI SDK. An action runs in the browser, sends the session cookie and the session's CSRF token, and reads again every hook of that kind on the page when it succeeds, so the data updates without a call to `refresh()`.
+
+| Hook | Action | What it does |
+| --- | --- | --- |
+| `useMyProfile` | `update(fields)` | Changes the given attributes of the user. An object merges, and `null` deletes an attribute. |
+| `useMySessions` | `signOut(id)` | Signs the user out of one session, such as another device. A session that is already gone counts as success. |
+| `useMyPasskeys` | `add({ authAttemptId, username?, displayName?, name? })` | Adds a passkey. It runs the browser's passkey ceremony. |
+| `useMyPasskeys` | `rename(id, name)` | Renames a passkey. |
+| `useMyPasskeys` | `remove(id, { authAttemptId? })` | Removes a passkey. The server ends the user's other sessions, so the session list reads again too. |
+| `useMyConsents`, `useMyAccessTokens` | `remove(id)` | Revokes one consent or one personal access token. |
+
+Adding a passkey needs an auth attempt that proves the user is present. Your backend creates it with a project secret that has `auth_attempt.write`, because a browser cannot. Removing a passkey needs `authAttemptId` when the session signed in more than 15 minutes ago. `useMyIdentityLinks` has no action, because the API has no operation to unlink an account yet.
+
+A failed action throws a `ZitadelRuntimeError` and changes nothing. Its `code` is one of these:
+
+| Code | Meaning |
+| --- | --- |
+| `E_ZITADEL_NO_BROWSER` | The action ran on a server. |
+| `E_ZITADEL_ACTION_NO_PROJECT` | The action ran before `configureZitadel()`. |
+| `E_ZITADEL_ACTION_INVALID_ARGUMENT` | An id, a name or the fields were empty. Nothing was sent. |
+| `E_ZITADEL_ACTION_UNAUTHENTICATED` | Nobody is signed in. |
+| `E_ZITADEL_ACTION_FAILED` | The server refused the change or could not be reached. The `cause` says why. |
+| `E_ZITADEL_PASSKEY_CEREMONY_FAILED` | The browser has no passkey support, returned nothing, or the user dismissed it. |
+
 ### When account hooks read again
 
 The first component that uses an account hook starts the read. The answer stays while a component uses the hook. When the last such component is gone, the next one that uses the hook reads again.

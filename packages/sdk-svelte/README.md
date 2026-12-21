@@ -175,6 +175,36 @@ Code in the content runs only while it is shown. In the React and Qwik based SDK
 {/if}
 ```
 
+## Changing the signed-in user's account
+
+The `useMy<Resource>()` hooks also return actions that change the signed-in user's own account. Each action is a field of the hook's result, beside `refresh`. A successful action reads the data again, so every component on the page that uses the hook updates without a page load. The actions are:
+
+- `useMyProfile()` returns `update(fields)`, which changes the user's attributes. Only the given keys change, and `null` deletes one.
+- `useMySessions()` returns `signOut(id)`, which ends one of the user's sessions. Ending the session of the page signs the page out.
+- `useMyPasskeys()` returns `add(options)`, `rename(id, name)` and `remove(id, options?)`.
+- `useMyConsents()` returns `remove(id)`, which revokes one consent.
+- `useMyAccessTokens()` returns `remove(id)`, which deletes one personal access token.
+
+The actions run in the browser only. A failed action throws a `ZitadelRuntimeError` with one of these codes:
+
+- `E_ZITADEL_ACTION_NO_PROJECT`: `configureZitadel()` has not run, so no project is known.
+- `E_ZITADEL_ACTION_INVALID_ARGUMENT`: a required argument, such as an `id` or a `name`, is empty.
+- `E_ZITADEL_ACTION_UNAUTHENTICATED`: nobody is signed in.
+- `E_ZITADEL_ACTION_FAILED`: the server refused the change or could not be reached. The `cause` says why.
+- `E_ZITADEL_PASSKEY_CEREMONY_FAILED`: the browser has no passkey support, returns no credential, or the user dismisses the prompt.
+
+Adding a passkey needs an auth attempt. Your backend creates it with a project secret that has `auth_attempt.write`, because a browser cannot, and the user must complete a recent check in it. Pass its id as `add({ authAttemptId, username?, displayName?, name? })`. Removing a passkey takes `remove(id, { authAttemptId? })`. Without an auth attempt, the session must have signed in within the last 15 minutes.
+
+```svelte
+<script lang="ts">
+  import { useMyProfile } from '@zitadel/sdk-svelte';
+
+  const profile = useMyProfile();
+</script>
+
+<button onclick={() => profile.update({ name: 'Ada Lovelace' })}>Save</button>
+```
+
 ## Standard HTML attributes
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.

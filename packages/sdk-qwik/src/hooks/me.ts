@@ -10,7 +10,18 @@ import { useBindResource } from "./bind-resource.js";
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the action `update`. A successful `update` reads the data again.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { useMyProfile } from "@zitadel/sdk-qwik";
+ *
+ * export const Account = component$(() => {
+ *   const profile = useMyProfile();
+ *   return <button onClick$={() => profile.update({ name: "Ada Lovelace" })}>Save</button>;
+ * });
+ * ```
  */
 export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
   return useBindResource("useMyProfile", "myProfile", options);
@@ -52,7 +63,18 @@ export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionD
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the action `signOut`. A successful `signOut` reads the data again.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { useMySessions } from "@zitadel/sdk-qwik";
+ *
+ * export const Account = component$(() => {
+ *   const sessions = useMySessions();
+ *   return <button onClick$={() => sessions.signOut(session.id)}>Sign out</button>;
+ * });
+ * ```
  */
 export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
   return useBindResource("useMySessions", "mySessions", options);
@@ -66,7 +88,18 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the actions `add`, `rename` and `remove`. A successful action reads the data again.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { useMyPasskeys } from "@zitadel/sdk-qwik";
+ *
+ * export const Account = component$(() => {
+ *   const passkeys = useMyPasskeys();
+ *   return <button onClick$={() => passkeys.rename(passkey.id, "Work laptop")}>Rename</button>;
+ * });
+ * ```
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return useBindResource("useMyPasskeys", "myPasskeys", options);
@@ -94,7 +127,18 @@ export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityL
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the action `remove`. A successful `remove` reads the data again.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { useMyConsents } from "@zitadel/sdk-qwik";
+ *
+ * export const Account = component$(() => {
+ *   const consents = useMyConsents();
+ *   return <button onClick$={() => consents.remove(consent.id)}>Revoke</button>;
+ * });
+ * ```
  */
 export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
   return useBindResource("useMyConsents", "myConsents", options);
@@ -122,7 +166,18 @@ export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordS
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the action `remove`. A successful `remove` reads the data again.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { useMyAccessTokens } from "@zitadel/sdk-qwik";
+ *
+ * export const Account = component$(() => {
+ *   const tokens = useMyAccessTokens();
+ *   return <button onClick$={() => tokens.remove(token.id)}>Delete</button>;
+ * });
+ * ```
  */
 export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
   return useBindResource("useMyAccessTokens", "myAccessTokens", options);

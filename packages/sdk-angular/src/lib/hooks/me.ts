@@ -12,7 +12,16 @@ import { bindResource } from "./bind-resource.js";
  * It must run in an injection context.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
+ * action `update(fields)`, which changes the signed-in user's attributes. A successful `update()`
+ * reads the profile again, so every component that uses the hook shows the change.
+ *
+ * @example
+ * ```ts
+ * readonly profile = injectMyProfile();
+ *
+ * await this.profile.update({ name: "Ada Lovelace" });
+ * ```
  */
 export function injectMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
   return bindResource("injectMyProfile", "myProfile", options);
@@ -60,7 +69,16 @@ export function injectMySessionDetails(options?: ZitadelResourceOptions["mySessi
  * It must run in an injection context.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
+ * action `signOut(id)`, which ends one of the user's sessions. A successful `signOut()` reads the
+ * sessions again, so every component that uses the hook shows the change.
+ *
+ * @example
+ * ```ts
+ * readonly sessions = injectMySessions();
+ *
+ * await this.sessions.signOut("session-id");
+ * ```
  */
 export function injectMySessions(options?: ZitadelResourceOptions["mySessions"]) {
   return bindResource("injectMySessions", "mySessions", options);
@@ -76,7 +94,17 @@ export function injectMySessions(options?: ZitadelResourceOptions["mySessions"])
  * It must run in an injection context.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
+ * actions `add(options)`, `rename(id, name)` and `remove(id, options?)`. Each successful action
+ * reads the passkeys again, so every component that uses the hook shows the change. `add()` needs
+ * an `authAttemptId` that your backend creates.
+ *
+ * @example
+ * ```ts
+ * readonly passkeys = injectMyPasskeys();
+ *
+ * await this.passkeys.add({ authAttemptId: attempt.id, name: "Work laptop" });
+ * ```
  */
 export function injectMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return bindResource("injectMyPasskeys", "myPasskeys", options);
@@ -108,7 +136,16 @@ export function injectMyIdentityLinks(options?: ZitadelResourceOptions["myIdenti
  * It must run in an injection context.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
+ * action `remove(id)`, which removes one consent. A successful `remove()` reads the consents
+ * again, so every component that uses the hook shows the change.
+ *
+ * @example
+ * ```ts
+ * readonly consents = injectMyConsents();
+ *
+ * await this.consents.remove("consent-1");
+ * ```
  */
 export function injectMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
   return bindResource("injectMyConsents", "myConsents", options);
@@ -140,7 +177,16 @@ export function injectMyPasswordState(options?: ZitadelResourceOptions["myPasswo
  * It must run in an injection context.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as signals, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
+ * action `remove(id)`, which removes one personal access token. A successful `remove()` reads the
+ * tokens again, so every component that uses the hook shows the change.
+ *
+ * @example
+ * ```ts
+ * readonly tokens = injectMyAccessTokens();
+ *
+ * await this.tokens.remove("token-id");
+ * ```
  */
 export function injectMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
   return bindResource("injectMyAccessTokens", "myAccessTokens", options);
