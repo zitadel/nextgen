@@ -49,7 +49,7 @@ declare global {
          * It must have at most 254 characters and no control character. The widget never submits it for
          * the user and never looks it up, and the login hint of an authorization request takes its place.
          * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
-         * and in logs, and carries no secret. A value set here is sent as it is, without a check.
+         * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
          *
          * @example "ada@example.com"
          */
@@ -82,7 +82,7 @@ declare global {
          * It must have at most 254 characters and no control character. The widget never submits it for
          * the user and never looks it up, and the login hint of an authorization request takes its place.
          * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
-         * and in logs, and carries no secret. A value set here is sent as it is, without a check.
+         * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
          *
          * @example "ada@example.com"
          */

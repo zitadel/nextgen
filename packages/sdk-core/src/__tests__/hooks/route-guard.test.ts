@@ -202,6 +202,14 @@ describe("guardRoute() for signedIn", () => {
       code: "E_ZITADEL_NAVIGATION_REFUSED",
       message: expect.not.stringMatching(/secret-|enroll/),
     });
+
+    it("opens the page for a signed-in visitor even when an option is not acceptable", async () => {
+      await answeredWith(SIGNED_IN);
+
+      await expect(
+        guardRoute("signedIn", { options: { flowPurpose: "enroll" } as never, url: "/profile" }),
+      ).resolves.toMatchObject({ action: "open" });
+    });
   });
 
   it("redirects a signed-out visitor to /login with the page in next", async () => {

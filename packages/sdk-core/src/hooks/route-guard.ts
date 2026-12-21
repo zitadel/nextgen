@@ -426,7 +426,6 @@ async function decideSignedIn(
     );
   }
   const route = localRoute("loginPath", options.loginPath ?? "/login");
-  const login = withLoginPageOptions(route, options, "signedIn()");
   const key = `signedIn:${route}`;
   const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
     return rereadsHeldAnswer("signedIn", status, chain?.signedOut ?? false);
@@ -436,6 +435,7 @@ async function decideSignedIn(
     return { action: "open" };
   }
   if (verdict === "sign_in") {
+    const login = withLoginPageOptions(route, options, "signedIn()");
     const visiting = LocalPath.at(url, window.location.origin);
     if (login.isRoute(visiting) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(

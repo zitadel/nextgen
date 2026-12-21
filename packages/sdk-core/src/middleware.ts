@@ -2742,11 +2742,7 @@ export function decideEnsureAuthenticated(
 ): ZitadelEnsureDecision<ZitadelAuthState> {
   const loginPath = options.loginPath ?? "/login";
   const basePath = options.basePath ?? "";
-  const loginRoute = withLoginPageOptions(
-    assertLoginPath(loginPath),
-    options,
-    "ensureAuthenticated()",
-  );
+  const loginRoute = assertLoginPath(loginPath);
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {
@@ -2769,7 +2765,7 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const page = LocalPath.at(requested);
-  const login = loginRoute.withNext(page);
+  const login = withLoginPageOptions(loginRoute, options, "ensureAuthenticated()").withNext(page);
   if (login.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
@@ -2783,8 +2779,7 @@ export function decideEnsureAuthenticated(
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
  * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`,
- * `flow` or
- * `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
+ * `flow` or `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.

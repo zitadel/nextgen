@@ -188,6 +188,16 @@ describe("the sign-in option attributes", () => {
     expect(await open("/login")).toEqual({ purpose: "enroll" });
   });
 
+  it("drop an account name or team id that is not acceptable, and use the page's query", async () => {
+    element.setAttribute("account-name", "ada\n");
+    element.setAttribute("team-id", "t".repeat(200));
+
+    expect(await open("/login?account_name=bob%40example.com&team_id=team-2")).toEqual({
+      purpose: "login",
+      hint: { login_name: "bob@example.com", team_id: "team-2" },
+    });
+  });
+
   it("win over the page's query", async () => {
     element.setAttribute("flow-purpose", "recovery");
     element.setAttribute("account-name", "ada@example.com");

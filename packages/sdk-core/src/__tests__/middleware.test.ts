@@ -2374,7 +2374,9 @@ describe("decideEnsureAuthenticated", () => {
     ["an account name with a control character", { accountName: "secret-ada\n" }],
   ] as const)("refuses %s without echoing it", (_name, options) => {
     expect(() => {
-      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, { ...options } as never);
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, {
+        ...options,
+      } as never);
     }).toThrow(
       expect.objectContaining({
         code: "E_ZITADEL_NAVIGATION_REFUSED",
@@ -2382,8 +2384,19 @@ describe("decideEnsureAuthenticated", () => {
       }),
     );
     expect(() => {
-      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, { ...options } as never);
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, {
+        ...options,
+      } as never);
     }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-|enroll/) }));
+  });
+
+  it("opens the page for a signed-in visitor even when an option is not acceptable", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, {
+        flowPurpose: "enroll",
+        teamId: "t".repeat(200),
+      } as never),
+    ).toEqual({ action: "open", auth: signedIn });
   });
 
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
