@@ -1169,6 +1169,137 @@ describe("project create", () => {
     });
   });
 
+  describe("on a local server this folder recorded at another spelling", () => {
+    /**
+     * Records in `cwd` a local server at its IPv4 address, as `zitadel start`
+     * does, so `localhost` names the same server.
+     *
+     * @param cwd - The folder.
+     * @returns Once it is written.
+     */
+    async function aServerRecordedAtIpv4(cwd: string): Promise<void> {
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        aBinaryRecord({ port: Number(new URL(LOCAL_SERVER).port), server_url: LOCAL_SERVER_IPV4 }),
+      );
+    }
+
+    it("creates the project with the sign-in kept at the recorded address", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aServerRecordedAtIpv4(dir);
+      await aSignInKeptAt(other, LOCAL_SERVER_IPV4);
+
+      await createOn(LOCAL_SERVER, dir, [], { ...homeAt(dir), XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+
+    it("creates the project with the sign-in kept under the spelling it was named by", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aServerRecordedAtIpv4(dir);
+      await aSignInKeptAt(other, LOCAL_SERVER);
+
+      await createOn(LOCAL_SERVER, dir, [], { ...homeAt(dir), XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+  });
+
+  describe("on a server off this machine over plain HTTP", () => {
+    const PLAIN = "http://zitadel.example:8080";
+    /** The run's environment with the suites' opt-out cleared. */
+    const UNTRUSTED = { ZITADEL_ALLOW_INSECURE_HTTP: "" };
+
+    it.for([
+      ["ZITADEL_TOKEN", { ZITADEL_TOKEN: PERSON_TOKEN }],
+      ["no credential", {}],
+    ] as const)(
+      "refuses to create the project with %s, sending nothing",
+      async ([, given], { dir, server }) => {
+        const authorizations = aServerCreatingOwnedProjects(server);
+
+        const { envelope } = await createOn(PLAIN, dir, [], { ...UNTRUSTED, ...given });
+
+        expect(envelope).toMatchObject({
+          status: "error",
+          code: "E_VALIDATION",
+          message: `A project is not created on ${PLAIN} over plain HTTP`,
+        });
+        expect(envelope.hint).toContain("ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1)");
+        expect(authorizations).toEqual([]);
+      },
+    );
+
+    it("refuses it on a dry run too", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(PLAIN, dir, ["--dry-run"], UNTRUSTED);
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+    });
+
+    it("refuses it though a .env file in the folder sets ZITADEL_ALLOW_INSECURE_HTTP=1", async ({
+      dir,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await write(dir, {
+        ".env": "ZITADEL_ALLOW_INSECURE_HTTP=1\n",
+        ".env.local": "ZITADEL_ALLOW_INSECURE_HTTP=1\n",
+      });
+
+      const { envelope } = await createOn(PLAIN, dir, [], UNTRUSTED);
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+      expect(authorizations).toEqual([]);
+    });
+
+    it("refuses a sign-in whose refresh would go over plain HTTP, as that and not as a sign-in to redo", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server);
+      await aSignInWrittenAt(
+        other,
+        SERVER,
+        aSignIn({ access_token_expires_at: EXPIRED, token_endpoint: `${PLAIN}/oauth/token` }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, [], {
+        ...UNTRUSTED,
+        XDG_CONFIG_HOME: other,
+      });
+
+      expect(envelope).toMatchObject({
+        code: "E_VALIDATION",
+        message: `A sign-in is not sent to ${PLAIN} over plain HTTP`,
+      });
+    });
+
+    it("creates it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", async ({
+      dir,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(PLAIN, dir, [], {
+        ZITADEL_ALLOW_INSECURE_HTTP: "1",
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+  });
+
   describe("with neither", () => {
     it("creates the project with no credential", async ({ dir, server }) => {
       const authorizations = aServerCreatingOwnedProjects(server);

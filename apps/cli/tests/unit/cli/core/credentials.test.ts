@@ -43,6 +43,8 @@ describe("personTokenAt", () => {
   const GIVEN = "zpat_given";
   const FOLDER_FILE = ".env.development.local";
   const SIGNAL = new AbortController().signal;
+  const LOCAL = "http://localhost:9941";
+  const LOCAL_IPV4 = "http://127.0.0.1:9941";
 
   it.for([
     ["the default server", undefined],
@@ -65,6 +67,63 @@ describe("personTokenAt", () => {
     });
 
     expect(found).toEqual({ token: "person_1", via: "sign-in" });
+  });
+
+  it("gives the sign-in kept where the request goes, a local server named by another spelling", async ({
+    dir,
+  }) => {
+    await aSignInKeptAt(dir, LOCAL_IPV4);
+
+    const found = await personTokenAt(LOCAL, "--server", {
+      env: { XDG_CONFIG_HOME: dir },
+      signal: SIGNAL,
+      address: LOCAL_IPV4,
+    });
+
+    expect(found).toEqual({ token: "person_1", via: "sign-in" });
+  });
+
+  it("gives no sign-in kept for another spelling when the request goes where it was named", async ({
+    dir,
+  }) => {
+    await aSignInKeptAt(dir, LOCAL_IPV4);
+
+    const found = await personTokenAt(LOCAL, "--server", {
+      env: { XDG_CONFIG_HOME: dir },
+      signal: SIGNAL,
+      address: LOCAL,
+    });
+
+    expect(found).toBeUndefined();
+  });
+
+  it("gives the sign-in kept under the spelling the server was named by, when none is kept where the request goes", async ({
+    dir,
+  }) => {
+    await aSignInKeptAt(dir, LOCAL);
+
+    const found = await personTokenAt(LOCAL, "--server", {
+      env: { XDG_CONFIG_HOME: dir },
+      signal: SIGNAL,
+      address: LOCAL_IPV4,
+    });
+
+    expect(found).toEqual({ token: "person_1", via: "sign-in" });
+  });
+
+  it("prefers the sign-in kept where the request goes to the one kept under the named spelling", async ({
+    dir,
+  }) => {
+    await aSignInKeptAt(dir, LOCAL, { access_token: "person_named" });
+    await aSignInKeptAt(dir, LOCAL_IPV4, { access_token: "person_address" });
+
+    const found = await personTokenAt(LOCAL, "--server", {
+      env: { XDG_CONFIG_HOME: dir },
+      signal: SIGNAL,
+      address: LOCAL_IPV4,
+    });
+
+    expect(found).toEqual({ token: "person_address", via: "sign-in" });
   });
 
   it("gives the stored token of an expired sign-in on a dry run, without refreshing it", async ({

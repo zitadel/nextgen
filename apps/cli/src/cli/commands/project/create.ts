@@ -17,6 +17,8 @@ import {
   createZitadelClient,
   Origins,
   ProjectService,
+  sendsInClear,
+  serverOf,
   UnauthorizedError,
 } from "@/lib/backend";
 import { AdminClaim } from "@/lib/claim";
@@ -64,6 +66,19 @@ const OWNER_TOKEN_REJECTED_REFUSAL = {
   hint: "The project is created as you with ZITADEL_TOKEN, else with your `zitadel login` sign-in. Set ZITADEL_TOKEN to a personal access token {server} issued, or sign in again with `zitadel login` in a terminal; or pass --anonymous to create it without your credential.",
   details: { server: "{server}", credential: "{credential}" },
   next: ["{retry}"],
+} as const satisfies Refusal;
+
+/**
+ * How a create is refused on a server off this machine over plain HTTP: the
+ * server answers with the project's secret, which every later command sends
+ * back, so the rule the CLI's client follows for a credential refuses it
+ * before anything is created rather than leave a project behind.
+ */
+const PLAIN_HTTP_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "A project is not created on {server} over plain HTTP",
+  hint: "The server answers with the project's secret, which anyone on the network between you and {server} could read and act with, and the commands that follow send it back. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+  details: { server: "{server}" },
 } as const satisfies Refusal;
 
 /** How a create is refused whose person's token lacks the scope that creates a project. */
@@ -271,7 +286,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   protected async preview({ flags }: Admitted<typeof ProjectCreate>): Promise<CommandResult> {
     const project = Project.at(this.folder);
     await this.refuseLinked(project);
-    const owner = await this.ownerToken(flags.anonymous);
+    const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, this.meta.source ?? "");
+    refusePlainHttp(baseUrl);
+    const owner = await this.ownerToken(flags.anonymous, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
@@ -320,14 +337,15 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const project = Project.at(this.folder);
     const server = this.meta.source ?? "";
     await this.refuseLinked(project);
-    const owner = await this.ownerToken(flags.anonymous).catch(async (error: unknown) => {
+    const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, server);
+    refusePlainHttp(baseUrl);
+    const owner = await this.ownerToken(flags.anonymous, baseUrl).catch(async (error: unknown) => {
       throw error instanceof SignInError ? await this.signInRefused(error, server) : error;
     });
     this.ownedWith = owner?.via;
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
 
-    const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, server);
     const created = await this.projects(baseUrl, owner?.token)
       .create({
         name: this.nameOf(flags),
@@ -417,12 +435,13 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
    * it is not sent to the cloud.
    *
    * @param anonymous - Whether `--anonymous` asked for no owner.
+   * @param baseUrl - The address the project is created at, where the sign-in is looked up first.
    * @returns The token, or undefined to create the project with no owner.
    * @throws {ZitadelError} `E_CREDENTIAL_MISSING` when `ZITADEL_TOKEN` is held
    *   back from the server and nobody signed in there, or would go to the
    *   cloud while the shell's `ZITADEL_URL` names another server.
    */
-  private async ownerToken(anonymous: boolean): Promise<PersonToken | undefined> {
+  private async ownerToken(anonymous: boolean, baseUrl: string): Promise<PersonToken | undefined> {
     if (anonymous) {
       return undefined;
     }
@@ -448,6 +467,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       env: this.env,
       signal: this.signal,
       dryRun: this.meta.dryRun,
+      address: baseUrl,
     });
   }
 
@@ -518,7 +538,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   /**
    * How a sign-in that could not give the owner's token stops the run: before
    * anything is created, with the same command with `--anonymous` beside the
-   * way to fix the sign-in, whatever went wrong with it.
+   * way to fix the sign-in, whatever went wrong with it; a refresh refused
+   * over plain HTTP keeps its own wording, since `--anonymous` does not make
+   * that server safe to send the project's secret to either.
    *
    * @param error - Why the sign-in gave no token.
    * @param server - The server the project was to be created on.
@@ -528,6 +550,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const retry = await this.again("project:create", { with: { anonymous: true } });
     const login = { id: "login", flags: { server } } as const;
     switch (error.reason) {
+      case "sign-in-insecure-transport":
+        return this.worded(error);
       case "sign-in-ended":
         return refusalError(SIGN_IN_ENDED_REFUSAL, { server }, { login, retry });
       case "sign-in-unreachable":
@@ -892,6 +916,19 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   private nameOf(flags: Admitted<typeof ProjectCreate>["flags"]): string {
     const folder = basename(this.folder.rootDir).trim();
     return flags.name ?? (folder.length > 0 ? folder : "zitadel-app");
+  }
+}
+
+/**
+ * Refuses a create on a server off this machine over plain HTTP, unless
+ * `ZITADEL_ALLOW_INSECURE_HTTP=1` says the network is trusted.
+ *
+ * @param baseUrl - The address the project would be created at.
+ * @throws {ZitadelError} `E_VALIDATION` when the project's secret would come back in clear.
+ */
+function refusePlainHttp(baseUrl: string): void {
+  if (sendsInClear(baseUrl)) {
+    throw refusalError(PLAIN_HTTP_REFUSAL, { server: serverOf(baseUrl) });
   }
 }
 
