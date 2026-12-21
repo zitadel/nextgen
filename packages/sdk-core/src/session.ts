@@ -31,18 +31,30 @@ export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js"
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
+  guardPath,
+  guardRoute,
+  type ZitadelGuardChain,
+  type ZitadelGuardNavigation,
+  type ZitadelGuardSession,
   hasPendingSignIn,
   PENDING_SIGN_IN_PARAMS,
   rereadsHeldAnswer,
   signedInVerdict,
   signedOutVerdict,
+  type ZitadelGuardOpen,
+  type ZitadelGuardRedirect,
+  type ZitadelGuardResult,
+  type ZitadelSignedInOptions,
   type ZitadelSignedInVerdict,
+  type ZitadelSignedOutOptions,
   type ZitadelSignedOutVerdict,
 } from "./hooks/route-guard.js";
 export { ZitadelRuntimeError } from "./runtime-error.js";
 export {
   createResourceBinding,
   resourceStore,
+  type ZitadelActionsOf,
+  type ZitadelResourceActions,
   type ZitadelBindableStore,
   type ZitadelHookLifecycle,
   type ZitadelResourceBinding,
@@ -53,3 +65,10 @@ export {
   type ZitadelResourceSnapshots,
 } from "./hooks/resource-binding.js";
 export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/me.js";
+export type {
+  ZitadelPasskeyActions,
+  ZitadelProfileActions,
+  ZitadelRemoveAction,
+  ZitadelRemovePasskeyOptions,
+  ZitadelSessionActions,
+} from "./resources/actions.js";

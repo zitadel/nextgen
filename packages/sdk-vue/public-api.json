@@ -22,7 +22,11 @@
         "useMyPasswordState",
         "useMyAccessTokens",
         "useMyTeams",
-        "zitadel"
+        "zitadel",
+        "signedIn",
+        "signedOut",
+        "ZitadelSignedInOptions",
+        "ZitadelSignedOutOptions"
       ]
     }
   }

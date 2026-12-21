@@ -1388,7 +1388,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
 - `--public-prefix` also writes the project's id and publishable key, which a
   browser may hold, into `.env.local` under the prefix the framework hands to
   browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
-  Vite app) or `PUBLIC_` (Qwik City). The secret never gets one.
+  Vite app) or `PUBLIC_` (Qwik Router, Astro, Remix). The secret never gets one.
 - It writes `zitadel.json`, the default configuration under `.zitadel/`
   (schema, login flow, password and sign-up policies, a README in each
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:

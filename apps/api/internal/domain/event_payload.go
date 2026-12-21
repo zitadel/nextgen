@@ -144,6 +144,10 @@ type AuthTokenRevokedPayload struct {
 // person's personal access tokens when their password is set.
 const AuthTokenRevokedReasonPasswordSet = "password_set"
 
+// AuthTokenRevokedReasonIdentityUnlinked is the reason of the event that ends
+// a person's personal access tokens when they unlink a provider account.
+const AuthTokenRevokedReasonIdentityUnlinked = "identity_unlinked"
+
 // AuthTokenRevokedReasonPasskeyRemoved is the reason of the event that ends
 // a person's personal access tokens when they remove a passkey.
 const AuthTokenRevokedReasonPasskeyRemoved = "passkey_removed"
@@ -588,6 +592,14 @@ type IDPConnectionPayload struct {
 // connection and user ids are secondary ids. The provider's subject is never
 // included: it identifies the person at the provider.
 type IDPIdentityLinkCreatedPayload struct {
+	ConnectionID string `json:"connection_id"`
+	UserID       string `json:"user_id"`
+}
+
+// IDPIdentityLinkDeletedPayload is the snapshot for connection.identity_link.deleted.
+// The link id is the event's entity_id; the connection and user ids are
+// secondary ids. The provider's subject is never included.
+type IDPIdentityLinkDeletedPayload struct {
 	ConnectionID string `json:"connection_id"`
 	UserID       string `json:"user_id"`
 }

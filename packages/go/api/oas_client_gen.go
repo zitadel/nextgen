@@ -1287,6 +1287,34 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeleteMyIdentityLink invokes deleteMyIdentityLink operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+	// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+	// methods are on comes from the user schema the project's primary deployment pins, read just before
+	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+	// `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+	// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
+	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey invokes deleteMyPasskey operation.
 	//
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -1325,6 +1353,37 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyPlatformIdentityLink invokes deleteMyPlatformIdentityLink operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+	// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+	// methods are on comes from the user schema the project's primary deployment pins, read just before
+	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+	// `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+	// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
+	// DELETE /platform/users/me/identity_links/{identity_link_id}
+	DeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (DeleteMyPlatformIdentityLinkRes, error)
 	// DeleteMyPlatformPasskey invokes deleteMyPlatformPasskey operation.
 	//
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -12373,6 +12432,184 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 	return result, nil
 }
 
+// DeleteMyIdentityLink invokes deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
+func (c *Client) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error) {
+	res, err := c.sendDeleteMyIdentityLink(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (res DeleteMyIdentityLinkRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyIdentityLink"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/users/me/identity_links/{identity_link_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteMyIdentityLinkOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/users/me/identity_links/"
+	{
+		// Encode "identity_link_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "identity_link_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.IdentityLinkID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteMyIdentityLinkOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteMyIdentityLinkResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeleteMyPasskey invokes deleteMyPasskey operation.
 //
 // Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -12578,6 +12815,165 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteMyPasskeyResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteMyPlatformIdentityLink invokes deleteMyPlatformIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
+// DELETE /platform/users/me/identity_links/{identity_link_id}
+func (c *Client) DeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (DeleteMyPlatformIdentityLinkRes, error) {
+	res, err := c.sendDeleteMyPlatformIdentityLink(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (res DeleteMyPlatformIdentityLinkRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyPlatformIdentityLink"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/platform/users/me/identity_links/{identity_link_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteMyPlatformIdentityLinkOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/users/me/identity_links/"
+	{
+		// Encode "identity_link_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "identity_link_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.IdentityLinkID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteMyPlatformIdentityLinkOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteMyPlatformIdentityLinkResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

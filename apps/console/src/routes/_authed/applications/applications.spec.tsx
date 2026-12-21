@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CLI_DEPLOY } from "@/components/cli-hint";
 import { server } from "@/test/msw";
 import { scopedPath } from "@/test/project-scope.fixture";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

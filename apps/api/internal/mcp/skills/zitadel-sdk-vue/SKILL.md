@@ -210,6 +210,9 @@ evolve.
 
 ## Gotchas
 
+- **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-vue`, as the route's `beforeEnter`. In any other
+  app, do not write a guard of your own for this. Use path routing; hash routing is not supported.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.

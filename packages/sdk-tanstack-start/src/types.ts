@@ -13,6 +13,8 @@ export type {
   ZitadelUnauthState,
   ZitadelAuthResult,
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   // The client-safe auth shapes, which carry no token.
   ZitadelClientSession,
   ZitadelClientAuthResult,

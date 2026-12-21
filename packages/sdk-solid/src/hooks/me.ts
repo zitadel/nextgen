@@ -10,7 +10,9 @@ import { bindResource } from "./bind-resource.js";
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `update`, which saves the profile fields. A successful `update` reads the data
+ * again.
  */
 export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
   return bindResource("useMyProfile", "myProfile", options);
@@ -52,7 +54,9 @@ export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionD
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `signOut`, which ends one session by its id. A successful `signOut` reads the
+ * data again.
  */
 export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
   return bindResource("useMySessions", "mySessions", options);
@@ -66,7 +70,8 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the actions `rename` and `remove`. A successful action reads the data again.
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return bindResource("useMyPasskeys", "myPasskeys", options);
@@ -94,7 +99,9 @@ export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityL
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `remove`, which revokes one consent by its id. A successful `remove` reads the
+ * data again.
  */
 export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
   return bindResource("useMyConsents", "myConsents", options);
@@ -117,12 +124,17 @@ export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordS
 /**
  * Reads the signed-in user's personal access tokens for an app's own UI.
  *
+ * Only a person of the platform project has personal access tokens, and only when the server turns them
+ * on. For anyone else the status is `error`, and `remove()` cannot succeed.
+ *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
  * the shared `listMyPersonalAccessTokens` store. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `remove`, which revokes one personal access token by its id. A successful
+ * `remove` reads the data again.
  */
 export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
   return bindResource("useMyAccessTokens", "myAccessTokens", options);

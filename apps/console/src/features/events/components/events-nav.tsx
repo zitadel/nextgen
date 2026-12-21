@@ -76,7 +76,7 @@ import {
   withTimeRange,
   withTypes,
   withView,
-} from "../model";
+} from "@/features/events/model";
 
 /**
  * The Events list of the sidebar (D30): what the shell shows in place of the
