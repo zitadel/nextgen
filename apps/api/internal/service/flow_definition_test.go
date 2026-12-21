@@ -884,14 +884,14 @@ func Test_flowDefinitionService_List(t *testing.T) {
 		{
 			name: "latest mode reaches the statement and stamps its own token",
 			req: service.ListFlowDefinitionsRequest{
-				ProjectID:             "project1",
-				LatestRevisionPerName: true,
+				ProjectID:      "project1",
+				LatestRevision: true,
 			},
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
 				stmts.EXPECT().ListFlowDefinitions(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, opts *database.ListOptions[domain.FlowDefinitionField], queryOpts service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
-						assert.True(t, queryOpts.LatestRevisionPerName)
+						assert.True(t, queryOpts.LatestRevision)
 						return &database.ListResult[*domain.FlowDefinition]{
 							Items:      []*domain.FlowDefinition{{ProjectID: "project1", RevisionID: "flowdef_123", Name: "login-flow"}},
 							NextCursor: []byte("next"),
@@ -908,9 +908,9 @@ func Test_flowDefinitionService_List(t *testing.T) {
 		{
 			name: "latest mode page token is unwrapped into the cursor",
 			req: service.ListFlowDefinitionsRequest{
-				ProjectID:             "project1",
-				LatestRevisionPerName: true,
-				PageToken:             "latest.tok",
+				ProjectID:      "project1",
+				LatestRevision: true,
+				PageToken:      "latest.tok",
 			},
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
@@ -930,9 +930,9 @@ func Test_flowDefinitionService_List(t *testing.T) {
 			// gets a page of a row set they did not ask for.
 			name: "token from the other mode is rejected",
 			req: service.ListFlowDefinitionsRequest{
-				ProjectID:             "project1",
-				LatestRevisionPerName: true,
-				PageToken:             "all.tok",
+				ProjectID:      "project1",
+				LatestRevision: true,
+				PageToken:      "all.tok",
 			},
 			wantErr: domain.ErrRequestInvalid(),
 		},

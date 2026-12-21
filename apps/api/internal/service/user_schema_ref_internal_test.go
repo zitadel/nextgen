@@ -40,7 +40,7 @@ func (f fakeUserSchemas) ListJSONSchemas(_ context.Context, opts *database.ListO
 	return out, nil
 }
 
-func (f fakeUserSchemas) ListUserSchemaRevisionURLs(_ context.Context, _, schemaID string) ([]string, error) {
+func (f fakeUserSchemas) ListUserSchemaRevisionIDs(_ context.Context, _, schemaID string) ([]string, error) {
 	var objectType string
 	for _, schema := range f {
 		if schema.RevisionID == schemaID && schema.ObjectType != nil {
@@ -67,7 +67,7 @@ func (unlistedUserSchemas) ListJSONSchemas(context.Context, *database.ListOption
 	return &database.ListResult[*domain.JSONSchema]{}, nil
 }
 
-func (unlistedUserSchemas) ListUserSchemaRevisionURLs(context.Context, string, string) ([]string, error) {
+func (unlistedUserSchemas) ListUserSchemaRevisionIDs(context.Context, string, string) ([]string, error) {
 	return nil, nil
 }
 

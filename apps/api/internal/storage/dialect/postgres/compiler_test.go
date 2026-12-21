@@ -747,7 +747,7 @@ func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -760,7 +760,7 @@ func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 	assert.NotContains(t, compiler.String(), "NOT EXISTS", "all mode is the default")
 
 	compiler.Reset()
-	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "zitadel_nextgen.json_schemas", "url", latestRevisionPerObjectType))
+	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "zitadel_nextgen.json_schemas", "url", latestJSONSchemaRevision))
 	sql := compiler.String()
 
 	assert.Contains(t, sql, "project_id = $1 AND NOT EXISTS (", "the anti-join is ANDed onto the caller's filter")

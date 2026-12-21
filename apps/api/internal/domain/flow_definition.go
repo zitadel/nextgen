@@ -422,7 +422,7 @@ type FlowDefinitionField uint8
 const (
 	FlowDefinitionFieldUnspecified FlowDefinitionField = iota
 	FlowDefinitionFieldProjectID
-	FlowDefinitionFieldID
+	FlowDefinitionFieldRevisionID
 	FlowDefinitionFieldName
 	FlowDefinitionFieldSchemaVersion
 	FlowDefinitionFieldCreatedAt
@@ -431,4 +431,5 @@ const (
 	FlowDefinitionFieldPurposes
 	FlowDefinitionFieldAudience
 	FlowDefinitionFieldSteps
+	FlowDefinitionFieldID
 )

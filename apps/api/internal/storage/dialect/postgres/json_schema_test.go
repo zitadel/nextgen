@@ -4,7 +4,6 @@ package postgres
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,7 +42,7 @@ func TestJSONSchemaStatements_CRUD(t *testing.T) {
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
 	assert.False(t, schema.CreatedAt.IsZero())
 	assert.WithinDuration(t, time.Now(), schema.CreatedAt, 5*time.Second)
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schemaURL) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURL) })
 
 	got, err := testPool.GetJSONSchemaRevision(t.Context(), projectID, schemaURL)
 	require.NoError(t, err)
@@ -67,7 +66,7 @@ func TestJSONSchemaStatements_CRUD(t *testing.T) {
 	require.Len(t, listed.Items, 1)
 	assert.Equal(t, schemaURL, listed.Items[0].RevisionID)
 
-	require.NoError(t, testPool.DeleteJSONSchemaByID(t.Context(), projectID, schemaURL))
+	require.NoError(t, testPool.DeleteJSONSchemaRevision(t.Context(), projectID, schemaURL))
 
 	_, err = testPool.GetJSONSchemaRevision(t.Context(), projectID, schemaURL)
 	assert.ErrorIs(t, err, new(v2database.NoRowFoundError))
@@ -82,10 +81,11 @@ func TestJSONSchemaStatements_Create_EmptyURLAssigned(t *testing.T) {
 		Schema:    []byte(`{"type":"object"}`),
 	}
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schema.RevisionID) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schema.RevisionID) })
 
 	require.NotEmpty(t, schema.RevisionID)
-	assert.True(t, strings.HasPrefix(schema.RevisionID, string(domain.PrefixJSONSchema)+"_"))
+	assert.True(t, domain.PrefixJSONSchemaRevision.Matches(schema.RevisionID), schema.RevisionID)
+	assert.True(t, domain.PrefixJSONSchema.Matches(schema.ID), schema.ID)
 
 	got, err := testPool.GetJSONSchemaRevision(t.Context(), projectID, schema.RevisionID)
 	require.NoError(t, err)
@@ -110,7 +110,7 @@ func TestJSONSchemaStatements_Create_Duplicate(t *testing.T) {
 		Schema:     []byte(`{"type":"object"}`),
 	}
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schemaURL) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURL) })
 
 	err := testPool.CreateJSONSchema(t.Context(), &domain.JSONSchema{
 		ProjectID:  projectID,

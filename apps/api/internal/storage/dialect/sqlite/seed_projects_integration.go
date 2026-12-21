@@ -45,7 +45,8 @@ func HardDeleteTeam(ctx context.Context, pool database.Pool, projectID, teamID s
 	return err
 }
 
-// InsertJSONSchemaAt inserts a json_schemas row at an exact created_at.
+// InsertJSONSchemaAt inserts a json_schemas row at an exact created_at, as a
+// revision of the schema of its object type.
 // CreateJSONSchema never accepts a caller-supplied created_at, so a test that
 // needs two revisions to collide has to write the row itself.
 func InsertJSONSchemaAt(ctx context.Context, pool database.Pool, projectID, url string, objectType *string, createdAt time.Time) error {
@@ -54,13 +55,15 @@ func InsertJSONSchemaAt(ctx context.Context, pool database.Pool, projectID, url 
 		return fmt.Errorf("sqlite.InsertJSONSchemaAt: expected *Pool, got %T", pool)
 	}
 	_, err := p.sqlDB.ExecContext(ctx,
-		`INSERT INTO json_schemas (project_id, url, object_type, kind, created_at, payload) VALUES (?, ?, ?, ?, ?, '{}')`,
+		`INSERT INTO json_schemas (project_id, url, schema_id, object_type, kind, created_at, payload)`+
+			` VALUES (?1, ?2, COALESCE((SELECT o.schema_id FROM json_schemas o WHERE o.project_id = ?1 AND o.object_type = ?3 LIMIT 1), ?2), ?3, ?4, ?5, '{}')`,
 		projectID, url, objectType, domain.JSONSchemaKindUnknown.String(), createdAt.UnixNano(),
 	)
 	return wrapError(err)
 }
 
-// InsertFlowDefinitionAt inserts a flow_definitions row at an exact created_at.
+// InsertFlowDefinitionAt inserts a flow_definitions row at an exact created_at,
+// as a revision of the flow definition of its name.
 // CreateFlowDefinition never accepts a caller-supplied created_at, so a test
 // that needs two revisions to collide has to write the row itself.
 func InsertFlowDefinitionAt(ctx context.Context, pool database.Pool, projectID, id, name string, createdAt time.Time) error {
@@ -69,8 +72,24 @@ func InsertFlowDefinitionAt(ctx context.Context, pool database.Pool, projectID, 
 		return fmt.Errorf("sqlite.InsertFlowDefinitionAt: expected *Pool, got %T", pool)
 	}
 	_, err := p.sqlDB.ExecContext(ctx,
-		`INSERT INTO flow_definitions (project_id, id, name, schema_version, purposes, definition, created_at, updated_at) VALUES (?, ?, ?, '1.0.0', '[]', '{}', ?, ?)`,
-		projectID, id, name, createdAt.UnixNano(), createdAt.UnixNano(),
+		`INSERT INTO flow_definitions (project_id, id, flow_definition_id, name, schema_version, purposes, definition, created_at, updated_at)`+
+			` VALUES (?1, ?2, COALESCE((SELECT o.flow_definition_id FROM flow_definitions o WHERE o.project_id = ?1 AND o.name = ?3 LIMIT 1), ?2), ?3, '1.0.0', '[]', '{}', ?4, ?4)`,
+		projectID, id, name, createdAt.UnixNano(),
+	)
+	return wrapError(err)
+}
+
+// InsertBrandingAt inserts a branding row at an exact created_at, as a revision
+// of the project's branding.
+func InsertBrandingAt(ctx context.Context, pool database.Pool, projectID, id string, createdAt time.Time) error {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return fmt.Errorf("sqlite.InsertBrandingAt: expected *Pool, got %T", pool)
+	}
+	_, err := p.sqlDB.ExecContext(ctx,
+		`INSERT INTO branding (project_id, id, branding_id, definition, created_at)`+
+			` VALUES (?1, ?2, COALESCE((SELECT o.branding_id FROM branding o WHERE o.project_id = ?1 LIMIT 1), ?2), '{}', ?3)`,
+		projectID, id, createdAt.UnixNano(),
 	)
 	return wrapError(err)
 }

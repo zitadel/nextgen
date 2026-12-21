@@ -23,7 +23,7 @@ func TestFlowDefinitionStatements_Create_ReturnTimestamps(t *testing.T) {
 		projectID := ensureProject(t, d.stmts)
 		def := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), "Default Login")
 		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, def.RevisionID) })
+		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, def.RevisionID) })
 
 		require.False(t, def.CreatedAt.IsZero())
 		assert.Equal(t, def.CreatedAt, def.UpdatedAt)
@@ -41,7 +41,7 @@ func createFlowDefinitionRevision(t *testing.T, stmts service.AllStatements, pro
 	t.Helper()
 	def := sampleFlowDefinition(projectID, id, name)
 	require.NoError(t, stmts.CreateFlowDefinition(t.Context(), def))
-	t.Cleanup(func() { _ = stmts.DeleteFlowDefinitionByID(context.Background(), projectID, id) })
+	t.Cleanup(func() { _ = stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, def.RevisionID) })
 	return def
 }
 
@@ -79,7 +79,7 @@ func TestFlowDefinitionStatements_ListLatestRevisionPerName(t *testing.T) {
 		assert.Equal(t, []string{loginV1.RevisionID, loginV2.RevisionID, registerV1.RevisionID}, all)
 
 		latest := listFlowDefinitionIDs(t, d.stmts, projectID, service.FlowDefinitionQueryOptions{
-			LatestRevisionPerName: true,
+			LatestRevision: true,
 		})
 		assert.Equal(t, []string{loginV2.RevisionID, registerV1.RevisionID}, latest)
 	})
@@ -97,7 +97,7 @@ func TestFlowDefinitionStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 
 		first := "flowdef_" + suffix + "_first"
 		require.NoError(t, d.insertFlowDefinitionAt(t.Context(), projectID, first, name, tiedAt))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, first) })
+		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, first) })
 
 		second := "flowdef_" + suffix + "_second"
 		err := d.insertFlowDefinitionAt(t.Context(), projectID, second, name, tiedAt)
@@ -108,6 +108,6 @@ func TestFlowDefinitionStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 		otherName := "untied-" + suffix
 		other := "flowdef_" + suffix + "_other"
 		require.NoError(t, d.insertFlowDefinitionAt(t.Context(), projectID, other, otherName, tiedAt))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, other) })
+		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, other) })
 	})
 }

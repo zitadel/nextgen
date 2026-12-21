@@ -53,9 +53,9 @@ func releaseContext(t *testing.T) context.Context {
 func projectContent(t *testing.T, ctx context.Context, projectID string) domain.ReleaseContent {
 	t.Helper()
 	schemas, err := harness.EnsureSchemaService(t).ListSchemas(ctx, service.ListSchemasInput{
-		ProjectID:                   projectID,
-		LatestRevisionPerObjectType: true,
-		Limit:                       100,
+		ProjectID:      projectID,
+		LatestRevision: true,
+		Limit:          100,
 	})
 	require.NoError(t, err)
 	require.Empty(t, schemas.NextPageToken)
@@ -65,9 +65,9 @@ func projectContent(t *testing.T, ctx context.Context, projectID string) domain.
 		return schema.ObjectType == nil || *schema.ObjectType == ""
 	})
 	flows, err := harness.EnsureFlowDefinitionService(t).List(ctx, service.ListFlowDefinitionsRequest{
-		ProjectID:             projectID,
-		LatestRevisionPerName: true,
-		Limit:                 100,
+		ProjectID:      projectID,
+		LatestRevision: true,
+		Limit:          100,
 	})
 	require.NoError(t, err)
 	require.Empty(t, flows.NextPageToken)

@@ -14,9 +14,14 @@ var Schema = database.NewSchema(map[domain.BrandingField]database.FieldBinding[d
 		Accessor: func(b *domain.Branding) any { return b.ProjectID },
 		Coerce:   database.CoerceString,
 	},
-	domain.BrandingFieldID: {
+	domain.BrandingFieldRevisionID: {
 		SQLName:  "id",
 		Accessor: func(b *domain.Branding) any { return b.RevisionID },
+		Coerce:   database.CoerceString,
+	},
+	domain.BrandingFieldID: {
+		SQLName:  "branding_id",
+		Accessor: func(b *domain.Branding) any { return b.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.BrandingFieldCreatedAt: {

@@ -55,7 +55,7 @@ func TestFlowDefinitionStatements_CreateAndGet(t *testing.T) {
 	require.NoError(t, testPool.CreateProject(t.Context(), newTestProject(projectID)))
 
 	def := sampleFlowDefinition(projectID, uniqueFlowDefinitionID(t))
-	t.Cleanup(func() { _ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, def.RevisionID) })
+	t.Cleanup(func() { _ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, def.RevisionID) })
 
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), def))
 
@@ -94,7 +94,7 @@ func TestFlowDefinitionStatements_ListAndDelete(t *testing.T) {
 	require.Len(t, listed.Items, 1)
 	assert.Equal(t, def.RevisionID, listed.Items[0].RevisionID)
 
-	require.NoError(t, testPool.DeleteFlowDefinitionByID(t.Context(), projectID, def.RevisionID))
+	require.NoError(t, testPool.DeleteFlowDefinitionRevision(t.Context(), projectID, def.RevisionID))
 	_, err = testPool.GetFlowDefinitionRevision(t.Context(), projectID, def.RevisionID)
 	assert.ErrorIs(t, err, new(database.NoRowFoundError))
 }
@@ -111,8 +111,8 @@ func TestFlowDefinitionStatements_ListByPurpose(t *testing.T) {
 		domain.FlowDefinitionPurposeRegister: "identifier",
 	}
 	t.Cleanup(func() {
-		_ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, login.RevisionID)
-		_ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, register.RevisionID)
+		_ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, login.RevisionID)
+		_ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, register.RevisionID)
 	})
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), login))
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), register))

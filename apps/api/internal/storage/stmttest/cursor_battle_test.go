@@ -676,12 +676,12 @@ func battleFlowDefinitions(t *testing.T, d dialect) {
 		id := "flow-" + uniqueSuffix(t) + "-" + string(rune('a'+i))
 		def := sampleFlowDefinition(projectID, id, "Flow "+string(rune('A'+i)))
 		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, id) })
+		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, id) })
 		want = append(want, id)
 	}
 	filter := database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID)
 	orderAsc := database.OrderBy[domain.FlowDefinitionField]{
-		Columns:   []database.Column[domain.FlowDefinitionField]{database.Col(domain.FlowDefinitionFieldID)},
+		Columns:   []database.Column[domain.FlowDefinitionField]{database.Col(domain.FlowDefinitionFieldRevisionID)},
 		Direction: database.OrderAsc,
 	}
 	slices.Sort(want)
@@ -715,13 +715,13 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 		}
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
 		url := schema.RevisionID
-		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
+		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, url) })
 		created = append(created, schema)
 		want = append(want, url)
 	}
 	filter := database.Equal(database.Col(domain.JSONSchemaFieldProjectID), projectID)
 	orderAsc := database.OrderBy[domain.JSONSchemaField]{
-		Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldURL)},
+		Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldRevisionID)},
 		Direction: database.OrderAsc,
 	}
 	slices.Sort(want)
@@ -750,7 +750,7 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 		orderCreatedAsc := database.OrderBy[domain.JSONSchemaField]{
 			Columns: []database.Column[domain.JSONSchemaField]{
 				database.Col(domain.JSONSchemaFieldCreatedAt),
-				database.Col(domain.JSONSchemaFieldURL),
+				database.Col(domain.JSONSchemaFieldRevisionID),
 			},
 			Direction: database.OrderAsc,
 		}
@@ -784,7 +784,7 @@ func battleJSONSchemasLatest(t *testing.T, d dialect) {
 			}
 			require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
 			url := schema.RevisionID
-			t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
+			t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, url) })
 			latestURL = url
 		}
 		want = append(want, latestURL)
@@ -793,7 +793,7 @@ func battleJSONSchemasLatest(t *testing.T, d dialect) {
 	orderAsc := database.OrderBy[domain.JSONSchemaField]{
 		Columns: []database.Column[domain.JSONSchemaField]{
 			database.Col(domain.JSONSchemaFieldCreatedAt),
-			database.Col(domain.JSONSchemaFieldURL),
+			database.Col(domain.JSONSchemaFieldRevisionID),
 		},
 		Direction: database.OrderAsc,
 	}
@@ -802,7 +802,7 @@ func battleJSONSchemasLatest(t *testing.T, d dialect) {
 	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.JSONSchemaField]) (*database.ListResult[*domain.JSONSchema], error) {
 		return d.stmts.ListJSONSchemas(unfilteredListCtx(t), &database.ListOptions[domain.JSONSchemaField]{
 			Filter: filter, Pagination: page,
-		}, service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
+		}, service.JSONSchemaQueryOptions{LatestRevision: true})
 	}, func(s *domain.JSONSchema) string { return s.RevisionID }, 2)
 }
 

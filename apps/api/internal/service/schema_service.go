@@ -36,12 +36,12 @@ type ListSchemasInput struct {
 	// than a zero value because JSONSchemaKindUnknown is a real stored kind, so
 	// it cannot double as "no filter".
 	Kind *domain.JSONSchemaKind
-	// LatestRevisionPerObjectType asks for the newest revision of each object
+	// LatestRevision asks for the newest revision of each object
 	// type instead of the full revision history.
-	LatestRevisionPerObjectType bool
-	IncludeInUse                bool
-	PageToken                   string
-	Limit                       int
+	LatestRevision bool
+	IncludeInUse   bool
+	PageToken      string
+	Limit          int
 }
 
 type ListSchemasOutput struct {
@@ -311,7 +311,7 @@ func matchingSchemaByObjectType(ctx context.Context, stmts AllStatements, projec
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -344,7 +344,7 @@ func LatestSchemaByObjectType(ctx context.Context, stmts AllStatements, projectI
 			database.Equal(database.Col(domain.JSONSchemaFieldObjectType), objectType),
 		),
 		Pagination: database.Page[domain.JSONSchemaField]{Limit: 1},
-	}, JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
+	}, JSONSchemaQueryOptions{LatestRevision: true})
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas")
 	}
@@ -383,7 +383,7 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		filters = append(filters, database.Or(objectTypes...))
 	}
 	if input.ID != "" {
-		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldURL), input.ID))
+		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldRevisionID), input.ID))
 	}
 	// Schemas persisted without their document being parsed — ingested by URL,
 	// or a $ref target pulled in during resolution (#812) — are stored as
@@ -394,7 +394,7 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		)
 	}
 
-	cursor, err := revisionsCursor(input.PageToken, input.LatestRevisionPerObjectType)
+	cursor, err := revisionsCursor(input.PageToken, input.LatestRevision)
 	if err != nil {
 		return nil, err
 	}
@@ -410,14 +410,14 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 				// skip or repeat rows sharing a created_at.
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
 		},
 	}, JSONSchemaQueryOptions{
-		LatestRevisionPerObjectType: input.LatestRevisionPerObjectType,
-		IncludeInUse:                input.IncludeInUse,
+		LatestRevision: input.LatestRevision,
+		IncludeInUse:   input.IncludeInUse,
 	})
 	if err != nil {
 		return nil, mapListError(err, "failed to list schemas")
@@ -425,7 +425,7 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 
 	return &ListSchemasOutput{
 		Items:         result.Items,
-		NextPageToken: stampRevisionsMode(result.NextCursor, input.LatestRevisionPerObjectType),
+		NextPageToken: stampRevisionsMode(result.NextCursor, input.LatestRevision),
 	}, nil
 }
 

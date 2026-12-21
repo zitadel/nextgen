@@ -18,7 +18,7 @@ type userSchemaReader interface {
 type userSchemaStatements interface {
 	userSchemaReader
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
-	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
+	ListUserSchemaRevisionIDs(ctx context.Context, projectID, schemaID string) ([]string, error)
 }
 
 // resolveUserSchema returns the user schema revision ref names. ref is an
@@ -82,7 +82,7 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 			database.Equal(database.Col(domain.JSONSchemaFieldObjectType), handle),
 		),
 		Pagination: database.Page[domain.JSONSchemaField]{Limit: 1},
-	}, JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
+	}, JSONSchemaQueryOptions{LatestRevision: true})
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
 	}
@@ -166,7 +166,7 @@ func sameUserSchema(ctx context.Context, stmts userSchemaReader, projectID, user
 // (users.schema_url), so a lookup scoped to one schema must accept them all
 // (#1507).
 func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, projectID, schemaID string) ([]string, error) {
-	urls, err := stmts.ListUserSchemaRevisionURLs(ctx, projectID, schemaID)
+	urls, err := stmts.ListUserSchemaRevisionIDs(ctx, projectID, schemaID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
 		return nil, domain.ErrJSONSchemaNotFound()
 	}

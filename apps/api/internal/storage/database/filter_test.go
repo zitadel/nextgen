@@ -102,7 +102,7 @@ func TestStringFilterRestricts(t *testing.T) {
 	col := database.Col(domain.FlowDefinitionFieldName)
 	filter := database.StringContains(col, "login")
 	assert.True(t, filter.Restricts(col))
-	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldID)))
+	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldRevisionID)))
 }
 
 func TestArrayContainsFilter(t *testing.T) {
@@ -113,7 +113,7 @@ func TestArrayContainsFilter(t *testing.T) {
 	assert.Equal(t, col, filter.Column)
 	assert.Equal(t, "login", filter.Value)
 	assert.True(t, filter.Restricts(col))
-	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldID)))
+	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldRevisionID)))
 }
 
 func TestCorrelatedEqualFilter(t *testing.T) {

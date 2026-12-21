@@ -142,31 +142,35 @@ func TestTeamMembershipStatements_DualWrite_StatusVariants(t *testing.T) {
 func TestJSONSchemaStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
-		schemaURL := "sch_" + uniqueSuffix(t)
-		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
+		schemaURL := "schrev_" + uniqueSuffix(t)
+		schema := &domain.JSONSchema{
 			ProjectID:  projectID,
 			RevisionID: schemaURL,
 			Schema:     []byte(`{"type":"object"}`),
-		}))
+		}
+		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
+		schemaID := schema.ID
 
-		scope, err := d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaURL)
+		scope, err := d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindSchema, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)
 		assert.Nil(t, scope.TeamID)
 
 		otherProjectID := ensureProject(t, d.stmts)
-		require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), otherProjectID, schemaURL))
-		scope, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaURL)
+		require.NoError(t, d.stmts.DeleteJSONSchemaRevision(t.Context(), otherProjectID, schemaURL))
+		scope, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaID)
 		require.NoError(t, err)
 		assert.Equal(t, projectID, scope.ProjectID)
 
-		require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectID, schemaURL))
-		_, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaURL)
+		require.NoError(t, d.stmts.DeleteJSONSchemaRevision(t.Context(), projectID, schemaURL))
+		_, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }
 
+// A schema carried from before resource ids has its URL as its id, so two
+// projects can hold the same one.
 func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		sharedURL := "https://example.com/schemas/shared-user.json"
@@ -175,11 +179,13 @@ func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
 			ProjectID:  projectA,
+			ID:         sharedURL,
 			RevisionID: sharedURL,
 			Schema:     []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
 		}))
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
 			ProjectID:  projectB,
+			ID:         sharedURL,
 			RevisionID: sharedURL,
 			Schema:     []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
 		}))
@@ -204,7 +210,7 @@ func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindSchema, scopeByID.ResourceKind)
 
-		require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectB, sharedURL))
+		require.NoError(t, d.stmts.DeleteJSONSchemaRevision(t.Context(), projectB, sharedURL))
 		_, err = d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectB, sharedURL)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
@@ -221,10 +227,10 @@ func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 func TestBrandingStatements_Create_DualWriteResourceScope(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
-		brandingID := "brnd_" + uniqueSuffix(t)
-		require.NoError(t, d.stmts.CreateBranding(t.Context(), sampleBranding(projectID, brandingID)))
+		entity := sampleBranding(projectID, "brndrev_"+uniqueSuffix(t))
+		require.NoError(t, d.stmts.CreateBranding(t.Context(), entity))
 
-		scope, err := d.stmts.GetResourceScope(t.Context(), brandingID)
+		scope, err := d.stmts.GetResourceScope(t.Context(), entity.ID)
 		require.NoError(t, err)
 		assert.Equal(t, domain.ResourceKindBranding, scope.ResourceKind)
 		assert.Equal(t, projectID, scope.ProjectID)
@@ -235,8 +241,10 @@ func TestBrandingStatements_Create_DualWriteResourceScope(t *testing.T) {
 func TestFlowDefinitionStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
-		flowID := "flowdef_" + uniqueSuffix(t)
-		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), sampleFlowDefinition(projectID, flowID, "Default Login")))
+		revisionID := "flowdefrev_" + uniqueSuffix(t)
+		def := sampleFlowDefinition(projectID, revisionID, "Default Login")
+		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
+		flowID := def.ID
 
 		scope, err := d.stmts.GetResourceScope(t.Context(), flowID)
 		require.NoError(t, err)
@@ -244,12 +252,12 @@ func TestFlowDefinitionStatements_CreateDelete_DualWriteResourceScope(t *testing
 		assert.Equal(t, projectID, scope.ProjectID)
 
 		otherProjectID := ensureProject(t, d.stmts)
-		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), otherProjectID, flowID))
+		require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), otherProjectID, revisionID))
 		scope, err = d.stmts.GetResourceScope(t.Context(), flowID)
 		require.NoError(t, err)
 		assert.Equal(t, projectID, scope.ProjectID)
 
-		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, flowID))
+		require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), projectID, revisionID))
 		_, err = d.stmts.GetResourceScope(t.Context(), flowID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})

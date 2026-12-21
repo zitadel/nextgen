@@ -90,9 +90,9 @@ func TestSearchEntryStatements(t *testing.T) {
 
 			// Deleting the newest revision points search at the one left, and
 			// deleting that one leaves nothing to find.
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, second.RevisionID))
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), projectID, second.RevisionID))
 			assert.Equal(t, []string{first.RevisionID + " sign in"}, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, first.RevisionID))
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), projectID, first.RevisionID))
 			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
 		})
 
@@ -107,7 +107,7 @@ func TestSearchEntryStatements(t *testing.T) {
 					Schema:     []byte(`{"title":"` + title + `"}`),
 				}
 				require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
-				t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, schema.RevisionID) })
+				t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, schema.RevisionID) })
 				return schema
 			}
 			first := newSchema("Partner Staff")
@@ -120,7 +120,7 @@ func TestSearchEntryStatements(t *testing.T) {
 			assert.Equal(t, []string{second.RevisionID + " partner crew", second.RevisionID + " partner-user"},
 				searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "partner"))
 
-			require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectID, second.RevisionID))
+			require.NoError(t, d.stmts.DeleteJSONSchemaRevision(t.Context(), projectID, second.RevisionID))
 			assert.Equal(t, []string{first.RevisionID + " staff"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
 		})
 
@@ -242,8 +242,8 @@ func TestSearchEntryStatements_ConcurrentRevisionsOfOneKey(t *testing.T) {
 		first := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
 		second := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
 		t.Cleanup(func() {
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, first.RevisionID)
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, second.RevisionID)
+			_ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, first.RevisionID)
+			_ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, second.RevisionID)
 		})
 
 		var once sync.Once

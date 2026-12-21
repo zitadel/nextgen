@@ -208,11 +208,10 @@ func TestAuthzListUsers_RequiresFilter(t *testing.T) {
 	})
 }
 
-// TestAuthzListPredicate_JSONSchemasLatestRevision pins what revisions=latest
-// means under a partial grant. The anti-join in ListJSONSchemas asks whether a
-// newer revision exists, not whether the caller may read it, so a caller
-// granted only the superseded revision gets it under revisions=all and gets
-// nothing for that object type under revisions=latest.
+// TestAuthzListPredicate_JSONSchemasLatestRevision pins what a grant covers:
+// a grant on a schema covers every revision of it, and the newest-revision
+// anti-join asks whether a newer revision exists, not whether the caller may
+// read it. A grant on a revision id matches nothing.
 //
 // Nothing in the product produces that state today: schemas register in RSI
 // without a team, so the team-scoped and constraint-team branches never match
@@ -226,7 +225,8 @@ func TestAuthzListPredicate_JSONSchemasLatestRevision(t *testing.T) {
 		objectType := "authz-latest-" + suffix
 
 		older := createJSONSchemaRevision(t, d.stmts, projectID, "https://example.com/schemas/"+objectType+"-v1", &objectType)
-		createJSONSchemaRevision(t, d.stmts, projectID, "https://example.com/schemas/"+objectType+"-v2", &objectType)
+		newer := createJSONSchemaRevision(t, d.stmts, projectID, "https://example.com/schemas/"+objectType+"-v2", &objectType)
+		require.Equal(t, older.ID, newer.ID)
 
 		principal := "usr-schema-viewer-" + suffix
 		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, userSchemaURL, principal, principal+"@example.com", "Schema Viewer")))
@@ -234,16 +234,21 @@ func TestAuthzListPredicate_JSONSchemasLatestRevision(t *testing.T) {
 		catalogID, err := d.stmts.ActiveSystemCatalogID(t.Context())
 		require.NoError(t, err)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-			newTestAssignment(projectID, "asgn-"+suffix, domain.AuthzPrincipalTypeUser, principal, "project", "viewer", domain.NewResourceAssignmentScope(older.RevisionID))))
+			newTestAssignment(projectID, "asgn-"+suffix, domain.AuthzPrincipalTypeUser, principal, "project", "viewer", domain.NewResourceAssignmentScope(older.ID))))
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
+			newTestAssignment(projectID, "asgn-rev-"+suffix, domain.AuthzPrincipalTypeUser, principal+"-rev", "project", "viewer", domain.NewResourceAssignmentScope(newer.RevisionID))))
 
-		ctx := service.WithAuthzListFilter(t.Context(), service.AuthzListFilter{
-			AuthzCheckParams: domain.AuthzCheckParams{
-				CatalogID: catalogID, ProjectID: projectID, PrincipalHomeProjectID: projectID,
-				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: principal,
-				ObjectType: "project", Relation: "viewer",
-			},
-			ResourceKind: domain.ResourceKindSchema,
-		})
+		filterFor := func(principal string) context.Context {
+			return service.WithAuthzListFilter(t.Context(), service.AuthzListFilter{
+				AuthzCheckParams: domain.AuthzCheckParams{
+					CatalogID: catalogID, ProjectID: projectID, PrincipalHomeProjectID: projectID,
+					PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: principal,
+					ObjectType: "project", Relation: "viewer",
+				},
+				ResourceKind: domain.ResourceKindSchema,
+			})
+		}
+		ctx := filterFor(principal)
 		// Narrowed to this object type: only a row sharing it can correlate in
 		// the anti-join, so the filter cannot change which revision survives.
 		list := func(opts service.JSONSchemaQueryOptions) []string {
@@ -262,10 +267,12 @@ func TestAuthzListPredicate_JSONSchemasLatestRevision(t *testing.T) {
 			return urls
 		}
 
-		assert.Equal(t, []string{older.RevisionID}, list(service.JSONSchemaQueryOptions{}),
-			"the grant covers the older revision only")
-		assert.Empty(t, list(service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true}),
-			"the newer revision suppresses the older one even though the caller cannot read it")
+		assert.ElementsMatch(t, []string{older.RevisionID, newer.RevisionID}, list(service.JSONSchemaQueryOptions{}),
+			"the grant covers every revision of the schema")
+		assert.Equal(t, []string{newer.RevisionID}, list(service.JSONSchemaQueryOptions{LatestRevision: true}))
+
+		ctx = filterFor(principal + "-rev")
+		assert.Empty(t, list(service.JSONSchemaQueryOptions{}), "a grant on a revision id matches nothing")
 	})
 }
 

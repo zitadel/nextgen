@@ -4,7 +4,6 @@ package stmttest
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -74,7 +73,8 @@ func TestBrandingStatements_Create_EmptyIDAssigned(t *testing.T) {
 		entity := sampleBranding(projectID, "")
 		require.NoError(t, d.stmts.CreateBranding(t.Context(), entity))
 		require.NotEmpty(t, entity.RevisionID)
-		assert.True(t, strings.HasPrefix(entity.RevisionID, string(domain.PrefixBranding)+"_"))
+		assert.True(t, domain.PrefixBrandingRevision.Matches(entity.RevisionID), entity.RevisionID)
+		assert.True(t, domain.PrefixBranding.Matches(entity.ID), entity.ID)
 
 		got, err := d.stmts.GetBrandingRevision(t.Context(), projectID, entity.RevisionID)
 		require.NoError(t, err)

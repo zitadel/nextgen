@@ -239,8 +239,9 @@ type BrandingField uint8
 const (
 	BrandingFieldUnspecified BrandingField = iota
 	BrandingFieldProjectID
-	BrandingFieldID
+	BrandingFieldRevisionID
 	BrandingFieldCreatedAt
+	BrandingFieldID
 )
 
 // NewBranding builds a new revision, defaulting the layout, and validates it

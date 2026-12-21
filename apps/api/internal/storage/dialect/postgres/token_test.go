@@ -34,7 +34,7 @@ func ensureTokenTestUser(t *testing.T, projectID, schemaURL, userID string) {
 		Schema:     []byte(`{}`),
 	}))
 	t.Cleanup(func() {
-		_ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schemaURL)
+		_ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURL)
 	})
 
 	_, err := testPool.pool.Exec(t.Context(),

@@ -723,7 +723,7 @@ func searchDesignations(ctx context.Context, stmts AllStatements, projectIDs []s
 				OrderBy: database.OrderBy[domain.JSONSchemaField]{
 					Columns: []database.Column[domain.JSONSchemaField]{
 						database.Col(domain.JSONSchemaFieldProjectID),
-						database.Col(domain.JSONSchemaFieldURL),
+						database.Col(domain.JSONSchemaFieldRevisionID),
 					},
 					Direction: database.OrderAsc,
 				},

@@ -164,7 +164,7 @@ func listSchemasOpts(
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -203,11 +203,11 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		{
 			name: "latest mode reaches the statement and stamps its own token",
 			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
+				ProjectID:      "proj_a",
+				LatestRevision: true,
 			},
 			wantOpts:      listSchemasOpts(20, ""),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true},
+			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevision: true},
 			result: &database.ListResult[*domain.JSONSchema]{
 				Items:      []*domain.JSONSchema{{RevisionID: "sch_b"}},
 				NextCursor: []byte("next"),
@@ -219,12 +219,12 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		{
 			name: "latest mode page token is unwrapped into the cursor",
 			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
-				PageToken:                   "latest.tok",
+				ProjectID:      "proj_a",
+				LatestRevision: true,
+				PageToken:      "latest.tok",
 			},
 			wantOpts:      listSchemasOpts(20, "tok"),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true},
+			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevision: true},
 			result:        &database.ListResult[*domain.JSONSchema]{},
 		},
 		{
@@ -233,9 +233,9 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			// a page of a row set they did not ask for.
 			name: "token from the other mode is rejected",
 			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
-				PageToken:                   "all.tok",
+				ProjectID:      "proj_a",
+				LatestRevision: true,
+				PageToken:      "all.tok",
 			},
 			wantNoCall: true,
 			wantErr:    domain.ErrRequestInvalid(),

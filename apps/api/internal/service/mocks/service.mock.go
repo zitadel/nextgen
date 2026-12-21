@@ -2393,40 +2393,40 @@ func (c *MockAllStatementsDeleteExpiredSignupProtectionCall) DoAndReturn(f func(
 	return c
 }
 
-// DeleteFlowDefinitionByID mocks base method.
-func (m *MockAllStatements) DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error {
+// DeleteFlowDefinitionRevision mocks base method.
+func (m *MockAllStatements) DeleteFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteFlowDefinitionByID", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "DeleteFlowDefinitionRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteFlowDefinitionByID indicates an expected call of DeleteFlowDefinitionByID.
-func (mr *MockAllStatementsMockRecorder) DeleteFlowDefinitionByID(ctx, projectID, id any) *MockAllStatementsDeleteFlowDefinitionByIDCall {
+// DeleteFlowDefinitionRevision indicates an expected call of DeleteFlowDefinitionRevision.
+func (mr *MockAllStatementsMockRecorder) DeleteFlowDefinitionRevision(ctx, projectID, revisionID any) *MockAllStatementsDeleteFlowDefinitionRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteFlowDefinitionByID", reflect.TypeOf((*MockAllStatements)(nil).DeleteFlowDefinitionByID), ctx, projectID, id)
-	return &MockAllStatementsDeleteFlowDefinitionByIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteFlowDefinitionRevision", reflect.TypeOf((*MockAllStatements)(nil).DeleteFlowDefinitionRevision), ctx, projectID, revisionID)
+	return &MockAllStatementsDeleteFlowDefinitionRevisionCall{Call: call}
 }
 
-// MockAllStatementsDeleteFlowDefinitionByIDCall wrap *gomock.Call
-type MockAllStatementsDeleteFlowDefinitionByIDCall struct {
+// MockAllStatementsDeleteFlowDefinitionRevisionCall wrap *gomock.Call
+type MockAllStatementsDeleteFlowDefinitionRevisionCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsDeleteFlowDefinitionByIDCall) Return(arg0 error) *MockAllStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockAllStatementsDeleteFlowDefinitionRevisionCall) Return(arg0 error) *MockAllStatementsDeleteFlowDefinitionRevisionCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteFlowDefinitionByIDCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockAllStatementsDeleteFlowDefinitionRevisionCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteFlowDefinitionRevisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteFlowDefinitionByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockAllStatementsDeleteFlowDefinitionRevisionCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteFlowDefinitionRevisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -2469,40 +2469,40 @@ func (c *MockAllStatementsDeleteIDPIdentityLinkCall) DoAndReturn(f func(context.
 	return c
 }
 
-// DeleteJSONSchemaByID mocks base method.
-func (m *MockAllStatements) DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error {
+// DeleteJSONSchemaRevision mocks base method.
+func (m *MockAllStatements) DeleteJSONSchemaRevision(ctx context.Context, projectID, revisionID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteJSONSchemaByID", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "DeleteJSONSchemaRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteJSONSchemaByID indicates an expected call of DeleteJSONSchemaByID.
-func (mr *MockAllStatementsMockRecorder) DeleteJSONSchemaByID(ctx, projectID, schemaID any) *MockAllStatementsDeleteJSONSchemaByIDCall {
+// DeleteJSONSchemaRevision indicates an expected call of DeleteJSONSchemaRevision.
+func (mr *MockAllStatementsMockRecorder) DeleteJSONSchemaRevision(ctx, projectID, revisionID any) *MockAllStatementsDeleteJSONSchemaRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJSONSchemaByID", reflect.TypeOf((*MockAllStatements)(nil).DeleteJSONSchemaByID), ctx, projectID, schemaID)
-	return &MockAllStatementsDeleteJSONSchemaByIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJSONSchemaRevision", reflect.TypeOf((*MockAllStatements)(nil).DeleteJSONSchemaRevision), ctx, projectID, revisionID)
+	return &MockAllStatementsDeleteJSONSchemaRevisionCall{Call: call}
 }
 
-// MockAllStatementsDeleteJSONSchemaByIDCall wrap *gomock.Call
-type MockAllStatementsDeleteJSONSchemaByIDCall struct {
+// MockAllStatementsDeleteJSONSchemaRevisionCall wrap *gomock.Call
+type MockAllStatementsDeleteJSONSchemaRevisionCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsDeleteJSONSchemaByIDCall) Return(arg0 error) *MockAllStatementsDeleteJSONSchemaByIDCall {
+func (c *MockAllStatementsDeleteJSONSchemaRevisionCall) Return(arg0 error) *MockAllStatementsDeleteJSONSchemaRevisionCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteJSONSchemaByIDCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteJSONSchemaByIDCall {
+func (c *MockAllStatementsDeleteJSONSchemaRevisionCall) Do(f func(context.Context, string, string) error) *MockAllStatementsDeleteJSONSchemaRevisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteJSONSchemaByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteJSONSchemaByIDCall {
+func (c *MockAllStatementsDeleteJSONSchemaRevisionCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteJSONSchemaRevisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4093,19 +4093,58 @@ func (c *MockAllStatementsGetAuthzMembershipEdgeCall) DoAndReturn(f func(context
 	return c
 }
 
-// GetBrandingRevision mocks base method.
-func (m *MockAllStatements) GetBrandingRevision(ctx context.Context, projectID, id string) (*domain.Branding, error) {
+// GetBranding mocks base method.
+func (m *MockAllStatements) GetBranding(ctx context.Context, projectID, id string) (*domain.Branding, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetBrandingRevision", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "GetBranding", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.Branding)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetBranding indicates an expected call of GetBranding.
+func (mr *MockAllStatementsMockRecorder) GetBranding(ctx, projectID, id any) *MockAllStatementsGetBrandingCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBranding", reflect.TypeOf((*MockAllStatements)(nil).GetBranding), ctx, projectID, id)
+	return &MockAllStatementsGetBrandingCall{Call: call}
+}
+
+// MockAllStatementsGetBrandingCall wrap *gomock.Call
+type MockAllStatementsGetBrandingCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetBrandingCall) Return(arg0 *domain.Branding, arg1 error) *MockAllStatementsGetBrandingCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetBrandingCall) Do(f func(context.Context, string, string) (*domain.Branding, error)) *MockAllStatementsGetBrandingCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetBrandingCall) DoAndReturn(f func(context.Context, string, string) (*domain.Branding, error)) *MockAllStatementsGetBrandingCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetBrandingRevision mocks base method.
+func (m *MockAllStatements) GetBrandingRevision(ctx context.Context, projectID, revisionID string) (*domain.Branding, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetBrandingRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.Branding)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetBrandingRevision indicates an expected call of GetBrandingRevision.
-func (mr *MockAllStatementsMockRecorder) GetBrandingRevision(ctx, projectID, id any) *MockAllStatementsGetBrandingRevisionCall {
+func (mr *MockAllStatementsMockRecorder) GetBrandingRevision(ctx, projectID, revisionID any) *MockAllStatementsGetBrandingRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrandingRevision", reflect.TypeOf((*MockAllStatements)(nil).GetBrandingRevision), ctx, projectID, id)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrandingRevision", reflect.TypeOf((*MockAllStatements)(nil).GetBrandingRevision), ctx, projectID, revisionID)
 	return &MockAllStatementsGetBrandingRevisionCall{Call: call}
 }
 
@@ -4603,19 +4642,58 @@ func (c *MockAllStatementsGetEventSinkCursorCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// GetFlowDefinitionRevision mocks base method.
-func (m *MockAllStatements) GetFlowDefinitionRevision(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
+// GetFlowDefinition mocks base method.
+func (m *MockAllStatements) GetFlowDefinition(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetFlowDefinitionRevision", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "GetFlowDefinition", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.FlowDefinition)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetFlowDefinition indicates an expected call of GetFlowDefinition.
+func (mr *MockAllStatementsMockRecorder) GetFlowDefinition(ctx, projectID, id any) *MockAllStatementsGetFlowDefinitionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinition", reflect.TypeOf((*MockAllStatements)(nil).GetFlowDefinition), ctx, projectID, id)
+	return &MockAllStatementsGetFlowDefinitionCall{Call: call}
+}
+
+// MockAllStatementsGetFlowDefinitionCall wrap *gomock.Call
+type MockAllStatementsGetFlowDefinitionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetFlowDefinitionCall) Return(arg0 *domain.FlowDefinition, arg1 error) *MockAllStatementsGetFlowDefinitionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetFlowDefinitionCall) Do(f func(context.Context, string, string) (*domain.FlowDefinition, error)) *MockAllStatementsGetFlowDefinitionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetFlowDefinitionCall) DoAndReturn(f func(context.Context, string, string) (*domain.FlowDefinition, error)) *MockAllStatementsGetFlowDefinitionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetFlowDefinitionRevision mocks base method.
+func (m *MockAllStatements) GetFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) (*domain.FlowDefinition, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFlowDefinitionRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.FlowDefinition)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetFlowDefinitionRevision indicates an expected call of GetFlowDefinitionRevision.
-func (mr *MockAllStatementsMockRecorder) GetFlowDefinitionRevision(ctx, projectID, id any) *MockAllStatementsGetFlowDefinitionRevisionCall {
+func (mr *MockAllStatementsMockRecorder) GetFlowDefinitionRevision(ctx, projectID, revisionID any) *MockAllStatementsGetFlowDefinitionRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinitionRevision", reflect.TypeOf((*MockAllStatements)(nil).GetFlowDefinitionRevision), ctx, projectID, id)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinitionRevision", reflect.TypeOf((*MockAllStatements)(nil).GetFlowDefinitionRevision), ctx, projectID, revisionID)
 	return &MockAllStatementsGetFlowDefinitionRevisionCall{Call: call}
 }
 
@@ -4837,19 +4915,58 @@ func (c *MockAllStatementsGetInvitationByTokenHashCall) DoAndReturn(f func(conte
 	return c
 }
 
-// GetJSONSchemaRevision mocks base method.
-func (m *MockAllStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+// GetJSONSchema mocks base method.
+func (m *MockAllStatements) GetJSONSchema(ctx context.Context, projectID, id string) (*domain.JSONSchema, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetJSONSchemaRevision", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "GetJSONSchema", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.JSONSchema)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetJSONSchema indicates an expected call of GetJSONSchema.
+func (mr *MockAllStatementsMockRecorder) GetJSONSchema(ctx, projectID, id any) *MockAllStatementsGetJSONSchemaCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchema", reflect.TypeOf((*MockAllStatements)(nil).GetJSONSchema), ctx, projectID, id)
+	return &MockAllStatementsGetJSONSchemaCall{Call: call}
+}
+
+// MockAllStatementsGetJSONSchemaCall wrap *gomock.Call
+type MockAllStatementsGetJSONSchemaCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetJSONSchemaCall) Return(arg0 *domain.JSONSchema, arg1 error) *MockAllStatementsGetJSONSchemaCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetJSONSchemaCall) Do(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockAllStatementsGetJSONSchemaCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetJSONSchemaCall) DoAndReturn(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockAllStatementsGetJSONSchemaCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetJSONSchemaRevision mocks base method.
+func (m *MockAllStatements) GetJSONSchemaRevision(ctx context.Context, projectID, revisionID string) (*domain.JSONSchema, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetJSONSchemaRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.JSONSchema)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetJSONSchemaRevision indicates an expected call of GetJSONSchemaRevision.
-func (mr *MockAllStatementsMockRecorder) GetJSONSchemaRevision(ctx, projectID, schemaID any) *MockAllStatementsGetJSONSchemaRevisionCall {
+func (mr *MockAllStatementsMockRecorder) GetJSONSchemaRevision(ctx, projectID, revisionID any) *MockAllStatementsGetJSONSchemaRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaRevision", reflect.TypeOf((*MockAllStatements)(nil).GetJSONSchemaRevision), ctx, projectID, schemaID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaRevision", reflect.TypeOf((*MockAllStatements)(nil).GetJSONSchemaRevision), ctx, projectID, revisionID)
 	return &MockAllStatementsGetJSONSchemaRevisionCall{Call: call}
 }
 
@@ -8777,41 +8894,41 @@ func (c *MockAllStatementsListUserRecoveryCodesCall) DoAndReturn(f func(context.
 	return c
 }
 
-// ListUserSchemaRevisionURLs mocks base method.
-func (m *MockAllStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+// ListUserSchemaRevisionIDs mocks base method.
+func (m *MockAllStatements) ListUserSchemaRevisionIDs(ctx context.Context, projectID, revisionID string) ([]string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListUserSchemaRevisionURLs", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "ListUserSchemaRevisionIDs", ctx, projectID, revisionID)
 	ret0, _ := ret[0].([]string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListUserSchemaRevisionURLs indicates an expected call of ListUserSchemaRevisionURLs.
-func (mr *MockAllStatementsMockRecorder) ListUserSchemaRevisionURLs(ctx, projectID, schemaID any) *MockAllStatementsListUserSchemaRevisionURLsCall {
+// ListUserSchemaRevisionIDs indicates an expected call of ListUserSchemaRevisionIDs.
+func (mr *MockAllStatementsMockRecorder) ListUserSchemaRevisionIDs(ctx, projectID, revisionID any) *MockAllStatementsListUserSchemaRevisionIDsCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionURLs", reflect.TypeOf((*MockAllStatements)(nil).ListUserSchemaRevisionURLs), ctx, projectID, schemaID)
-	return &MockAllStatementsListUserSchemaRevisionURLsCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionIDs", reflect.TypeOf((*MockAllStatements)(nil).ListUserSchemaRevisionIDs), ctx, projectID, revisionID)
+	return &MockAllStatementsListUserSchemaRevisionIDsCall{Call: call}
 }
 
-// MockAllStatementsListUserSchemaRevisionURLsCall wrap *gomock.Call
-type MockAllStatementsListUserSchemaRevisionURLsCall struct {
+// MockAllStatementsListUserSchemaRevisionIDsCall wrap *gomock.Call
+type MockAllStatementsListUserSchemaRevisionIDsCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsListUserSchemaRevisionURLsCall) Return(arg0 []string, arg1 error) *MockAllStatementsListUserSchemaRevisionURLsCall {
+func (c *MockAllStatementsListUserSchemaRevisionIDsCall) Return(arg0 []string, arg1 error) *MockAllStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsListUserSchemaRevisionURLsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionURLsCall {
+func (c *MockAllStatementsListUserSchemaRevisionIDsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsListUserSchemaRevisionURLsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionURLsCall {
+func (c *MockAllStatementsListUserSchemaRevisionIDsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockAllStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -12094,57 +12211,96 @@ func (c *MockFlowDefinitionStatementsCreateFlowDefinitionCall) DoAndReturn(f fun
 	return c
 }
 
-// DeleteFlowDefinitionByID mocks base method.
-func (m *MockFlowDefinitionStatements) DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error {
+// DeleteFlowDefinitionRevision mocks base method.
+func (m *MockFlowDefinitionStatements) DeleteFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteFlowDefinitionByID", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "DeleteFlowDefinitionRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteFlowDefinitionByID indicates an expected call of DeleteFlowDefinitionByID.
-func (mr *MockFlowDefinitionStatementsMockRecorder) DeleteFlowDefinitionByID(ctx, projectID, id any) *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall {
+// DeleteFlowDefinitionRevision indicates an expected call of DeleteFlowDefinitionRevision.
+func (mr *MockFlowDefinitionStatementsMockRecorder) DeleteFlowDefinitionRevision(ctx, projectID, revisionID any) *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteFlowDefinitionByID", reflect.TypeOf((*MockFlowDefinitionStatements)(nil).DeleteFlowDefinitionByID), ctx, projectID, id)
-	return &MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteFlowDefinitionRevision", reflect.TypeOf((*MockFlowDefinitionStatements)(nil).DeleteFlowDefinitionRevision), ctx, projectID, revisionID)
+	return &MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall{Call: call}
 }
 
-// MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall wrap *gomock.Call
-type MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall struct {
+// MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall wrap *gomock.Call
+type MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall) Return(arg0 error) *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall) Return(arg0 error) *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall) Do(f func(context.Context, string, string) error) *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall) Do(f func(context.Context, string, string) error) *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockFlowDefinitionStatementsDeleteFlowDefinitionByIDCall {
+func (c *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall) DoAndReturn(f func(context.Context, string, string) error) *MockFlowDefinitionStatementsDeleteFlowDefinitionRevisionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetFlowDefinition mocks base method.
+func (m *MockFlowDefinitionStatements) GetFlowDefinition(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFlowDefinition", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.FlowDefinition)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetFlowDefinition indicates an expected call of GetFlowDefinition.
+func (mr *MockFlowDefinitionStatementsMockRecorder) GetFlowDefinition(ctx, projectID, id any) *MockFlowDefinitionStatementsGetFlowDefinitionCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinition", reflect.TypeOf((*MockFlowDefinitionStatements)(nil).GetFlowDefinition), ctx, projectID, id)
+	return &MockFlowDefinitionStatementsGetFlowDefinitionCall{Call: call}
+}
+
+// MockFlowDefinitionStatementsGetFlowDefinitionCall wrap *gomock.Call
+type MockFlowDefinitionStatementsGetFlowDefinitionCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockFlowDefinitionStatementsGetFlowDefinitionCall) Return(arg0 *domain.FlowDefinition, arg1 error) *MockFlowDefinitionStatementsGetFlowDefinitionCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockFlowDefinitionStatementsGetFlowDefinitionCall) Do(f func(context.Context, string, string) (*domain.FlowDefinition, error)) *MockFlowDefinitionStatementsGetFlowDefinitionCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockFlowDefinitionStatementsGetFlowDefinitionCall) DoAndReturn(f func(context.Context, string, string) (*domain.FlowDefinition, error)) *MockFlowDefinitionStatementsGetFlowDefinitionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetFlowDefinitionRevision mocks base method.
-func (m *MockFlowDefinitionStatements) GetFlowDefinitionRevision(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
+func (m *MockFlowDefinitionStatements) GetFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) (*domain.FlowDefinition, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetFlowDefinitionRevision", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "GetFlowDefinitionRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.FlowDefinition)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetFlowDefinitionRevision indicates an expected call of GetFlowDefinitionRevision.
-func (mr *MockFlowDefinitionStatementsMockRecorder) GetFlowDefinitionRevision(ctx, projectID, id any) *MockFlowDefinitionStatementsGetFlowDefinitionRevisionCall {
+func (mr *MockFlowDefinitionStatementsMockRecorder) GetFlowDefinitionRevision(ctx, projectID, revisionID any) *MockFlowDefinitionStatementsGetFlowDefinitionRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinitionRevision", reflect.TypeOf((*MockFlowDefinitionStatements)(nil).GetFlowDefinitionRevision), ctx, projectID, id)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFlowDefinitionRevision", reflect.TypeOf((*MockFlowDefinitionStatements)(nil).GetFlowDefinitionRevision), ctx, projectID, revisionID)
 	return &MockFlowDefinitionStatementsGetFlowDefinitionRevisionCall{Call: call}
 }
 
@@ -12718,57 +12874,96 @@ func (c *MockJSONSchemaStatementsCreateJSONSchemaCall) DoAndReturn(f func(contex
 	return c
 }
 
-// DeleteJSONSchemaByID mocks base method.
-func (m *MockJSONSchemaStatements) DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error {
+// DeleteJSONSchemaRevision mocks base method.
+func (m *MockJSONSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, projectID, revisionID string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteJSONSchemaByID", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "DeleteJSONSchemaRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// DeleteJSONSchemaByID indicates an expected call of DeleteJSONSchemaByID.
-func (mr *MockJSONSchemaStatementsMockRecorder) DeleteJSONSchemaByID(ctx, projectID, schemaID any) *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall {
+// DeleteJSONSchemaRevision indicates an expected call of DeleteJSONSchemaRevision.
+func (mr *MockJSONSchemaStatementsMockRecorder) DeleteJSONSchemaRevision(ctx, projectID, revisionID any) *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJSONSchemaByID", reflect.TypeOf((*MockJSONSchemaStatements)(nil).DeleteJSONSchemaByID), ctx, projectID, schemaID)
-	return &MockJSONSchemaStatementsDeleteJSONSchemaByIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteJSONSchemaRevision", reflect.TypeOf((*MockJSONSchemaStatements)(nil).DeleteJSONSchemaRevision), ctx, projectID, revisionID)
+	return &MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall{Call: call}
 }
 
-// MockJSONSchemaStatementsDeleteJSONSchemaByIDCall wrap *gomock.Call
-type MockJSONSchemaStatementsDeleteJSONSchemaByIDCall struct {
+// MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall wrap *gomock.Call
+type MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall) Return(arg0 error) *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall {
+func (c *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall) Return(arg0 error) *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall {
 	c.Call = c.Call.Return(arg0)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall) Do(f func(context.Context, string, string) error) *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall {
+func (c *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall) Do(f func(context.Context, string, string) error) *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockJSONSchemaStatementsDeleteJSONSchemaByIDCall {
+func (c *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall) DoAndReturn(f func(context.Context, string, string) error) *MockJSONSchemaStatementsDeleteJSONSchemaRevisionCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetJSONSchema mocks base method.
+func (m *MockJSONSchemaStatements) GetJSONSchema(ctx context.Context, projectID, id string) (*domain.JSONSchema, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetJSONSchema", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.JSONSchema)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetJSONSchema indicates an expected call of GetJSONSchema.
+func (mr *MockJSONSchemaStatementsMockRecorder) GetJSONSchema(ctx, projectID, id any) *MockJSONSchemaStatementsGetJSONSchemaCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchema", reflect.TypeOf((*MockJSONSchemaStatements)(nil).GetJSONSchema), ctx, projectID, id)
+	return &MockJSONSchemaStatementsGetJSONSchemaCall{Call: call}
+}
+
+// MockJSONSchemaStatementsGetJSONSchemaCall wrap *gomock.Call
+type MockJSONSchemaStatementsGetJSONSchemaCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockJSONSchemaStatementsGetJSONSchemaCall) Return(arg0 *domain.JSONSchema, arg1 error) *MockJSONSchemaStatementsGetJSONSchemaCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockJSONSchemaStatementsGetJSONSchemaCall) Do(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStatementsGetJSONSchemaCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockJSONSchemaStatementsGetJSONSchemaCall) DoAndReturn(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStatementsGetJSONSchemaCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // GetJSONSchemaRevision mocks base method.
-func (m *MockJSONSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+func (m *MockJSONSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, revisionID string) (*domain.JSONSchema, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetJSONSchemaRevision", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "GetJSONSchemaRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.JSONSchema)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetJSONSchemaRevision indicates an expected call of GetJSONSchemaRevision.
-func (mr *MockJSONSchemaStatementsMockRecorder) GetJSONSchemaRevision(ctx, projectID, schemaID any) *MockJSONSchemaStatementsGetJSONSchemaRevisionCall {
+func (mr *MockJSONSchemaStatementsMockRecorder) GetJSONSchemaRevision(ctx, projectID, revisionID any) *MockJSONSchemaStatementsGetJSONSchemaRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaRevision", reflect.TypeOf((*MockJSONSchemaStatements)(nil).GetJSONSchemaRevision), ctx, projectID, schemaID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaRevision", reflect.TypeOf((*MockJSONSchemaStatements)(nil).GetJSONSchemaRevision), ctx, projectID, revisionID)
 	return &MockJSONSchemaStatementsGetJSONSchemaRevisionCall{Call: call}
 }
 
@@ -12870,41 +13065,41 @@ func (c *MockJSONSchemaStatementsListJSONSchemasCall) DoAndReturn(f func(context
 	return c
 }
 
-// ListUserSchemaRevisionURLs mocks base method.
-func (m *MockJSONSchemaStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+// ListUserSchemaRevisionIDs mocks base method.
+func (m *MockJSONSchemaStatements) ListUserSchemaRevisionIDs(ctx context.Context, projectID, revisionID string) ([]string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListUserSchemaRevisionURLs", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "ListUserSchemaRevisionIDs", ctx, projectID, revisionID)
 	ret0, _ := ret[0].([]string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListUserSchemaRevisionURLs indicates an expected call of ListUserSchemaRevisionURLs.
-func (mr *MockJSONSchemaStatementsMockRecorder) ListUserSchemaRevisionURLs(ctx, projectID, schemaID any) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+// ListUserSchemaRevisionIDs indicates an expected call of ListUserSchemaRevisionIDs.
+func (mr *MockJSONSchemaStatementsMockRecorder) ListUserSchemaRevisionIDs(ctx, projectID, revisionID any) *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionURLs", reflect.TypeOf((*MockJSONSchemaStatements)(nil).ListUserSchemaRevisionURLs), ctx, projectID, schemaID)
-	return &MockJSONSchemaStatementsListUserSchemaRevisionURLsCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserSchemaRevisionIDs", reflect.TypeOf((*MockJSONSchemaStatements)(nil).ListUserSchemaRevisionIDs), ctx, projectID, revisionID)
+	return &MockJSONSchemaStatementsListUserSchemaRevisionIDsCall{Call: call}
 }
 
-// MockJSONSchemaStatementsListUserSchemaRevisionURLsCall wrap *gomock.Call
-type MockJSONSchemaStatementsListUserSchemaRevisionURLsCall struct {
+// MockJSONSchemaStatementsListUserSchemaRevisionIDsCall wrap *gomock.Call
+type MockJSONSchemaStatementsListUserSchemaRevisionIDsCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) Return(arg0 []string, arg1 error) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall) Return(arg0 []string, arg1 error) *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionURLsCall {
+func (c *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockJSONSchemaStatementsListUserSchemaRevisionIDsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -16787,19 +16982,58 @@ func (c *MockBrandingStatementsCreateBrandingCall) DoAndReturn(f func(context.Co
 	return c
 }
 
-// GetBrandingRevision mocks base method.
-func (m *MockBrandingStatements) GetBrandingRevision(ctx context.Context, projectID, id string) (*domain.Branding, error) {
+// GetBranding mocks base method.
+func (m *MockBrandingStatements) GetBranding(ctx context.Context, projectID, id string) (*domain.Branding, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetBrandingRevision", ctx, projectID, id)
+	ret := m.ctrl.Call(m, "GetBranding", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.Branding)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetBranding indicates an expected call of GetBranding.
+func (mr *MockBrandingStatementsMockRecorder) GetBranding(ctx, projectID, id any) *MockBrandingStatementsGetBrandingCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBranding", reflect.TypeOf((*MockBrandingStatements)(nil).GetBranding), ctx, projectID, id)
+	return &MockBrandingStatementsGetBrandingCall{Call: call}
+}
+
+// MockBrandingStatementsGetBrandingCall wrap *gomock.Call
+type MockBrandingStatementsGetBrandingCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockBrandingStatementsGetBrandingCall) Return(arg0 *domain.Branding, arg1 error) *MockBrandingStatementsGetBrandingCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockBrandingStatementsGetBrandingCall) Do(f func(context.Context, string, string) (*domain.Branding, error)) *MockBrandingStatementsGetBrandingCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockBrandingStatementsGetBrandingCall) DoAndReturn(f func(context.Context, string, string) (*domain.Branding, error)) *MockBrandingStatementsGetBrandingCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetBrandingRevision mocks base method.
+func (m *MockBrandingStatements) GetBrandingRevision(ctx context.Context, projectID, revisionID string) (*domain.Branding, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetBrandingRevision", ctx, projectID, revisionID)
 	ret0, _ := ret[0].(*domain.Branding)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetBrandingRevision indicates an expected call of GetBrandingRevision.
-func (mr *MockBrandingStatementsMockRecorder) GetBrandingRevision(ctx, projectID, id any) *MockBrandingStatementsGetBrandingRevisionCall {
+func (mr *MockBrandingStatementsMockRecorder) GetBrandingRevision(ctx, projectID, revisionID any) *MockBrandingStatementsGetBrandingRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrandingRevision", reflect.TypeOf((*MockBrandingStatements)(nil).GetBrandingRevision), ctx, projectID, id)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBrandingRevision", reflect.TypeOf((*MockBrandingStatements)(nil).GetBrandingRevision), ctx, projectID, revisionID)
 	return &MockBrandingStatementsGetBrandingRevisionCall{Call: call}
 }
 

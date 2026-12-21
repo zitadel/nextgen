@@ -180,7 +180,7 @@ func matchingFlowByName(ctx context.Context, stmts AllStatements, projectID stri
 			OrderBy: database.OrderBy[domain.FlowDefinitionField]{
 				Columns: []database.Column[domain.FlowDefinitionField]{
 					database.Col(domain.FlowDefinitionFieldCreatedAt),
-					database.Col(domain.FlowDefinitionFieldID),
+					database.Col(domain.FlowDefinitionFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -280,10 +280,10 @@ type ListFlowDefinitionsRequest struct {
 	Name      string
 	// ID narrows the list to the revision with this id.
 	ID string
-	// LatestRevisionPerName keeps only the newest revision of each flow name.
-	LatestRevisionPerName bool
-	Limit                 int
-	PageToken             string
+	// LatestRevision keeps only the newest revision of each flow name.
+	LatestRevision bool
+	Limit          int
+	PageToken      string
 }
 
 type ListFlowDefinitionsResponse struct {
@@ -313,9 +313,9 @@ func (fd *flowDefinitionService) List(ctx context.Context, req ListFlowDefinitio
 		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldName), req.Name))
 	}
 	if req.ID != "" {
-		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldID), req.ID))
+		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldRevisionID), req.ID))
 	}
-	cursor, err := revisionsCursor(req.PageToken, req.LatestRevisionPerName)
+	cursor, err := revisionsCursor(req.PageToken, req.LatestRevision)
 	if err != nil {
 		return nil, err
 	}
@@ -327,12 +327,12 @@ func (fd *flowDefinitionService) List(ctx context.Context, req ListFlowDefinitio
 		},
 	}
 	result, err := fd.v2Pool.Statements().ListFlowDefinitions(ctx, opts,
-		FlowDefinitionQueryOptions{LatestRevisionPerName: req.LatestRevisionPerName})
+		FlowDefinitionQueryOptions{LatestRevision: req.LatestRevision})
 	if err != nil {
 		return nil, mapListError(err, "failed to list flow definitions")
 	}
 	return &ListFlowDefinitionsResponse{
 		Items:         result.Items,
-		NextPageToken: stampRevisionsMode(result.NextCursor, req.LatestRevisionPerName),
+		NextPageToken: stampRevisionsMode(result.NextCursor, req.LatestRevision),
 	}, nil
 }

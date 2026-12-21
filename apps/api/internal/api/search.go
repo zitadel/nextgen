@@ -522,11 +522,11 @@ func (h *Handler) searchSchemas(ctx context.Context, gate projectListGate, query
 	if domain.IsSearchSchemaID(query) {
 		kind := domain.JSONSchemaKindUserSchema
 		listed, err := h.schemaService.ListSchemas(gate.listContext(ctx, domain.ResourceKindSchema), service.ListSchemasInput{
-			ProjectID:                   gate.projectID,
-			ID:                          query,
-			Kind:                        &kind,
-			LatestRevisionPerObjectType: true,
-			Limit:                       1,
+			ProjectID:      gate.projectID,
+			ID:             query,
+			Kind:           &kind,
+			LatestRevision: true,
+			Limit:          1,
 		})
 		if err != nil {
 			return nil, false, err
@@ -546,10 +546,10 @@ func (h *Handler) searchSchemas(ctx context.Context, gate projectListGate, query
 func (h *Handler) searchFlowDefinitions(ctx context.Context, gate projectListGate, query string, limit int) ([]domain.SearchResult, bool, error) {
 	if domain.IsSearchID(domain.PrefixFlowDefinition, query) {
 		listed, err := h.flowDefinitionService.List(gate.listContext(ctx, domain.ResourceKindFlowDefinition), service.ListFlowDefinitionsRequest{
-			ProjectID:             gate.projectID,
-			ID:                    query,
-			LatestRevisionPerName: true,
-			Limit:                 1,
+			ProjectID:      gate.projectID,
+			ID:             query,
+			LatestRevision: true,
+			Limit:          1,
 		})
 		if err != nil {
 			return nil, false, err

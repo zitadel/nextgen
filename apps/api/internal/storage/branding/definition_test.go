@@ -14,7 +14,8 @@ import (
 func TestMarshalAndToDomain(t *testing.T) {
 	in := &domain.Branding{
 		ProjectID:      "proj_1",
-		RevisionID:     "brnd_1",
+		ID:             "brnd_1",
+		RevisionID:     "brndrev_1",
 		Layout:         domain.BrandingLayoutSplit,
 		LiquidTemplate: `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`,
 		LogoURL:        "https://cdn.example.com/logo.svg",
@@ -43,7 +44,7 @@ func TestMarshalAndToDomain(t *testing.T) {
 	raw, err := branding.Marshal(in)
 	require.NoError(t, err)
 
-	got, err := branding.ToDomain(in.ProjectID, in.RevisionID, in.CreatedAt, raw)
+	got, err := branding.ToDomain(in.ProjectID, in.ID, in.RevisionID, in.CreatedAt, raw)
 	require.NoError(t, err)
 	assert.Equal(t, in, got)
 }
@@ -84,7 +85,7 @@ func TestMarshalOmitsUnsetAppearance(t *testing.T) {
 
 // Revisions published before the appearance fields existed still read back.
 func TestToDomainAcceptsRevisionsWithoutAppearance(t *testing.T) {
-	got, err := branding.ToDomain("proj_1", "brnd_1", time.Date(2026, 7, 28, 12, 0, 0, 0, time.UTC),
+	got, err := branding.ToDomain("proj_1", "brnd_1", "brndrev_1", time.Date(2026, 7, 28, 12, 0, 0, 0, time.UTC),
 		[]byte(`{"layout":"centered","logo_url":"https://cdn.example.com/logo.svg"}`))
 	require.NoError(t, err)
 	assert.Equal(t, domain.BrandingTheme{}, got.Theme)

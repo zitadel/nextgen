@@ -144,10 +144,11 @@ type JSONSchemaField uint8
 const (
 	JSONSchemaFieldUnspecified JSONSchemaField = iota
 	JSONSchemaFieldProjectID
-	JSONSchemaFieldURL
+	JSONSchemaFieldRevisionID
 	JSONSchemaFieldObjectType
 	JSONSchemaFieldCreatedAt
 	JSONSchemaFieldKind
+	JSONSchemaFieldID
 )
 
 func NewJSONSchema(projectID string, schemabs []byte) (_ *JSONSchema, err error) {

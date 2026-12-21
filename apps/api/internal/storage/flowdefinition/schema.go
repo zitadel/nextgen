@@ -28,9 +28,14 @@ var Schema = database.NewSchema(map[domain.FlowDefinitionField]database.FieldBin
 		Accessor: func(d *domain.FlowDefinition) any { return d.ProjectID },
 		Coerce:   database.CoerceString,
 	},
-	domain.FlowDefinitionFieldID: {
+	domain.FlowDefinitionFieldRevisionID: {
 		SQLName:  "id",
 		Accessor: func(d *domain.FlowDefinition) any { return d.RevisionID },
+		Coerce:   database.CoerceString,
+	},
+	domain.FlowDefinitionFieldID: {
+		SQLName:  "flow_definition_id",
+		Accessor: func(d *domain.FlowDefinition) any { return d.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldName: {

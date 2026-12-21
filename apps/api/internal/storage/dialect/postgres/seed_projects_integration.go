@@ -75,6 +75,20 @@ func InsertFlowDefinitionAt(ctx context.Context, pool database.Pool, projectID, 
 	return wrapError(err)
 }
 
+// InsertBrandingAt inserts a branding row at an exact created_at, as a revision
+// of the project's branding.
+func InsertBrandingAt(ctx context.Context, pool database.Pool, projectID, id string, createdAt time.Time) error {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return fmt.Errorf("postgres.InsertBrandingAt: expected *Pool, got %T", pool)
+	}
+	_, err := p.pool.Exec(ctx,
+		`INSERT INTO zitadel_nextgen.branding (project_id, id, definition, created_at) VALUES ($1, $2, '{}', $3)`,
+		projectID, id, createdAt,
+	)
+	return wrapError(err)
+}
+
 // InsertUserPasswordAt inserts a user_passwords row at an exact created_at.
 // SetUserPassword never accepts a caller-supplied created_at, so a test that
 // needs a newest password the clock has not reached yet has to write the row

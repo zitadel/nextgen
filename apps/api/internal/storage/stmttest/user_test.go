@@ -32,7 +32,7 @@ func ensureUserTestProject(t testing.TB, stmts service.AllStatements) (projectID
 		Schema:     []byte(`{"type":"object"}`),
 	}))
 	t.Cleanup(func() {
-		_ = stmts.DeleteJSONSchemaByID(context.Background(), project.ID, schemaURL)
+		_ = stmts.DeleteJSONSchemaRevision(context.Background(), project.ID, schemaURL)
 	})
 	return project.ID, schemaURL
 }
@@ -818,7 +818,7 @@ func TestUserStatements_PatchUser(t *testing.T) {
 				Schema:     []byte(`{"type":"object"}`),
 			}))
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, schemaURLv2)
+				_ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURLv2)
 			})
 
 			user := newTestUser(t, projectID, schemaURL, "user_patch_schema", "patch-schema@example.com", "Mover")

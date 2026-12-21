@@ -38,7 +38,7 @@ func listUserSchemas(ctx context.Context, stmts userSchemaStatements, projectID 
 				Limit:  refSchemaPageSize,
 				Cursor: cursor,
 				OrderBy: database.OrderBy[domain.JSONSchemaField]{
-					Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldURL)},
+					Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldRevisionID)},
 					Direction: database.OrderAsc,
 				},
 			},

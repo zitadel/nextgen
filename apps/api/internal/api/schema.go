@@ -109,13 +109,13 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 		objectTypes = []string{objectType}
 	}
 	schemas, err := h.schemaService.ListSchemas(ctx, service.ListSchemasInput{
-		ProjectID:                   string(params.ProjectID),
-		ObjectTypes:                 objectTypes,
-		Kind:                        kind,
-		LatestRevisionPerObjectType: params.Revisions.Value == api.ListSchemasRevisionsLatest,
-		IncludeInUse:                includeInUse,
-		PageToken:                   string(params.PageToken.Value),
-		Limit:                       int(params.Limit.Value),
+		ProjectID:      string(params.ProjectID),
+		ObjectTypes:    objectTypes,
+		Kind:           kind,
+		LatestRevision: params.Revisions.Value == api.ListSchemasRevisionsLatest,
+		IncludeInUse:   includeInUse,
+		PageToken:      string(params.PageToken.Value),
+		Limit:          int(params.Limit.Value),
 	})
 	if err != nil {
 		return nil, err

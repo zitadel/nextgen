@@ -74,7 +74,7 @@ func stubUserSchemas(stmts *servicemocks.MockAllStatements, schemas ...*domain.J
 			}
 			return nil, new(database.NoRowFoundError)
 		}).AnyTimes()
-	stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+	stmts.EXPECT().ListUserSchemaRevisionIDs(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, _, id string) ([]string, error) {
 			var objectType string
 			for _, schema := range schemas {
@@ -177,7 +177,7 @@ func filterMatches(def *domain.FlowDefinition, filter database.Filter[domain.Flo
 		switch term.Column.Field() {
 		case domain.FlowDefinitionFieldProjectID:
 			return def.ProjectID == term.Value.(string)
-		case domain.FlowDefinitionFieldID:
+		case domain.FlowDefinitionFieldRevisionID:
 			return def.RevisionID == term.Value.(string)
 		default:
 			return true

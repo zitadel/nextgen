@@ -108,10 +108,10 @@ func (h Handler) expandUserSchemas(ctx context.Context, projectID string, defini
 		// schema query of the same maximum returns. If either cap ever moves
 		// independently, chunk this loop instead.
 		schemas, err := h.schemaService.ListSchemas(ctx, service.ListSchemasInput{
-			ProjectID:                   projectID,
-			ObjectTypes:                 objectTypes,
-			LatestRevisionPerObjectType: true,
-			Limit:                       len(objectTypes),
+			ProjectID:      projectID,
+			ObjectTypes:    objectTypes,
+			LatestRevision: true,
+			Limit:          len(objectTypes),
 		})
 		if err != nil {
 			return err
@@ -169,8 +169,8 @@ func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest, projectID s
 
 func mapListRequestToService(params api.ListFlowDefinitionsParams) service.ListFlowDefinitionsRequest {
 	req := service.ListFlowDefinitionsRequest{
-		ProjectID:             string(params.ProjectID),
-		LatestRevisionPerName: params.Revisions.Value == api.ListFlowDefinitionsRevisionsLatest,
+		ProjectID:      string(params.ProjectID),
+		LatestRevision: params.Revisions.Value == api.ListFlowDefinitionsRevisionsLatest,
 	}
 	purpose, ok := params.Purpose.Get()
 	if ok {

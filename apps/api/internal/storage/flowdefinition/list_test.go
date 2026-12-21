@@ -17,7 +17,7 @@ func TestEnsureListOptions_defaultsOrder(t *testing.T) {
 	require.NotNil(t, got)
 	assert.Equal(t, []database.Column[domain.FlowDefinitionField]{
 		database.Col(domain.FlowDefinitionFieldCreatedAt),
-		database.Col(domain.FlowDefinitionFieldID),
+		database.Col(domain.FlowDefinitionFieldRevisionID),
 	}, got.Pagination.OrderBy.Columns)
 	assert.Equal(t, database.OrderDesc, got.Pagination.OrderBy.Direction)
 }
@@ -47,6 +47,6 @@ func TestByIDs(t *testing.T) {
 	filter := ByIDs("proj_1", []string{"fd_a", "fd_b"})
 	require.NotNil(t, filter)
 	assert.True(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldProjectID)))
-	assert.True(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldID)))
+	assert.True(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldRevisionID)))
 	assert.False(t, filter.Restricts(database.Col(domain.FlowDefinitionFieldName)))
 }
