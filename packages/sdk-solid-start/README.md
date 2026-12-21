@@ -95,22 +95,23 @@ server, so the middleware does not run, and nothing else redirects: the
 `ZitadelSession` card shows no one signed in and stays on the page, and it goes
 to its `postSignOutUrl` only after its sign-out button is pressed.
 
+`ensureAuthenticated(getRequestEvent()!)` is the guard for a page or server function: it returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays. A plain API route (`src/routes/x.ts`) is not covered: SolidStart's server (h3) turns any thrown non-`Error` value into a `500`, so a thrown redirect or `503` is never sent. In an API route, read `getAuth` and answer with a returned `Response` yourself.
+
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side
-navigation too, and its `redirect` sends the visitor to `/login` before the
-route renders:
+navigation too, and `ensureAuthenticated` stops the request before the route
+renders:
 
 ```tsx
 // src/routes/profile.tsx
-import { createAsync, query, redirect, type RouteDefinition } from '@solidjs/router';
+import { createAsync, query, type RouteDefinition } from '@solidjs/router';
 import { getRequestEvent } from 'solid-js/web';
-import { getAuth } from '@zitadel/sdk-solid-start/server';
+import { ensureAuthenticated } from '@zitadel/sdk-solid-start/server';
 
 const requireSession = query(async () => {
   'use server';
-  const auth = getAuth(getRequestEvent()!);
-  if (!auth.isAuthenticated) throw redirect('/login');
-  return auth.session.userId;
+  const { session } = ensureAuthenticated(getRequestEvent()!);
+  return session.userId;
 }, 'session');
 
 export const route = {

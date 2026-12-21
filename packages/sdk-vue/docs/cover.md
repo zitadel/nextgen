@@ -8,7 +8,8 @@
 - {@link ZitadelLogout} renders the sign-out control. Use it inside your app's own chrome.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with its sign-out action. Use it after sign-in.
 - {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
-- {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
+- {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI.
+- {@link signedIn} and {@link signedOut} are route guards for Vue Router's `beforeEnter`. {@link signedIn} sends a signed-out visitor to the sign-in route, and {@link signedOut} sends a signed-in visitor away from it.
 - {@link zitadel} is the app plugin that registers the project once in `main.ts` with `app.use(zitadel({ projectId }))`, so components and composables need no `project` prop. Use it for setup.
 - {@link configureZitadel} creates the project handle you pass as `project`; {@link getZitadelConfig} and {@link getApi} read the configuration back.
 - {@link businessLocales} is a copy overlay you can pass as `locales` to the login widget.
