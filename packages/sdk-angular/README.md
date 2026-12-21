@@ -225,6 +225,20 @@ export class Greeting {
 }
 ```
 
+## Changing your own account
+
+The `injectMy<Resource>` functions read the signed-in user's own data, such as `injectMyProfile()`, `injectMySessions()`, `injectMyPasskeys()`, `injectMyConsents()` and `injectMyAccessTokens()`. Call them in an injection context. Each one returns its actions beside `refresh()`. An action is a plain function, and a successful action reads its data again, so every component that uses the function shows the change.
+
+- `injectMyProfile()` returns `update(fields)`.
+- `injectMySessions()` returns `signOut(id)`.
+- `injectMyPasskeys()` returns `rename(id, name)` and `remove(id, options?)`.
+- `injectMyConsents()` returns `remove(id)`.
+- `injectMyAccessTokens()` returns `remove(id)`.
+
+Passkey `remove(id, { authAttemptId? })` needs an `authAttemptId` that your backend creates with a project secret, unless the user signed in within the last 15 minutes. Adding a passkey is not an action yet.
+
+An action that fails throws an error whose `code` is one of these. `E_ZITADEL_ACTION_NO_PROJECT` means no project is configured. `E_ZITADEL_ACTION_INVALID_ARGUMENT` means an argument is empty. `E_ZITADEL_ACTION_UNAUTHENTICATED` means nobody is signed in. `E_ZITADEL_ACTION_FAILED` means the server refused the action, and the error's `cause` says why.
+
 ## Injectable services
 
 `ZitadelSessionService` and `ZitadelUserService` are the same read as injectable services. Both are `providedIn: 'root'`, so you register nothing.
@@ -312,7 +326,7 @@ export const serverRoutes: ServerRoute[] = [
 
 A guard decides what the router shows. It does not protect data, so your API must still authorize each request.
 
-`signedIn()` needs path routing. With `withHashLocation()` it throws, because the sign-in widget cannot return to a page named in the URL fragment.
+Use path routing; hash routing is not supported. With `withHashLocation()`, `signedIn()` throws.
 
 ## Standard HTML attributes
 

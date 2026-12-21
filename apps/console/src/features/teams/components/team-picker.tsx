@@ -3,7 +3,7 @@ import { useCallback, useRef } from "react";
 import { type PickerItem, SearchPicker } from "@/components/search-picker";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 
-import { fetchMemberTeamIds, queryActiveTeams } from "../api";
+import { fetchMemberTeamIds, queryActiveTeams } from "@/features/teams/api";
 
 /** As many teams as one opening of the picker lists; typing narrows them. */
 const TEAM_LIMIT = 50;

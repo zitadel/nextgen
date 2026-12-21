@@ -98,6 +98,20 @@
   "plugins": ["./biome-plugins/no-swallowed-chmod.grit", "./biome-plugins/no-removed-key.grit"],
   "overrides": [
     {
+      "includes": [
+        "**/apps/console/**",
+        "**/apps/cloud-functions/**",
+        "**/apps/cli/**",
+        "**/apps/demo-next/**",
+        "**/apps/docs/**",
+        "!**/apps/docs/scripts/**",
+        "!**/apps/console/src/api/api-base.spec.ts",
+        "!**/apps/cli/tests/unit/helpers/stale-servers.test.ts",
+        "!**/apps/cli/tests/unit/scripts/check-pr-title.test.ts"
+      ],
+      "plugins": ["./biome-plugins/no-parent-relative-import.grit"]
+    },
+    {
       "includes": ["**/apps/cli/src/**"],
       "plugins": [
         "./biome-plugins/no-raw-next-commands.grit",

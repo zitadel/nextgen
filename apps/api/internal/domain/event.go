@@ -182,6 +182,7 @@ const (
 	EventTypeIDPUpdated EventType = "connection.updated"
 
 	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
+	EventTypeIDPIdentityLinkDeleted EventType = "connection.identity_link.deleted"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
@@ -244,7 +245,7 @@ func WrittenEventTypes() []EventType {
 		EventTypePolicyEvaluateDenied, EventTypePolicyEvaluateAllowed,
 		EventTypeReleaseCreated, EventTypeReleaseRevoked,
 		EventTypeIDPCreated, EventTypeIDPUpdated,
-		EventTypeIDPIdentityLinkCreated,
+		EventTypeIDPIdentityLinkCreated, EventTypeIDPIdentityLinkDeleted,
 		EventTypeDeploymentCreated,
 		EventTypeOriginAdded, EventTypeOriginRemoved,
 		EventTypeVariableSet, EventTypeVariableRemoved,
