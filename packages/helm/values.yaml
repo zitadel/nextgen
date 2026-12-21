@@ -337,7 +337,11 @@ zitadel:
       name: ""
       key: "password"
     database: zitadel
-    sslmode: disable
+    # How the connection uses TLS: disable, allow, prefer (use TLS when the server
+    # offers it), require, verify-ca or verify-full. Setting a CA or client
+    # certificate needs require or stricter. A dsnRef carries its own sslmode.
+    # @schema enum:[disable,allow,prefer,require,verify-ca,verify-full]
+    sslmode: prefer
     tls:
       # CA certificate for verifying the database server (sslmode verify-ca / verify-full).
       caCertRef:

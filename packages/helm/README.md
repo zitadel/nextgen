@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.4.5](https://img.shields.io/badge/Version-0.4.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -129,7 +129,11 @@ a password or TLS certificates depending on your setup.
 
 If your PostgreSQL instance allows trust authentication, set only the host.
 The chart defaults to user `postgres`, port `5432`, database `zitadel`, and
-`sslmode=disable`.
+`sslmode=prefer`, which uses TLS when the server offers it and falls back to
+plaintext otherwise. Set `sslmode` to `disable` to turn TLS off, or to `require`
+or stricter to refuse a plaintext connection. A CA or client certificate needs
+`require`, `verify-ca` or `verify-full`; the chart refuses to render with a mode
+that would ignore them.
 
 ```yaml
 zitadel:
@@ -562,7 +566,7 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.database.passwordRef.key | string | `"password"` |  |
 | zitadel.database.passwordRef.name | string | `""` |  |
 | zitadel.database.port | int | `5432` |  |
-| zitadel.database.sslmode | string | `"disable"` |  |
+| zitadel.database.sslmode | string | `"prefer"` |  |
 | zitadel.database.tls.caCertRef.key | string | `"ca.crt"` |  |
 | zitadel.database.tls.caCertRef.name | string | `""` |  |
 | zitadel.database.tls.clientCertRef.key | string | `"tls.crt"` |  |

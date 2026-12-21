@@ -36,6 +36,15 @@ func TestConfigMapRefusals(t *testing.T) {
 			message: "a client certificate needs its key",
 		},
 		{
+			name: "ca-cert-with-ignoring-sslmode",
+			setValues: map[string]string{
+				"zitadel.database.host":               "db",
+				"zitadel.database.tls.caCertRef.name": "ca",
+				"zitadel.database.sslmode":            "prefer",
+			},
+			message: "never checks the database certificates you set",
+		},
+		{
 			name: "misspelled-database-key",
 			setValues: map[string]string{
 				"zitadel.database.hots": "db",

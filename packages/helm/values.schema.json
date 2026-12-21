@@ -1454,7 +1454,15 @@
                             "type": "integer"
                         },
                         "sslmode": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                                "disable",
+                                "allow",
+                                "prefer",
+                                "require",
+                                "verify-ca",
+                                "verify-full"
+                            ]
                         },
                         "tls": {
                             "type": "object",

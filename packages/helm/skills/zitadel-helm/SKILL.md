@@ -74,8 +74,9 @@ SQLite always migrates in the server.
 
 ## Securing the database connection
 
-- `sslmode` sets how the connection uses TLS. Read the default in `values.yaml`
-  before relying on it.
+- `sslmode` sets how the connection uses TLS; the default is `prefer` (TLS if
+  offered, else plaintext). A CA or client certificate with `disable`, `allow`
+  or `prefer` fails the render.
 - For `verify-full`, set `tls.caCertRef` to a Secret that holds `ca.crt`.
 - For client-certificate authentication, set `tls.clientCertRef` and
   `tls.clientKeyRef`. cert-manager Secrets (`ca.crt`, `tls.crt`, `tls.key`) and
