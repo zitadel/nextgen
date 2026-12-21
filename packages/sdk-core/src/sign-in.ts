@@ -1,3 +1,4 @@
+import { fail } from "./fail.js";
 import { LocalPath } from "@zitadel/api/runtime/localpath";
 
 import { onPage } from "./hooks/store.js";
@@ -84,18 +85,12 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const page = window.location.href;
-  const login = LocalPath.of(options.loginPath || DEFAULT_LOGIN_PATH, page);
-  if (login === undefined) {
-    throw refused("loginPath", "/login");
-  }
-
-  let next: LocalPath | undefined;
-  if (options.redirectTo) {
-    next = LocalPath.of(options.redirectTo, page);
-    if (next === undefined) {
-      throw refused("redirectTo", "/reports");
-    }
-  }
+  const login =
+    LocalPath.of(options.loginPath || DEFAULT_LOGIN_PATH, page) ??
+    fail(refused("loginPath", "/login"));
+  const next = options.redirectTo
+    ? (LocalPath.of(options.redirectTo, page) ?? fail(refused("redirectTo", "/reports")))
+    : undefined;
 
   login.withNext(next).go();
 }

@@ -269,3 +269,13 @@ describe("a LocalPath built from any string", () => {
     expect(built).toBeGreaterThan(1000);
   });
 });
+
+describe("LocalPath#isRoute without a path", () => {
+  it("is not the same page as no path", () => {
+    expect(LocalPath.parse("/app")?.isRoute(undefined)).toBe(false);
+  });
+
+  it("compares below a base path", () => {
+    expect(LocalPath.parse("/app/login")?.isRoute(LocalPath.parse("/login"), "/app")).toBe(true);
+  });
+});

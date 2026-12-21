@@ -1,5 +1,7 @@
 import { LocalPath } from "@zitadel/api/runtime/localpath";
 
+import { fail } from "../fail.js";
+
 import { ZitadelRuntimeError } from "../runtime-error.js";
 import { type ZitadelSessionSnapshot, sessionStore } from "./session-store.js";
 import { onPage } from "./store.js";
@@ -298,14 +300,15 @@ export function guardPath(url: string): string {
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is anything else.
  */
 function localRoute(name: "loginPath" | "redirectTo", value: string): LocalPath {
-  const path = LocalPath.parse(value);
-  if (path === undefined) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_NAVIGATION_REFUSED",
-      `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
-    );
-  }
-  return path;
+  return (
+    LocalPath.parse(value) ??
+    fail(
+      new ZitadelRuntimeError(
+        "E_ZITADEL_NAVIGATION_REFUSED",
+        `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
+      ),
+    )
+  );
 }
 
 /**
@@ -432,7 +435,7 @@ async function decideSignedIn(
   }
   if (verdict === "sign_in") {
     const visiting = LocalPath.at(url, window.location.origin);
-    if (visiting?.isRoute(login) || chain?.guards.has(key)) {
+    if (login.isRoute(visiting) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${login}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
@@ -468,7 +471,7 @@ async function decideSignedOut(
   const key = `signedOut:${home}`;
   const visiting = LocalPath.at(url, window.location.origin);
   if (
-    visiting?.isRoute(home) ||
+    home.isRoute(visiting) ||
     hasPendingSignIn(visiting?.query, navigation.pageQuery) ||
     chain?.guards.has(key)
   ) {

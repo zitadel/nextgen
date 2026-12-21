@@ -33,6 +33,16 @@ function withoutTrailingSlashes(pathname: string): string {
 }
 
 /**
+ * A pathname without the base path the app is served under, or as it is when it is outside it.
+ */
+function withoutBase(pathname: string, basePath: string): string {
+  if (basePath === "" || (pathname !== basePath && !pathname.startsWith(`${basePath}/`))) {
+    return pathname;
+  }
+  return pathname.slice(basePath.length) || "/";
+}
+
+/**
  * Splits a path into its pathname, its query (with the `?`) and its fragment (with the `#`).
  */
 function split(path: string): [pathname: string, query: string, hash: string] {
@@ -74,7 +84,8 @@ export class LocalPath {
    * Besides the rule of {@link LocalPath.of}, it refuses an empty, `.` or `..` segment, in plain or
    * percent-encoded form, because a browser collapses them when it resolves the path, which turns
    * `/.//evil.example` into `//evil.example`. A path with none cannot be collapsed into another
-   * host, so no origin is needed to be sure of it.
+   * host, so no origin is needed to be sure of it. A space or a non-ASCII character is
+   * percent-encoded, as a browser does.
    *
    * @param value - A path option, such as a login path.
    * @returns The path, or `undefined` when it could leave the site.
@@ -88,7 +99,7 @@ export class LocalPath {
       const plain = segment.replace(/%2e/gi, ".");
       return plain !== "." && plain !== ".." && (segment !== "" || index === segments.length - 1);
     });
-    return clean ? new LocalPath(value) : undefined;
+    return clean ? new LocalPath(value.replace(/[^\x21-\x7e]/gu, encodeURIComponent)) : undefined;
   }
 
   /**
@@ -197,11 +208,17 @@ export class LocalPath {
    * Whether `other` is the same page, ignoring the query, the fragment and trailing slashes, so
    * `/app/` and `/app?tab=1` are the same page as `/app`.
    *
-   * @param other - The path to compare with.
+   * @param other - The path to compare with. Without one, it is not the same page.
+   * @param basePath - The path the app is served under, such as `/app`, left off both before they
+   * are compared. A path outside it is compared as it is.
    * @returns `true` when both name the same page.
    */
-  isRoute(other: LocalPath): boolean {
-    return withoutTrailingSlashes(this.pathname) === withoutTrailingSlashes(other.pathname);
+  isRoute(other: LocalPath | undefined, basePath = ""): boolean {
+    return (
+      other !== undefined &&
+      withoutTrailingSlashes(withoutBase(this.pathname, basePath)) ===
+        withoutTrailingSlashes(withoutBase(other.pathname, basePath))
+    );
   }
 
   /**

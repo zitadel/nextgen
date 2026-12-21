@@ -17,6 +17,7 @@ import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
+import { fail } from "./fail.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
 export { ZitadelRuntimeError };
@@ -199,15 +200,16 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  * @internal
  */
 export function assertLoginPath(loginPath: string, optionName = "loginPath"): LocalPath {
-  const path = LocalPath.parse(loginPath);
-  if (path === undefined) {
-    throw new Error(
-      `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
-        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
-        `would allow open-redirect attacks.`,
-    );
-  }
-  return path;
+  return (
+    LocalPath.parse(loginPath) ??
+    fail(
+      new Error(
+        `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
+          `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
+          `would allow open-redirect attacks.`,
+      ),
+    )
+  );
 }
 
 /**
@@ -2520,16 +2522,6 @@ export async function resolveSession(
 }
 
 /**
- * Drops a trailing slash so `/login/` and `/login` compare equal.
- *
- * @param path - A URL path.
- * @returns The path without a trailing slash, except the root.
- */
-function withoutTrailingSlash(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
-/**
  * The HTTP status that a server page answers when the session of a request could not be judged.
  *
  * It is the status that `protectedRoutes` answers in the same case.
@@ -2733,22 +2725,15 @@ export function decideEnsureAuthenticated(
   if (input.undecided === true) {
     return { action: "unavailable" };
   }
-  const login = loginRedirectUrl(loginPath, requested);
-  const requestedPage =
-    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
-      ? requested.pathname.slice(basePath.length) || "/"
-      : requested.pathname;
-  const loginPage =
-    login.pathname === basePath || login.pathname.startsWith(`${basePath}/`)
-      ? login.pathname.slice(basePath.length) || "/"
-      : login.pathname;
-  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(loginPage)) {
+  const page = LocalPath.at(requested);
+  const login = assertLoginPath(loginPath).withNext(page);
+  if (login.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
       `ensureAuthenticated() sent a signed-out visitor to "${loginPath}" from "${requested.pathname}", so the sign-in route is behind it. Move the sign-in route out of the pages that call ensureAuthenticated(), or set loginPath to it.`,
     );
   }
-  return { action: "redirect", to: `${login.pathname}${login.search}` };
+  return { action: "redirect", to: login.toString() };
 }
 
 /**
@@ -2791,23 +2776,15 @@ export function decideEnsureUnauthenticated(
       `[zitadel] pageUrl must be a path or an http or https URL. Received: "${requested.href}".`,
     );
   }
-  if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
+  const page = LocalPath.at(requested);
+  if (!input.auth.isAuthenticated || hasPendingSignIn(page?.query)) {
     return { action: "open", auth: input.auth };
   }
-  const target = redirect.on(input.url);
-  const requestedPage =
-    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
-      ? requested.pathname.slice(basePath.length) || "/"
-      : requested.pathname;
-  const targetPage =
-    target.pathname === basePath || target.pathname.startsWith(`${basePath}/`)
-      ? target.pathname.slice(basePath.length) || "/"
-      : target.pathname;
-  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(targetPage)) {
+  if (redirect.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_REDIRECT_LOOP",
       `ensureUnauthenticated() sent a signed-in visitor to "${redirectTo}" from "${requested.pathname}", so the page is its own redirect target. Set redirectTo to another page.`,
     );
   }
-  return { action: "redirect", to: `${target.pathname}${target.search}` };
+  return { action: "redirect", to: redirect.toString() };
 }
