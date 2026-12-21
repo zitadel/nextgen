@@ -891,14 +891,40 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
 	}
 
-	serverErr := make(chan error, 1)
+	tlsServer, err := newTLSServer(cfg.Server.TLS, httpServer)
+	if err != nil {
+		return fmt.Errorf("failed to set up TLS: %w", err)
+	}
+	var servers []*http.Server
+	if !cfg.Server.TLS.PlainDisabled {
+		servers = append(servers, httpServer)
+	}
+	if tlsServer != nil {
+		servers = append(servers, tlsServer)
+	}
 
+	serverErr := make(chan error, len(servers))
+	var serving sync.WaitGroup
+	for _, srv := range servers {
+		serving.Add(1)
+		go func() {
+			defer serving.Done()
+			slog.Info("server listening for requests", slog.String("address", srv.Addr), slog.Bool("tls", srv.TLSConfig != nil))
+			var err error
+			if srv.TLSConfig != nil {
+				// The certificate comes from TLSConfig.GetCertificate.
+				err = srv.ListenAndServeTLS("", "")
+			} else {
+				err = srv.ListenAndServe()
+			}
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serverErr <- err
+			}
+			slog.Debug("stopped listening", slog.String("address", srv.Addr))
+		}()
+	}
 	go func() {
-		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErr <- err
-		}
-		slog.Debug("stopped listening")
+		serving.Wait()
 		close(serverErr)
 	}()
 
@@ -919,8 +945,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown server: %w", err)
+		for _, srv := range servers {
+			if err := srv.Shutdown(shutdownCtx); err != nil {
+				return fmt.Errorf("shutdown server: %w", err)
+			}
 		}
 		slog.Info("server shut down")
 		return nil
@@ -1159,6 +1187,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("server.public_base", "https://nextgen.zitadel.cloud")
 	v.SetDefault("server.console_origins", []string{})
 	v.SetDefault("server.idle_timeout", 60*time.Second)
+	// TLS stays off until a certificate is configured; the plain listener
+	// stays on beside it unless turned off.
+	v.SetDefault("server.tls.address", ":8443")
+	v.SetDefault("server.tls.min_version", "1.2")
+	v.SetDefault("server.tls.plain_disabled", false)
 	// Generation on by default: a first local start has to work with no
 	// configuration at all. Production turns it off, per ADR 029.
 	v.SetDefault("server.generate_master_key", true)

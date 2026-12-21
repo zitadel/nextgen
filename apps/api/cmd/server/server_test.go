@@ -242,6 +242,34 @@ func TestLoadConfigForAServerThatRunsOnlyWhileItServes(t *testing.T) {
 	assert.Equal(t, time.Second, cfg.Instrumentation.IdleFlush)
 }
 
+// TLS is off by default, and its settings read from the environment and the
+// file, so plain HTTP behaves as it always has until a certificate is named.
+func TestLoadConfigTLSDefaultsAndEnvironment(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_SERVER_TLS_CERT_FILE", "")
+	t.Setenv("NEXTGEN_SERVER_TLS_KEY_FILE", "")
+	t.Setenv("NEXTGEN_SERVER_TLS_MIN_VERSION", "")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.False(t, cfg.Server.TLS.Enabled())
+	assert.False(t, cfg.Server.TLS.PlainDisabled)
+	assert.Equal(t, ":8443", cfg.Server.TLS.Address)
+	assert.Equal(t, "1.2", cfg.Server.TLS.MinVersion)
+
+	t.Setenv("NEXTGEN_SERVER_TLS_CERT_FILE", "/etc/tls/tls.crt")
+	t.Setenv("NEXTGEN_SERVER_TLS_KEY_FILE", "/etc/tls/tls.key")
+	t.Setenv("NEXTGEN_SERVER_TLS_MIN_VERSION", "1.3")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.True(t, cfg.Server.TLS.Enabled())
+	assert.Equal(t, "/etc/tls/tls.crt", cfg.Server.TLS.CertFile)
+	assert.Equal(t, "/etc/tls/tls.key", cfg.Server.TLS.KeyFile)
+	assert.Equal(t, "1.3", cfg.Server.TLS.MinVersion)
+}
+
 // TestLoadConfigErrorDefaults pins the error capture defaults of ADR 030
 // Decision 5: the report location is on and the stack trace is off.
 func TestLoadConfigErrorDefaults(t *testing.T) {
