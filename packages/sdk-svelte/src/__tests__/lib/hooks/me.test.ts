@@ -173,13 +173,11 @@ describe("self-scoped resource hooks with actions", () => {
     let reads = 0;
     worker.use(
       http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
-      http.get("*/projects/svelte-me/users/me/consents", () => {
+      http.get("*/users/me/consents", () => {
         reads += 1;
         return HttpResponse.json({ consents: [] });
       }),
-      http.delete("*/projects/svelte-me/users/me/consents/:consentId", () => {
-        return new HttpResponse(null, { status: 204 });
-      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
     );
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -189,7 +187,7 @@ describe("self-scoped resource hooks with actions", () => {
     const before = reads;
     host.querySelector("button")?.click();
 
-    await expect.poll(() => reads).toBeGreaterThan(before);
+    await expect.poll(() => reads).toBe(before + 1);
     unmount(app);
     host.remove();
   });

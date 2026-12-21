@@ -72,16 +72,6 @@ const it = mockIt.extend<{ resetTestBed: undefined }>({
   ],
 });
 
-const CONSENT = {
-  id: "consent-1",
-  client_id: "client-1",
-  scopes: ["openid"],
-  declined_scopes: [],
-  created_at: "2026-01-01T00:00:00Z",
-  updated_at: "2026-01-01T00:00:00Z",
-  expires_at: "2027-01-01T00:00:00Z",
-};
-
 @Component({
   selector: "test-consents",
   template: `
@@ -198,30 +188,26 @@ describe("self-scoped action hooks", () => {
   });
 
   it("injectMyConsents remove() reads the list again", async ({ worker }) => {
-    let removed = false;
+    let reads = 0;
     worker.use(
-      http.get("*/sessions/me/csrf", () => {
-        return HttpResponse.json({ csrf_token: "csrf-1" });
-      }),
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
       http.get("*/users/me/consents", () => {
-        return HttpResponse.json({ consents: removed ? [] : [CONSENT] });
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
       }),
-      http.delete("*/users/me/consents/:id", () => {
-        removed = true;
-        return new HttpResponse(null, { status: 204 });
-      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
     );
     const { fixture } = await render(Consents);
     await waitFor(() => {
       fixture.detectChanges();
-      expect(screen.getByTestId("count").textContent).toBe("1");
+      expect(screen.getByTestId("count").textContent).toBe("0");
     });
+    const before = reads;
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
     await waitFor(() => {
-      fixture.detectChanges();
-      expect(screen.getByTestId("count").textContent).toBe("0");
+      expect(reads).toBe(before + 1);
     });
   });
 });
