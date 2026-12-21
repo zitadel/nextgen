@@ -1,6 +1,6 @@
-import type { SignupAttribution } from "../contract";
-import type { Caller, CrmWrite } from "../ports";
-import { onboardingSystems } from "../systems";
+import type { SignupAttribution } from "@/contract";
+import type { Caller, CrmWrite } from "@/ports";
+import { onboardingSystems } from "@/systems";
 import { withOutcome } from "./outcome";
 
 /**

@@ -129,6 +129,14 @@ type ClaimCompletedRes interface {
 	claimCompletedRes()
 }
 
+type CompleteMyPasskeyRegistrationRes interface {
+	completeMyPasskeyRegistrationRes()
+}
+
+type CompleteMyPlatformPasskeyRegistrationRes interface {
+	completeMyPlatformPasskeyRegistrationRes()
+}
+
 type CompletePlatformUserPasskeyRegistrationRes interface {
 	completePlatformUserPasskeyRegistrationRes()
 }
@@ -147,6 +155,10 @@ type ConnectionCreatedRes interface {
 
 type ConnectionIdentityLinkCreatedRes interface {
 	connectionIdentityLinkCreatedRes()
+}
+
+type ConnectionIdentityLinkDeletedRes interface {
+	connectionIdentityLinkDeletedRes()
 }
 
 type ConnectionUpdatedRes interface {
@@ -177,8 +189,16 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateMyPasskeyRegistrationRes interface {
+	createMyPasskeyRegistrationRes()
+}
+
 type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
+}
+
+type CreateMyPlatformPasskeyRegistrationRes interface {
+	createMyPlatformPasskeyRegistrationRes()
 }
 
 type CreatePlatformAdminRes interface {
@@ -273,8 +293,16 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteMyIdentityLinkRes interface {
+	deleteMyIdentityLinkRes()
+}
+
 type DeleteMyPasskeyRes interface {
 	deleteMyPasskeyRes()
+}
+
+type DeleteMyPlatformIdentityLinkRes interface {
+	deleteMyPlatformIdentityLinkRes()
 }
 
 type DeleteMyPlatformPasskeyRes interface {

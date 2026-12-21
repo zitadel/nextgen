@@ -9,12 +9,14 @@ import (
 	"github.com/descope/virtualwebauthn"
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestPasskeyRegisterAfterIdentifierOnlyIsRefused pins that naming an
@@ -50,7 +52,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 	hash, err := harness.EnsureHasher(t).Hash(t.Context(), "correct-horse-battery-staple")
 	require.NoError(t, err)
 	require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{
-		ProjectID: project.ID, UserID: victimID, EncodedHash: hash,
+		ProjectID: project.ID, UserID: victimID, EncodedHash: domaintest.Hashed(t, hash),
 	}))
 
 	client, err := helpers.NewApiClient(testServer.URL)

@@ -6,8 +6,8 @@ description: >-
   sign-up and sign-in to an app end to end, the `zitadel` CLI for creating
   projects, config, deploys, and the local server, and the per-framework SDK
   skills for integrating the auth UI into a Next.js, React, Angular, Nuxt, Vue,
-  Solid, Svelte, Qwik, SvelteKit, SolidStart, Qwik Router, or TanStack Start
-  app. Also use to answer questions about Zitadel — its concepts,
+  Solid, Svelte, Qwik, SvelteKit, SolidStart, Qwik Router, TanStack Start,
+  Astro, or Remix app. Also use to answer questions about Zitadel — its concepts,
   configuration, CLI, SDKs, or API — from the official docs. Use whenever the
   user mentions Zitadel, adding login/registration/sessions, or authentication
   in their app.
@@ -45,6 +45,8 @@ below is not installed and no endpoint serves it, the set was added without
   - Svelte → **`zitadel-sdk-svelte`**
   - Qwik → **`zitadel-sdk-qwik`**
   - SvelteKit → **`zitadel-sdk-sveltekit`**
+  - Astro → **`zitadel-sdk-astro`**
+  - Remix → **`zitadel-sdk-remix`**
   - SolidStart → **`zitadel-sdk-solid-start`**
   - Qwik Router → **`zitadel-sdk-qwik-router`**
   - TanStack Start → **`zitadel-sdk-tanstack-start`**

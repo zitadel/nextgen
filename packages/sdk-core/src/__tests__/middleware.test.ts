@@ -13,6 +13,8 @@ import {
   clearSessionCheckCache,
   filterResponseHeaders,
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
   loginRedirectUrl,
   matchesRoutes,
   jwtNamesProject,
@@ -27,6 +29,27 @@ import {
   type ZitadelProxiedRequest,
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
+
+const LOCAL_PATHS: [string, string, string][] = [
+  [
+    "a path with a query and a fragment",
+    "/admin/users?tab=roles#top",
+    "/admin/users?tab=roles#top",
+  ],
+  ["the root", "/", "/"],
+];
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
 
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
@@ -2221,13 +2244,13 @@ describe("resolveSession", () => {
 });
 
 describe("the middleware module's imports", () => {
-  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+  it("takes nothing from @zitadel/api but its dependency-free base-url and localpath modules", () => {
     const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
     const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
       return match[1];
     });
 
-    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url", "@zitadel/api/runtime/localpath"]);
   });
 
   it("does not import the config module, which loads the generated API client", () => {
@@ -2238,14 +2261,382 @@ describe("the middleware module's imports", () => {
 });
 
 describe("assertLoginPath", () => {
+  it.each(LOCAL_PATHS)("accepts the shared safe path for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).not.toThrow();
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile value for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
+  it.each(DOT_SEGMENT_PATHS)("refuses %s, which needs no origin to judge", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
   it.each(["/login", "/app/login", "/login?theme=dark"])("accepts %s", (loginPath) => {
     expect(() => assertLoginPath(loginPath)).not.toThrow();
   });
 
-  it.each(["https://evil.com/phish", "//evil.com", "login", "", "/\\evil.com"])(
-    "refuses %s",
-    (loginPath) => {
-      expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
+  it.each([
+    "https://evil.com/phish",
+    "//evil.com",
+    "login",
+    "",
+    "/\\evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "/login\u0000",
+    "/.//evil.com",
+    "/a/..//evil.com",
+  ])("refuses %s", (loginPath) => {
+    expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
+  });
+});
+
+describe("decideEnsureAuthenticated", () => {
+  const signedIn = {
+    isAuthenticated: true,
+    session: {
+      userId: "u1",
+      identifier: null,
+      identifierProperty: null,
+      display: null,
+      token: "t",
+    },
+  } as const;
+  const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("returns the state of a signed-in visitor", () => {
+    expect(decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("redirects a signed-out visitor to the login path with next", () => {
+    expect(decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports?tab=open` })).toEqual({
+      action: "redirect",
+      to: "/login?next=%2Freports%3Ftab%3Dopen",
+    });
+  });
+
+  it("keeps the fragment of the loginPath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { loginPath: "/login#sso" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports#sso" });
+  });
+
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%2F%2F2024" });
+  });
+
+  it("puts the pageUrl option in next instead of the request URL", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, { loginPath: "/登录" }),
+    ).toEqual({ action: "redirect", to: "/%E7%99%BB%E5%BD%95?next=%2Freports" });
+  });
+
+  it("puts a pageUrl with non-Latin characters in next", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/报告?标签=打开" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?next=%2F%25E6%258A%25A5%25E5%2591%258A%3F%25E6%25A0%2587%25E7%25AD%25BE%3D%25E6%2589%2593%25E5%25BC%2580",
+    });
+  });
+
+  it("refuses a pageUrl that is not an http or https URL", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "javascript:alert(1)" },
+      );
+    }).toThrow("pageUrl must be");
+  });
+
+  it("uses only the path and query of the pageUrl option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "https://other.example/reports?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("refuses a pageUrl option that is the login page", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/login" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("honors a custom login path", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/a` },
+        { loginPath: "/app/sign-in" },
+      ),
+    ).toEqual({ action: "redirect", to: "/app/sign-in?next=%2Fa" });
+  });
+
+  it("does not redirect when the session could not be judged", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, undecided: true, url: `${APP}/reports` }),
+    ).toEqual({ action: "unavailable" });
+  });
+
+  it("replaces a next the request already carries", () => {
+    expect(
+      decideEnsureAuthenticated({
+        auth: signedOut,
+        url: `${APP}/a?next=https%3A%2F%2Fevil.com&x=1`,
+      }),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Fa%3Fx%3D1" });
+  });
+
+  it("refuses a hostile login path", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { loginPath: "//evil.com" });
+    }).toThrow("loginPath");
+  });
+
+  it("throws when the request is for the login path", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/login/` });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/app/login` }, { basePath: "/app" });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it.each(["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x"])(
+    "refuses the pageUrl %j that a browser reads as another site",
+    (pageUrl) => {
+      expect(() => {
+        return decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { pageUrl });
+      }).toThrow("pageUrl must be a relative path");
     },
   );
+
+  it("finds a sign-in page at the root of the basePath", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/app` },
+        { basePath: "/app", loginPath: "/app" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("refuses a basePath that does not start with a slash", () => {
+    expect(() => {
+      return decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { basePath: "app" });
+    }).toThrow("basePath must be");
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/application/login` },
+        { basePath: "/app" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Fapplication%2Flogin" });
+  });
+
+  it("opens a signed-in visitor on the sign-in path under the basePath", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/app/login` }, { basePath: "/app" }),
+    ).toEqual({ action: "open", auth: signedIn });
+  });
+});
+
+describe("decideEnsureUnauthenticated", () => {
+  const signedIn = {
+    isAuthenticated: true,
+    session: {
+      userId: "u1",
+      identifier: null,
+      identifierProperty: null,
+      display: null,
+      token: "t",
+    },
+  } as const;
+  const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("stays on a request path that starts with two slashes and carries a pending sign-in", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?flow=abc` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("keeps the fragment of the redirectTo path", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home#top" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home#top" });
+  });
+
+  it("stays when the pageUrl option carries a pending sign-in", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/login?flow=abc" },
+      ),
+    ).toEqual({ action: "open", auth: signedIn });
+  });
+
+  it("redirects a signed-in visitor to the default page", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
+      action: "redirect",
+      to: "/",
+    });
+  });
+
+  it("redirects a signed-in visitor to redirectTo", () => {
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo: "/home" }),
+    ).toEqual({ action: "redirect", to: "/home" });
+  });
+
+  it("leaves a signed-out visitor on the page", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedOut, url: `${APP}/login` })).toEqual({
+      action: "open",
+      auth: signedOut,
+    });
+  });
+
+  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+    ).toBe("open");
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
+    expect(() => {
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo });
+    }).toThrow("redirectTo must be a relative path");
+  });
+
+  it("refuses a hostile redirectTo", () => {
+    expect(() => {
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "https://evil.com" },
+      );
+    }).toThrow("redirectTo");
+  });
+
+  it("refuses a redirectTo that the browser reads as another site", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/\t/evil.example" },
+      );
+    }).toThrow("redirectTo must be a relative path");
+  });
+
+  it("ignores the basePath option when it looks for a page that is its own redirectTo", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/app` },
+        { basePath: "/app" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_REDIRECT_LOOP" }));
+  });
+
+  it("refuses a basePath that ends with a slash", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { basePath: "/app/" },
+      );
+    }).toThrow("basePath must not end");
+  });
+
+  it("keeps a redirectTo on the request when the pageUrl is on another host", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { pageUrl: "https://other.example/login" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("compares a redirectTo with the origin of the request, not of the pageUrl", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { pageUrl: "https://other.example/p", redirectTo: "/\t/other.example/x" },
+      );
+    }).toThrow("redirectTo must be a relative path");
+  });
+
+  it.each(["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x"])(
+    "refuses the pageUrl %j that a browser reads as another site",
+    (pageUrl) => {
+      expect(() => {
+        return decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { pageUrl });
+      }).toThrow("pageUrl must be a relative path");
+    },
+  );
+
+  it("refuses a redirectTo that is the requested page", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/` });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_REDIRECT_LOOP" }));
+  });
+
+  it("keeps the query of a redirectTo", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home?tab=open" });
+  });
+
+  it("names redirectTo when it is not a relative path", () => {
+    expect(() => {
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "https://evil.example" },
+      );
+    }).toThrow("redirectTo must be");
+  });
 });

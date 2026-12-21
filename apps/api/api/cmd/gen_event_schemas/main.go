@@ -101,6 +101,7 @@ var payloadByEventType = map[string]string{
 	"connection.updated": "connection-payload.yaml",
 
 	"connection.identity_link.created": "connection-identity-link-created-payload.yaml",
+	"connection.identity_link.deleted": "connection-identity-link-deleted-payload.yaml",
 
 	"deployment.created": "deployment-created-payload.yaml",
 
@@ -278,6 +279,9 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"connection.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
+
+	"connection.identity_link.deleted": {description: "A person unlinked a provider account from their user. " +
+		"The payload names the connection and the user, never the provider's subject."},
 
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
 		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},

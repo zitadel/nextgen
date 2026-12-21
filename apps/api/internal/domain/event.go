@@ -182,6 +182,7 @@ const (
 	EventTypeIDPUpdated EventType = "connection.updated"
 
 	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
+	EventTypeIDPIdentityLinkDeleted EventType = "connection.identity_link.deleted"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 

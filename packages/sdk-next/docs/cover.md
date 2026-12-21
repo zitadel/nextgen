@@ -7,7 +7,7 @@ The package is split into entry points because Next.js runs code in three places
 | Your code runs in | Import from | You get |
 | --- | --- | --- |
 | Middleware (`proxy.ts` on Next.js 16, `middleware.ts` on 15) | `@zitadel/sdk-next/middleware` | {@link middleware!zitadelMiddleware | zitadelMiddleware}, {@link middleware!createProxy | createProxy} |
-| Server Components and Route Handlers | `@zitadel/sdk-next/server` | {@link server!getAuth | getAuth}, {@link server!ZitadelProvider | ZitadelProvider} |
+| Server Components and Route Handlers | `@zitadel/sdk-next/server` | {@link server!getAuth | getAuth}, {@link server!ensureAuthenticated | ensureAuthenticated}, {@link server!ensureUnauthenticated | ensureUnauthenticated}, {@link server!ZitadelProvider | ZitadelProvider} |
 | Client Components that read the session | `@zitadel/sdk-next/react` | {@link react!useAuth | useAuth}, {@link react!AuthContextProvider | AuthContextProvider} |
 | Client Components that read the session themselves | `@zitadel/sdk-next/components` | `useSession`, `sessionStore`, `ZitadelSignedIn`, `ZitadelSignedOut` |
 | Client Components that render the sign-in widgets | `@zitadel/sdk-next/components` | {@link components!ZitadelLogin | ZitadelLogin}, {@link components!ZitadelLogout | ZitadelLogout}, {@link components!ZitadelSession | ZitadelSession} |

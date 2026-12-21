@@ -189,6 +189,37 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyAccessTokens`](/docs/sdks/vue/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/vue/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 
+`useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
+
+## Protect routes
+
+`signedIn()` and `signedOut()` are route guards. Use them as the `beforeEnter` of a route in Vue Router.
+
+```ts
+import { signedIn, signedOut } from "@zitadel/sdk-vue";
+import { createRouter, createWebHistory } from "vue-router";
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: "/login", component: LoginPage, beforeEnter: signedOut({ redirectTo: "/profile" }) },
+    { path: "/profile", component: ProfilePage, beforeEnter: signedIn() },
+  ],
+});
+```
+
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
+- If the redirect leads back to the guarded page, `signedOut()` opens it, and `signedIn()` reports that the sign-in route is behind the guard. Keep the sign-in route outside the routes that `signedIn()` guards.
+- Vue Router does not run `beforeEnter` again when only a route's params or query change.
+
+The session is read in the browser, so `signedIn()` throws on a server.
+
+A guard decides what the router shows. Your API must still authorize each request.
+
+Use path routing; hash routing is not supported.
+
 ## How requests reach Zitadel
 
 <Steps>

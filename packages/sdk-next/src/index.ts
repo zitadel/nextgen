@@ -25,7 +25,7 @@
 export * from "./types.js";
 export { zitadelMiddleware, createProxy } from "./middleware.js";
 export type { ZitadelProxyOptions, ZitadelProxyHandler } from "./middleware.js";
-export { getAuth } from "./auth.js";
+export { ensureAuthenticated, ensureUnauthenticated, getAuth } from "./auth.js";
 export type { ZitadelAuthOptions } from "./auth.js";
 export { ZitadelProvider } from "./provider.js";
 export { AuthContextProvider, useAuthContext } from "./context.js";
