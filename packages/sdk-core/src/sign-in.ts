@@ -86,7 +86,7 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
 
   const page = window.location.href;
   const login =
-    LocalPath.of(options.loginPath || DEFAULT_LOGIN_PATH, page) ??
+    LocalPath.parse(options.loginPath || DEFAULT_LOGIN_PATH) ??
     fail(refused("loginPath", "/login"));
   const next = options.redirectTo
     ? (LocalPath.of(options.redirectTo, page) ?? fail(refused("redirectTo", "/reports")))

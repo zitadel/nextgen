@@ -2320,6 +2320,15 @@ describe("decideEnsureAuthenticated", () => {
     });
   });
 
+  it("keeps the fragment of the loginPath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { loginPath: "/login#sso" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports#sso" });
+  });
+
   it("accepts a pageUrl with an empty segment", () => {
     expect(
       decideEnsureAuthenticated(
@@ -2477,6 +2486,31 @@ describe("decideEnsureUnauthenticated", () => {
     },
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("stays on a request path that starts with two slashes and carries a pending sign-in", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?flow=abc` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("keeps the fragment of the redirectTo path", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home#top" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home#top" });
+  });
 
   it("stays when the pageUrl option carries a pending sign-in", () => {
     expect(

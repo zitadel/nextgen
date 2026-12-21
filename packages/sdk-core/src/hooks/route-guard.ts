@@ -472,7 +472,7 @@ async function decideSignedOut(
   const visiting = LocalPath.at(url, window.location.origin);
   if (
     home.isRoute(visiting) ||
-    hasPendingSignIn(visiting?.query, navigation.pageQuery) ||
+    hasPendingSignIn(new URL(url, window.location.origin).searchParams, navigation.pageQuery) ||
     chain?.guards.has(key)
   ) {
     return { action: "open" };

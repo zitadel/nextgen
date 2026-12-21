@@ -2732,7 +2732,7 @@ export function decideEnsureAuthenticated(
 ): ZitadelEnsureDecision<ZitadelAuthState> {
   const loginPath = options.loginPath ?? "/login";
   const basePath = options.basePath ?? "";
-  assertLoginPath(loginPath);
+  const loginRoute = assertLoginPath(loginPath);
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {
@@ -2755,7 +2755,7 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const page = LocalPath.at(requested);
-  const login = assertLoginPath(loginPath).withNext(page);
+  const login = loginRoute.withNext(page);
   if (login.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
