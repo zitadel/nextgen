@@ -36,14 +36,14 @@ export type ScaffoldOptions = {
   readonly schemaProperties: Iterable<string>;
   /** Slug to write under; defaults to the provider's own. */
   readonly slug?: ConnectionSlug;
-  /** `$schema` pointer, relative to `.zitadel/idps/`. */
+  /** `$schema` pointer, relative to `.zitadel/connections/`. */
   readonly schemaRef?: string;
   /** Point the connection somewhere other than the vendor (local testing). */
   readonly endpoints?: ConnectionEndpoints;
 };
 
 export interface IdpProvider {
-  /** Default connection slug, and the name `--provider` takes. */
+  /** Default connection slug, and the name `zitadel connection add` takes. */
   readonly slug: ConnectionSlug;
   /** Written to the connection and shown on the sign-in button. */
   readonly displayName: DisplayName;
@@ -71,7 +71,7 @@ export interface IdpProvider {
    * the properties the target schema actually defines.
    */
   claimMapping(schemaProperties: Iterable<string>): Record<string, string>;
-  /** The document `auth-method sso enable` writes to `.zitadel/idps/<slug>.json`. */
+  /** The document `connection add` writes to `.zitadel/connections/<slug>.json`. */
   connection(options: ScaffoldOptions): Record<string, unknown>;
 }
 
@@ -107,7 +107,7 @@ export function credentialVariable(slug: string, suffix: string): string {
 
 /**
  * The `${{ NAME }}` reference written to a credential field, as
- * `idp-connection.json` requires: a whole-value placeholder, with no text
+ * `connection.json` requires: a whole-value placeholder, with no text
  * around it that would be rendered into the resolved credential.
  */
 export function variableReference(name: ClientIdVariable | ClientSecretVariable): string {

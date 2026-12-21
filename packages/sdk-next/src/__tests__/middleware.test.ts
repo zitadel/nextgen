@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contract/middleware";
@@ -22,6 +22,20 @@ const mockHeaders = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
   headers: vi.fn(() => Promise.resolve({ get: (name: string) => mockHeaders.get(name) ?? null })),
 }));
+
+// A cold import of auth.ts inside readAuth can consume the first test's entire timeout.
+const loadAuth = vi.hoisted(() => vi.fn());
+vi.mock("../auth.js", async (importOriginal) => {
+  loadAuth();
+  return importOriginal();
+});
+
+beforeAll(() => {
+  expect(
+    loadAuth,
+    "Import getAuth at module scope before the middleware tests run",
+  ).toHaveBeenCalled();
+});
 
 async function serve(
   url: string,
@@ -268,6 +282,18 @@ describe("a request with the internal auth header", () => {
   });
 });
 
+describe("a request with an internal header only the guards read", () => {
+  it.each(["x-zitadel-request-url", "x-zitadel-ensure-login-path"])(
+    "is refused for the %s header",
+    async (name) => {
+      const served = await serve("http://localhost:3000/", { headers: { [name]: "forged" } });
+
+      expect(served.status).toBe(400);
+      expect(served.body).toBe("Bad Request");
+    },
+  );
+});
+
 describe("proxied request headers", () => {
   it("reach the backend with the empty ones, without the hop-by-hop ones", async () => {
     let received: Record<string, string | string[] | undefined> = {};
@@ -400,5 +426,71 @@ describe("a login redirect", () => {
     expect(served.headers.get("location")).toBe(
       "http://localhost:3000/login?next=%2Fadmin%2Fusers%3Ftab%3Dopen",
     );
+  });
+});
+
+async function forwardedHeaders(
+  url: string,
+  options: ServeOptions,
+  nextConfig?: { basePath?: string },
+): Promise<Headers> {
+  const request = new NextRequest(url, { nextConfig });
+  const response = await zitadelMiddleware(request, options);
+  const forwarded = new Headers();
+  for (const [name, value] of response.headers) {
+    if (name.startsWith("x-middleware-request-")) {
+      forwarded.set(name.slice("x-middleware-request-".length), value);
+    }
+  }
+  return forwarded;
+}
+
+describe("the ensure headers", () => {
+  it("hands the request URL to the render", async () => {
+    const headers = await forwardedHeaders("http://localhost:3000/admin?tab=open", {
+      projectId: "project",
+    });
+
+    expect(headers.get("x-zitadel-request-url")).toBe("http://localhost:3000/admin?tab=open");
+  });
+
+  it("percent-encodes a loginPath with non-Latin characters", async () => {
+    const headers = await forwardedHeaders("http://localhost:3000/admin", {
+      projectId: "project",
+      loginPath: "/登录",
+    });
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe(encodeURI("/登录"));
+  });
+
+  it("leaves the basePath out of the loginPath it hands on", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/app/admin",
+      { projectId: "project", loginPath: "/app/login" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/login");
+    expect(headers.get("x-zitadel-ensure-base-path")).toBe("/app");
+  });
+
+  it("hands on a loginPath that is the basePath as the root", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/app/admin",
+      { projectId: "project", loginPath: "/app" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/");
+  });
+
+  it("does not take a longer path for the basePath", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/application/admin",
+      { projectId: "project", loginPath: "/application/login" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/application/login");
   });
 });

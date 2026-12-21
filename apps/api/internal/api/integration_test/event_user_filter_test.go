@@ -9,11 +9,13 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // TestListEventsByUser pins GET /events's user_id filter on real sign-ins:
@@ -50,7 +52,7 @@ func TestListEventsByUser(t *testing.T) {
 			InitialMembershipTeamID: &team.ID,
 			Attributes:              domain.CreateAttributes{*emailAttr},
 		}))
-		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: encodedHash}))
+		require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{ProjectID: project.ID, UserID: userID, EncodedHash: domaintest.Hashed(t, encodedHash)}))
 	}
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -214,7 +216,7 @@ func TestListEventsByUser(t *testing.T) {
 	t.Run("what someone else did to the user's session", func(t *testing.T) {
 		revoked, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{ProjectID: api.ProjectID(project.ID), SessionID: bobSession})
 		require.NoError(t, err)
-		require.IsType(t, &api.RevokeSessionNoContent{}, revoked, helpers.MustMarshal(t, revoked))
+		require.IsType(t, &api.RevokeSessionNoContent{}, revoked)
 
 		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(bob)})
 		assert.Subset(t, types(events), []string{"session.deleted", "auth.token.revoked"})

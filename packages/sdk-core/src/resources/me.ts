@@ -58,16 +58,26 @@ export const selfReadOperations = [
 ] as const;
 
 /**
- * The self-scoped operations that change data. They need a write helper before they can be exposed,
- * so the test lists them here until then.
+ * The self-scoped operations that change data and are exposed as an action of a hook. The `revoke`
+ * operation that ends another session is `revokeSession`, which is not self-scoped by its path.
+ */
+export const selfWriteOperations = [
+  "updateMyUser",
+  "updateMyPasskey",
+  "deleteMyPasskey",
+  "revokeMyConsent",
+  "revokeMyPersonalAccessToken",
+] as const;
+
+/**
+ * The self-scoped operations that change data and no hook exposes yet, each with the reason.
  */
 export const pendingWriteOperations = [
-  "updateMyUser",
   "revokeMySession",
   "revokeMyConsents",
-  "revokeMyConsent",
   "createMyPersonalAccessToken",
-  "revokeMyPersonalAccessToken",
+  "createMyPasskeyRegistration",
+  "completeMyPasskeyRegistration",
 ] as const;
 
 /**
@@ -113,10 +123,10 @@ class MissingConfigurationError extends Error {
 }
 
 /**
- * The request options of every self-scoped read. The session cookie is sent even when `proxyPath`
- * is an absolute URL on another origin, as `getSession()` sends it.
+ * The request options of every self-scoped read and write. The session cookie is sent even when `proxyPath`
+ * is an absolute URL on another origin.
  */
-const SELF_READ_INIT: RequestInit = { credentials: "include" };
+export const SELF_READ_INIT: RequestInit = { credentials: "include" };
 
 /**
  * The snapshot of every account read before any answer, which is also what a server renders.
@@ -264,8 +274,9 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
 /**
  * Makes account stores follow the signed-in user of a session store. When a settled answer names
  * another user than the previous settled answer, signed out to signed in, signed in to signed out,
- * or one user to another, every store that `stores` returns reads again. The session's first settled
- * answer only records the user, because an account store already reads on its own first subscribe,
+ * or one user to another, every store that `stores` returns reads again. When the session's first
+ * settled answer is signed out, the stores that hold data read again. Otherwise the first answer
+ * only records the user, because an account store already reads on its own first subscribe,
  * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
  *
  * @param session - The session store to follow.
@@ -276,7 +287,7 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
  */
 export function followSession(
   session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "subscribe">,
-  stores: () => Iterable<Pick<AnyAccountStore, "refresh">>,
+  stores: () => Iterable<Pick<AnyAccountStore, "getSnapshot" | "refresh">>,
 ): () => void {
   const seen: { user: string | null | undefined } = { user: undefined };
   return session.subscribe((snapshot) => {
@@ -286,11 +297,15 @@ export function followSession(
     }
     const previous = seen.user;
     seen.user = user;
-    if (previous === undefined || previous === user) {
+    if (previous === user || (previous === undefined && user !== null)) {
       return;
     }
     for (const store of stores()) {
-      void store.refresh();
+      // With no earlier answer to compare to, only a signed-out answer says something: data that a
+      // store already holds belongs to somebody who is no longer signed in.
+      if (previous !== undefined || (user === null && store.getSnapshot().data !== null)) {
+        void store.refresh();
+      }
     }
   });
 }
@@ -298,7 +313,7 @@ export function followSession(
 /**
  * Makes the page's account stores follow the page's session store, once per page.
  */
-function followPageSession(): void {
+function followSessionStore(): void {
   if (following.started) {
     return;
   }
@@ -306,6 +321,33 @@ function followPageSession(): void {
   followSession(sessionStore(), () => {
     return [...accountStores];
   });
+}
+
+/**
+ * The live stores of every self-scoped read, by operation name and options key: what an action
+ * reads again after it changes the data of that kind.
+ */
+const liveStores = new Map<string, Map<string, AnyAccountStore>>();
+
+/**
+ * Reads again every live store of the given self-scoped reads, whatever options each was built
+ * with, and waits for all of them. It never rejects, because a store's refresh does not.
+ *
+ * @param operations - The names of the reads whose stores to read again.
+ * @returns Once every store has its new answer.
+ *
+ * @internal
+ */
+export async function refreshSelfStores(
+  operations: readonly (typeof selfReadOperations)[number][],
+): Promise<void> {
+  const pending: Promise<unknown>[] = [];
+  for (const operation of operations) {
+    for (const store of liveStores.get(operation)?.values() ?? []) {
+      pending.push(store.refresh());
+    }
+  }
+  await Promise.all(pending);
 }
 
 /**
@@ -339,6 +381,7 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  */
 function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<K>> {
   const stores = new Map<string, ZitadelStore<ZitadelResourceSnapshot<Data<K>>>>();
+  liveStores.set(op, stores as unknown as Map<string, AnyAccountStore>);
   const server = loadingStore<ZitadelResourceSnapshot<Data<K>>>(loading);
   return (options) => {
     if (!onPage()) {
@@ -354,7 +397,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
     if (known) {
       return known;
     }
-    followPageSession();
+    followSessionStore();
     const definition: ZitadelStoreDefinition<ZitadelResourceSnapshot<Data<K>>> = {
       loading,
       read: async (project) => {
@@ -366,7 +409,6 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
-      readsOnSessionChange: false,
       mounted: () => {
         // A store released while a caller kept it comes back on that caller's next subscribe.
         if (!stores.has(key)) {

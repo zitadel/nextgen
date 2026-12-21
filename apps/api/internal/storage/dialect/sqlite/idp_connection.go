@@ -3,6 +3,8 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -34,6 +36,11 @@ const (
 FROM idp_connections c
 JOIN idp_connection_revisions r
   ON r.project_id = c.project_id AND r.connection_id = c.id`
+
+	// listIDPConnectionRevisionsByIDStmt reads pinned revisions by their
+	// primary key, the ids as a JSON array. No newest-revision conjunct: a
+	// pinned read must reach a superseded row.
+	listIDPConnectionRevisionsByIDStmt = idpConnectionQuery + ` WHERE r.project_id = ? AND r.id IN (SELECT value FROM json_each(?))`
 
 	// Nothing stores which revision is newest (ADR 063 §7), so a row is newest
 	// when no sibling of the same connection has a greater created_at. The
@@ -161,6 +168,23 @@ func (s idpConnectionStatements) GetIDPConnectionRevision(ctx context.Context, p
 		database.Equal(database.Col(domain.IDPConnectionFieldProjectID), projectID),
 		database.Equal(database.Col(domain.IDPConnectionFieldRevisionID), revisionID),
 	))
+}
+
+// ListIDPConnectionRevisionsByID implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error) {
+	ids, err := json.Marshal(revisionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode revision IDs: %w", err)
+	}
+	rows, err := s.client.Query(ctx, listIDPConnectionRevisionsByIDStmt, projectID, string(ids))
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	connections, err := collectRows(rows, scanIDPConnection)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return connections, nil
 }
 
 // ListIDPConnections implements [service.IDPConnectionStatements].

@@ -14,8 +14,13 @@ import {
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-import { copyEvents, downloadEvents } from "../export";
-import { filterCount, type ProjectEvent, type EventsSearch, VIEW_LABEL } from "../model";
+import { copyEvents, downloadEvents } from "@/features/events/export";
+import {
+  filterCount,
+  type ProjectEvent,
+  type EventsSearch,
+  VIEW_LABEL,
+} from "@/features/events/model";
 
 /** What Events' title row and the line under it hold, beside the search (`EventSearchField`). */
 
@@ -83,7 +88,7 @@ export function LiveStatus({ checkedAt }: { checkedAt: Date | undefined }) {
     : undefined;
 
   return (
-    <p role="status" className="text-muted-foreground mt-3 px-0 text-xs lg:px-2">
+    <p role="status" className="text-muted-foreground mt-3 text-xs">
       Live: new events appear at the top as they are recorded.{" "}
       {seconds === undefined
         ? "Reading…"

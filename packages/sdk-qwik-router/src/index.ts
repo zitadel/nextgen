@@ -17,7 +17,12 @@
  * @module
  */
 
-export { createZitadelOnRequest, getAuth } from "./server.js";
+export {
+  createZitadelOnRequest,
+  ensureAuthenticated,
+  ensureUnauthenticated,
+  getAuth,
+} from "./server.js";
 export type {
   ZitadelQwikRequestEvent,
   ZitadelQwikCookieValue,
@@ -27,6 +32,8 @@ export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/co
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export type {
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelAuthResult,
   ZitadelAuthSession,
   ZitadelAuthState,

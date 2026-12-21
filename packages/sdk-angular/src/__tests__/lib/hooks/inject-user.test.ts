@@ -8,7 +8,7 @@ import { applySession } from "@zitadel/api-mock";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { describe, expect } from "vitest";
 
-import { injectUser, type ZitadelUserResult } from "../../../public-api";
+import { injectUser, ZitadelUserService, type ZitadelUserResult } from "../../../public-api";
 
 const PROJECT_ID = "angular-user";
 
@@ -134,6 +134,13 @@ describe("injectUser()", () => {
       const names = fixture.nativeElement.querySelectorAll("[data-testid=name]");
       expect([...names].map((el: Element) => el.textContent)).toEqual(["Bob", "Bob", "Bob"]);
     });
+  });
+
+  it("shares its signals with ZitadelUserService in an environment injection context", () => {
+    const service = TestBed.inject(ZitadelUserService);
+    const hook = TestBed.runInInjectionContext(() => injectUser());
+
+    expect(hook.user).toBe(service.user);
   });
 
   it("renders the loading status on the server", async () => {

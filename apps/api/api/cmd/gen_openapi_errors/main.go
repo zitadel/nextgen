@@ -1378,7 +1378,7 @@ var remappedErrors = []string{
 var operationStatuses = map[string]map[string]int{
 	// A connection the server could not sign in with is the author's mistake
 	// here, and a server fault at sign-in.
-	"publishIdp": {"idp.endpoints_partial": http.StatusBadRequest},
+	"publishConnection": {"conn.endpoints_partial": http.StatusBadRequest},
 }
 
 // responseStatus is the status an operation answers a code with.
@@ -1436,13 +1436,19 @@ var operationExcludedErrors = map[string][]string{
 	// resolver turns a user schema the project does not hold into
 	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
 	// reaches the response.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid"},
+	// The analysis follows UserAction.Apply to every action, so it also picks
+	// up the errors of removing a passkey and ending sessions, which no flow
+	// runs.
+	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
 	// All are consumed in the state machine's sso branch: a missing
 	// connection becomes flow.invalid_action, an unavailable provider
 	// re-renders the step with error.sso_unavailable, and a parked row that is
 	// gone renders the step again. sch.not_found is remapped as for
 	// getFlowStep.
-	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid"},
+	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	// An administrator's removal asks for no proof; the analysis follows
+	// DeletePasskeyUserAction.Apply into the user's own checks.
+	"deleteUserPasskey": {"domain.ErrAuthAttemptUnmetAuthenticationRequirements", "domain.ErrUserSignInRequired"},
 	// The identifier lookup of the flow path turns a bound user schema the
 	// project does not hold into domain.ErrInternal (resolveIdentifier), so
 	// sch.not_found never reaches the response.
@@ -1454,7 +1460,7 @@ var operationExcludedErrors = map[string][]string{
 	// without openid, and a cleartext endpoint as req.invalid, so only the
 	// parse's own rule, the partial endpoint block, reaches the caller; any
 	// other parse refusal is reported as req.invalid.
-	"publishIdp": {
+	"publishConnection": {
 		"domain.ErrIDPEndpointCleartext",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",

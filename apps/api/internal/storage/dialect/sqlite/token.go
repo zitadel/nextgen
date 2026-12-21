@@ -94,7 +94,7 @@ func (ts tokenStatements) CreateToken(ctx context.Context, token *domain.Token) 
 		nullUnixNano(token.ExpiresAt),
 		now,
 		tokenOptionalString(&token.Name),
-		tokenOptionalString(&token.SecretHash),
+		tokenOptionalHash(token.SecretHash),
 		tokenOptionalString(&token.ClientID),
 	).Scan(&createdNano)
 	if err != nil {
@@ -253,7 +253,7 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 		expiresAtNano                    sql.NullInt64
 		tokenType                        string
 		createdNano                      int64
-		name, secretHash, clientID       sql.NullString
+		name, clientID                   sql.NullString
 	)
 	if err := rows.Scan(append([]any{
 		&token.ProjectID,
@@ -267,7 +267,7 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 		&expiresAtNano,
 		&createdNano,
 		&name,
-		&secretHash,
+		&token.SecretHash,
 		&clientID,
 	}, extra...)...); err != nil {
 		return nil, err
@@ -307,9 +307,6 @@ func scanTokenWith(rows *sql.Rows, extra ...any) (*domain.Token, error) {
 	if name.Valid {
 		token.Name = name.String
 	}
-	if secretHash.Valid {
-		token.SecretHash = secretHash.String
-	}
 	if clientID.Valid {
 		token.ClientID = clientID.String
 	}
@@ -331,6 +328,15 @@ func tokenSessionIDArg(sessionID *string) any {
 		return nil
 	}
 	return *sessionID
+}
+
+// tokenOptionalHash binds hash, or NULL when there is none, as
+// tokenOptionalString does for a string.
+func tokenOptionalHash(hash domain.Hashed) any {
+	if hash.IsZero() {
+		return nil
+	}
+	return hash
 }
 
 func tokenOptionalString(id *string) any {
@@ -428,12 +434,8 @@ var tokenSchema = database.NewSchema(map[domain.TokenField]database.FieldBinding
 	},
 	domain.TokenFieldSecretHash: {
 		SQLName: "secret_hash",
-		Accessor: func(t *domain.Token) any {
-			if t.SecretHash == "" {
-				return nil
-			}
-			return t.SecretHash
-		},
+		// No accessor: a cursor is JSON a client holds, and a hash never goes
+		// into it, so the column cannot back an order (EnsureOrderable).
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},

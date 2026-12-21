@@ -42,7 +42,7 @@ const POINTER_KIND_LABELS: Record<ReleasePointerKind, { label: string; noun: str
   schema: { label: "User schemas", noun: "schema" },
   flow_definition: { label: "Login flows", noun: "definition" },
   branding: { label: "Branding", noun: "branding" },
-  idp: { label: "Identity providers", noun: "connection" },
+  idp: { label: "Connections", noun: "connection" },
   application: { label: "Applications", noun: "application" },
   policy: { label: "Policies", noun: "policy" },
   oauth: { label: "OAuth settings", noun: "settings" },
@@ -111,7 +111,7 @@ export async function resolvePointer(
         return { ...base, name: handleName(pointer), document: body.oauth };
       }
       case "idp": {
-        const body = await api.getIdpRevision(projectId, pointer.revision_id);
+        const body = await api.getConnectionRevision(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.definition };
       }
       case "application": {

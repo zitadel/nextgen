@@ -3,6 +3,11 @@ import "server-only";
 import { getZitadelConfig } from "@zitadel/sdk-core/config";
 import {
   checkOpaqueSessionToken,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ZitadelRuntimeError,
+  type ZitadelEnsureAuthenticatedOptions,
+  type ZitadelEnsureUnauthenticatedOptions,
   jwtNamesProject,
   type ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
@@ -10,7 +15,7 @@ import { joinURL } from "ufo";
 import { headers } from "next/headers";
 import { cache } from "react";
 
-import type { ZitadelAuthResult, ZitadelMiddlewareOptions } from "./types.js";
+import type { ZitadelAuthResult, ZitadelAuthState, ZitadelMiddlewareOptions } from "./types.js";
 
 import { isJwtShaped, verifyJwt } from "./lib/jwt.js";
 
@@ -60,6 +65,114 @@ const checkOpaqueSession = cache(
   (token: string, issuerUrl: string, timeoutMs: number, projectId: string) =>
     checkOpaqueSessionToken({ token, issuerUrl, timeoutMs, projectId }),
 );
+
+/**
+ * The auth state of a request and whether the backend gave no verdict on its session.
+ */
+interface ZitadelAuthRead {
+  /**
+   * The auth state, signed out when the session could not be verified.
+   */
+  readonly auth: ZitadelAuthResult;
+  /**
+   * Whether the backend gave no verdict on an opaque session token, the same case `resolveSession` reports as `undecided`.
+   */
+  readonly undecided: boolean;
+}
+
+/**
+ * Reads and verifies the auth state of the current request, and reports whether it could be judged.
+ *
+ * @param options - Verification settings, which must match the middleware's.
+ * @returns The auth state and whether the backend gave no verdict.
+ */
+async function readAuth(options: ZitadelAuthOptions): Promise<ZitadelAuthRead> {
+  const headerStore = await headers();
+  const token = headerStore.get("x-zitadel-auth-token");
+
+  if (!token) {
+    return { auth: { isAuthenticated: false, session: null }, undecided: false };
+  }
+
+  const {
+    allowedAlgorithms = ["RS256", "ES256"] as const,
+    clockSkewMs = 5000,
+    audience,
+    allowedTokenTypes = ["JWT", "at+JWT"],
+    jwksTimeoutMs,
+    opaqueTokenTimeoutMs = 5000,
+  } = options;
+  const { url, projectId } = authConnection(options);
+
+  if (!projectId) {
+    warnMissingProject();
+    return { auth: { isAuthenticated: false, session: null }, undecided: false };
+  }
+
+  if (isJwtShaped(token)) {
+    const payload = await verifyJwt(token, {
+      issuerUrl: url,
+      allowedAlgorithms,
+      clockSkewMs,
+      audience,
+      allowedTokenTypes,
+      jwksTimeoutMs,
+    });
+
+    if (payload?.sub && jwtNamesProject(payload, projectId)) {
+      return {
+        undecided: false,
+        auth: {
+          isAuthenticated: true,
+          session: {
+            userId: payload.sub,
+            identifier: payload.email ?? null,
+            identifierProperty: null,
+            display: payload.name ?? null,
+            token,
+          },
+        },
+      };
+    }
+
+    if (payload?.sub) {
+      // Verified, but issued for another project: not a user of this one.
+      return { auth: { isAuthenticated: false, session: null }, undecided: false };
+    }
+
+    console.warn(
+      "[zitadel] getAuth(): rejected an x-zitadel-auth-token header that failed JWT " +
+        "verification. If this route is not covered by the middleware matcher, this was " +
+        "a forged client header; otherwise check that getAuth() and the middleware use the " +
+        `same verification options and that the JWKS endpoint at ${joinURL(url, "/auth/keys")} is reachable.`,
+    );
+    return { auth: { isAuthenticated: false, session: null }, undecided: false };
+  }
+
+  // A refused session, an anonymous one and one of another project read as
+  // signed out here. So does a check without a verdict, which
+  // `checkOpaqueSessionToken` logs with its cause.
+  const check = await checkOpaqueSession(token, url, opaqueTokenTimeoutMs, projectId);
+  if (check.verdict === "live" && check.session.userId) {
+    return {
+      undecided: false,
+      auth: {
+        isAuthenticated: true,
+        session: {
+          userId: check.session.userId,
+          identifier: check.session.identifier,
+          identifierProperty: check.session.identifierProperty,
+          display: check.session.display,
+          token,
+        },
+      },
+    };
+  }
+  return {
+    auth: { isAuthenticated: false, session: null },
+    undecided: check.verdict === "undecided",
+  };
+}
 
 /**
  * Reads and verifies the auth state in a React Server Component or a Next.js Route Handler.
@@ -142,82 +255,145 @@ const checkOpaqueSession = cache(
  * ```
  */
 export async function getAuth(options: ZitadelAuthOptions = {}): Promise<ZitadelAuthResult> {
-  const headerStore = await headers();
-  const token = headerStore.get("x-zitadel-auth-token");
+  return (await readAuth(options)).auth;
+}
 
-  if (!token) {
-    return { isAuthenticated: false, session: null };
+/**
+ * Stops a signed-out request in a Server Component, Route Handler or Server Action, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `redirect()` from
+ * `next/navigation` to {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in
+ * `next`.
+ *
+ * That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render on the
+ * internal `x-zitadel-ensure-login-path` header, and to `/login` when neither sets one. Next.js adds the
+ * `basePath` of the app to the target of `redirect()`, so the middleware leaves it out of the `loginPath` it
+ * hands on, and an explicit `loginPath` here leaves it out too. The middleware also hands on the `basePath` on
+ * `x-zitadel-ensure-base-path`, for {@link ZitadelEnsureAuthenticatedOptions.basePath}.
+ *
+ * `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose.
+ * When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because
+ * Next.js cannot answer `503` from a page. The middleware hands the visited URL to the render on the internal
+ * `x-zitadel-request-url` header, so the middleware `matcher` must cover the route, as it must for {@link getAuth}.
+ *
+ * Naming: Reads the request from the async context that Next.js provides, so it takes no request argument and is
+ * async, like {@link getAuth}.
+ *
+ * @param options - The sign-in page, and the verification settings of {@link getAuth}.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path, and `E_ZITADEL_ENSURE_SESSION_UNKNOWN` when the session could not be judged.
+ * @example
+ * ```tsx
+ * import { ensureAuthenticated } from "@zitadel/sdk-next/server";
+ *
+ * export default async function Page() {
+ *   const { session } = await ensureAuthenticated();
+ *   return <p>Hello {session.userId}</p>;
+ * }
+ * ```
+ * @see {@link getAuth}
+ */
+export async function ensureAuthenticated(
+  options: ZitadelAuthOptions & ZitadelEnsureAuthenticatedOptions = {},
+): Promise<ZitadelAuthState> {
+  const { auth, undecided } = await readAuth(options);
+  const decision = decideEnsureAuthenticated(
+    { auth, undecided, url: await requestUrl() },
+    {
+      loginPath: options.loginPath ?? (await requestLoginPath()),
+      basePath: options.basePath ?? (await requestBasePath()),
+      pageUrl: options.pageUrl,
+    },
+  );
+  if (decision.action === "redirect") {
+    const { redirect } = await import("next/navigation");
+    return redirect(decision.to);
   }
-
-  const {
-    allowedAlgorithms = ["RS256", "ES256"] as const,
-    clockSkewMs = 5000,
-    audience,
-    allowedTokenTypes = ["JWT", "at+JWT"],
-    jwksTimeoutMs,
-    opaqueTokenTimeoutMs = 5000,
-  } = options;
-  const { url, projectId } = authConnection(options);
-
-  if (!projectId) {
-    warnMissingProject();
-    return { isAuthenticated: false, session: null };
-  }
-
-  if (isJwtShaped(token)) {
-    const payload = await verifyJwt(token, {
-      issuerUrl: url,
-      allowedAlgorithms,
-      clockSkewMs,
-      audience,
-      allowedTokenTypes,
-      jwksTimeoutMs,
-    });
-
-    if (payload?.sub && jwtNamesProject(payload, projectId)) {
-      return {
-        isAuthenticated: true,
-        session: {
-          userId: payload.sub,
-          identifier: payload.email ?? null,
-          identifierProperty: null,
-          display: payload.name ?? null,
-          token,
-        },
-      };
-    }
-
-    if (payload?.sub) {
-      // Verified, but issued for another project: not a user of this one.
-      return { isAuthenticated: false, session: null };
-    }
-
-    console.warn(
-      "[zitadel] getAuth(): rejected an x-zitadel-auth-token header that failed JWT " +
-        "verification. If this route is not covered by the middleware matcher, this was " +
-        "a forged client header; otherwise check that getAuth() and the middleware use the " +
-        `same verification options and that the JWKS endpoint at ${joinURL(url, "/auth/keys")} is reachable.`,
+  if (decision.action === "unavailable") {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_SESSION_UNKNOWN",
+      "ensureAuthenticated() could not tell whether a user is signed in, so it did not redirect. Catch this error in a Route Handler to answer 503, or let the error boundary show it.",
     );
-    return { isAuthenticated: false, session: null };
   }
+  return decision.auth;
+}
 
-  // A refused session, an anonymous one and one of another project read as
-  // signed out here. So does a check without a verdict, which
-  // `checkOpaqueSessionToken` logs with its cause.
-  const check = await checkOpaqueSession(token, url, opaqueTokenTimeoutMs, projectId);
-  if (check.verdict === "live" && check.session.userId) {
-    return {
-      isAuthenticated: true,
-      session: {
-        userId: check.session.userId,
-        identifier: check.session.identifier,
-        identifierProperty: check.session.identifierProperty,
-        display: check.session.display,
-        token,
-      },
-    };
+/**
+ * Stops a signed-in request in a Server Component, Route Handler or Server Action of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `redirect()` from `next/navigation` to
+ * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending (`auth_request` or
+ * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
+ *
+ * @param options - The page a signed-in visitor is sent to, and the verification settings of {@link getAuth}.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```tsx
+ * import { ZitadelLogin } from "@zitadel/sdk-next/components";
+ * import { ensureUnauthenticated } from "@zitadel/sdk-next/server";
+ *
+ * export default async function Page() {
+ *   await ensureUnauthenticated();
+ *   return <ZitadelLogin />;
+ * }
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export async function ensureUnauthenticated(
+  options: ZitadelAuthOptions & ZitadelEnsureUnauthenticatedOptions = {},
+): Promise<void> {
+  const { auth, undecided } = await readAuth(options);
+  const decision = decideEnsureUnauthenticated(
+    { auth, undecided, url: await requestUrl() },
+    {
+      redirectTo: options.redirectTo,
+      basePath: options.basePath ?? (await requestBasePath()),
+      pageUrl: options.pageUrl,
+    },
+  );
+  if (decision.action === "redirect") {
+    const { redirect } = await import("next/navigation");
+    redirect(decision.to);
   }
-  return { isAuthenticated: false, session: null };
+}
+
+/**
+ * Reads the URL of the visited page that the middleware hands to the render.
+ *
+ * @returns The visited URL.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_REQUEST_URL_MISSING` when the middleware did not run on this route.
+ */
+async function requestUrl(): Promise<string> {
+  const visitedUrl = (await headers()).get("x-zitadel-request-url");
+  if (visitedUrl === null) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_REQUEST_URL_MISSING",
+      "ensureAuthenticated() and ensureUnauthenticated() found no request URL, because the middleware did not run on this route. Add the route to the middleware matcher.",
+    );
+  }
+  return visitedUrl;
+}
+
+/**
+ * Reads the base path of the app that the middleware hands to the render.
+ *
+ * @returns The base path, or `undefined` when the middleware did not run on this route, so the default applies.
+ */
+async function requestBasePath(): Promise<string | undefined> {
+  const encoded = (await headers()).get("x-zitadel-ensure-base-path");
+  return encoded === null ? undefined : decodeURI(encoded);
+}
+
+/**
+ * Reads the login path of the middleware that the middleware hands to the render.
+ *
+ * @returns The login path of the middleware, or `undefined` when the middleware did not run on this route, so the default applies.
+ */
+async function requestLoginPath(): Promise<string | undefined> {
+  const encoded = (await headers()).get("x-zitadel-ensure-login-path");
+  return encoded === null ? undefined : decodeURI(encoded);
 }
 
 /**

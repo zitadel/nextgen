@@ -9,6 +9,7 @@ import {
   type ZitadelResourceOptions,
   type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
+  type ZitadelActionsOf,
   type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
 
@@ -77,7 +78,7 @@ function insideComponent(): boolean {
 }
 
 /**
- * Binds one store to React: its snapshot, and `refresh`.
+ * Binds one store to React: its snapshot, `refresh` and the store's actions.
  *
  * React's `useSyncExternalStore` is the framework's lifecycle here: it subscribes once the component
  * has mounted, so the binding connects at once, and it unsubscribes when the component goes. It
@@ -85,12 +86,12 @@ function insideComponent(): boolean {
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
- * @returns The snapshot's fields and `refresh`.
+ * @returns The snapshot's fields, `refresh` and the actions, if the store has any.
  */
-function useBindStore<S extends object>(
+function useBindStore<S extends object, A extends object>(
   hook: string,
-  store: ZitadelBindableStore<S>,
-): ZitadelResourceResult<S> {
+  store: ZitadelBindableStore<S, A>,
+): ZitadelResourceResult<S, A> {
   requireHookContext(hook, insideComponent());
   const binding = useMemo(() => createResourceBinding(store), [store]);
   const subscribe = useCallback(
@@ -130,12 +131,12 @@ function useBindStore<S extends object>(
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`, in the form this framework reads.
+ * @returns The resource's fields, `refresh` and its actions, in the form this framework reads.
  */
 export function useBindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
-): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
+): ZitadelResourceResult<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>> {
   return useBindStore(hook, resourceStore(kind, options));
 }

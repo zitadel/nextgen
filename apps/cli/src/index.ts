@@ -4,12 +4,12 @@ import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/bui
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
 import ApplicationCreate from "./cli/commands/application/create";
-import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
-import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
-import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
-import AuthMethodPasswordEnable from "./cli/commands/auth-method/password/enable";
-import AuthMethodSsoDisable from "./cli/commands/auth-method/sso/disable";
-import AuthMethodSsoEnable from "./cli/commands/auth-method/sso/enable";
+import SignInPasskeyDisable from "./cli/commands/sign-in/passkey/disable";
+import SignInPasskeyEnable from "./cli/commands/sign-in/passkey/enable";
+import SignInPasswordDisable from "./cli/commands/sign-in/password/disable";
+import SignInPasswordEnable from "./cli/commands/sign-in/password/enable";
+import ConnectionRemove from "./cli/commands/connection/remove";
+import ConnectionAdd from "./cli/commands/connection/add";
 import BrandingEject from "./cli/commands/branding/eject";
 import PolicyTest from "./cli/commands/policy/test";
 import Claim from "./cli/commands/claim";
@@ -98,12 +98,12 @@ export const WORKFLOW_COMMANDS = {
   status: Status,
   stop: Stop,
   upgrade: Upgrade,
-  "auth-method:password:enable": AuthMethodPasswordEnable,
-  "auth-method:password:disable": AuthMethodPasswordDisable,
-  "auth-method:passkey:enable": AuthMethodPasskeyEnable,
-  "auth-method:passkey:disable": AuthMethodPasskeyDisable,
-  "auth-method:sso:enable": AuthMethodSsoEnable,
-  "auth-method:sso:disable": AuthMethodSsoDisable,
+  "sign-in:password:enable": SignInPasswordEnable,
+  "sign-in:password:disable": SignInPasswordDisable,
+  "sign-in:passkey:enable": SignInPasskeyEnable,
+  "sign-in:passkey:disable": SignInPasskeyDisable,
+  "connection:add": ConnectionAdd,
+  "connection:remove": ConnectionRemove,
   "api:ls": ApiLs,
   "application:create": ApplicationCreate,
   "branding:eject": BrandingEject,
