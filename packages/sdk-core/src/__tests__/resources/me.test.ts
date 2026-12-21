@@ -1,7 +1,6 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { operations } from "@zitadel/api/generated/operations";
 import { applySession } from "@zitadel/api-mock";
-import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
