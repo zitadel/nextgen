@@ -680,7 +680,7 @@ export function createSelfHandlers(): SelfHandlers {
     // A session cookie may end its own session, or another one of the person's. A request with a
     // bearer, or the `me` path, belongs to the platform handlers, so this one falls through.
     http.delete("*/projects/:project_id/sessions/:session_id", ({ params, request }) => {
-      if (params.session_id === "me" || request.headers.has("authorization")) {
+      if (params.session_id === "me" || (request.headers.get("authorization") ?? "") !== "") {
         return undefined;
       }
       const access = writeAccess(request, String(params.project_id));

@@ -14,6 +14,19 @@ import { refreshSelfStores, SELF_READ_INIT } from "./me.js";
 const CSRF_HEADER = "X-Zitadel-CSRF";
 
 /**
+ * The header a bearer token travels in.
+ */
+const AUTHORIZATION_HEADER = "Authorization";
+
+/**
+ * An empty `Authorization` header. The client sends the project's publishable key as the bearer on
+ * every request that sets no `Authorization` header of its own, and a route that also accepts a
+ * bearer, such as ending a session, answers `403` to that key instead of using the session cookie.
+ * An account write belongs to the cookie, so it sets the header empty and the client leaves it be.
+ */
+const NO_BEARER = "";
+
+/**
  * The options of `remove()` on a passkey list.
  *
  * @example
@@ -198,7 +211,10 @@ async function attempt<T>(
     return await run({
       api,
       projectId,
-      init: { ...SELF_READ_INIT, headers: { [CSRF_HEADER]: csrf_token } },
+      init: {
+        ...SELF_READ_INIT,
+        headers: { [CSRF_HEADER]: csrf_token, [AUTHORIZATION_HEADER]: NO_BEARER },
+      },
     });
   } catch (error) {
     throw failure(error);

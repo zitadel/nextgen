@@ -86,6 +86,24 @@ describe("account actions", () => {
   );
 
   onPage(
+    "a write sends no bearer even when the project has a publishable key",
+    async ({ server, requests }) => {
+      configureZitadel({ ...PROJECT, publishableKey: "pk_test" });
+      server.use(
+        http.delete(
+          `${BASE}/users/me/consents/consent-1`,
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+      );
+
+      await resourceStore("myConsents").actions?.remove("consent-1");
+
+      const sent = requests.find((request) => request.method === "DELETE");
+      expect(sent?.headers.get("Authorization")).toBe("");
+    },
+  );
+
+  onPage(
     "refreshes every live store of the kind, whatever its options",
     async ({ server, requests }) => {
       configureZitadel(PROJECT);
