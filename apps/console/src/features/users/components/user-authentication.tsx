@@ -13,7 +13,7 @@ import {
 import { InvitationCreatedDialog } from "@/features/invitations/components/invitation-created";
 import type { CreatedInvitation, Invitation } from "@/features/invitations/model";
 import { formatDate, formatDateTime } from "@/lib/date";
-import { hasNoSignInMethod } from "../model";
+import { hasNoSignInMethod } from "@/features/users/model";
 import { UserActivationInvite } from "./user-activation-invite";
 
 /**
