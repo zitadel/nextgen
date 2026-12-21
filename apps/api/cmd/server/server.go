@@ -882,16 +882,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
-	httpServer := &http.Server{
-		Addr:              cfg.Server.Address,
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
-	}
-
-	servers, err := listeners(cfg.Server.TLS, httpServer)
+	servers, err := listeners(cfg.Server, func(address string) *http.Server {
+		return &http.Server{
+			Addr:              address,
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
+		}
+	})
 	if err != nil {
 		return fmt.Errorf("failed to set up TLS: %w", err)
 	}

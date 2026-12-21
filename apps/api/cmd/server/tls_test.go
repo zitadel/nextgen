@@ -50,28 +50,34 @@ func TestTLSConfigValidate(t *testing.T) {
 func TestListeners(t *testing.T) {
 	t.Parallel()
 	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
-	secure := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443"}
-	plain := &http.Server{Addr: ":8080", Handler: http.NotFoundHandler(), IdleTimeout: time.Minute}
+	newServer := func(address string) *http.Server {
+		return &http.Server{Addr: address, Handler: http.NotFoundHandler(), IdleTimeout: time.Minute}
+	}
+	cfg := ServerConfig{Address: ":8080"}
 
-	only, err := listeners(TLSConfig{}, plain)
+	only, err := listeners(cfg, newServer)
 	require.NoError(t, err)
-	assert.Equal(t, []*http.Server{plain}, only, "plain only by default")
+	require.Len(t, only, 1, "plain only by default")
+	assert.Equal(t, ":8080", only[0].Addr)
+	assert.Nil(t, only[0].TLSConfig)
 
-	both, err := listeners(secure, plain)
+	cfg.TLS = TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443"}
+	both, err := listeners(cfg, newServer)
 	require.NoError(t, err)
 	require.Len(t, both, 2)
-	assert.Same(t, plain, both[0])
+	assert.Equal(t, ":8080", both[0].Addr)
 	assert.Equal(t, ":8443", both[1].Addr)
 	assert.NotNil(t, both[1].TLSConfig)
-	assert.Equal(t, time.Minute, both[1].IdleTimeout, "the HTTPS server takes the plain one's timeouts")
+	assert.Equal(t, time.Minute, both[1].IdleTimeout, "the HTTPS server is built like the plain one")
 
-	secure.PlainDisabled = true
-	httpsOnly, err := listeners(secure, plain)
+	cfg.TLS.PlainDisabled = true
+	httpsOnly, err := listeners(cfg, newServer)
 	require.NoError(t, err)
 	require.Len(t, httpsOnly, 1)
 	assert.Equal(t, ":8443", httpsOnly[0].Addr)
 
-	_, err = listeners(TLSConfig{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key"}, plain)
+	cfg.TLS = TLSConfig{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key", Address: ":8443"}
+	_, err = listeners(cfg, newServer)
 	assert.Error(t, err)
 }
 
@@ -79,10 +85,14 @@ func TestServerAnswersOverHTTPSAndPlain(t *testing.T) {
 	t.Parallel()
 	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
 	plainAddress, secureAddress := freeAddress(t), freeAddress(t)
-	plain := &http.Server{Addr: plainAddress, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, "hello")
-	})}
-	servers, err := listeners(TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: secureAddress}, plain)
+	servers, err := listeners(ServerConfig{
+		Address: plainAddress,
+		TLS:     TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: secureAddress},
+	}, func(address string) *http.Server {
+		return &http.Server{Addr: address, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, "hello")
+		})}
+	})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

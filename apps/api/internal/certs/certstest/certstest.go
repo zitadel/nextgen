@@ -32,6 +32,13 @@ func WriteExpired(t *testing.T, dir, commonName string) (certFile, keyFile strin
 	return write(t, dir, commonName, time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour))
 }
 
+// WriteNotYetValid is Write for a certificate that becomes valid in an hour,
+// as one does when the issuer's clock is ahead of this one's.
+func WriteNotYetValid(t *testing.T, dir, commonName string) (certFile, keyFile string) {
+	t.Helper()
+	return write(t, dir, commonName, time.Now().Add(time.Hour), time.Now().Add(2*time.Hour))
+}
+
 func write(t *testing.T, dir, commonName string, notBefore, notAfter time.Time) (string, string) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

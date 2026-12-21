@@ -27,6 +27,8 @@ type Reloader struct {
 	current atomic.Pointer[loaded]
 	// reloading lets one handshake reload at a time.
 	reloading sync.Mutex
+	// unreadable is set while the files cannot be read, so that is logged once.
+	unreadable atomic.Bool
 }
 
 // loaded is the certificate in service and the stamps of the files it was
@@ -36,19 +38,21 @@ type loaded struct {
 	stamp stamp
 }
 
-// stamp identifies the content of the two files without reading it.
+// stamp identifies the content of the two files without reading it: a file
+// that is replaced, rewritten or resized has another size or modification time.
 type stamp struct {
-	cert os.FileInfo
-	key  os.FileInfo
+	certSize, keySize int64
+	certTime, keyTime int64
 }
 
-// sameAs reports whether neither file was replaced, resized or touched.
-func (s stamp) sameAs(other stamp) bool {
-	return sameFile(s.cert, other.cert) && sameFile(s.key, other.key)
-}
-
-func sameFile(a, b os.FileInfo) bool {
-	return os.SameFile(a, b) && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
+// stampOf takes the stamps of the two files.
+func stampOf(certInfo, keyInfo os.FileInfo) stamp {
+	return stamp{
+		certSize: certInfo.Size(),
+		keySize:  keyInfo.Size(),
+		certTime: certInfo.ModTime().UnixNano(),
+		keyTime:  keyInfo.ModTime().UnixNano(),
+	}
 }
 
 // NewReloader loads the pair once and fails when it cannot, so a wrong path or
@@ -87,7 +91,17 @@ func (r *Reloader) certificate() *tls.Certificate {
 // service was read from.
 func (r *Reloader) changed() bool {
 	now, err := r.stat()
-	return err == nil && !now.sameAs(r.current.Load().stamp)
+	if err != nil {
+		// Files that cannot be read keep the certificate in service. Say so once
+		// when they vanish, not on every handshake.
+		if r.unreadable.CompareAndSwap(false, true) {
+			slog.Warn("certificate files cannot be read, keeping the last good one",
+				slog.String("cert_file", r.certFile), slog.String("key_file", r.keyFile), slog.Any("error", err))
+		}
+		return false
+	}
+	r.unreadable.Store(false)
+	return now != r.current.Load().stamp
 }
 
 // refresh reloads the pair, once for all the handshakes that saw it change.
@@ -113,7 +127,7 @@ func (r *Reloader) stat() (stamp, error) {
 	if err != nil {
 		return stamp{}, fmt.Errorf("read key file: %w", err)
 	}
-	return stamp{cert: certInfo, key: keyInfo}, nil
+	return stampOf(certInfo, keyInfo), nil
 }
 
 // load reads the pair and puts it in service. The stamps are taken before the
@@ -127,7 +141,7 @@ func (r *Reloader) load() error {
 	}
 	cert, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
 	if err == nil {
-		err = validNow(&cert)
+		err = notExpired(&cert)
 	}
 	if err != nil {
 		if previous := r.current.Load(); previous != nil {
@@ -136,21 +150,23 @@ func (r *Reloader) load() error {
 		return fmt.Errorf("load certificate and key: %w", err)
 	}
 	r.current.Store(&loaded{cert: &cert, stamp: taken})
+	slog.Info("certificate loaded", slog.String("cert_file", r.certFile),
+		slog.Time("not_after", cert.Leaf.NotAfter))
 	return nil
 }
 
-// validNow refuses a certificate that has expired or is not yet valid, so a
-// renewal that arrives unusable does not replace one that still works.
-func validNow(cert *tls.Certificate) error {
+// notExpired refuses a certificate that has expired, so a renewal that arrives
+// unusable does not replace one that still works. It sets the leaf. A start
+// date in the future is not refused: it depends on the clock, which a load
+// does not retry, and a peer with the right time accepts the certificate once
+// its time has come.
+func notExpired(cert *tls.Certificate) error {
 	leaf, err := x509.ParseCertificate(cert.Certificate[0])
 	if err != nil {
 		return err
 	}
-	now := time.Now()
-	if now.Before(leaf.NotBefore) {
-		return fmt.Errorf("certificate is not valid before %s", leaf.NotBefore.UTC().Format(time.RFC3339))
-	}
-	if now.After(leaf.NotAfter) {
+	cert.Leaf = leaf
+	if time.Now().After(leaf.NotAfter) {
 		return errors.New("certificate expired " + leaf.NotAfter.UTC().Format(time.RFC3339))
 	}
 	return nil

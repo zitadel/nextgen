@@ -143,16 +143,48 @@ func TestReloaderTriesABadPairOncePerChange(t *testing.T) {
 	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
 	r, err := certs.NewReloader(certFile, keyFile)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate"), 0o600))
-	future := time.Now().Add(time.Minute)
-	require.NoError(t, os.Chtimes(certFile, future, future))
 
-	// Fixing the file afterwards, with its time unchanged, must not matter: the
-	// bad pair was tried and is not read again until a file changes.
+	// The renewed certificate arrives with the wrong key, so the load fails.
+	// Its bad stand-in has the renewed certificate's size, and both are stamped
+	// at the same time.
+	secondCert, secondKey := certstest.Write(t, t.TempDir(), "second")
+	second, err := os.ReadFile(secondCert)
+	require.NoError(t, err)
+	secondKeyPEM, err := os.ReadFile(secondKey)
+	require.NoError(t, err)
+	at := time.Now().Add(time.Minute)
+	require.NoError(t, os.WriteFile(certFile, make([]byte, len(second)), 0o600))
+	require.NoError(t, os.Chtimes(certFile, at, at))
+	require.NoError(t, os.WriteFile(keyFile, secondKeyPEM, 0o600))
+	require.NoError(t, os.Chtimes(keyFile, at, at))
+	require.Equal(t, "first", commonName(t, r))
+
+	// The renewed certificate now replaces the stand-in without changing its
+	// size or time. The pair was tried at those stamps, so it is not tried again
+	// until a file changes.
+	require.NoError(t, os.WriteFile(certFile, second, 0o600))
+	require.NoError(t, os.Chtimes(certFile, at, at))
 	assert.Equal(t, "first", commonName(t, r))
-	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate either"), 0o600))
-	require.NoError(t, os.Chtimes(certFile, future, future))
-	assert.Equal(t, "first", commonName(t, r))
+}
+
+func TestReloaderServesACertificateThatIsNotValidYet(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	// An issuer whose clock is ahead gives a start date still to come. Refusing
+	// it would not be retried, as the files do not change when the time passes.
+	soonCert, soonKey := certstest.WriteNotYetValid(t, t.TempDir(), "soon")
+	for from, to := range map[string]string{soonCert: certFile, soonKey: keyFile} {
+		content, err := os.ReadFile(from)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(to, content, 0o600))
+		later := time.Now().Add(time.Minute)
+		require.NoError(t, os.Chtimes(to, later, later))
+	}
+
+	assert.Equal(t, "soon", commonName(t, r))
 }
 
 func TestReloaderLoadsAPairWrittenDuringAFailedLoad(t *testing.T) {

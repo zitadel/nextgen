@@ -37,27 +37,22 @@ func (c TLSConfig) Validate() error {
 	return nil
 }
 
-// listeners is the servers to run: plain, unless it is turned off, and an HTTPS
-// one with plain's handler and timeouts when a certificate is configured.
-func listeners(cfg TLSConfig, plain *http.Server) ([]*http.Server, error) {
+// listeners is the servers to run: the plain one on server.address, unless it
+// is turned off, and an HTTPS one on server.tls.address when a certificate is
+// configured. newServer gives each the handler and timeouts they share.
+func listeners(cfg ServerConfig, newServer func(address string) *http.Server) ([]*http.Server, error) {
 	var servers []*http.Server
-	if !cfg.PlainDisabled {
-		servers = append(servers, plain)
+	if !cfg.TLS.PlainDisabled {
+		servers = append(servers, newServer(cfg.Address))
 	}
-	if !cfg.Enabled() {
+	if !cfg.TLS.Enabled() {
 		return servers, nil
 	}
-	tlsConfig, err := cfg.Server()
+	tlsConfig, err := cfg.TLS.Server()
 	if err != nil {
 		return nil, err
 	}
-	return append(servers, &http.Server{
-		Addr:              cfg.Address,
-		Handler:           plain.Handler,
-		ReadHeaderTimeout: plain.ReadHeaderTimeout,
-		ReadTimeout:       plain.ReadTimeout,
-		WriteTimeout:      plain.WriteTimeout,
-		IdleTimeout:       plain.IdleTimeout,
-		TLSConfig:         tlsConfig,
-	}), nil
+	secure := newServer(cfg.TLS.Address)
+	secure.TLSConfig = tlsConfig
+	return append(servers, secure), nil
 }

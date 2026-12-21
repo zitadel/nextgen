@@ -60,6 +60,9 @@ func (c Config) minVersion() (uint16, error) {
 // certificate, following it as it is renewed. It fails when the files cannot
 // be loaded, so a wrong path stops the start instead of every handshake.
 func (c Config) Server() (*tls.Config, error) {
+	if !c.Enabled() {
+		return nil, errors.New("no certificate is configured")
+	}
 	minVersion, err := c.minVersion()
 	if err != nil {
 		return nil, err

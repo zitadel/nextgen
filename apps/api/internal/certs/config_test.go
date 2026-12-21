@@ -41,6 +41,12 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
+func TestConfigServerRefusesAnUnsetCertificate(t *testing.T) {
+	t.Parallel()
+	_, err := certs.Config{}.Server()
+	assert.ErrorContains(t, err, "no certificate is configured")
+}
+
 func TestConfigServerRefusesMissingFiles(t *testing.T) {
 	t.Parallel()
 	_, err := certs.Config{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key"}.Server()
