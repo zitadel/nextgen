@@ -124,25 +124,39 @@ describe("account actions", () => {
     expect(await sent?.clone().json()).toEqual({ name: "Work laptop" });
   });
 
-  onPage("remove() on passkeys also refreshes the sessions", async ({ server, requests }) => {
-    configureZitadel(PROJECT);
-    server.use(
-      http.delete(`${BASE}/users/me/passkeys/pk-1`, () => new HttpResponse(null, { status: 204 })),
-    );
-    const sessions = resourceStore("mySessions");
-    const stop = sessions.subscribe(() => {});
-    await vi.waitFor(() => {
-      expect(sessions.getSnapshot().status).toBe("ready");
-    });
-    const before = reads(requests, "/users/me/sessions").length;
+  onPage(
+    "remove() on passkeys also refreshes the sessions and the access tokens",
+    async ({ server, requests }) => {
+      configureZitadel(PROJECT);
+      server.use(
+        http.delete(
+          `${BASE}/users/me/passkeys/pk-1`,
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+      );
+      const sessions = resourceStore("mySessions");
+      const stop = sessions.subscribe(() => {});
+      await vi.waitFor(() => {
+        expect(sessions.getSnapshot().status).toBe("ready");
+      });
+      const tokens = resourceStore("myAccessTokens");
+      const stopTokens = tokens.subscribe(() => {});
+      await vi.waitFor(() => {
+        expect(tokens.getSnapshot().status).toBe("ready");
+      });
+      const before = reads(requests, "/users/me/sessions").length;
+      const tokenReads = reads(requests, "/personal_access_tokens").length;
 
-    await resourceStore("myPasskeys").actions?.remove("pk-1", { authAttemptId: "att-1" });
+      await resourceStore("myPasskeys").actions?.remove("pk-1", { authAttemptId: "att-1" });
+      stopTokens();
+      expect(reads(requests, "/personal_access_tokens").length).toBe(tokenReads + 1);
 
-    const sent = requests.find((request) => request.method === "DELETE");
-    expect(new URL(sent?.url ?? "").searchParams.get("auth_attempt_id")).toBe("att-1");
-    expect(reads(requests, "/users/me/sessions").length).toBe(before + 1);
-    stop();
-  });
+      const sent = requests.find((request) => request.method === "DELETE");
+      expect(new URL(sent?.url ?? "").searchParams.get("auth_attempt_id")).toBe("att-1");
+      expect(reads(requests, "/users/me/sessions").length).toBe(before + 1);
+      stop();
+    },
+  );
 
   onPage("signOut() treats a session that is already gone as success", async ({ server }) => {
     configureZitadel(PROJECT);

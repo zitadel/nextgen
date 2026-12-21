@@ -1,3 +1,4 @@
+import { SessNotFoundError } from "@zitadel/api/generated/errors";
 import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
 import { createPasskeyCredential, serializePasskeyCredential } from "@zitadel/components/webauthn";
 
@@ -98,8 +99,8 @@ export interface ZitadelPasskeyActions {
    */
   rename(id: string, name: string): Promise<Awaited<ReturnType<ZitadelApi["updateMyPasskey"]>>>;
   /**
-   * Removes one of the signed-in user's passkeys. The server ends the user's other sessions, so the
-   * session lists refresh too.
+   * Removes one of the signed-in user's passkeys. The server ends the user's other sessions and
+   * revokes the user's personal access tokens, so the session and access token lists refresh too.
    *
    * @param id - The passkey's id, from the list.
    * @param options - The auth attempt that proves the removal, when the sign-in is not recent.
@@ -322,12 +323,15 @@ export function passkeyActions(): ZitadelPasskeyActions {
     },
     remove: async (id, options) => {
       needText("id", id);
-      await write(["listMyPasskeys", "listMySessions"], ({ api, projectId, init }) => {
-        const query = options?.authAttemptId
-          ? { auth_attempt_id: options.authAttemptId }
-          : undefined;
-        return api.deleteMyPasskey(projectId, id, query, init);
-      });
+      await write(
+        ["listMyPasskeys", "listMySessions", "listMyPersonalAccessTokens"],
+        ({ api, projectId, init }) => {
+          const query = options?.authAttemptId
+            ? { auth_attempt_id: options.authAttemptId }
+            : undefined;
+          return api.deleteMyPasskey(projectId, id, query, init);
+        },
+      );
     },
   };
 }
@@ -410,19 +414,22 @@ export function profileActions(): ZitadelProfileActions {
           "fields must hold at least one attribute.",
         );
       }
-      return write(["getMyUser"], ({ api, projectId, init }) => {
+      const user = await write(["getMyUser"], ({ api, projectId, init }) => {
         return api.updateMyUser(projectId, { attributes: { ...fields } }, init);
       });
+      // The session shows the user's display name and identifier, so it reads again too.
+      await sessionStore().refresh();
+      return user;
     },
   };
 }
 
 /**
- * Whether an API failure says the thing was not found.
+ * Whether an API failure says the session does not exist. A `404` for an unknown route is not this.
  *
  * @param error - The error a call rejected with.
- * @returns `true` for a `404` answer.
+ * @returns `true` for the `sess.not_found` answer.
  */
 function isNotFound(error: unknown): boolean {
-  return (error as { status?: number } | null)?.status === 404;
+  return error instanceof SessNotFoundError;
 }
