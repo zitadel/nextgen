@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.0.0](https://img.shields.io/badge/AppVersion-v0.0.0-informational?style=flat-square)
+![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -384,7 +384,6 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.consoleAnalytics.enabled | string | `nil` |  |
 | zitadel.database.database | string | `"zitadel"` |  |
 | zitadel.database.host | string | `""` |  |
-| zitadel.database.password | string | `""` |  |
 | zitadel.database.passwordRef.key | string | `"password"` |  |
 | zitadel.database.passwordRef.name | string | `""` |  |
 | zitadel.database.port | int | `5432` |  |

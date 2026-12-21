@@ -109,8 +109,8 @@ zitadel:
     host: ""
     port: 5432
     user: postgres
-    password: ""
-    # Reference an existing Secret for the password instead of inline.
+    # The password is not set here. Reference an existing Secret with
+    # passwordRef (preferred), or pass it with --set zitadel.database.password.
     passwordRef:
       name: ""
       key: "password"
