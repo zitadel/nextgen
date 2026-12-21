@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -789,5 +792,26 @@ func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
 			_, err := loadConfig(emptyConfig(t))
 			require.ErrorContains(t, err, "oauth.first_party_clients")
 		})
+	}
+}
+
+func TestShutdownServersDrainsEveryListener(t *testing.T) {
+	t.Parallel()
+	var servers []*http.Server
+	var addresses []string
+	for range 2 {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		srv := &http.Server{Handler: http.NotFoundHandler()}
+		go func() { _ = srv.Serve(listener) }()
+		servers = append(servers, srv)
+		addresses = append(addresses, listener.Addr().String())
+	}
+
+	require.NoError(t, shutdownServers(servers, errors.New("one listener failed")))
+
+	for _, address := range addresses {
+		_, err := net.DialTimeout("tcp", address, time.Second)
+		assert.Error(t, err, "%s is closed", address)
 	}
 }

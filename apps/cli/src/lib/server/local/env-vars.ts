@@ -37,6 +37,13 @@ const CLI_OWNED = new Set([
 ]);
 
 /**
+ * Settings the CLI owns as a family: the server's TLS listener. A file may not
+ * set them, or a local runtime would stop answering on the loopback address
+ * the CLI waits on, or listen on every interface.
+ */
+const CLI_OWNED_PREFIXES = ["NEXTGEN_SERVER_TLS_"] as const;
+
+/**
  * Server settings a local runtime gets unless the developer sets them. A key
  * set in an env file or the shell wins, an empty value included, which is how
  * a default is turned off.
@@ -126,7 +133,13 @@ export const loadProjectEnv = async (
   shell: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<ResolvedEnv> => {
   const declared = Object.entries(await loadEnvFiles(cwd)).filter(([name]) => {
-    return name.startsWith(ENV_PREFIX) && !CLI_OWNED.has(name);
+    return (
+      name.startsWith(ENV_PREFIX) &&
+      !CLI_OWNED.has(name) &&
+      !CLI_OWNED_PREFIXES.some((prefix) => {
+        return name.startsWith(prefix);
+      })
+    );
   });
   const defaults = Object.entries(LOCAL_DEFAULTS).filter(([name]) => {
     return (

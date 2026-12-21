@@ -941,26 +941,36 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	select {
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		// Every listener starts draining at once, so one that is slow to
-		// drain does not leave the other accepting under the shared deadline.
-		shutdownErrs := make([]error, len(servers))
-		var draining sync.WaitGroup
-		for i, srv := range servers {
-			draining.Go(func() {
-				shutdownErrs[i] = srv.Shutdown(shutdownCtx)
-			})
-		}
-		draining.Wait()
-		if err := errors.Join(shutdownErrs...); err != nil {
-			return fmt.Errorf("shutdown server: %w", err)
-		}
-		slog.Info("server shut down")
-		return nil
+		return shutdownServers(servers, nil)
 	case err := <-serverErr:
+		// One listener failed: drain the others before the deferred cleanups
+		// close what their handlers use.
+		_ = shutdownServers(servers, err)
 		return err
 	}
+}
+
+// shutdownServers drains every server at once under one 15 second deadline, so
+// a slow drain on one does not leave another accepting. It returns the joined
+// shutdown errors, or nil when all drained.
+func shutdownServers(servers []*http.Server, cause error) error {
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	shutdownErrs := make([]error, len(servers))
+	var draining sync.WaitGroup
+	for i, srv := range servers {
+		draining.Go(func() {
+			shutdownErrs[i] = srv.Shutdown(shutdownCtx)
+		})
+	}
+	draining.Wait()
+	if err := errors.Join(shutdownErrs...); err != nil {
+		return fmt.Errorf("shutdown server: %w", err)
+	}
+	if cause == nil {
+		slog.Info("server shut down")
+	}
+	return nil
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers

@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"sync"
@@ -115,6 +116,20 @@ func (r *certReloader) reload() error {
 	return nil
 }
 
+// markSeen records the files' current modification times without loading
+// them, so a pair that failed to load is not read again until it changes.
+func (r *certReloader) markSeen() {
+	certInfo, certErr := os.Stat(r.certFile)
+	keyInfo, keyErr := os.Stat(r.keyFile)
+	if certErr != nil || keyErr != nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.certTime = certInfo.ModTime()
+	r.keyTime = keyInfo.ModTime()
+}
+
 // changed reports whether either file's modification time differs from the
 // one the held certificate was read at.
 func (r *certReloader) changed() bool {
@@ -135,9 +150,14 @@ func (r *certReloader) changed() bool {
 // changed, and answers with the held certificate when the reload fails.
 func (r *certReloader) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	if r.changed() {
-		// A pair caught mid-rotation fails to load: the next handshake tries
-		// again, and this one is served the certificate held.
-		_ = r.reload()
+		// A pair that fails to load keeps the certificate held. Its file
+		// times are recorded, so it is tried once per change, not on every
+		// handshake.
+		if err := r.reload(); err != nil {
+			slog.Warn("server.tls certificate not reloaded, keeping the last good one",
+				slog.String("cert_file", r.certFile), slog.String("key_file", r.keyFile), slog.Any("error", err))
+			r.markSeen()
+		}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

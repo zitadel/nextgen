@@ -173,3 +173,20 @@ func TestTLSServerReloadsARenewedCertificate(t *testing.T) {
 	require.NoError(t, os.Chtimes(certFile, later, later))
 	assert.Equal(t, "second", peerCommonName(t, address))
 }
+
+func TestCertReloaderTriesABadPairOncePerChange(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := writeCertificate(t, t.TempDir(), "first")
+	reloader, err := newCertReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate"), 0o600))
+	future := time.Now().Add(time.Minute)
+	require.NoError(t, os.Chtimes(certFile, future, future))
+	require.True(t, reloader.changed())
+
+	cert, err := reloader.GetCertificate(nil)
+	require.NoError(t, err)
+	assert.NotNil(t, cert, "the last good certificate is still served")
+	assert.False(t, reloader.changed(), "the bad pair is not read again until a file changes")
+}
