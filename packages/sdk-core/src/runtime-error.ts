@@ -22,6 +22,11 @@
  * - `E_ZITADEL_ACTION_INVALID_ARGUMENT`: an account action got an empty id, name or field set, and sent nothing.
  * - `E_ZITADEL_ACTION_UNAUTHENTICATED`: an account action ran while nobody is signed in.
  * - `E_ZITADEL_ACTION_FAILED`: the server refused an account action or could not be reached, so nothing changed; the `cause` says why.
+ * - `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD`: `ensureAuthenticated()` ran on the sign-in path itself, so a redirect to it would loop.
+ * - `E_ZITADEL_ENSURE_REDIRECT_LOOP`: `ensureUnauthenticated()` ran on the `redirectTo` page itself, so a redirect to it would loop.
+ * - `E_ZITADEL_ENSURE_REQUEST_URL_MISSING`: `ensureAuthenticated()` or `ensureUnauthenticated()` found no request URL, because the middleware that records it did not run on the route.
+ * - `E_ZITADEL_ENSURE_PRERENDERED`: `ensureAuthenticated()` or `ensureUnauthenticated()` ran on a prerendered Astro page, which has no request to judge.
+ * - `E_ZITADEL_ENSURE_SESSION_UNKNOWN`: `ensureAuthenticated()` of the Next.js SDK could not judge the session, and Next.js cannot answer `503` from a page.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

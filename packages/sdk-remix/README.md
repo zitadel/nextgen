@@ -53,16 +53,15 @@ Compose it with your own middleware by listing both in the same `middleware` arr
 
 ### 2. Reading auth in an action or a component
 
-In an action, or in a component that receives the router context, read the verified session with `getAuth`. It reads what the middleware already verified and makes no network call:
+In an action or loader, `ensureAuthenticated(context)` returns the verified session, so `session` needs no null check. It reads what the middleware already verified and makes no network call:
 
 ```ts
-import { getAuth } from '@zitadel/sdk-remix/server';
+import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 
-const auth = getAuth(context);
-if (!auth.isAuthenticated) {
-  return new Response(null, { status: 302, headers: { location: '/login' } });
-}
+const { session } = ensureAuthenticated(context);
 ```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the requested path in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays, as does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` in a component that receives the router context and only needs to read the state.
 
 Read the signed-in user's own data with `getMe`. It resolves to `null` when nobody is signed in, and otherwise to an object with one method per read, such as `profile()`:
 
