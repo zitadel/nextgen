@@ -1116,7 +1116,9 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `NEXTGEN_HTTPCLIENT_ALLOW_LIST=localhost,127.0.0.0/8,::1/128` unless
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   `start` ignores `NEXTGEN_SERVER_TLS_*` from `.env.local` and `.env`: a local runtime
-  always serves plain HTTP on its own loopback port.
+  always serves plain HTTP on its own loopback port. A `NEXTGEN_SERVER_TLS_*`
+  variable exported in the shell still reaches the server, which then also
+  serves HTTPS on `:8443`; leave them unset for a local runtime.
   Under `--runtime docker` localhost is the container, so the provider is not
   reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
   `connection remove google` removes a provider; a custom one
