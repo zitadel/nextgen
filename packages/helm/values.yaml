@@ -314,7 +314,8 @@ zitadel:
     user: postgres
     # The password is not set here. Reference an existing Secret with
     # passwordRef (preferred), or set password. Neither works with dsnRef.
-    password: ""
+    # @schema type:[null,string]
+    password: null
     passwordRef:
       name: ""
       key: "password"

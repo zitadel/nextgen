@@ -523,7 +523,7 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.database.dsnRef.key | string | `"dsn"` |  |
 | zitadel.database.dsnRef.name | string | `""` |  |
 | zitadel.database.host | string | `""` |  |
-| zitadel.database.password | string | `""` |  |
+| zitadel.database.password | string | `nil` |  |
 | zitadel.database.passwordRef.key | string | `"password"` |  |
 | zitadel.database.passwordRef.name | string | `""` |  |
 | zitadel.database.port | int | `5432` |  |

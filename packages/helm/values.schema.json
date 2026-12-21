@@ -1405,7 +1405,10 @@
                             "type": "string"
                         },
                         "password": {
-                            "type": "string"
+                            "type": [
+                                "null",
+                                "string"
+                            ]
                         },
                         "passwordRef": {
                             "type": "object",
