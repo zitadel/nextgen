@@ -302,7 +302,7 @@ func TestGetProject(t *testing.T) {
 		},
 		{
 			name:      "not found",
-			projectID: "does_not_exist",
+			projectID: "proj_local_doesnotexist",
 			want:      &api.GetProjectForbidden{},
 		},
 	}
@@ -449,7 +449,7 @@ func TestPatchProject(t *testing.T) {
 		},
 		{
 			name:      "nonexistent project",
-			projectID: "does_not_exist",
+			projectID: "proj_local_doesnotexist",
 			req:       validRenameTo,
 			want:      &api.UpdateProjectForbidden{},
 		},

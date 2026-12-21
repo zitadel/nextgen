@@ -206,7 +206,7 @@ func (ds deploymentStatements) GetPrimaryRuntime(ctx context.Context, projectID 
 		dep     *domain.Deployment
 		rel     *domain.Release
 	}
-	ps := newProjectStatements(ds.client)
+	ps := newProjectStatements(ds.client, "")
 	res, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (triple, error) {
 		var (
 			depProjectID, depID, depReleaseID, depOriginKind *string

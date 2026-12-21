@@ -469,7 +469,7 @@ func TestSSOCallbackAnswersInvalidStatesUniformly(t *testing.T) {
 		"no project prefix": "state=no-separator&code=the-code",
 		"unknown state":     "state=" + url.QueryEscape(f.project.ID+".unknown") + "&code=the-code",
 		"consumed state":    "state=" + url.QueryEscape(state) + "&code=the-code",
-		"foreign project":   "state=" + url.QueryEscape("proj_other."+strings.SplitN(state, ".", 2)[1]) + "&code=the-code",
+		"foreign project":   "state=" + url.QueryEscape("proj_local_other."+strings.SplitN(state, ".", 2)[1]) + "&code=the-code",
 	} {
 		resp := f.callback(t, f.returnPath(t), query, binding)
 		body, err := io.ReadAll(resp.Body)

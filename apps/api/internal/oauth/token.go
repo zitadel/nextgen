@@ -64,7 +64,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	refused := func(cause error) error {
 		return op.NewStatusError(oidc.ErrInvalidClient().WithDescription("client authentication failed").WithParent(cause), http.StatusUnauthorized)
 	}
-	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
+	projectID, platform, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled, s.cellID)
 	if err != nil {
 		return nil, refused(err)
 	}

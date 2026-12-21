@@ -116,30 +116,30 @@ func TestTokenRefreshes(t *testing.T) {
 	}{
 		{
 			name:              "confidential_client",
-			granted:           domain.RefreshToken{ClientID: "web", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}},
+			granted:           domain.RefreshToken{ClientID: "web", Issuer: "https://app.example.com/oauth/proj_local_123", Scopes: []string{"offline_access"}},
 			user:              "web",
 			password:          clientSecret,
-			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
+			wantIssuer:        Issuer{ProjectID: "proj_local_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_local_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
 			wantInput:         service.RefreshInput{ClientID: "web"},
 		},
 		{
 			// A public client holds no secret: its client ID is all it sends.
 			name:       "public_client",
-			granted:    domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}},
+			granted:    domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_local_123", Scopes: []string{"offline_access"}},
 			set:        map[string]string{"client_id": "native"},
-			wantIssuer: Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
+			wantIssuer: Issuer{ProjectID: "proj_local_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_local_123"}},
 			wantInput:  service.RefreshInput{ClientID: "native"},
 		},
 		{
 			// A declared client's secret is a variable of the deployment
 			// that serves it now, not of the one that served the sign-in.
 			name:              "declared_client",
-			granted:           domain.RefreshToken{ClientID: "shop", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}},
+			granted:           domain.RefreshToken{ClientID: "shop", Issuer: "https://app.example.com/oauth/proj_local_123", Scopes: []string{"offline_access"}},
 			user:              "shop",
 			password:          clientSecret,
 			clients:           declaredRefresher{},
-			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
+			wantIssuer:        Issuer{ProjectID: "proj_local_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_local_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
 			wantInput:         service.RefreshInput{ClientID: "shop"},
 		},
@@ -186,7 +186,7 @@ func TestTokenRefreshes(t *testing.T) {
 			}
 			source := &issuerSettings{settings: deployed}
 			mux := newMux(t, Config{PlatformEnabled: tt.platform, Settings: source, Clients: resolver, RefreshTokens: store, PlatformAPI: platformAPI})
-			path, projectID := tokenPath, "proj_123"
+			path, projectID := tokenPath, "proj_local_123"
 			if tt.path != "" {
 				path, projectID = tt.path, domain.PlatformProjectID
 			}
@@ -415,7 +415,7 @@ func TestTokenRefusesTheRefresh(t *testing.T) {
 			t.Parallel()
 			granted := tt.granted
 			if granted.ClientID == "" {
-				granted = domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}}
+				granted = domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_local_123", Scopes: []string{"offline_access"}}
 			}
 			store := &refreshes{granted: granted, openErr: tt.openErr, refreshErr: tt.refreshErr, tokens: refreshed}
 			cfg := Config{PlatformEnabled: true, Settings: deployed, Clients: refreshers, RefreshTokens: store, PlatformAPI: tt.api}

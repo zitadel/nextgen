@@ -286,7 +286,7 @@ func (s authzAssignmentStatements) ListAuthorizedProjects(ctx context.Context, h
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		projects, err := pgx.CollectRows(rows, newProjectStatements(s.client).scanProject)
+		projects, err := pgx.CollectRows(rows, newProjectStatements(s.client, "").scanProject)
 		if err != nil {
 			return nil, wrapError(err)
 		}

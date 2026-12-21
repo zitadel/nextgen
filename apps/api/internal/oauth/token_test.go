@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	tokenPath    = "/oauth/proj_123/token"
+	tokenPath    = "/oauth/proj_local_123/token"
 	clientSecret = "s3cret"
 	// specialSecret has the characters HTTP Basic URL-encodes (RFC 6749
 	// section 2.3.1).
@@ -250,7 +250,7 @@ func TestTokenExchangesACode(t *testing.T) {
 			if tt.path != "" {
 				path = tt.path
 			}
-			wantProjectID := "proj_123"
+			wantProjectID := "proj_local_123"
 			if tt.wantProjectID != "" {
 				wantProjectID = tt.wantProjectID
 			}

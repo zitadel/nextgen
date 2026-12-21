@@ -46,7 +46,7 @@ func TestProjectCreate_EventPayloadIncludesOrigins(t *testing.T) {
 
 	statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, p *domain.Project) error {
-			p.ID = "proj_origins"
+			p.ID = "proj_local_origins"
 			return nil
 		},
 	)
@@ -56,6 +56,7 @@ func TestProjectCreate_EventPayloadIncludesOrigins(t *testing.T) {
 	statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
 	statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 	statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+	statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 
@@ -115,6 +116,7 @@ func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
 		},
 	)
 	statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
+	statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_1", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 	statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).
 		Return(&domain.Project{ID: "proj_1"}, nil)
 
@@ -155,6 +157,7 @@ func TestProjectUpdated_PayloadCarriesPasswordHashAlgorithm(t *testing.T) {
 		).AnyTimes()
 		statementer.EXPECT().Statements().Return(statements).AnyTimes()
 		statements.EXPECT().SetProjectPasswordHashPolicy(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_1", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).
 			Return(&domain.Project{ID: "proj_1", Name: "kept"}, nil)
 		statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -706,7 +709,7 @@ func TestProjectCreate_SchemaCreatedPayloadCarriesKind(t *testing.T) {
 
 	statements.EXPECT().CreateProject(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, p *domain.Project) error {
-			p.ID = "proj_schema_kind"
+			p.ID = "proj_local_schemakind"
 			return nil
 		},
 	)
@@ -716,6 +719,7 @@ func TestProjectCreate_SchemaCreatedPayloadCarriesKind(t *testing.T) {
 	statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
 	statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 	statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
+	statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
 	statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 

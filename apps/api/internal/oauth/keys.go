@@ -31,7 +31,7 @@ type SigningKeys interface {
 // on every response, still makes it keep one copy per forwarded variant.
 func (s opServer) Keys(ctx context.Context, _ *op.Request[struct{}]) (_ *op.Response, err error) {
 	defer func() { keepError(ctx, err) }()
-	projectID, _, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled)
+	projectID, _, err := tenantProject(op.TenantFromContext(ctx), s.platformEnabled, s.cellID)
 	if err != nil {
 		return nil, metadataError(err)
 	}

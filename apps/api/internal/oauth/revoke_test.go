@@ -16,7 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-const revokePath = "/oauth/proj_123/revoke"
+const revokePath = "/oauth/proj_local_123/revoke"
 
 // projectKey signs as the project signs its access tokens; otherKey is a
 // key the project does not hold.
@@ -69,7 +69,7 @@ func revokeForm(set map[string]string) url.Values {
 // The grant ends, and the answer is an empty 200.
 func TestRevocationEndsTheGrant(t *testing.T) {
 	t.Parallel()
-	issuer := "https://app.example.com/oauth/proj_123"
+	issuer := "https://app.example.com/oauth/proj_local_123"
 	tests := []struct {
 		name              string
 		granted           domain.RefreshToken
@@ -133,7 +133,7 @@ func TestRevocationEndsTheGrant(t *testing.T) {
 			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 			assert.Empty(t, rec.Body.String())
 			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
-			assert.Equal(t, []string{"proj_123 the-refresh-token"}, store.opened)
+			assert.Equal(t, []string{"proj_local_123 the-refresh-token"}, store.opened)
 			assert.Equal(t, []domain.RefreshToken{tt.granted}, store.revoked)
 			assert.Equal(t, tt.wantDeploymentIDs, resolver.deploymentIDs)
 		})
@@ -145,7 +145,7 @@ func TestRevocationEndsTheGrant(t *testing.T) {
 // a client that reads 200 forgets a grant that still stands.
 func TestRevocationRefusals(t *testing.T) {
 	t.Parallel()
-	native := domain.RefreshToken{ClientID: "native", GrantID: "refresh_1", Issuer: "https://app.example.com/oauth/proj_123"}
+	native := domain.RefreshToken{ClientID: "native", GrantID: "refresh_1", Issuer: "https://app.example.com/oauth/proj_local_123"}
 	tests := []struct {
 		name           string
 		granted        domain.RefreshToken
@@ -353,7 +353,7 @@ func TestRevocationRefusals(t *testing.T) {
 				granted = native
 			}
 			store := &refreshes{granted: granted, openErr: tt.openErr, revokeErr: tt.revokeErr}
-			keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_123": {projectKey.Public()}}, err: tt.keysErr}
+			keys := &signingKeys{keys: map[string][]jose.JSONWebKey{"proj_local_123": {projectKey.Public()}}, err: tt.keysErr}
 			cfg := Config{Settings: deployed, Clients: refreshers, RefreshTokens: store, SigningKeys: keys}
 			if tt.settings != nil {
 				cfg.Settings = tt.settings
@@ -393,7 +393,7 @@ func TestRevocationRefusals(t *testing.T) {
 // out of the URL as at the token endpoint.
 func TestRevocationMethod(t *testing.T) {
 	t.Parallel()
-	store := &refreshes{granted: domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_123"}}
+	store := &refreshes{granted: domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_local_123"}}
 	mux := newMux(t, Config{Settings: deployed, Clients: refreshers, RefreshTokens: store})
 
 	rec := postToken(t, mux, http.MethodGet, revokePath+"?"+revokeForm(map[string]string{"client_id": "native"}).Encode(), nil, "", "")

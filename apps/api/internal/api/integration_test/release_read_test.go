@@ -182,7 +182,7 @@ func TestListReleasesUnauthenticated(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 
-	resp, err := client.ListReleases(t.Context(), api.ListReleasesParams{ProjectID: "proj_1234"})
+	resp, err := client.ListReleases(t.Context(), api.ListReleasesParams{ProjectID: "proj_local_1234"})
 	require.NoError(t, err)
 	status, code, _, ok := errorResponseParts(t, resp)
 	require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, resp))

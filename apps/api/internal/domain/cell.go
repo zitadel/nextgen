@@ -1,0 +1,141 @@
+package domain
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/zitadel/nextgen/internal/cell"
+)
+
+// DefaultCellID is the cell of a server whose configuration names none: an
+// `all` server, which holds every project it has (ADR 103 §11).
+const DefaultCellID = "local"
+
+// cellIDPattern is the shape of a cell id: short, lowercase, letters and
+// digits only. It never holds `_`, which separates the parts of a project id.
+var cellIDPattern = regexp.MustCompile(`^[a-z][a-z0-9]{1,15}$`)
+
+// ValidCellID reports whether id has the shape of a cell id.
+func ValidCellID(id string) bool {
+	return cellIDPattern.MatchString(id)
+}
+
+// ProjectIDPrefix is the prefix the ids of projects a server of cell
+// cellID mints start with: proj_<cell>, so a minted id is proj_<cell>_<ulid>.
+func ProjectIDPrefix(cellID string) ResourcePrefix {
+	return ResourcePrefix(PrefixProject.IDPrefix(cellID))
+}
+
+// ProjectCell reads the cell of a project id, proj_<cell>_<ulid> (ADR 103
+// §11). ok is false for an id that names no cell: the platform project's,
+// which belongs to the platform and never to a cell, and any id of another
+// shape.
+func ProjectCell(id string) (cellID string, ok bool) {
+	rest, found := strings.CutPrefix(id, string(PrefixProject)+"_")
+	if !found {
+		return "", false
+	}
+	cellID, body, found := strings.Cut(rest, "_")
+	if !found || body == "" || strings.Contains(body, "_") || !ValidCellID(cellID) {
+		return "", false
+	}
+	return cellID, true
+}
+
+// ProjectPlace is where a project id belongs, seen from one server.
+type ProjectPlace int
+
+const (
+	// ProjectHere: the id names this server's cell, or it is the platform
+	// project's, which no cell check applies to, or, on a server of the
+	// default cell, it is an id a release before cells minted
+	// (LegacyProjectID).
+	ProjectHere ProjectPlace = iota
+	// ProjectElsewhere: the id names another cell.
+	ProjectElsewhere
+	// ProjectNowhere: the id names no cell, so no server holds it.
+	ProjectNowhere
+)
+
+// PlaceProject says where the project id belongs for a server of cell self,
+// and the cell the id names. It reads the id alone, before any lookup.
+func PlaceProject(id, self string) (ProjectPlace, string) {
+	if id == PlatformProjectID {
+		return ProjectHere, ""
+	}
+	cellID, ok := ProjectCell(id)
+	switch {
+	case !ok && self == DefaultCellID && LegacyProjectID(id):
+		return ProjectHere, ""
+	case !ok:
+		return ProjectNowhere, ""
+	case cellID != self:
+		return ProjectElsewhere, cellID
+	}
+	return ProjectHere, cellID
+}
+
+// ErrCellIDMismatch refuses a start whose configured cell is not the one the
+// database was first started with: a database never changes its cell, since
+// every project id in it names that cell.
+func ErrCellIDMismatch(configured, stored string) Error {
+	return newError(cell.ErrCodeCellMismatch, "the configured cell is not the database's", nil, nil).
+		WithMessage(fmt.Sprintf("NEXTGEN_CELL_ID is %q, but the database belongs to cell %q: a database never changes its cell, so start it with NEXTGEN_CELL_ID=%s", configured, stored, stored))
+}
+
+// ProjectRegistryEntry is a project as the registry of projects records it
+// (ADR 103 §1): which cell holds it, which team holds it, and what the
+// platform shows of it without asking the cell.
+type ProjectRegistryEntry struct {
+	ProjectID string
+	CellID    string
+	// HoldingTeamID is the team that holds the project, empty while none
+	// does: a project created before sign-in, until it is claimed.
+	HoldingTeamID string
+	Name          string
+	// Origins are the project's origin patterns.
+	Origins   []string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	// ClaimedAt is when a team came to hold the project, nil while none does.
+	ClaimedAt *time.Time
+}
+
+// NewProjectRegistryEntry is the registry's entry for project, which is
+// stored and carries its cell. It holds no team yet.
+func NewProjectRegistryEntry(project *Project) (*ProjectRegistryEntry, error) {
+	cellID, ok := ProjectCell(project.ID)
+	if !ok {
+		return nil, ErrInternal(fmt.Errorf("project %q names no cell", project.ID)).WithMessage("the project's id names no cell")
+	}
+	return &ProjectRegistryEntry{
+		ProjectID: project.ID,
+		CellID:    cellID,
+		Name:      project.Name,
+		Origins:   OriginPatterns(project.Origins),
+		CreatedAt: project.CreatedAt,
+		UpdatedAt: project.UpdatedAt,
+	}, nil
+}
+
+// OriginPatterns are the patterns of origins, in their order.
+func OriginPatterns(origins []Origin) []string {
+	patterns := make([]string, len(origins))
+	for i, origin := range origins {
+		patterns[i] = origin.Pattern
+	}
+	return patterns
+}
+
+// LegacyProjectID reports whether id is a project id a release before cells
+// minted, proj_<ulid>, with no cell in it. Such projects are in the
+// database of an `all` server that was upgraded, whose cell is the default
+// one (ADR 103 §8): that server holds them, and only that one. A deployment
+// with cells starts from an empty database, so none of its servers holds
+// one.
+func LegacyProjectID(id string) bool {
+	body, ok := strings.CutPrefix(id, string(PrefixProject)+"_")
+	return ok && len(body) == 26 && !strings.Contains(body, "_")
+}

@@ -354,7 +354,7 @@ func TestCreateReleaseUnauthenticated(t *testing.T) {
 		Pointers: []api.CreateReleasePointer{
 			{Kind: api.ReleasePointerKindBranding, RevisionID: "brnd_1234"},
 		},
-	}, api.CreateReleaseParams{ProjectID: "proj_1234"})
+	}, api.CreateReleaseParams{ProjectID: "proj_local_1234"})
 	require.NoError(t, err)
 	status, code, _, ok := errorResponseParts(t, resp)
 	require.True(t, ok, "unexpected response shape: %s", helpers.MustMarshal(t, resp))

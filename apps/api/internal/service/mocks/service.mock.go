@@ -598,6 +598,44 @@ func (c *MockAllStatementsCheckSessionUserCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// ClaimProjectRegistryEntry mocks base method.
+func (m *MockAllStatements) ClaimProjectRegistryEntry(ctx context.Context, projectID, teamID string, claimedAt time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimProjectRegistryEntry", ctx, projectID, teamID, claimedAt)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ClaimProjectRegistryEntry indicates an expected call of ClaimProjectRegistryEntry.
+func (mr *MockAllStatementsMockRecorder) ClaimProjectRegistryEntry(ctx, projectID, teamID, claimedAt any) *MockAllStatementsClaimProjectRegistryEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimProjectRegistryEntry", reflect.TypeOf((*MockAllStatements)(nil).ClaimProjectRegistryEntry), ctx, projectID, teamID, claimedAt)
+	return &MockAllStatementsClaimProjectRegistryEntryCall{Call: call}
+}
+
+// MockAllStatementsClaimProjectRegistryEntryCall wrap *gomock.Call
+type MockAllStatementsClaimProjectRegistryEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsClaimProjectRegistryEntryCall) Return(arg0 error) *MockAllStatementsClaimProjectRegistryEntryCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsClaimProjectRegistryEntryCall) Do(f func(context.Context, string, string, time.Time) error) *MockAllStatementsClaimProjectRegistryEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsClaimProjectRegistryEntryCall) DoAndReturn(f func(context.Context, string, string, time.Time) error) *MockAllStatementsClaimProjectRegistryEntryCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Complete mocks base method.
 func (m *MockAllStatements) Complete(ctx context.Context, id, leaseToken string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -2699,6 +2737,45 @@ func (c *MockAllStatementsDeleteProjectByIDCall) Do(f func(context.Context, stri
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteProjectByIDCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsDeleteProjectByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteProjectRegistryEntry mocks base method.
+func (m *MockAllStatements) DeleteProjectRegistryEntry(ctx context.Context, projectID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteProjectRegistryEntry", ctx, projectID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteProjectRegistryEntry indicates an expected call of DeleteProjectRegistryEntry.
+func (mr *MockAllStatementsMockRecorder) DeleteProjectRegistryEntry(ctx, projectID any) *MockAllStatementsDeleteProjectRegistryEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteProjectRegistryEntry", reflect.TypeOf((*MockAllStatements)(nil).DeleteProjectRegistryEntry), ctx, projectID)
+	return &MockAllStatementsDeleteProjectRegistryEntryCall{Call: call}
+}
+
+// MockAllStatementsDeleteProjectRegistryEntryCall wrap *gomock.Call
+type MockAllStatementsDeleteProjectRegistryEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteProjectRegistryEntryCall) Return(deleted bool, err error) *MockAllStatementsDeleteProjectRegistryEntryCall {
+	c.Call = c.Call.Return(deleted, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteProjectRegistryEntryCall) Do(f func(context.Context, string) (bool, error)) *MockAllStatementsDeleteProjectRegistryEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteProjectRegistryEntryCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsDeleteProjectRegistryEntryCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -5422,6 +5499,45 @@ func (c *MockAllStatementsGetProjectEncryptionKeyWithKEKsCall) Do(f func(context
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetProjectEncryptionKeyWithKEKsCall) DoAndReturn(f func(context.Context, string, domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error)) *MockAllStatementsGetProjectEncryptionKeyWithKEKsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetProjectRegistryEntry mocks base method.
+func (m *MockAllStatements) GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProjectRegistryEntry", ctx, projectID)
+	ret0, _ := ret[0].(*domain.ProjectRegistryEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProjectRegistryEntry indicates an expected call of GetProjectRegistryEntry.
+func (mr *MockAllStatementsMockRecorder) GetProjectRegistryEntry(ctx, projectID any) *MockAllStatementsGetProjectRegistryEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProjectRegistryEntry", reflect.TypeOf((*MockAllStatements)(nil).GetProjectRegistryEntry), ctx, projectID)
+	return &MockAllStatementsGetProjectRegistryEntryCall{Call: call}
+}
+
+// MockAllStatementsGetProjectRegistryEntryCall wrap *gomock.Call
+type MockAllStatementsGetProjectRegistryEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetProjectRegistryEntryCall) Return(arg0 *domain.ProjectRegistryEntry, arg1 error) *MockAllStatementsGetProjectRegistryEntryCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetProjectRegistryEntryCall) Do(f func(context.Context, string) (*domain.ProjectRegistryEntry, error)) *MockAllStatementsGetProjectRegistryEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetProjectRegistryEntryCall) DoAndReturn(f func(context.Context, string) (*domain.ProjectRegistryEntry, error)) *MockAllStatementsGetProjectRegistryEntryCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -9777,6 +9893,44 @@ func (c *MockAllStatementsPutConsentCall) DoAndReturn(f func(context.Context, *d
 	return c
 }
 
+// PutProjectRegistryEntry mocks base method.
+func (m *MockAllStatements) PutProjectRegistryEntry(ctx context.Context, entry *domain.ProjectRegistryEntry) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PutProjectRegistryEntry", ctx, entry)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PutProjectRegistryEntry indicates an expected call of PutProjectRegistryEntry.
+func (mr *MockAllStatementsMockRecorder) PutProjectRegistryEntry(ctx, entry any) *MockAllStatementsPutProjectRegistryEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PutProjectRegistryEntry", reflect.TypeOf((*MockAllStatements)(nil).PutProjectRegistryEntry), ctx, entry)
+	return &MockAllStatementsPutProjectRegistryEntryCall{Call: call}
+}
+
+// MockAllStatementsPutProjectRegistryEntryCall wrap *gomock.Call
+type MockAllStatementsPutProjectRegistryEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsPutProjectRegistryEntryCall) Return(arg0 error) *MockAllStatementsPutProjectRegistryEntryCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsPutProjectRegistryEntryCall) Do(f func(context.Context, *domain.ProjectRegistryEntry) error) *MockAllStatementsPutProjectRegistryEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsPutProjectRegistryEntryCall) DoAndReturn(f func(context.Context, *domain.ProjectRegistryEntry) error) *MockAllStatementsPutProjectRegistryEntryCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RedeemAuthRequestCode mocks base method.
 func (m *MockAllStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	m.ctrl.T.Helper()
@@ -10853,6 +11007,44 @@ func (c *MockAllStatementsUpdateProjectCall) Do(f func(context.Context, *domain.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsUpdateProjectCall) DoAndReturn(f func(context.Context, *domain.Project) error) *MockAllStatementsUpdateProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UpdateProjectRegistrySummary mocks base method.
+func (m *MockAllStatements) UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []string, updatedAt time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateProjectRegistrySummary", ctx, projectID, name, origins, updatedAt)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateProjectRegistrySummary indicates an expected call of UpdateProjectRegistrySummary.
+func (mr *MockAllStatementsMockRecorder) UpdateProjectRegistrySummary(ctx, projectID, name, origins, updatedAt any) *MockAllStatementsUpdateProjectRegistrySummaryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateProjectRegistrySummary", reflect.TypeOf((*MockAllStatements)(nil).UpdateProjectRegistrySummary), ctx, projectID, name, origins, updatedAt)
+	return &MockAllStatementsUpdateProjectRegistrySummaryCall{Call: call}
+}
+
+// MockAllStatementsUpdateProjectRegistrySummaryCall wrap *gomock.Call
+type MockAllStatementsUpdateProjectRegistrySummaryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUpdateProjectRegistrySummaryCall) Return(arg0 error) *MockAllStatementsUpdateProjectRegistrySummaryCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUpdateProjectRegistrySummaryCall) Do(f func(context.Context, string, string, []string, time.Time) error) *MockAllStatementsUpdateProjectRegistrySummaryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUpdateProjectRegistrySummaryCall) DoAndReturn(f func(context.Context, string, string, []string, time.Time) error) *MockAllStatementsUpdateProjectRegistrySummaryCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
