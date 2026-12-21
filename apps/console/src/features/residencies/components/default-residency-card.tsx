@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { FieldCard } from "@/components/field-card";
 import { useSubmit } from "@/hooks/use-submit";
 
-import { setTeamDefaultResidency } from "../api";
-import { initialResidency, type Residency } from "../model";
+import { setTeamDefaultResidency } from "@/features/residencies/api";
+import { initialResidency, type Residency } from "@/features/residencies/model";
 import { ResidencySelect } from "./residency-select";
 
 /**
