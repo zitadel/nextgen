@@ -40,7 +40,7 @@ where the code runs, not the root, from client modules:
 | Import                         | Runs in                           | Provides                           |
 | ------------------------------ | --------------------------------- | ---------------------------------- |
 | `@zitadel/sdk-next/middleware` | Edge middleware                   | `zitadelMiddleware`, `createProxy` |
-| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ZitadelProvider`        |
+| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ensureAuthenticated()`, `ensureUnauthenticated()`, `ZitadelProvider` |
 | `@zitadel/sdk-next/react`      | Client Components                 | `useAuth()`, `AuthContextProvider` |
 | `@zitadel/sdk-next/session`    | Client Components                 | client-safe session types          |
 | `@zitadel/sdk-next/client`     | Client boundary                   | `configureZitadel()`, web components |
@@ -99,6 +99,8 @@ async function Greeting() {
   return <p>Hello {session.session.display ?? session.session.userId}</p>;
 }
 ```
+
+To guard a page, call `ensureAuthenticated()` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. `ensureUnauthenticated({ redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Both take only options and are awaited. The middleware `matcher` must cover the guarded route, because the guard reads the visited URL from `x-zitadel-request-url`.
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,

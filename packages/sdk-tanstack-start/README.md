@@ -10,7 +10,7 @@ pnpm add @zitadel/sdk-tanstack-start@latest
 
 ## Requirements
 
-Peer dependencies: `@tanstack/react-start >=1.168.10`, `react >=18` and `react-dom >=18`.
+Peer dependencies: `@tanstack/react-router >=1.170.7`, `@tanstack/react-start >=1.168.10`, `react >=18` and `react-dom >=18`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
@@ -100,6 +100,20 @@ reload), not client-side `<Link>` navigation. Nothing else redirects there: the
 `ZitadelSession` card shows no one signed in and stays on the page, and it goes
 to its `postSignOutUrl` only after its sign-out button is pressed. The
 `beforeLoad` guard above keeps the route from rendering at all.
+
+In a server function, `ensureAuthenticated(context)` returns the signed-in state, so `session` needs no null check:
+
+```ts
+import { createServerFn } from '@tanstack/react-start';
+import { ensureAuthenticated } from '@zitadel/sdk-tanstack-start/server';
+
+export const getReports = createServerFn().handler(({ context }) => {
+  const { session } = ensureAuthenticated(context);
+  return { userId: session.userId };
+});
+```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, as does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` where you only need to read the state, such as to show or hide part of the page.
 
 ### 3. Render the login widget
 
