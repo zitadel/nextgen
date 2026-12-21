@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -71,20 +70,19 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		}
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
 	}
-	// A link of a provider the schema turns off is no way in, so removing it
-	// takes none away.
-	if o.methods.SSOAll || slices.Contains(o.methods.SSOConnectionIDs, link.ConnectionID) {
-		left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-			projectID:    o.ProjectID,
-			userID:       o.UserID,
-			PinnedSignIn: o.methods,
-		}, removedSignInMethod{linkID: link.ID})
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-		}
-		if !left {
-			return domain.ErrUserLastSignInMethod()
-		}
+	// Every link counts as a way in, whatever the schema says of its provider:
+	// a login step can offer a provider the schema does not list, so a link to
+	// it may be the only way in left. Refusing here is the safe side.
+	left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
+		projectID:    o.ProjectID,
+		userID:       o.UserID,
+		PinnedSignIn: o.methods,
+	}, removedSignInMethod{linkID: link.ID})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	if !left {
+		return domain.ErrUserLastSignInMethod()
 	}
 	if err := stmts.DeleteIDPIdentityLink(ctx, o.ProjectID, o.UserID, link.ID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {

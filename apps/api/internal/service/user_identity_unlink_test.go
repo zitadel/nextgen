@@ -160,12 +160,11 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		assert.ErrorIs(t, run(stmts, false, true), domain.ErrUserLastSignInMethod())
 	})
 
-	t.Run("a linked account whose provider the schema does not enable is no way in, so its removal takes none away", func(t *testing.T) {
+	t.Run("a linked account whose provider the schema does not enable is refused when nothing else is a way in, since a login step may still offer it", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
-		unlinks(stmts)
 
-		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts))
+		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
 
 	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
