@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.4.1](https://img.shields.io/badge/Version-0.4.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -72,6 +72,7 @@ and the master key are enough.
 | Time zone | `zitadel.timezone` | `TZ` (the image needs tzdata) |
 | Pod identity | `container.podIdentityEnv` (default on) | `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `NODE_NAME` from the downward API |
 | Log level and format | `zitadel.logging.level`, `zitadel.logging.format` | `NEXTGEN_INSTRUMENTATION_LOG_LEVEL`, `NEXTGEN_INSTRUMENTATION_LOG_FORMAT` |
+| Prometheus metrics | `metrics.enabled` (with `metrics.serviceMonitor.enabled` for the Operator) | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`; the server then serves `GET /metrics` on the main address, unauthenticated, so block it at the public ingress |
 | Telemetry | `container.extraEnvVars` | the standard `OTEL_*` variables |
 | Anything else | `container.extraEnvVars`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
 

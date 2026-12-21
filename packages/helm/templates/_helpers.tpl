@@ -460,6 +460,10 @@ written, so the server's own default applies.
 - name: NEXTGEN_INSTRUMENTATION_LOG_FORMAT
   value: {{ . | quote }}
 {{- end }}
+{{- if .Values.metrics.enabled }}
+- name: NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE
+  value: "prometheus"
+{{- end }}
 {{- if .Values.container.podIdentityEnv }}
 - name: POD_NAME
   valueFrom:

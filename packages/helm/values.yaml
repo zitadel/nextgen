@@ -292,9 +292,6 @@ zitadel:
   # out of the ConfigMap. Telemetry is a platform setting: use the standard
   # OTEL_* variables through container.extraEnvVars. Proxies, extra CA
   # certificates and the time zone have their own values above.
-  # instrumentation.metric.exporter.type "prometheus" is accepted, but the
-  # server mounts no /metrics endpoint yet, so metrics.serviceMonitor has
-  # nothing to scrape until it does.
   config: {}
 
   # Time zone for log timestamps, as TZ (an IANA name such as Europe/Berlin).
@@ -831,10 +828,9 @@ vpa:
 
 ## @section Metrics
 
-# Needs a /metrics endpoint on the server, which it does not serve yet (see
-# zitadel.config).
-# The server has no HTTP metrics endpoint yet, so a ServiceMonitor scrapes a
-# 404 unless a sidecar or exporter serves /metrics on the http port.
+# Enabling this selects the server's Prometheus exporter, which serves
+# GET /metrics on the main address with no authentication. Block /metrics at
+# the public ingress; the ServiceMonitor scrapes the Service inside the cluster.
 metrics:
   enabled: false
   # Alerting rules for the Prometheus Operator.

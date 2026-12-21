@@ -72,6 +72,7 @@ and the master key are enough.
 | Time zone | `zitadel.timezone` | `TZ` (the image needs tzdata) |
 | Pod identity | `container.podIdentityEnv` (default on) | `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `NODE_NAME` from the downward API |
 | Log level and format | `zitadel.logging.level`, `zitadel.logging.format` | `NEXTGEN_INSTRUMENTATION_LOG_LEVEL`, `NEXTGEN_INSTRUMENTATION_LOG_FORMAT` |
+| Prometheus metrics | `metrics.enabled` (with `metrics.serviceMonitor.enabled` for the Operator) | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`; the server then serves `GET /metrics` on the main address, unauthenticated, so block it at the public ingress |
 | Telemetry | `container.extraEnvVars` | the standard `OTEL_*` variables |
 | Anything else | `container.extraEnvVars`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
 
