@@ -115,7 +115,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays. An API route that should answer `401` rather than redirect keeps the `getAuth` check above.
+A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays. An API route that should answer `401` rather than redirect keeps the `getAuth` check above.
 
 ### Login page
 

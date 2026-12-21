@@ -263,10 +263,18 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  *
  * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `redirect()` from
  * `next/navigation` to {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in
- * `next`. Next.js adds the `basePath` of the app to the target of `redirect()`, so an explicit `loginPath` here leaves it out, as the middleware's does when it hands its own on. That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render
- * on the internal `x-zitadel-ensure-login-path` header, and to `/login` when neither sets one. `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose. When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. The middleware
- * hands the visited URL to the render on the internal `x-zitadel-request-url` header, so the middleware
- * `matcher` must cover the route, as it must for {@link getAuth}.
+ * `next`.
+ *
+ * That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render on the
+ * internal `x-zitadel-ensure-login-path` header, and to `/login` when neither sets one. Next.js adds the
+ * `basePath` of the app to the target of `redirect()`, so the middleware leaves it out of the `loginPath` it
+ * hands on, and an explicit `loginPath` here leaves it out too. The middleware also hands on the `basePath` on
+ * `x-zitadel-ensure-base-path`, for {@link ZitadelEnsureAuthenticatedOptions.basePath}.
+ *
+ * `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose.
+ * When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because
+ * Next.js cannot answer `503` from a page. The middleware hands the visited URL to the render on the internal
+ * `x-zitadel-request-url` header, so the middleware `matcher` must cover the route, as it must for {@link getAuth}.
  *
  * Naming: Reads the request from the async context that Next.js provides, so it takes no request argument and is
  * async, like {@link getAuth}.
@@ -291,7 +299,11 @@ export async function ensureAuthenticated(
   const { auth, undecided } = await readAuth(options);
   const decision = decideEnsureAuthenticated(
     { auth, undecided, url: await requestUrl() },
-    { loginPath: options.loginPath ?? (await requestLoginPath()), pageUrl: options.pageUrl },
+    {
+      loginPath: options.loginPath ?? (await requestLoginPath()),
+      basePath: options.basePath ?? (await requestBasePath()),
+      pageUrl: options.pageUrl,
+    },
   );
   if (decision.action === "redirect") {
     const { redirect } = await import("next/navigation");
@@ -358,6 +370,16 @@ async function requestUrl(): Promise<string> {
     );
   }
   return visitedUrl;
+}
+
+/**
+ * Reads the base path of the app that the middleware hands to the render.
+ *
+ * @returns The base path, or `undefined` when the middleware did not run on this route, so the default applies.
+ */
+async function requestBasePath(): Promise<string | undefined> {
+  const encoded = (await headers()).get("x-zitadel-ensure-base-path");
+  return encoded === null ? undefined : decodeURI(encoded);
 }
 
 /**

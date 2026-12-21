@@ -571,7 +571,11 @@ export function ensureAuthenticated(
       undecided: event.context.zitadelUndecided,
       url: getRequestURL(event),
     },
-    { loginPath: options.loginPath ?? event.context.zitadelLoginPath, pageUrl: options.pageUrl },
+    {
+      loginPath: options.loginPath ?? event.context.zitadelLoginPath,
+      basePath: options.basePath,
+      pageUrl: options.pageUrl,
+    },
   );
   if (decision.action === "redirect") {
     redirectAndStop(event, decision.to);

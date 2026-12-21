@@ -779,7 +779,11 @@ export function ensureAuthenticated(
       undecided: ev.sharedMap.get(UNDECIDED_SHARED_MAP_KEY) === true,
       url: ev.url,
     },
-    { loginPath: options.loginPath ?? middlewareLoginPath, pageUrl: options.pageUrl },
+    {
+      loginPath: options.loginPath ?? middlewareLoginPath,
+      basePath: options.basePath,
+      pageUrl: options.pageUrl,
+    },
   );
   if (decision.action === "redirect") {
     throw ev.redirect(303, decision.to);

@@ -79,6 +79,7 @@ export const INTERNAL_HEADERS: ReadonlySet<string> = new Set([
   "x-zitadel-auth-token",
   "x-zitadel-request-url",
   "x-zitadel-ensure-login-path",
+  "x-zitadel-ensure-base-path",
 ]);
 
 /**
@@ -2586,6 +2587,16 @@ export interface ZitadelEnsureAuthenticatedOptions {
   readonly loginPath?: string;
 
   /**
+   * The base path that the app is served under, a path that starts with a single `/`, or `""` for none.
+   *
+   * The sign-in page check ignores it on both paths, so a sign-in page that is behind the guard is
+   * found when the URL of the request carries the base path and `loginPath` does not.
+   *
+   * @defaultValue `""`
+   */
+  readonly basePath?: string;
+
+  /**
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
@@ -2680,21 +2691,28 @@ export function decideEnsureAuthenticated(
   options: ZitadelEnsureAuthenticatedOptions = {},
 ): ZitadelEnsureDecision<ZitadelAuthState> {
   const loginPath = options.loginPath ?? "/login";
+  const basePath = options.basePath ?? "";
   assertLoginPath(loginPath);
-  if (input.auth.isAuthenticated) {
-    return { action: "open", auth: input.auth };
-  }
-  if (input.undecided === true) {
-    return { action: "unavailable" };
-  }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
     throw new Error(
       `[zitadel] pageUrl must be a path or an http or https URL. Received: "${requested.href}".`,
     );
   }
+  if (input.auth.isAuthenticated) {
+    return { action: "open", auth: input.auth };
+  }
+  if (input.undecided === true) {
+    return { action: "unavailable" };
+  }
   const login = loginRedirectUrl(loginPath, requested);
-  if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(login.pathname)) {
+  const requestedPage = requested.pathname.startsWith(`${basePath}/`)
+    ? requested.pathname.slice(basePath.length)
+    : requested.pathname;
+  const loginPage = login.pathname.startsWith(`${basePath}/`)
+    ? login.pathname.slice(basePath.length)
+    : login.pathname;
+  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(loginPage)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
       `ensureAuthenticated() sent a signed-out visitor to "${loginPath}" from "${requested.pathname}", so the sign-in route is behind it. Move the sign-in route out of the pages that call ensureAuthenticated(), or set loginPath to it.`,

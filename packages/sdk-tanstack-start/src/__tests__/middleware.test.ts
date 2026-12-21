@@ -472,6 +472,32 @@ describe("ensureAuthenticated", () => {
     });
   });
 
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(() => {
+      return ensureAuthenticated(requestContext("/app/login", SIGNED_OUT), { basePath: "/app" });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/application/login", SIGNED_OUT), {
+        basePath: "/app",
+      });
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location: "/login?next=%2Fapplication%2Flogin",
+    });
+  });
+
+  it("refuses a pageUrl that is not an http or https URL for a signed-in visitor", () => {
+    expect(() => {
+      return ensureAuthenticated(requestContext("/reports", SIGNED_IN), {
+        pageUrl: "javascript:alert(1)",
+      });
+    }).toThrow("pageUrl must be");
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
     const response = thrown(() => {
       return ensureAuthenticated(requestContext("/reports", SIGNED_OUT), { loginPath: "/登录" });

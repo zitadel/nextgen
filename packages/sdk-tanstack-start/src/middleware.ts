@@ -809,7 +809,11 @@ export function ensureAuthenticated(
       undecided: context?.zitadelUndecided,
       url: requestUrlOf(context),
     },
-    { loginPath: options.loginPath ?? context?.zitadelLoginPath, pageUrl: options.pageUrl },
+    {
+      loginPath: options.loginPath ?? context?.zitadelLoginPath,
+      basePath: options.basePath,
+      pageUrl: options.pageUrl,
+    },
   );
   if (decision.action === "redirect") {
     throw redirect({ href: decision.to, statusCode: 303 });

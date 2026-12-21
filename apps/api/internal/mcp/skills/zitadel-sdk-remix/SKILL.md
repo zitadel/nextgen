@@ -69,7 +69,7 @@ import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 const { session } = ensureAuthenticated(context);
 ```
 
-A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` in a component that only reads the state.
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` in a component that only reads the state.
 
 `protectedRoutes` redirects a signed-out request for a listed route to
 `loginPath`, and the route answers `503` when the backend cannot say whether

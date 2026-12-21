@@ -526,6 +526,27 @@ describe("ensureAuthenticated", () => {
     expect(response.headers.get("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/app/login", SIGNED_OUT), { basePath: "/app" });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    const response = redirectOf(
+      ensureAuthenticated(requestEvent("/application/login", SIGNED_OUT), { basePath: "/app" }),
+    );
+    expect(response.headers.get("location")).toBe("/login?next=%2Fapplication%2Flogin");
+  });
+
+  it("refuses a pageUrl that is not an http or https URL for a signed-in visitor", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_IN), {
+        pageUrl: "javascript:alert(1)",
+      });
+    }).toThrow("pageUrl must be");
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
     const response = redirectOf(
       ensureAuthenticated(requestEvent("/reports", SIGNED_OUT), { loginPath: "/登录" }),

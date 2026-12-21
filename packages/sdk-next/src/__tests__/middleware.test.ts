@@ -428,3 +428,59 @@ describe("a login redirect", () => {
     );
   });
 });
+
+async function forwardedHeaders(
+  url: string,
+  options: ServeOptions,
+  nextConfig?: { basePath?: string },
+): Promise<Headers> {
+  const request = new NextRequest(url, { nextConfig });
+  const response = await zitadelMiddleware(request, options);
+  const forwarded = new Headers();
+  for (const [name, value] of response.headers) {
+    if (name.startsWith("x-middleware-request-")) {
+      forwarded.set(name.slice("x-middleware-request-".length), value);
+    }
+  }
+  return forwarded;
+}
+
+describe("the ensure headers", () => {
+  it("hands the request URL to the render", async () => {
+    const headers = await forwardedHeaders("http://localhost:3000/admin?tab=open", {
+      projectId: "project",
+    });
+
+    expect(headers.get("x-zitadel-request-url")).toBe("http://localhost:3000/admin?tab=open");
+  });
+
+  it("percent-encodes a loginPath with non-Latin characters", async () => {
+    const headers = await forwardedHeaders("http://localhost:3000/admin", {
+      projectId: "project",
+      loginPath: "/登录",
+    });
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe(encodeURI("/登录"));
+  });
+
+  it("leaves the basePath out of the loginPath it hands on", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/app/admin",
+      { projectId: "project", loginPath: "/app/login" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/login");
+    expect(headers.get("x-zitadel-ensure-base-path")).toBe("/app");
+  });
+
+  it("does not take a longer path for the basePath", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/application/admin",
+      { projectId: "project", loginPath: "/application/login" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/application/login");
+  });
+});

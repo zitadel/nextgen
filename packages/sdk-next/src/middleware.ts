@@ -392,7 +392,7 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
 
   // Next.js adds the base path to a redirect() target itself, so the render gets the login path without it.
   const { basePath } = req.nextUrl;
-  const renderLoginPath = loginPath.startsWith(basePath)
+  const renderLoginPath = loginPath.startsWith(`${basePath}/`)
     ? loginPath.slice(basePath.length)
     : loginPath;
 
@@ -402,6 +402,7 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
       "x-zitadel-auth-token": auth.session.token,
       "x-zitadel-request-url": req.url,
       "x-zitadel-ensure-login-path": encodeURI(renderLoginPath),
+      "x-zitadel-ensure-base-path": encodeURI(basePath),
     });
     response = NextResponse.next({ request: { headers: tunnelled } });
   } else if (undecided && isProtected) {
@@ -416,6 +417,7 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
       "x-zitadel-auth-token": unchecked ?? "",
       "x-zitadel-request-url": req.url,
       "x-zitadel-ensure-login-path": encodeURI(renderLoginPath),
+      "x-zitadel-ensure-base-path": encodeURI(basePath),
     });
     response = NextResponse.next({ request: { headers: tunnelled } });
   }

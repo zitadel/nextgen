@@ -2368,6 +2368,27 @@ describe("decideEnsureAuthenticated", () => {
       decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/login/` });
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
   });
+
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/app/login` }, { basePath: "/app" });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/application/login` },
+        { basePath: "/app" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Fapplication%2Flogin" });
+  });
+
+  it("opens a signed-in visitor on the sign-in path under the basePath", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/app/login` }, { basePath: "/app" }),
+    ).toEqual({ action: "open", auth: signedIn });
+  });
 });
 
 describe("decideEnsureUnauthenticated", () => {

@@ -509,6 +509,56 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("ignores the basePath option when it looks for the sign-in page", async () => {
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/app/login");
+    const { ensureAuthenticated } = await importAuthModule();
+    expect(await thrown(() => ensureAuthenticated({ ...OPTIONS, basePath: "/app" }))).toMatchObject(
+      {
+        code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
+      },
+    );
+  });
+
+  it("does not take a longer path for the basePath", async () => {
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/application/login");
+    const { ensureAuthenticated } = await importAuthModule();
+    expect(await thrown(() => ensureAuthenticated({ ...OPTIONS, basePath: "/app" }))).toMatchObject(
+      {
+        digest: expect.stringContaining("/login?next=%2Fapplication%2Flogin"),
+      },
+    );
+  });
+
+  it("reads the basePath of the middleware", async () => {
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/app/login");
+    mockHeadersMap.set("x-zitadel-ensure-base-path", "/app");
+    const { ensureAuthenticated } = await importAuthModule();
+    expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
+      code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
+    });
+  });
+
+  it("refuses a pageUrl that is not an http or https URL for a signed-in visitor", async () => {
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/_serverFn/abc");
+    const { ensureAuthenticated } = await importAuthModule();
+    expect(
+      await thrown(() => ensureAuthenticated({ ...OPTIONS, pageUrl: "javascript:alert(1)" })),
+    ).toMatchObject({
+      message: expect.stringContaining("pageUrl must be"),
+    });
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", async () => {
     mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/reports");
     const { ensureAuthenticated } = await importAuthModule();

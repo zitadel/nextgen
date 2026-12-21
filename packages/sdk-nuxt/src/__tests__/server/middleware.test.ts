@@ -472,6 +472,34 @@ describe("ensureAuthenticated", () => {
     expect(event.node.res.getHeader("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/app/login", SIGNED_OUT), { basePath: "/app" });
+      }),
+    ).toMatchObject({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" });
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    const event = requestEvent("/application/login", SIGNED_OUT);
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(event, { basePath: "/app" });
+      }),
+    ).toMatchObject({ statusCode: 303 });
+    expect(event.node.res.getHeader("location")).toBe("/login?next=%2Fapplication%2Flogin");
+  });
+
+  it("refuses a pageUrl that is not an http or https URL for a signed-in visitor", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_IN), {
+          pageUrl: "javascript:alert(1)",
+        });
+      }),
+    ).toMatchObject({ message: expect.stringContaining("pageUrl must be") });
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
     const event = requestEvent("/reports", SIGNED_OUT);
     thrown(() => {

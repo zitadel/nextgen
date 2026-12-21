@@ -87,7 +87,7 @@ signed in.
 that field holds the response for a signed-out visitor (sent to `loginPath`, default
 `/login`, with the page in `next`) and for a session that cannot be judged yet (`503`,
 never a redirect). When the URL of the request is not the page, pass the page as `pageUrl`:
-only its path and query are used. Return it when present; otherwise the value is the signed-in state:
+only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. Return it when present; otherwise the value is the signed-in state:
 
 ```astro
 ---
