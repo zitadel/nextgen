@@ -17,11 +17,12 @@ import {
   createZitadelClient,
   Origins,
   ProjectService,
+  type Residency,
   sendsInClear,
   serverOf,
   UnauthorizedError,
 } from "@/lib/backend";
-import { AdminClaim } from "@/lib/claim";
+import { AdminClaim, Claim } from "@/lib/claim";
 import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
 import { File } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
@@ -160,6 +161,64 @@ const OWNER_TEAM_INACTIVE_REFUSAL = {
   next: ["{retry}"],
 } as const satisfies Refusal;
 
+/** The cell the project is created in, which is a cell's id (`domain.ValidCellID`). */
+const RESIDENCY = {
+  schema: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9]{1,15}$/),
+  refusal: {
+    message: 'Invalid residency "{value}"',
+    hint: "A residency is the id of one of the server's cells, such as eu1 or us1.",
+  },
+} as const satisfies Refused<string>;
+
+/** How a residency is refused to a run that creates the project without a person. */
+const RESIDENCY_SIGNED_OUT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message:
+    "Only a person who is signed in chooses a residency, and this run creates the project without a person on {server}",
+  hint: "Run `zitadel login` in a terminal first, or set ZITADEL_TOKEN to a personal access token, and leave out --anonymous. Without --residency, the project is created in the cell nearest to you.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/** How a residency is refused by a server without cells. */
+const RESIDENCY_UNSUPPORTED_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "{server} has no cells, so it takes no residency",
+  hint: "It keeps every project where it runs. Run the command again without --residency.",
+  details: { server: "{server}" },
+} as const satisfies Refusal;
+
+/** How a residency that names none of the server's cells is refused. */
+const RESIDENCY_UNKNOWN_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "{server} has no cell {residency}",
+  hint: "Choose one of its cells: {cells}.",
+  details: { residency: "{residency}", cells: "{cells}" },
+} as const satisfies Refusal;
+
+/**
+ * How a create without `--residency` is refused that the server sent to the
+ * cell of the team's default residency: the address picks the cell nearest
+ * to you, which cannot read the team's default, so the run names the cell.
+ */
+const DEFAULT_RESIDENCY_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "Your team keeps its projects in the cell {cell}, so the project belongs there",
+  hint: "Run the command again with --residency {cell}, or with another cell the server lists. Nothing was created.",
+  details: { cell: "{cell}" },
+  next: ["{retry}"],
+} as const satisfies Refusal;
+
+/** How a create is refused that reached a cell other than the one that makes the project. */
+const RESIDENCY_MISDIRECTED_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "The project belongs in the cell {cell}, which {server} does not serve",
+  hint: "Send the command to the deployment's address, which routes a project to the cell of its residency, rather than to one cell's own. Nothing was created.",
+  details: { cell: "{cell}" },
+} as const satisfies Refusal;
+
 /** How a folder that already holds a project is refused. */
 const LINKED_REFUSAL = {
   code: "E_CONFLICT",
@@ -216,6 +275,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   static override examples = [
     "<%= config.bin %> project create --origin http://localhost:3000",
     "<%= config.bin %> project create --name shop --origin http://localhost:5173 --preset passkey-first --server local",
+    "<%= config.bin %> project create --origin http://localhost:3000 --residency us1",
     {
       description: "Create the project without your credential, even when you are signed in:",
       command: "<%= config.bin %> project create --origin http://localhost:3000 --anonymous",
@@ -254,6 +314,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         description:
           "Create the project without your credential, instead of as you with ZITADEL_TOKEN or the sign-in login kept: it is claimed later or, on a local server, attached to the local admin's team.",
       }),
+      residency: Flags.custom<string>({ parse: reads(RESIDENCY) })({
+        description:
+          "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to your team's default cell, else the one nearest to you.",
+      }),
     },
     { origin: { required: true } },
   );
@@ -289,12 +353,13 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, this.meta.source ?? "");
     refusePlainHttp(baseUrl);
     const owner = await this.ownerToken(flags.anonymous, baseUrl);
+    const placement = await this.placement(flags.residency, owner, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
       topic: "project",
       id: this.nameOf(flags),
-      clause: `on ${this.meta.source ?? ""} ${
+      clause: `on ${this.meta.source ?? ""}${placement === undefined ? "" : ` in the cell ${placement.residency}`} ${
         owner === undefined
           ? "without your credential"
           : owner.via === "ZITADEL_TOKEN"
@@ -343,19 +408,26 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       throw error instanceof SignInError ? await this.signInRefused(error, server) : error;
     });
     this.ownedWith = owner?.via;
+    const placement = await this.placement(flags.residency, owner, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
 
     const created = await this.projects(baseUrl, owner?.token)
-      .create({
-        name: this.nameOf(flags),
-        origins: flags.origin.map((pattern) => {
-          return { pattern, kind: "primary" as const };
-        }),
-        seed_defaults: false,
-      })
+      .create(
+        {
+          name: this.nameOf(flags),
+          origins: flags.origin.map((pattern) => {
+            return { pattern, kind: "primary" as const };
+          }),
+          seed_defaults: false,
+        },
+        placement?.residency,
+      )
       .catch(async (error: unknown) => {
-        throw owner === undefined ? error : await this.refusedAsOwner(error, server, owner);
+        const misdirected = await this.misdirected(error, server, placement?.residency);
+        throw misdirected !== error || owner === undefined
+          ? misdirected
+          : await this.refusedAsOwner(error, server, owner);
       });
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
 
@@ -373,6 +445,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       created.team_id === undefined
         ? await this.attachToLocalAdmin(project, created, server)
         : { teamId: created.team_id };
+    const residencies = placement?.residencies ?? (await this.cellsOf(baseUrl));
+    const region = this.regionOf(created.id, residencies);
+    const deadline = ownership.teamId === undefined ? this.claimDeadline(created) : undefined;
 
     const files = [
       ...(ignored.length > 0 ? [".gitignore"] : []),
@@ -404,15 +479,21 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         project_id: created.id,
         server,
         origins: Origins.wrap(created.origins).primary,
+        ...(region === undefined ? {} : { region: region.cell }),
         ...(ownership.teamId === undefined ? {} : { team_id: ownership.teamId }),
+        ...(deadline === undefined ? {} : { claim_deadline: deadline.toISOString() }),
         files,
       },
       summary: {
         title,
         lines: [
           escapeControlCharacters(`Linked ${this.folder.rootDir} to it`),
+          ...(region === undefined
+            ? []
+            : [escapeControlCharacters(`Its data is kept in ${region.label}`)]),
           "The secret is in .zitadel/secret and the env files, which git ignores",
           "Nothing is deployed yet, so sign-in is refused until .zitadel/ is",
+          ...(deadline === undefined ? [] : [this.claimLine(deadline, residencies.length > 0)]),
         ],
         sections: [],
       },
@@ -469,6 +550,158 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       dryRun: this.meta.dryRun,
       address: baseUrl,
     });
+  }
+
+  /**
+   * Where `--residency` puts the project, checked before anything is made, as
+   * the server checks it: only a person names a residency, so the run must
+   * create the project as them, and the residency must be one of the cells
+   * the server lists. A dry run checks the same.
+   *
+   * @param residency - The cell `--residency` names, if any.
+   * @param owner - The person's token the project is created with, if any.
+   * @param baseUrl - The address the CLI reaches the server at.
+   * @returns The residency and the server's cells, or undefined without
+   *   `--residency`.
+   * @throws {@link ZitadelError} When the run creates the project without a
+   *   person, the server has no cells, or none of them is the residency.
+   */
+  private async placement(
+    residency: string | undefined,
+    owner: PersonToken | undefined,
+    baseUrl: string,
+  ): Promise<{ residency: string; residencies: readonly Residency[] } | undefined> {
+    if (residency === undefined) {
+      return undefined;
+    }
+    const server = this.meta.source ?? "";
+    if (owner === undefined) {
+      throw refusalError(RESIDENCY_SIGNED_OUT_REFUSAL, { server });
+    }
+    const residencies = await this.projects(baseUrl).residencies();
+    if (residencies.length === 0) {
+      throw refusalError(RESIDENCY_UNSUPPORTED_REFUSAL, { server });
+    }
+    if (
+      !residencies.some((cell) => {
+        return cell.id === residency;
+      })
+    ) {
+      const cells = residencies.map((cell) => {
+        return cell.id;
+      });
+      throw refusalError(RESIDENCY_UNKNOWN_REFUSAL, {
+        server,
+        residency,
+        cells: cells.join(", "),
+      });
+    }
+    return { residency, residencies };
+  }
+
+  /**
+   * A create the server answered `421 cell.misdirected`, as the refusal that
+   * names the cell the project belongs in: without `--residency`, the cell of
+   * the team's default, which the same run with `--residency` reaches; with
+   * it, a cell the run's address does not route to. Any other failure as it
+   * is.
+   *
+   * @param error - What the create failed with.
+   * @param server - The server it was sent to.
+   * @param residency - The cell `--residency` named, if any.
+   * @returns The error to end the run with.
+   */
+  private async misdirected(
+    error: unknown,
+    server: string,
+    residency: string | undefined,
+  ): Promise<unknown> {
+    if (!(error instanceof BackendError) || error.serverCode !== "cell.misdirected") {
+      return error;
+    }
+    // The server puts what the refusal's producer attached under
+    // `details.details` (ADR 030).
+    const details = (error.body as { details?: { details?: { cell_id?: unknown } } } | undefined)
+      ?.details?.details;
+    const named = typeof details?.cell_id === "string" ? details.cell_id : undefined;
+    if (residency === undefined && named !== undefined) {
+      const retry = await this.again("project:create", { with: { residency: named } });
+      return refusalError(DEFAULT_RESIDENCY_REFUSAL, { cell: named }, { retry });
+    }
+    return refusalError(RESIDENCY_MISDIRECTED_REFUSAL, { cell: named ?? "another cell", server });
+  }
+
+  /**
+   * The cells of the server, for the project's region and whether an
+   * unclaimed project is deleted: none on a server without cells, and none
+   * when the list cannot be read, since the project exists either way.
+   *
+   * @param baseUrl - The address the CLI reaches the server at.
+   * @returns The cells.
+   */
+  private async cellsOf(baseUrl: string): Promise<readonly Residency[]> {
+    try {
+      return await this.projects(baseUrl).residencies();
+    } catch (error) {
+      if (isCancellation(error) || this.signal.aborted) {
+        throw error;
+      }
+      return [];
+    }
+  }
+
+  /**
+   * The project's region on a deployment with cells: the cell its id names,
+   * `proj_<cell>_<ulid>` (ADR 103 §11), with the cell's jurisdiction, as
+   * `us1 (US)`. Without cells every project is where the server runs, so the
+   * id's cell says nothing and there is none.
+   *
+   * @param projectId - The project's id.
+   * @param residencies - The server's cells.
+   * @returns The region's cell and how a person reads it, or undefined.
+   */
+  private regionOf(
+    projectId: string,
+    residencies: readonly Residency[],
+  ): { cell: string; label: string } | undefined {
+    const cell = /^proj_([a-z][a-z0-9]{1,15})_[^_]+$/.exec(projectId)?.[1];
+    if (cell === undefined || residencies.length === 0) {
+      return undefined;
+    }
+    const jurisdiction = residencies.find((residency) => {
+      return residency.id === cell;
+    })?.jurisdiction;
+    return { cell, label: jurisdiction ? `${cell} (${jurisdiction.toUpperCase()})` : cell };
+  }
+
+  /**
+   * When the claim window of an unclaimed project closes: the server's
+   * `claim_deadline`, or, from a server that does not answer it, the window
+   * counted from the project's creation.
+   *
+   * @param created - The project the server made.
+   * @returns The deadline.
+   */
+  private claimDeadline(created: CreatedProject): Date {
+    const answered =
+      created.claim_deadline === undefined ? Number.NaN : Date.parse(created.claim_deadline);
+    return Number.isNaN(answered) ? Claim.deadline(created.created_at) : new Date(answered);
+  }
+
+  /**
+   * The summary's line about the claim deadline. On a deployment with cells
+   * the cell deletes a project nobody claimed when the window closes; without
+   * cells nothing is deleted, and the window only ends the claim.
+   *
+   * @param deadline - When the window closes.
+   * @param cells - Whether the server has cells.
+   * @returns The line.
+   */
+  private claimLine(deadline: Date, cells: boolean): string {
+    const when = Claim.formatDeadline(deadline);
+    return cells
+      ? `Claim it before ${when}, or it is deleted with its data`
+      : `Claim it before ${when}; after that it can no longer be claimed`;
   }
 
   /**

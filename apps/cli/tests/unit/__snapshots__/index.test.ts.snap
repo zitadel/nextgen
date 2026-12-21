@@ -1091,6 +1091,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "origin",
     "preset",
     "public-prefix",
+    "residency",
     "server",
     "telemetry",
     "use-case",

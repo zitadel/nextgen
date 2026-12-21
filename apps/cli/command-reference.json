@@ -3840,6 +3840,11 @@
           "type": "boolean"
         },
         {
+          "name": "residency",
+          "description": "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to your team's default cell, else the one nearest to you.",
+          "type": "option"
+        },
+        {
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
@@ -3857,6 +3862,9 @@
         },
         {
           "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        },
+        {
+          "command": "project create --origin http://localhost:3000 --residency us1"
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",

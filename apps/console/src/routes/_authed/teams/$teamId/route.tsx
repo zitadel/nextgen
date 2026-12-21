@@ -5,14 +5,16 @@ import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { StatusBadge } from "@/components/status-badge";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import { fetchResidencies } from "@/features/residencies/api";
 import { teamStatusLabel } from "@/features/teams/status";
 import { formatDate } from "@/lib/date";
+import { getPlatformProjectId } from "@/runtime/runtime";
 
 /**
  * A team: a list of its own in the sidebar, as Project settings is (D40),
  * under a heading that leads back to Teams (Console ADR 0005 §2). Its pages
  * are the routes beneath this one: Users, where a team lands, and Team
- * settings (the rename).
+ * settings (the rename, and a platform team's default region).
  *
  * This layout reads the team and draws its header on every page, so moving
  * between them keeps the header and reads only the page's own data.
@@ -29,7 +31,14 @@ export const Route = createFileRoute("/_authed/teams/$teamId")({
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
-    return { team: await api.getTeam(projectId, params.teamId) };
+    // Only a platform team has a default region (root ADR 103 §11), so only
+    // its page reads the cells to choose from.
+    const platformTeam = projectId === getPlatformProjectId();
+    const [team, residencies] = await Promise.all([
+      api.getTeam(projectId, params.teamId),
+      platformTeam ? fetchResidencies() : [],
+    ]);
+    return { team, residencies, platformTeam };
   },
   component: TeamLayout,
 });

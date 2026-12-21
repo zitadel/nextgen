@@ -3463,7 +3463,7 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous] [--residency <value>]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3489,6 +3489,9 @@ FLAGS
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
+      --residency=<value>       The cell the project's data is kept in, such as eu1 or us1: one the server lists. The
+                                project is created as you, so it cannot go with --anonymous. Without it, the project
+                                goes to your team's default cell, else the one nearest to you.
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
                                 app.
@@ -3512,6 +3515,8 @@ EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  $ zitadel project create --origin http://localhost:3000 --residency us1
 
   Create the project without your credential, even when you are signed in:
 

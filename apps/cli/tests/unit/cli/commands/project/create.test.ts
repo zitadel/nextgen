@@ -72,6 +72,9 @@ function aServerCreatingProjects(
         { status: 201 },
       );
     }),
+    http.get("*/api/v1/platform/residencies", () => {
+      return HttpResponse.json({ residencies: [] });
+    }),
     http.post("*/api/v1/projects/:projectId/policies/evaluate", () => {
       return refusesSignupPolicy
         ? HttpResponse.json(
@@ -388,6 +391,91 @@ function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void 
       return HttpResponse.json({ code: "auth.csrf_invalid", message: "no" }, { status: 403 });
     }),
   );
+}
+
+/** The cells of a deployment with two, eu1 the platform's built-in one. */
+const CELLS = [
+  { id: "eu1", jurisdiction: "eu", default: true },
+  { id: "us1", jurisdiction: "us", default: false },
+];
+
+/** What a create on a deployment with cells was sent. */
+type CellCreate = { residency: string | null; authorization: string | null };
+
+/**
+ * Answers as a deployment with cells does, on top of
+ * {@link aServerCreatingProjects}: it lists `cells`, and answers a create
+ * with `answer`'s fields, a project id in us1, or `refusal` in place of the
+ * project.
+ *
+ * @param server - The test's msw server.
+ * @param options - The cells it lists, what it adds to a created project, and a refusal.
+ * @returns The residency and credential each create was sent with.
+ */
+function aDeploymentWithCells(
+  server: SetupServer,
+  {
+    cells = CELLS,
+    answer = {},
+    refusal,
+  }: {
+    cells?: typeof CELLS;
+    answer?: Record<string, unknown>;
+    refusal?: { status: number; body: Record<string, unknown> };
+  } = {},
+): CellCreate[] {
+  aServerCreatingProjects(server);
+  const sent: CellCreate[] = [];
+  server.use(
+    http.get("*/api/v1/platform/residencies", () => {
+      return HttpResponse.json({ residencies: cells });
+    }),
+    http.post("*/api/v1/projects", async ({ request }) => {
+      sent.push({
+        residency: new URL(request.url).searchParams.get("residency"),
+        authorization: request.headers.get("authorization"),
+      });
+      if (refusal !== undefined) {
+        return HttpResponse.json(refusal.body, { status: refusal.status });
+      }
+      const body = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json(
+        {
+          id: "proj_us1_01JZCELLPROJECT0000000000",
+          name: body.name,
+          project_secret: PROJECT_SECRET,
+          preview_secret: PREVIEW_SECRET,
+          origins: body.origins,
+          created_at: "2026-01-01T00:00:00.000Z",
+          claimed: false,
+          ...answer,
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  return sent;
+}
+
+/**
+ * The environment of a run nobody signed in for: an empty config directory
+ * and no `ZITADEL_TOKEN`.
+ *
+ * @param dir - The test's directory.
+ * @returns The environment.
+ */
+function signedOut(dir: string): NodeJS.ProcessEnv {
+  return { XDG_CONFIG_HOME: join(dir, ".config"), ZITADEL_TOKEN: "" };
+}
+
+/**
+ * The environment of a run with a person's token.
+ *
+ * @param dir - The test's directory.
+ * @returns The environment.
+ */
+function signedIn(dir: string): NodeJS.ProcessEnv {
+  return { XDG_CONFIG_HOME: join(dir, ".config"), ZITADEL_TOKEN: PERSON_TOKEN };
 }
 
 describe("project create", () => {
@@ -1428,6 +1516,271 @@ describe("project create", () => {
           expectedPublicCliCommand(`claim --server ${LOCAL_SERVER} --cwd ${dir}`),
         );
       });
+    });
+  });
+
+  describe("--residency", () => {
+    it.each(["us1", " eu1 "])("reads %j as a cell", async (input) => {
+      await expect(parseFlag(ProjectCreate.flags.residency, input, "residency")).resolves.toBe(
+        input.trim(),
+      );
+    });
+
+    it.each(["US1", "1us", "u", "us_1", "a-very-long-cell-id-indeed"])(
+      "refuses %j",
+      async (input) => {
+        const refusal = await rejectionOf(() => {
+          return parseFlag(ProjectCreate.flags.residency, input, "residency");
+        });
+
+        expect(refusal).toMatchObject({
+          code: "E_VALIDATION",
+          message: `Invalid residency "${input}"`,
+          hint: "A residency is the id of one of the server's cells, such as eu1 or us1.",
+        });
+      },
+    );
+
+    it("is refused to a run nobody signed in for", async ({ dir, server }) => {
+      aDeploymentWithCells(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_CREDENTIAL_MISSING",
+        message: `Only a person who is signed in chooses a residency, and this run creates the project without a person on ${SERVER}`,
+      });
+    });
+
+    it("is refused with --anonymous, which creates the project without a person", async ({
+      dir,
+      server,
+    }) => {
+      const sent = aDeploymentWithCells(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--residency", "us1", "--anonymous"],
+        signedIn(dir),
+      );
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_CREDENTIAL_MISSING" });
+      expect(sent).toEqual([]);
+    });
+
+    it("names the cell of the team's default when a create without --residency belongs there", async ({
+      dir,
+      server,
+    }) => {
+      aDeploymentWithCells(server, {
+        refusal: {
+          status: 421,
+          body: {
+            code: "cell.misdirected",
+            message: "The project belongs in the cell us1, its residency.",
+            details: { details: { served_by: "cell", cell_id: "us1" } },
+          },
+        },
+      });
+
+      const { envelope } = await createOn(SERVER, dir, [], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        message: "Your team keeps its projects in the cell us1, so the project belongs there",
+      });
+      expect(JSON.stringify(envelope)).toContain("--residency us1");
+    });
+
+    it("creates nothing for a run nobody signed in for", async ({ dir, server }) => {
+      const sent = aDeploymentWithCells(server);
+
+      await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
+
+      expect(sent).toEqual([]);
+    });
+
+    it("is refused by a server without cells", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { cells: [] });
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        message: `${SERVER} has no cells, so it takes no residency`,
+      });
+    });
+
+    it("is refused when it names none of the server's cells", async ({ dir, server }) => {
+      aDeploymentWithCells(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "ap1"], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        message: `${SERVER} has no cell ap1`,
+        hint: "Choose one of its cells: eu1, us1.",
+      });
+    });
+
+    it("is checked by a dry run too", async ({ dir, server }) => {
+      aDeploymentWithCells(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--residency", "ap1", "--dry-run"],
+        signedIn(dir),
+      );
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+    });
+
+    it("creates the project in the cell, as the person", async ({ dir, server }) => {
+      const sent = aDeploymentWithCells(server, {
+        answer: { claimed: true, team_id: "team_mine" },
+      });
+
+      await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(sent).toEqual([{ residency: "us1", authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("records the team that holds the project at once", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { answer: { claimed: true, team_id: "team_mine" } });
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(envelope.data).toMatchObject({ team_id: "team_mine", region: "us1" });
+    });
+
+    it("leaves no claim to make", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { answer: { claimed: true, team_id: "team_mine" } });
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(envelope.data).not.toHaveProperty("claim_deadline");
+    });
+
+    it("names the cell a misdirected create belongs in", async ({ dir, server }) => {
+      aDeploymentWithCells(server, {
+        refusal: {
+          status: 421,
+          body: {
+            code: "cell.misdirected",
+            message:
+              "The project is created in the cell eu1, its residency: send the request there.",
+            details: { details: { served_by: "cell", cell_id: "eu1" } },
+          },
+        },
+      });
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "eu1"], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        message: `The project belongs in the cell eu1, which ${SERVER} does not serve`,
+      });
+    });
+
+    it("links nothing when the create is misdirected", async ({ dir, server }) => {
+      aDeploymentWithCells(server, {
+        refusal: {
+          status: 421,
+          body: {
+            code: "cell.misdirected",
+            message: "no",
+            details: { details: { served_by: "cell", cell_id: "eu1" } },
+          },
+        },
+      });
+
+      await createOn(SERVER, dir, ["--residency", "eu1"], signedIn(dir));
+
+      await expect(stat(join(dir, "zitadel.json"))).rejects.toThrow();
+    });
+  });
+
+  describe("an unclaimed project", () => {
+    it("reports the claim deadline the server answers", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { answer: { claim_deadline: "2026-01-15T00:00:00Z" } });
+
+      const { envelope } = await createOn(SERVER, dir, [], signedOut(dir));
+
+      expect(envelope.data).toMatchObject({ claim_deadline: "2026-01-15T00:00:00.000Z" });
+    });
+
+    it("counts the window from its creation on a server that answers no deadline", async ({
+      dir,
+      server,
+    }) => {
+      aServerCreatingProjects(server);
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.data).toMatchObject({ claim_deadline: "2026-01-15T00:00:00.000Z" });
+    });
+
+    it("names its region on a deployment with cells", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { answer: { claim_deadline: "2026-01-15T00:00:00Z" } });
+
+      const { envelope } = await createOn(SERVER, dir, [], signedOut(dir));
+
+      expect(envelope.data).toMatchObject({ region: "us1" });
+    });
+
+    it("has no region on a server without cells", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.data).not.toHaveProperty("region");
+    });
+
+    it("says a deployment with cells deletes it at the deadline", async ({ dir, server }) => {
+      aDeploymentWithCells(server, { answer: { claim_deadline: "2026-01-15T00:00:00Z" } });
+
+      const result = await runCliForTest(
+        [
+          "project",
+          "create",
+          "--cwd",
+          dir,
+          "--server",
+          SERVER,
+          "--origin",
+          "http://localhost:3000",
+        ],
+        signedOut(dir),
+      );
+
+      expect(result.stdout).toMatch(/Claim it before .+, or it is deleted with its data/);
+    });
+
+    it("says only that the claim ends on a server without cells", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+
+      const result = await runCliForTest(
+        [
+          "project",
+          "create",
+          "--cwd",
+          dir,
+          "--server",
+          SERVER,
+          "--origin",
+          "http://localhost:3000",
+        ],
+        signedOut(dir),
+      );
+
+      expect(result.stdout).toMatch(/Claim it before .+; after that it can no longer be claimed/);
     });
   });
 });

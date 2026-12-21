@@ -1497,6 +1497,18 @@ new `--no-wait` link. A project that already has a team is `skipped` with
 project's console, and records the owning team in the project's own
 `.zitadel/secret`; one past its 14 days fails with `E_VALIDATION` and no
 `next_commands`, since a new link cannot reopen it.
+`project create` reports when the window closes as `data.claim_deadline`
+(RFC 3339), the server's own `claim_deadline`, while no team holds the
+project. On a deployment with cells the cell deletes a project nobody claimed
+at that deadline, and `data.region` names the cell the project's data is kept
+in; a server without cells deletes nothing and has no region.
+`project create --residency <cell>` creates the project in that cell: only a
+person who is signed in chooses one (`login`, or `ZITADEL_TOKEN`), so it fails
+with `E_CREDENTIAL_MISSING` and `next_commands` holding `login` when nobody is.
+The cell must be one the server lists, and a server without cells takes none
+(`E_VALIDATION`, nothing created). The project is created as that person and
+their team holds it at once, so `data.team_id` is set and there is nothing to
+claim.
 For a project on the hosted cloud, `status` and `doctor` read the owning team
 from `.zitadel/secret` alone and ask the server nothing: the server does not
 name a project's team to its secret. A project claimed from another machine

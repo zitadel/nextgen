@@ -148,3 +148,41 @@ describe("project detail", () => {
     expect(await screen.findByText("That name is already taken.")).toBeInTheDocument();
   });
 });
+
+describe("project detail on a deployment with cells", () => {
+  const CELL_PROJECT_ID = "proj_us1_01JZCELLPROJECT0000000000";
+  const CELL_PROJECT_URL = `http://localhost/api/v1/projects/${CELL_PROJECT_ID}`;
+
+  /** Serves the project in us1, and the deployment's cells. */
+  function inACell(residencies: unknown[]) {
+    server.use(
+      http.get(CELL_PROJECT_URL, () => HttpResponse.json(project({ id: CELL_PROJECT_ID }))),
+      http.get(`${CELL_PROJECT_URL}/members`, () => HttpResponse.json({ members: [] })),
+      http.get("http://localhost/api/v1/platform/users/me/projects", () =>
+        HttpResponse.json({ projects: [{ id: CELL_PROJECT_ID, name: "River" }] }),
+      ),
+      http.get("http://localhost/api/v1/platform/residencies", () =>
+        HttpResponse.json({ residencies }),
+      ),
+    );
+  }
+
+  it("names the project's region in its header", async () => {
+    inACell([
+      { id: "eu1", jurisdiction: "eu", default: true },
+      { id: "us1", jurisdiction: "us", default: false },
+    ]);
+    await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
+
+    expect(await screen.findByText("us1 (US)")).toBeInTheDocument();
+    expect(screen.getByText("Region")).toBeInTheDocument();
+  });
+
+  it("names no region without cells", async () => {
+    inACell([]);
+    await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
+    await screen.findByRole("heading", { name: "River" });
+
+    expect(screen.queryByText("Region")).not.toBeInTheDocument();
+  });
+});

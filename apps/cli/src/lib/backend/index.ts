@@ -52,7 +52,7 @@ export {
 export { OriginService, Origins } from "./services/origin";
 export { type PolicyEvaluation, PolicyService } from "./services/policy";
 export { PreviewService } from "./services/preview";
-export { type CreatedProject, ProjectService } from "./services/project";
+export { type CreatedProject, ProjectService, type Residency } from "./services/project";
 export {
   type Release,
   type ReleaseInput,
