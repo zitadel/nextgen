@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-import { cellLabel, type Residency } from "../model";
+import { cellLabel, type Residency } from "@/features/residencies/model";
 
 /**
  * A choice of the deployment's cells, each by its id and jurisdiction
