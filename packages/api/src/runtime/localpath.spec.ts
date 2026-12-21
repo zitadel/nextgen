@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { faker } from "@faker-js/faker";
 import { describe, expect, it } from "vitest";
 
@@ -338,10 +336,26 @@ describe("LocalPath#isRoute without a path", () => {
   });
 });
 
-describe("the LocalPath module", () => {
-  it("does not call URL.canParse, which older browsers lack", () => {
-    const source = readFileSync(new URL("./localpath.ts", import.meta.url), "utf8");
+describe("LocalPath without URL.canParse", () => {
+  it("still reads addresses, as older browsers do", () => {
+    const canParse = URL.canParse;
+    Reflect.deleteProperty(URL, "canParse");
+    try {
+      expect(LocalPath.of("/a", "https://app.example.com")?.toString()).toBe("/a");
+      expect(LocalPath.at("https://app.example.com/b")?.toString()).toBe("/b");
+      expect(LocalPath.next("https://app.example.com/login?next=%2Fc")?.toString()).toBe("/c");
+      expect(LocalPath.of("/a", "not a url")).toBeUndefined();
+    } finally {
+      URL.canParse = canParse;
+    }
+  });
+});
 
-    expect(source).not.toMatch(/URL\.canParse\(/);
+describe("LocalPath.isRoute with an encoded base path", () => {
+  it("strips a base path that holds a space", () => {
+    const login = LocalPath.parse("/login");
+    const page = LocalPath.at("https://app.example.com/mi%20app/login");
+
+    expect(login?.isRoute(page, "/mi app")).toBe(true);
   });
 });

@@ -216,17 +216,18 @@ export class LocalPath {
    *
    * @param other - The path to compare with. Without one, it is not the same page.
    * @param basePath - The path the app is served under, such as `/app`, left off both before they
-   * are compared. A path outside it is compared as it is.
+   * are compared. A path outside it is compared as it is. A space or non-ASCII character in it is
+   * percent-encoded first, as the paths are.
    * @returns `true` when both name the same page.
    */
   isRoute(other: LocalPath | undefined, basePath = ""): boolean {
     if (other === undefined) {
       return false;
     }
+    const base = LocalPath.parse(basePath)?.pathname ?? basePath;
     const page = [this.pathname, other.pathname].map((pathname) => {
-      const inside = pathname === basePath || pathname.startsWith(`${basePath}/`);
-      const relative =
-        basePath !== "" && inside ? pathname.slice(basePath.length) || "/" : pathname;
+      const inside = pathname === base || pathname.startsWith(`${base}/`);
+      const relative = base !== "" && inside ? pathname.slice(base.length) || "/" : pathname;
       let end = relative.length;
       while (end > 0 && relative[end - 1] === "/") {
         end -= 1;
