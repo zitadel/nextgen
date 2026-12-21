@@ -954,8 +954,13 @@ func TestOAuthSignInFromALiveSessionUnderMFA(t *testing.T) {
 	require.IsType(t, &api.SessionResponse{}, read, helpers.MustMarshal(t, read))
 	assert.Equal(t, api.SessionResponseStateActive, read.(*api.SessionResponse).State, "the person is not signed out")
 
+	// A session that would not answer anyway leaves no denial: the hint
+	// names someone else, so the policy is not evaluated.
+	_, flow = f.startFromTheClient(t, signInOwnClient, url.Values{"login_hint": {"someone-else@example.com"}}, nil, passwordCookie)
+	assert.Empty(t, flow.Step.Complete)
+
 	denials := policyDenials(t, f.project.ID)
-	require.Len(t, denials, 1)
+	require.Len(t, denials, 1, "one for the session the policy stopped, none for the hint")
 	require.NotNil(t, denials[0].UserID)
 	assert.Equal(t, f.userID, *denials[0].UserID)
 	var decision domain.PolicyDecisionPayload
