@@ -27,6 +27,16 @@ zitadel:
     name: ""
     key: "masterkey"
 
+  # Bootstrap users the server imports when it seeds, by file name and JSON
+  # content (a string, or a map written as YAML). The chart stores them in a
+  # Secret and passes each as --user-file to the seed job, or to the server when
+  # no seed job runs.
+  userFiles: {}
+  # Or reference an existing Secret whose listed keys are the user files.
+  userFilesRef:
+    name: ""
+    keys: []
+
   # The origin browsers reach this deployment at, such as https://id.example.com.
   # It feeds the URLs the server hands out. Empty, it comes from the ingress
   # hostname when there is one, else the server's own default applies.

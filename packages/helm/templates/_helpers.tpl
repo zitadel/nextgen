@@ -347,6 +347,64 @@ resourceClaims:
 {{- end }}
 
 {{/*
+Secret that holds the bootstrap user files: the one the chart builds from
+zitadel.userFiles, or the one zitadel.userFilesRef names.
+*/}}
+{{- define "zitadel.userFilesSecretName" -}}
+{{- .Values.zitadel.userFilesRef.name | default (printf "%s-users" (include "zitadel.fullname" .)) }}
+{{- end }}
+
+{{/*
+File names of the bootstrap user files, as a JSON array.
+*/}}
+{{- define "zitadel.userFileNames" -}}
+{{- if .Values.zitadel.userFilesRef.name }}
+{{- .Values.zitadel.userFilesRef.keys | toJson }}
+{{- else }}
+{{- keys .Values.zitadel.userFiles | sortAlpha | toJson }}
+{{- end }}
+{{- end }}
+
+{{/*
+True (non-empty) when there are bootstrap user files.
+*/}}
+{{- define "zitadel.userFilesEnabled" -}}
+{{- if or .Values.zitadel.userFiles .Values.zitadel.userFilesRef.name }}true{{ end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when the server imports the user files itself: it seeds at
+start because no seed job runs.
+*/}}
+{{- define "zitadel.userFilesOnServer" -}}
+{{- if and (include "zitadel.userFilesEnabled" .) (not (include "zitadel.seedJobEnabled" .)) }}true{{ end -}}
+{{- end }}
+
+{{/*
+The --user-file arguments, one pair per file.
+*/}}
+{{- define "zitadel.userFileArgs" -}}
+{{- range (include "zitadel.userFileNames" . | fromJsonArray) }}
+- --user-file
+- {{ printf "/etc/nextgen-users/%s" . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Volume and mount of the bootstrap user files.
+*/}}
+{{- define "zitadel.userFilesVolume" -}}
+- name: user-files
+  secret:
+    secretName: {{ include "zitadel.userFilesSecretName" . }}
+{{- end }}
+{{- define "zitadel.userFilesVolumeMount" -}}
+- name: user-files
+  mountPath: /etc/nextgen-users
+  readOnly: true
+{{- end }}
+
+{{/*
 Platform settings, as environment variables: where the server runs and how it
 is operated. Master keys come from files, never a generated key, so every
 replica and job unwraps with the same key. A setting left unset is not

@@ -132,6 +132,9 @@ spec:
             {{- if include "zitadel.seedJobEnabled" . }}
             - --seed=false
             {{- end }}
+            {{- if include "zitadel.userFilesOnServer" . }}
+            {{- include "zitadel.userFileArgs" . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- if .Values.containerSecurityContext.enabled }}
           securityContext:
@@ -238,6 +241,9 @@ spec:
             - name: data
               mountPath: {{ include "zitadel.dataDir" . }}
             {{- end }}
+            {{- if include "zitadel.userFilesOnServer" . }}
+            {{- include "zitadel.userFilesVolumeMount" . | nindent 12 }}
+            {{- end }}
             {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
@@ -269,6 +275,9 @@ spec:
             name: {{ include "zitadel.configmapName" . }}
         {{- if include "zitadel.standalone" . }}
         {{- include "zitadel.dataVolume" . | nindent 8 }}
+        {{- end }}
+        {{- if include "zitadel.userFilesOnServer" . }}
+        {{- include "zitadel.userFilesVolume" . | nindent 8 }}
         {{- end }}
         {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}

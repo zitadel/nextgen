@@ -101,6 +101,9 @@ spec:
             - seed
             - --config
             - /etc/nextgen/nextgen.yaml
+            {{- if include "zitadel.userFilesEnabled" . }}
+            {{- include "zitadel.userFileArgs" . | nindent 12 }}
+            {{- end }}
           {{- if .Values.containerSecurityContext.enabled }}
           securityContext:
             {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
@@ -151,6 +154,9 @@ spec:
               mountPath: /etc/nextgen
               readOnly: true
             {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
+            {{- if include "zitadel.userFilesEnabled" . }}
+            {{- include "zitadel.userFilesVolumeMount" . | nindent 12 }}
+            {{- end }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -180,6 +186,9 @@ spec:
           configMap:
             name: {{ include "zitadel.configmapName" . }}
         {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
+        {{- if include "zitadel.userFilesEnabled" . }}
+        {{- include "zitadel.userFilesVolume" . | nindent 8 }}
+        {{- end }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert
           secret:

@@ -68,6 +68,15 @@ the other `OTEL_*` variables, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and
 `extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
 same key in the configuration file.
 
+## Bootstrap users
+
+Set `zitadel.userFiles` to the bootstrap users the server imports when it
+seeds: each key is a file name and each value the JSON of that file. The chart
+keeps them in a Secret and passes every file with `--user-file`, to the seed job
+or, when no seed job runs, to the server. To keep the files out of your values,
+create the Secret yourself and name it in `zitadel.userFilesRef.name` with the
+file names in `zitadel.userFilesRef.keys`.
+
 ## Migrations and seeding
 
 A standalone install has no jobs: the server migrates and seeds when it starts.

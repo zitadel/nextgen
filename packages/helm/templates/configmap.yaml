@@ -1,3 +1,6 @@
+{{- if and .Values.zitadel.userFiles .Values.zitadel.userFilesRef.name }}
+{{- fail "set zitadel.userFiles or zitadel.userFilesRef, not both" }}
+{{- end }}
 {{- if and .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name }}
 {{- fail "set zitadel.database.host or zitadel.database.dsnRef, not both" }}
 {{- end }}
