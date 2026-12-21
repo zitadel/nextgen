@@ -182,17 +182,35 @@ keeps its data in a SQLite file on the data directory, with no jobs.
 {{- end }}
 
 {{/*
-True (non-empty) when the migrate job runs: an external database only.
+Where the database migrates: "job" (a Helm hook job before the rollout),
+"initContainer" (an init container on every pod, serialized by the server's
+database lock) or "server" (the server migrates as it starts). Without an
+external database the server always migrates itself.
 */}}
-{{- define "zitadel.migrateJobEnabled" -}}
-{{- if and .Values.migrateJob.enabled (not (include "zitadel.standalone" .)) }}true{{ end -}}
+{{- define "zitadel.migrationMode" -}}
+{{- if include "zitadel.standalone" . -}}server{{- else -}}{{ .Values.migrationMode }}{{- end -}}
 {{- end }}
 
 {{/*
-True (non-empty) when the seed job runs: an external database only.
+True (non-empty) when the migrate job runs.
+*/}}
+{{- define "zitadel.migrateJobEnabled" -}}
+{{- if eq (include "zitadel.migrationMode" .) "job" }}true{{ end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when every pod runs the migration in an init container.
+*/}}
+{{- define "zitadel.migrateInitContainerEnabled" -}}
+{{- if eq (include "zitadel.migrationMode" .) "initContainer" }}true{{ end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when the seed job runs: the job migration mode only. In the
+other modes the server seeds as it starts.
 */}}
 {{- define "zitadel.seedJobEnabled" -}}
-{{- if and .Values.seedJob.enabled (not (include "zitadel.standalone" .)) }}true{{ end -}}
+{{- if and .Values.seedJob.enabled (include "zitadel.migrateJobEnabled" .) }}true{{ end -}}
 {{- end }}
 
 {{/*

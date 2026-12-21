@@ -16,9 +16,6 @@
 {{- if and (include "zitadel.standalone" .) (or (gt (int .Values.deployment.replicas) 1) .Values.autoscaling.enabled) }}
 {{- fail "without an external database the server keeps a SQLite file and runs one replica: set zitadel.database.host or zitadel.database.dsnRef to scale out" }}
 {{- end }}
-{{- if and (not (include "zitadel.standalone" .)) (not .Values.migrateJob.enabled) .Values.seedJob.enabled }}
-{{- fail "seedJob.enabled needs migrateJob.enabled: the seed job runs before the server migrates the database" }}
-{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -30,9 +27,11 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
   annotations:
+    {{- if include "zitadel.migrateJobEnabled" . }}
     helm.sh/hook: pre-install,pre-upgrade,pre-rollback
     helm.sh/hook-delete-policy: before-hook-creation
     helm.sh/hook-weight: "0"
+    {{- end }}
     {{- with .Values.configMap.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

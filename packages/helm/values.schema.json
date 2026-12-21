@@ -686,9 +686,6 @@
                         "string"
                     ]
                 },
-                "enabled": {
-                    "type": "boolean"
-                },
                 "initContainers": {
                     "type": "array",
                     "items": {
@@ -756,6 +753,14 @@
                     ]
                 }
             }
+        },
+        "migrationMode": {
+            "type": "string",
+            "enum": [
+                "initContainer",
+                "job",
+                "server"
+            ]
         },
         "nameOverride": {
             "type": "string"

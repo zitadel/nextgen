@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.2.1](https://img.shields.io/badge/Version-0.2.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -16,9 +16,9 @@ This chart deploys the Zitadel single-binary server. It includes:
 
 - A Deployment running the Zitadel server
 - A PersistentVolumeClaim for the SQLite data of a standalone install
-- With an external PostgreSQL database: a migrate Job (database schema
-  migration) and a seed Job (platform project, bootstrap users and platform
-  admins)
+- With an external PostgreSQL database: a migrate init container on every pod
+  (database schema migration), or a migrate Job and a seed Job (platform
+  project, bootstrap users and platform admins) with `migrationMode=job`
 - Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
 
 ## Install the Chart
@@ -79,14 +79,28 @@ file names in `zitadel.userFilesRef.keys`.
 
 ## Migrations and seeding
 
-A standalone install has no jobs: the server migrates and seeds when it starts.
-With PostgreSQL, before each install and upgrade, a `migrate` job applies the database
-migrations and a `seed` job creates the platform project, bootstrap users and
-platform admins (set `zitadel.platform.bootstrapProject`). The servers then
-start with `--require-schema` and never write at startup. Set
-`migrateJob.enabled=false` and `seedJob.enabled=false` to let each server do
-both when it starts instead; the migrations take a database lock, so replicas
-that start together are safe.
+A standalone install has no migration step: the server migrates and seeds when
+it starts. With PostgreSQL, `migrationMode` sets where the database migrates.
+
+- `initContainer` (default): every pod runs `migrate` in an init container
+  before the server starts, and the server seeds as it starts. The server
+  takes a database lock, so pods that start together apply each migration once
+  and a pod that finds nothing pending continues at once. A failed migration
+  leaves the new pod in `Init:CrashLoopBackOff` while the old pods keep
+  serving, so upgrade with `helm upgrade --wait` to fail the release.
+- `job`: before each install and upgrade, a Helm hook `migrate` job applies the
+  migrations and a `seed` job creates the platform project, bootstrap users and
+  platform admins (set `zitadel.platform.bootstrapProject`). The servers then
+  start with `--require-schema`. Helm does not track hooks, so the ConfigMap,
+  Secrets and ServiceAccount stay behind on uninstall (see below). Choose it
+  to keep schema-change credentials out of the serving pods or to run the
+  migration as one supervised step.
+- `server`: each server applies the migrations as it starts. A migration longer
+  than the startup probe allows restarts the pod.
+
+Connect to PostgreSQL directly, not through a connection pooler in transaction
+mode: the migration lock is a session lock. Keep migrations expand-only, so
+pods still serving an older release keep working on a newer schema.
 
 ## Configuring PostgreSQL
 
@@ -185,8 +199,10 @@ all the required keys, or they can reference separate secrets.
 
 ## Uninstalling the Chart
 
-The Zitadel chart uses Helm hooks for the migrate and seed jobs and masterkey secret.
-These are not garbage collected by `helm uninstall`. To remove them, which also deletes the master key Secret, so back it up first:
+`helm uninstall` removes everything the chart renders except the master key
+Secret, which the chart keeps on purpose. With `migrationMode=job`, Helm hooks
+also stay behind: the jobs, ConfigMap, Secrets and ServiceAccount. To remove
+them, which also deletes the master key Secret, so back it up first:
 
 ```bash
 helm uninstall my-zitadel
@@ -360,7 +376,6 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.backoffLimit | int | `5` |  |
 | migrateJob.completionMode | string | `""` |  |
 | migrateJob.completions | string | `""` |  |
-| migrateJob.enabled | bool | `true` |  |
 | migrateJob.initContainers | list | `[]` |  |
 | migrateJob.labels | object | `{}` |  |
 | migrateJob.nodeSelector | object | `{}` |  |
@@ -375,6 +390,7 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.suspend | bool | `false` |  |
 | migrateJob.tolerations | list | `[]` |  |
 | migrateJob.ttlSecondsAfterFinished | string | `""` |  |
+| migrationMode | string | `"initContainer"` |  |
 | nameOverride | string | `""` |  |
 | namespaceOverride | string | `""` |  |
 | networkPolicy.allowExternal | bool | `true` |  |

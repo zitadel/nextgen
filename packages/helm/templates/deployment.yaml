@@ -113,9 +113,90 @@ spec:
       {{- with (include "zitadel.podExtras" .) }}
       {{- . | nindent 6 }}
       {{- end }}
-      {{- with .Values.pod.initContainers }}
+      {{- if or .Values.pod.initContainers (include "zitadel.migrateInitContainerEnabled" .) }}
       initContainers:
+        {{- with .Values.pod.initContainers }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if include "zitadel.migrateInitContainerEnabled" . }}
+        - name: migrate
+          image: {{ include "zitadel.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - migrate
+            - --config
+            - /etc/nextgen/nextgen.yaml
+          {{- if .Values.container.securityContext.enabled }}
+          securityContext:
+            {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.container.terminationMessagePolicy }}
+          terminationMessagePolicy: {{ . }}
+          {{- end }}
+          env:
+            {{- include "zitadel.platformEnv" . | nindent 12 }}
+            {{- include "zitadel.dsnEnv" . | nindent 12 }}
+            {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zitadel.dbPasswordSecretName" . }}
+                  key: {{ include "zitadel.dbPasswordSecretKey" . }}
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.caCertRef.name }}
+            - name: PGSSLROOTCERT
+              value: /etc/zitadel/db-certs/ca.crt
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+            - name: PGSSLCERT
+              value: /etc/zitadel/db-certs/tls.crt
+            - name: PGSSLKEY
+              value: /etc/zitadel/db-certs/tls.key
+            {{- end }}
+            {{- with .Values.container.extraEnvVars }}
+            {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
+          {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
+          envFrom:
+            {{- if .Values.container.extraEnvVarsCM }}
+            - configMapRef:
+                name: {{ .Values.container.extraEnvVarsCM }}
+            {{- end }}
+            {{- if .Values.container.extraEnvVarsSecret }}
+            - secretRef:
+                name: {{ .Values.container.extraEnvVarsSecret }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.migrateJob.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nextgen
+              readOnly: true
+            {{- if .Values.zitadel.database.tls.caCertRef.name }}
+            - name: db-ca-cert
+              mountPath: /etc/zitadel/db-certs/ca.crt
+              subPath: {{ .Values.zitadel.database.tls.caCertRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+            - name: db-client-cert
+              mountPath: /etc/zitadel/db-certs/tls.crt
+              subPath: {{ .Values.zitadel.database.tls.clientCertRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientKeyRef.name }}
+            - name: db-client-key
+              mountPath: /etc/zitadel/db-certs/tls.key
+              subPath: {{ .Values.zitadel.database.tls.clientKeyRef.key }}
+              readOnly: true
+            {{- end }}
+            {{- with .Values.container.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- end }}
       {{- end }}
       containers:
         - name: zitadel
@@ -134,10 +215,10 @@ spec:
             - server
             - --config
             - /etc/nextgen/nextgen.yaml
-            {{- if include "zitadel.migrateJobEnabled" . }}
-            - --require-schema
-            {{- else }}
+            {{- if eq (include "zitadel.migrationMode" .) "server" }}
             - --migrate
+            {{- else }}
+            - --require-schema
             {{- end }}
             {{- if include "zitadel.seedJobEnabled" . }}
             - --seed=false

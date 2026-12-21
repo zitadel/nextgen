@@ -553,14 +553,27 @@ userFilesSecret:
 
 ## @section Migrate and seed jobs
 
-# Both jobs run only with an external PostgreSQL database; a standalone
-# install migrates and seeds when the server starts.
-# Runs `migrate` before each install and upgrade, so the server starts on a
-# database that is ready and refuses one that is not (--require-schema).
-# Disabled, every replica applies the migrations when it starts (--migrate);
-# they take a database lock, so replicas starting together are safe.
+# Where the database migrates, with an external PostgreSQL database only; a
+# standalone install migrates and seeds when the server starts.
+#   initContainer  every pod runs `migrate` before the server starts. The
+#                  server serializes concurrent runs with a database lock, so
+#                  pods starting together apply each migration once, and a pod
+#                  that finds nothing pending continues at once. The server
+#                  seeds as it starts. Everything the chart renders is a normal
+#                  release resource, so uninstall removes it.
+#   job            a Helm hook job runs `migrate`, then `seed`, before each
+#                  install and upgrade, and the server refuses a database that
+#                  is not ready (--require-schema). The ConfigMap, Secrets and
+#                  ServiceAccount are hooks too, so uninstall leaves them.
+#   server         every replica applies the migrations as it starts (--migrate).
+#                  Migrations longer than the startup probe allows restart the
+#                  pod.
+# @schema enum:[initContainer,job,server]
+migrationMode: initContainer
+
+# The migrate job runs `migrate` before each install and upgrade in the job
+# migration mode. `resources` also sizes the migrate init container.
 migrateJob:
-  enabled: true
   labels: {}
   # Scheduling for this job; unset, it follows the top-level setting.
   nodeSelector: {}

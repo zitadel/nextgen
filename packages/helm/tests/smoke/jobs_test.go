@@ -22,7 +22,7 @@ func TestInitJobMatrix(t *testing.T) {
 	}{
 		{
 			name:      "migrate-defaults",
-			setValues: map[string]string{},
+			setValues: map[string]string{"migrationMode": "job"},
 			zitadel: &assert.JobAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
 					Labels: assert.Matching[map[string]string](gomega.And(
@@ -77,6 +77,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-custom-pod-labels",
 			setValues: map[string]string{
+				"migrationMode":             "job",
 				"migrateJob.podLabels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
@@ -94,6 +95,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-custom-pod-annotations",
 			setValues: map[string]string{
+				"migrationMode": "job",
 				"migrateJob.podAnnotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
@@ -111,6 +113,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-ttl-seconds",
 			setValues: map[string]string{
+				"migrationMode":                      "job",
 				"migrateJob.ttlSecondsAfterFinished": "120",
 			},
 			zitadel: &assert.JobAssertion{
@@ -122,6 +125,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-completions-and-parallelism",
 			setValues: map[string]string{
+				"migrationMode":             "job",
 				"migrateJob.completions":    "1",
 				"migrateJob.parallelism":    "1",
 				"migrateJob.completionMode": "NonIndexed",
@@ -136,6 +140,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-resources",
 			setValues: map[string]string{
+				"migrationMode":                        "job",
 				"migrateJob.resources.requests.cpu":    "50m",
 				"migrateJob.resources.requests.memory": "64Mi",
 			},
@@ -162,6 +167,7 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-common-annotations",
 			setValues: map[string]string{
+				"migrationMode":                "job",
 				"commonAnnotations.managed-by": "terraform",
 			},
 			zitadel: &assert.JobAssertion{
@@ -199,7 +205,7 @@ func TestSetupJobMatrix(t *testing.T) {
 	}{
 		{
 			name:      "seed-defaults",
-			setValues: map[string]string{},
+			setValues: map[string]string{"migrationMode": "job"},
 			zitadel: &assert.JobAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
 					Labels: assert.Matching[map[string]string](gomega.And(
@@ -254,6 +260,7 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-custom-pod-labels",
 			setValues: map[string]string{
+				"migrationMode":          "job",
 				"seedJob.podLabels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
@@ -271,6 +278,7 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-custom-pod-annotations",
 			setValues: map[string]string{
+				"migrationMode": "job",
 				"seedJob.podAnnotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
@@ -288,6 +296,7 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-ttl-seconds",
 			setValues: map[string]string{
+				"migrationMode":                   "job",
 				"seedJob.ttlSecondsAfterFinished": "60",
 			},
 			zitadel: &assert.JobAssertion{
@@ -299,6 +308,7 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-resources",
 			setValues: map[string]string{
+				"migrationMode":                     "job",
 				"seedJob.resources.requests.cpu":    "100m",
 				"seedJob.resources.requests.memory": "128Mi",
 			},
@@ -325,6 +335,7 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-common-annotations",
 			setValues: map[string]string{
+				"migrationMode":                "job",
 				"commonAnnotations.managed-by": "terraform",
 			},
 			zitadel: &assert.JobAssertion{

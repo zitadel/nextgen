@@ -70,7 +70,7 @@ func TestDeploymentMatrix(t *testing.T) {
 								{
 									Name:            assert.Some("zitadel"),
 									ImagePullPolicy: assert.Some(corev1.PullIfNotPresent),
-									Args:            assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema", "--seed=false"}),
+									Args:            assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema"}),
 									Ports: assert.Some([]assert.ContainerPortAssertion{
 										{
 											Name:          assert.Some("http"),
@@ -649,6 +649,62 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name:      "migrate-init-container",
+			setValues: map[string]string{},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							InitContainers: assert.Matching[[]assert.ContainerAssertion](
+								gomega.ConsistOf(gomega.And(
+									gomega.HaveField("Name", gomega.Equal("migrate")),
+									gomega.HaveField("Args", gomega.Equal([]string{"migrate", "--config", "/etc/nextgen/nextgen.yaml"})),
+								)),
+							),
+						},
+					},
+				},
+			},
+		},
+		{
+			name:      "migration-mode-job",
+			setValues: map[string]string{"migrationMode": "job"},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							InitContainers: assert.Matching[[]assert.ContainerAssertion](gomega.BeEmpty()),
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema", "--seed=false"}),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
+			name:      "migration-mode-server",
+			setValues: map[string]string{"migrationMode": "server"},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							InitContainers: assert.Matching[[]assert.ContainerAssertion](gomega.BeEmpty()),
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--migrate"}),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "init-containers",
 			setValues: map[string]string{
 				"pod.initContainers[0].name":       "setup",
@@ -984,7 +1040,7 @@ func TestDeploymentMatrix(t *testing.T) {
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
 									Name: assert.Some("zitadel"),
-									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema", "--seed=false"}),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema"}),
 									Env: assert.Matching[[]assert.EnvVarAssertion](
 										gomega.ContainElement(gomega.And(
 											gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES")),

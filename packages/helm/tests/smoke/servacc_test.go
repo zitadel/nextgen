@@ -30,13 +30,27 @@ func TestServiceAccountMatrix(t *testing.T) {
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
 					)),
+					Annotations: assert.Matching[map[string]string](
+						gomega.Not(gomega.HaveKey("helm.sh/hook")),
+					),
+				},
+				AutomountServiceAccountToken: assert.SomePtr(false),
+			},
+		},
+		{
+			name: "job-mode-hooks",
+			setValues: map[string]string{
+				"serviceAccount.create": "true",
+				"migrationMode":         "job",
+			},
+			zitadel: &assert.ServiceAccountAssertion{
+				ObjectMeta: assert.ObjectMetaAssertion{
 					Annotations: assert.Matching[map[string]string](gomega.And(
-						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade"),
+						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade,pre-rollback"),
 						gomega.HaveKeyWithValue("helm.sh/hook-delete-policy", "before-hook-creation"),
 						gomega.HaveKeyWithValue("helm.sh/hook-weight", "0"),
 					)),
 				},
-				AutomountServiceAccountToken: assert.SomePtr(false),
 			},
 		},
 		{
@@ -51,9 +65,6 @@ func TestServiceAccountMatrix(t *testing.T) {
 					Annotations: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("eks.amazonaws.com/role-arn", "arn:aws:iam::123456789012:role/zitadel-role"),
 						gomega.HaveKeyWithValue("owner", "platform-team"),
-						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade"),
-						gomega.HaveKeyWithValue("helm.sh/hook-delete-policy", "before-hook-creation"),
-						gomega.HaveKeyWithValue("helm.sh/hook-weight", "0"),
 					)),
 				},
 			},

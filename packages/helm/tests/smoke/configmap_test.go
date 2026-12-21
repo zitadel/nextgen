@@ -114,6 +114,19 @@ func TestConfigMapMatrix(t *testing.T) {
 		zitadel   *assert.ConfigMapAssertion
 	}{
 		{
+			name:      "job-mode-hooks",
+			setValues: map[string]string{"migrationMode": "job"},
+			zitadel: &assert.ConfigMapAssertion{
+				ObjectMeta: assert.ObjectMetaAssertion{
+					Annotations: assert.Matching[map[string]string](gomega.And(
+						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade,pre-rollback"),
+						gomega.HaveKeyWithValue("helm.sh/hook-delete-policy", "before-hook-creation"),
+						gomega.HaveKeyWithValue("helm.sh/hook-weight", "0"),
+					)),
+				},
+			},
+		},
+		{
 			name:      "default-config",
 			setValues: map[string]string{},
 			zitadel: &assert.ConfigMapAssertion{
@@ -122,11 +135,9 @@ func TestConfigMapMatrix(t *testing.T) {
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
 					)),
-					Annotations: assert.Matching[map[string]string](gomega.And(
-						gomega.HaveKeyWithValue("helm.sh/hook", "pre-install,pre-upgrade"),
-						gomega.HaveKeyWithValue("helm.sh/hook-delete-policy", "before-hook-creation"),
-						gomega.HaveKeyWithValue("helm.sh/hook-weight", "0"),
-					)),
+					Annotations: assert.Matching[map[string]string](
+						gomega.Not(gomega.HaveKey("helm.sh/hook")),
+					),
 				},
 				Data: assert.Matching[map[string]string](
 					gomega.HaveKey("nextgen.yaml"),
