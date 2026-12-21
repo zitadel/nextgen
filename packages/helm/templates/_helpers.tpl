@@ -148,7 +148,7 @@ Data directory the server uses. The master key Secret is mounted under its
 master-keys directory, where the server looks for key files.
 */}}
 {{- define "zitadel.dataDir" -}}
-/var/lib/nextgen
+/var/lib/zitadel/nextgen-data
 {{- end }}
 
 {{/*
