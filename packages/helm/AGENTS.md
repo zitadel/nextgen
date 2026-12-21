@@ -20,6 +20,8 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
 - Bump `version` in `Chart.yaml` with every change to the chart. The chart will
   be served from `oci://ghcr.io/zitadel/nextgen/charts/zitadel`; nothing
   publishes it yet.
+- Read [skills/zitadel-helm/SKILL.md](skills/zitadel-helm/SKILL.md) before
+  deploying the chart or changing how it installs, upgrades or uninstalls.
 - MIT, not AGPL ([LICENSING.md](../../LICENSING.md)).
 
 ## Naming settings
