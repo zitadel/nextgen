@@ -32,7 +32,7 @@ const USER = {
 // keeps these tests about the dialog.
 beforeEach(() =>
   server.use(
-    http.get(`http://localhost/api/v1/projects/:projectId/schemas/:id`, () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/schemas/revisions/:id`, () =>
       HttpResponse.json({ schema: { type: "object", properties: {} } }),
     ),
   ),

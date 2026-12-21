@@ -76,8 +76,8 @@ export async function bootstrapProject(
 
   const release = await client.createRelease(project.id, {
     pointers: [
-      { kind: "schema", revision_id: schema.id },
-      { kind: "flow_definition", revision_id: flow.id },
+      { kind: "schema", revision_id: schema.revision_id },
+      { kind: "flow_definition", revision_id: flow.revision_id },
     ],
   });
   await client.createDeployment(project.id, { release_id: release.id, targets: "primary" });

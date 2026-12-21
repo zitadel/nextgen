@@ -644,6 +644,48 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(ownerGet.status).toBe(200);
   });
 
+  test("a schema keeps its id across revisions, read and listed by revision id", async () => {
+    type Published = { id: string; revision_id: string };
+    const base = `${API}/projects/proj_schema_revisions/schemas`;
+    const publish = async (title: string) => {
+      const res = await fetch(base, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title,
+          kind: "user-schema",
+          metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+          objectType: "revisions",
+          "x-auth-methods": { passkey: { enabled: true } },
+          properties: { givenName: { type: "string" } },
+        }),
+      });
+      expect(res.status).toBe(201);
+      return (await res.json()) as Published;
+    };
+    const first = await publish("v1");
+    const second = await publish("v2");
+    expect(second.id).toBe(first.id);
+    expect(second.revision_id).not.toBe(first.revision_id);
+
+    const read = (await (await fetch(`${base}/${first.id}`)).json()) as Published;
+    expect(read.revision_id).toBe(second.revision_id);
+    const listed = (await (await fetch(base)).json()) as { schemas: Published[] };
+    expect(listed.schemas.map((entry) => entry.revision_id)).toEqual([second.revision_id]);
+
+    const revisions = (await (await fetch(`${base}/${first.id}/revisions`)).json()) as {
+      revisions: Published[];
+    };
+    expect(revisions.revisions.map((entry) => entry.revision_id)).toEqual([
+      second.revision_id,
+      first.revision_id,
+    ]);
+    const older = await fetch(`${base}/revisions/${first.revision_id}`);
+    expect(older.status).toBe(200);
+    expect(((await older.json()) as Published).id).toBe(first.id);
+    expect((await fetch(`${base}/revisions/sch_unknown`)).status).toBe(404);
+  });
+
   test("GET /schemas/:schema_id round-trips the raw uploaded document inside the envelope (no zod re-shaping)", async () => {
     // The real server persists the uploaded JSON Schema bytes verbatim, and
     // schema documents legitimately carry fields the request zod strips
@@ -937,7 +979,8 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
   });
 
-  test("POST /flow_definitions with a repeated name publishes a new revision", async () => {
+  test("POST /flow_definitions with a repeated name publishes a revision of the same flow definition", async () => {
+    type Published = { id: string; revision_id: string };
     const publish = async () => {
       const res = await fetch(`${API}/projects/proj_conformance_revisions/flow_definitions`, {
         method: "POST",
@@ -947,29 +990,40 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
         }),
       });
       expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
+      return (await res.json()) as Published;
     };
     const first = await publish();
     const second = await publish();
-    expect(second).not.toBe(first);
-    // The server mints flow definition ids under the `flowdef` prefix (ADR 047).
-    expect([first, second].every((id) => id.startsWith("flowdef_"))).toBe(true);
+    expect(second.id).toBe(first.id);
+    expect(second.revision_id).not.toBe(first.revision_id);
 
-    // The name filter lists that flow's revisions, newest first.
-    const res = await fetch(
-      `${API}/projects/proj_conformance_revisions/flow_definitions?name=login-flow`,
-    );
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { flow_definitions: { id: string }[] };
-    expect(body.flow_definitions.map((entry) => entry.id)).toEqual([second, first]);
+    const base = `${API}/projects/proj_conformance_revisions/flow_definitions`;
+    // The list and the read answer the flow definition at its newest revision.
+    const listed = (await (await fetch(`${base}?name=login-flow`)).json()) as {
+      flow_definitions: Published[];
+    };
+    expect(listed.flow_definitions.map((entry) => entry.revision_id)).toEqual([second.revision_id]);
+    const read = (await (await fetch(`${base}/${first.id}`)).json()) as Published;
+    expect(read.revision_id).toBe(second.revision_id);
 
-    const none = await fetch(
-      `${API}/projects/proj_conformance_revisions/flow_definitions?name=no-such-flow`,
-    );
+    // The revisions are listed newest first, and each is read by its revision id.
+    const revisions = (await (await fetch(`${base}/${first.id}/revisions`)).json()) as {
+      revisions: Published[];
+    };
+    expect(revisions.revisions.map((entry) => entry.revision_id)).toEqual([
+      second.revision_id,
+      first.revision_id,
+    ]);
+    const older = await fetch(`${base}/revisions/${first.revision_id}`);
+    expect(older.status).toBe(200);
+    expect(((await older.json()) as Published).id).toBe(first.id);
+    expect((await fetch(`${base}/revisions/flowdef_unknown`)).status).toBe(404);
+
+    const none = await fetch(`${base}?name=no-such-flow`);
     expect(((await none.json()) as { flow_definitions: unknown[] }).flow_definitions).toEqual([]);
   });
 
-  test("GET /flow_definitions?revisions=latest keeps one revision per name and honours purpose", async () => {
+  test("GET /flow_definitions lists each flow definition once and honours purpose", async () => {
     const publish = async (overrides: Record<string, unknown>) => {
       const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions`, {
         method: "POST",
@@ -979,9 +1033,9 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
         }),
       });
       expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
+      return ((await res.json()) as { revision_id: string }).revision_id;
     };
-    const loginV1 = await publish({ name: "latest-login" });
+    await publish({ name: "latest-login" });
     const loginV2 = await publish({ name: "latest-login" });
     const registerV1 = await publish({
       name: "latest-register",
@@ -991,17 +1045,14 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     const list = async (params: string) => {
       const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions${params}`);
       expect(res.status).toBe(200);
-      const body = (await res.json()) as { flow_definitions: { id: string }[] };
-      return body.flow_definitions.map((entry) => entry.id);
+      const body = (await res.json()) as { flow_definitions: { revision_id: string }[] };
+      return body.flow_definitions.map((entry) => entry.revision_id);
     };
 
-    // `all` stays the default and keeps every revision, newest first.
-    expect(await list("")).toEqual([registerV1, loginV2, loginV1]);
-    // `latest` keeps the newest revision of each name.
-    expect(await list("?revisions=latest")).toEqual([registerV1, loginV2]);
-    // The purpose filter applies to the surviving revisions.
-    expect(await list("?revisions=latest&purpose=register")).toEqual([registerV1]);
-    expect(await list("?revisions=latest&purpose=login")).toEqual([loginV2]);
+    expect(await list("")).toEqual([registerV1, loginV2]);
+    // The purpose filter applies to the newest revisions.
+    expect(await list("?purpose=register")).toEqual([registerV1]);
+    expect(await list("?purpose=login")).toEqual([loginV2]);
   });
 
   test("GET /flow_definitions lists the project's definitions", async () => {

@@ -506,7 +506,6 @@ describe("validateStep", () => {
       ).toEqual([
         {
           object_type: "server-schema",
-          revisions: "latest",
           limit: "1",
         },
       ]);

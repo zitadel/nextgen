@@ -44,16 +44,17 @@ export class BrandingService extends ApiService {
   }
 
   /**
-   * List the branding revisions, across all pages.
+   * List the project's branding, across all pages: one item, at its newest
+   * revision.
    *
-   * @returns Every revision, newest first.
+   * @returns The branding.
    */
   async list(): Promise<readonly BrandingSummary[]> {
     return this.client.listBranding.all(this.projectId);
   }
 
   /**
-   * List the branding revisions, a page at a time.
+   * List the project's branding, a page at a time.
    *
    * @param query - The page size and the cursor to continue from.
    * @param options - `all` to drain every page instead of reading one.
@@ -72,12 +73,12 @@ export class BrandingService extends ApiService {
   }
 
   /**
-   * Read one branding revision.
+   * Read the branding at its newest revision.
    *
-   * @param revisionId - The revision to read.
-   * @returns The revision.
+   * @param id - The branding id.
+   * @returns The newest revision.
    */
-  async get(revisionId: string): Promise<BrandingRevision> {
-    return this.client.getBranding(this.projectId, revisionId);
+  async get(id: string): Promise<BrandingRevision> {
+    return this.client.getBranding(this.projectId, id);
   }
 }

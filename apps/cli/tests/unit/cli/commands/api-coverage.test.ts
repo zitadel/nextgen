@@ -158,11 +158,14 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listPolicyRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
   getPolicyRevision: "reads one revision by revision id; same shape question as above",
   getConnectionRevision: "reads one revision by revision id; same shape question as above",
-  listSchemaRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
-  getSchemaRevision: "reads one revision by revision id; same shape question as above",
+  listSchemaRevisions:
+    "sub-resource listing; same grammar question as `listConnectionRevisions`; `deploy`'s lockout check reads it through lib/publish",
+  getSchemaRevision:
+    "reads one revision by revision id; `pull` reads pinned revisions through lib/publish/configuration.ts, no command of its own",
   listFlowDefinitionRevisions:
     "sub-resource listing; same grammar question as `listConnectionRevisions`",
-  getFlowDefinitionRevision: "reads one revision by revision id; same shape question as above",
+  getFlowDefinitionRevision:
+    "reads one revision by revision id; `pull` reads pinned revisions through lib/publish/configuration.ts, no command of its own",
   listBrandingRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
   getBrandingRevision: "reads one revision by revision id; same shape question as above",
   evaluatePolicy:

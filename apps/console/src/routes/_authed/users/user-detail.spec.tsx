@@ -64,9 +64,10 @@ function stub({
 } = {}) {
   server.use(
     http.get(`${USERS_URL}/${USER_ID}`, () => HttpResponse.json(user)),
-    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+    http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
       HttpResponse.json({
         id: "sch_business",
+        revision_id: "sch_business",
         schema: BUSINESS,
         metadata: { created_at: "2026-07-01T00:00:00Z" },
       }),
@@ -100,9 +101,10 @@ async function renderDetail(project?: string) {
 /** Serves `sch_business` with the given properties and required keys. */
 function stubSchema(properties: Record<string, unknown>, required: string[] = ["email"]) {
   server.use(
-    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+    http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
       HttpResponse.json({
         id: "sch_business",
+        revision_id: "sch_business",
         schema: { title: "Business", required, properties },
       }),
     ),
@@ -141,9 +143,10 @@ function stubRevisions({
       metadata: { status: "active", created_at: "2026-07-12T09:00:00Z" },
     },
   });
-  const documentOf = (id: string) => ({
-    id,
-    schema: { ...(id === userRevision ? current : target), objectType: "business" },
+  const documentOf = (revisionId: string) => ({
+    id: "sch_lineage",
+    revision_id: revisionId,
+    schema: { ...(revisionId === userRevision ? current : target), objectType: "business" },
     metadata: { created_at: "2026-07-01T00:00:00Z" },
   });
   server.use(
@@ -159,15 +162,13 @@ function stubRevisions({
         { status: 400 },
       );
     }),
-    http.get(`${SCHEMAS_URL}/:schemaId`, ({ params }) =>
-      HttpResponse.json(documentOf(String(params.schemaId))),
+    http.get(`${SCHEMAS_URL}/revisions/:revisionId`, ({ params }) =>
+      HttpResponse.json(documentOf(String(params.revisionId))),
     ),
-    http.get(SCHEMAS_URL, ({ request }) => {
-      const onlyLatest = new URL(request.url).searchParams.get("revisions") === "latest";
-      return HttpResponse.json({
-        schemas: (onlyLatest ? [latest ?? ""] : history).map(documentOf),
-      });
-    }),
+    http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [documentOf(latest ?? "")] })),
+    http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+      HttpResponse.json({ revisions: history.map(documentOf) }),
+    ),
   );
 }
 
@@ -246,8 +247,8 @@ describe("user detail", () => {
       },
     });
     server.use(
-      http.get(`${SCHEMAS_URL}/:schemaId`, () =>
-        HttpResponse.json({ id: uri, schema: { ...BUSINESS, title: "Default" } }),
+      http.get(`${SCHEMAS_URL}/revisions/:revisionId`, () =>
+        HttpResponse.json({ id: uri, revision_id: uri, schema: { ...BUSINESS, title: "Default" } }),
       ),
     );
     await renderDetail();
@@ -264,9 +265,10 @@ describe("user detail", () => {
     stub();
     const lists: URLSearchParams[] = [];
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json({
-          id: "sch_business",
+          id: "sch_lineage",
+          revision_id: "sch_business",
           schema: { ...BUSINESS, objectType: "business" },
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         }),
@@ -276,18 +278,32 @@ describe("user detail", () => {
         return HttpResponse.json({
           schemas: [
             {
-              id: "sch_business_2",
+              id: "sch_lineage",
+              revision_id: "sch_business_2",
               schema: BUSINESS,
               metadata: { created_at: "2026-08-01T00:00:00Z" },
-            },
-            {
-              id: "sch_business",
-              schema: BUSINESS,
-              metadata: { created_at: "2026-07-01T00:00:00Z" },
             },
           ],
         });
       }),
+      http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+        HttpResponse.json({
+          revisions: [
+            {
+              id: "sch_lineage",
+              revision_id: "sch_business_2",
+              schema: BUSINESS,
+              metadata: { created_at: "2026-08-01T00:00:00Z" },
+            },
+            {
+              id: "sch_lineage",
+              revision_id: "sch_business",
+              schema: BUSINESS,
+              metadata: { created_at: "2026-07-01T00:00:00Z" },
+            },
+          ],
+        }),
+      ),
     );
     await renderDetail();
 
@@ -300,19 +316,21 @@ describe("user detail", () => {
       "href",
       scopedPath("/schemas/sch_business"),
     );
-    // One row: the newest revision of the type, not its whole history.
-    const latest = lists.filter((params) => params.get("revisions") === "latest");
-    expect(latest).toHaveLength(1);
-    expect(latest[0]?.get("object_type")).toBe("business");
-    expect(latest[0]?.get("limit")).toBe("1");
+    // Each list asks for the one newest row of the type, not every schema.
+    expect(lists.length).toBeGreaterThan(0);
+    for (const params of lists) {
+      expect(params.get("object_type")).toBe("business");
+      expect(params.get("limit")).toBe("1");
+    }
   });
 
   it("opens the user's own revision from the name when the history cannot be read", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "sch_business",
           schema: { ...BUSINESS, objectType: "business" },
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         }),
@@ -333,8 +351,12 @@ describe("user detail", () => {
   it("names an untitled schema by its id in the revision link", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
-        HttpResponse.json({ id: "sch_business", schema: { ...BUSINESS, title: undefined } }),
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
+        HttpResponse.json({
+          id: "sch_business",
+          revision_id: "sch_business",
+          schema: { ...BUSINESS, title: undefined },
+        }),
       ),
     );
     await renderDetail();
@@ -348,7 +370,10 @@ describe("user detail", () => {
   it("renders no revision link when the schema cannot be read", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () => new HttpResponse(null, { status: 403 })),
+      http.get(
+        `${SCHEMAS_URL}/revisions/sch_business`,
+        () => new HttpResponse(null, { status: 403 }),
+      ),
     );
     await renderDetail();
 
@@ -360,8 +385,12 @@ describe("user detail", () => {
   it("says a readable schema has no attributes to show, rather than that it failed", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
-        HttpResponse.json({ id: "sch_business", schema: { title: "Business", properties: {} } }),
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
+        HttpResponse.json({
+          id: "sch_business",
+          revision_id: "sch_business",
+          schema: { title: "Business", properties: {} },
+        }),
       ),
     );
     await renderDetail();
@@ -715,9 +744,13 @@ describe("user detail", () => {
       http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, ({ request }) => {
         projects.push(projectOf(request.url));
-        return HttpResponse.json({ id: "sch_business", schema: BUSINESS });
+        return HttpResponse.json({
+          id: "sch_business",
+          revision_id: "sch_business",
+          schema: BUSINESS,
+        });
       }),
     );
     await renderDetail("proj_other");
@@ -740,9 +773,10 @@ describe("user detail", () => {
           attributes: { email: "maya@acme.com", headcount: 42, verified: false, active: true },
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "sch_business",
           schema: {
             title: "Business",
             properties: {

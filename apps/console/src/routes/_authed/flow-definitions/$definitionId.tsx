@@ -65,12 +65,14 @@ async function resolveSchema(
   try {
     const page = await api.listSchemas(projectId, {
       object_type: objectType,
-      revisions: "latest",
       limit: 1,
     });
     const latest = page.schemas[0];
     if (!latest) return {};
-    return { schemaName: schemaDisplayName(latest.schema, objectType), schemaId: latest.id };
+    return {
+      schemaName: schemaDisplayName(latest.schema, objectType),
+      schemaId: latest.revision_id,
+    };
   } catch {
     return {};
   }

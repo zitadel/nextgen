@@ -926,11 +926,11 @@ function carries(user: QueriedUser, path: string): boolean {
 }
 
 /**
- * The project's schemas, by revision id and by object type.
+ * The project's schema revisions, by revision id and by object type.
  *
  * @remarks
- * The API lists schemas newest first, so the first revision of an object type
- * is its newest. Timestamps are not compared: their fractional digits vary in
+ * The API lists each schema's revisions newest first, so the first revision of
+ * an object type is its newest. Timestamps are not compared: their fractional digits vary in
  * length, so they do not sort as text. An empty object type is kept, so a
  * schema that really has one is named as such rather than as unnamed. A
  * revision the schema contract refuses is read from its raw body, since it is
@@ -942,7 +942,7 @@ function carries(user: QueriedUser, path: string): boolean {
  * @throws {@link Error} When the schemas cannot be listed.
  */
 async function objectTypes(ctx: StepContext): Promise<Listing> {
-  const listed = await ctx.schemas.list();
+  const listed = await ctx.schemas.listAllRevisions();
   const revisions = listed.flatMap((entry): readonly (readonly [string, SchemaInfo])[] => {
     const listedBody = entry.schema;
     const body: JsonObject = isJsonValue(listedBody) && isJsonObject(listedBody) ? listedBody : {};
@@ -953,7 +953,7 @@ async function objectTypes(ctx: StepContext): Promise<Listing> {
     if (info === undefined) {
       return [];
     }
-    return [[entry.id, info]];
+    return [[entry.revision_id, info]];
   });
   const infos = revisions.map((revision) => {
     return revision[1];

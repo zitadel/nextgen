@@ -87,13 +87,24 @@ func (h *Handler) ListSchemaRevisions(ctx context.Context, params api.ListSchema
 	if err != nil {
 		return nil, err
 	}
+	includeInUse := slices.Contains(params.Expand, api.SchemaExpandInUse)
+	if includeInUse {
+		if err := h.requireProjectAccess(ctx, projectID, schemaAccess, opRead); err != nil {
+			return nil, domain.ErrJSONSchemaPermissionDenied().
+				WithMessage("expanding a schema's in_use flag requires read on the whole project")
+		}
+		if err := h.requireInUseExpand(ctx); err != nil {
+			return nil, err
+		}
+	}
 	// Every row is a revision of the schema the check above allowed.
 	ctx = service.WithAuthzListSkipOnce(ctx)
 	listed, err := h.schemaService.ListSchemaRevisions(ctx, service.ListSchemaRevisionsInput{
-		ProjectID: projectID,
-		ID:        params.SchemaID,
-		PageToken: string(params.PageToken.Or("")),
-		Limit:     int(params.Limit.Or(0)),
+		ProjectID:    projectID,
+		ID:           params.SchemaID,
+		IncludeInUse: includeInUse,
+		PageToken:    string(params.PageToken.Or("")),
+		Limit:        int(params.Limit.Or(0)),
 	})
 	if err != nil {
 		return nil, err
@@ -127,15 +138,8 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 			return nil, domain.ErrJSONSchemaPermissionDenied().
 				WithMessage("expanding a schema's in_use flag requires read on the whole project")
 		}
-		if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
+		if err := h.requireInUseExpand(ctx); err != nil {
 			return nil, err
-		}
-		scopeCtx, _ := GetScopeContext(ctx)
-		if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
-			if err := requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
-				"expanding a schema's in_use flag requires user.read"); err != nil {
-				return nil, err
-			}
 		}
 	}
 
@@ -179,6 +183,20 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 	}
 
 	return &resp, nil
+}
+
+// requireInUseExpand admits the in_use expand: it reads every user, so a token
+// needs user.read too.
+func (h *Handler) requireInUseExpand(ctx context.Context) error {
+	if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
+		return err
+	}
+	scopeCtx, _ := GetScopeContext(ctx)
+	if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
+		return requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
+			"expanding a schema's in_use flag requires user.read")
+	}
+	return nil
 }
 
 // domainSchemaToApiSchema wraps the stored customer-authored document in the

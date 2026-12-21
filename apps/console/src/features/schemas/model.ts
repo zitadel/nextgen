@@ -11,7 +11,7 @@ import { titleCase } from "@/lib/text";
  */
 export type UserSchema = Record<string, unknown>;
 
-/** A user schema at its latest revision, with that revision's created date. */
+/** A user schema at its newest revision: that revision's id and created date. */
 export interface SchemaEntry {
   id: string;
   schema: UserSchema;

@@ -61,7 +61,7 @@ describe("SchemaService.page", () => {
 });
 
 describe("SchemaService.get", () => {
-  it("fetches a revision id directly", async ({ server, client }) => {
+  it("fetches an id directly", async ({ server, client }) => {
     const fetched = answering(server, "getSchema", { id: "sch_1" });
 
     await expect(new SchemaService(client, "proj_1").get("sch_1")).resolves.toEqual({
@@ -91,7 +91,7 @@ describe("SchemaService.get", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ object_type: "human-user", revisions: "latest", limit: "1" }]);
+    ).toEqual([{ object_type: "human-user", limit: "1" }]);
   });
 
   it("refuses a reference that is neither, saying how to see what the project has", async ({

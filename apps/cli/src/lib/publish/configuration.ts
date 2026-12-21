@@ -97,12 +97,12 @@ export class PublishedConfiguration {
   ): Promise<RevisionBody | undefined> {
     switch (kind) {
       case "schema": {
-        const response = await this.schemas.get(revisionId);
+        const response = await this.schemas.getRevision(revisionId);
 
         return response.schema;
       }
       case "flow_definition": {
-        const response = await this.flows.get(revisionId);
+        const response = await this.flows.getRevision(revisionId);
 
         return response.flow_definition;
       }

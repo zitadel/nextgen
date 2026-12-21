@@ -14,6 +14,14 @@ async function reviseUserSchema(app: ScaffoldedApp): Promise<void> {
   expect(await app.publish()).toSucceed();
 }
 
+/** The id of the app's one user schema, as the project lists it. */
+async function userSchemaId(app: ScaffoldedApp): Promise<string> {
+  const listed = await app.api("listSchemas", "-F", "kind=user-schema");
+  const [schema] = app.envelopeOf<{ schemas: { id: string }[] }>(listed).data.schemas;
+  expect(schema).toBeDefined();
+  return schema?.id ?? "";
+}
+
 describe("api", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
@@ -324,11 +332,17 @@ describe("api", () => {
       it("gathers every page with --paginate", async () => {
         const app = await aSetUpApp();
         await reviseUserSchema(app);
+        const schemaId = await userSchemaId(app);
+        const all = await app.api("listSchemaRevisions", schemaId);
+        const total = app.envelopeOf<{ revisions: unknown[] }>(all).data.revisions.length;
 
-        const all = await app.api("listSchemas", "-F", "limit=100");
-        const total = app.envelopeOf<{ schemas: unknown[] }>(all).data.schemas.length;
-
-        const result = await app.api("listSchemas", "-F", "limit=1", "--paginate");
+        const result = await app.api(
+          "listSchemaRevisions",
+          schemaId,
+          "-F",
+          "limit=1",
+          "--paginate",
+        );
 
         expect(total).toBeGreaterThan(1);
         expect(app.envelopeOf(result)).toEqual({
@@ -336,10 +350,10 @@ describe("api", () => {
           cli_version: expect.any(String),
           command: "api",
           source: "http://mock.zitadel.test",
-          data: { schemas: expect.any(Array) },
+          data: { revisions: expect.any(Array) },
           warnings: [],
         });
-        expect(app.envelopeOf<{ schemas: unknown[] }>(result).data.schemas).toHaveLength(total);
+        expect(app.envelopeOf<{ revisions: unknown[] }>(result).data.revisions).toHaveLength(total);
       });
 
       it("calls the server the project's environment names", async () => {

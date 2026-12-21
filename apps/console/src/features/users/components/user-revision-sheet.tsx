@@ -188,7 +188,10 @@ function RevisionForm({
   useEffect(() => {
     if (!targetId) return;
     let cancelled = false;
-    Promise.all([api.getSchema(projectId, targetId), dryRunMove(projectId, userId, targetId)])
+    Promise.all([
+      api.getSchemaRevision(projectId, targetId),
+      dryRunMove(projectId, userId, targetId),
+    ])
       .then(([body, answer]) => {
         if (cancelled) return;
         setLoaded({ id: targetId, schema: body.schema as UserSchema, refused: answer.refused });

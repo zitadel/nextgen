@@ -62,9 +62,12 @@ const DEEP = {
 
 const CREATED_AT = "2026-07-12T16:59:04Z";
 
-/** One `{id, schema, metadata}` wire envelope around a document. */
-function envelope(id: string, doc: object, createdAt = CREATED_AT) {
-  return { id, schema: doc, metadata: { created_at: createdAt } };
+/**
+ * One `{id, revision_id, schema, metadata}` wire envelope around a revision's
+ * document; `id` is the schema's, which defaults to the revision's.
+ */
+function envelope(revisionId: string, doc: object, createdAt = CREATED_AT, id = revisionId) {
+  return { id, revision_id: revisionId, schema: doc, metadata: { created_at: createdAt } };
 }
 
 /**
@@ -72,18 +75,26 @@ function envelope(id: string, doc: object, createdAt = CREATED_AT) {
  * not fetch anything else — a reintroduced per-row `GET /schemas/{schema_id}` has no
  * handler here and fails the spec.
  */
-function serveList(...rows: Array<{ id: string; schema: object; metadata: object }>) {
+function serveList(
+  ...rows: Array<{ id: string; revision_id: string; schema: object; metadata: object }>
+) {
   server.use(http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: rows })));
 }
 
-/** The detail screen's pair: the list for navigation, the document by id. */
+/**
+ * The detail screen's reads: the list for navigation and the newest of the
+ * type, the revision by id, and the schema's history.
+ */
 function serveBusiness() {
   server.use(
     http.get(SCHEMAS_URL, () =>
       HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] }),
     ),
-    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+    http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
       HttpResponse.json(envelope("sch_business", BUSINESS)),
+    ),
+    http.get(`${SCHEMAS_URL}/sch_business/revisions`, () =>
+      HttpResponse.json({ revisions: [envelope("sch_business", BUSINESS)] }),
     ),
   );
 }
@@ -355,7 +366,7 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json(envelope("sch_business", designated)),
       ),
     );
@@ -392,30 +403,35 @@ describe("user schema detail", () => {
     // active: which revision serves new registrations is the release's
     // choice.
     const NEWER_AT = "2026-08-01T09:30:00Z";
-    const plain = envelope("sch_business_2", BUSINESS, NEWER_AT);
+    const plain = envelope("sch_business_2", BUSINESS, NEWER_AT, "sch_business");
     const newer = { ...plain, metadata: { ...plain.metadata, in_use: true } };
+    const older = envelope("sch_business", BUSINESS);
     const lists: URLSearchParams[] = [];
+    const histories: URLSearchParams[] = [];
     server.use(
       http.get(SCHEMAS_URL, ({ request }) => {
         lists.push(new URL(request.url).searchParams);
-        return HttpResponse.json({ schemas: [newer, envelope("sch_business", BUSINESS)] });
+        return HttpResponse.json({ schemas: [newer] });
       }),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", BUSINESS)),
-      ),
-      http.get(`${SCHEMAS_URL}/sch_business_2`, () => HttpResponse.json(newer)),
+      http.get(`${SCHEMAS_URL}/sch_business/revisions`, ({ request }) => {
+        histories.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ revisions: [newer, older] });
+      }),
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () => HttpResponse.json(older)),
+      http.get(`${SCHEMAS_URL}/revisions/sch_business_2`, () => HttpResponse.json(newer)),
     );
     const router = await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    // The history, with what is in use, and the latest of the type, which
-    // names `Latest`.
-    const history = lists.find((params) => params.get("revisions") === "all");
-    expect(history?.get("object_type")).toBe("human-user");
-    expect(history?.get("expand")).toBe("in_use");
-    const latest = lists.find((params) => params.get("revisions") === "latest");
-    expect(latest?.get("object_type")).toBe("human-user");
-    expect(latest?.get("limit")).toBe("1");
+    // The latest of the type, which names `Latest`, and its schema's history,
+    // with what is in use.
+    expect(lists.length).toBeGreaterThan(0);
+    for (const params of lists) {
+      expect(params.get("object_type")).toBe("human-user");
+      expect(params.get("limit")).toBe("1");
+    }
+    expect(histories).toHaveLength(1);
+    expect(histories[0]?.get("expand")).toBe("in_use");
     const picker = screen.getByRole("combobox", { name: "Schema revision" });
     expect(picker).toHaveTextContent("Revisionsch_business");
     expect(picker).not.toHaveTextContent("Latest");
@@ -442,10 +458,13 @@ describe("user schema detail", () => {
     // The list reads `kind` from the document and leaves out one stored
     // without it; `GET /schemas/{schema_id}` does not. A schema absent from its own
     // history is not on the picker.
-    const newer = envelope("sch_business_2", BUSINESS, "2026-08-01T09:30:00Z");
+    const newer = envelope("sch_business_2", BUSINESS, "2026-08-01T09:30:00Z", "sch_business");
     server.use(
       http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [newer] })),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/sch_business/revisions`, () =>
+        HttpResponse.json({ revisions: [newer] }),
+      ),
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json(envelope("sch_business", BUSINESS)),
       ),
     );
@@ -461,7 +480,7 @@ describe("user schema detail", () => {
       http.get(SCHEMAS_URL, () =>
         HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json(envelope("sch_business", BUSINESS)),
       ),
     );
@@ -470,6 +489,21 @@ describe("user schema detail", () => {
 
     expect(screen.queryByRole("combobox", { name: "Schema revision" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Field definitions" })).toBeInTheDocument();
+  });
+
+  it("opens a schema by its own id at its newest revision", async () => {
+    // Search links the schema's id, which no revision carries.
+    server.use(
+      http.get(`${SCHEMAS_URL}/revisions/sch_lineage`, () =>
+        HttpResponse.json({ code: "not_found", message: "Not found." }, { status: 404 }),
+      ),
+      http.get(`${SCHEMAS_URL}/sch_lineage`, () =>
+        HttpResponse.json(envelope("sch_deep", DEEP, CREATED_AT, "sch_lineage")),
+      ),
+    );
+    await renderAt("/schemas/sch_lineage");
+
+    expect(await screen.findByRole("heading", { name: "Deep" })).toBeInTheDocument();
   });
 
   it("offers no revision picker for a schema with no object type", async () => {
@@ -481,7 +515,9 @@ describe("user schema detail", () => {
         lists += 1;
         return HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] });
       }),
-      http.get(`${SCHEMAS_URL}/sch_deep`, () => HttpResponse.json(envelope("sch_deep", DEEP))),
+      http.get(`${SCHEMAS_URL}/revisions/sch_deep`, () =>
+        HttpResponse.json(envelope("sch_deep", DEEP)),
+      ),
     );
     await renderAt("/schemas/sch_deep");
     await screen.findByRole("heading", { name: "Deep" });
@@ -498,7 +534,7 @@ describe("user schema detail", () => {
       http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, ({ request }) => {
         projects.push(projectOf(request.url));
         return HttpResponse.json(envelope("sch_business", BUSINESS));
       }),
@@ -507,11 +543,15 @@ describe("user schema detail", () => {
         projects.push(projectOf(request.url));
         return HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] });
       }),
+      http.get(`${SCHEMAS_URL}/sch_business/revisions`, ({ request }) => {
+        projects.push(projectOf(request.url));
+        return HttpResponse.json({ revisions: [envelope("sch_business", BUSINESS)] });
+      }),
     );
     await renderAt("/schemas/sch_business", "proj_other");
 
     expect(await screen.findByRole("heading", { name: "Business" })).toBeInTheDocument();
-    expect(projects).toEqual(["proj_other", "proj_other", "proj_other"]);
+    expect(projects).toEqual(["proj_other", "proj_other", "proj_other", "proj_other"]);
   });
 
   it("elides the middle of a deep path, keeping the last two levels", async () => {
@@ -520,7 +560,9 @@ describe("user schema detail", () => {
     // navigate.
     server.use(
       http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] })),
-      http.get(`${SCHEMAS_URL}/sch_deep`, () => HttpResponse.json(envelope("sch_deep", DEEP))),
+      http.get(`${SCHEMAS_URL}/revisions/sch_deep`, () =>
+        HttpResponse.json(envelope("sch_deep", DEEP)),
+      ),
     );
     await renderAt("/schemas/sch_deep");
     await screen.findByRole("heading", { name: "Deep" });
@@ -570,7 +612,7 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json(envelope("sch_business", withSso)),
       ),
     );
@@ -596,7 +638,7 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
         HttpResponse.json(envelope("sch_business", disabled)),
       ),
     );

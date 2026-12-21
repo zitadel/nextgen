@@ -50,6 +50,7 @@ function stubSchemas(schemas: Record<string, Record<string, unknown>>) {
       HttpResponse.json({
         schemas: Object.entries(schemas).map(([id, body]) => ({
           id,
+          revision_id: id,
           schema: body,
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         })),
@@ -311,7 +312,12 @@ describe("add user sheet", () => {
           : { id: "sch_business", body: BUSINESS };
         return HttpResponse.json({
           schemas: [
-            { id: page.id, schema: page.body, metadata: { created_at: "2026-07-01T00:00:00Z" } },
+            {
+              id: page.id,
+              revision_id: page.id,
+              schema: page.body,
+              metadata: { created_at: "2026-07-01T00:00:00Z" },
+            },
           ],
           ...(token ? {} : { next_page_token: "tok_2" }),
         });

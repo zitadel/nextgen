@@ -109,6 +109,14 @@ import {
   ListDeploymentVariablesParams,
   GetFlowDefinitionParams,
   GetFlowDefinitionResponse,
+  GetFlowDefinitionRevisionParams,
+  GetFlowDefinitionRevisionResponse,
+  GetSchemaRevisionParams,
+  ListFlowDefinitionRevisionsParams,
+  ListFlowDefinitionRevisionsQueryParams,
+  ListFlowDefinitionRevisionsResponse,
+  ListSchemaRevisionsParams,
+  ListSchemaRevisionsQueryParams,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
   GetConnectionParams,
@@ -691,7 +699,7 @@ function csrfRefusalFor(request: Request, csrf: string | undefined): Response | 
  */
 function flowResponse(r: FlowDefinitionRecord): GetFlowDefinition200 {
   return {
-    id: r.id,
+    id: flowResourceId(r),
     revision_id: r.id,
     project_id: r.projectId,
     flow_definition: {
@@ -1174,7 +1182,59 @@ function compareNewestFirst(
 }
 
 /**
- * `revisions=latest` keeps the newest revision of each `objectType`. Takes the
+ * The id a schema revision's schema keeps across revisions: the id of the
+ * oldest revision of its `objectType`, as the server carries existing rows. A
+ * revision without an `objectType` is a schema of its own.
+ */
+function schemaResourceId(revision: SchemaRecord): string {
+  if (revision.objectType === undefined) {
+    return revision.id;
+  }
+  return oldestOf(
+    [...store.schemas.values()].filter(
+      (r) => r.projectId === revision.projectId && r.objectType === revision.objectType,
+    ),
+  ).id;
+}
+
+/** The id a flow definition keeps across revisions: its oldest revision's. */
+function flowResourceId(revision: FlowDefinitionRecord): string {
+  return oldestOf(
+    [...store.flowDefinitions.values()].filter(
+      (r) => r.projectId === revision.projectId && r.body.name === revision.body.name,
+    ),
+  ).id;
+}
+
+function oldestOf<T extends { seq: number }>(records: T[]): T {
+  return records.reduce((oldest, r) => (r.seq < oldest.seq ? r : oldest));
+}
+
+/** The revisions of the schema id names, newest first. */
+function schemaRevisions(projectId: string, id: string): SchemaRecord[] {
+  return [...store.schemas.values()]
+    .filter((r) => r.projectId === projectId && schemaResourceId(r) === id)
+    .sort(compareNewestFirst);
+}
+
+/** The revisions of the flow definition id names, newest first. */
+function flowRevisions(projectId: string, id: string): FlowDefinitionRecord[] {
+  return [...store.flowDefinitions.values()]
+    .filter((r) => r.projectId === projectId && flowResourceId(r) === id)
+    .sort(compareNewestFirst);
+}
+
+function schemaResponse(r: SchemaRecord): GetSchema200 {
+  return {
+    id: schemaResourceId(r),
+    revision_id: r.id,
+    schema: r.body,
+    metadata: { created_at: r.createdAt },
+  };
+}
+
+/**
+ * The list keeps the newest revision of each `objectType`. Takes the
  * list already sorted newest-first, so the first record of an `objectType` is
  * the one to keep. A record without an `objectType` is a revision of nothing
  * and is kept rather than grouped — matching the server's anti-join, which
@@ -1204,7 +1264,7 @@ function flowServesPurpose(body: Record<string, unknown>, purpose: string): bool
 }
 
 /**
- * `revisions=latest` keeps the newest revision of each flow `name`. Takes the
+ * The list keeps the newest revision of each flow `name`. Takes the
  * list already sorted newest-first, so the first record of a name is the one
  * to keep — matching the server's anti-join on `(project_id, name)`.
  */
@@ -3904,21 +3964,16 @@ export function setupPlatformHandlers() {
 
       const schemaBody = raw as unknown as GetSchema200Schema;
       const id = `sch_${shortId()}`;
-      const createdAt = nowIso();
-      store.schemas.set(id, {
+      const record: SchemaRecord = {
         id,
         projectId: pathProject(params),
         objectType: schemaObjectType(schemaBody),
-        createdAt,
+        createdAt: nowIso(),
         seq: ++store.lastSeq,
         body: schemaBody,
-      });
-      const responseBody: PublishSchema201 = {
-        id,
-        revision_id: id,
-        schema: schemaBody,
-        metadata: { created_at: createdAt },
       };
+      store.schemas.set(id, record);
+      const responseBody: PublishSchema201 = schemaResponse(record);
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
@@ -3938,13 +3993,11 @@ export function setupPlatformHandlers() {
         .filter((r) => r.projectId === pathProject(params))
         .filter((r) => !query.data.object_type || r.objectType === query.data.object_type)
         .sort(compareNewestFirst);
-      // The server's anti-join repeats none of the caller's filters, and only
-      // object_type can correlate a suppressing row — so narrowing by
-      // object_type before selecting the latest is equivalent, while narrowing
-      // by kind is not: a newer revision of another kind still supersedes an
-      // older one, and the schema drops out of a kind-filtered result entirely.
-      const current =
-        query.data.revisions === "latest" ? latestSchemaRevisions(matching) : matching;
+      // Each schema once, at its newest revision. Narrowing by object_type
+      // before selecting the newest is equivalent, while narrowing by kind is
+      // not: a newer revision of another kind still supersedes an older one,
+      // and the schema drops out of a kind-filtered result entirely.
+      const current = latestSchemaRevisions(matching);
       const records = current.filter(
         (r) => !query.data.kind || schemaKind(r.body) === query.data.kind,
       );
@@ -3956,12 +4009,10 @@ export function setupPlatformHandlers() {
       // The mock keeps no users, so no revision is ever in use.
       const inUse = query.data.expand?.includes("in_use") ? { in_use: false } : {};
       const responseBody: ListSchemas200 = {
-        schemas: page.map((r) => ({
-          id: r.id,
-          revision_id: r.id,
-          schema: r.body,
-          metadata: { created_at: r.createdAt, ...inUse },
-        })),
+        schemas: page.map((r) => {
+          const response = schemaResponse(r);
+          return { ...response, metadata: { ...response.metadata, ...inUse } };
+        }),
         next_page_token: next,
       };
       return HttpResponse.json(responseBody);
@@ -3979,16 +4030,48 @@ export function setupPlatformHandlers() {
         return query.response;
       }
 
-      const record = store.schemas.get(schemaID(path.data.schema_id));
-      if (!record) {
+      const revisions = schemaRevisions(pathProject(params), schemaID(path.data.schema_id));
+      const newest = revisions[0];
+      if (!newest) {
         return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
       }
-      const responseBody: GetSchema200 = {
-        id: record.id,
-        revision_id: record.id,
-        schema: record.body,
-        metadata: { created_at: record.createdAt },
-      };
+      const responseBody: GetSchema200 = schemaResponse(newest);
+      return HttpResponse.json(responseBody);
+    }),
+
+    http.get("*/projects/:project_id/schemas/:schema_id/revisions", ({ params, request }) => {
+      const path = parse(ListSchemaRevisionsParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(ListSchemaRevisionsQueryParams, listQueryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const revisions = schemaRevisions(pathProject(params), schemaID(path.data.schema_id));
+      if (revisions.length === 0) {
+        return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
+      }
+      const paged = pageOf(revisions, query.data.limit, query.data.page_token);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      return HttpResponse.json({
+        revisions: paged.page.map(schemaResponse),
+        next_page_token: paged.next,
+      });
+    }),
+
+    http.get("*/projects/:project_id/schemas/revisions/:revision_id", ({ params }) => {
+      const path = parse(GetSchemaRevisionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const record = store.schemas.get(schemaID(path.data.revision_id));
+      if (!record || record.projectId !== pathProject(params)) {
+        return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
+      }
+      const responseBody: GetSchema200 = schemaResponse(record);
       return HttpResponse.json(responseBody);
     }),
 
@@ -4038,13 +4121,11 @@ export function setupPlatformHandlers() {
         .filter((record) => record.projectId === pathProject(params))
         .filter((record) => !query.data.name || record.body.name === query.data.name)
         .sort(compareNewestFirst);
-      // `name` is the column the server's anti-join correlates on, so
-      // narrowing by name before selecting the latest is equivalent. The
-      // purpose predicate is not: the server applies it to the outer query
-      // only, so a flow whose newest revision lacks the purpose drops out
-      // rather than falling back to an older matching revision — filter
-      // after selecting the latest to match.
-      const current = query.data.revisions === "latest" ? latestFlowRevisions(matching) : matching;
+      // Each flow definition once, at its newest revision. Narrowing by name
+      // before selecting the newest is equivalent. The purpose predicate is
+      // not: a flow whose newest revision lacks the purpose drops out rather
+      // than falling back to an older matching revision, so it filters after.
+      const current = latestFlowRevisions(matching);
       const records = current.filter(
         (r) => !query.data.purpose || flowServesPurpose(r.body, query.data.purpose),
       );
@@ -4065,9 +4146,7 @@ export function setupPlatformHandlers() {
         return path.response;
       }
 
-      // Flat-by-id: no project_id query — ownership is resolved via RSI+Check
-      // on the real server.
-      const record = store.flowDefinitions.get(path.data.flow_definition_id);
+      const record = flowRevisions(pathProject(params), path.data.flow_definition_id)[0];
       if (!record) {
         return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
           status: 404,
@@ -4075,6 +4154,56 @@ export function setupPlatformHandlers() {
       }
       const responseBody: GetFlowDefinition200 = flowResponse(record);
       const out = parseOut(GetFlowDefinitionResponse, responseBody);
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.get(
+      "*/projects/:project_id/flow_definitions/:flow_definition_id/revisions",
+      ({ params, request }) => {
+        const path = parse(ListFlowDefinitionRevisionsParams, params);
+        if (!path.ok) {
+          return path.response;
+        }
+        const query = parse(ListFlowDefinitionRevisionsQueryParams, listQueryRecord(request));
+        if (!query.ok) {
+          return query.response;
+        }
+        const revisions = flowRevisions(pathProject(params), path.data.flow_definition_id);
+        if (revisions.length === 0) {
+          return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
+            status: 404,
+          });
+        }
+        const paged = pageOf(revisions, query.data.limit, query.data.page_token);
+        if (!paged.ok) {
+          return paged.response;
+        }
+        const out = parseOut(ListFlowDefinitionRevisionsResponse, {
+          revisions: paged.page.map(flowResponse),
+          next_page_token: paged.next ?? null,
+        });
+        if (!out.ok) {
+          return out.response;
+        }
+        return HttpResponse.json(out.data);
+      },
+    ),
+
+    http.get("*/projects/:project_id/flow_definitions/revisions/:revision_id", ({ params }) => {
+      const path = parse(GetFlowDefinitionRevisionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const record = store.flowDefinitions.get(path.data.revision_id);
+      if (!record || record.projectId !== pathProject(params)) {
+        return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
+          status: 404,
+        });
+      }
+      const out = parseOut(GetFlowDefinitionRevisionResponse, flowResponse(record));
       if (!out.ok) {
         return out.response;
       }

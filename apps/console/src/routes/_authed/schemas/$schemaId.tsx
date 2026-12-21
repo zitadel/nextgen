@@ -1,3 +1,4 @@
+import { HttpNotFoundError } from "@zitadel/api/runtime/fetch";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { api } from "@/api/zitadel";
@@ -42,7 +43,12 @@ export const Route = createFileRoute("/_authed/schemas/$schemaId")({
   // unless `project_id` names the selected one.
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
-    const body = await api.getSchema(projectId, params.schemaId);
+    // The id is a revision's, as the lists and a user link it; search links
+    // the schema's own id, which reads at its newest revision.
+    const body = await api.getSchemaRevision(projectId, params.schemaId).catch((cause) => {
+      if (!(cause instanceof HttpNotFoundError)) throw cause;
+      return api.getSchema(projectId, params.schemaId);
+    });
     const schema = body.schema as UserSchema;
     // The history is keyed by the document's own `objectType`, so it is read
     // after the document. A schema stored without one is a revision of
@@ -58,7 +64,13 @@ export const Route = createFileRoute("/_authed/schemas/$schemaId")({
           fetchLatestSchemaId(projectId, objectType).catch(() => undefined),
         ])
       : [[], undefined];
-    return { schema, createdAt: body.metadata.created_at, revisions, latestId };
+    return {
+      schema,
+      revisionId: body.revision_id,
+      createdAt: body.metadata.created_at,
+      revisions,
+      latestId,
+    };
   },
   component: SchemaDetail,
 });
@@ -76,8 +88,8 @@ export const Route = createFileRoute("/_authed/schemas/$schemaId")({
  * carries the revision picker as its action.
  */
 function SchemaDetail() {
-  const { schema, createdAt, revisions, latestId } = Route.useLoaderData();
-  const { schemaId } = Route.useParams();
+  // The revision shown, also when the route was opened by the schema's own id.
+  const { schema, revisionId: schemaId, createdAt, revisions, latestId } = Route.useLoaderData();
   const name = schemaDisplayName(schema, schemaId);
   const methods = schemaAuthMethods(schema);
   // A document the history leaves out (stored without `kind`) has no place

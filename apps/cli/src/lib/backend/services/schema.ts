@@ -20,7 +20,7 @@ export type SchemaSummary = ListSchemas200["schemas"][number];
 /** One page of schemas. */
 export type SchemaPage = Page<SchemaSummary>;
 
-/** A schema revision, as a read returns it. */
+/** A schema at one revision, as a read returns it. */
 export type SchemaRecord = GetSchema200;
 
 /** What creating a schema takes: the document. */
@@ -30,8 +30,8 @@ export type SchemaInput = Readonly<PublishSchemaBody>;
 export type CreatedSchema = PublishSchema201;
 
 /**
- * The user schemas of one project: listing them, reading one by revision id or
- * by object type, and creating one.
+ * The user schemas of one project: listing them, reading one by id, by object
+ * type or by revision id, and creating one.
  *
  * @remarks
  * A Service Layer (Fowler, PoEAA) over the generated API client, which plays
@@ -64,6 +64,22 @@ export class SchemaService extends ApiService {
   }
 
   /**
+   * List every revision of every schema, newest first within each schema.
+   *
+   * @param query - The filters the server narrows the schemas by.
+   * @returns Every revision of every schema the filters leave.
+   */
+  async listAllRevisions(query: SchemaQuery = {}): Promise<readonly SchemaRecord[]> {
+    const schemas = await this.list(query);
+    const revisions = await Promise.all(
+      schemas.map((schema) => {
+        return this.client.listSchemaRevisions.all(this.projectId, schema.id, {});
+      }),
+    );
+    return revisions.flat();
+  }
+
+  /**
    * List the schemas, a page at a time.
    *
    * @param query - The filters, the page size and the cursor to continue from.
@@ -83,14 +99,13 @@ export class SchemaService extends ApiService {
   }
 
   /**
-   * Read one schema. A revision id names one immutable revision and fetches it
-   * directly; an object type resolves to the current revision through the list.
-   * A revision id is whatever the customer's `$id` says, so there is no shape
-   * to test for: the id is fetched first, and a 404 reads as "that was an
-   * object type". The API has no fetch-by-object-type route yet.
+   * Read one schema at its newest revision. An id is opaque, so there is no
+   * shape to test for: the id is fetched first, and a 404 reads as "that was
+   * an object type", which the list resolves. The API has no
+   * fetch-by-object-type route yet.
    *
-   * @param reference - A revision id, or an object type.
-   * @returns The schema revision.
+   * @param reference - A schema id, or an object type.
+   * @returns The schema at its newest revision.
    * @throws NotFoundError when neither names a schema.
    */
   async get(reference: string): Promise<SchemaRecord> {
@@ -111,7 +126,6 @@ export class SchemaService extends ApiService {
     }
     const first = await this.page({
       object_type: reference,
-      revisions: "latest",
       limit: 1,
     });
     const current = first.items[0];
@@ -121,6 +135,16 @@ export class SchemaService extends ApiService {
       });
     }
     return current;
+  }
+
+  /**
+   * Read one revision of a schema, as a release pins it.
+   *
+   * @param revisionId - The revision to read.
+   * @returns The revision.
+   */
+  async getRevision(revisionId: string): Promise<SchemaRecord> {
+    return this.client.getSchemaRevision(this.projectId, revisionId);
   }
 
   /**

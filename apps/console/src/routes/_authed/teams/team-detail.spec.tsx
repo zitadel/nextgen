@@ -338,6 +338,7 @@ describe("team detail", () => {
             schemas: [
               {
                 id: "sch_minimal",
+                revision_id: "sch_minimal",
                 schema: {
                   title: "Minimal",
                   kind: "user-schema",

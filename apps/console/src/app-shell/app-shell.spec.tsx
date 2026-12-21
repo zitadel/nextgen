@@ -803,8 +803,12 @@ describe("platform root", () => {
         });
       }),
       http.get("*/api/v1/projects/:projectId/users/user_p", () => HttpResponse.json(platformUser)),
-      http.get("*/api/v1/projects/:projectId/schemas/sch_platform", () =>
-        HttpResponse.json({ id: "sch_platform", schema: { title: "Platform user" } }),
+      http.get("*/api/v1/projects/:projectId/schemas/revisions/sch_platform", () =>
+        HttpResponse.json({
+          id: "sch_platform",
+          revision_id: "sch_platform",
+          schema: { title: "Platform user" },
+        }),
       ),
       http.get("*/api/v1/projects/:projectId/users/user_p/passkeys", () =>
         HttpResponse.json({ passkeys: [] }),

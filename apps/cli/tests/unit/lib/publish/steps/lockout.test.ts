@@ -55,6 +55,18 @@ type AUser = Readonly<{
 type Listed = Readonly<{ id: string; schema: JsonObject; metadata?: { created_at: string } }>;
 
 /**
+X * type, and each revision's id is the one the test names.
+ *
+ * @param listing - The revisions, newest first.
+ * @returns The revisions, with their schema's id and their own.
+ */
+function asRevisions(listing: readonly Listed[]) {
+  return listing.map((entry) => {
+    return { ...entry, id: `schema-of-${String(entry.schema.objectType)}`, revision_id: entry.id };
+  });
+}
+
+/**
  * What the fake platform holds and how it answers.
  */
 type Platform = Readonly<{
@@ -112,6 +124,10 @@ type Received = Readonly<{
    * The schema listings.
    */
   listed: readonly Sent[];
+  /**
+   * The reads of one schema's revisions.
+   */
+  revisions: readonly Sent[];
   /**
    * The password reads.
    */
@@ -217,7 +233,16 @@ function aPlatform(server: SetupServer, platform: Platform = {}): Received {
         }
       );
     }),
-    listed: answeringPages(server, "listSchemas", { schemas: listing }),
+    listed: answeringPages(server, "listSchemas", {
+      schemas: asRevisions(listing).filter((entry, index, all) => {
+        return all.findIndex((other) => other.id === entry.id) === index;
+      }),
+    }),
+    revisions: answering(server, "listSchemaRevisions", ({ params }) => {
+      return {
+        revisions: asRevisions(listing).filter((entry) => entry.id === params.schema_id),
+      };
+    }),
   };
 }
 

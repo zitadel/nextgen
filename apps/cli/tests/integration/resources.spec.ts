@@ -396,11 +396,11 @@ describe("resources", () => {
         expect(data.items.filter((row) => row.topic === "branding")).toEqual([
           {
             topic: "branding",
-            singular: "branding revision",
+            singular: "branding",
             id_field: "id",
             id_arg: "id",
             verbs: ["list", "get"],
-            columns: ["id", "created_at"],
+            columns: ["id", "revision_id", "created_at"],
             paged: true,
           },
         ]);

@@ -90,12 +90,12 @@ export async function resolvePointer(
   try {
     switch (pointer.kind) {
       case "schema": {
-        const body = await api.getSchema(projectId, pointer.revision_id);
+        const body = await api.getSchemaRevision(projectId, pointer.revision_id);
         const schema = body.schema as UserSchema;
         return { ...base, name: schemaDisplayName(schema, pointer.handle), document: schema };
       }
       case "flow_definition": {
-        const entry = await api.getFlowDefinition(projectId, pointer.revision_id);
+        const entry = await api.getFlowDefinitionRevision(projectId, pointer.revision_id);
         return {
           ...base,
           name: flowDisplayName(entry.flow_definition),
@@ -103,7 +103,7 @@ export async function resolvePointer(
         };
       }
       case "branding": {
-        const body = await api.getBranding(projectId, pointer.revision_id);
+        const body = await api.getBrandingRevision(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.branding };
       }
       case "oauth": {

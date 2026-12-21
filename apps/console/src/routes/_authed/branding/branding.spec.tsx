@@ -237,7 +237,7 @@ describe("branding screen", () => {
     expect(screen.getByTestId("preview")).toHaveTextContent("login");
   });
 
-  it("asks for one row per flow, and offers only the journeys it serves", async () => {
+  it("offers only the journeys the chosen flow serves", async () => {
     const loginOnly = {
       id: "flow_2",
       flow_definition: {
@@ -246,20 +246,13 @@ describe("branding screen", () => {
         steps: [],
       },
     };
-    let asked: string | null = null;
     server.use(
-      http.get(FLOWS_URL, ({ request }) => {
-        asked = new URL(request.url).searchParams.get("revisions");
-        return HttpResponse.json({ flow_definitions: [FLOW, loginOnly] });
-      }),
+      http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [FLOW, loginOnly] })),
       http.get(LIST_URL, () => HttpResponse.json({ branding: [] })),
     );
     await renderAt("/branding");
 
     await userEvent.click(await screen.findByLabelText("Previewed flow"));
-    // Without this the list is one row per revision, and a revised flow is an
-    // ambiguous repeat of a name the preview starts a flow by.
-    expect(asked).toBe("latest");
     const menu = await screen.findByRole("listbox");
 
     // A flow that serves only login cannot start a register preview: asking

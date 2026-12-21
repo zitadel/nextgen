@@ -2206,76 +2206,6 @@ describe("configuration resources are read-only", () => {
   });
 });
 
-describe("schema list shows the current schemas, not the history", () => {
-  // Editing a schema mints a new revision, so the unfiltered list is a history
-  // of the same object types repeated. `schema list` asks the endpoint for
-  // the latest of each instead, which is what the console shows.
-  it("sends revisions=latest when the caller does not say", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({
-          schemas: [
-            {
-              id: "sch_04",
-              schema: { objectType: "human-user", kind: "user-schema" },
-              metadata: { created_at: "2026-07-02T00:00:00Z" },
-            },
-            {
-              id: "sch_05",
-              schema: { objectType: "machine-user", kind: "user-schema" },
-              metadata: { created_at: "2026-07-03T00:00:00Z" },
-            },
-          ],
-        });
-      }),
-    );
-
-    const res = await run(cwd, ["schema", "list"]);
-
-    expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("latest");
-    const json = parseJson(res.stdout) as { data: { items: Array<{ id: string }> } };
-    expect(json.data.items.map((s) => s.id)).toEqual(["sch_04", "sch_05"]);
-  });
-
-  it("still gives the full history when asked for it", async ({ server, dir: cwd }) => {
-    // The behaviour #947 protected is one filter away, not gone.
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({ schemas: [] });
-      }),
-    );
-
-    const res = await run(cwd, ["schema", "list", "--filter", "revisions=all"]);
-
-    expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("all");
-  });
-
-  it("lets a named field beat its own default", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const seen: Array<string | null> = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
-        seen.push(new URL(request.url).searchParams.get("revisions"));
-        return HttpResponse.json({ schemas: [] });
-      }),
-    );
-
-    await run(cwd, ["schema", "list", "--filter", "revisions=latest"]);
-    await run(cwd, ["schema", "list", "--filter", "object_type=human-user"]);
-
-    // Naming it wins; naming a different field leaves the default in place.
-    expect(seen).toEqual(["latest", "latest"]);
-  });
-});
-
 describe("a schema or flow is addressable by name as well as by id", () => {
   it("fetches a revision directly when given one", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
@@ -2361,7 +2291,6 @@ describe("a schema or flow is addressable by name as well as by id", () => {
 
     expect(res.exitCode).toBe(0);
     expect(urls.at(-1)?.searchParams.get("object_type")).toBe("human-user");
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("latest");
     const json = parseJson(res.stdout) as { data: { id: string } };
     expect(json.data.id).toBe("sch_04");
   });
@@ -2417,6 +2346,10 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/flow_definitions/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
       http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
@@ -2431,41 +2364,6 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     expect(urls.at(-1)?.searchParams.get("name")).toBe("default-login");
     const json = parseJson(res.stdout) as { data: { id: string } };
     expect(json.data.id).toBe("flowdef_9");
-  });
-});
-
-describe("flow definitions list the current flows", () => {
-  // #1246 added `revisions` to GET /flow_definitions, so flows now behave like
-  // schemas: a bare list is the current flows, not every revision of each.
-  it("sends revisions=latest when the caller does not say", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({ flow_definitions: [] });
-      }),
-    );
-
-    const res = await run(cwd, ["flow-definition", "list"]);
-
-    expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("latest");
-  });
-
-  it("still gives the full history when asked", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const urls: URL[] = [];
-    server.use(
-      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
-        urls.push(new URL(request.url));
-        return HttpResponse.json({ flow_definitions: [] });
-      }),
-    );
-
-    await run(cwd, ["flow-definition", "list", "--filter", "revisions=all"]);
-
-    expect(urls.at(-1)?.searchParams.get("revisions")).toBe("all");
   });
 });
 
@@ -2767,20 +2665,9 @@ describe("the registry builders", () => {
   });
 
   it("refuses a value a GET parameter does not take", () => {
-    // @ts-expect-error schemas list `all` or `latest` revisions, not `newest`
+    // @ts-expect-error schemas list `user-schema` as a kind, not `group-schema`
     list({
-      filters: [{ field: "revisions", operations: ["equals"], values: ["all", "newest"] }],
-      call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas(projectId, { ...params }),
-      items: (page: ListSchemas200) => page.schemas,
-      next: (page: ListSchemas200) => page.next_page_token,
-    });
-  });
-
-  it("refuses a default a GET parameter does not take", () => {
-    // @ts-expect-error schemas list `all` or `latest` revisions, not `newest`
-    list({
-      filters: [{ field: "revisions", operations: ["equals"], default: "newest" }],
+      filters: [{ field: "kind", operations: ["equals"], values: ["user-schema", "group-schema"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
         client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,

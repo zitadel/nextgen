@@ -2,9 +2,9 @@ import { api } from "@/api/zitadel";
 import type { BrandingRevision } from "./branding-palette";
 
 /**
- * The project's newest branding revision, what visitors see today. The list
- * carries ids only, so the configuration is a second call; a project that has
- * never published branding has none.
+ * The project's branding at its newest revision, what visitors see today. The
+ * list carries ids only, so the configuration is a second call; a project that
+ * has never published branding has none.
  */
 export async function fetchLatestBranding(
   projectId: string,

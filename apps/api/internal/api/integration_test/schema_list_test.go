@@ -241,6 +241,21 @@ func TestSchemaRevisionRoutes(t *testing.T) {
 		assert.Equal(t, []string{consumerV2.RevisionID, consumerV1.RevisionID}, got)
 	})
 
+	t.Run("the revisions say whether a user is on them", func(t *testing.T) {
+		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{
+			ProjectID: projectID,
+			SchemaID:  consumerV1.ID,
+			Expand:    []api.SchemaExpand{api.SchemaExpandInUse},
+		})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListSchemaRevisionsResponse{}, res, helpers.MustMarshal(t, res))
+		revisions := res.(*api.ListSchemaRevisionsResponse).Revisions
+		require.Len(t, revisions, 2)
+		for _, revision := range revisions {
+			assert.Equal(t, api.NewOptBool(false), revision.Metadata.InUse)
+		}
+	})
+
 	t.Run("the revisions of an unknown schema are not found", func(t *testing.T) {
 		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{ProjectID: projectID, SchemaID: "sch_unknown"})
 		require.NoError(t, err)

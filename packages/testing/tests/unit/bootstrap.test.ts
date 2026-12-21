@@ -40,12 +40,12 @@ const server = setupServer(
   http.post(`${BASE}/api/v1/projects/:projectId/schemas`, async ({ request }) => {
     captured.schemaBody = (await request.json()) as Record<string, unknown>;
     captured.schemaAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "sch_1" }, { status: 201 });
+    return HttpResponse.json({ id: "sch_1", revision_id: "schrev_1" }, { status: 201 });
   }),
   http.post(`${BASE}/api/v1/projects/:projectId/flow_definitions`, async ({ request }) => {
     captured.flowBody = (await request.json()) as Record<string, unknown>;
     captured.flowAuth = request.headers.get("authorization");
-    return HttpResponse.json({ id: "flowdef_1" }, { status: 201 });
+    return HttpResponse.json({ id: "flowdef_1", revision_id: "flowdefrev_1" }, { status: 201 });
   }),
   http.post(`${BASE}/api/v1/projects/:projectId/releases`, async ({ request }) => {
     captured.releaseBody = (await request.json()) as Record<string, unknown>;
@@ -101,8 +101,8 @@ describe("bootstrapProject", () => {
     expect(captured.flowAuth).toBe("Bearer secret_1");
     expect(captured.releaseBody).toMatchObject({
       pointers: [
-        { kind: "schema", revision_id: "sch_1" },
-        { kind: "flow_definition", revision_id: "flowdef_1" },
+        { kind: "schema", revision_id: "schrev_1" },
+        { kind: "flow_definition", revision_id: "flowdefrev_1" },
       ],
     });
     expect(captured.deploymentBody).toMatchObject({

@@ -135,17 +135,10 @@ describe("zitadel resources", () => {
     ]);
     expect(find("user", "identifier")?.operations).toEqual(["starts_with"]);
     expect(find("event", "category")?.combine).toBe("or");
-    expect(find("schema", "revisions")?.values).toEqual(["all", "latest"]);
+    expect(find("event", "status_class")?.values).toEqual(["1xx", "2xx", "3xx", "4xx", "5xx"]);
 
     // Paging is part of the same contract.
     expect(resources.find((r) => r.topic === "branding")?.paged).toBe(true);
-    // A field whose default changes what a bare list returns is reported, so an
-    // agent knows `schema list` is the current schemas rather than every
-    // revision.
-    expect(
-      resources.find((r) => r.topic === "schema")?.filters?.find((f) => f.field === "revisions")
-        ?.default,
-    ).toBe("latest");
   });
 
   it("names the property a delete's envelope carries, which is not always `deleted`", async () => {

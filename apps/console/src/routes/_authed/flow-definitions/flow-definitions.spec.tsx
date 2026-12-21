@@ -52,7 +52,8 @@ const SCHEMA = { title: "Minimal", type: "object" };
 // `expand=user_schema` embeds the same envelope `GET /schemas/{schema_id}` returns,
 // not the bare document — the row reads the name one level in.
 const SCHEMA_EMBED = {
-  id: "sch_1",
+  id: "sch_minimal",
+  revision_id: "sch_1",
   schema: SCHEMA,
   metadata: { created_at: "2026-01-01T00:00:00Z" },
 };
@@ -299,7 +300,7 @@ describe("login flow detail", () => {
     expect(queries).toHaveLength(1);
     expect(queries[0]?.get("project_id")).toBe("proj_other");
     expect(queries[0]?.get("object_type")).toBe("human-user");
-    expect(queries[0]?.get("revisions")).toBe("latest");
+    expect(queries[0]?.get("limit")).toBe("1");
   });
 
   it("names the schema by its object type when the schema cannot be read", async () => {

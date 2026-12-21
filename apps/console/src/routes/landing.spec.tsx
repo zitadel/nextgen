@@ -114,8 +114,13 @@ describe("landing routes", () => {
       http.get("http://localhost/api/v1/projects/:projectId/users/usr_1/password", () =>
         HttpResponse.json({}),
       ),
-      http.get("http://localhost/api/v1/projects/:projectId/schemas/sch_1", () =>
-        HttpResponse.json({ id: "sch_1", schema: { properties: {} }, metadata: {} }),
+      http.get("http://localhost/api/v1/projects/:projectId/schemas/revisions/sch_1", () =>
+        HttpResponse.json({
+          id: "sch_1",
+          revision_id: "sch_1",
+          schema: { properties: {} },
+          metadata: {},
+        }),
       ),
     );
     const router = await renderAt("/users/usr_1");

@@ -131,7 +131,7 @@ test("deploys revision 2", async () => {
 
   // The flow names the schema by objectType, so the deployed release decides
   // which revision it runs on: revision 2 from now on.
-  const flows = await client.listFlowDefinitions(projectId, { revisions: "latest" });
+  const flows = await client.listFlowDefinitions(projectId);
   expect(flows.flow_definitions.length).toBeGreaterThan(0);
   for (const flow of flows.flow_definitions) {
     expect(flow.flow_definition.user_schema).toBe(objectType);
@@ -258,10 +258,9 @@ async function addSchemaProperty(name: string): Promise<void> {
 async function latestRevision(): Promise<string> {
   const latest = await client.listSchemas(projectId, {
     object_type: objectType,
-    revisions: "latest",
   });
   expect(latest.schemas).toHaveLength(1);
-  return latest.schemas[0]?.id ?? "";
+  return latest.schemas[0]?.revision_id ?? "";
 }
 
 /** Clicks the provider button on the app's sign-in page and signs in at the mock. */
