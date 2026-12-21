@@ -190,3 +190,34 @@ func TestCertReloaderTriesABadPairOncePerChange(t *testing.T) {
 	assert.NotNil(t, cert, "the last good certificate is still served")
 	assert.False(t, reloader.changed(), "the bad pair is not read again until a file changes")
 }
+
+func TestCertReloaderLoadsAPairWrittenDuringAFailedLoad(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	certFile, keyFile := writeCertificate(t, dir, "first")
+	reloader, err := newCertReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	// The cert is renewed but the key is not yet: the load fails.
+	renewedCert, renewedKey := writeCertificate(t, t.TempDir(), "second")
+	renewed, err := os.ReadFile(renewedCert)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(certFile, renewed, 0o600))
+	future := time.Now().Add(time.Minute)
+	require.NoError(t, os.Chtimes(certFile, future, future))
+	require.Error(t, reloader.reload())
+
+	// The key lands afterwards, with a later time than the failed attempt saw.
+	renewedKeyPEM, err := os.ReadFile(renewedKey)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(keyFile, renewedKeyPEM, 0o600))
+	later := time.Now().Add(2 * time.Minute)
+	require.NoError(t, os.Chtimes(keyFile, later, later))
+	require.True(t, reloader.changed())
+	require.NoError(t, reloader.reload())
+	cert, err := reloader.GetCertificate(nil)
+	require.NoError(t, err)
+	parsed, err := x509.ParseCertificate(cert.Certificate[0])
+	require.NoError(t, err)
+	assert.Equal(t, "second", parsed.Subject.CommonName)
+}

@@ -94,7 +94,10 @@ func newCertReloader(certFile, keyFile string) (*certReloader, error) {
 	return r, nil
 }
 
-// reload reads the pair and replaces the held certificate with it.
+// reload reads the pair and replaces the held certificate with it. The files'
+// modification times are taken before the read and kept even when the read
+// fails, so a pair that does not load is tried again only after a file
+// changes, and a write that lands during the read still counts as a change.
 func (r *certReloader) reload() error {
 	certInfo, err := os.Stat(r.certFile)
 	if err != nil {
@@ -104,30 +107,16 @@ func (r *certReloader) reload() error {
 	if err != nil {
 		return fmt.Errorf("read server.tls.key_file: %w", err)
 	}
-	cert, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
-	if err != nil {
-		return fmt.Errorf("load server.tls certificate and key: %w", err)
-	}
+	cert, loadErr := tls.LoadX509KeyPair(r.certFile, r.keyFile)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.certTime = certInfo.ModTime()
+	r.keyTime = keyInfo.ModTime()
+	if loadErr != nil {
+		return fmt.Errorf("load server.tls certificate and key: %w", loadErr)
+	}
 	r.cert = &cert
-	r.certTime = certInfo.ModTime()
-	r.keyTime = keyInfo.ModTime()
 	return nil
-}
-
-// markSeen records the files' current modification times without loading
-// them, so a pair that failed to load is not read again until it changes.
-func (r *certReloader) markSeen() {
-	certInfo, certErr := os.Stat(r.certFile)
-	keyInfo, keyErr := os.Stat(r.keyFile)
-	if certErr != nil || keyErr != nil {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.certTime = certInfo.ModTime()
-	r.keyTime = keyInfo.ModTime()
 }
 
 // changed reports whether either file's modification time differs from the
@@ -150,13 +139,11 @@ func (r *certReloader) changed() bool {
 // changed, and answers with the held certificate when the reload fails.
 func (r *certReloader) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	if r.changed() {
-		// A pair that fails to load keeps the certificate held. Its file
-		// times are recorded, so it is tried once per change, not on every
-		// handshake.
+		// A pair that fails to load keeps the certificate held, and is tried
+		// again only after a file changes.
 		if err := r.reload(); err != nil {
 			slog.Warn("server.tls certificate not reloaded, keeping the last good one",
 				slog.String("cert_file", r.certFile), slog.String("key_file", r.keyFile), slog.Any("error", err))
-			r.markSeen()
 		}
 	}
 	r.mu.Lock()
