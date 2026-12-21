@@ -55,7 +55,7 @@ type projectStatements struct {
 }
 
 func newProjectStatements(client queryExecutor, cell string) projectStatements {
-	return projectStatements{statement: statement{client: client}, cell: cell}
+	return projectStatements{client: client, cell: cell}
 }
 
 // CreateProject implements [service.ProjectStatements].
