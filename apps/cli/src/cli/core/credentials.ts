@@ -80,3 +80,30 @@ export function givenPersonToken(
 export function refuseGivenTokenTo(server: string, source: string): never {
   throw refusalError(GIVEN_TOKEN_NOT_FOR_A_FOLDER_SERVER_REFUSAL, { server, source });
 }
+
+/**
+ * The token a run was given in `ZITADEL_TOKEN`, for a command that acts as
+ * the person only when it is given one, and as nobody otherwise:
+ * `project create`, whose project the person's team then owns. The sign-in
+ * `zitadel login` kept is not read, so a person who signed in once does not
+ * turn every later anonymous create into theirs. A token held back from a
+ * server only a file in the folder names is refused, never replaced by
+ * acting as nobody, so a run never quietly does less than it was asked.
+ *
+ * @param env - The process environment.
+ * @param server - The server.
+ * @param source - Where the server came from; undefined when nothing named it (the cloud).
+ * @returns The token, or undefined when none was given.
+ * @throws {ZitadelError} `E_CREDENTIAL_MISSING` when one was given but held back.
+ */
+export function explicitPersonToken(
+  env: NodeJS.ProcessEnv,
+  server: string,
+  source: string | undefined,
+): string | undefined {
+  const given = givenPersonToken(env, source);
+  if (given.withheld && source !== undefined) {
+    refuseGivenTokenTo(server, source);
+  }
+  return given.token;
+}

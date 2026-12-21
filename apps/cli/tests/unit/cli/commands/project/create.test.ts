@@ -14,10 +14,13 @@ import { Folder } from "@/lib/folder";
 import { Project } from "@/lib/project";
 import { LocalRuntime } from "@/lib/server";
 import { mcpServerEntry } from "@/lib/project/mcp-client";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
+import { aSignIn } from "@tests/helpers/sign-in";
 import { parseFlag } from "@tests/helpers/inputs";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
@@ -76,6 +79,71 @@ function aServerCreatingProjects(
     }),
   );
   return created;
+}
+
+/** A personal access token a run is given in `ZITADEL_TOKEN`. */
+const PERSON_TOKEN = "zpat_person";
+
+/** The personal team the server makes the owner of a project a person's token creates. */
+const PERSONAL_TEAM = "team_personal";
+
+/** How the server refuses a create it was sent a person's token with. */
+type OwnerRefusal = { status: number; code: string };
+
+/**
+ * Answers project creation as the server does: with a person's token the
+ * project belongs to their personal team, which the answer names, and
+ * without one it has no team. With `refusal`, a create that carries a token
+ * is refused as that.
+ *
+ * @param server - The test's msw server.
+ * @param options - How a create with a token is refused, if it is.
+ * @returns The `Authorization` header of each create, `null` for none.
+ */
+function aServerCreatingOwnedProjects(
+  server: SetupServer,
+  { refusal }: { refusal?: OwnerRefusal } = {},
+): Array<string | null> {
+  aServerCreatingProjects(server);
+  const authorizations: Array<string | null> = [];
+  server.use(
+    http.post("*/api/v1/projects", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      const authorization = request.headers.get("authorization");
+      authorizations.push(authorization);
+      if (authorization !== null && refusal !== undefined) {
+        return HttpResponse.json(
+          { code: refusal.code, message: "refused" },
+          { status: refusal.status },
+        );
+      }
+      return HttpResponse.json(
+        {
+          id: "proj_new",
+          name: body.name,
+          project_secret: PROJECT_SECRET,
+          preview_secret: PREVIEW_SECRET,
+          origins: body.origins,
+          created_at: "2026-01-01T00:00:00.000Z",
+          ...(authorization === null ? {} : { team_id: PERSONAL_TEAM }),
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  return authorizations;
+}
+
+/**
+ * Keeps a sign-in for `server` under `configHome`, as `zitadel login` would.
+ *
+ * @param configHome - The directory a run is given as `XDG_CONFIG_HOME`.
+ * @param server - The server signed in to.
+ * @returns Once it is written.
+ */
+async function aSignInKeptAt(configHome: string, server: string): Promise<void> {
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+  await new SignInStore(signInsPath(configDir)).write(server, aSignIn());
 }
 
 /**
@@ -720,6 +788,114 @@ describe("project create", () => {
           '.mcp.json already points its "zitadel" server at https://other.example/api/v1/mcp',
         ),
       ]);
+    });
+  });
+
+  describe("with ZITADEL_TOKEN", () => {
+    const AS_PERSON = { ZITADEL_TOKEN: PERSON_TOKEN };
+
+    it("creates the project with the token", async ({ dir, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+
+    it("answers the personal team that owns the project", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("records the personal team in the secret file", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect((await Project.at(Folder.of(dir)).secret()).data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("suggests only the deploy, with no claim left", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope.data.next_commands).toEqual([
+        expectedPublicCliCommand(
+          `deploy --message 'Default configuration' --server ${SERVER} --cwd ${dir}`,
+        ),
+      ]);
+    });
+
+    it("leaves the project with the personal team, not the local admin's", async ({
+      dir,
+      server,
+      daemon,
+    }) => {
+      aServerCreatingOwnedProjects(server);
+      hostingThePlatform(server);
+      signingInTheAdmin(server);
+      await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+      const cwd = join(dir, "my-app");
+      await mkdir(cwd);
+
+      const { envelope } = await createOn(LOCAL_SERVER, cwd, [], { ...homeAt(dir), ...AS_PERSON });
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it.for([
+      [
+        { status: 401, code: "auth.unauthorized" },
+        `${SERVER} did not accept ZITADEL_TOKEN, so no project was created`,
+      ],
+      [
+        { status: 403, code: "auth.scope_insufficient" },
+        `ZITADEL_TOKEN does not hold the project.write scope, so ${SERVER} created no project`,
+      ],
+      [
+        { status: 403, code: "claim.no_personal_team" },
+        `The person ZITADEL_TOKEN belongs to has no personal team on ${SERVER} yet, so no project was created`,
+      ],
+      [
+        { status: 403, code: "claim.personal_team_not_active" },
+        `The personal team of the person ZITADEL_TOKEN belongs to is not active on ${SERVER}, so no project was created`,
+      ],
+    ] as const)(
+      "says why the server refused it with %j",
+      async ([refusal, message], { dir, server }) => {
+        aServerCreatingOwnedProjects(server, { refusal });
+
+        const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+        expect(envelope).toMatchObject({ status: "error", code: "E_AUTH", message });
+      },
+    );
+  });
+
+  describe("without ZITADEL_TOKEN", () => {
+    it("creates the project with no credential", async ({ dir, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir);
+
+      expect(authorizations).toEqual([null]);
+    });
+
+    it("creates the project with no credential, though a sign-in is kept for the server", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual([null]);
     });
   });
 

@@ -3460,10 +3460,20 @@ DESCRIPTION
   Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
+  With ZITADEL_TOKEN set to a personal access token that holds project.write, the project is created as its owner and
+  belongs to their personal team at once; the token goes only to a server named with --server, or to the cloud. Without
+  it, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's
+  team.
+
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  With ZITADEL_TOKEN set to a personal access token that holds project.write, the project belongs to its owner's
+  personal team at once:
+
+    $ zitadel project create --origin http://localhost:3000 --json
 ```
 
 ## `zitadel project get ID`
