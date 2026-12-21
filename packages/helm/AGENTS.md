@@ -21,3 +21,23 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
   be served from `oci://ghcr.io/zitadel/nextgen/charts/zitadel`; nothing
   publishes it yet.
 - MIT, not AGPL ([LICENSING.md](../../LICENSING.md)).
+
+## Naming settings
+
+- Write a setting as a group with dots when its object has two or more
+  settings (`service.type`, `deployment.labels`); write a camelCase name only
+  for a setting with no siblings (`commonLabels`, `imagePullSecrets`).
+- Give every Kubernetes resource the chart renders its own group, with
+  `labels`, `annotations` and every field of its spec under the API's name.
+- Group the main workload as `deployment`, `pod` and `container`; never prefix
+  a name instead (no `deploymentLabels`, no `podLabels`).
+- Use `enabled` to switch an optional resource on and `create` for one the
+  chart can skip (`serviceAccount.create`, `pdb.create`).
+- Name a list that adds to a generated one `extra<Thing>`, and one that
+  replaces it `custom<Thing>`.
+- Reference a Secret as `<thing>Ref` with `name` and `key`, as Kubernetes'
+  `secretKeyRef` does.
+- Put Zitadel's own settings under `zitadel`: platform settings (log, address,
+  telemetry, proxies, certificates) go through environment variables, and
+  application settings through the config file.
+- Render nothing for a setting left unset, so the server's default applies.
