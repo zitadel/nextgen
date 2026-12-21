@@ -1,4 +1,4 @@
-{{- if .Values.seedJob.enabled }}
+{{- if include "zitadel.seedJobEnabled" . }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -129,13 +129,7 @@ spec:
           env:
             - name: NEXTGEN_SERVER_DATA_DIR
               value: {{ include "zitadel.dataDir" . | quote }}
-            {{- if .Values.zitadel.database.host }}
-            - name: NEXTGEN_DATABASE_POSTGRES
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "zitadel.dbSecretName" . }}
-                  key: dsn
-            {{- end }}
+            {{- include "zitadel.dsnEnv" . | nindent 12 }}
             {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
             - name: PGPASSWORD
               valueFrom:

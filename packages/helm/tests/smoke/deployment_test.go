@@ -719,6 +719,93 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "standalone-sqlite",
+			setValues: map[string]string{
+				"zitadel.database.host": "",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Strategy: assert.DeploymentStrategyAssertion{
+						Type: assert.Some(appsv1.RecreateDeploymentStrategyType),
+					},
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--migrate"}),
+									Env: assert.Matching[[]assert.EnvVarAssertion](
+										gomega.Not(gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES")))),
+									),
+									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("data")),
+											gomega.HaveField("MountPath", gomega.Equal("/var/lib/nextgen")),
+										)),
+									),
+								},
+							}),
+							Volumes: assert.Matching[[]assert.VolumeAssertion](
+								gomega.ContainElement(gomega.And(
+									gomega.HaveField("Name", gomega.Equal("data")),
+									gomega.HaveField("PersistentVolumeClaim.ClaimName", gomega.HaveSuffix("-data")),
+								)),
+							),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "standalone-without-persistence",
+			setValues: map[string]string{
+				"zitadel.database.host": "",
+				"persistence.enabled":   "false",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Volumes: assert.Matching[[]assert.VolumeAssertion](
+								gomega.ContainElement(gomega.And(
+									gomega.HaveField("Name", gomega.Equal("data")),
+									gomega.HaveField("EmptyDir", gomega.Not(gomega.BeNil())),
+								)),
+							),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "postgres-dsn-ref",
+			setValues: map[string]string{
+				"zitadel.database.host":        "",
+				"zitadel.database.dsnRef.name": "my-dsn",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--require-schema", "--seed=false"}),
+									Env: assert.Matching[[]assert.EnvVarAssertion](
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_DATABASE_POSTGRES")),
+											gomega.HaveField("ValueFrom.SecretKeyRef.Name", gomega.Equal("my-dsn")),
+											gomega.HaveField("ValueFrom.SecretKeyRef.Key", gomega.Equal("dsn")),
+										)),
+									),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "update-strategy-recreate",
 			setValues: map[string]string{
 				"updateStrategy.type": "Recreate",

@@ -25,9 +25,14 @@ spec:
   {{- if .Values.minReadySeconds }}
   minReadySeconds: {{ .Values.minReadySeconds }}
   {{- end }}
+  {{- if include "zitadel.standalone" . }}
+  strategy:
+    type: Recreate
+  {{- else }}
   {{- with .Values.updateStrategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- end }}
   selector:
     matchLabels:
@@ -129,12 +134,12 @@ spec:
             - server
             - --config
             - /etc/nextgen/nextgen.yaml
-            {{- if .Values.migrateJob.enabled }}
+            {{- if include "zitadel.migrateJobEnabled" . }}
             - --require-schema
             {{- else }}
             - --migrate
             {{- end }}
-            {{- if .Values.seedJob.enabled }}
+            {{- if include "zitadel.seedJobEnabled" . }}
             - --seed=false
             {{- end }}
           {{- end }}
@@ -163,13 +168,7 @@ spec:
           env:
             - name: NEXTGEN_SERVER_DATA_DIR
               value: {{ include "zitadel.dataDir" . | quote }}
-            {{- if .Values.zitadel.database.host }}
-            - name: NEXTGEN_DATABASE_POSTGRES
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "zitadel.dbSecretName" . }}
-                  key: dsn
-            {{- end }}
+            {{- include "zitadel.dsnEnv" . | nindent 12 }}
             {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
             - name: PGPASSWORD
               valueFrom:
@@ -261,6 +260,10 @@ spec:
             - name: config
               mountPath: /etc/nextgen
               readOnly: true
+            {{- if include "zitadel.standalone" . }}
+            - name: data
+              mountPath: {{ include "zitadel.dataDir" . }}
+            {{- end }}
             {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
@@ -290,6 +293,9 @@ spec:
         - name: config
           configMap:
             name: {{ include "zitadel.configmapName" . }}
+        {{- if include "zitadel.standalone" . }}
+        {{- include "zitadel.dataVolume" . | nindent 8 }}
+        {{- end }}
         {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert

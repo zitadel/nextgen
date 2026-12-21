@@ -174,6 +174,61 @@ Mount of the master key volume where the server discovers key files.
 {{- end }}
 
 {{/*
+True (non-empty) when no external database is configured: the server then
+keeps its data in a SQLite file on the data directory, with no jobs.
+*/}}
+{{- define "zitadel.standalone" -}}
+{{- if not (or .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name (hasKey .Values.zitadel.config "database")) }}true{{ end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when the migrate job runs: an external database only.
+*/}}
+{{- define "zitadel.migrateJobEnabled" -}}
+{{- if and .Values.migrateJob.enabled (not (include "zitadel.standalone" .)) }}true{{ end -}}
+{{- end }}
+
+{{/*
+True (non-empty) when the seed job runs: an external database only.
+*/}}
+{{- define "zitadel.seedJobEnabled" -}}
+{{- if and .Values.seedJob.enabled (not (include "zitadel.standalone" .)) }}true{{ end -}}
+{{- end }}
+
+{{/*
+The PostgreSQL DSN environment variable: from dsnRef when set, otherwise from
+the Secret the chart builds out of the host fields. Nothing for SQLite.
+*/}}
+{{- define "zitadel.dsnEnv" -}}
+{{- if .Values.zitadel.database.dsnRef.name }}
+- name: NEXTGEN_DATABASE_POSTGRES
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.zitadel.database.dsnRef.name }}
+      key: {{ .Values.zitadel.database.dsnRef.key | default "dsn" }}
+{{- else if .Values.zitadel.database.host }}
+- name: NEXTGEN_DATABASE_POSTGRES
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "zitadel.dbSecretName" . }}
+      key: dsn
+{{- end }}
+{{- end }}
+
+{{/*
+Volume for the data directory: the SQLite file lives here.
+*/}}
+{{- define "zitadel.dataVolume" -}}
+- name: data
+  {{- if .Values.persistence.enabled }}
+  persistentVolumeClaim:
+    claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "zitadel.fullname" .)) }}
+  {{- else }}
+  emptyDir: {}
+  {{- end }}
+{{- end }}
+
+{{/*
 Database DSN Secret name.
 */}}
 {{- define "zitadel.dbSecretName" -}}

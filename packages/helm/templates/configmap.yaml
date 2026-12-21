@@ -1,7 +1,10 @@
-{{- if not (or .Values.zitadel.database.host (hasKey .Values.zitadel.config "database")) }}
-{{- fail "set zitadel.database.host, or zitadel.config.database: without a database the server uses a pod-local SQLite file" }}
+{{- if and .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name }}
+{{- fail "set zitadel.database.host or zitadel.database.dsnRef, not both" }}
 {{- end }}
-{{- if and (not .Values.migrateJob.enabled) .Values.seedJob.enabled }}
+{{- if and (include "zitadel.standalone" .) (or (gt (int .Values.replicaCount) 1) .Values.autoscaling.enabled) }}
+{{- fail "without an external database the server keeps a SQLite file and runs one replica: set zitadel.database.host or zitadel.database.dsnRef to scale out" }}
+{{- end }}
+{{- if and (not (include "zitadel.standalone" .)) (not .Values.migrateJob.enabled) .Values.seedJob.enabled }}
 {{- fail "seedJob.enabled needs migrateJob.enabled: the seed job runs before the server migrates the database" }}
 {{- end }}
 apiVersion: v1

@@ -105,7 +105,16 @@ zitadel:
   config: {}
 
   ## @subsection Database
+  # With no host, dsnRef or config.database, the server runs standalone: one
+  # replica keeps its data in a SQLite file on the persistence volume, and the
+  # migrate and seed jobs do not run. Set host or dsnRef to use PostgreSQL.
   database:
+    # Reference an existing Secret that holds the full PostgreSQL DSN, for
+    # example postgres://user:password@host:5432/zitadel?sslmode=require.
+    # Use it instead of host, port, user and passwordRef.
+    dsnRef:
+      name: ""
+      key: "dsn"
     host: ""
     port: 5432
     user: postgres
@@ -130,6 +139,21 @@ zitadel:
         name: ""
         key: "tls.key"
 
+## @section Persistence
+
+# The SQLite data directory of a standalone install (no external database).
+# Ignored when zitadel.database.host or zitadel.database.dsnRef is set.
+# Disabled, the data lives in an emptyDir and is lost when the pod restarts.
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+  annotations: {}
+
 ## @section TLS
 
 # The server listens on plain HTTP: terminate TLS at the ingress or the gateway.
@@ -150,6 +174,7 @@ imagePullSecrets: []
 containerPorts:
   http: 8080
 
+# A standalone install (SQLite) runs exactly one replica.
 replicaCount: 1
 command: []
 args: []
@@ -264,6 +289,8 @@ podLabels: {}
 
 ## @section Migrate and seed jobs
 
+# Both jobs run only with an external PostgreSQL database; a standalone
+# install migrates and seeds when the server starts.
 # Runs `migrate` before each install and upgrade, so the server starts on a
 # database that is ready and refuses one that is not (--require-schema).
 # Disabled, every replica applies the migrations when it starts (--migrate);

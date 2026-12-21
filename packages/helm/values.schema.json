@@ -132,6 +132,32 @@
                 }
             }
         },
+        "persistence": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "size": {
+                    "type": "string"
+                },
+                "storageClass": {
+                    "type": "string"
+                },
+                "accessModes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "existingClaim": {
+                    "type": "string"
+                },
+                "annotations": {
+                    "type": "object"
+                }
+            }
+        },
         "diagnosticMode": {
             "type": "object",
             "properties": {
@@ -1082,6 +1108,17 @@
                 "database": {
                     "type": "object",
                     "properties": {
+                        "dsnRef": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "key": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "host": {
                             "type": "string"
                         },

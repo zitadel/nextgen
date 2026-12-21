@@ -15,11 +15,25 @@ Learn more about Zitadel by checking out the [source repository on GitHub](https
 This chart deploys the Zitadel single-binary server. It includes:
 
 - A Deployment running the Zitadel server
-- A migrate Job (database schema migration)
-- A seed Job (platform project, bootstrap users and platform admins)
+- A PersistentVolumeClaim for the SQLite data of a standalone install
+- With an external PostgreSQL database: a migrate Job (database schema
+  migration) and a seed Job (platform project, bootstrap users and platform
+  admins)
 - Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
 
 ## Install the Chart
+
+With no database settings, the chart runs standalone: one server pod keeps its
+data in a SQLite file on a PersistentVolumeClaim. This suits trials and small
+installs.
+
+```bash
+helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
+  --set zitadel.publicBase=https://id.example.com
+```
+
+A standalone install runs one replica and cannot scale out. For production,
+point the chart at PostgreSQL:
 
 ```bash
 helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
@@ -43,7 +57,8 @@ the JWK, `{"kty":"oct","k":"<32 random bytes, base64url>"}`.
 
 ## Migrations and seeding
 
-Before each install and upgrade, a `migrate` job applies the database
+A standalone install has no jobs: the server migrates and seeds when it starts.
+With PostgreSQL, before each install and upgrade, a `migrate` job applies the database
 migrations and a `seed` job creates the platform project, bootstrap users and
 platform admins (set `zitadel.platform.bootstrapProject`). The servers then
 start with `--require-schema` and never write at startup. Set
@@ -53,10 +68,13 @@ that start together are safe.
 
 ## Configuring PostgreSQL
 
-Zitadel requires a PostgreSQL database. The chart assembles the connection
-string internally from discrete fields under `zitadel.database`. You only need
-to provide the host and optionally a password or TLS certificates depending on
-your setup.
+Set `zitadel.database.host` or `zitadel.database.dsnRef` to use PostgreSQL
+instead of SQLite. With `dsnRef`, name a Secret that holds the full DSN, for
+example `postgres://user:password@host:5432/zitadel?sslmode=require`, and the
+chart passes it to the server as is. With `host`, the chart assembles the
+connection string internally from discrete fields under `zitadel.database`.
+Set one of the two, not both. You only need to provide the host and optionally
+a password or TLS certificates depending on your setup.
 
 ### Basic connection (trust authentication)
 
@@ -299,6 +317,12 @@ Kubernetes: `>= 1.30.0-0`
 | pdb.maxUnavailable | string | `""` |  |
 | pdb.minAvailable | string | `""` |  |
 | pdb.unhealthyPodEvictionPolicy | string | `""` |  |
+| persistence.accessModes[0] | string | `"ReadWriteOnce"` |  |
+| persistence.annotations | object | `{}` |  |
+| persistence.enabled | bool | `true` |  |
+| persistence.existingClaim | string | `""` |  |
+| persistence.size | string | `"1Gi"` |  |
+| persistence.storageClass | string | `""` |  |
 | podAnnotations | object | `{}` |  |
 | podLabels | object | `{}` |  |
 | podSecurityContext.enabled | bool | `true` |  |
@@ -379,6 +403,8 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.console.path | string | `""` |  |
 | zitadel.consoleAnalytics.enabled | string | `nil` |  |
 | zitadel.database.database | string | `"zitadel"` |  |
+| zitadel.database.dsnRef.key | string | `"dsn"` |  |
+| zitadel.database.dsnRef.name | string | `""` |  |
 | zitadel.database.host | string | `""` |  |
 | zitadel.database.passwordRef.key | string | `"password"` |  |
 | zitadel.database.passwordRef.name | string | `""` |  |
