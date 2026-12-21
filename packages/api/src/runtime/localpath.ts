@@ -192,12 +192,14 @@ export class LocalPath {
    * ```
    */
   withParams(params: Readonly<Record<string, string | undefined>>): LocalPath {
+    const entries = Object.entries(params).filter(([, value]) => value);
+    if (entries.length === 0) {
+      return this;
+    }
     const [pathname, query, hash] = split(this.#path);
     const merged = new URLSearchParams(query);
-    for (const [name, value] of Object.entries(params)) {
-      if (value) {
-        merged.set(name, value);
-      }
+    for (const [name, value] of entries) {
+      merged.set(name, value as string);
     }
     const text = merged.toString();
     return new LocalPath(`${pathname}${text === "" ? "" : `?${text}`}${hash}`);
