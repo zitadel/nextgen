@@ -277,10 +277,10 @@ describe("Asker", () => {
       await expect(
         Asker.for(scripted).text({
           ...typed(),
-          retry: suggest({ id: "auth-method:sso:enable", flags: { clientId: "<id>" as ClientId } }),
+          retry: suggest({ id: "connection:add", flags: { clientId: "<id>" as ClientId } }),
         }),
       ).rejects.toMatchObject({
-        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 auth-method sso enable --client-id '<id>'" },
+        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 connection add --client-id '<id>'" },
       });
     });
 
@@ -288,7 +288,7 @@ describe("Asker", () => {
       await expect(
         Asker.for(scripted).text({
           ...typed(),
-          retry: suggest({ id: "auth-method:sso:enable", flags: { clientId: "<id>" as ClientId } }),
+          retry: suggest({ id: "connection:add", flags: { clientId: "<id>" as ClientId } }),
         }),
       ).rejects.toMatchObject({
         reason: "question-unanswered-example",

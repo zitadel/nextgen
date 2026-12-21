@@ -34,7 +34,7 @@ const schemasDir = join(repoRoot, "docs/design/idp/schemas");
 const metaSchemaDir = join(repoRoot, "apps/api/api/openapi/endpoints/schemas");
 const loadJson = (dir: string, name: string) =>
   JSON.parse(readFileSync(join(dir, name), "utf8")) as Record<string, unknown>;
-const connectionSchema = loadJson(metaSchemaDir, "idp-connection.json");
+const connectionSchema = loadJson(metaSchemaDir, "connection.json");
 const googleExample = loadJson(schemasDir, "google.json");
 const ssoAuthMethodSchema = loadJson(metaSchemaDir, "sso-auth-method.json");
 
@@ -63,7 +63,7 @@ const oidc = { ...root, protocol: "oidc", oidc: oidcBlock };
 const connectionCases: ReadonlyArray<[string, object, boolean]> = [
   // baselines
   ["oidc via discovery", oidc, true],
-  ["scaffolded $schema editor pointer", { ...oidc, $schema: "../meta/idp-connection.json" }, true],
+  ["scaffolded $schema editor pointer", { ...oidc, $schema: "../meta/connection.json" }, true],
   [
     "legacy OIDC with manual endpoint overrides",
     {

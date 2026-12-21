@@ -8,6 +8,7 @@ content:
         - $ref: '../../../../../../../components/schemas/errors/att-invalid_state.yaml'
         - $ref: '../../../../../../../components/schemas/errors/att-proof_rejected.yaml'
         - $ref: '../../../../../../../components/schemas/errors/att-stale_challenge.yaml'
+        - $ref: '../../../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -15,6 +16,7 @@ content:
           att.invalid_state: '../../../../../../../components/schemas/errors/att-invalid_state.yaml'
           att.proof_rejected: '../../../../../../../components/schemas/errors/att-proof_rejected.yaml'
           att.stale_challenge: '../../../../../../../components/schemas/errors/att-stale_challenge.yaml'
+          att.unmet_authentication_requirements: '../../../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
     examples:
       att.already_handed_off:
         $ref: '../../../../../../../components/examples/errors/att-already_handed_off.yaml'
@@ -24,3 +26,5 @@ content:
         $ref: '../../../../../../../components/examples/errors/att-proof_rejected.yaml'
       att.stale_challenge:
         $ref: '../../../../../../../components/examples/errors/att-stale_challenge.yaml'
+      att.unmet_authentication_requirements:
+        $ref: '../../../../../../../components/examples/errors/att-unmet_authentication_requirements.yaml'

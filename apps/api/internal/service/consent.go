@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -94,11 +95,108 @@ func (s *consentService) ListMine(ctx context.Context, input ListMyConsentsInput
 	}
 	page := consents[start:]
 	limit := normalizeLimit(input.Limit)
-	if len(page) <= limit {
-		return page, "", nil
+	next := ""
+	if len(page) > limit {
+		page = page[:limit]
+		next = base64.RawURLEncoding.EncodeToString([]byte(page[len(page)-1].ID))
 	}
-	page = page[:limit]
-	return page, base64.RawURLEncoding.EncodeToString([]byte(page[len(page)-1].ID)), nil
+	if err := s.nameClients(ctx, input.ProjectID, page); err != nil {
+		return nil, "", err
+	}
+	return page, next, nil
+}
+
+// nameClients sets ClientName on each consent of page whose client an
+// application of projectID stores, in one read for the whole page. A client no
+// application holds keeps none. A client the request's release pins names from
+// that release's application revision, in one more read for the page; a client
+// it does not pin keeps the newest revision's name.
+func (s *consentService) nameClients(ctx context.Context, projectID string, page []*domain.Consent) (err error) {
+	ctx, end := startSpan(ctx, "ConsentService.nameClients")
+	defer end(&err)
+
+	var clientIDs []string
+	for _, consent := range page {
+		clientIDs = append(clientIDs, consent.ClientID)
+	}
+	slices.Sort(clientIDs)
+	clientIDs = slices.Compact(clientIDs)
+	if len(clientIDs) == 0 {
+		return nil
+	}
+	stored, err := s.db.Statements().ListStoredClients(ctx, projectID, clientIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the clients of the consents")
+	}
+	names := make(map[string]string, len(stored))
+	for _, client := range stored {
+		document, err := domain.ParseApplicationDocument(client.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse stored application")
+		}
+		i := slices.IndexFunc(document.Clients, func(entry domain.ApplicationClientDocument) bool { return entry.Slug == client.Slug })
+		if i < 0 {
+			continue
+		}
+		names[client.ClientID] = document.ClientDisplayName(document.Clients[i])
+	}
+	pinned, err := s.pinnedClientNames(ctx, projectID, clientIDs)
+	if err != nil {
+		return err
+	}
+	maps.Copy(names, pinned)
+	for _, consent := range page {
+		consent.ClientName = names[consent.ClientID]
+	}
+	return nil
+}
+
+// pinnedClientNames returns the name of each of clientIDs the request's release
+// pins through an application revision, read in one statement. It is empty when
+// the request carries no release or the release pins no application.
+func (s *consentService) pinnedClientNames(ctx context.Context, projectID string, clientIDs []string) (map[string]string, error) {
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindApplication)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(pins) == 0 {
+		return nil, nil
+	}
+	revisionIDs := make([]string, 0, len(pins))
+	for _, pin := range pins {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	applications, err := s.db.Statements().ListApplicationRevisionsByID(ctx, projectID, revisionIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, mapped
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the applications the release pins")
+	}
+	wanted := make(map[string]bool, len(clientIDs))
+	for _, clientID := range clientIDs {
+		wanted[clientID] = true
+	}
+	names := make(map[string]string)
+	for _, application := range applications {
+		document, err := domain.ParseApplicationDocument(application.Document)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to parse the application the release pins")
+		}
+		for _, entry := range document.Clients {
+			if entry.ClientID == nil || !wanted[*entry.ClientID] {
+				continue
+			}
+			names[*entry.ClientID] = document.ClientDisplayName(entry)
+		}
+	}
+	return names, nil
 }
 
 // RevokeMine implements [ConsentService].

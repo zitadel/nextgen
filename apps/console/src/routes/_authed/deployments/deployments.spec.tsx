@@ -9,7 +9,7 @@ import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { expectPinnedMenu } from "@/test/pinned-menu";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

@@ -2,9 +2,12 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
 
 	"github.com/zitadel/nextgen/internal/flowengine"
 )
@@ -33,7 +36,7 @@ func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaSt
 
 var _ flowengine.AuthAttemptService = (*FlowAuthAttempts)(nil)
 
-func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, error) {
+func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, string, error) {
 	attempt, err := a.attempts.Create(ctx, CreateAuthAttemptInput{
 		ProjectID:      in.ProjectID,
 		SessionID:      in.SessionID,
@@ -42,13 +45,40 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 		FlowID:         in.FlowID,
 	})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return attempt.ID, nil
+	userID := attempt.ResolvedUserID()
+	if userID == "" || in.UserSchemaURL == "" {
+		return attempt.ID, "", nil
+	}
+	// A flow signs in only users of its schema (ADR 058 §5), as its
+	// identifier lookup does: a session of anyone else carries no user for
+	// it.
+	stmts := a.db.Statements()
+	user, err := activeUser(ctx, stmts, in.ProjectID, userID)
+	if err != nil {
+		return "", "", fmt.Errorf("flow auth attempts: read the session's user: %w", err)
+	}
+	if user == nil {
+		return attempt.ID, "", nil
+	}
+	revisions, err := userSchemaRevisionURLs(ctx, stmts, in.ProjectID, in.UserSchemaURL)
+	if err != nil {
+		return "", "", fmt.Errorf("flow auth attempts: list the flow's schema revisions: %w", err)
+	}
+	if !slices.Contains(revisions, user.SchemaURL) {
+		return attempt.ID, "", nil
+	}
+	return attempt.ID, userID, nil
 }
 
 func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal deletes the person's attempts in progress, which leaves
+	// the flow as dead as an expired attempt does.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
@@ -57,6 +87,10 @@ func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID stri
 
 func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// An error, not false: false skips the consent step.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
@@ -68,6 +102,36 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 		return false, err
 	}
 	return !view.IsExpired() && !view.IsHandedOff() && view.IsCompleted(), nil
+}
+
+// PasskeyEnrollmentNeedsPasskeyCheck reads the user's passkeys only for an
+// attempt that proved its user, so the answer names no passkey of an account
+// the visitor has only identified.
+func (a *FlowAuthAttempts) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal or a password change deletes the person's attempts in
+	// progress: the step a reload renders restarts the flow, as a submit would.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
+	if err != nil {
+		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
+	}
+	user, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+	if !ok || attempt.PasskeyEnrollmentRefusal(false) != "" {
+		return false, nil
+	}
+	opts := &database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), user.UserID),
+		),
+	}
+	passkeys, err := a.db.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("flow auth attempts: read user passkeys: %w", err)
+	}
+	return attempt.PasskeyEnrollmentRefusal(len(passkeys.Items) > 0) == domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey, nil
 }
 
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {
@@ -243,11 +307,12 @@ func (a *FlowAuthAttempts) issuePasskeyRegistrationChallenge(ctx context.Context
 		ProjectID: in.ProjectID,
 		AttemptID: in.AttemptID,
 		Challenge: PasskeyRegistrationChallenge{
-			UserID:      params.UserID,
-			Username:    params.Username,
-			DisplayName: params.DisplayName,
-			RPID:        params.RPID,
-			RPOrigins:   origins,
+			UserID:        params.UserID,
+			Username:      params.Username,
+			DisplayName:   params.DisplayName,
+			UserSchemaURL: params.UserSchemaURL,
+			RPID:          params.RPID,
+			RPOrigins:     origins,
 		},
 	})
 	if err != nil {

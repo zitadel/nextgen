@@ -1,7 +1,8 @@
-import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyBranding, type MockBranding } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -17,63 +18,15 @@ import { exportpartsFor } from "./exportparts.js";
  * which never appear in the authored template at all.
  */
 
-const identifierStep: CreateFlow201 = {
-  id: "flow_1",
-  session_id: "sess_1",
-  session_token: "tok_1",
-  step: {
-    name: "identifier",
-    texts: { title_key: "identifier.title" },
-    fields: [{ name: "email", type: "email", text_key: "identifier.field.email", required: true }],
-    actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-    gates: {},
-  },
-};
-
 /**
  * Renders the field but no button: the primary submit reaching the DOM at
  * all is the mandatory-gates patcher's doing.
  */
 const buttonlessTemplate = `<div>{% for f in fields %}<zl-field name="{{ f.name }}" label="{{ f.text_key | t }}" type="{{ f.type }}"></zl-field>{% endfor %}{% mandatory_gates %}</div>`;
 
-const patchedStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: { layout: "centered", liquid_template: buttonlessTemplate },
-} as unknown as CreateFlow201;
-
-function installFlowFetchStub(responses: readonly CreateFlow201[]): { restore: () => void } {
-  let cursor = 0;
-  const fetchStub = vi.fn(async (): Promise<Response> => {
-    const next = responses[Math.min(cursor, responses.length - 1)];
-    cursor += 1;
-    return new Response(JSON.stringify(next), {
-      status: 201,
-      headers: { "content-type": "application/json" },
-    });
-  });
-  const original = globalThis.fetch;
-  globalThis.fetch = fetchStub as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
-
 describe("<zitadel-login> ::part() forwarding (chromium)", () => {
   let host: HTMLDivElement;
   let hostStyles: HTMLStyleElement;
-  let stub: ReturnType<typeof installFlowFetchStub> | undefined;
   let project: ZitadelProject;
 
   beforeEach(() => {
@@ -102,22 +55,31 @@ describe("<zitadel-login> ::part() forwarding (chromium)", () => {
   afterEach(() => {
     host.remove();
     hostStyles.remove();
-    stub?.restore();
   });
 
-  async function mount(response: CreateFlow201): Promise<ZitadelLogin> {
-    stub = installFlowFetchStub([response]);
+  async function mount(branding?: MockBranding): Promise<ZitadelLogin> {
+    applyBranding(branding);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = project;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     return element;
   }
 
   it("host-page ::part() restyles a template-rendered atom's internals", async () => {
-    const element = await mount(identifierStep);
+    const element = await mount();
     const field = element.shadowRoot?.querySelector("zl-field") as HTMLElement & {
       updateComplete: Promise<unknown>;
     };
@@ -131,10 +93,15 @@ describe("<zitadel-login> ::part() forwarding (chromium)", () => {
   });
 
   it("forwarding covers atoms appended by the mandatory-gates patcher", async () => {
-    const element = await mount(patchedStep);
-    const button = (await waitFor(() =>
-      element.shadowRoot?.querySelector('zl-button[hierarchy="primary"]'),
-    )) as HTMLElement & { updateComplete: Promise<unknown> };
+    const element = await mount({ layout: "centered", liquid_template: buttonlessTemplate });
+    const button = await vi.waitFor(
+      () => {
+        const found = element.shadowRoot?.querySelector('zl-button[hierarchy="primary"]');
+        expect(found).toBeTruthy();
+        return found as HTMLElement & { updateComplete: Promise<unknown> };
+      },
+      { timeout: 5000 },
+    );
     expect(button.getAttribute("exportparts")).toBe(exportpartsFor("zl-button"));
     await button.updateComplete;
     const root = button.shadowRoot?.querySelector('[part="root"]') as HTMLElement;
@@ -143,7 +110,7 @@ describe("<zitadel-login> ::part() forwarding (chromium)", () => {
   });
 
   it("part-less atoms stay unstamped", async () => {
-    const element = await mount(identifierStep);
+    const element = await mount();
     // The attribution pill renders a zl-icon (no declared parts) in the
     // orchestrator's shadow root.
     for (const icon of element.shadowRoot?.querySelectorAll("zl-icon") ?? []) {

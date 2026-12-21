@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"unicode/utf8"
 
@@ -21,6 +22,56 @@ const UserPasswordHistoryDepth = 4
 
 func ErrUserPasswordInvalid() Error {
 	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
+}
+
+// ErrUserSignInRequired refuses a change to the caller's own account that
+// needs a recent sign-in, such as removing a passkey: their session last
+// proved a credential longer ago than [PersonalAccessTokenSignInWindow], or
+// before their current password was set (ADR 095 §5). The session itself
+// stays valid, so this is no 401.
+func ErrUserSignInRequired() Error {
+	return newError("user.sign_in_required", "Sign in again, then retry.", nil, nil)
+}
+
+// UserSignInRequiredDetails tells a client why the sign-in does not hold and,
+// for the window, how recent it must be.
+type UserSignInRequiredDetails struct {
+	Reason        string `json:"reason"`
+	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
+}
+
+// UserSignInRequired is [ErrUserSignInRequired] as a refused request answers
+// it, with reason ([SignInTooOld] or [SignInBeforePassword]) and, for
+// [SignInTooOld], the window in its details.
+func UserSignInRequired(reason string) Error {
+	if reason == SignInBeforePassword {
+		return ErrUserSignInRequired().
+			WithMessage("Sign in again, then retry: your password was set after this sign-in.").
+			WithDetails(UserSignInRequiredDetails{Reason: reason})
+	}
+	return ErrUserSignInRequired().
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a sign-in within the last %d minutes.", int(PersonalAccessTokenSignInWindow/time.Minute))).
+		WithDetails(UserSignInRequiredDetails{
+			Reason:        SignInTooOld,
+			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
+		})
+}
+
+// ErrUserIdentityLinkNotFound answers an unlink of a link the user does not
+// have, whether it never existed or belongs to someone else.
+func ErrUserIdentityLinkNotFound() Error {
+	return newError("user.identity_link_not_found", "The user has no such linked account.", nil, nil)
+}
+
+// ErrUserLastSignInMethod refuses removing the only way the user can sign in.
+func ErrUserLastSignInMethod() Error {
+	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Add a passkey or another sign-in method first.", nil, nil)
+}
+
+// ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
+// not have, whether it never existed or belongs to someone else.
+func ErrUserPasskeyNotFound() Error {
+	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
 }
 
 func ErrUserPasswordEmpty() Error {
@@ -54,37 +105,37 @@ func NormalizePassword(password string) string {
 	return norm.NFC.String(password)
 }
 
-func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (string, error) {
+func HashPassword(ctx context.Context, password string, hasher crypto.Hasher) (Hashed, error) {
 	normalized := NormalizePassword(password)
 	if normalized == "" {
-		return "", ErrUserPasswordEmpty()
+		return Hashed{}, ErrUserPasswordEmpty()
 	}
 	// The password gate reports this as a max_length violation before a
 	// password gets here; the check stays as the backstop no path can skip.
 	if utf8.RuneCountInString(normalized) > MaxPasswordLength {
-		return "", ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 64 characters.")
+		return Hashed{}, ErrUserPasswordTooLong().WithMessage("The password is too long. It can be at most 64 characters.")
 	}
 	hash, err := hasher.Hash(ctx, normalized)
 	if errors.Is(err, crypto.ErrPasswordTooLong) {
 		// bcrypt takes 72 bytes, fewer than 64 code points can need.
-		return "", ErrUserPasswordTooLong().
+		return Hashed{}, ErrUserPasswordTooLong().
 			WithMessage("The password is too long for the project's password hashing method. Choose a shorter password.").
 			WithParent(err)
 	}
 	if errors.Is(err, crypto.ErrHashingBusy) {
-		return "", ErrUserPasswordHashingBusy().WithParent(err)
+		return Hashed{}, ErrUserPasswordHashingBusy().WithParent(err)
 	}
 	if err != nil {
-		return "", ErrInternal(err).WithMessage("failed to hash password")
+		return Hashed{}, ErrInternal(err).WithMessage("failed to hash password")
 	}
-	return hash, nil
+	return Hashed{hash: hash}, nil
 }
 
 type UserPassword struct {
 	ID          string
 	ProjectID   string
 	UserID      string
-	EncodedHash string
+	EncodedHash Hashed
 	CreatedAt   time.Time
 }
 
@@ -97,21 +148,21 @@ type UserPassword struct {
 // hashing as much as it allows or the caller gave up waiting, is reported as
 // what it is: a caller that counted it as a wrong password would lock the
 // user out for the server's load.
-func (u *UserPassword) Verify(ctx context.Context, password string, verifier crypto.RehashingVerifier) (updated string, err error) {
+func (u *UserPassword) Verify(ctx context.Context, password string, verifier crypto.RehashingVerifier) (updated Hashed, err error) {
 	normalized := NormalizePassword(password)
-	updated, err = verifier.VerifyAndRehash(ctx, u.EncodedHash, normalized)
+	rehashed, err := verifier.VerifyAndRehash(ctx, u.EncodedHash.hash, normalized)
 	switch {
 	case err == nil:
-		return updated, nil
+		return Hashed{hash: rehashed}, nil
 	case errors.Is(err, crypto.ErrRehashFailed):
-		return "", err
+		return Hashed{}, err
 	case errors.Is(err, crypto.ErrHashingBusy):
-		return "", ErrUserPasswordHashingBusy().WithParent(err)
+		return Hashed{}, ErrUserPasswordHashingBusy().WithParent(err)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "", err
+		return Hashed{}, err
 	default:
 		// Keep the cause: it tells a wrong password from a hash that could not be read.
-		return "", ErrUserPasswordInvalid().WithParent(err)
+		return Hashed{}, ErrUserPasswordInvalid().WithParent(err)
 	}
 }
 
@@ -122,7 +173,7 @@ type SetUserPassword struct {
 	ID          string
 	ProjectID   string
 	UserID      string
-	EncodedHash string
+	EncodedHash Hashed
 }
 
 // UserPasswordField enumerates the fields of UserPassword which can be used for

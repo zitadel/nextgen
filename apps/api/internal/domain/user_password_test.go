@@ -46,6 +46,13 @@ const (
 	decomposed = "café-au-lait" // e + combining acute accent
 )
 
+func TestUserSignInRequired_namesTheWindow(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Sign in again, then retry: this change needs a sign-in within the last 15 minutes.",
+		UserSignInRequired(SignInTooOld).Message)
+}
+
 func TestNormalizePassword(t *testing.T) {
 	t.Parallel()
 
@@ -61,7 +68,7 @@ func TestHashPassword(t *testing.T) {
 		t.Parallel()
 		hash, err := HashPassword(t.Context(), decomposed, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+composed, hash)
+		assert.Equal(t, Hashed{hash: "plain$" + composed}, hash)
 	})
 
 	t.Run("accepts 64 code points and hashes all of them", func(t *testing.T) {
@@ -70,7 +77,7 @@ func TestHashPassword(t *testing.T) {
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+password, hash, "nothing is truncated")
+		assert.Equal(t, Hashed{hash: "plain$" + password}, hash, "nothing is truncated")
 	})
 
 	t.Run("counts the length after normalization", func(t *testing.T) {
@@ -79,7 +86,7 @@ func TestHashPassword(t *testing.T) {
 		password := strings.Repeat("ü", MaxPasswordLength)
 		hash, err := HashPassword(t.Context(), password, plainHasher{})
 		require.NoError(t, err)
-		assert.Equal(t, "plain$"+strings.Repeat("ü", MaxPasswordLength), hash)
+		assert.Equal(t, Hashed{hash: "plain$" + strings.Repeat("ü", MaxPasswordLength)}, hash)
 	})
 
 	t.Run("rejects more than 64 code points", func(t *testing.T) {
@@ -121,7 +128,7 @@ func TestUserPassword_Verify(t *testing.T) {
 	t.Run("applies no length limit", func(t *testing.T) {
 		t.Parallel()
 		long := strings.Repeat("a", MaxPasswordLength+1)
-		pw := &UserPassword{EncodedHash: "plain$" + long}
+		pw := &UserPassword{EncodedHash: Hashed{hash: "plain$" + long}}
 		_, err := pw.Verify(t.Context(), long, plainHasher{})
 		assert.NoError(t, err)
 	})
@@ -140,8 +147,8 @@ func TestUserPassword_Verify(t *testing.T) {
 			t.Parallel()
 			verifier := cryptomock.NewMockRehashingVerifier(gomock.NewController(t))
 			verifier.EXPECT().VerifyAndRehash(gomock.Any(), "old", "secret").Return(tt.updated, tt.err)
-			updated, err := (&UserPassword{EncodedHash: "old"}).Verify(t.Context(), "secret", verifier)
-			assert.Equal(t, tt.updated, updated)
+			updated, err := (&UserPassword{EncodedHash: Hashed{hash: "old"}}).Verify(t.Context(), "secret", verifier)
+			assert.Equal(t, Hashed{hash: tt.updated}, updated)
 			assert.ErrorIs(t, err, tt.err)
 			assert.NotErrorIs(t, err, ErrUserPasswordInvalid())
 		})
@@ -178,7 +185,7 @@ func TestHashPassword_busy(t *testing.T) {
 func TestUserPassword_Verify_checkDidNotRun(t *testing.T) {
 	t.Parallel()
 
-	pw := &UserPassword{EncodedHash: "plain$" + composed}
+	pw := &UserPassword{EncodedHash: Hashed{hash: "plain$" + composed}}
 
 	t.Run("busy is reported as busy", func(t *testing.T) {
 		t.Parallel()

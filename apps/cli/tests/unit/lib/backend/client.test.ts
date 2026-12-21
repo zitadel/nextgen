@@ -2,10 +2,10 @@ import { destructiveOperations, operations } from "@zitadel/api/generated/operat
 import { NetworkError } from "@zitadel/api/runtime/fetch";
 import { HttpResponse, http, type JsonBodyType } from "msw";
 import type { SetupServer } from "msw/node";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
+import { rejectionOf, thrownBy } from "@tests/helpers/thrown-value";
 
 import { createZitadelClient, responseFailure } from "@/lib/backend";
 import {
@@ -14,7 +14,7 @@ import {
   REQUEST_TIMEOUT_MS,
   translateFailure,
 } from "@/lib/backend/client";
-import { InvalidError } from "@/lib/backend";
+import { BackendError, InvalidError } from "@/lib/backend";
 
 const signal = new AbortController().signal;
 
@@ -93,6 +93,69 @@ describe("createZitadelClient", () => {
     expect(error).toMatchObject({
       requestId: "req_1",
     });
+  });
+});
+
+describe("createZitadelClient over plain HTTP", () => {
+  it("refuses to send a credential to a server off this machine", () => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+    const refusal = thrownBy(() => {
+      return createZitadelClient({
+        baseUrl: "http://zitadel.example:8080",
+        token: "zpat_secret",
+        signal,
+      });
+    });
+
+    expect(refusal).toBeInstanceOf(BackendError);
+    expect(refusal).toMatchObject({
+      code: "E_VALIDATION",
+      reason: "backend-insecure-transport",
+      message: "A credential is not sent to http://zitadel.example:8080 over plain HTTP",
+    });
+  });
+
+  it.each([
+    ["a loopback server", "http://127.0.0.1:9941", "zpat_secret"],
+    ["localhost", "http://localhost:9941", "zpat_secret"],
+    ["HTTPS", "https://zitadel.example", "zpat_secret"],
+    ["no credential", "http://zitadel.example:8080", undefined],
+  ])("makes the client for %s", (_case, baseUrl, token) => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+    const client = createZitadelClient({
+      baseUrl,
+      signal,
+      ...(token === undefined ? {} : { token }),
+    });
+
+    expect(connectionOf(client).baseUrl).toBe(baseUrl);
+  });
+
+  it.each(["http:", "http:/", "http://"])(
+    "refuses an address %j that starts as plain HTTP but is no URL, rather than let it through",
+    (baseUrl) => {
+      vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+      const refusal = thrownBy(() => {
+        return createZitadelClient({ baseUrl, token: "zpat_secret", signal });
+      });
+
+      expect(refusal).toMatchObject({ reason: "backend-insecure-transport" });
+    },
+  );
+
+  it("sends it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", () => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "1");
+
+    const client = createZitadelClient({
+      baseUrl: "http://zitadel:8080",
+      token: "zpat_secret",
+      signal,
+    });
+
+    expect(connectionOf(client).token).toBe("zpat_secret");
   });
 });
 
@@ -288,10 +351,10 @@ describe("onThePlatform", () => {
   it("runs the platform's own operation, dropping the project argument", async ({ server }) => {
     const arrived = answering(server, 200, { id: "idp_1" });
 
-    await onThePlatform(aClient()).getIdp("proj_ignored", "idp_1");
+    await onThePlatform(aClient()).getConnection("proj_ignored", "idp_1");
 
     expect(arrived.map(({ url }) => url)).toEqual([
-      "http://localhost:8080/api/v1/platform/idps/idp_1",
+      "http://localhost:8080/api/v1/platform/connections/idp_1",
     ]);
   });
 
