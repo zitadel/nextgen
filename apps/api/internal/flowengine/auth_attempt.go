@@ -32,6 +32,11 @@ type AuthAttemptService interface {
 	// is usable, and a handoff of it would succeed. It returns
 	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
+	// HasCompletedCheck reports whether the attempt verified anything beyond
+	// identifier binding (password, passkey, SSO, invitation). Enrollment
+	// narrowing waits for this so a caller with only an email cannot infer
+	// enrolled methods (ADR 097).
+	HasCompletedCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
 	// SubmitInvitation redeems a pending user_activation invitation token,

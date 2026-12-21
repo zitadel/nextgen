@@ -3721,6 +3721,7 @@
               "conn.not_found",
               "dep.not_found",
               "flow.not_found",
+              "inv.not_found",
               "rel.not_found",
               "user.identity_link_not_found",
               "user.not_found"
@@ -3740,6 +3741,8 @@
               "att.already_handed_off",
               "att.invalid_state",
               "att.not_completed",
+              "att.proof_rejected",
+              "att.stale_challenge",
               "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
@@ -17527,6 +17530,7 @@
               "conn.not_found",
               "dep.not_found",
               "flow.not_found",
+              "inv.not_found",
               "rel.not_found",
               "user.identity_link_not_found",
               "user.not_found"
@@ -17546,6 +17550,8 @@
               "att.already_handed_off",
               "att.invalid_state",
               "att.not_completed",
+              "att.proof_rejected",
+              "att.stale_challenge",
               "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
@@ -33172,6 +33178,27 @@
                 "type": "object",
                 "description": "Protocol-specific challenge options. For passkey, this is the\n`PublicKeyCredentialRequestOptions` (authenticate) or\n`PublicKeyCredentialCreationOptions` (register). Passed directly\nto the browser's `navigator.credentials` API.\n",
                 "additionalProperties": true
+              }
+            }
+          },
+          "auto_action": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "description": "When present, the client should run this action once as soon as the step\nhas rendered, without waiting for a click. The engine sets it after\nenrollment narrowing leaves a single auto-startable method: passkey-only,\nor a single SSO provider with no local fields or passkey action.\n\nAbsent when the visitor should choose among methods. A refused submit that\nechoes the same step must not re-run it — the client keeps a one-shot\nflag (or step fingerprint) for that.\n",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "passkey",
+                  "sso"
+                ],
+                "description": "`passkey` starts the WebAuthn ceremony (the engine may already have\nissued a challenge on this step). `sso` submits the reserved SSO\naction for `provider_id`.\n"
+              },
+              "provider_id": {
+                "type": "string",
+                "description": "The SSO provider id (`sso_providers[].id`) to auto-start. Present\nwhen `kind` is `sso`; absent for `passkey`.\n"
               }
             }
           },
@@ -52627,18 +52654,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/inv-inviter_not_admin"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin"
+                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
             "examples": {
               "inv.inviter_not_admin": {
                 "$ref": "#/components/examples/inv-inviter_not_admin"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

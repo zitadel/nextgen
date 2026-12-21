@@ -283,6 +283,16 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Email");
   });
 
+  it("the | t filter falls back from a step's passkey description to its plain one", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "signin.description": "Sign in" },
+    });
+    const result = engine.parseAndRenderSync("{{ key | t }}", {
+      key: "signin.description.passkey",
+    });
+    expect(result).toBe("Sign in");
+  });
+
   it("a step's own SSO description wins over its plain one", async () => {
     const engine = await createLiquidEngine({
       locale: {
@@ -760,6 +770,38 @@ describe("LiquidJS engine", () => {
     expect(passkeyButtons).toHaveLength(1);
     expect(passkeyButtons[0]).toContain('hierarchy="primary"');
     expect(result).not.toContain('hierarchy="secondary"');
+  });
+
+  it("hides the primary passkey button while an auto-issued challenge is mounted", async () => {
+    const engine = await createLiquidEngine({ locale: fullLocale });
+    const a = toArray({
+      passkey: { text_key: "password.action.passkey", primary: true },
+      back: { text_key: "password.action.back", kind: "back" },
+    });
+    const context = {
+      step: {
+        name: "password",
+        texts: { title_key: "password.title", description_key: "password.description.passkey" },
+      },
+      fields: [],
+      actions: a,
+      branding: {},
+      loading: false,
+      errors: [],
+      gates: {},
+      sso_providers: [],
+      messages: [],
+      identity: null,
+      challenge: {
+        method: "passkey",
+        challenge_id: "ch-auto",
+        options: { challenge: "AAAA", rpId: "localhost" },
+      },
+    };
+    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    expect(result).toContain("<zl-passkey");
+    expect(result).toContain('challenge-id="ch-auto"');
+    expect(result).not.toContain('data-testid="zitadel-action-passkey"');
   });
 
   it("renders sign-in wrong credentials: inline password error, no form alert", async () => {
@@ -1324,6 +1366,14 @@ describe("localiseFlowErrorKeys", () => {
     expect(localiseFlowErrorKeys("error.email_exists", { ...ctx, fields: ["password"] })).toEqual([
       { message: "An account with this email already exists." },
     ]);
+    // Hidden invite fields have no inline outlet; the orchestrator omits them
+    // from `fields` so a missing token surfaces as a form-level alert.
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#invitation_required", {
+        ...ctx,
+        fields: [],
+      }),
+    ).toEqual([{ message: "Invitation is required." }]);
   });
 
   it("keeps inline routing when the step carries the field", () => {

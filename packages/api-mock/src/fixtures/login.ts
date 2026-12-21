@@ -31,6 +31,12 @@ import { consentScopeItem } from "../consent-scope.js";
  */
 export const PASSWORD_FIELD = "x-auth-methods#password";
 
+/**
+ * Invitation redeem field — schema pointer into `x-auth-methods#invitation`,
+ * as the default invite step emits it.
+ */
+export const INVITATION_FIELD = "x-auth-methods#invitation";
+
 export type StepFixtureInput = {
   flowId: string;
   sessionToken: string;
@@ -303,6 +309,58 @@ export function passwordStep(input: StepFixtureInput): CreateFlow201 {
     actions: [
       { name: "submit", kind: "submit", text_key: "password.action.signin", primary: true },
       { name: "back", kind: "back", text_key: "action.back" },
+    ],
+    gates: {},
+  });
+}
+
+/**
+ * Invite redeem step — collects the hidden invitation token, then hands off
+ * to {@link invitePasswordStep}. Mirrors `default-login.json` `invite`.
+ */
+export function inviteStep(input: StepFixtureInput): CreateFlow201 {
+  return wrap(input, {
+    name: "invite",
+    texts: { title_key: "invite.title" },
+    fields: [
+      {
+        name: INVITATION_FIELD,
+        type: "hidden",
+        text_key: "invite.field.invitation",
+        required: true,
+      },
+    ],
+    actions: [
+      { name: "submit", kind: "submit", text_key: "invite.action.continue", primary: true },
+    ],
+    gates: {},
+  });
+}
+
+/**
+ * Invite password step — sets the invited user's password after redeem.
+ * Mirrors `default-login.json` `invite-password`.
+ */
+export function invitePasswordStep(input: StepFixtureInput): CreateFlow201 {
+  return wrap(input, {
+    name: "invite-password",
+    texts: { title_key: "invite-password.title" },
+    fields: [
+      {
+        name: PASSWORD_FIELD,
+        type: "password",
+        text_key: "invite-password.field.password",
+        autocomplete: "new-password",
+        required: true,
+      },
+    ],
+    actions: [
+      {
+        name: "submit",
+        kind: "submit",
+        text_key: "invite-password.action.submit",
+        primary: true,
+      },
     ],
     gates: {},
   });

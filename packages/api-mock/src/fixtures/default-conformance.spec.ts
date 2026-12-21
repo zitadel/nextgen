@@ -25,6 +25,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   identifierStep,
+  invitePasswordStep,
+  inviteStep,
   passwordStep,
   registerPasswordStep,
   registerStep,
@@ -48,6 +50,8 @@ const FIXTURES = {
   password: passwordStep,
   register: registerStep,
   "register-password": registerPasswordStep,
+  invite: inviteStep,
+  "invite-password": invitePasswordStep,
 } as const;
 
 /** ADR 022: the engine injects `back` on steps with a predecessor. */

@@ -149,6 +149,7 @@ export const de: Locale = {
   "password.title": "Anmelden",
   "password.description": "Gib dein Passwort ein",
   "password.description.sso": "Gib dein Passwort ein oder fahre mit deinem Anmeldeanbieter fort",
+  "password.description.passkey": "Nutze deinen Passkey, um fortzufahren",
   "password.field.password": "Passwort",
   "password.action.signin": "Anmelden",
   "password.action.passkey": "Mit Passkey anmelden",

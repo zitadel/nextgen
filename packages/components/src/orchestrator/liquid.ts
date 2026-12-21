@@ -294,9 +294,15 @@ function injectedKeyFallback(locale: Locale, key: string): string | undefined {
   return undefined;
 }
 
-/** A description's key without the `.sso` a step that offers providers asks for. */
+/**
+ * A description's key without the enrollment/provider suffix the engine asks
+ * for (`.sso` or `.passkey`). Only those two locale variants exist today; a
+ * custom step name without a matching key falls back to the plain description.
+ */
 function plainDescription(key: string): string {
-  return key.endsWith(".description.sso") ? key.slice(0, -".sso".length) : key;
+  if (key.endsWith(".description.sso")) return key.slice(0, -".sso".length);
+  if (key.endsWith(".description.passkey")) return key.slice(0, -".passkey".length);
+  return key;
 }
 
 type StepTexts = NonNullable<CreateFlow201Step["texts"]>;

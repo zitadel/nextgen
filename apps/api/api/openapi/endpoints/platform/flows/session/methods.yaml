@@ -62,6 +62,8 @@ get:
         - att.already_handed_off
         - att.invalid_state
         - att.not_completed
+        - att.proof_rejected
+        - att.stale_challenge
         - att.unmet_authentication_requirements
         - flow.restart_required
         - flow.sso_user_schema_mismatch
@@ -100,6 +102,7 @@ get:
         - conn.not_found
         - dep.not_found
         - flow.not_found
+        - inv.not_found
         - rel.not_found
         - user.identity_link_not_found
         - user.not_found

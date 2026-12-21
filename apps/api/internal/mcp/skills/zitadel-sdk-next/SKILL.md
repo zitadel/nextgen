@@ -136,9 +136,12 @@ matcher does not cover, read client-side with `useSession()` from
 **4. Login page.** Render `ZitadelLogin` from `@zitadel/sdk-next/components`
 client-side only (via `next/dynamic` with `ssr: false`); call
 `configureZitadel({ projectId, proxyPath })` from the same entry inside the
-dynamic import, and set the `postSignInUrl` prop. `ZitadelLogout` and
-`ZitadelSession` exist for logout and profile UI. Sign-in/out navigate to `post-sign-in-url` /
-`post-sign-out-url`, so chrome re-reads on the next page load.
+dynamic import, and set the `postSignInUrl` prop. For user-activation invite
+links (`?purpose=invite#token=…`), pass `purpose="invite"` from the page's
+search params — the widget captures and redeems the fragment token itself.
+`ZitadelLogout` and `ZitadelSession` exist for logout and profile UI.
+Sign-in/out navigate to `post-sign-in-url` / `post-sign-out-url`, so chrome
+re-reads on the next page load.
 
 **5. Pin the dev port.** The project admits the origin the app is served
 from, so run `next dev --port 3000` (the port of the origin it was created

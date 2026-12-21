@@ -152,6 +152,7 @@ export const en: Record<string, string> = {
   "password.title": "Sign in",
   "password.description": "Enter your password",
   "password.description.sso": "Enter your password or continue with your sign-in provider",
+  "password.description.passkey": "Use your passkey to continue",
   "password.field.password": "Password",
   "password.action.signin": "Sign in",
   "password.action.passkey": "Sign in with a passkey",
