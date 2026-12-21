@@ -24,8 +24,7 @@
     "@zitadel/sdk-qwik-router": "workspace:*",
     "@zitadel/testing": "workspace:*",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-tsconfig-paths": "^4.2.1"
+    "vite": "catalog:"
   },
   "conformance": {
     "framework": "qwik-router",
