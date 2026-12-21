@@ -838,8 +838,7 @@ export function ensureAuthenticated(
  * A signed-in visitor is redirected to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo} with
  * a TanStack Router redirect thrown with its explicit `href` and status `303`, the same as
  * {@link ensureAuthenticated}. A request with a sign-in pending (`auth_request`, `flow` or
- * `flow_purpose`), a
- * signed-out visitor and a session that could not be judged all stay.
+ * `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * It takes the same context as {@link getAuth} and needs the request middleware, see
  * {@link ensureAuthenticated}.

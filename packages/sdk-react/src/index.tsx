@@ -350,7 +350,7 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
- * The attributes `purpose`, `flow-name`, `flow-purpose`, `account-name`, `team-id`,
+ * The attributes `purpose`, `flow-purpose`, `account-name`, `team-id`, `flow-name`,
  * `resume-flow-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
  * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
  * `force-post-sign-in-url` are written into server markup, because the widget starts its first

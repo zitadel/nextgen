@@ -397,7 +397,7 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
  *
  * The element is written statically in the component's JSX, not built at render time. Its
  * attribute-backed configuration (`project-id`, `proxy-path`, `url`, `publishable-key`, `purpose`,
- * `flow-name`, `flow-purpose`, `account-name`, `team-id`, `resume-flow-id` and the rest) is emitted
+ * `flow-purpose`, `account-name`, `team-id`, `flow-name`, `resume-flow-id` and the rest) is emitted
  * into the server-rendered markup, so a resumed widget can read it the moment it upgrades. The
  * publishable key is browser-safe by design. Property-only configuration (the full project
  * handle, `locales`) is applied in the browser: Qwik 2 binds custom-element props as attributes

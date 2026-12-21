@@ -626,9 +626,8 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `303` to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
  * A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor
- * and a session that
- * could not be judged all stay. The stop is a thrown `Response`, as {@link ensureAuthenticated}
- * describes, so it is caught by the middleware on the same routes.
+ * and a session that could not be judged all stay. The stop is a thrown `Response`, as
+ * {@link ensureAuthenticated} describes, so it is caught by the middleware on the same routes.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
  *

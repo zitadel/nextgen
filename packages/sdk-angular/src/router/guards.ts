@@ -160,15 +160,13 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * widget, so the guard throws an error that says so.
  *
  * @param options - Where the sign-in route is, and the account name, screen and team to open it
- *   with,
- *   passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid `flowPurpose` or
- *   `accountName` is refused and nothing is navigated.
+ *   with, passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid
+ *   `flowPurpose` or `accountName` is refused and nothing is navigated.
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose or
- *   `accountName` is too long or holds a control character.
+ *   purpose or `accountName` is too long or holds a control character.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";

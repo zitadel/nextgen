@@ -548,7 +548,7 @@ function redirectAndStop(event: H3Event, to: string): never {
  * @param event - The current H3 event.
  * @param options - The sign-in page, and the account name, screen and team to open it with. They go
  *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
- *   URL that `signIn()` builds. Omit it to use the `loginPath` of the middleware.
+ *   URL that `signIn()` builds. It defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
  *   when the session could not be judged.

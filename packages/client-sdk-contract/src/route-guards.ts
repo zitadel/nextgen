@@ -50,6 +50,11 @@ export interface GuardedVisit {
   readonly tab: string | null;
 
   /**
+   * The query of the URL, without the `?`.
+   */
+  readonly query: string;
+
+  /**
    * The code of the error the guard failed or reported the navigation with, or `null`.
    */
   readonly error: string | null;
@@ -97,6 +102,7 @@ export function describeRouteGuards<Fixtures extends object>(
         path: "/profile",
         next: null,
         tab: null,
+        query: "",
         error: null,
       });
     });
@@ -125,6 +131,50 @@ export function describeRouteGuards<Fixtures extends object>(
       const visit = await glue.open([login]);
 
       expect(await visit("/login?auth_request=abc")).toMatchObject({ path: "/login" });
+    });
+
+    test.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
+      "open the sign-in page for a signed-in visitor when the URL carries %s",
+      async (query) => {
+        await answeredWith(true);
+        const visit = await glue.open([login]);
+
+        expect(await visit(`/login?${query}`)).toMatchObject({ path: "/login", query });
+      },
+    );
+
+    test("put the sign-in options on the login URL with the page in next", async () => {
+      await answeredWith(false);
+      const visit = await glue.open([
+        { path: "/login" },
+        {
+          path: "/profile",
+          signedIn: { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        },
+      ]);
+
+      const visited = await visit("/profile");
+
+      expect(visited.path).toBe("/login");
+      expect(Object.fromEntries(new URLSearchParams(visited.query))).toEqual({
+        account_name: "ada@example.com",
+        flow_purpose: "register",
+        team_id: "team-1",
+        next: "/profile",
+      });
+    });
+
+    test.each([
+      ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+      ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ])("refuse %s and navigate nowhere", async (_name, options) => {
+      await answeredWith(false);
+      const visit = await glue.open([{ path: "/login" }, { path: "/profile", signedIn: options }]);
+
+      expect(await visit("/profile")).toMatchObject({
+        path: "/start",
+        error: "E_ZITADEL_NAVIGATION_REFUSED",
+      });
     });
 
     test("open the sign-in page when the router redirects redirectTo back to it", async () => {

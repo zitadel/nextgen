@@ -801,6 +801,7 @@ describeRouteGuards({
         path: router.url.split("?")[0] ?? "",
         next: (queryParams.next as string | undefined) ?? null,
         tab: (queryParams.tab as string | undefined) ?? null,
+        query: router.url.split("?")[1] ?? "",
         error: reported,
       };
     };
