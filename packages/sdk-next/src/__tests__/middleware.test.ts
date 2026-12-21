@@ -280,9 +280,11 @@ describe("a request with the internal auth header", () => {
     expect(served.headers.get("content-type")).toMatch(/^text\/plain/);
     expect(served.body).toBe("Bad Request");
   });
+});
 
+describe("a request with an internal header only the guards read", () => {
   it.each(["x-zitadel-request-url", "x-zitadel-ensure-login-path"])(
-    "is refused for the internal %s header too",
+    "is refused for the %s header",
     async (name) => {
       const served = await serve("http://localhost:3000/", { headers: { [name]: "forged" } });
 
