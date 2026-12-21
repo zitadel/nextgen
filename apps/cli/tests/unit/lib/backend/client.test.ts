@@ -2,7 +2,7 @@ import { destructiveOperations, operations } from "@zitadel/api/generated/operat
 import { NetworkError } from "@zitadel/api/runtime/fetch";
 import { HttpResponse, http, type JsonBodyType } from "msw";
 import type { SetupServer } from "msw/node";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -14,7 +14,7 @@ import {
   REQUEST_TIMEOUT_MS,
   translateFailure,
 } from "@/lib/backend/client";
-import { InvalidError } from "@/lib/backend";
+import { BackendError, InvalidError } from "@/lib/backend";
 
 const signal = new AbortController().signal;
 
@@ -93,6 +93,53 @@ describe("createZitadelClient", () => {
     expect(error).toMatchObject({
       requestId: "req_1",
     });
+  });
+});
+
+describe("createZitadelClient over plain HTTP", () => {
+  /**
+   * A client for `baseUrl` with `token`, or what refused to make one.
+   *
+   * @param baseUrl - The server.
+   * @param token - The credential, if any.
+   * @returns The client, or the error.
+   */
+  function clientFor(baseUrl: string, token?: string): unknown {
+    try {
+      return createZitadelClient({ baseUrl, signal, ...(token === undefined ? {} : { token }) });
+    } catch (error) {
+      return error;
+    }
+  }
+
+  it("refuses to send a credential to a server off this machine", () => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+    const refusal = clientFor("http://zitadel.example:8080", "zpat_secret");
+
+    expect(refusal).toBeInstanceOf(BackendError);
+    expect(refusal).toMatchObject({
+      code: "E_VALIDATION",
+      reason: "backend-insecure-transport",
+      message: "A credential is not sent to http://zitadel.example:8080 over plain HTTP",
+    });
+  });
+
+  it.each([
+    ["a loopback server", "http://127.0.0.1:9941", "zpat_secret"],
+    ["localhost", "http://localhost:9941", "zpat_secret"],
+    ["HTTPS", "https://zitadel.example", "zpat_secret"],
+    ["no credential", "http://zitadel.example:8080", undefined],
+  ])("makes the client for %s", (_case, baseUrl, token) => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+    expect(clientFor(baseUrl, token)).not.toBeInstanceOf(Error);
+  });
+
+  it("sends it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", () => {
+    vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "1");
+
+    expect(clientFor("http://zitadel:8080", "zpat_secret")).not.toBeInstanceOf(Error);
   });
 });
 

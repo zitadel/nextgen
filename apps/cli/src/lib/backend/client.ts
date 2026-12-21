@@ -21,7 +21,7 @@ import {
 } from "@zitadel/api/runtime/fetch";
 
 import {
-  type BackendError,
+  BackendError,
   ConflictError,
   ForbiddenError,
   InvalidError,
@@ -153,6 +153,7 @@ export type ZitadelClientOptions = Omit<ZitadelClientSettings, "fetch" | "onRequ
  * @returns The client.
  */
 export function createZitadelClient(opts: ZitadelClientOptions): ZitadelClient {
+  refuseInsecureTransport(opts.baseUrl, opts.token);
   return createZitadelApi(
     new Client({ ...opts, timeoutMs: opts.timeoutMs ?? REQUEST_TIMEOUT_MS }),
     {
@@ -161,6 +162,60 @@ export function createZitadelClient(opts: ZitadelClientOptions): ZitadelClient {
       },
     },
   );
+}
+
+/**
+ * The variable that lets a credential travel over plain HTTP to a server that
+ * is not on this machine, for a network the person trusts: a container
+ * network, a VPN.
+ */
+const ALLOW_INSECURE_HTTP = "ZITADEL_ALLOW_INSECURE_HTTP";
+
+/**
+ * Whether `host` names this machine: `localhost`, a name under `.localhost`,
+ * `127.0.0.0/8` or `::1`. The rule `isLoopbackHost` in `lib/host` states, kept
+ * here because the backend reaches nothing under `lib/` outside itself.
+ *
+ * @param host - A URL's `hostname`.
+ * @returns Whether a connection to it stays on the computer.
+ */
+function onThisMachine(host: string): boolean {
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "[::1]" ||
+    /^127(\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+/**
+ * Refuses to send a credential over plain HTTP to a server that is not on
+ * this machine, where anyone on the network between could read it and act
+ * with it. A loopback address never leaves the computer, so a local server
+ * keeps working over HTTP; a request with no credential sends nothing to
+ * read; `ZITADEL_ALLOW_INSECURE_HTTP=1` lets it through on a network the
+ * person trusts.
+ *
+ * @param baseUrl - The server the client is pointed at.
+ * @param token - The credential the client sends, if any.
+ * @throws {BackendError} `backend-insecure-transport` when the credential would leave the machine unencrypted.
+ */
+function refuseInsecureTransport(baseUrl: string | undefined, token: unknown): void {
+  if (token === undefined || token === "" || baseUrl === undefined || !URL.canParse(baseUrl)) {
+    return;
+  }
+  const url = new URL(baseUrl);
+  if (
+    url.protocol !== "http:" ||
+    onThisMachine(url.hostname) ||
+    process.env[ALLOW_INSECURE_HTTP] === "1"
+  ) {
+    return;
+  }
+  throw new BackendError(`A credential is not sent to ${url.origin} over plain HTTP`, {
+    refused: "backend-insecure-transport",
+    details: { server: url.origin },
+  });
 }
 
 /** Where a client was pointed. */

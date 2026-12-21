@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isErrno } from "@/lib/errno";
+import { sameLocalServer } from "@/lib/host";
 import { File, Folder } from "@/lib/folder";
 
 /** A person's sign-in at one server, as `zitadel login` stores it. */
@@ -58,13 +59,18 @@ export class SignInStore {
   }
 
   /**
-   * The sign-in stored for `server`, if any.
+   * The sign-in stored for `server`, if any. A local server answers to
+   * `localhost`, `127.0.0.1` and `[::1]` alike, so a sign-in kept under one
+   * of them is the sign-in for the others on the same port too, as
+   * `LocalRuntime.addressFor` sends the request to the same server whichever
+   * is named. Any other server is found by its exact origin.
    *
    * @param server - The server's URL.
    * @returns The sign-in, or undefined.
    */
   async read(server: string): Promise<StoredSignIn | undefined> {
-    return (await this.load()).servers[new URL(server).origin];
+    const { servers } = await this.load();
+    return servers[keyOf(servers, server)];
   }
 
   /**
@@ -75,7 +81,7 @@ export class SignInStore {
    */
   async write(server: string, signIn: StoredSignIn): Promise<void> {
     const file = await this.load();
-    file.servers[new URL(server).origin] = signIn;
+    file.servers[keyOf(file.servers, server)] = signIn;
     await this.save(file);
   }
 
@@ -87,7 +93,7 @@ export class SignInStore {
    */
   async remove(server: string): Promise<StoredSignIn | undefined> {
     const file = await this.load();
-    const origin = new URL(server).origin;
+    const origin = keyOf(file.servers, server);
     const removed = file.servers[origin];
     if (removed === undefined) {
       return undefined;
@@ -243,4 +249,26 @@ async function isStale(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * The key `server`'s sign-in is kept under: its origin, or, for a local
+ * server, the spelling of it (`localhost`, `127.0.0.1`, `[::1]`) a sign-in is
+ * already kept under, so reading, refreshing and forgetting it all reach the
+ * one entry whichever spelling the run names.
+ *
+ * @param servers - The sign-ins kept, by origin.
+ * @param server - The server's URL.
+ * @returns The key.
+ */
+function keyOf(servers: Readonly<Record<string, unknown>>, server: string): string {
+  const origin = new URL(server).origin;
+  if (Object.hasOwn(servers, origin)) {
+    return origin;
+  }
+  return (
+    Object.keys(servers).find((stored) => {
+      return sameLocalServer(stored, origin);
+    }) ?? origin
+  );
 }
