@@ -411,6 +411,10 @@ instrumentation:
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
+- `prometheus` serves the metrics at `GET /metrics` on the main address
+  (`server.address`), the way the original Zitadel did. Any other exporter
+  type answers 404 there. The endpoint has no authentication: scrape it from
+  inside the network and block `/metrics` at the public ingress.
 - Metrics are exported only when an exporter type is set and is not `none`.
   Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
