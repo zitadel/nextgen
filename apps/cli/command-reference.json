@@ -3781,7 +3781,7 @@
     {
       "id": "project create",
       "group": "Project settings",
-      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
       "args": [],
       "flags": [
         {
@@ -3841,8 +3841,16 @@
         },
         {
           "name": "residency",
-          "description": "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to your team's default cell, else the one nearest to you.",
+          "description": "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to the default cell of the team that owns it, else the one nearest to you.",
           "type": "option"
+        },
+        {
+          "name": "team",
+          "description": "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous. Without --residency, the project goes to this team's default cell.",
+          "type": "option",
+          "exclusive": [
+            "anonymous"
+          ]
         },
         {
           "name": "server",
@@ -3865,6 +3873,10 @@
         },
         {
           "command": "project create --origin http://localhost:3000 --residency us1"
+        },
+        {
+          "command": "project create --origin http://localhost:3000 --team \"Acme Corp\"",
+          "description": "Have a shared team you are an admin of own the project, in its default cell:"
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",

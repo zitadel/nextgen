@@ -46,14 +46,15 @@ it answers the same request over HTTP.
 ## Find out where you are
 
 1. Signed in as a person, call `getMyPlatformUser`, which says who signed
-   in, then `listMyProjects`, the projects they can act on. Pass a project's
+   in, then `listMyProjects`, the projects they can act on, each with the
+   team that owns it (`team_id`). Pass a project's
    ID as `project_id` on every call to a project's tool: a person's call
    without one is refused. `getMyUser` reads a user of a project's own
    sign-in, not you.
 2. Call `getProject`, with the project's ID as `project_id`, or without one
    when you hold a project secret, which acts on its own project. It answers
-   the project's name, its origins (the addresses its apps run at) and the
-   team that owns it.
+   the project's name and its origins (the addresses its apps run at); the
+   team that owns it is the platform's to name, in `listMyProjects`.
 3. `search` finds a user, team, schema, login flow or connection by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it

@@ -72,6 +72,13 @@ func ErrProjectResidencyAnonymous() Error {
 	return newError(PrefixProject.ErrorCodePrefix("residency_anonymous"), "A residency is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a console session does not count. Leave it out to create the project in the nearest cell, or send a token.", nil, nil)
 }
 
+// ErrProjectTeamAnonymous refuses a team on a create without a person's
+// token: a team is chosen only by one of its admins, and a request without a
+// credential, or with a project secret, names no person (ADR 054 §7).
+func ErrProjectTeamAnonymous() Error {
+	return newError(PrefixProject.ErrorCodePrefix("team_anonymous"), "A team is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a project secret or a console session does not count. Leave team_id out to create the project unowned, or send a token of an admin of the team.", nil, nil)
+}
+
 // ErrResidencyOfAnotherCell is [ErrCellMisdirected] for a create whose
 // residency, named or the team's default, is cellID: that cell creates it.
 func ErrResidencyOfAnotherCell(cellID string) Error {

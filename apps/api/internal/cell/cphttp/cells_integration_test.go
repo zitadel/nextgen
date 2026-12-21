@@ -215,8 +215,8 @@ func TestTheCellsCalls(t *testing.T) {
 				require.ErrorIs(t, err, cell.ErrRefused)
 
 				credential, _, _ := p.teamAdmin()
-				_, err = home.client.CompleteClaim(ctx, cell.ClaimCompleteRequest{Credential: credential, TeamID: teamID, Project: summary})
-				assert.Equal(t, http.StatusForbidden, callError(t, err).Status, "the person does not admin the team")
+				_, err = home.client.CompleteClaimForTeam(ctx, cell.ClaimCompleteRequest{Credential: credential, TeamID: teamID, Project: summary})
+				require.ErrorIs(t, err, domain.ErrTeamNotFound(), "a team the person is no member of is not found, so they learn nothing of it")
 
 				_, err = p.db.Statements().GetProjectRegistryEntry(ctx, summary.ProjectID)
 				assert.Error(t, err, "nothing was recorded")

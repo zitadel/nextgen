@@ -38,9 +38,10 @@ properties:
   team_id:
     $ref: ../../components/schemas/team-id.yaml
     description: |
-      The team that owns the project: the personal team of the person whose
-      token created it. Absent when the request carried no credential, since
-      such a project has no owning team until it is claimed.
+      The team that owns the project: the one the request's `team_id` named,
+      or else the personal team of the person whose token created it. Absent
+      when the request carried no credential, since such a project has no
+      owning team until it is claimed.
   claimed:
     type: boolean
     description: |

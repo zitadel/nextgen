@@ -261,7 +261,7 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamRoleNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
-	case domain.ErrTeamPermissionDenied().Code:
+	case domain.ErrTeamPermissionDenied().Code, domain.ErrTeamAdminRequired().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)

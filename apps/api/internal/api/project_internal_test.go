@@ -20,21 +20,24 @@ import (
 
 type stubProjectService struct {
 	created *domain.Project
-	// owned records what CreateOwned was asked for: the platform project and
-	// the person. Nil, CreateOwned is not expected.
-	owned *[2]string
+	// owned records what CreateOwned was asked for: the platform project,
+	// the person and the team they named. Nil, CreateOwned is not expected.
+	owned *[3]string
 }
 
 func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
 	return s.created, nil
 }
-func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string) (*domain.Project, error) {
+func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID, teamID string) (*domain.Project, error) {
 	if s.owned == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")
 	}
-	*s.owned = [2]string{platformProjectID, userID}
+	*s.owned = [3]string{platformProjectID, userID, teamID}
 	owned := *s.created
 	owned.OwningTeamID = "team_personal"
+	if teamID != "" {
+		owned.OwningTeamID = teamID
+	}
 	return &owned, nil
 }
 func (s stubProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
@@ -81,6 +84,7 @@ func TestProjectErrorResponse(t *testing.T) {
 		{"permission_denied", domain.ErrProjectPermissionDenied(), http.StatusForbidden},
 		{"name_invalid", domain.ErrProjectNameInvalid(), http.StatusBadRequest},
 		{"missing_id", domain.ErrProjectMissingID(), http.StatusBadRequest},
+		{"team_anonymous", domain.ErrProjectTeamAnonymous(), http.StatusBadRequest},
 		{"already_claimed", domain.ErrProjectAlreadyClaimed(), http.StatusConflict},
 		{"claim_expired", domain.ErrProjectClaimExpired(), http.StatusGone},
 		{"claim_window_expired", domain.ErrProjectClaimWindowExpired(), http.StatusGone},
@@ -136,7 +140,7 @@ func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_proj", nil)
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_prev", nil)
 
-	var owned [2]string
+	var owned [3]string
 	h := Handler{
 		projectService: stubProjectService{
 			created: &domain.Project{ID: "proj_new", Name: "Acme", CreatedAt: time.Now().UTC()},
@@ -157,9 +161,59 @@ func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 	require.NoError(t, err)
 	got, ok := res.(*api.CreateProjectResponse)
 	require.True(t, ok)
-	assert.Equal(t, [2]string{"proj_platform", "user_dev"}, owned)
+	assert.Equal(t, [3]string{"proj_platform", "user_dev", ""}, owned)
 	assert.Equal(t, api.NewOptTeamID("team_personal"), got.TeamID)
 	assert.Equal(t, "jwe_proj", got.ProjectSecret)
+}
+
+// A person's create that names a team asks for the project owned by that
+// team, and answers it as the owner (ADR 054 §7).
+func TestCreateProject_ANamedTeamOwnsIt(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	tokens := servicemocks.NewMockTokenService(ctrl)
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("jwe_proj", nil).Times(2)
+
+	var owned [3]string
+	h := Handler{
+		projectService: stubProjectService{
+			created: &domain.Project{ID: "proj_new", Name: "Acme", CreatedAt: time.Now().UTC()},
+			owned:   &owned,
+		},
+		tokenService:      tokens,
+		platformProjectID: "proj_platform",
+	}
+	ctx := WithScopeContext(audit.WithActorSlot(t.Context()), ScopeContext{
+		ProjectID:     "proj_platform",
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   "user_dev",
+	})
+
+	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme", TeamID: api.NewOptTeamID("team_company")}, api.CreateProjectParams{})
+	require.NoError(t, err)
+	got, ok := res.(*api.CreateProjectResponse)
+	require.True(t, ok)
+	assert.Equal(t, [3]string{"proj_platform", "user_dev", "team_company"}, owned)
+	assert.Equal(t, api.NewOptTeamID("team_company"), got.TeamID)
+	assert.True(t, got.Claimed)
+}
+
+// Only a person chooses the team: a create without a person's token (no
+// credential, or a project secret, which the security handler lets through
+// as none) that names one is refused, on a server with cells and without,
+// before anything is created.
+func TestCreateProject_ATeamWithoutAPersonIsRefused(t *testing.T) {
+	t.Parallel()
+	req := &api.CreateProjectRequest{Name: "Acme", TeamID: api.NewOptTeamID("team_company")}
+	for name, h := range map[string]*Handler{
+		"without cells": {projectService: stubProjectService{}},
+		"on a cell":     {projectService: stubProjectService{}, placement: CellPlacement{Self: "eu1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := h.CreateProject(t.Context(), req, api.CreateProjectParams{})
+			assert.ErrorIs(t, err, domain.ErrProjectTeamAnonymous())
+		})
+	}
 }
 
 // TestProjectDetailResponseCarriesProjectResponse keeps the two project bodies

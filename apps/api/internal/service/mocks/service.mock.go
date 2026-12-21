@@ -22239,18 +22239,18 @@ func (m *MockClaimService) EXPECT() *MockClaimServiceMockRecorder {
 }
 
 // ClaimCreated mocks base method.
-func (m *MockClaimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress string) (*service.ClaimCompleteResult, error) {
+func (m *MockClaimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress, teamID string) (*service.ClaimCompleteResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ClaimCreated", ctx, project, credential, clientAddress)
+	ret := m.ctrl.Call(m, "ClaimCreated", ctx, project, credential, clientAddress, teamID)
 	ret0, _ := ret[0].(*service.ClaimCompleteResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ClaimCreated indicates an expected call of ClaimCreated.
-func (mr *MockClaimServiceMockRecorder) ClaimCreated(ctx, project, credential, clientAddress any) *MockClaimServiceClaimCreatedCall {
+func (mr *MockClaimServiceMockRecorder) ClaimCreated(ctx, project, credential, clientAddress, teamID any) *MockClaimServiceClaimCreatedCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimCreated", reflect.TypeOf((*MockClaimService)(nil).ClaimCreated), ctx, project, credential, clientAddress)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimCreated", reflect.TypeOf((*MockClaimService)(nil).ClaimCreated), ctx, project, credential, clientAddress, teamID)
 	return &MockClaimServiceClaimCreatedCall{Call: call}
 }
 
@@ -22266,13 +22266,13 @@ func (c *MockClaimServiceClaimCreatedCall) Return(arg0 *service.ClaimCompleteRes
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockClaimServiceClaimCreatedCall) Do(f func(context.Context, *domain.Project, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
+func (c *MockClaimServiceClaimCreatedCall) Do(f func(context.Context, *domain.Project, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimServiceClaimCreatedCall) DoAndReturn(f func(context.Context, *domain.Project, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
+func (c *MockClaimServiceClaimCreatedCall) DoAndReturn(f func(context.Context, *domain.Project, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -22536,18 +22536,18 @@ func (c *MockProjectServiceCreateCall) DoAndReturn(f func(context.Context, strin
 }
 
 // CreateOwned mocks base method.
-func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
+func (m *MockProjectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string) (*domain.Project, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID)
+	ret := m.ctrl.Call(m, "CreateOwned", ctx, name, origins, seedDefaults, platformProjectID, userID, teamID)
 	ret0, _ := ret[0].(*domain.Project)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateOwned indicates an expected call of CreateOwned.
-func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID any) *MockProjectServiceCreateOwnedCall {
+func (mr *MockProjectServiceMockRecorder) CreateOwned(ctx, name, origins, seedDefaults, platformProjectID, userID, teamID any) *MockProjectServiceCreateOwnedCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOwned", reflect.TypeOf((*MockProjectService)(nil).CreateOwned), ctx, name, origins, seedDefaults, platformProjectID, userID, teamID)
 	return &MockProjectServiceCreateOwnedCall{Call: call}
 }
 
@@ -22563,13 +22563,13 @@ func (c *MockProjectServiceCreateOwnedCall) Return(arg0 *domain.Project, arg1 er
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) Do(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
+func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool, string, string, string) (*domain.Project, error)) *MockProjectServiceCreateOwnedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

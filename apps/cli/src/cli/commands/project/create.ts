@@ -15,11 +15,14 @@ import {
   BackendError,
   type CreatedProject,
   createZitadelClient,
+  ForbiddenError,
+  onThePlatform,
   Origins,
   ProjectService,
   type Residency,
   sendsInClear,
   serverOf,
+  TeamService,
   UnauthorizedError,
 } from "@/lib/backend";
 import { AdminClaim, Claim } from "@/lib/claim";
@@ -173,6 +176,9 @@ const RESIDENCY = {
   },
 } as const satisfies Refused<string>;
 
+/** What `--team` holds when it names a team by its id rather than its name. */
+const TEAM_ID = /^team_[A-Za-z0-9_-]+$/;
+
 /** How a residency is refused to a run that creates the project without a person. */
 const RESIDENCY_SIGNED_OUT_REFUSAL = {
   code: "E_CREDENTIAL_MISSING",
@@ -217,6 +223,60 @@ const RESIDENCY_MISDIRECTED_REFUSAL = {
   message: "The project belongs in the cell {cell}, which {server} does not serve",
   hint: "Send the command to the deployment's address, which routes a project to the cell of its residency, rather than to one cell's own. Nothing was created.",
   details: { cell: "{cell}" },
+} as const satisfies Refusal;
+
+/** How a team is refused to a run that creates the project without a person. */
+const TEAM_SIGNED_OUT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message:
+    "Only a person who is signed in chooses the team that owns a project, and this run creates the project without a person on {server}",
+  hint: "Run `zitadel login` in a terminal first, or set ZITADEL_TOKEN to a personal access token of an admin of the team. Without --team, a project created as you belongs to your personal team.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/** How a team name that names none of the person's teams is refused. */
+const TEAM_UNNAMED_REFUSAL = {
+  code: "E_NOT_FOUND",
+  message: 'No team named "{team}" on {server}, so no project was created',
+  hint: "Name a team of the platform you are an admin of, by its name or its id. `zitadel api /platform/users/me/teams` lists the teams you belong to.",
+  details: { team: "{team}", server: "{server}" },
+} as const satisfies Refusal;
+
+/** How a team name is refused that the person's credential may not look up. */
+const TEAM_UNREADABLE_REFUSAL = {
+  code: "E_AUTH",
+  message: 'The team "{team}" could not be looked up on {server}, so no project was created',
+  hint: "Looking a team up by its name needs the team.read scope, which the credential does not hold. Pass the team's id (team_…) instead, which needs no lookup.",
+  details: { team: "{team}", server: "{server}" },
+} as const satisfies Refusal;
+
+/** How a team is refused that the person cannot see: missing, deactivated, or not theirs. */
+const TEAM_NOT_FOUND_REFUSAL = {
+  code: "E_NOT_FOUND",
+  message: "{server} has no active team {team} that you belong to, so no project was created",
+  hint: "Name a team of the platform you are an admin of. `zitadel api /platform/users/me/teams` lists the teams you belong to; leave out --team to have your personal team own the project.",
+  details: { team: "{team}", server: "{server}" },
+} as const satisfies Refusal;
+
+/** How a team is refused that the person belongs to without being its admin. */
+const TEAM_ADMIN_REQUIRED_REFUSAL = {
+  code: "E_AUTH",
+  message: "You are not an admin of the team {team}, so no project was created",
+  hint: "Only a team's admins may have it own a project. Ask one of its admins to make you an admin of it, or leave out --team to have your personal team own the project.",
+  details: { team: "{team}", server: "{server}" },
+} as const satisfies Refusal;
+
+/**
+ * How a run ends whose server did not take --team: a server without team_id
+ * on createProject ignores it and gives the project to the person's personal
+ * team, which no operation moves to another team yet.
+ */
+const TEAM_IGNORED_REFUSAL = {
+  code: "E_NOT_IMPLEMENTED",
+  message:
+    "{server} did not take --team: it created project {project}, but it is owned by {owner}, not by the team {team}",
+  hint: "The server predates choosing a project's team. Upgrade it to a version whose createProject takes team_id, then create the project again; {project} was not linked to this folder.",
+  details: { team: "{team}", server: "{server}", project: "{project}", owner: "{owner}" },
 } as const satisfies Refusal;
 
 /** How a folder that already holds a project is refused. */
@@ -268,7 +328,7 @@ const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"] as 
  */
 export default class ProjectCreate extends Telemetered(Previewable(ServerCommand(BaseCommand))) {
   static override description =
-    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.";
+    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 1;
 
@@ -276,6 +336,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     "<%= config.bin %> project create --origin http://localhost:3000",
     "<%= config.bin %> project create --name shop --origin http://localhost:5173 --preset passkey-first --server local",
     "<%= config.bin %> project create --origin http://localhost:3000 --residency us1",
+    {
+      description: "Have a shared team you are an admin of own the project, in its default cell:",
+      command: '<%= config.bin %> project create --origin http://localhost:3000 --team "Acme Corp"',
+    },
     {
       description: "Create the project without your credential, even when you are signed in:",
       command: "<%= config.bin %> project create --origin http://localhost:3000 --anonymous",
@@ -316,10 +380,14 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       }),
       residency: Flags.custom<string>({ parse: reads(RESIDENCY) })({
         description:
-          "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to your team's default cell, else the one nearest to you.",
+          "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to the default cell of the team that owns it, else the one nearest to you.",
+      }),
+      team: nonBlankString({
+        description:
+          "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous. Without --residency, the project goes to this team's default cell.",
       }),
     },
-    { origin: { required: true } },
+    { origin: { required: true }, team: { exclusive: ["anonymous"] } },
   );
 
   /** The person's credential the project was created with, once the run has one. */
@@ -353,13 +421,14 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, this.meta.source ?? "");
     refusePlainHttp(baseUrl);
     const owner = await this.ownerToken(flags.anonymous, baseUrl);
+    this.refuseTeamWithoutPerson(flags.team, owner);
     const placement = await this.placement(flags.residency, owner, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
       topic: "project",
       id: this.nameOf(flags),
-      clause: `on ${this.meta.source ?? ""}${placement === undefined ? "" : ` in the cell ${placement.residency}`} ${
+      clause: `on ${this.meta.source ?? ""}${placement === undefined ? "" : ` in the cell ${placement.residency}`}${flags.team === undefined ? "" : ` for the team ${flags.team}`} ${
         owner === undefined
           ? "without your credential"
           : owner.via === "ZITADEL_TOKEN"
@@ -370,7 +439,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         ? {}
         : {
             warnings: [
-              "The server was not asked: whether it accepts the credential, with the project.write scope, and gives you a personal team to own the project is known only on the real run.",
+              flags.team === undefined
+                ? "The server was not asked: whether it accepts the credential, with the project.write scope, and gives you a personal team to own the project is known only on the real run."
+                : "The server was not asked: whether it accepts the credential, with the project.write scope, and whether you are an admin of the team is known only on the real run.",
             ],
           }),
       body: {
@@ -408,7 +479,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       throw error instanceof SignInError ? await this.signInRefused(error, server) : error;
     });
     this.ownedWith = owner?.via;
+    this.refuseTeamWithoutPerson(flags.team, owner);
     const placement = await this.placement(flags.residency, owner, baseUrl);
+    const teamId = await this.teamOf(flags.team, owner, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
 
@@ -420,16 +493,29 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
             return { pattern, kind: "primary" as const };
           }),
           seed_defaults: false,
+          ...(teamId === undefined ? {} : { team_id: teamId }),
         },
         placement?.residency,
       )
       .catch(async (error: unknown) => {
         const misdirected = await this.misdirected(error, server, placement?.residency);
-        throw misdirected !== error || owner === undefined
-          ? misdirected
-          : await this.refusedAsOwner(error, server, owner);
+        if (misdirected !== error || owner === undefined) {
+          throw misdirected;
+        }
+        throw (
+          this.refusedTeam(error, server, flags.team) ??
+          (await this.refusedAsOwner(error, server, owner))
+        );
       });
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
+    if (teamId !== undefined && created.team_id !== teamId) {
+      throw refusalError(TEAM_IGNORED_REFUSAL, {
+        team: flags.team ?? teamId,
+        server,
+        project: created.id,
+        owner: created.team_id === undefined ? "no team" : `the team ${created.team_id}`,
+      });
+    }
 
     const { signupPolicy, configuration, meta } = await this.linkFolder(project, created, flags, {
       server,
@@ -702,6 +788,93 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     return cells
       ? `Claim it before ${when}, or it is deleted with its data`
       : `Claim it before ${when}; after that it can no longer be claimed`;
+  }
+
+  /**
+   * Refuses `--team` to a run that creates the project without a person, as
+   * the server would: only a person chooses the team that owns a project.
+   * `--anonymous` beside it is refused by the parser.
+   *
+   * @param team - The team `--team` names, if any.
+   * @param owner - The person's token the project is created with, if any.
+   * @throws {@link ZitadelError} When `--team` is given and no person creates the project.
+   */
+  private refuseTeamWithoutPerson(team: string | undefined, owner: PersonToken | undefined): void {
+    if (team !== undefined && owner === undefined) {
+      throw refusalError(TEAM_SIGNED_OUT_REFUSAL, { server: this.meta.source ?? "" });
+    }
+  }
+
+  /**
+   * The id of the team `--team` names, which the create sends as `team_id`.
+   * An id (`team_…`) is sent as it is, since the server checks it and a
+   * lookup would need the team.read scope; a name is looked up among the
+   * platform's teams as the person, as `platform team member add` looks one
+   * up.
+   *
+   * @param team - The team `--team` names, if any.
+   * @param owner - The person's token the project is created with.
+   * @param baseUrl - The address the CLI reaches the server at.
+   * @returns The team's id, or undefined without `--team`.
+   * @throws {@link ZitadelError} When no team has the name, or the credential may not look one up.
+   */
+  private async teamOf(
+    team: string | undefined,
+    owner: PersonToken | undefined,
+    baseUrl: string,
+  ): Promise<string | undefined> {
+    if (team === undefined || owner === undefined) {
+      return undefined;
+    }
+    if (TEAM_ID.test(team)) {
+      return team;
+    }
+    const server = this.meta.source ?? "";
+    const teams = new TeamService(
+      onThePlatform(
+        createZitadelClient({
+          userAgent: Runtime.current().userAgent(),
+          baseUrl,
+          token: owner.token,
+          signal: this.signal,
+        }),
+      ),
+      "",
+    );
+    try {
+      return (await teams.get(team)).id;
+    } catch (error) {
+      if (error instanceof BackendError && error.refused === "backend-team-unnamed") {
+        throw refusalError(TEAM_UNNAMED_REFUSAL, { team, server });
+      }
+      if (error instanceof ForbiddenError) {
+        throw refusalError(TEAM_UNREADABLE_REFUSAL, { team, server });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A create the server refused for the team `--team` named, as the refusal
+   * that says why; undefined for any other failure.
+   *
+   * @param error - What the create failed with.
+   * @param server - The server it was sent to.
+   * @param team - The team `--team` named, if any.
+   * @returns The refusal, or undefined.
+   */
+  private refusedTeam(error: unknown, server: string, team: string | undefined): unknown {
+    if (team === undefined || !(error instanceof BackendError)) {
+      return undefined;
+    }
+    switch (error.serverCode) {
+      case "team.team_not_found":
+        return refusalError(TEAM_NOT_FOUND_REFUSAL, { team, server });
+      case "team.admin_required":
+        return refusalError(TEAM_ADMIN_REQUIRED_REFUSAL, { team, server });
+      default:
+        return undefined;
+    }
   }
 
   /**

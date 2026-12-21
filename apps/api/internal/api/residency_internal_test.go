@@ -5,10 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
 // ADR 103 §11: a cell creates a person's project only when its residency,
@@ -55,7 +57,7 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := us1.refuseElsewhere(tt.answer, tt.residency, tt.named)
+			err := us1.refuseElsewhere(tt.answer, tt.residency, tt.named, "")
 			switch {
 			case tt.wantCell != "":
 				require.ErrorIs(t, err, domain.ErrCellMisdirected())
@@ -71,6 +73,58 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 					named = "eu1, us1"
 				}
 				assert.Contains(t, de.Message, named, "the refusal names the residencies offered")
+			default:
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+// ADR 054 §7 on a cell: a create that names a team goes to that team's
+// default residency (the platform answers it already resolved, the built-in
+// cell for a team that names none), a named residency wins over it, and a
+// team the person may not have hold the project is refused as the platform
+// would refuse it, before the cell creates anything.
+func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
+	t.Parallel()
+	us1 := CellPlacement{Self: "us1"}
+	answer := &cell.Answer{
+		Principal: cell.Principal{
+			DefaultResidency: "eu1",
+			Teams: []cell.Team{
+				{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"},
+				{ID: "team_eu", Admin: true, DefaultResidency: "eu1"},
+				{ID: "team_member", DefaultResidency: "us1"},
+			},
+		},
+		Residencies: []string{"eu1", "us1"},
+	}
+	tests := []struct {
+		name      string
+		teamID    string
+		residency string
+		wantCell  string
+		wantErr   error
+	}{
+		{name: "the team's default, this cell, though the personal team's is another", teamID: "team_us_admins"},
+		{name: "the team's default, another cell", teamID: "team_eu", wantCell: "eu1"},
+		{name: "a named residency wins over the team's default", teamID: "team_eu", residency: "us1"},
+		{name: "a team the person belongs to without admin", teamID: "team_member", wantErr: domain.ErrTeamAdminRequired()},
+		{name: "a team the person cannot see", teamID: "team_other", wantErr: domain.ErrTeamNotFound()},
+		{name: "a team the person cannot see, with a residency", teamID: "team_other", residency: "us1", wantErr: domain.ErrTeamNotFound()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := us1.refuseElsewhere(answer, tt.residency, tt.residency != "", tt.teamID)
+			switch {
+			case tt.wantErr != nil:
+				assert.ErrorIs(t, err, tt.wantErr)
+			case tt.wantCell != "":
+				require.ErrorIs(t, err, domain.ErrCellMisdirected())
+				de, ok := err.(domain.Error)
+				require.True(t, ok)
+				assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: tt.wantCell}, de.Details)
 			default:
 				assert.NoError(t, err)
 			}
@@ -114,4 +168,59 @@ func TestOfAnotherCell(t *testing.T) {
 
 	all := &Handler{}
 	assert.False(t, all.ofAnotherCell("proj_us1_01KAAAAAAAAAAAAAAAAAAAAAAA"), "a server without cells")
+}
+
+// ADR 054 §7: only the create's own claim attaches the team it names, so a
+// cell whose claim fails for any reason drops a project created for a named
+// team and answers the failure; a later claim would attach the personal team.
+// Without a team, a claim the platform could not complete keeps the project
+// unclaimed, to be claimed with its secret.
+func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name    string
+		teamID  string
+		dropped bool
+	}{
+		{name: "a named team drops the project", teamID: "team_us_admins", dropped: true},
+		{name: "the personal team keeps it unclaimed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			projects := servicemocks.NewMockProjectService(ctrl)
+			claims := servicemocks.NewMockClaimService(ctrl)
+			project := &domain.Project{ID: "proj_us1_new"}
+			projects.EXPECT().Create(gomock.Any(), "Acme", gomock.Any(), true).Return(project, nil)
+			claims.EXPECT().ClaimCreated(gomock.Any(), project, "token", "", tt.teamID).Return(nil, domain.ErrPlatformUnavailable())
+			if tt.dropped {
+				projects.EXPECT().Delete(gomock.Any(), project.ID).Return(nil)
+			}
+			h := &Handler{placement: CellPlacement{Self: "us1"}, projectService: projects, claimService: claims}
+			answer := &cell.Answer{
+				Principal: cell.Principal{
+					DefaultResidency: "us1",
+					Teams:            []cell.Team{{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"}},
+				},
+				Residencies: []string{"us1"},
+			}
+			ctx := WithScopeContext(t.Context(), ScopeContext{PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1"})
+			ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: "token", platform: &platformAuthorization{answer: answer}})
+			req := &api.CreateProjectRequest{Name: "Acme"}
+			if tt.teamID != "" {
+				req.TeamID = api.NewOptTeamID(api.TeamID(tt.teamID))
+			}
+
+			created, claimed, err := h.createOnCell(ctx, req, api.CreateProjectParams{})
+
+			assert.False(t, claimed)
+			if tt.dropped {
+				assert.ErrorIs(t, err, domain.ErrPlatformUnavailable())
+				assert.Nil(t, created)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, project, created)
+		})
+	}
 }

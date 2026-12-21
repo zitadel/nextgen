@@ -3463,7 +3463,7 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous] [--residency <value>]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--residency <value>] [--team <value> | --anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3491,7 +3491,11 @@ FLAGS
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
       --residency=<value>       The cell the project's data is kept in, such as eu1 or us1: one the server lists. The
                                 project is created as you, so it cannot go with --anonymous. Without it, the project
-                                goes to your team's default cell, else the one nearest to you.
+                                goes to the default cell of the team that owns it, else the one nearest to you.
+      --team=<value>            The team of the platform that owns the project, by its name or its id: one you are an
+                                admin of, such as your company's, in place of your personal team. The project is created
+                                as you, so it cannot go with --anonymous. Without --residency, the project goes to this
+                                team's default cell.
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
                                 app.
@@ -3507,9 +3511,9 @@ DESCRIPTION
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
   The project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login
-  kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with
-  --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local
-  admin's team.
+  kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the
+  credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no
+  owner, and is claimed later or, on a local server, attached to the local admin's team.
 
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
@@ -3517,6 +3521,10 @@ EXAMPLES
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
 
   $ zitadel project create --origin http://localhost:3000 --residency us1
+
+  Have a shared team you are an admin of own the project, in its default cell:
+
+    $ zitadel project create --origin http://localhost:3000 --team "Acme Corp"
 
   Create the project without your credential, even when you are signed in:
 

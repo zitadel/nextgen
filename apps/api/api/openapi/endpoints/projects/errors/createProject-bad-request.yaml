@@ -11,6 +11,7 @@ content:
         - $ref: '../../../components/schemas/errors/proj-name_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-residency_anonymous.yaml'
         - $ref: '../../../components/schemas/errors/proj-residency_unsupported.yaml'
+        - $ref: '../../../components/schemas/errors/proj-team_anonymous.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
@@ -22,6 +23,7 @@ content:
           proj.name_invalid: '../../../components/schemas/errors/proj-name_invalid.yaml'
           proj.residency_anonymous: '../../../components/schemas/errors/proj-residency_anonymous.yaml'
           proj.residency_unsupported: '../../../components/schemas/errors/proj-residency_unsupported.yaml'
+          proj.team_anonymous: '../../../components/schemas/errors/proj-team_anonymous.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
       evt.invalid:
@@ -38,5 +40,7 @@ content:
         $ref: '../../../components/examples/errors/proj-residency_anonymous.yaml'
       proj.residency_unsupported:
         $ref: '../../../components/examples/errors/proj-residency_unsupported.yaml'
+      proj.team_anonymous:
+        $ref: '../../../components/examples/errors/proj-team_anonymous.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'

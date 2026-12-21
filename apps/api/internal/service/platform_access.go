@@ -178,10 +178,13 @@ func (a PlatformAccess) HoldingTeamFor(ctx context.Context, stmts AllStatements,
 	return team, nil
 }
 
-// TeamToHold is the team of the platform that a project userID claims on a
-// cell is held by (ADR 103 §4): teamID, which must be an active team of the
-// platform that userID admins, or, when teamID is empty, their personal team
-// as HoldingTeamFor resolves it.
+// TeamToHold is the team of the platform that a project userID creates or
+// claims is held by (ADR 054 §7, ADR 103 §4): teamID, which must be an active
+// team of the platform that userID admins, or, when teamID is empty, their
+// personal team as HoldingTeamFor resolves it. A team userID cannot see
+// (missing, of another project, deactivated, or one they neither belong to
+// nor hold a role on) is domain.ErrTeamNotFound (TeamNotHoldableMessage), and one they see without
+// admin is domain.ErrTeamAdminRequired (domain.ChooseTeamToHold).
 func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, userID, teamID string) (*domain.Team, error) {
 	if teamID == "" {
 		return a.HoldingTeamFor(ctx, stmts, userID)
@@ -189,24 +192,96 @@ func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, use
 	team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrTeamNotFound()
+			return nil, domain.ErrTeamNotFound().WithMessage(domain.TeamNotHoldableMessage)
 		}
 		return nil, err
 	}
-	if team.Status != domain.TeamStatusActive {
-		return nil, domain.ErrTeamNotFound()
+	var candidates []domain.HoldableTeam
+	if team.Status == domain.TeamStatusActive {
+		held, err := stmts.ListAuthzAssignments(ctx, a.platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
+		if err != nil {
+			return nil, err
+		}
+		role := heldTeamRole(held, team.ID, time.Now())
+		member := role != ""
+		if !member {
+			membership, err := stmts.GetTeamMembership(ctx, a.platformProjectID, teamID, userID)
+			switch {
+			case err == nil:
+				member = membership.Status == domain.MembershipStatusActive
+			case !isNoRowFound(err):
+				return nil, err
+			}
+		}
+		if member {
+			candidates = append(candidates, domain.HoldableTeam{ID: team.ID, Admin: role == domain.ProjectRoleAdmin})
+		}
+	}
+	if _, err := domain.ChooseTeamToHold(candidates, teamID); err != nil {
+		return nil, err
+	}
+	return team, nil
+}
+
+// HoldableTeams are the active teams of the platform userID sees, as
+// TeamToHold sees them (an active membership or a role on the team), with
+// whether they admin each and its default residency: the teams a create of
+// theirs may name to hold its project (ADR 054 §7). The platform answers a
+// cell with them, so the cell creates the project in the named team's
+// residency, or refuses the team as TeamToHold would, before anything exists
+// (ADR 103 §11).
+func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, userID string) ([]domain.HoldableTeam, error) {
+	memberships, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), a.platformProjectID),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
+			database.Equal(database.Col(domain.TeamMembershipFieldStatus), domain.MembershipStatusActive.String()),
+		),
+		Pagination: database.Page[domain.TeamMembershipField]{
+			OrderBy: database.OrderBy[domain.TeamMembershipField]{
+				Columns:   []database.Column[domain.TeamMembershipField]{database.Col(domain.TeamMembershipFieldTeamID)},
+				Direction: database.OrderAsc,
+			},
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
 	held, err := stmts.ListAuthzAssignments(ctx, a.platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	if !slices.ContainsFunc(held, func(asgn *domain.AuthzAssignment) bool {
-		return asgn.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
-	}) {
-		return nil, domain.ErrPlatformPermissionDenied().WithMessage("Only an admin of the team may have it hold a project.")
+	var seen []string
+	for _, membership := range memberships.Items {
+		seen = append(seen, membership.TeamID)
 	}
-	return team, nil
+	for _, asgn := range held {
+		if asgn.ObjectType == domain.AuthzObjectTypeTeam && asgn.ScopeTeamID != nil && heldTeamRole(held, *asgn.ScopeTeamID, now) != "" {
+			seen = append(seen, *asgn.ScopeTeamID)
+		}
+	}
+	slices.Sort(seen)
+	seen = slices.Compact(seen)
+	teams := make([]domain.HoldableTeam, 0, len(seen))
+	for _, teamID := range seen {
+		team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
+		if err != nil {
+			if isNoRowFound(err) {
+				continue
+			}
+			return nil, err
+		}
+		if team.Status != domain.TeamStatusActive {
+			continue
+		}
+		teams = append(teams, domain.HoldableTeam{
+			ID:               team.ID,
+			Admin:            heldTeamRole(held, team.ID, now) == domain.ProjectRoleAdmin,
+			DefaultResidency: team.DefaultResidency,
+		})
+	}
+	return teams, nil
 }
 
 // DropProject revokes every role a platform user, team or agent holds on

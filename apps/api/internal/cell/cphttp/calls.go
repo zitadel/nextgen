@@ -337,12 +337,39 @@ func (c *Client) CompleteClaim(ctx context.Context, req cell.ClaimCompleteReques
 	return &done, nil
 }
 
+// CompleteClaimForTeam is CompleteClaim for a req that names the team to
+// hold the project (ADR 054 §7): the platform's refusal of that team is the
+// domain error it answered with (teamClaimRefusal).
+func (c *Client) CompleteClaimForTeam(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
+	var done cell.ClaimCompleteResponse
+	if err := c.call(ctx, callTimeout, cell.PathClaimComplete, req, &done); err != nil {
+		if refused, ok := errors.AsType[*CallError](err); ok {
+			return nil, teamClaimRefusal(refused)
+		}
+		return nil, err
+	}
+	return &done, nil
+}
+
+// teamClaimRefusal is claimRefusal for a claim that names its team: the
+// platform refuses a team the person cannot see with team.team_not_found and
+// one they do not admin with team.admin_required (PlatformAccess.TeamToHold).
+func teamClaimRefusal(e *CallError) error {
+	switch e.Code {
+	case domain.ErrTeamNotFound().Code:
+		return domain.ErrTeamNotFound().WithMessage(domain.TeamNotHoldableMessage)
+	case domain.ErrTeamAdminRequired().Code:
+		return domain.ErrTeamAdminRequired()
+	}
+	return claimRefusal(e)
+}
+
 // claimRefusal is the domain error of the platform's refusal of a claim, as
 // the cell answers it: the codes the platform refuses a claim of the
 // person's personal team with (CellCallService.CompleteClaim). Any other is
-// a server fault: the cell sent what the platform could not take (a cell
-// names no team, which alone refuses with team.not_found or
-// platform.permission_denied).
+// a server fault: the cell sent what the platform could not take (a claim of
+// the personal team names no team, so only one that does is refused with a
+// team's codes, teamClaimRefusal).
 func claimRefusal(e *CallError) error {
 	switch e.Code {
 	case domain.ErrProjectAlreadyClaimed().Code:

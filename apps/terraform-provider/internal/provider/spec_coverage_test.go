@@ -44,6 +44,7 @@ var apiCoverage = map[string]operationCoverage{
 		skips: map[string]string{
 			"origins":    "zitadel_project_origin manages the origins",
 			"?residency": "a cell of a deployment with cells takes it from a person; the provider creates where it is pointed",
+			"team_id":    "the provider does not choose the owning team yet: a person's token gives the project to their personal team",
 		},
 	},
 	"updateProject": {
