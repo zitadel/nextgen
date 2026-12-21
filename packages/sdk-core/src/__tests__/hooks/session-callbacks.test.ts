@@ -242,6 +242,44 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(signedIn.seen).toMatchObject([{ session: { userId: "user-2" } }]);
   });
 
+  test("call the signed-out callbacks before the signed-in ones when a user switches", async ({
+    store,
+  }) => {
+    applySession(BOB);
+    await store.settled();
+    const order: string[] = [];
+    const stops = [
+      watchSessionTransition(store, "signed-in", () => {
+        order.push("in");
+      }),
+      watchSessionTransition(store, "signed-out", () => {
+        order.push("out");
+      }),
+    ];
+
+    applySession({ project_id: "callbacks-proj", user_id: "user-2" });
+    await store.refresh();
+    for (const stop of stops) {
+      stop();
+    }
+
+    expect(order).toEqual(["out", "in"]);
+  });
+
+  test("call onSignedOut once for a sign-out that leaves the page", async ({ store, events }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const stop = watchSessionTransition(store, "signed-out", calls, events);
+
+    events.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true }));
+    applySession(null);
+    await store.refresh();
+    stop();
+
+    expect(calls.seen).toHaveLength(1);
+  });
+
   test("call the page's callbacks once for each change", async () => {
     applySession(null);
     await sessionStore().refresh();

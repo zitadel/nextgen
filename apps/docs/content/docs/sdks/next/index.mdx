@@ -249,7 +249,7 @@ It also exports account hooks, which read the signed-in user's own data for an a
 
 ## Reacting to sign-in and sign-out
 
-`onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. Neither is called for a page that loads already signed in or signed out. The [hooks page](/docs/sdks/hooks#signing-in-and-signing-out) has the rules.
+`onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. Neither is called for a page that loads already signed in or signed out. When one user turns straight into another, `onSignedOut` runs first and then `onSignedIn`. The [hooks page](/docs/sdks/hooks#signing-in-and-signing-out) has the rules.
 
 ```ts
 import { onSignedIn, onSignedOut } from "@zitadel/sdk-next/components";
