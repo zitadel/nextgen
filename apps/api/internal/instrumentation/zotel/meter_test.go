@@ -176,6 +176,12 @@ func TestNewMeterProvider_AutoServesPrometheusWhenTheStandardVariableAsksForIt(t
 	require.NoError(t, err)
 	assert.NotNil(t, scrape)
 
+	t.Setenv("OTEL_EXPORTER_PROMETHEUS_PORT", "9999")
+	_, scrape, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.Nil(t, scrape, "a listener address of its own keeps the SDK's listener")
+
+	t.Setenv("OTEL_EXPORTER_PROMETHEUS_PORT", "")
 	t.Setenv("OTEL_METRICS_EXPORTER", "none")
 	_, scrape, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
 	require.NoError(t, err)

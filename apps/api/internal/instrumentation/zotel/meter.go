@@ -172,10 +172,11 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	}
 	var scrape http.Handler
 	var readerOption sdkmetric.Option
-	if cfg.Type == ExporterTypeAuto && strings.TrimSpace(os.Getenv("OTEL_METRICS_EXPORTER")) == "prometheus" {
-		// The standard variable asks for Prometheus: serve it on /metrics
-		// of the main address, not on autoexport's own listener on
-		// localhost:9464, which a scraper in another pod cannot reach.
+	if cfg.Type == ExporterTypeAuto && asksForPrometheusOnly() {
+		// The standard variable asks for Prometheus alone: serve it on
+		// /metrics of the main address. A host or port of its own keeps the
+		// OpenTelemetry SDK's listener there, so a scrape target set up
+		// before this endpoint existed keeps working.
 		cfg.Type = ExporterTypePrometheus
 	}
 	if cfg.Type == ExporterTypePrometheus {
@@ -198,6 +199,14 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	}
 	meterProvider := sdkmetric.NewMeterProvider(opts...)
 	return meterProvider, scrape, nil
+}
+
+// asksForPrometheusOnly is whether the standard environment selects the
+// Prometheus exporter alone, with no listener address of its own.
+func asksForPrometheusOnly() bool {
+	return strings.TrimSpace(os.Getenv("OTEL_METRICS_EXPORTER")) == "prometheus" &&
+		os.Getenv("OTEL_EXPORTER_PROMETHEUS_HOST") == "" &&
+		os.Getenv("OTEL_EXPORTER_PROMETHEUS_PORT") == ""
 }
 
 // autoMetricsConfigured is the guard of the auto exporter type: whether the

@@ -432,10 +432,11 @@ instrumentation:
   with `OTEL_METRICS_EXPORTER=prometheus` is the same as
   `exporter.type: prometheus`, so `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
   and `OTEL_METRICS_EXPORTER=prometheus` (with the type `auto`) are two ways to
-  set one thing. Other values of `OTEL_METRICS_EXPORTER`, such as a list that
-  names Prometheus beside OTLP, are left to the OpenTelemetry SDK, which then
-  serves its own listener on `localhost:9464` (or `OTEL_EXPORTER_PROMETHEUS_HOST`
-  and `OTEL_EXPORTER_PROMETHEUS_PORT`), not `/metrics` on the main address.
+  set one thing. When `OTEL_EXPORTER_PROMETHEUS_HOST` or
+  `OTEL_EXPORTER_PROMETHEUS_PORT` is set, or the value is a list that names
+  Prometheus beside OTLP, the OpenTelemetry SDK keeps its own
+  listener, on `localhost:9464` or the host and port those two variables name,
+  and `/metrics` on the main address answers 404.
 - `drop` lists instruments by name, comma-separated in the environment, for
   a backend that bills per series. A dropped instrument records nothing; a
   statement outside a traced request then also skips the stack walk that
