@@ -14,8 +14,13 @@ import {
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-import { copyEvents, downloadEvents } from "../export";
-import { filterCount, type ProjectEvent, type EventsSearch, VIEW_LABEL } from "../model";
+import { copyEvents, downloadEvents } from "@/features/events/export";
+import {
+  filterCount,
+  type ProjectEvent,
+  type EventsSearch,
+  VIEW_LABEL,
+} from "@/features/events/model";
 
 /** What Events' title row and the line under it hold, beside the search (`EventSearchField`). */
 

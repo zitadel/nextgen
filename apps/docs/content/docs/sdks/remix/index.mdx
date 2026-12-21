@@ -1,0 +1,219 @@
+---
+title: Remix SDK
+description: Middleware, helpers and login elements for Remix 3 applications.
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+import { Step, Steps } from "fumadocs-ui/components/steps";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+The Remix SDK (`@zitadel/sdk-remix`) is a middleware that you add to the Remix router. It proxies `/__nextgen/*` to Zitadel and verifies sessions on the server. Its `/components` entry registers the login, logout and session elements in the browser, so your components render them as plain tags.
+
+## Prerequisites
+
+- Node.js 24 or newer. Run `node --version` to check.
+- Remix 3.5 or a later 3.x release.
+- A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:3000 --public-prefix PUBLIC_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
+- The URL, project ID and project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `PUBLIC_ZITADEL_PROJECT_ID`, the name the browser code reads, when you pass `--public-prefix PUBLIC_`.
+
+## Install the SDK
+
+<Tabs groupId="package-manager" items={["pnpm", "npm", "yarn"]}>
+  <Tab>
+    ```sh
+    pnpm add @zitadel/sdk-remix@latest
+    ```
+  </Tab>
+  <Tab>
+    ```sh
+    npm install @zitadel/sdk-remix@latest
+    ```
+  </Tab>
+  <Tab>
+    ```sh
+    yarn add @zitadel/sdk-remix@latest
+    ```
+  </Tab>
+</Tabs>
+
+## Wire the SDK into your app
+
+Allow the SDK's package in the asset server, and define `process.env.NODE_ENV` for the browser code, so the elements load in the page:
+
+```ts
+import { createAssetServer } from "remix/assets";
+
+const nodeEnv = process.env.NODE_ENV ?? "development";
+
+export const assets = createAssetServer({
+  allowPackages: ["remix", "@zitadel/sdk-remix"],
+  scripts: {
+    define: {
+      "process.env.NODE_ENV": JSON.stringify(nodeEnv),
+      "process.env.PUBLIC_ZITADEL_PROJECT_ID": JSON.stringify(process.env.PUBLIC_ZITADEL_PROJECT_ID ?? ""),
+    },
+  },
+});
+```
+
+Add the middleware to the router's middleware list. Put it before any route that reads the session:
+
+```ts
+import { createRouter } from "remix/router";
+import { createZitadelMiddleware } from "@zitadel/sdk-remix/server";
+
+export const router = createRouter({
+  middleware: [
+    createZitadelMiddleware({
+      url: process.env.ZITADEL_URL,
+      projectId: process.env.ZITADEL_PROJECT_ID,
+      projectSecret: process.env.ZITADEL_PROJECT_SECRET,
+      protectedRoutes: ["/profile"],
+      loginPath: "/login",
+    }),
+  ],
+});
+```
+
+Import the components entry once in your client entry. The import registers the elements in the browser:
+
+```ts
+import { configureZitadel } from "@zitadel/sdk-remix/components";
+
+configureZitadel({
+  projectId: process.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+  proxyPath: "/__nextgen",
+});
+```
+
+`configureZitadel()` tells the widgets, the hooks, `signIn` and `signOut` which project to use. `zitadel project create --origin <origin> --public-prefix PUBLIC_` writes `PUBLIC_ZITADEL_PROJECT_ID` to `.env.local`. Render the components. They are the same five as in the other SDKs:
+
+```tsx
+import { ZitadelLogin } from "@zitadel/sdk-remix/components";
+
+export function LoginPage() {
+  return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
+}
+```
+
+`ZitadelSession` renders the signed-in "signed in as" card with a sign-out button, and `ZitadelLogout` a sign-out control on its own. `ZitadelSignedIn` and `ZitadelSignedOut` show their content by session:
+
+```tsx
+<ZitadelSignedIn>
+  <a href="/profile">Profile</a>
+</ZitadelSignedIn>
+<ZitadelSignedOut>
+  <a href="/login">Sign in</a>
+</ZitadelSignedOut>
+```
+
+The events of the widgets are optional callbacks: `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and `onSignout` and `onSessionError` on `ZitadelLogout` and `ZitadelSession`. Pass `locales={businessLocales}` to show work-email copy for a business audience.
+
+A component that a route renders on the server writes the element and its attributes. The callbacks, `locales`, `ZitadelSignedIn` and `ZitadelSignedOut` run in the browser, so put them inside a `clientEntry` component.
+
+<Callout type="warn">
+  The proxy path is answered by the middleware, not by a page. Do not point the widgets at any other path, and keep the middleware before the routes that read the session.
+</Callout>
+
+## What the middleware does on each request
+
+<Steps>
+  <Step>The middleware proxies same-origin `/__nextgen/*` requests to the backend, attaching the project secret only to the session exchange, the call that turns a completed sign-in into a session.</Step>
+  <Step>It verifies the session token and puts the result on the router context; read it with `getAuth(context)` in an action or a component.</Step>
+  <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in.</Step>
+</Steps>
+
+## Read the session
+
+On the server, in an action, read the verified session with `getAuth` and redirect when no one is signed in:
+
+```ts
+import { getAuth } from "@zitadel/sdk-remix/server";
+
+const auth = getAuth(context);
+if (!auth.isAuthenticated) {
+  return new Response(null, { status: 302, headers: { location: "/login" } });
+}
+```
+
+In the browser, `sessionStore`, `userStore`, `signIn` and `signOut` come from `@zitadel/sdk-remix/components`. The stores are shared by the whole page. Inside a component, the [hooks](/docs/sdks/remix/hooks) read the same state, and each takes the component handle as its first argument.
+
+Pass only the fields a component needs from `getAuth()` to the browser. The result carries the session token, and everything passed to the browser is part of the page.
+
+## Read the signed-in user's data on the server
+
+`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that the middleware verified. A method rejects when Zitadel refuses the read or cannot be reached.
+
+```ts
+import { getMe } from "@zitadel/sdk-remix/server";
+
+const me = await getMe(context);
+if (me === null) {
+  return new Response(null, { status: 302, headers: { location: "/login" } });
+}
+const profile = await me.profile();
+```
+
+Return only the fields the page needs from a handler: whatever a handler returns to the page is sent to the browser.
+
+## Hooks
+
+The SDK exports two hooks for reading who is signed in from your own UI:
+
+- [`useSession`](/docs/sdks/remix/hooks/use-session) reads whether a user is signed in, and who.
+- [`useUser`](/docs/sdks/remix/hooks/use-user) reads only the signed-in user.
+
+Both share one request. See the [Remix hooks reference](/docs/sdks/remix/hooks) for usage, the result fields and the status values.
+
+It also exports account hooks, which read the signed-in user's own data for an account page:
+
+- [`useMyProfile`](/docs/sdks/remix/hooks/use-my-profile) reads the signed-in user's own profile.
+- [`useMyUserSchema`](/docs/sdks/remix/hooks/use-my-user-schema) reads the user schema that describes the signed-in user's profile fields.
+- [`useMySessionDetails`](/docs/sdks/remix/hooks/use-my-session-details) reads the details of the current session.
+- [`useMySessions`](/docs/sdks/remix/hooks/use-my-sessions) reads the signed-in user's sessions.
+- [`useMyPasskeys`](/docs/sdks/remix/hooks/use-my-passkeys) reads the signed-in user's passkeys.
+- [`useMyIdentityLinks`](/docs/sdks/remix/hooks/use-my-identity-links) reads the identity provider accounts linked to the signed-in user.
+- [`useMyConsents`](/docs/sdks/remix/hooks/use-my-consents) reads the consents the signed-in user has granted.
+- [`useMyPasswordState`](/docs/sdks/remix/hooks/use-my-password-state) reads the password state of the signed-in user.
+- [`useMyAccessTokens`](/docs/sdks/remix/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
+- [`useMyTeams`](/docs/sdks/remix/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, put the base in front of `protectedRoutes`, `loginPath` and the elements' `post-sign-in-url` and `post-sign-out-url`, and give the elements the same `proxy-path`. The two `proxyPath` values must match.
+
+Without a base path:
+
+```ts
+createZitadelMiddleware({
+  protectedRoutes: ["/admin"],
+  loginPath: "/login",
+});
+```
+
+Under `/base`:
+
+```ts
+createZitadelMiddleware({
+  proxyPath: "/base/__nextgen",
+  protectedRoutes: ["/base/admin"],
+  loginPath: "/base/login",
+});
+
+configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
+```
+
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` shows who is signed in.
+
+## Check that sign-in works
+
+1. Start the dev server with `node --env-file-if-exists=.env.local`, because a Remix server runs on plain Node, which does not read `.env.local` by itself. `project create` already wrote the URL, the secret and the project ID to `.env.local`.
+2. Open `/register` on the dev server, usually `http://localhost:3000/register`. Use the origin you passed to `project create`: `localhost`, not `127.0.0.1`.
+3. Register a user. A completed sign-in lands on `/profile`.
+4. Confirm `/profile` shows the signed-in state.
+5. Sign out and confirm `/profile` redirects to `/login`.
+
+## See also
+
+- [SDK proxy](/docs/sdks/proxy): why `/__nextgen/*` must be same-origin and which call carries the project secret.
+- [`@zitadel/sdk-remix` source](https://github.com/zitadel/nextgen/tree/main/packages/sdk-remix).

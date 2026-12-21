@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _setRuntimeForTesting } from "../runtime/runtime";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { server } from "@/test/msw";
-import { createAppRouter } from "../router";
+import { createAppRouter } from "@/router";
 import { readRecentProjects, rememberRecentProject } from "@/features/projects/recent-projects";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

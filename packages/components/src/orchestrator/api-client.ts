@@ -54,7 +54,11 @@ import type {
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
-import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import {
+  AuthUnauthorizedError,
+  SessNotFoundError,
+  SessProjectMismatchError,
+} from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
@@ -62,6 +66,11 @@ import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 const CSRF_HEADER = "X-Zitadel-CSRF";
 
 const apiRequestInit: RequestInit = { credentials: "include" };
+
+/**
+ * A session read is never answered from the browser's cache: it decides who is shown as signed in.
+ */
+const sessionReadInit: RequestInit = { ...apiRequestInit, cache: "no-store" };
 
 /**
  * The signed-in session as the orchestrator renders it. `GET .../sessions/me`
@@ -185,8 +194,8 @@ export async function getSession(
     const id = projectIdOf(project);
     const session =
       id === undefined
-        ? await getMyPlatformSession(client, apiRequestInit)
-        : await getMySession(client, id, apiRequestInit);
+        ? await getMyPlatformSession(client, sessionReadInit)
+        : await getMySession(client, id, sessionReadInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (error instanceof SessProjectMismatchError) {
@@ -206,7 +215,8 @@ export async function getSession(
  *
  * Both calls name the element's project. Two refusals leave nothing of this
  * app's to revoke, so the call resolves: a session that is already gone, signed
- * out in another tab or expired (`401 auth.unauthorized`), and a session of
+ * out in another tab or expired (`401 auth.unauthorized`, or `404 sess.not_found` when it ended
+ * between the two requests), and a session of
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
  *
@@ -237,7 +247,11 @@ export async function revokeSession(
       : revokeMySession(client, id, init));
     return true;
   } catch (error) {
-    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
+    if (
+      error instanceof AuthUnauthorizedError ||
+      error instanceof SessNotFoundError ||
+      error instanceof SessProjectMismatchError
+    ) {
       return false;
     }
     throw error;

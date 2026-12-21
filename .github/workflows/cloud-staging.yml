@@ -17,7 +17,7 @@
 # cloud-promote.yml promotes from.
 #
 # The load balancer's URL map routes as vercel.json says
-# (deploy/cloud/base/staging-routes.json). No collector runs: the server
+# (deploy/cloud/base/routes.json). No collector runs: the server
 # sends spans and metrics with its Google exporters, the Next.js apps send
 # spans over OTLP to the Telemetry API, and logs go to Cloud Logging through
 # stdout.
@@ -85,13 +85,17 @@ jobs:
       # Before the images are tagged, and so before any environment rolls
       # the build: each load balancer serves the hashed assets from its
       # environment's bucket (deploy/cloud/base/staging-assets.tf), so a tab
-      # of an older deploy still finds its chunks. Never overwrites: a hashed
-      # name is its content. A run that fails here has tagged nothing, so
-      # its re-run builds and uploads again. Production's bucket joins the
-      # list when production exists.
+      # of an older deploy still finds its chunks. Once production is on,
+      # its bucket gets every build too, so a commit promoted later finds its
+      # chunks there: promote a run that started after CLOUD_PRODUCTION was
+      # turned on. Never overwrites: a hashed name is its content. A run
+      # that fails here has tagged nothing, so its re-run builds and uploads
+      # again.
       - name: Upload the hashed assets
+        env:
+          PRODUCTION_BUCKET: ${{ vars.CLOUD_PRODUCTION == 'on' && 'zitadel-cloud-production-assets' || '' }}
         run: |
-          for bucket in zitadel-cloud-staging-assets; do
+          for bucket in zitadel-cloud-staging-assets ${PRODUCTION_BUCKET}; do
             up() { # local dir, object prefix
               gcloud storage cp --recursive --no-clobber \
                 --cache-control="public, max-age=31536000, immutable" \

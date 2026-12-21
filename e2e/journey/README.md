@@ -11,7 +11,8 @@ registry, links it to a new project through `npx` the way an agent does with
 the `zitadel-add-login` skill, starts it, and verifies that real users can register, log out, and log in again across
 every supported framework: the SPA families (React, Vue, Angular, Solid,
 Svelte, Qwik) and the meta-frameworks (Next, Nuxt, SvelteKit, TanStack Start,
-SolidStart, Qwik Router). `scripts/frameworks.mjs` is the authoritative list.
+SolidStart, Qwik Router, Astro, Remix). `scripts/frameworks.mjs` is the
+authoritative list.
 
 ## Local runner
 
@@ -117,7 +118,7 @@ dir, which the runner reads.
 The required PR CI job runs the framework matrix against the default binary
 runtime, one cached turbo task per journey: the app it copies is in its key,
 so a pass holds until the repo changes. The matrix skips
-SvelteKit, TanStack Start, SolidStart and Qwik Router
+SvelteKit, TanStack Start, SolidStart, Qwik Router, Astro and Remix
 (`ciExcludedFrameworkIds` in `scripts/frameworks.mjs` says why).
 They stay registered and run by hand with `--framework`; the conformance lane
 covers their apps on every change. It does not use public Zitadel packages or
