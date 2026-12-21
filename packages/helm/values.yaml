@@ -628,8 +628,9 @@ migrateJob:
   initContainers: []
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
   sidecars: []
-  podAnnotations: {}
-  podLabels: {}
+  pod:
+    annotations: {}
+    labels: {}
 
 # Runs `seed` after the migration: the platform project, bootstrap users and
 # platform admins. Needs the master key the servers use. Disabled, the server
@@ -669,8 +670,9 @@ seedJob:
   initContainers: []
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
   sidecars: []
-  podAnnotations: {}
-  podLabels: {}
+  pod:
+    annotations: {}
+    labels: {}
 
 ## @section Service
 

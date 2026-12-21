@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.4.2](https://img.shields.io/badge/Version-0.4.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.4.3](https://img.shields.io/badge/Version-0.4.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -394,9 +394,9 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.labels | object | `{}` |  |
 | migrateJob.nodeSelector | object | `{}` |  |
 | migrateJob.parallelism | string | `""` |  |
-| migrateJob.podAnnotations | object | `{}` |  |
+| migrateJob.pod.annotations | object | `{}` |  |
+| migrateJob.pod.labels | object | `{}` |  |
 | migrateJob.podFailurePolicy.rules | list | `[]` |  |
-| migrateJob.podLabels | object | `{}` |  |
 | migrateJob.podReplacementPolicy | string | `""` |  |
 | migrateJob.resources | object | `{}` |  |
 | migrateJob.sidecars | list | `[]` |  |
@@ -496,9 +496,9 @@ Kubernetes: `>= 1.30.0-0`
 | seedJob.labels | object | `{}` |  |
 | seedJob.nodeSelector | object | `{}` |  |
 | seedJob.parallelism | string | `""` |  |
-| seedJob.podAnnotations | object | `{}` |  |
+| seedJob.pod.annotations | object | `{}` |  |
+| seedJob.pod.labels | object | `{}` |  |
 | seedJob.podFailurePolicy.rules | list | `[]` |  |
-| seedJob.podLabels | object | `{}` |  |
 | seedJob.podReplacementPolicy | string | `""` |  |
 | seedJob.resources | object | `{}` |  |
 | seedJob.sidecars | list | `[]` |  |

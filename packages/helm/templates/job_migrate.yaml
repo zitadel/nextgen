@@ -47,10 +47,10 @@ spec:
     metadata:
       labels:
         {{- include "zitadel.migrate.selectorLabels" . | nindent 8 }}
-        {{- with .Values.migrateJob.podLabels }}
+        {{- with .Values.migrateJob.pod.labels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.migrateJob.podAnnotations }}
+      {{- with .Values.migrateJob.pod.annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

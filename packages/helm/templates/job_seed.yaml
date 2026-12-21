@@ -47,10 +47,10 @@ spec:
     metadata:
       labels:
         {{- include "zitadel.seed.selectorLabels" . | nindent 8 }}
-        {{- with .Values.seedJob.podLabels }}
+        {{- with .Values.seedJob.pod.labels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.seedJob.podAnnotations }}
+      {{- with .Values.seedJob.pod.annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

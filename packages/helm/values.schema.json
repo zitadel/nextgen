@@ -708,8 +708,16 @@
                         "string"
                     ]
                 },
-                "podAnnotations": {
-                    "type": "object"
+                "pod": {
+                    "type": "object",
+                    "properties": {
+                        "annotations": {
+                            "type": "object"
+                        },
+                        "labels": {
+                            "type": "object"
+                        }
+                    }
                 },
                 "podFailurePolicy": {
                     "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.batch.v1.PodFailurePolicy",
@@ -719,9 +727,6 @@
                             "type": "array"
                         }
                     }
-                },
-                "podLabels": {
-                    "type": "object"
                 },
                 "podReplacementPolicy": {
                     "type": "string"
@@ -1147,8 +1152,16 @@
                         "string"
                     ]
                 },
-                "podAnnotations": {
-                    "type": "object"
+                "pod": {
+                    "type": "object",
+                    "properties": {
+                        "annotations": {
+                            "type": "object"
+                        },
+                        "labels": {
+                            "type": "object"
+                        }
+                    }
                 },
                 "podFailurePolicy": {
                     "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.batch.v1.PodFailurePolicy",
@@ -1158,9 +1171,6 @@
                             "type": "array"
                         }
                     }
-                },
-                "podLabels": {
-                    "type": "object"
                 },
                 "podReplacementPolicy": {
                     "type": "string"

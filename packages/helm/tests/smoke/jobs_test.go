@@ -77,8 +77,8 @@ func TestInitJobMatrix(t *testing.T) {
 		{
 			name: "migrate-custom-pod-labels",
 			setValues: map[string]string{
-				"migrationMode":             "job",
-				"migrateJob.podLabels.team": "platform",
+				"migrationMode":              "job",
+				"migrateJob.pod.labels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -96,7 +96,7 @@ func TestInitJobMatrix(t *testing.T) {
 			name: "migrate-custom-pod-annotations",
 			setValues: map[string]string{
 				"migrationMode": "job",
-				"migrateJob.podAnnotations.prometheus\\.io/scrape": "enabled",
+				"migrateJob.pod.annotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -260,8 +260,8 @@ func TestSetupJobMatrix(t *testing.T) {
 		{
 			name: "seed-custom-pod-labels",
 			setValues: map[string]string{
-				"migrationMode":          "job",
-				"seedJob.podLabels.team": "platform",
+				"migrationMode":           "job",
+				"seedJob.pod.labels.team": "platform",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
@@ -279,7 +279,7 @@ func TestSetupJobMatrix(t *testing.T) {
 			name: "seed-custom-pod-annotations",
 			setValues: map[string]string{
 				"migrationMode": "job",
-				"seedJob.podAnnotations.prometheus\\.io/scrape": "enabled",
+				"seedJob.pod.annotations.prometheus\\.io/scrape": "enabled",
 			},
 			zitadel: &assert.JobAssertion{
 				Spec: assert.JobSpecAssertion{
