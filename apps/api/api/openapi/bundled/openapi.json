@@ -27060,6 +27060,35 @@
         }
       }
     },
+    "auth.factor.passkey.enrollment_refused": {
+      "post": {
+        "operationId": "authFactorPasskeyEnrollmentRefused",
+        "summary": "auth.factor.passkey.enrollment_refused",
+        "description": "An auth attempt refused to enroll a passkey for a user, because the user\ndid not complete the checks the enrollment takes in that attempt. No\npasskey was stored.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.passkey.removed": {
       "post": {
         "operationId": "authFactorPasskeyRemoved",
@@ -41991,6 +42020,54 @@
           }
         ]
       },
+      "auth-factor-passkey-enrollment-refused-payload": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedPayload",
+        "type": "object",
+        "description": "Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey\nwas to be enrolled for is the event's entity.\n",
+        "required": [
+          "auth_attempt_id",
+          "reason"
+        ],
+        "properties": {
+          "auth_attempt_id": {
+            "type": "string",
+            "description": "The auth attempt that refused the enrollment."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
+            "enum": [
+              "no_check",
+              "no_user_verified_passkey"
+            ]
+          }
+        }
+      },
+      "auth-factor-passkey-enrollment_refused-event": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedEvent",
+        "description": "An event of type auth.factor.passkey.enrollment_refused, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.enrollment_refused"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment-refused-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-passkey-removed-event": {
         "title": "AuthFactorPasskeyRemovedEvent",
         "description": "An event of type auth.factor.passkey.removed, with the shared event fields and its own payload.\n",
@@ -44596,6 +44673,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
           },
           {
@@ -44791,6 +44871,7 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.passkey.enrollment_refused": "#/components/schemas/auth-factor-passkey-enrollment_refused-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
             "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
