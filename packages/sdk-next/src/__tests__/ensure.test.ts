@@ -83,6 +83,15 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("reads a percent-encoded loginPath of the middleware", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/reports");
+    requestHeaders.set("x-zitadel-ensure-login-path", encodeURI("/登录"));
+    const { ensureAuthenticated } = await importAuth();
+    expect(await thrown(() => ensureAuthenticated(OPTIONS))).toMatchObject({
+      digest: expect.stringContaining(encodeURI("/登录")),
+    });
+  });
+
   it("puts the pageUrl option in next instead of the request URL", async () => {
     requestHeaders.set("x-zitadel-request-url", "https://app.example.com/_serverFn/abc");
     const { ensureAuthenticated } = await importAuth();

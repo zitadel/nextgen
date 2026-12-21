@@ -399,7 +399,7 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
     const tunnelled = tunnelHeaders(req, {
       "x-zitadel-auth-token": auth.session.token,
       "x-zitadel-request-url": req.url,
-      "x-zitadel-ensure-login-path": loginPath,
+      "x-zitadel-ensure-login-path": encodeURI(loginPath),
     });
     response = NextResponse.next({ request: { headers: tunnelled } });
   } else if (undecided && isProtected) {
@@ -413,7 +413,7 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
     const tunnelled = tunnelHeaders(req, {
       "x-zitadel-auth-token": unchecked ?? "",
       "x-zitadel-request-url": req.url,
-      "x-zitadel-ensure-login-path": loginPath,
+      "x-zitadel-ensure-login-path": encodeURI(loginPath),
     });
     response = NextResponse.next({ request: { headers: tunnelled } });
   }

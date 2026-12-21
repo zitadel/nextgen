@@ -357,7 +357,8 @@ async function requestUrl(): Promise<string> {
  * @returns The login path of the middleware, or `undefined` when the middleware did not run on this route, so the default applies.
  */
 async function requestLoginPath(): Promise<string | undefined> {
-  return (await headers()).get("x-zitadel-ensure-login-path") ?? undefined;
+  const encoded = (await headers()).get("x-zitadel-ensure-login-path");
+  return encoded === null ? undefined : decodeURI(encoded);
 }
 
 /**
