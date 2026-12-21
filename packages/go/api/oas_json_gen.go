@@ -12551,6 +12551,780 @@ func (s *AuthFactorPasskeyEnrolledEventDelegationType) UnmarshalJSON(data []byte
 }
 
 // Encode implements json.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("auth.factor.passkey.enrollment_refused")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.FlowID.Set {
+			e.FieldStart("flow_id")
+			s.FlowID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedEvent = [24]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "flow_id",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEvent from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "flow_id":
+			if err := func() error {
+				s.FlowID.Reset()
+				if err := s.FlowID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flow_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthFactorPasskeyEnrollmentRefusedEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b10000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedEvent) {
+					name = jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedEventActorType as json.
+func (s AuthFactorPasskeyEnrollmentRefusedEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEventActorType from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthFactorPasskeyEnrollmentRefusedEventActorType(v) {
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeService:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeService
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent
+	default:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedEventCategory as json.
+func (s AuthFactorPasskeyEnrollmentRefusedEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEventCategory from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthFactorPasskeyEnrollmentRefusedEventCategory(v) {
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySession:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySession
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySignal:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySignal
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz
+	default:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedEventDelegationType as json.
+func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEventDelegationType from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthFactorPasskeyEnrollmentRefusedEventDelegationType(v) {
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged
+	default:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("auth_attempt_id")
+		e.Str(s.AuthAttemptID)
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload = [2]string{
+	0: "auth_attempt_id",
+	1: "reason",
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedPayload from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedPayload to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "auth_attempt_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.AuthAttemptID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthFactorPasskeyEnrollmentRefusedPayload")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload) {
+					name = jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedPayloadReason as json.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedPayloadReason from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedPayloadReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthFactorPasskeyEnrollmentRefusedPayloadReason(v) {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+	default:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AuthFactorPasskeyRemovedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -69156,6 +69930,136 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				s.Payload.Encode(e)
 			}
 		}
+	case AuthFactorPasskeyEnrollmentRefusedEventEvent:
+		e.FieldStart("event_type")
+		e.Str("auth.factor.passkey.enrollment_refused")
+		{
+			s := s.AuthFactorPasskeyEnrollmentRefusedEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.FlowID.Set {
+					e.FieldStart("flow_id")
+					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
 	case AuthFactorPasskeyRemovedEventEvent:
 		e.FieldStart("event_type")
 		e.Str("auth.factor.passkey.removed")
@@ -77139,6 +78043,9 @@ func (s *Event) Decode(d *jx.Decoder) error {
 				case "auth.factor.passkey.enrolled":
 					s.Type = AuthFactorPasskeyEnrolledEventEvent
 					found = true
+				case "auth.factor.passkey.enrollment_refused":
+					s.Type = AuthFactorPasskeyEnrollmentRefusedEventEvent
+					found = true
 				case "auth.factor.passkey.removed":
 					s.Type = AuthFactorPasskeyRemovedEventEvent
 					found = true
@@ -77370,6 +78277,10 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		}
 	case AuthFactorPasskeyEnrolledEventEvent:
 		if err := s.AuthFactorPasskeyEnrolledEvent.Decode(d); err != nil {
+			return err
+		}
+	case AuthFactorPasskeyEnrollmentRefusedEventEvent:
+		if err := s.AuthFactorPasskeyEnrollmentRefusedEvent.Decode(d); err != nil {
 			return err
 		}
 	case AuthFactorPasskeyRemovedEventEvent:
@@ -127791,6 +128702,138 @@ func (s *NilWebhookEvent6Entity) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes WebhookEvent70Actor as json.
+func (o NilWebhookEvent70Actor) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes WebhookEvent70Actor from json.
+func (o *NilWebhookEvent70Actor) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilWebhookEvent70Actor to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v WebhookEvent70Actor
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilWebhookEvent70Actor) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilWebhookEvent70Actor) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebhookEvent70ActorType as json.
+func (o NilWebhookEvent70ActorType) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes WebhookEvent70ActorType from json.
+func (o *NilWebhookEvent70ActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilWebhookEvent70ActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v WebhookEvent70ActorType
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilWebhookEvent70ActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilWebhookEvent70ActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebhookEvent70Entity as json.
+func (o NilWebhookEvent70Entity) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes WebhookEvent70Entity from json.
+func (o *NilWebhookEvent70Entity) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilWebhookEvent70Entity to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v WebhookEvent70Entity
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilWebhookEvent70Entity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilWebhookEvent70Entity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes WebhookEvent7Actor as json.
 func (o NilWebhookEvent7Actor) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -130808,6 +131851,39 @@ func (s OptAuthFactorPasskeyEnrolledEventDelegationType) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAuthFactorPasskeyEnrolledEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedEventDelegationType as json.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEventDelegationType from json.
+func (o *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -137052,6 +138128,55 @@ func (s OptNilAuthFactorPasskeyEnrolledEventActorType) MarshalJSON() ([]byte, er
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilAuthFactorPasskeyEnrolledEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedEventActorType as json.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedEventActorType from json.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v AuthFactorPasskeyEnrollmentRefusedEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -227320,7 +228445,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent9WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.factor.passkey.removed")
+		e.Str("auth.factor.passkey.enrollment_refused")
 		{
 			s := s.WebhookEvent9
 			{
@@ -227350,7 +228475,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent10WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.factor.passkey.renamed")
+		e.Str("auth.factor.passkey.removed")
 		{
 			s := s.WebhookEvent10
 			{
@@ -227380,7 +228505,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent11WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.factor.password.set")
+		e.Str("auth.factor.passkey.renamed")
 		{
 			s := s.WebhookEvent11
 			{
@@ -227410,7 +228535,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent12WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.request.created")
+		e.Str("auth.factor.password.set")
 		{
 			s := s.WebhookEvent12
 			{
@@ -227440,7 +228565,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent13WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.request.exchange.failed")
+		e.Str("auth.request.created")
 		{
 			s := s.WebhookEvent13
 			{
@@ -227470,7 +228595,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent14WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.request.refused")
+		e.Str("auth.request.exchange.failed")
 		{
 			s := s.WebhookEvent14
 			{
@@ -227500,7 +228625,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent15WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.sso.authorization.failed")
+		e.Str("auth.request.refused")
 		{
 			s := s.WebhookEvent15
 			{
@@ -227530,7 +228655,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent16WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.sso.exchange.failed")
+		e.Str("auth.sso.authorization.failed")
 		{
 			s := s.WebhookEvent16
 			{
@@ -227560,7 +228685,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent17WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.sso.exchange.succeeded")
+		e.Str("auth.sso.exchange.failed")
 		{
 			s := s.WebhookEvent17
 			{
@@ -227590,7 +228715,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent18WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.token.issued")
+		e.Str("auth.sso.exchange.succeeded")
 		{
 			s := s.WebhookEvent18
 			{
@@ -227620,7 +228745,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent19WebhookEvent:
 		e.FieldStart("type")
-		e.Str("auth.token.revoked")
+		e.Str("auth.token.issued")
 		{
 			s := s.WebhookEvent19
 			{
@@ -227650,7 +228775,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent20WebhookEvent:
 		e.FieldStart("type")
-		e.Str("authz.delegation.created")
+		e.Str("auth.token.revoked")
 		{
 			s := s.WebhookEvent20
 			{
@@ -227680,7 +228805,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent21WebhookEvent:
 		e.FieldStart("type")
-		e.Str("authz.delegation.revoked")
+		e.Str("authz.delegation.created")
 		{
 			s := s.WebhookEvent21
 			{
@@ -227710,7 +228835,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent22WebhookEvent:
 		e.FieldStart("type")
-		e.Str("branding.created")
+		e.Str("authz.delegation.revoked")
 		{
 			s := s.WebhookEvent22
 			{
@@ -227740,7 +228865,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent23WebhookEvent:
 		e.FieldStart("type")
-		e.Str("claim.challenge_created")
+		e.Str("branding.created")
 		{
 			s := s.WebhookEvent23
 			{
@@ -227770,7 +228895,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent24WebhookEvent:
 		e.FieldStart("type")
-		e.Str("claim.completed")
+		e.Str("claim.challenge_created")
 		{
 			s := s.WebhookEvent24
 			{
@@ -227800,7 +228925,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent25WebhookEvent:
 		e.FieldStart("type")
-		e.Str("connection.created")
+		e.Str("claim.completed")
 		{
 			s := s.WebhookEvent25
 			{
@@ -227830,7 +228955,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent26WebhookEvent:
 		e.FieldStart("type")
-		e.Str("connection.identity_link.created")
+		e.Str("connection.created")
 		{
 			s := s.WebhookEvent26
 			{
@@ -227860,7 +228985,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent27WebhookEvent:
 		e.FieldStart("type")
-		e.Str("connection.identity_link.deleted")
+		e.Str("connection.identity_link.created")
 		{
 			s := s.WebhookEvent27
 			{
@@ -227890,7 +229015,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent28WebhookEvent:
 		e.FieldStart("type")
-		e.Str("connection.updated")
+		e.Str("connection.identity_link.deleted")
 		{
 			s := s.WebhookEvent28
 			{
@@ -227920,7 +229045,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent29WebhookEvent:
 		e.FieldStart("type")
-		e.Str("deployment.created")
+		e.Str("connection.updated")
 		{
 			s := s.WebhookEvent29
 			{
@@ -227950,7 +229075,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent30WebhookEvent:
 		e.FieldStart("type")
-		e.Str("flow.signup_challenge.consumed")
+		e.Str("deployment.created")
 		{
 			s := s.WebhookEvent30
 			{
@@ -227980,7 +229105,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent31WebhookEvent:
 		e.FieldStart("type")
-		e.Str("flow.signup_challenge.issued")
+		e.Str("flow.signup_challenge.consumed")
 		{
 			s := s.WebhookEvent31
 			{
@@ -228010,7 +229135,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent32WebhookEvent:
 		e.FieldStart("type")
-		e.Str("flowdef.created")
+		e.Str("flow.signup_challenge.issued")
 		{
 			s := s.WebhookEvent32
 			{
@@ -228040,7 +229165,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent33WebhookEvent:
 		e.FieldStart("type")
-		e.Str("flowdef.deleted")
+		e.Str("flowdef.created")
 		{
 			s := s.WebhookEvent33
 			{
@@ -228070,7 +229195,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent34WebhookEvent:
 		e.FieldStart("type")
-		e.Str("flowdef.updated")
+		e.Str("flowdef.deleted")
 		{
 			s := s.WebhookEvent34
 			{
@@ -228100,7 +229225,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent35WebhookEvent:
 		e.FieldStart("type")
-		e.Str("invitation.accepted")
+		e.Str("flowdef.updated")
 		{
 			s := s.WebhookEvent35
 			{
@@ -228130,7 +229255,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent36WebhookEvent:
 		e.FieldStart("type")
-		e.Str("invitation.cancelled")
+		e.Str("invitation.accepted")
 		{
 			s := s.WebhookEvent36
 			{
@@ -228160,7 +229285,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent37WebhookEvent:
 		e.FieldStart("type")
-		e.Str("invitation.created")
+		e.Str("invitation.cancelled")
 		{
 			s := s.WebhookEvent37
 			{
@@ -228190,7 +229315,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent38WebhookEvent:
 		e.FieldStart("type")
-		e.Str("invitation.rejected")
+		e.Str("invitation.created")
 		{
 			s := s.WebhookEvent38
 			{
@@ -228220,7 +229345,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent39WebhookEvent:
 		e.FieldStart("type")
-		e.Str("oauth_settings.created")
+		e.Str("invitation.rejected")
 		{
 			s := s.WebhookEvent39
 			{
@@ -228250,7 +229375,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent40WebhookEvent:
 		e.FieldStart("type")
-		e.Str("origin.added")
+		e.Str("oauth_settings.created")
 		{
 			s := s.WebhookEvent40
 			{
@@ -228280,7 +229405,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent41WebhookEvent:
 		e.FieldStart("type")
-		e.Str("origin.removed")
+		e.Str("origin.added")
 		{
 			s := s.WebhookEvent41
 			{
@@ -228310,7 +229435,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent42WebhookEvent:
 		e.FieldStart("type")
-		e.Str("policy.created")
+		e.Str("origin.removed")
 		{
 			s := s.WebhookEvent42
 			{
@@ -228340,7 +229465,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent43WebhookEvent:
 		e.FieldStart("type")
-		e.Str("policy.evaluate.allowed")
+		e.Str("policy.created")
 		{
 			s := s.WebhookEvent43
 			{
@@ -228370,7 +229495,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent44WebhookEvent:
 		e.FieldStart("type")
-		e.Str("policy.evaluate.denied")
+		e.Str("policy.evaluate.allowed")
 		{
 			s := s.WebhookEvent44
 			{
@@ -228400,7 +229525,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent45WebhookEvent:
 		e.FieldStart("type")
-		e.Str("policy.updated")
+		e.Str("policy.evaluate.denied")
 		{
 			s := s.WebhookEvent45
 			{
@@ -228430,7 +229555,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent46WebhookEvent:
 		e.FieldStart("type")
-		e.Str("preview.removed")
+		e.Str("policy.updated")
 		{
 			s := s.WebhookEvent46
 			{
@@ -228460,7 +229585,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent47WebhookEvent:
 		e.FieldStart("type")
-		e.Str("project.created")
+		e.Str("preview.removed")
 		{
 			s := s.WebhookEvent47
 			{
@@ -228490,7 +229615,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent48WebhookEvent:
 		e.FieldStart("type")
-		e.Str("project.deleted")
+		e.Str("project.created")
 		{
 			s := s.WebhookEvent48
 			{
@@ -228520,7 +229645,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent49WebhookEvent:
 		e.FieldStart("type")
-		e.Str("project.updated")
+		e.Str("project.deleted")
 		{
 			s := s.WebhookEvent49
 			{
@@ -228550,7 +229675,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent50WebhookEvent:
 		e.FieldStart("type")
-		e.Str("release.created")
+		e.Str("project.updated")
 		{
 			s := s.WebhookEvent50
 			{
@@ -228580,7 +229705,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent51WebhookEvent:
 		e.FieldStart("type")
-		e.Str("release.revoked")
+		e.Str("release.created")
 		{
 			s := s.WebhookEvent51
 			{
@@ -228610,7 +229735,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent52WebhookEvent:
 		e.FieldStart("type")
-		e.Str("request.api")
+		e.Str("release.revoked")
 		{
 			s := s.WebhookEvent52
 			{
@@ -228640,7 +229765,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent53WebhookEvent:
 		e.FieldStart("type")
-		e.Str("role_assignment.created")
+		e.Str("request.api")
 		{
 			s := s.WebhookEvent53
 			{
@@ -228670,7 +229795,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent54WebhookEvent:
 		e.FieldStart("type")
-		e.Str("role_assignment.deleted")
+		e.Str("role_assignment.created")
 		{
 			s := s.WebhookEvent54
 			{
@@ -228700,7 +229825,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent55WebhookEvent:
 		e.FieldStart("type")
-		e.Str("schema.created")
+		e.Str("role_assignment.deleted")
 		{
 			s := s.WebhookEvent55
 			{
@@ -228730,7 +229855,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent56WebhookEvent:
 		e.FieldStart("type")
-		e.Str("session.deleted")
+		e.Str("schema.created")
 		{
 			s := s.WebhookEvent56
 			{
@@ -228760,7 +229885,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent57WebhookEvent:
 		e.FieldStart("type")
-		e.Str("session.established")
+		e.Str("session.deleted")
 		{
 			s := s.WebhookEvent57
 			{
@@ -228790,7 +229915,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent58WebhookEvent:
 		e.FieldStart("type")
-		e.Str("session.expired")
+		e.Str("session.established")
 		{
 			s := s.WebhookEvent58
 			{
@@ -228820,7 +229945,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent59WebhookEvent:
 		e.FieldStart("type")
-		e.Str("team.created")
+		e.Str("session.expired")
 		{
 			s := s.WebhookEvent59
 			{
@@ -228850,7 +229975,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent60WebhookEvent:
 		e.FieldStart("type")
-		e.Str("team.deactivated")
+		e.Str("team.created")
 		{
 			s := s.WebhookEvent60
 			{
@@ -228880,7 +230005,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent61WebhookEvent:
 		e.FieldStart("type")
-		e.Str("team.membership.updated")
+		e.Str("team.deactivated")
 		{
 			s := s.WebhookEvent61
 			{
@@ -228910,7 +230035,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent62WebhookEvent:
 		e.FieldStart("type")
-		e.Str("team.updated")
+		e.Str("team.membership.updated")
 		{
 			s := s.WebhookEvent62
 			{
@@ -228940,7 +230065,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent63WebhookEvent:
 		e.FieldStart("type")
-		e.Str("user.create.failed")
+		e.Str("team.updated")
 		{
 			s := s.WebhookEvent63
 			{
@@ -228970,7 +230095,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent64WebhookEvent:
 		e.FieldStart("type")
-		e.Str("user.created")
+		e.Str("user.create.failed")
 		{
 			s := s.WebhookEvent64
 			{
@@ -229000,7 +230125,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent65WebhookEvent:
 		e.FieldStart("type")
-		e.Str("user.deactivated")
+		e.Str("user.created")
 		{
 			s := s.WebhookEvent65
 			{
@@ -229030,7 +230155,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent66WebhookEvent:
 		e.FieldStart("type")
-		e.Str("user.deleted")
+		e.Str("user.deactivated")
 		{
 			s := s.WebhookEvent66
 			{
@@ -229060,7 +230185,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent67WebhookEvent:
 		e.FieldStart("type")
-		e.Str("user.updated")
+		e.Str("user.deleted")
 		{
 			s := s.WebhookEvent67
 			{
@@ -229090,7 +230215,7 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent68WebhookEvent:
 		e.FieldStart("type")
-		e.Str("variable.removed")
+		e.Str("user.updated")
 		{
 			s := s.WebhookEvent68
 			{
@@ -229120,9 +230245,39 @@ func (s WebhookEvent) encodeFields(e *jx.Encoder) {
 		}
 	case WebhookEvent69WebhookEvent:
 		e.FieldStart("type")
-		e.Str("variable.set")
+		e.Str("variable.removed")
 		{
 			s := s.WebhookEvent69
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeDateTime(e, s.CreatedAt)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				e.FieldStart("actor")
+				s.Actor.Encode(e)
+			}
+			{
+				e.FieldStart("entity")
+				s.Entity.Encode(e)
+			}
+			{
+				e.FieldStart("data")
+				s.Data.Encode(e)
+			}
+		}
+	case WebhookEvent70WebhookEvent:
+		e.FieldStart("type")
+		e.Str("variable.set")
+		{
+			s := s.WebhookEvent70
 			{
 				e.FieldStart("id")
 				e.Str(s.ID)
@@ -229201,188 +230356,191 @@ func (s *WebhookEvent) Decode(d *jx.Decoder) error {
 				case "auth.factor.passkey.enrolled":
 					s.Type = WebhookEvent8WebhookEvent
 					found = true
-				case "auth.factor.passkey.removed":
+				case "auth.factor.passkey.enrollment_refused":
 					s.Type = WebhookEvent9WebhookEvent
 					found = true
-				case "auth.factor.passkey.renamed":
+				case "auth.factor.passkey.removed":
 					s.Type = WebhookEvent10WebhookEvent
 					found = true
-				case "auth.factor.password.set":
+				case "auth.factor.passkey.renamed":
 					s.Type = WebhookEvent11WebhookEvent
 					found = true
-				case "auth.request.created":
+				case "auth.factor.password.set":
 					s.Type = WebhookEvent12WebhookEvent
 					found = true
-				case "auth.request.exchange.failed":
+				case "auth.request.created":
 					s.Type = WebhookEvent13WebhookEvent
 					found = true
-				case "auth.request.refused":
+				case "auth.request.exchange.failed":
 					s.Type = WebhookEvent14WebhookEvent
 					found = true
-				case "auth.sso.authorization.failed":
+				case "auth.request.refused":
 					s.Type = WebhookEvent15WebhookEvent
 					found = true
-				case "auth.sso.exchange.failed":
+				case "auth.sso.authorization.failed":
 					s.Type = WebhookEvent16WebhookEvent
 					found = true
-				case "auth.sso.exchange.succeeded":
+				case "auth.sso.exchange.failed":
 					s.Type = WebhookEvent17WebhookEvent
 					found = true
-				case "auth.token.issued":
+				case "auth.sso.exchange.succeeded":
 					s.Type = WebhookEvent18WebhookEvent
 					found = true
-				case "auth.token.revoked":
+				case "auth.token.issued":
 					s.Type = WebhookEvent19WebhookEvent
 					found = true
-				case "authz.delegation.created":
+				case "auth.token.revoked":
 					s.Type = WebhookEvent20WebhookEvent
 					found = true
-				case "authz.delegation.revoked":
+				case "authz.delegation.created":
 					s.Type = WebhookEvent21WebhookEvent
 					found = true
-				case "branding.created":
+				case "authz.delegation.revoked":
 					s.Type = WebhookEvent22WebhookEvent
 					found = true
-				case "claim.challenge_created":
+				case "branding.created":
 					s.Type = WebhookEvent23WebhookEvent
 					found = true
-				case "claim.completed":
+				case "claim.challenge_created":
 					s.Type = WebhookEvent24WebhookEvent
 					found = true
-				case "connection.created":
+				case "claim.completed":
 					s.Type = WebhookEvent25WebhookEvent
 					found = true
-				case "connection.identity_link.created":
+				case "connection.created":
 					s.Type = WebhookEvent26WebhookEvent
 					found = true
-				case "connection.identity_link.deleted":
+				case "connection.identity_link.created":
 					s.Type = WebhookEvent27WebhookEvent
 					found = true
-				case "connection.updated":
+				case "connection.identity_link.deleted":
 					s.Type = WebhookEvent28WebhookEvent
 					found = true
-				case "deployment.created":
+				case "connection.updated":
 					s.Type = WebhookEvent29WebhookEvent
 					found = true
-				case "flow.signup_challenge.consumed":
+				case "deployment.created":
 					s.Type = WebhookEvent30WebhookEvent
 					found = true
-				case "flow.signup_challenge.issued":
+				case "flow.signup_challenge.consumed":
 					s.Type = WebhookEvent31WebhookEvent
 					found = true
-				case "flowdef.created":
+				case "flow.signup_challenge.issued":
 					s.Type = WebhookEvent32WebhookEvent
 					found = true
-				case "flowdef.deleted":
+				case "flowdef.created":
 					s.Type = WebhookEvent33WebhookEvent
 					found = true
-				case "flowdef.updated":
+				case "flowdef.deleted":
 					s.Type = WebhookEvent34WebhookEvent
 					found = true
-				case "invitation.accepted":
+				case "flowdef.updated":
 					s.Type = WebhookEvent35WebhookEvent
 					found = true
-				case "invitation.cancelled":
+				case "invitation.accepted":
 					s.Type = WebhookEvent36WebhookEvent
 					found = true
-				case "invitation.created":
+				case "invitation.cancelled":
 					s.Type = WebhookEvent37WebhookEvent
 					found = true
-				case "invitation.rejected":
+				case "invitation.created":
 					s.Type = WebhookEvent38WebhookEvent
 					found = true
-				case "oauth_settings.created":
+				case "invitation.rejected":
 					s.Type = WebhookEvent39WebhookEvent
 					found = true
-				case "origin.added":
+				case "oauth_settings.created":
 					s.Type = WebhookEvent40WebhookEvent
 					found = true
-				case "origin.removed":
+				case "origin.added":
 					s.Type = WebhookEvent41WebhookEvent
 					found = true
-				case "policy.created":
+				case "origin.removed":
 					s.Type = WebhookEvent42WebhookEvent
 					found = true
-				case "policy.evaluate.allowed":
+				case "policy.created":
 					s.Type = WebhookEvent43WebhookEvent
 					found = true
-				case "policy.evaluate.denied":
+				case "policy.evaluate.allowed":
 					s.Type = WebhookEvent44WebhookEvent
 					found = true
-				case "policy.updated":
+				case "policy.evaluate.denied":
 					s.Type = WebhookEvent45WebhookEvent
 					found = true
-				case "preview.removed":
+				case "policy.updated":
 					s.Type = WebhookEvent46WebhookEvent
 					found = true
-				case "project.created":
+				case "preview.removed":
 					s.Type = WebhookEvent47WebhookEvent
 					found = true
-				case "project.deleted":
+				case "project.created":
 					s.Type = WebhookEvent48WebhookEvent
 					found = true
-				case "project.updated":
+				case "project.deleted":
 					s.Type = WebhookEvent49WebhookEvent
 					found = true
-				case "release.created":
+				case "project.updated":
 					s.Type = WebhookEvent50WebhookEvent
 					found = true
-				case "release.revoked":
+				case "release.created":
 					s.Type = WebhookEvent51WebhookEvent
 					found = true
-				case "request.api":
+				case "release.revoked":
 					s.Type = WebhookEvent52WebhookEvent
 					found = true
-				case "role_assignment.created":
+				case "request.api":
 					s.Type = WebhookEvent53WebhookEvent
 					found = true
-				case "role_assignment.deleted":
+				case "role_assignment.created":
 					s.Type = WebhookEvent54WebhookEvent
 					found = true
-				case "schema.created":
+				case "role_assignment.deleted":
 					s.Type = WebhookEvent55WebhookEvent
 					found = true
-				case "session.deleted":
+				case "schema.created":
 					s.Type = WebhookEvent56WebhookEvent
 					found = true
-				case "session.established":
+				case "session.deleted":
 					s.Type = WebhookEvent57WebhookEvent
 					found = true
-				case "session.expired":
+				case "session.established":
 					s.Type = WebhookEvent58WebhookEvent
 					found = true
-				case "team.created":
+				case "session.expired":
 					s.Type = WebhookEvent59WebhookEvent
 					found = true
-				case "team.deactivated":
+				case "team.created":
 					s.Type = WebhookEvent60WebhookEvent
 					found = true
-				case "team.membership.updated":
+				case "team.deactivated":
 					s.Type = WebhookEvent61WebhookEvent
 					found = true
-				case "team.updated":
+				case "team.membership.updated":
 					s.Type = WebhookEvent62WebhookEvent
 					found = true
-				case "user.create.failed":
+				case "team.updated":
 					s.Type = WebhookEvent63WebhookEvent
 					found = true
-				case "user.created":
+				case "user.create.failed":
 					s.Type = WebhookEvent64WebhookEvent
 					found = true
-				case "user.deactivated":
+				case "user.created":
 					s.Type = WebhookEvent65WebhookEvent
 					found = true
-				case "user.deleted":
+				case "user.deactivated":
 					s.Type = WebhookEvent66WebhookEvent
 					found = true
-				case "user.updated":
+				case "user.deleted":
 					s.Type = WebhookEvent67WebhookEvent
 					found = true
-				case "variable.removed":
+				case "user.updated":
 					s.Type = WebhookEvent68WebhookEvent
 					found = true
-				case "variable.set":
+				case "variable.removed":
 					s.Type = WebhookEvent69WebhookEvent
+					found = true
+				case "variable.set":
+					s.Type = WebhookEvent70WebhookEvent
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -229676,6 +230834,10 @@ func (s *WebhookEvent) Decode(d *jx.Decoder) error {
 		}
 	case WebhookEvent69WebhookEvent:
 		if err := s.WebhookEvent69.Decode(d); err != nil {
+			return err
+		}
+	case WebhookEvent70WebhookEvent:
+		if err := s.WebhookEvent70.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -230354,7 +231516,7 @@ func (s *WebhookEvent10) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.factor.passkey.renamed")
+		e.Str("auth.factor.passkey.removed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -230806,7 +231968,7 @@ func (s *WebhookEvent11) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.factor.password.set")
+		e.Str("auth.factor.passkey.renamed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -231258,7 +232420,7 @@ func (s *WebhookEvent12) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.request.created")
+		e.Str("auth.factor.password.set")
 	}
 	{
 		e.FieldStart("created_at")
@@ -231710,7 +232872,7 @@ func (s *WebhookEvent13) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.request.exchange.failed")
+		e.Str("auth.request.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -232162,7 +233324,7 @@ func (s *WebhookEvent14) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.request.refused")
+		e.Str("auth.request.exchange.failed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -232614,7 +233776,7 @@ func (s *WebhookEvent15) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.sso.authorization.failed")
+		e.Str("auth.request.refused")
 	}
 	{
 		e.FieldStart("created_at")
@@ -233066,7 +234228,7 @@ func (s *WebhookEvent16) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.sso.exchange.failed")
+		e.Str("auth.sso.authorization.failed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -233518,7 +234680,7 @@ func (s *WebhookEvent17) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.sso.exchange.succeeded")
+		e.Str("auth.sso.exchange.failed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -233970,7 +235132,7 @@ func (s *WebhookEvent18) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.token.issued")
+		e.Str("auth.sso.exchange.succeeded")
 	}
 	{
 		e.FieldStart("created_at")
@@ -234422,7 +235584,7 @@ func (s *WebhookEvent19) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.token.revoked")
+		e.Str("auth.token.issued")
 	}
 	{
 		e.FieldStart("created_at")
@@ -235326,7 +236488,7 @@ func (s *WebhookEvent20) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("authz.delegation.created")
+		e.Str("auth.token.revoked")
 	}
 	{
 		e.FieldStart("created_at")
@@ -235778,7 +236940,7 @@ func (s *WebhookEvent21) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("authz.delegation.revoked")
+		e.Str("authz.delegation.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -236230,7 +237392,7 @@ func (s *WebhookEvent22) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("branding.created")
+		e.Str("authz.delegation.revoked")
 	}
 	{
 		e.FieldStart("created_at")
@@ -236682,7 +237844,7 @@ func (s *WebhookEvent23) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("claim.challenge_created")
+		e.Str("branding.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -237134,7 +238296,7 @@ func (s *WebhookEvent24) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("claim.completed")
+		e.Str("claim.challenge_created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -237586,7 +238748,7 @@ func (s *WebhookEvent25) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("connection.created")
+		e.Str("claim.completed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -238038,7 +239200,7 @@ func (s *WebhookEvent26) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("connection.identity_link.created")
+		e.Str("connection.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -238490,7 +239652,7 @@ func (s *WebhookEvent27) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("connection.identity_link.deleted")
+		e.Str("connection.identity_link.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -238942,7 +240104,7 @@ func (s *WebhookEvent28) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("connection.updated")
+		e.Str("connection.identity_link.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -239394,7 +240556,7 @@ func (s *WebhookEvent29) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("deployment.created")
+		e.Str("connection.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -240298,7 +241460,7 @@ func (s *WebhookEvent30) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("flow.signup_challenge.consumed")
+		e.Str("deployment.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -240750,7 +241912,7 @@ func (s *WebhookEvent31) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("flow.signup_challenge.issued")
+		e.Str("flow.signup_challenge.consumed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -241202,7 +242364,7 @@ func (s *WebhookEvent32) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("flowdef.created")
+		e.Str("flow.signup_challenge.issued")
 	}
 	{
 		e.FieldStart("created_at")
@@ -241654,7 +242816,7 @@ func (s *WebhookEvent33) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("flowdef.deleted")
+		e.Str("flowdef.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -242106,7 +243268,7 @@ func (s *WebhookEvent34) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("flowdef.updated")
+		e.Str("flowdef.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -242558,7 +243720,7 @@ func (s *WebhookEvent35) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("invitation.accepted")
+		e.Str("flowdef.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -243010,7 +244172,7 @@ func (s *WebhookEvent36) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("invitation.cancelled")
+		e.Str("invitation.accepted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -243462,7 +244624,7 @@ func (s *WebhookEvent37) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("invitation.created")
+		e.Str("invitation.cancelled")
 	}
 	{
 		e.FieldStart("created_at")
@@ -243914,7 +245076,7 @@ func (s *WebhookEvent38) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("invitation.rejected")
+		e.Str("invitation.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -244366,7 +245528,7 @@ func (s *WebhookEvent39) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("oauth_settings.created")
+		e.Str("invitation.rejected")
 	}
 	{
 		e.FieldStart("created_at")
@@ -245270,7 +246432,7 @@ func (s *WebhookEvent40) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("origin.added")
+		e.Str("oauth_settings.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -245722,7 +246884,7 @@ func (s *WebhookEvent41) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("origin.removed")
+		e.Str("origin.added")
 	}
 	{
 		e.FieldStart("created_at")
@@ -246174,7 +247336,7 @@ func (s *WebhookEvent42) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("policy.created")
+		e.Str("origin.removed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -246626,7 +247788,7 @@ func (s *WebhookEvent43) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("policy.evaluate.allowed")
+		e.Str("policy.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -247078,7 +248240,7 @@ func (s *WebhookEvent44) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("policy.evaluate.denied")
+		e.Str("policy.evaluate.allowed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -247530,7 +248692,7 @@ func (s *WebhookEvent45) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("policy.updated")
+		e.Str("policy.evaluate.denied")
 	}
 	{
 		e.FieldStart("created_at")
@@ -247982,7 +249144,7 @@ func (s *WebhookEvent46) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("preview.removed")
+		e.Str("policy.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -248434,7 +249596,7 @@ func (s *WebhookEvent47) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("project.created")
+		e.Str("preview.removed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -248886,7 +250048,7 @@ func (s *WebhookEvent48) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("project.deleted")
+		e.Str("project.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -249338,7 +250500,7 @@ func (s *WebhookEvent49) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("project.updated")
+		e.Str("project.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -250242,7 +251404,7 @@ func (s *WebhookEvent50) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("release.created")
+		e.Str("project.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -250694,7 +251856,7 @@ func (s *WebhookEvent51) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("release.revoked")
+		e.Str("release.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -251146,7 +252308,7 @@ func (s *WebhookEvent52) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("request.api")
+		e.Str("release.revoked")
 	}
 	{
 		e.FieldStart("created_at")
@@ -251598,7 +252760,7 @@ func (s *WebhookEvent53) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("role_assignment.created")
+		e.Str("request.api")
 	}
 	{
 		e.FieldStart("created_at")
@@ -252050,7 +253212,7 @@ func (s *WebhookEvent54) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("role_assignment.deleted")
+		e.Str("role_assignment.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -252502,7 +253664,7 @@ func (s *WebhookEvent55) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("schema.created")
+		e.Str("role_assignment.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -252954,7 +254116,7 @@ func (s *WebhookEvent56) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("session.deleted")
+		e.Str("schema.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -253406,7 +254568,7 @@ func (s *WebhookEvent57) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("session.established")
+		e.Str("session.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -253858,7 +255020,7 @@ func (s *WebhookEvent58) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("session.expired")
+		e.Str("session.established")
 	}
 	{
 		e.FieldStart("created_at")
@@ -254310,7 +255472,7 @@ func (s *WebhookEvent59) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("team.created")
+		e.Str("session.expired")
 	}
 	{
 		e.FieldStart("created_at")
@@ -255214,7 +256376,7 @@ func (s *WebhookEvent60) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("team.deactivated")
+		e.Str("team.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -255666,7 +256828,7 @@ func (s *WebhookEvent61) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("team.membership.updated")
+		e.Str("team.deactivated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -256118,7 +257280,7 @@ func (s *WebhookEvent62) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("team.updated")
+		e.Str("team.membership.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -256570,7 +257732,7 @@ func (s *WebhookEvent63) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("user.create.failed")
+		e.Str("team.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -257022,7 +258184,7 @@ func (s *WebhookEvent64) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("user.created")
+		e.Str("user.create.failed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -257474,7 +258636,7 @@ func (s *WebhookEvent65) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("user.deactivated")
+		e.Str("user.created")
 	}
 	{
 		e.FieldStart("created_at")
@@ -257926,7 +259088,7 @@ func (s *WebhookEvent66) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("user.deleted")
+		e.Str("user.deactivated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -258378,7 +259540,7 @@ func (s *WebhookEvent67) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("user.updated")
+		e.Str("user.deleted")
 	}
 	{
 		e.FieldStart("created_at")
@@ -258830,7 +259992,7 @@ func (s *WebhookEvent68) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("variable.removed")
+		e.Str("user.updated")
 	}
 	{
 		e.FieldStart("created_at")
@@ -259282,7 +260444,7 @@ func (s *WebhookEvent69) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("variable.set")
+		e.Str("variable.removed")
 	}
 	{
 		e.FieldStart("created_at")
@@ -260172,6 +261334,458 @@ func (s *WebhookEvent7) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *WebhookEvent70) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebhookEvent70) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("type")
+		e.Str("variable.set")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeDateTime(e, s.CreatedAt)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		e.FieldStart("actor")
+		s.Actor.Encode(e)
+	}
+	{
+		e.FieldStart("entity")
+		s.Entity.Encode(e)
+	}
+	{
+		e.FieldStart("data")
+		s.Data.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfWebhookEvent70 = [7]string{
+	0: "id",
+	1: "type",
+	2: "created_at",
+	3: "project_id",
+	4: "actor",
+	5: "entity",
+	6: "data",
+}
+
+// Decode decodes WebhookEvent70 from json.
+func (s *WebhookEvent70) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebhookEvent70 to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "type":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "actor":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Actor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor\"")
+			}
+		case "entity":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Entity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity\"")
+			}
+		case "data":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Data.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"data\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebhookEvent70")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebhookEvent70) {
+					name = jsonFieldsNameOfWebhookEvent70[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebhookEvent70) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebhookEvent70) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *WebhookEvent70Actor) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebhookEvent70Actor) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("type")
+		s.Type.Encode(e)
+	}
+	{
+		e.FieldStart("id")
+		s.ID.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfWebhookEvent70Actor = [2]string{
+	0: "type",
+	1: "id",
+}
+
+// Decode decodes WebhookEvent70Actor from json.
+func (s *WebhookEvent70Actor) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebhookEvent70Actor to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "type":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Type.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebhookEvent70Actor")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebhookEvent70Actor) {
+					name = jsonFieldsNameOfWebhookEvent70Actor[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebhookEvent70Actor) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebhookEvent70Actor) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebhookEvent70ActorType as json.
+func (s WebhookEvent70ActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebhookEvent70ActorType from json.
+func (s *WebhookEvent70ActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebhookEvent70ActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebhookEvent70ActorType(v) {
+	case WebhookEvent70ActorTypeHuman:
+		*s = WebhookEvent70ActorTypeHuman
+	case WebhookEvent70ActorTypeService:
+		*s = WebhookEvent70ActorTypeService
+	case WebhookEvent70ActorTypeSystem:
+		*s = WebhookEvent70ActorTypeSystem
+	case WebhookEvent70ActorTypeAgent:
+		*s = WebhookEvent70ActorTypeAgent
+	default:
+		*s = WebhookEvent70ActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebhookEvent70ActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebhookEvent70ActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *WebhookEvent70Entity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebhookEvent70Entity) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("type")
+		s.Type.Encode(e)
+	}
+	{
+		e.FieldStart("id")
+		s.ID.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfWebhookEvent70Entity = [2]string{
+	0: "type",
+	1: "id",
+}
+
+// Decode decodes WebhookEvent70Entity from json.
+func (s *WebhookEvent70Entity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebhookEvent70Entity to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "type":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Type.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebhookEvent70Entity")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebhookEvent70Entity) {
+					name = jsonFieldsNameOfWebhookEvent70Entity[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebhookEvent70Entity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebhookEvent70Entity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *WebhookEvent7Actor) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -260900,7 +262514,7 @@ func (s *WebhookEvent9) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		e.Str("auth.factor.passkey.removed")
+		e.Str("auth.factor.passkey.enrollment_refused")
 	}
 	{
 		e.FieldStart("created_at")

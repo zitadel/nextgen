@@ -7286,6 +7286,575 @@ func (s *AuthFactorPasskeyEnrolledEventDelegationType) UnmarshalText(data []byte
 
 // Merged schema.
 // Ref: #
+type AuthFactorPasskeyEnrollmentRefusedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthFactorPasskeyEnrollmentRefusedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                                `json:"delegation_id"`
+	Grantor        OptString                                                `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                              `json:"correlation_id"`
+	Metadata      OptEventMetadata                          `json:"metadata"`
+	Payload       AuthFactorPasskeyEnrollmentRefusedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCategory() AuthFactorPasskeyEnrollmentRefusedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetActorType() OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetDelegationType() OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetPayload() AuthFactorPasskeyEnrollmentRefusedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCategory(val AuthFactorPasskeyEnrollmentRefusedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetActorType(val OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetDelegationType(val OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetPayload(val AuthFactorPasskeyEnrollmentRefusedPayload) {
+	s.Payload = val
+}
+
+type AuthFactorPasskeyEnrollmentRefusedEventActorType string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman   AuthFactorPasskeyEnrollmentRefusedEventActorType = "human"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeService AuthFactorPasskeyEnrollmentRefusedEventActorType = "service"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem  AuthFactorPasskeyEnrollmentRefusedEventActorType = "system"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent   AuthFactorPasskeyEnrollmentRefusedEventActorType = "agent"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventActorType values.
+func (AuthFactorPasskeyEnrollmentRefusedEventActorType) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return []AuthFactorPasskeyEnrollmentRefusedEventActorType{
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeService,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeService:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventActorType(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeService:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeService
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthFactorPasskeyEnrollmentRefusedEventCategory string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest AuthFactorPasskeyEnrollmentRefusedEventCategory = "request"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth    AuthFactorPasskeyEnrollmentRefusedEventCategory = "auth"
+	AuthFactorPasskeyEnrollmentRefusedEventCategorySession AuthFactorPasskeyEnrollmentRefusedEventCategory = "session"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin   AuthFactorPasskeyEnrollmentRefusedEventCategory = "admin"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity  AuthFactorPasskeyEnrollmentRefusedEventCategory = "entity"
+	AuthFactorPasskeyEnrollmentRefusedEventCategorySignal  AuthFactorPasskeyEnrollmentRefusedEventCategory = "signal"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy  AuthFactorPasskeyEnrollmentRefusedEventCategory = "policy"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz   AuthFactorPasskeyEnrollmentRefusedEventCategory = "authz"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventCategory values.
+func (AuthFactorPasskeyEnrollmentRefusedEventCategory) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventCategory {
+	return []AuthFactorPasskeyEnrollmentRefusedEventCategory{
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth,
+		AuthFactorPasskeyEnrollmentRefusedEventCategorySession,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity,
+		AuthFactorPasskeyEnrollmentRefusedEventCategorySignal,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySession:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventCategory(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySession:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySession
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySignal:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySignal
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthFactorPasskeyEnrollmentRefusedEventDelegationType string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect    AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "direct"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "delegated"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "pat_shared"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventDelegationType values.
+func (AuthFactorPasskeyEnrollmentRefusedEventDelegationType) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return []AuthFactorPasskeyEnrollmentRefusedEventDelegationType{
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventDelegationType(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey was to be enrolled for is
+// the event's entity.
+// Ref: #
+type AuthFactorPasskeyEnrollmentRefusedPayload struct {
+	// The auth attempt that refused the enrollment.
+	AuthAttemptID string `json:"auth_attempt_id"`
+	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+	// unauthenticated visitor who only entered the user's identifier causes it too.
+	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+	// verification in the attempt.
+	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
+}
+
+// GetAuthAttemptID returns the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetAuthAttemptID() string {
+	return s.AuthAttemptID
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetReason() AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return s.Reason
+}
+
+// SetAuthAttemptID sets the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetAuthAttemptID(val string) {
+	s.AuthAttemptID = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPasskeyEnrollmentRefusedPayloadReason) {
+	s.Reason = val
+}
+
+// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+// unauthenticated visitor who only entered the user's identifier causes it too.
+// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+// verification in the attempt.
+type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
+func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedPayloadReason(data) {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthFactorPasskeyRemovedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -27884,6 +28453,8 @@ type CreateFlowRequest struct {
 	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
 	//    names, when it names one;
 	//  - the user last signed in within the request's `max_age`;
+	//  - the checks of the session meet the `authentication` policy of the release that serves the
+	//    request, when the release has one;
 	//  - the client holds a secret, or its answer goes to an `https` address that is not a loopback one;
 	//  - the client needs no consent, or the user already gave it for every scope the request asks.
 	//
@@ -41262,77 +41833,78 @@ func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolatio
 // Event represents sum type.
 type Event struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                EventType
-	ApplicationClientSecretRotatedEvent ApplicationClientSecretRotatedEvent
-	ApplicationCreatedEvent             ApplicationCreatedEvent
-	ApplicationUpdatedEvent             ApplicationUpdatedEvent
-	AuthAttemptCreatedEvent             AuthAttemptCreatedEvent
-	AuthAttemptHandedOffEvent           AuthAttemptHandedOffEvent
-	AuthCheckFailedEvent                AuthCheckFailedEvent
-	AuthCheckSucceededEvent             AuthCheckSucceededEvent
-	AuthConsentGrantedEvent             AuthConsentGrantedEvent
-	AuthFactorPasskeyEnrolledEvent      AuthFactorPasskeyEnrolledEvent
-	AuthFactorPasskeyRemovedEvent       AuthFactorPasskeyRemovedEvent
-	AuthFactorPasskeyRenamedEvent       AuthFactorPasskeyRenamedEvent
-	AuthFactorPasswordSetEvent          AuthFactorPasswordSetEvent
-	AuthRequestCreatedEvent             AuthRequestCreatedEvent
-	AuthRequestExchangeFailedEvent      AuthRequestExchangeFailedEvent
-	AuthRequestRefusedEvent             AuthRequestRefusedEvent
-	AuthSSOAuthorizationFailedEvent     AuthSSOAuthorizationFailedEvent
-	AuthSSOExchangeFailedEvent          AuthSSOExchangeFailedEvent
-	AuthSSOExchangeSucceededEvent       AuthSSOExchangeSucceededEvent
-	AuthTokenIssuedEvent                AuthTokenIssuedEvent
-	AuthTokenRevokedEvent               AuthTokenRevokedEvent
-	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
-	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
-	BrandingCreatedEvent                BrandingCreatedEvent
-	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
-	ClaimCompletedEvent                 ClaimCompletedEvent
-	ConnectionCreatedEvent              ConnectionCreatedEvent
-	ConnectionIdentityLinkCreatedEvent  ConnectionIdentityLinkCreatedEvent
-	ConnectionIdentityLinkDeletedEvent  ConnectionIdentityLinkDeletedEvent
-	ConnectionUpdatedEvent              ConnectionUpdatedEvent
-	DeploymentCreatedEvent              DeploymentCreatedEvent
-	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
-	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
-	FlowdefCreatedEvent                 FlowdefCreatedEvent
-	FlowdefDeletedEvent                 FlowdefDeletedEvent
-	FlowdefUpdatedEvent                 FlowdefUpdatedEvent
-	InvitationAcceptedEvent             InvitationAcceptedEvent
-	InvitationCancelledEvent            InvitationCancelledEvent
-	InvitationCreatedEvent              InvitationCreatedEvent
-	InvitationRejectedEvent             InvitationRejectedEvent
-	OAuthSettingsCreatedEvent           OAuthSettingsCreatedEvent
-	OriginAddedEvent                    OriginAddedEvent
-	OriginRemovedEvent                  OriginRemovedEvent
-	PolicyCreatedEvent                  PolicyCreatedEvent
-	PolicyEvaluateAllowedEvent          PolicyEvaluateAllowedEvent
-	PolicyEvaluateDeniedEvent           PolicyEvaluateDeniedEvent
-	PolicyUpdatedEvent                  PolicyUpdatedEvent
-	PreviewRemovedEvent                 PreviewRemovedEvent
-	ProjectCreatedEvent                 ProjectCreatedEvent
-	ProjectDeletedEvent                 ProjectDeletedEvent
-	ProjectUpdatedEvent                 ProjectUpdatedEvent
-	ReleaseCreatedEvent                 ReleaseCreatedEvent
-	ReleaseRevokedEvent                 ReleaseRevokedEvent
-	RequestAPIEvent                     RequestAPIEvent
-	RoleAssignmentCreatedEvent          RoleAssignmentCreatedEvent
-	RoleAssignmentDeletedEvent          RoleAssignmentDeletedEvent
-	SchemaCreatedEvent                  SchemaCreatedEvent
-	SessionDeletedEvent                 SessionDeletedEvent
-	SessionEstablishedEvent             SessionEstablishedEvent
-	SessionExpiredEvent                 SessionExpiredEvent
-	TeamCreatedEvent                    TeamCreatedEvent
-	TeamDeactivatedEvent                TeamDeactivatedEvent
-	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
-	TeamUpdatedEvent                    TeamUpdatedEvent
-	UserCreateFailedEvent               UserCreateFailedEvent
-	UserCreatedEvent                    UserCreatedEvent
-	UserDeactivatedEvent                UserDeactivatedEvent
-	UserDeletedEvent                    UserDeletedEvent
-	UserUpdatedEvent                    UserUpdatedEvent
-	VariableRemovedEvent                VariableRemovedEvent
-	VariableSetEvent                    VariableSetEvent
+	Type                                    EventType
+	ApplicationClientSecretRotatedEvent     ApplicationClientSecretRotatedEvent
+	ApplicationCreatedEvent                 ApplicationCreatedEvent
+	ApplicationUpdatedEvent                 ApplicationUpdatedEvent
+	AuthAttemptCreatedEvent                 AuthAttemptCreatedEvent
+	AuthAttemptHandedOffEvent               AuthAttemptHandedOffEvent
+	AuthCheckFailedEvent                    AuthCheckFailedEvent
+	AuthCheckSucceededEvent                 AuthCheckSucceededEvent
+	AuthConsentGrantedEvent                 AuthConsentGrantedEvent
+	AuthFactorPasskeyEnrolledEvent          AuthFactorPasskeyEnrolledEvent
+	AuthFactorPasskeyEnrollmentRefusedEvent AuthFactorPasskeyEnrollmentRefusedEvent
+	AuthFactorPasskeyRemovedEvent           AuthFactorPasskeyRemovedEvent
+	AuthFactorPasskeyRenamedEvent           AuthFactorPasskeyRenamedEvent
+	AuthFactorPasswordSetEvent              AuthFactorPasswordSetEvent
+	AuthRequestCreatedEvent                 AuthRequestCreatedEvent
+	AuthRequestExchangeFailedEvent          AuthRequestExchangeFailedEvent
+	AuthRequestRefusedEvent                 AuthRequestRefusedEvent
+	AuthSSOAuthorizationFailedEvent         AuthSSOAuthorizationFailedEvent
+	AuthSSOExchangeFailedEvent              AuthSSOExchangeFailedEvent
+	AuthSSOExchangeSucceededEvent           AuthSSOExchangeSucceededEvent
+	AuthTokenIssuedEvent                    AuthTokenIssuedEvent
+	AuthTokenRevokedEvent                   AuthTokenRevokedEvent
+	AuthzDelegationCreatedEvent             AuthzDelegationCreatedEvent
+	AuthzDelegationRevokedEvent             AuthzDelegationRevokedEvent
+	BrandingCreatedEvent                    BrandingCreatedEvent
+	ClaimChallengeCreatedEvent              ClaimChallengeCreatedEvent
+	ClaimCompletedEvent                     ClaimCompletedEvent
+	ConnectionCreatedEvent                  ConnectionCreatedEvent
+	ConnectionIdentityLinkCreatedEvent      ConnectionIdentityLinkCreatedEvent
+	ConnectionIdentityLinkDeletedEvent      ConnectionIdentityLinkDeletedEvent
+	ConnectionUpdatedEvent                  ConnectionUpdatedEvent
+	DeploymentCreatedEvent                  DeploymentCreatedEvent
+	FlowSignupChallengeConsumedEvent        FlowSignupChallengeConsumedEvent
+	FlowSignupChallengeIssuedEvent          FlowSignupChallengeIssuedEvent
+	FlowdefCreatedEvent                     FlowdefCreatedEvent
+	FlowdefDeletedEvent                     FlowdefDeletedEvent
+	FlowdefUpdatedEvent                     FlowdefUpdatedEvent
+	InvitationAcceptedEvent                 InvitationAcceptedEvent
+	InvitationCancelledEvent                InvitationCancelledEvent
+	InvitationCreatedEvent                  InvitationCreatedEvent
+	InvitationRejectedEvent                 InvitationRejectedEvent
+	OAuthSettingsCreatedEvent               OAuthSettingsCreatedEvent
+	OriginAddedEvent                        OriginAddedEvent
+	OriginRemovedEvent                      OriginRemovedEvent
+	PolicyCreatedEvent                      PolicyCreatedEvent
+	PolicyEvaluateAllowedEvent              PolicyEvaluateAllowedEvent
+	PolicyEvaluateDeniedEvent               PolicyEvaluateDeniedEvent
+	PolicyUpdatedEvent                      PolicyUpdatedEvent
+	PreviewRemovedEvent                     PreviewRemovedEvent
+	ProjectCreatedEvent                     ProjectCreatedEvent
+	ProjectDeletedEvent                     ProjectDeletedEvent
+	ProjectUpdatedEvent                     ProjectUpdatedEvent
+	ReleaseCreatedEvent                     ReleaseCreatedEvent
+	ReleaseRevokedEvent                     ReleaseRevokedEvent
+	RequestAPIEvent                         RequestAPIEvent
+	RoleAssignmentCreatedEvent              RoleAssignmentCreatedEvent
+	RoleAssignmentDeletedEvent              RoleAssignmentDeletedEvent
+	SchemaCreatedEvent                      SchemaCreatedEvent
+	SessionDeletedEvent                     SessionDeletedEvent
+	SessionEstablishedEvent                 SessionEstablishedEvent
+	SessionExpiredEvent                     SessionExpiredEvent
+	TeamCreatedEvent                        TeamCreatedEvent
+	TeamDeactivatedEvent                    TeamDeactivatedEvent
+	TeamMembershipUpdatedEvent              TeamMembershipUpdatedEvent
+	TeamUpdatedEvent                        TeamUpdatedEvent
+	UserCreateFailedEvent                   UserCreateFailedEvent
+	UserCreatedEvent                        UserCreatedEvent
+	UserDeactivatedEvent                    UserDeactivatedEvent
+	UserDeletedEvent                        UserDeletedEvent
+	UserUpdatedEvent                        UserUpdatedEvent
+	VariableRemovedEvent                    VariableRemovedEvent
+	VariableSetEvent                        VariableSetEvent
 }
 
 // EventType is oneOf type of Event.
@@ -41340,76 +41912,77 @@ type EventType string
 
 // Possible values for EventType.
 const (
-	ApplicationClientSecretRotatedEventEvent EventType = "application.client_secret.rotated"
-	ApplicationCreatedEventEvent             EventType = "application.created"
-	ApplicationUpdatedEventEvent             EventType = "application.updated"
-	AuthAttemptCreatedEventEvent             EventType = "auth.attempt.created"
-	AuthAttemptHandedOffEventEvent           EventType = "auth.attempt.handed_off"
-	AuthCheckFailedEventEvent                EventType = "auth.check.failed"
-	AuthCheckSucceededEventEvent             EventType = "auth.check.succeeded"
-	AuthConsentGrantedEventEvent             EventType = "auth.consent.granted"
-	AuthFactorPasskeyEnrolledEventEvent      EventType = "auth.factor.passkey.enrolled"
-	AuthFactorPasskeyRemovedEventEvent       EventType = "auth.factor.passkey.removed"
-	AuthFactorPasskeyRenamedEventEvent       EventType = "auth.factor.passkey.renamed"
-	AuthFactorPasswordSetEventEvent          EventType = "auth.factor.password.set"
-	AuthRequestCreatedEventEvent             EventType = "auth.request.created"
-	AuthRequestExchangeFailedEventEvent      EventType = "auth.request.exchange.failed"
-	AuthRequestRefusedEventEvent             EventType = "auth.request.refused"
-	AuthSSOAuthorizationFailedEventEvent     EventType = "auth.sso.authorization.failed"
-	AuthSSOExchangeFailedEventEvent          EventType = "auth.sso.exchange.failed"
-	AuthSSOExchangeSucceededEventEvent       EventType = "auth.sso.exchange.succeeded"
-	AuthTokenIssuedEventEvent                EventType = "auth.token.issued"
-	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
-	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
-	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
-	BrandingCreatedEventEvent                EventType = "branding.created"
-	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
-	ClaimCompletedEventEvent                 EventType = "claim.completed"
-	ConnectionCreatedEventEvent              EventType = "connection.created"
-	ConnectionIdentityLinkCreatedEventEvent  EventType = "connection.identity_link.created"
-	ConnectionIdentityLinkDeletedEventEvent  EventType = "connection.identity_link.deleted"
-	ConnectionUpdatedEventEvent              EventType = "connection.updated"
-	DeploymentCreatedEventEvent              EventType = "deployment.created"
-	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
-	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
-	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
-	FlowdefDeletedEventEvent                 EventType = "flowdef.deleted"
-	FlowdefUpdatedEventEvent                 EventType = "flowdef.updated"
-	InvitationAcceptedEventEvent             EventType = "invitation.accepted"
-	InvitationCancelledEventEvent            EventType = "invitation.cancelled"
-	InvitationCreatedEventEvent              EventType = "invitation.created"
-	InvitationRejectedEventEvent             EventType = "invitation.rejected"
-	OAuthSettingsCreatedEventEvent           EventType = "oauth_settings.created"
-	OriginAddedEventEvent                    EventType = "origin.added"
-	OriginRemovedEventEvent                  EventType = "origin.removed"
-	PolicyCreatedEventEvent                  EventType = "policy.created"
-	PolicyEvaluateAllowedEventEvent          EventType = "policy.evaluate.allowed"
-	PolicyEvaluateDeniedEventEvent           EventType = "policy.evaluate.denied"
-	PolicyUpdatedEventEvent                  EventType = "policy.updated"
-	PreviewRemovedEventEvent                 EventType = "preview.removed"
-	ProjectCreatedEventEvent                 EventType = "project.created"
-	ProjectDeletedEventEvent                 EventType = "project.deleted"
-	ProjectUpdatedEventEvent                 EventType = "project.updated"
-	ReleaseCreatedEventEvent                 EventType = "release.created"
-	ReleaseRevokedEventEvent                 EventType = "release.revoked"
-	RequestAPIEventEvent                     EventType = "request.api"
-	RoleAssignmentCreatedEventEvent          EventType = "role_assignment.created"
-	RoleAssignmentDeletedEventEvent          EventType = "role_assignment.deleted"
-	SchemaCreatedEventEvent                  EventType = "schema.created"
-	SessionDeletedEventEvent                 EventType = "session.deleted"
-	SessionEstablishedEventEvent             EventType = "session.established"
-	SessionExpiredEventEvent                 EventType = "session.expired"
-	TeamCreatedEventEvent                    EventType = "team.created"
-	TeamDeactivatedEventEvent                EventType = "team.deactivated"
-	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
-	TeamUpdatedEventEvent                    EventType = "team.updated"
-	UserCreateFailedEventEvent               EventType = "user.create.failed"
-	UserCreatedEventEvent                    EventType = "user.created"
-	UserDeactivatedEventEvent                EventType = "user.deactivated"
-	UserDeletedEventEvent                    EventType = "user.deleted"
-	UserUpdatedEventEvent                    EventType = "user.updated"
-	VariableRemovedEventEvent                EventType = "variable.removed"
-	VariableSetEventEvent                    EventType = "variable.set"
+	ApplicationClientSecretRotatedEventEvent     EventType = "application.client_secret.rotated"
+	ApplicationCreatedEventEvent                 EventType = "application.created"
+	ApplicationUpdatedEventEvent                 EventType = "application.updated"
+	AuthAttemptCreatedEventEvent                 EventType = "auth.attempt.created"
+	AuthAttemptHandedOffEventEvent               EventType = "auth.attempt.handed_off"
+	AuthCheckFailedEventEvent                    EventType = "auth.check.failed"
+	AuthCheckSucceededEventEvent                 EventType = "auth.check.succeeded"
+	AuthConsentGrantedEventEvent                 EventType = "auth.consent.granted"
+	AuthFactorPasskeyEnrolledEventEvent          EventType = "auth.factor.passkey.enrolled"
+	AuthFactorPasskeyEnrollmentRefusedEventEvent EventType = "auth.factor.passkey.enrollment_refused"
+	AuthFactorPasskeyRemovedEventEvent           EventType = "auth.factor.passkey.removed"
+	AuthFactorPasskeyRenamedEventEvent           EventType = "auth.factor.passkey.renamed"
+	AuthFactorPasswordSetEventEvent              EventType = "auth.factor.password.set"
+	AuthRequestCreatedEventEvent                 EventType = "auth.request.created"
+	AuthRequestExchangeFailedEventEvent          EventType = "auth.request.exchange.failed"
+	AuthRequestRefusedEventEvent                 EventType = "auth.request.refused"
+	AuthSSOAuthorizationFailedEventEvent         EventType = "auth.sso.authorization.failed"
+	AuthSSOExchangeFailedEventEvent              EventType = "auth.sso.exchange.failed"
+	AuthSSOExchangeSucceededEventEvent           EventType = "auth.sso.exchange.succeeded"
+	AuthTokenIssuedEventEvent                    EventType = "auth.token.issued"
+	AuthTokenRevokedEventEvent                   EventType = "auth.token.revoked"
+	AuthzDelegationCreatedEventEvent             EventType = "authz.delegation.created"
+	AuthzDelegationRevokedEventEvent             EventType = "authz.delegation.revoked"
+	BrandingCreatedEventEvent                    EventType = "branding.created"
+	ClaimChallengeCreatedEventEvent              EventType = "claim.challenge_created"
+	ClaimCompletedEventEvent                     EventType = "claim.completed"
+	ConnectionCreatedEventEvent                  EventType = "connection.created"
+	ConnectionIdentityLinkCreatedEventEvent      EventType = "connection.identity_link.created"
+	ConnectionIdentityLinkDeletedEventEvent      EventType = "connection.identity_link.deleted"
+	ConnectionUpdatedEventEvent                  EventType = "connection.updated"
+	DeploymentCreatedEventEvent                  EventType = "deployment.created"
+	FlowSignupChallengeConsumedEventEvent        EventType = "flow.signup_challenge.consumed"
+	FlowSignupChallengeIssuedEventEvent          EventType = "flow.signup_challenge.issued"
+	FlowdefCreatedEventEvent                     EventType = "flowdef.created"
+	FlowdefDeletedEventEvent                     EventType = "flowdef.deleted"
+	FlowdefUpdatedEventEvent                     EventType = "flowdef.updated"
+	InvitationAcceptedEventEvent                 EventType = "invitation.accepted"
+	InvitationCancelledEventEvent                EventType = "invitation.cancelled"
+	InvitationCreatedEventEvent                  EventType = "invitation.created"
+	InvitationRejectedEventEvent                 EventType = "invitation.rejected"
+	OAuthSettingsCreatedEventEvent               EventType = "oauth_settings.created"
+	OriginAddedEventEvent                        EventType = "origin.added"
+	OriginRemovedEventEvent                      EventType = "origin.removed"
+	PolicyCreatedEventEvent                      EventType = "policy.created"
+	PolicyEvaluateAllowedEventEvent              EventType = "policy.evaluate.allowed"
+	PolicyEvaluateDeniedEventEvent               EventType = "policy.evaluate.denied"
+	PolicyUpdatedEventEvent                      EventType = "policy.updated"
+	PreviewRemovedEventEvent                     EventType = "preview.removed"
+	ProjectCreatedEventEvent                     EventType = "project.created"
+	ProjectDeletedEventEvent                     EventType = "project.deleted"
+	ProjectUpdatedEventEvent                     EventType = "project.updated"
+	ReleaseCreatedEventEvent                     EventType = "release.created"
+	ReleaseRevokedEventEvent                     EventType = "release.revoked"
+	RequestAPIEventEvent                         EventType = "request.api"
+	RoleAssignmentCreatedEventEvent              EventType = "role_assignment.created"
+	RoleAssignmentDeletedEventEvent              EventType = "role_assignment.deleted"
+	SchemaCreatedEventEvent                      EventType = "schema.created"
+	SessionDeletedEventEvent                     EventType = "session.deleted"
+	SessionEstablishedEventEvent                 EventType = "session.established"
+	SessionExpiredEventEvent                     EventType = "session.expired"
+	TeamCreatedEventEvent                        EventType = "team.created"
+	TeamDeactivatedEventEvent                    EventType = "team.deactivated"
+	TeamMembershipUpdatedEventEvent              EventType = "team.membership.updated"
+	TeamUpdatedEventEvent                        EventType = "team.updated"
+	UserCreateFailedEventEvent                   EventType = "user.create.failed"
+	UserCreatedEventEvent                        EventType = "user.created"
+	UserDeactivatedEventEvent                    EventType = "user.deactivated"
+	UserDeletedEventEvent                        EventType = "user.deleted"
+	UserUpdatedEventEvent                        EventType = "user.updated"
+	VariableRemovedEventEvent                    EventType = "variable.removed"
+	VariableSetEventEvent                        EventType = "variable.set"
 )
 
 // IsApplicationClientSecretRotatedEvent reports whether Event is ApplicationClientSecretRotatedEvent.
@@ -41441,6 +42014,11 @@ func (s Event) IsAuthConsentGrantedEvent() bool { return s.Type == AuthConsentGr
 // IsAuthFactorPasskeyEnrolledEvent reports whether Event is AuthFactorPasskeyEnrolledEvent.
 func (s Event) IsAuthFactorPasskeyEnrolledEvent() bool {
 	return s.Type == AuthFactorPasskeyEnrolledEventEvent
+}
+
+// IsAuthFactorPasskeyEnrollmentRefusedEvent reports whether Event is AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s Event) IsAuthFactorPasskeyEnrollmentRefusedEvent() bool {
+	return s.Type == AuthFactorPasskeyEnrollmentRefusedEventEvent
 }
 
 // IsAuthFactorPasskeyRemovedEvent reports whether Event is AuthFactorPasskeyRemovedEvent.
@@ -41834,6 +42412,27 @@ func (s Event) GetAuthFactorPasskeyEnrolledEvent() (v AuthFactorPasskeyEnrolledE
 func NewAuthFactorPasskeyEnrolledEventEvent(v AuthFactorPasskeyEnrolledEvent) Event {
 	var s Event
 	s.SetAuthFactorPasskeyEnrolledEvent(v)
+	return s
+}
+
+// SetAuthFactorPasskeyEnrollmentRefusedEvent sets Event to AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s *Event) SetAuthFactorPasskeyEnrollmentRefusedEvent(v AuthFactorPasskeyEnrollmentRefusedEvent) {
+	s.Type = AuthFactorPasskeyEnrollmentRefusedEventEvent
+	s.AuthFactorPasskeyEnrollmentRefusedEvent = v
+}
+
+// GetAuthFactorPasskeyEnrollmentRefusedEvent returns AuthFactorPasskeyEnrollmentRefusedEvent and true boolean if Event is AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s Event) GetAuthFactorPasskeyEnrollmentRefusedEvent() (v AuthFactorPasskeyEnrollmentRefusedEvent, ok bool) {
+	if !s.IsAuthFactorPasskeyEnrollmentRefusedEvent() {
+		return v, false
+	}
+	return s.AuthFactorPasskeyEnrollmentRefusedEvent, true
+}
+
+// NewAuthFactorPasskeyEnrollmentRefusedEventEvent returns new Event from AuthFactorPasskeyEnrollmentRefusedEvent.
+func NewAuthFactorPasskeyEnrollmentRefusedEventEvent(v AuthFactorPasskeyEnrollmentRefusedEvent) Event {
+	var s Event
+	s.SetAuthFactorPasskeyEnrollmentRefusedEvent(v)
 	return s
 }
 
@@ -76718,6 +77317,141 @@ func (o NilWebhookEvent6Entity) Or(d WebhookEvent6Entity) WebhookEvent6Entity {
 	return d
 }
 
+// NewNilWebhookEvent70Actor returns new NilWebhookEvent70Actor with value set to v.
+func NewNilWebhookEvent70Actor(v WebhookEvent70Actor) NilWebhookEvent70Actor {
+	return NilWebhookEvent70Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent70Actor is nullable WebhookEvent70Actor.
+type NilWebhookEvent70Actor struct {
+	Value WebhookEvent70Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent70Actor) SetTo(v WebhookEvent70Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent70Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent70Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent70Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent70Actor) Get() (v WebhookEvent70Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent70Actor) Or(d WebhookEvent70Actor) WebhookEvent70Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent70ActorType returns new NilWebhookEvent70ActorType with value set to v.
+func NewNilWebhookEvent70ActorType(v WebhookEvent70ActorType) NilWebhookEvent70ActorType {
+	return NilWebhookEvent70ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent70ActorType is nullable WebhookEvent70ActorType.
+type NilWebhookEvent70ActorType struct {
+	Value WebhookEvent70ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent70ActorType) SetTo(v WebhookEvent70ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent70ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent70ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent70ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent70ActorType) Get() (v WebhookEvent70ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent70ActorType) Or(d WebhookEvent70ActorType) WebhookEvent70ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent70Entity returns new NilWebhookEvent70Entity with value set to v.
+func NewNilWebhookEvent70Entity(v WebhookEvent70Entity) NilWebhookEvent70Entity {
+	return NilWebhookEvent70Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent70Entity is nullable WebhookEvent70Entity.
+type NilWebhookEvent70Entity struct {
+	Value WebhookEvent70Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent70Entity) SetTo(v WebhookEvent70Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent70Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent70Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent70Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent70Entity) Get() (v WebhookEvent70Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent70Entity) Or(d WebhookEvent70Entity) WebhookEvent70Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilWebhookEvent7Actor returns new NilWebhookEvent7Actor with value set to v.
 func NewNilWebhookEvent7Actor(v WebhookEvent7Actor) NilWebhookEvent7Actor {
 	return NilWebhookEvent7Actor{
@@ -79564,6 +80298,52 @@ func (o OptAuthFactorPasskeyEnrolledEventDelegationType) Get() (v AuthFactorPass
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthFactorPasskeyEnrolledEventDelegationType) Or(d AuthFactorPasskeyEnrolledEventDelegationType) AuthFactorPasskeyEnrolledEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthFactorPasskeyEnrollmentRefusedEventDelegationType returns new OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType with value set to v.
+func NewOptAuthFactorPasskeyEnrollmentRefusedEventDelegationType(v AuthFactorPasskeyEnrollmentRefusedEventDelegationType) OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType is optional AuthFactorPasskeyEnrollmentRefusedEventDelegationType.
+type OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType struct {
+	Value AuthFactorPasskeyEnrollmentRefusedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType was set.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Reset() {
+	var v AuthFactorPasskeyEnrollmentRefusedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) SetTo(v AuthFactorPasskeyEnrollmentRefusedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Get() (v AuthFactorPasskeyEnrollmentRefusedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Or(d AuthFactorPasskeyEnrollmentRefusedEventDelegationType) AuthFactorPasskeyEnrollmentRefusedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -88686,6 +89466,74 @@ func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Get() (v AuthFactorPasske
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Or(d AuthFactorPasskeyEnrolledEventActorType) AuthFactorPasskeyEnrolledEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthFactorPasskeyEnrollmentRefusedEventActorType returns new OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType with value set to v.
+func NewOptNilAuthFactorPasskeyEnrollmentRefusedEventActorType(v AuthFactorPasskeyEnrollmentRefusedEventActorType) OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType is optional nullable AuthFactorPasskeyEnrollmentRefusedEventActorType.
+type OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType struct {
+	Value AuthFactorPasskeyEnrollmentRefusedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType was set.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Reset() {
+	var v AuthFactorPasskeyEnrollmentRefusedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) SetTo(v AuthFactorPasskeyEnrollmentRefusedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthFactorPasskeyEnrollmentRefusedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Get() (v AuthFactorPasskeyEnrollmentRefusedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Or(d AuthFactorPasskeyEnrollmentRefusedEventActorType) AuthFactorPasskeyEnrollmentRefusedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -147887,6 +148735,7 @@ type WebhookEvent struct {
 	WebhookEvent67 WebhookEvent67
 	WebhookEvent68 WebhookEvent68
 	WebhookEvent69 WebhookEvent69
+	WebhookEvent70 WebhookEvent70
 }
 
 // WebhookEventType is oneOf type of WebhookEvent.
@@ -147903,67 +148752,68 @@ const (
 	WebhookEvent6WebhookEvent  WebhookEventType = "auth.check.succeeded"
 	WebhookEvent7WebhookEvent  WebhookEventType = "auth.consent.granted"
 	WebhookEvent8WebhookEvent  WebhookEventType = "auth.factor.passkey.enrolled"
-	WebhookEvent9WebhookEvent  WebhookEventType = "auth.factor.passkey.removed"
-	WebhookEvent10WebhookEvent WebhookEventType = "auth.factor.passkey.renamed"
-	WebhookEvent11WebhookEvent WebhookEventType = "auth.factor.password.set"
-	WebhookEvent12WebhookEvent WebhookEventType = "auth.request.created"
-	WebhookEvent13WebhookEvent WebhookEventType = "auth.request.exchange.failed"
-	WebhookEvent14WebhookEvent WebhookEventType = "auth.request.refused"
-	WebhookEvent15WebhookEvent WebhookEventType = "auth.sso.authorization.failed"
-	WebhookEvent16WebhookEvent WebhookEventType = "auth.sso.exchange.failed"
-	WebhookEvent17WebhookEvent WebhookEventType = "auth.sso.exchange.succeeded"
-	WebhookEvent18WebhookEvent WebhookEventType = "auth.token.issued"
-	WebhookEvent19WebhookEvent WebhookEventType = "auth.token.revoked"
-	WebhookEvent20WebhookEvent WebhookEventType = "authz.delegation.created"
-	WebhookEvent21WebhookEvent WebhookEventType = "authz.delegation.revoked"
-	WebhookEvent22WebhookEvent WebhookEventType = "branding.created"
-	WebhookEvent23WebhookEvent WebhookEventType = "claim.challenge_created"
-	WebhookEvent24WebhookEvent WebhookEventType = "claim.completed"
-	WebhookEvent25WebhookEvent WebhookEventType = "connection.created"
-	WebhookEvent26WebhookEvent WebhookEventType = "connection.identity_link.created"
-	WebhookEvent27WebhookEvent WebhookEventType = "connection.identity_link.deleted"
-	WebhookEvent28WebhookEvent WebhookEventType = "connection.updated"
-	WebhookEvent29WebhookEvent WebhookEventType = "deployment.created"
-	WebhookEvent30WebhookEvent WebhookEventType = "flow.signup_challenge.consumed"
-	WebhookEvent31WebhookEvent WebhookEventType = "flow.signup_challenge.issued"
-	WebhookEvent32WebhookEvent WebhookEventType = "flowdef.created"
-	WebhookEvent33WebhookEvent WebhookEventType = "flowdef.deleted"
-	WebhookEvent34WebhookEvent WebhookEventType = "flowdef.updated"
-	WebhookEvent35WebhookEvent WebhookEventType = "invitation.accepted"
-	WebhookEvent36WebhookEvent WebhookEventType = "invitation.cancelled"
-	WebhookEvent37WebhookEvent WebhookEventType = "invitation.created"
-	WebhookEvent38WebhookEvent WebhookEventType = "invitation.rejected"
-	WebhookEvent39WebhookEvent WebhookEventType = "oauth_settings.created"
-	WebhookEvent40WebhookEvent WebhookEventType = "origin.added"
-	WebhookEvent41WebhookEvent WebhookEventType = "origin.removed"
-	WebhookEvent42WebhookEvent WebhookEventType = "policy.created"
-	WebhookEvent43WebhookEvent WebhookEventType = "policy.evaluate.allowed"
-	WebhookEvent44WebhookEvent WebhookEventType = "policy.evaluate.denied"
-	WebhookEvent45WebhookEvent WebhookEventType = "policy.updated"
-	WebhookEvent46WebhookEvent WebhookEventType = "preview.removed"
-	WebhookEvent47WebhookEvent WebhookEventType = "project.created"
-	WebhookEvent48WebhookEvent WebhookEventType = "project.deleted"
-	WebhookEvent49WebhookEvent WebhookEventType = "project.updated"
-	WebhookEvent50WebhookEvent WebhookEventType = "release.created"
-	WebhookEvent51WebhookEvent WebhookEventType = "release.revoked"
-	WebhookEvent52WebhookEvent WebhookEventType = "request.api"
-	WebhookEvent53WebhookEvent WebhookEventType = "role_assignment.created"
-	WebhookEvent54WebhookEvent WebhookEventType = "role_assignment.deleted"
-	WebhookEvent55WebhookEvent WebhookEventType = "schema.created"
-	WebhookEvent56WebhookEvent WebhookEventType = "session.deleted"
-	WebhookEvent57WebhookEvent WebhookEventType = "session.established"
-	WebhookEvent58WebhookEvent WebhookEventType = "session.expired"
-	WebhookEvent59WebhookEvent WebhookEventType = "team.created"
-	WebhookEvent60WebhookEvent WebhookEventType = "team.deactivated"
-	WebhookEvent61WebhookEvent WebhookEventType = "team.membership.updated"
-	WebhookEvent62WebhookEvent WebhookEventType = "team.updated"
-	WebhookEvent63WebhookEvent WebhookEventType = "user.create.failed"
-	WebhookEvent64WebhookEvent WebhookEventType = "user.created"
-	WebhookEvent65WebhookEvent WebhookEventType = "user.deactivated"
-	WebhookEvent66WebhookEvent WebhookEventType = "user.deleted"
-	WebhookEvent67WebhookEvent WebhookEventType = "user.updated"
-	WebhookEvent68WebhookEvent WebhookEventType = "variable.removed"
-	WebhookEvent69WebhookEvent WebhookEventType = "variable.set"
+	WebhookEvent9WebhookEvent  WebhookEventType = "auth.factor.passkey.enrollment_refused"
+	WebhookEvent10WebhookEvent WebhookEventType = "auth.factor.passkey.removed"
+	WebhookEvent11WebhookEvent WebhookEventType = "auth.factor.passkey.renamed"
+	WebhookEvent12WebhookEvent WebhookEventType = "auth.factor.password.set"
+	WebhookEvent13WebhookEvent WebhookEventType = "auth.request.created"
+	WebhookEvent14WebhookEvent WebhookEventType = "auth.request.exchange.failed"
+	WebhookEvent15WebhookEvent WebhookEventType = "auth.request.refused"
+	WebhookEvent16WebhookEvent WebhookEventType = "auth.sso.authorization.failed"
+	WebhookEvent17WebhookEvent WebhookEventType = "auth.sso.exchange.failed"
+	WebhookEvent18WebhookEvent WebhookEventType = "auth.sso.exchange.succeeded"
+	WebhookEvent19WebhookEvent WebhookEventType = "auth.token.issued"
+	WebhookEvent20WebhookEvent WebhookEventType = "auth.token.revoked"
+	WebhookEvent21WebhookEvent WebhookEventType = "authz.delegation.created"
+	WebhookEvent22WebhookEvent WebhookEventType = "authz.delegation.revoked"
+	WebhookEvent23WebhookEvent WebhookEventType = "branding.created"
+	WebhookEvent24WebhookEvent WebhookEventType = "claim.challenge_created"
+	WebhookEvent25WebhookEvent WebhookEventType = "claim.completed"
+	WebhookEvent26WebhookEvent WebhookEventType = "connection.created"
+	WebhookEvent27WebhookEvent WebhookEventType = "connection.identity_link.created"
+	WebhookEvent28WebhookEvent WebhookEventType = "connection.identity_link.deleted"
+	WebhookEvent29WebhookEvent WebhookEventType = "connection.updated"
+	WebhookEvent30WebhookEvent WebhookEventType = "deployment.created"
+	WebhookEvent31WebhookEvent WebhookEventType = "flow.signup_challenge.consumed"
+	WebhookEvent32WebhookEvent WebhookEventType = "flow.signup_challenge.issued"
+	WebhookEvent33WebhookEvent WebhookEventType = "flowdef.created"
+	WebhookEvent34WebhookEvent WebhookEventType = "flowdef.deleted"
+	WebhookEvent35WebhookEvent WebhookEventType = "flowdef.updated"
+	WebhookEvent36WebhookEvent WebhookEventType = "invitation.accepted"
+	WebhookEvent37WebhookEvent WebhookEventType = "invitation.cancelled"
+	WebhookEvent38WebhookEvent WebhookEventType = "invitation.created"
+	WebhookEvent39WebhookEvent WebhookEventType = "invitation.rejected"
+	WebhookEvent40WebhookEvent WebhookEventType = "oauth_settings.created"
+	WebhookEvent41WebhookEvent WebhookEventType = "origin.added"
+	WebhookEvent42WebhookEvent WebhookEventType = "origin.removed"
+	WebhookEvent43WebhookEvent WebhookEventType = "policy.created"
+	WebhookEvent44WebhookEvent WebhookEventType = "policy.evaluate.allowed"
+	WebhookEvent45WebhookEvent WebhookEventType = "policy.evaluate.denied"
+	WebhookEvent46WebhookEvent WebhookEventType = "policy.updated"
+	WebhookEvent47WebhookEvent WebhookEventType = "preview.removed"
+	WebhookEvent48WebhookEvent WebhookEventType = "project.created"
+	WebhookEvent49WebhookEvent WebhookEventType = "project.deleted"
+	WebhookEvent50WebhookEvent WebhookEventType = "project.updated"
+	WebhookEvent51WebhookEvent WebhookEventType = "release.created"
+	WebhookEvent52WebhookEvent WebhookEventType = "release.revoked"
+	WebhookEvent53WebhookEvent WebhookEventType = "request.api"
+	WebhookEvent54WebhookEvent WebhookEventType = "role_assignment.created"
+	WebhookEvent55WebhookEvent WebhookEventType = "role_assignment.deleted"
+	WebhookEvent56WebhookEvent WebhookEventType = "schema.created"
+	WebhookEvent57WebhookEvent WebhookEventType = "session.deleted"
+	WebhookEvent58WebhookEvent WebhookEventType = "session.established"
+	WebhookEvent59WebhookEvent WebhookEventType = "session.expired"
+	WebhookEvent60WebhookEvent WebhookEventType = "team.created"
+	WebhookEvent61WebhookEvent WebhookEventType = "team.deactivated"
+	WebhookEvent62WebhookEvent WebhookEventType = "team.membership.updated"
+	WebhookEvent63WebhookEvent WebhookEventType = "team.updated"
+	WebhookEvent64WebhookEvent WebhookEventType = "user.create.failed"
+	WebhookEvent65WebhookEvent WebhookEventType = "user.created"
+	WebhookEvent66WebhookEvent WebhookEventType = "user.deactivated"
+	WebhookEvent67WebhookEvent WebhookEventType = "user.deleted"
+	WebhookEvent68WebhookEvent WebhookEventType = "user.updated"
+	WebhookEvent69WebhookEvent WebhookEventType = "variable.removed"
+	WebhookEvent70WebhookEvent WebhookEventType = "variable.set"
 )
 
 // IsWebhookEvent0 reports whether WebhookEvent is WebhookEvent0.
@@ -148175,6 +149025,9 @@ func (s WebhookEvent) IsWebhookEvent68() bool { return s.Type == WebhookEvent68W
 
 // IsWebhookEvent69 reports whether WebhookEvent is WebhookEvent69.
 func (s WebhookEvent) IsWebhookEvent69() bool { return s.Type == WebhookEvent69WebhookEvent }
+
+// IsWebhookEvent70 reports whether WebhookEvent is WebhookEvent70.
+func (s WebhookEvent) IsWebhookEvent70() bool { return s.Type == WebhookEvent70WebhookEvent }
 
 // SetWebhookEvent0 sets WebhookEvent to WebhookEvent0.
 func (s *WebhookEvent) SetWebhookEvent0(v WebhookEvent0) {
@@ -149646,6 +150499,27 @@ func NewWebhookEvent69WebhookEvent(v WebhookEvent69) WebhookEvent {
 	return s
 }
 
+// SetWebhookEvent70 sets WebhookEvent to WebhookEvent70.
+func (s *WebhookEvent) SetWebhookEvent70(v WebhookEvent70) {
+	s.Type = WebhookEvent70WebhookEvent
+	s.WebhookEvent70 = v
+}
+
+// GetWebhookEvent70 returns WebhookEvent70 and true boolean if WebhookEvent is WebhookEvent70.
+func (s WebhookEvent) GetWebhookEvent70() (v WebhookEvent70, ok bool) {
+	if !s.IsWebhookEvent70() {
+		return v, false
+	}
+	return s.WebhookEvent70, true
+}
+
+// NewWebhookEvent70WebhookEvent returns new WebhookEvent from WebhookEvent70.
+func NewWebhookEvent70WebhookEvent(v WebhookEvent70) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent70(v)
+	return s
+}
+
 // Merged schema.
 type WebhookEvent0 struct {
 	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
@@ -150359,8 +151233,8 @@ type WebhookEvent12 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent12Entity   `json:"entity"`
-	Data   AuthRequestCreatedPayload `json:"data"`
+	Entity NilWebhookEvent12Entity `json:"entity"`
+	Data   AuthFactorPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -150394,7 +151268,7 @@ func (s *WebhookEvent12) GetEntity() NilWebhookEvent12Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent12) GetData() AuthRequestCreatedPayload {
+func (s *WebhookEvent12) GetData() AuthFactorPayload {
 	return s.Data
 }
 
@@ -150429,7 +151303,7 @@ func (s *WebhookEvent12) SetEntity(val NilWebhookEvent12Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent12) SetData(val AuthRequestCreatedPayload) {
+func (s *WebhookEvent12) SetData(val AuthFactorPayload) {
 	s.Data = val
 }
 
@@ -150560,8 +151434,8 @@ type WebhookEvent13 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent13Entity          `json:"entity"`
-	Data   AuthRequestExchangeFailedPayload `json:"data"`
+	Entity NilWebhookEvent13Entity   `json:"entity"`
+	Data   AuthRequestCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -150595,7 +151469,7 @@ func (s *WebhookEvent13) GetEntity() NilWebhookEvent13Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent13) GetData() AuthRequestExchangeFailedPayload {
+func (s *WebhookEvent13) GetData() AuthRequestCreatedPayload {
 	return s.Data
 }
 
@@ -150630,7 +151504,7 @@ func (s *WebhookEvent13) SetEntity(val NilWebhookEvent13Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent13) SetData(val AuthRequestExchangeFailedPayload) {
+func (s *WebhookEvent13) SetData(val AuthRequestCreatedPayload) {
 	s.Data = val
 }
 
@@ -150761,8 +151635,8 @@ type WebhookEvent14 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent14Entity   `json:"entity"`
-	Data   AuthRequestRefusedPayload `json:"data"`
+	Entity NilWebhookEvent14Entity          `json:"entity"`
+	Data   AuthRequestExchangeFailedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -150796,7 +151670,7 @@ func (s *WebhookEvent14) GetEntity() NilWebhookEvent14Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent14) GetData() AuthRequestRefusedPayload {
+func (s *WebhookEvent14) GetData() AuthRequestExchangeFailedPayload {
 	return s.Data
 }
 
@@ -150831,7 +151705,7 @@ func (s *WebhookEvent14) SetEntity(val NilWebhookEvent14Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent14) SetData(val AuthRequestRefusedPayload) {
+func (s *WebhookEvent14) SetData(val AuthRequestExchangeFailedPayload) {
 	s.Data = val
 }
 
@@ -150962,8 +151836,8 @@ type WebhookEvent15 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent15Entity `json:"entity"`
-	Data   AuthCheckPayload        `json:"data"`
+	Entity NilWebhookEvent15Entity   `json:"entity"`
+	Data   AuthRequestRefusedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -150997,7 +151871,7 @@ func (s *WebhookEvent15) GetEntity() NilWebhookEvent15Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent15) GetData() AuthCheckPayload {
+func (s *WebhookEvent15) GetData() AuthRequestRefusedPayload {
 	return s.Data
 }
 
@@ -151032,7 +151906,7 @@ func (s *WebhookEvent15) SetEntity(val NilWebhookEvent15Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent15) SetData(val AuthCheckPayload) {
+func (s *WebhookEvent15) SetData(val AuthRequestRefusedPayload) {
 	s.Data = val
 }
 
@@ -151566,7 +152440,7 @@ type WebhookEvent18 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent18Entity `json:"entity"`
-	Data   AuthTokenIssuedPayload  `json:"data"`
+	Data   AuthCheckPayload        `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -151600,7 +152474,7 @@ func (s *WebhookEvent18) GetEntity() NilWebhookEvent18Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent18) GetData() AuthTokenIssuedPayload {
+func (s *WebhookEvent18) GetData() AuthCheckPayload {
 	return s.Data
 }
 
@@ -151635,7 +152509,7 @@ func (s *WebhookEvent18) SetEntity(val NilWebhookEvent18Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent18) SetData(val AuthTokenIssuedPayload) {
+func (s *WebhookEvent18) SetData(val AuthCheckPayload) {
 	s.Data = val
 }
 
@@ -151767,7 +152641,7 @@ type WebhookEvent19 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent19Entity `json:"entity"`
-	Data   AuthTokenRevokedPayload `json:"data"`
+	Data   AuthTokenIssuedPayload  `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -151801,7 +152675,7 @@ func (s *WebhookEvent19) GetEntity() NilWebhookEvent19Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent19) GetData() AuthTokenRevokedPayload {
+func (s *WebhookEvent19) GetData() AuthTokenIssuedPayload {
 	return s.Data
 }
 
@@ -151836,7 +152710,7 @@ func (s *WebhookEvent19) SetEntity(val NilWebhookEvent19Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent19) SetData(val AuthTokenRevokedPayload) {
+func (s *WebhookEvent19) SetData(val AuthTokenIssuedPayload) {
 	s.Data = val
 }
 
@@ -152168,8 +153042,8 @@ type WebhookEvent20 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent20Entity       `json:"entity"`
-	Data   AuthzDelegationCreatedPayload `json:"data"`
+	Entity NilWebhookEvent20Entity `json:"entity"`
+	Data   AuthTokenRevokedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -152203,7 +153077,7 @@ func (s *WebhookEvent20) GetEntity() NilWebhookEvent20Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent20) GetData() AuthzDelegationCreatedPayload {
+func (s *WebhookEvent20) GetData() AuthTokenRevokedPayload {
 	return s.Data
 }
 
@@ -152238,7 +153112,7 @@ func (s *WebhookEvent20) SetEntity(val NilWebhookEvent20Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent20) SetData(val AuthzDelegationCreatedPayload) {
+func (s *WebhookEvent20) SetData(val AuthTokenRevokedPayload) {
 	s.Data = val
 }
 
@@ -152370,7 +153244,7 @@ type WebhookEvent21 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent21Entity       `json:"entity"`
-	Data   AuthzDelegationRevokedPayload `json:"data"`
+	Data   AuthzDelegationCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -152404,7 +153278,7 @@ func (s *WebhookEvent21) GetEntity() NilWebhookEvent21Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent21) GetData() AuthzDelegationRevokedPayload {
+func (s *WebhookEvent21) GetData() AuthzDelegationCreatedPayload {
 	return s.Data
 }
 
@@ -152439,7 +153313,7 @@ func (s *WebhookEvent21) SetEntity(val NilWebhookEvent21Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent21) SetData(val AuthzDelegationRevokedPayload) {
+func (s *WebhookEvent21) SetData(val AuthzDelegationCreatedPayload) {
 	s.Data = val
 }
 
@@ -152570,8 +153444,8 @@ type WebhookEvent22 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent22Entity `json:"entity"`
-	Data   BrandingCreatedPayload  `json:"data"`
+	Entity NilWebhookEvent22Entity       `json:"entity"`
+	Data   AuthzDelegationRevokedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -152605,7 +153479,7 @@ func (s *WebhookEvent22) GetEntity() NilWebhookEvent22Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent22) GetData() BrandingCreatedPayload {
+func (s *WebhookEvent22) GetData() AuthzDelegationRevokedPayload {
 	return s.Data
 }
 
@@ -152640,7 +153514,7 @@ func (s *WebhookEvent22) SetEntity(val NilWebhookEvent22Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent22) SetData(val BrandingCreatedPayload) {
+func (s *WebhookEvent22) SetData(val AuthzDelegationRevokedPayload) {
 	s.Data = val
 }
 
@@ -152771,8 +153645,8 @@ type WebhookEvent23 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent23Entity      `json:"entity"`
-	Data   ClaimChallengeCreatedPayload `json:"data"`
+	Entity NilWebhookEvent23Entity `json:"entity"`
+	Data   BrandingCreatedPayload  `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -152806,7 +153680,7 @@ func (s *WebhookEvent23) GetEntity() NilWebhookEvent23Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent23) GetData() ClaimChallengeCreatedPayload {
+func (s *WebhookEvent23) GetData() BrandingCreatedPayload {
 	return s.Data
 }
 
@@ -152841,7 +153715,7 @@ func (s *WebhookEvent23) SetEntity(val NilWebhookEvent23Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent23) SetData(val ClaimChallengeCreatedPayload) {
+func (s *WebhookEvent23) SetData(val BrandingCreatedPayload) {
 	s.Data = val
 }
 
@@ -152972,8 +153846,8 @@ type WebhookEvent24 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent24Entity `json:"entity"`
-	Data   ClaimCompletedPayload   `json:"data"`
+	Entity NilWebhookEvent24Entity      `json:"entity"`
+	Data   ClaimChallengeCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -153007,7 +153881,7 @@ func (s *WebhookEvent24) GetEntity() NilWebhookEvent24Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent24) GetData() ClaimCompletedPayload {
+func (s *WebhookEvent24) GetData() ClaimChallengeCreatedPayload {
 	return s.Data
 }
 
@@ -153042,7 +153916,7 @@ func (s *WebhookEvent24) SetEntity(val NilWebhookEvent24Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent24) SetData(val ClaimCompletedPayload) {
+func (s *WebhookEvent24) SetData(val ClaimChallengeCreatedPayload) {
 	s.Data = val
 }
 
@@ -153174,7 +154048,7 @@ type WebhookEvent25 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent25Entity `json:"entity"`
-	Data   ConnectionPayload       `json:"data"`
+	Data   ClaimCompletedPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -153208,7 +154082,7 @@ func (s *WebhookEvent25) GetEntity() NilWebhookEvent25Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent25) GetData() ConnectionPayload {
+func (s *WebhookEvent25) GetData() ClaimCompletedPayload {
 	return s.Data
 }
 
@@ -153243,7 +154117,7 @@ func (s *WebhookEvent25) SetEntity(val NilWebhookEvent25Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent25) SetData(val ConnectionPayload) {
+func (s *WebhookEvent25) SetData(val ClaimCompletedPayload) {
 	s.Data = val
 }
 
@@ -153374,8 +154248,8 @@ type WebhookEvent26 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent26Entity              `json:"entity"`
-	Data   ConnectionIdentityLinkCreatedPayload `json:"data"`
+	Entity NilWebhookEvent26Entity `json:"entity"`
+	Data   ConnectionPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -153409,7 +154283,7 @@ func (s *WebhookEvent26) GetEntity() NilWebhookEvent26Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent26) GetData() ConnectionIdentityLinkCreatedPayload {
+func (s *WebhookEvent26) GetData() ConnectionPayload {
 	return s.Data
 }
 
@@ -153444,7 +154318,7 @@ func (s *WebhookEvent26) SetEntity(val NilWebhookEvent26Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent26) SetData(val ConnectionIdentityLinkCreatedPayload) {
+func (s *WebhookEvent26) SetData(val ConnectionPayload) {
 	s.Data = val
 }
 
@@ -153576,7 +154450,7 @@ type WebhookEvent27 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent27Entity              `json:"entity"`
-	Data   ConnectionIdentityLinkDeletedPayload `json:"data"`
+	Data   ConnectionIdentityLinkCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -153610,7 +154484,7 @@ func (s *WebhookEvent27) GetEntity() NilWebhookEvent27Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent27) GetData() ConnectionIdentityLinkDeletedPayload {
+func (s *WebhookEvent27) GetData() ConnectionIdentityLinkCreatedPayload {
 	return s.Data
 }
 
@@ -153645,7 +154519,7 @@ func (s *WebhookEvent27) SetEntity(val NilWebhookEvent27Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent27) SetData(val ConnectionIdentityLinkDeletedPayload) {
+func (s *WebhookEvent27) SetData(val ConnectionIdentityLinkCreatedPayload) {
 	s.Data = val
 }
 
@@ -153776,8 +154650,8 @@ type WebhookEvent28 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent28Entity `json:"entity"`
-	Data   ConnectionPayload       `json:"data"`
+	Entity NilWebhookEvent28Entity              `json:"entity"`
+	Data   ConnectionIdentityLinkDeletedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -153811,7 +154685,7 @@ func (s *WebhookEvent28) GetEntity() NilWebhookEvent28Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent28) GetData() ConnectionPayload {
+func (s *WebhookEvent28) GetData() ConnectionIdentityLinkDeletedPayload {
 	return s.Data
 }
 
@@ -153846,7 +154720,7 @@ func (s *WebhookEvent28) SetEntity(val NilWebhookEvent28Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent28) SetData(val ConnectionPayload) {
+func (s *WebhookEvent28) SetData(val ConnectionIdentityLinkDeletedPayload) {
 	s.Data = val
 }
 
@@ -153977,8 +154851,8 @@ type WebhookEvent29 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent29Entity  `json:"entity"`
-	Data   DeploymentCreatedPayload `json:"data"`
+	Entity NilWebhookEvent29Entity `json:"entity"`
+	Data   ConnectionPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -154012,7 +154886,7 @@ func (s *WebhookEvent29) GetEntity() NilWebhookEvent29Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent29) GetData() DeploymentCreatedPayload {
+func (s *WebhookEvent29) GetData() ConnectionPayload {
 	return s.Data
 }
 
@@ -154047,7 +154921,7 @@ func (s *WebhookEvent29) SetEntity(val NilWebhookEvent29Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent29) SetData(val DeploymentCreatedPayload) {
+func (s *WebhookEvent29) SetData(val ConnectionPayload) {
 	s.Data = val
 }
 
@@ -154379,8 +155253,8 @@ type WebhookEvent30 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent30Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Entity NilWebhookEvent30Entity  `json:"entity"`
+	Data   DeploymentCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -154414,7 +155288,7 @@ func (s *WebhookEvent30) GetEntity() NilWebhookEvent30Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent30) GetData() EmptyEventPayload {
+func (s *WebhookEvent30) GetData() DeploymentCreatedPayload {
 	return s.Data
 }
 
@@ -154449,7 +155323,7 @@ func (s *WebhookEvent30) SetEntity(val NilWebhookEvent30Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent30) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent30) SetData(val DeploymentCreatedPayload) {
 	s.Data = val
 }
 
@@ -154782,7 +155656,7 @@ type WebhookEvent32 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent32Entity `json:"entity"`
-	Data   FlowdefPayload          `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -154816,7 +155690,7 @@ func (s *WebhookEvent32) GetEntity() NilWebhookEvent32Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent32) GetData() FlowdefPayload {
+func (s *WebhookEvent32) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -154851,7 +155725,7 @@ func (s *WebhookEvent32) SetEntity(val NilWebhookEvent32Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent32) SetData(val FlowdefPayload) {
+func (s *WebhookEvent32) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -154965,8 +155839,6 @@ func (s *WebhookEvent32Entity) SetID(val NilString) {
 }
 
 // Merged schema.
-//
-// Deprecated: schema marks this type as deprecated.
 type WebhookEvent33 struct {
 	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
 	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
@@ -154985,7 +155857,7 @@ type WebhookEvent33 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent33Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   FlowdefPayload          `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -155019,7 +155891,7 @@ func (s *WebhookEvent33) GetEntity() NilWebhookEvent33Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent33) GetData() EmptyEventPayload {
+func (s *WebhookEvent33) GetData() FlowdefPayload {
 	return s.Data
 }
 
@@ -155054,7 +155926,7 @@ func (s *WebhookEvent33) SetEntity(val NilWebhookEvent33Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent33) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent33) SetData(val FlowdefPayload) {
 	s.Data = val
 }
 
@@ -155188,7 +156060,7 @@ type WebhookEvent34 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent34Entity `json:"entity"`
-	Data   FlowdefPayload          `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -155222,7 +156094,7 @@ func (s *WebhookEvent34) GetEntity() NilWebhookEvent34Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent34) GetData() FlowdefPayload {
+func (s *WebhookEvent34) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -155257,7 +156129,7 @@ func (s *WebhookEvent34) SetEntity(val NilWebhookEvent34Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent34) SetData(val FlowdefPayload) {
+func (s *WebhookEvent34) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -155371,6 +156243,8 @@ func (s *WebhookEvent34Entity) SetID(val NilString) {
 }
 
 // Merged schema.
+//
+// Deprecated: schema marks this type as deprecated.
 type WebhookEvent35 struct {
 	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
 	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
@@ -155388,8 +156262,8 @@ type WebhookEvent35 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent35Entity   `json:"entity"`
-	Data   InvitationAcceptedPayload `json:"data"`
+	Entity NilWebhookEvent35Entity `json:"entity"`
+	Data   FlowdefPayload          `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -155423,7 +156297,7 @@ func (s *WebhookEvent35) GetEntity() NilWebhookEvent35Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent35) GetData() InvitationAcceptedPayload {
+func (s *WebhookEvent35) GetData() FlowdefPayload {
 	return s.Data
 }
 
@@ -155458,7 +156332,7 @@ func (s *WebhookEvent35) SetEntity(val NilWebhookEvent35Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent35) SetData(val InvitationAcceptedPayload) {
+func (s *WebhookEvent35) SetData(val FlowdefPayload) {
 	s.Data = val
 }
 
@@ -155589,8 +156463,8 @@ type WebhookEvent36 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent36Entity    `json:"entity"`
-	Data   InvitationCancelledPayload `json:"data"`
+	Entity NilWebhookEvent36Entity   `json:"entity"`
+	Data   InvitationAcceptedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -155624,7 +156498,7 @@ func (s *WebhookEvent36) GetEntity() NilWebhookEvent36Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent36) GetData() InvitationCancelledPayload {
+func (s *WebhookEvent36) GetData() InvitationAcceptedPayload {
 	return s.Data
 }
 
@@ -155659,7 +156533,7 @@ func (s *WebhookEvent36) SetEntity(val NilWebhookEvent36Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent36) SetData(val InvitationCancelledPayload) {
+func (s *WebhookEvent36) SetData(val InvitationAcceptedPayload) {
 	s.Data = val
 }
 
@@ -155790,8 +156664,8 @@ type WebhookEvent37 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent37Entity  `json:"entity"`
-	Data   InvitationCreatedPayload `json:"data"`
+	Entity NilWebhookEvent37Entity    `json:"entity"`
+	Data   InvitationCancelledPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -155825,7 +156699,7 @@ func (s *WebhookEvent37) GetEntity() NilWebhookEvent37Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent37) GetData() InvitationCreatedPayload {
+func (s *WebhookEvent37) GetData() InvitationCancelledPayload {
 	return s.Data
 }
 
@@ -155860,7 +156734,7 @@ func (s *WebhookEvent37) SetEntity(val NilWebhookEvent37Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent37) SetData(val InvitationCreatedPayload) {
+func (s *WebhookEvent37) SetData(val InvitationCancelledPayload) {
 	s.Data = val
 }
 
@@ -155991,8 +156865,8 @@ type WebhookEvent38 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent38Entity   `json:"entity"`
-	Data   InvitationRejectedPayload `json:"data"`
+	Entity NilWebhookEvent38Entity  `json:"entity"`
+	Data   InvitationCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -156026,7 +156900,7 @@ func (s *WebhookEvent38) GetEntity() NilWebhookEvent38Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent38) GetData() InvitationRejectedPayload {
+func (s *WebhookEvent38) GetData() InvitationCreatedPayload {
 	return s.Data
 }
 
@@ -156061,7 +156935,7 @@ func (s *WebhookEvent38) SetEntity(val NilWebhookEvent38Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent38) SetData(val InvitationRejectedPayload) {
+func (s *WebhookEvent38) SetData(val InvitationCreatedPayload) {
 	s.Data = val
 }
 
@@ -156192,8 +157066,8 @@ type WebhookEvent39 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent39Entity     `json:"entity"`
-	Data   OAuthSettingsCreatedPayload `json:"data"`
+	Entity NilWebhookEvent39Entity   `json:"entity"`
+	Data   InvitationRejectedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -156227,7 +157101,7 @@ func (s *WebhookEvent39) GetEntity() NilWebhookEvent39Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent39) GetData() OAuthSettingsCreatedPayload {
+func (s *WebhookEvent39) GetData() InvitationRejectedPayload {
 	return s.Data
 }
 
@@ -156262,7 +157136,7 @@ func (s *WebhookEvent39) SetEntity(val NilWebhookEvent39Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent39) SetData(val OAuthSettingsCreatedPayload) {
+func (s *WebhookEvent39) SetData(val InvitationRejectedPayload) {
 	s.Data = val
 }
 
@@ -156594,8 +157468,8 @@ type WebhookEvent40 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent40Entity `json:"entity"`
-	Data   OriginPayload           `json:"data"`
+	Entity NilWebhookEvent40Entity     `json:"entity"`
+	Data   OAuthSettingsCreatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -156629,7 +157503,7 @@ func (s *WebhookEvent40) GetEntity() NilWebhookEvent40Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent40) GetData() OriginPayload {
+func (s *WebhookEvent40) GetData() OAuthSettingsCreatedPayload {
 	return s.Data
 }
 
@@ -156664,7 +157538,7 @@ func (s *WebhookEvent40) SetEntity(val NilWebhookEvent40Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent40) SetData(val OriginPayload) {
+func (s *WebhookEvent40) SetData(val OAuthSettingsCreatedPayload) {
 	s.Data = val
 }
 
@@ -156997,7 +157871,7 @@ type WebhookEvent42 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent42Entity `json:"entity"`
-	Data   PolicyPayload           `json:"data"`
+	Data   OriginPayload           `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -157031,7 +157905,7 @@ func (s *WebhookEvent42) GetEntity() NilWebhookEvent42Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent42) GetData() PolicyPayload {
+func (s *WebhookEvent42) GetData() OriginPayload {
 	return s.Data
 }
 
@@ -157066,7 +157940,7 @@ func (s *WebhookEvent42) SetEntity(val NilWebhookEvent42Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent42) SetData(val PolicyPayload) {
+func (s *WebhookEvent42) SetData(val OriginPayload) {
 	s.Data = val
 }
 
@@ -157198,7 +158072,7 @@ type WebhookEvent43 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent43Entity `json:"entity"`
-	Data   PolicyDecisionPayload   `json:"data"`
+	Data   PolicyPayload           `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -157232,7 +158106,7 @@ func (s *WebhookEvent43) GetEntity() NilWebhookEvent43Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent43) GetData() PolicyDecisionPayload {
+func (s *WebhookEvent43) GetData() PolicyPayload {
 	return s.Data
 }
 
@@ -157267,7 +158141,7 @@ func (s *WebhookEvent43) SetEntity(val NilWebhookEvent43Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent43) SetData(val PolicyDecisionPayload) {
+func (s *WebhookEvent43) SetData(val PolicyPayload) {
 	s.Data = val
 }
 
@@ -157600,7 +158474,7 @@ type WebhookEvent45 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent45Entity `json:"entity"`
-	Data   PolicyPayload           `json:"data"`
+	Data   PolicyDecisionPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -157634,7 +158508,7 @@ func (s *WebhookEvent45) GetEntity() NilWebhookEvent45Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent45) GetData() PolicyPayload {
+func (s *WebhookEvent45) GetData() PolicyDecisionPayload {
 	return s.Data
 }
 
@@ -157669,7 +158543,7 @@ func (s *WebhookEvent45) SetEntity(val NilWebhookEvent45Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent45) SetData(val PolicyPayload) {
+func (s *WebhookEvent45) SetData(val PolicyDecisionPayload) {
 	s.Data = val
 }
 
@@ -157801,7 +158675,7 @@ type WebhookEvent46 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent46Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   PolicyPayload           `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -157835,7 +158709,7 @@ func (s *WebhookEvent46) GetEntity() NilWebhookEvent46Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent46) GetData() EmptyEventPayload {
+func (s *WebhookEvent46) GetData() PolicyPayload {
 	return s.Data
 }
 
@@ -157870,7 +158744,7 @@ func (s *WebhookEvent46) SetEntity(val NilWebhookEvent46Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent46) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent46) SetData(val PolicyPayload) {
 	s.Data = val
 }
 
@@ -158002,7 +158876,7 @@ type WebhookEvent47 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent47Entity `json:"entity"`
-	Data   ProjectPayload          `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -158036,7 +158910,7 @@ func (s *WebhookEvent47) GetEntity() NilWebhookEvent47Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent47) GetData() ProjectPayload {
+func (s *WebhookEvent47) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -158071,7 +158945,7 @@ func (s *WebhookEvent47) SetEntity(val NilWebhookEvent47Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent47) SetData(val ProjectPayload) {
+func (s *WebhookEvent47) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -158203,7 +159077,7 @@ type WebhookEvent48 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent48Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   ProjectPayload          `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -158237,7 +159111,7 @@ func (s *WebhookEvent48) GetEntity() NilWebhookEvent48Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent48) GetData() EmptyEventPayload {
+func (s *WebhookEvent48) GetData() ProjectPayload {
 	return s.Data
 }
 
@@ -158272,7 +159146,7 @@ func (s *WebhookEvent48) SetEntity(val NilWebhookEvent48Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent48) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent48) SetData(val ProjectPayload) {
 	s.Data = val
 }
 
@@ -158404,7 +159278,7 @@ type WebhookEvent49 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent49Entity `json:"entity"`
-	Data   ProjectPayload          `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -158438,7 +159312,7 @@ func (s *WebhookEvent49) GetEntity() NilWebhookEvent49Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent49) GetData() ProjectPayload {
+func (s *WebhookEvent49) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -158473,7 +159347,7 @@ func (s *WebhookEvent49) SetEntity(val NilWebhookEvent49Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent49) SetData(val ProjectPayload) {
+func (s *WebhookEvent49) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -158806,7 +159680,7 @@ type WebhookEvent50 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent50Entity `json:"entity"`
-	Data   ReleaseCreatedPayload   `json:"data"`
+	Data   ProjectPayload          `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -158840,7 +159714,7 @@ func (s *WebhookEvent50) GetEntity() NilWebhookEvent50Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent50) GetData() ReleaseCreatedPayload {
+func (s *WebhookEvent50) GetData() ProjectPayload {
 	return s.Data
 }
 
@@ -158875,7 +159749,7 @@ func (s *WebhookEvent50) SetEntity(val NilWebhookEvent50Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent50) SetData(val ReleaseCreatedPayload) {
+func (s *WebhookEvent50) SetData(val ProjectPayload) {
 	s.Data = val
 }
 
@@ -159007,7 +159881,7 @@ type WebhookEvent51 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent51Entity `json:"entity"`
-	Data   ReleaseRevokedPayload   `json:"data"`
+	Data   ReleaseCreatedPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -159041,7 +159915,7 @@ func (s *WebhookEvent51) GetEntity() NilWebhookEvent51Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent51) GetData() ReleaseRevokedPayload {
+func (s *WebhookEvent51) GetData() ReleaseCreatedPayload {
 	return s.Data
 }
 
@@ -159076,7 +159950,7 @@ func (s *WebhookEvent51) SetEntity(val NilWebhookEvent51Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent51) SetData(val ReleaseRevokedPayload) {
+func (s *WebhookEvent51) SetData(val ReleaseCreatedPayload) {
 	s.Data = val
 }
 
@@ -159208,7 +160082,7 @@ type WebhookEvent52 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent52Entity `json:"entity"`
-	Data   RequestAPIPayload       `json:"data"`
+	Data   ReleaseRevokedPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -159242,7 +160116,7 @@ func (s *WebhookEvent52) GetEntity() NilWebhookEvent52Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent52) GetData() RequestAPIPayload {
+func (s *WebhookEvent52) GetData() ReleaseRevokedPayload {
 	return s.Data
 }
 
@@ -159277,7 +160151,7 @@ func (s *WebhookEvent52) SetEntity(val NilWebhookEvent52Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent52) SetData(val RequestAPIPayload) {
+func (s *WebhookEvent52) SetData(val ReleaseRevokedPayload) {
 	s.Data = val
 }
 
@@ -159409,7 +160283,7 @@ type WebhookEvent53 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent53Entity `json:"entity"`
-	Data   RoleAssignmentPayload   `json:"data"`
+	Data   RequestAPIPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -159443,7 +160317,7 @@ func (s *WebhookEvent53) GetEntity() NilWebhookEvent53Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent53) GetData() RoleAssignmentPayload {
+func (s *WebhookEvent53) GetData() RequestAPIPayload {
 	return s.Data
 }
 
@@ -159478,7 +160352,7 @@ func (s *WebhookEvent53) SetEntity(val NilWebhookEvent53Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent53) SetData(val RoleAssignmentPayload) {
+func (s *WebhookEvent53) SetData(val RequestAPIPayload) {
 	s.Data = val
 }
 
@@ -159811,7 +160685,7 @@ type WebhookEvent55 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent55Entity `json:"entity"`
-	Data   SchemaCreatedPayload    `json:"data"`
+	Data   RoleAssignmentPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -159845,7 +160719,7 @@ func (s *WebhookEvent55) GetEntity() NilWebhookEvent55Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent55) GetData() SchemaCreatedPayload {
+func (s *WebhookEvent55) GetData() RoleAssignmentPayload {
 	return s.Data
 }
 
@@ -159880,7 +160754,7 @@ func (s *WebhookEvent55) SetEntity(val NilWebhookEvent55Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent55) SetData(val SchemaCreatedPayload) {
+func (s *WebhookEvent55) SetData(val RoleAssignmentPayload) {
 	s.Data = val
 }
 
@@ -160012,7 +160886,7 @@ type WebhookEvent56 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent56Entity `json:"entity"`
-	Data   SessionDeletedPayload   `json:"data"`
+	Data   SchemaCreatedPayload    `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -160046,7 +160920,7 @@ func (s *WebhookEvent56) GetEntity() NilWebhookEvent56Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent56) GetData() SessionDeletedPayload {
+func (s *WebhookEvent56) GetData() SchemaCreatedPayload {
 	return s.Data
 }
 
@@ -160081,7 +160955,7 @@ func (s *WebhookEvent56) SetEntity(val NilWebhookEvent56Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent56) SetData(val SessionDeletedPayload) {
+func (s *WebhookEvent56) SetData(val SchemaCreatedPayload) {
 	s.Data = val
 }
 
@@ -160212,8 +161086,8 @@ type WebhookEvent57 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent57Entity   `json:"entity"`
-	Data   SessionEstablishedPayload `json:"data"`
+	Entity NilWebhookEvent57Entity `json:"entity"`
+	Data   SessionDeletedPayload   `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -160247,7 +161121,7 @@ func (s *WebhookEvent57) GetEntity() NilWebhookEvent57Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent57) GetData() SessionEstablishedPayload {
+func (s *WebhookEvent57) GetData() SessionDeletedPayload {
 	return s.Data
 }
 
@@ -160282,7 +161156,7 @@ func (s *WebhookEvent57) SetEntity(val NilWebhookEvent57Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent57) SetData(val SessionEstablishedPayload) {
+func (s *WebhookEvent57) SetData(val SessionDeletedPayload) {
 	s.Data = val
 }
 
@@ -160413,8 +161287,8 @@ type WebhookEvent58 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent58Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Entity NilWebhookEvent58Entity   `json:"entity"`
+	Data   SessionEstablishedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -160448,7 +161322,7 @@ func (s *WebhookEvent58) GetEntity() NilWebhookEvent58Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent58) GetData() EmptyEventPayload {
+func (s *WebhookEvent58) GetData() SessionEstablishedPayload {
 	return s.Data
 }
 
@@ -160483,7 +161357,7 @@ func (s *WebhookEvent58) SetEntity(val NilWebhookEvent58Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent58) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent58) SetData(val SessionEstablishedPayload) {
 	s.Data = val
 }
 
@@ -160615,7 +161489,7 @@ type WebhookEvent59 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent59Entity `json:"entity"`
-	Data   TeamPayload             `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -160649,7 +161523,7 @@ func (s *WebhookEvent59) GetEntity() NilWebhookEvent59Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent59) GetData() TeamPayload {
+func (s *WebhookEvent59) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -160684,7 +161558,7 @@ func (s *WebhookEvent59) SetEntity(val NilWebhookEvent59Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent59) SetData(val TeamPayload) {
+func (s *WebhookEvent59) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -161017,7 +161891,7 @@ type WebhookEvent60 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent60Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   TeamPayload             `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -161051,7 +161925,7 @@ func (s *WebhookEvent60) GetEntity() NilWebhookEvent60Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent60) GetData() EmptyEventPayload {
+func (s *WebhookEvent60) GetData() TeamPayload {
 	return s.Data
 }
 
@@ -161086,7 +161960,7 @@ func (s *WebhookEvent60) SetEntity(val NilWebhookEvent60Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent60) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent60) SetData(val TeamPayload) {
 	s.Data = val
 }
 
@@ -161217,8 +162091,8 @@ type WebhookEvent61 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent61Entity      `json:"entity"`
-	Data   TeamMembershipUpdatedPayload `json:"data"`
+	Entity NilWebhookEvent61Entity `json:"entity"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -161252,7 +162126,7 @@ func (s *WebhookEvent61) GetEntity() NilWebhookEvent61Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent61) GetData() TeamMembershipUpdatedPayload {
+func (s *WebhookEvent61) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -161287,7 +162161,7 @@ func (s *WebhookEvent61) SetEntity(val NilWebhookEvent61Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent61) SetData(val TeamMembershipUpdatedPayload) {
+func (s *WebhookEvent61) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -161418,8 +162292,8 @@ type WebhookEvent62 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent62Entity `json:"entity"`
-	Data   TeamPayload             `json:"data"`
+	Entity NilWebhookEvent62Entity      `json:"entity"`
+	Data   TeamMembershipUpdatedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -161453,7 +162327,7 @@ func (s *WebhookEvent62) GetEntity() NilWebhookEvent62Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent62) GetData() TeamPayload {
+func (s *WebhookEvent62) GetData() TeamMembershipUpdatedPayload {
 	return s.Data
 }
 
@@ -161488,7 +162362,7 @@ func (s *WebhookEvent62) SetEntity(val NilWebhookEvent62Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent62) SetData(val TeamPayload) {
+func (s *WebhookEvent62) SetData(val TeamMembershipUpdatedPayload) {
 	s.Data = val
 }
 
@@ -161620,7 +162494,7 @@ type WebhookEvent63 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent63Entity `json:"entity"`
-	Data   UserCreateFailedPayload `json:"data"`
+	Data   TeamPayload             `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -161654,7 +162528,7 @@ func (s *WebhookEvent63) GetEntity() NilWebhookEvent63Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent63) GetData() UserCreateFailedPayload {
+func (s *WebhookEvent63) GetData() TeamPayload {
 	return s.Data
 }
 
@@ -161689,7 +162563,7 @@ func (s *WebhookEvent63) SetEntity(val NilWebhookEvent63Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent63) SetData(val UserCreateFailedPayload) {
+func (s *WebhookEvent63) SetData(val TeamPayload) {
 	s.Data = val
 }
 
@@ -161821,7 +162695,7 @@ type WebhookEvent64 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent64Entity `json:"entity"`
-	Data   UserCreatedPayload      `json:"data"`
+	Data   UserCreateFailedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -161855,7 +162729,7 @@ func (s *WebhookEvent64) GetEntity() NilWebhookEvent64Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent64) GetData() UserCreatedPayload {
+func (s *WebhookEvent64) GetData() UserCreateFailedPayload {
 	return s.Data
 }
 
@@ -161890,7 +162764,7 @@ func (s *WebhookEvent64) SetEntity(val NilWebhookEvent64Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent64) SetData(val UserCreatedPayload) {
+func (s *WebhookEvent64) SetData(val UserCreateFailedPayload) {
 	s.Data = val
 }
 
@@ -162022,7 +162896,7 @@ type WebhookEvent65 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent65Entity `json:"entity"`
-	Data   UserDeactivatedPayload  `json:"data"`
+	Data   UserCreatedPayload      `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -162056,7 +162930,7 @@ func (s *WebhookEvent65) GetEntity() NilWebhookEvent65Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent65) GetData() UserDeactivatedPayload {
+func (s *WebhookEvent65) GetData() UserCreatedPayload {
 	return s.Data
 }
 
@@ -162091,7 +162965,7 @@ func (s *WebhookEvent65) SetEntity(val NilWebhookEvent65Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent65) SetData(val UserDeactivatedPayload) {
+func (s *WebhookEvent65) SetData(val UserCreatedPayload) {
 	s.Data = val
 }
 
@@ -162223,7 +163097,7 @@ type WebhookEvent66 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent66Entity `json:"entity"`
-	Data   EmptyEventPayload       `json:"data"`
+	Data   UserDeactivatedPayload  `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -162257,7 +163131,7 @@ func (s *WebhookEvent66) GetEntity() NilWebhookEvent66Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent66) GetData() EmptyEventPayload {
+func (s *WebhookEvent66) GetData() UserDeactivatedPayload {
 	return s.Data
 }
 
@@ -162292,7 +163166,7 @@ func (s *WebhookEvent66) SetEntity(val NilWebhookEvent66Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent66) SetData(val EmptyEventPayload) {
+func (s *WebhookEvent66) SetData(val UserDeactivatedPayload) {
 	s.Data = val
 }
 
@@ -162424,7 +163298,7 @@ type WebhookEvent67 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent67Entity `json:"entity"`
-	Data   UserUpdatedPayload      `json:"data"`
+	Data   EmptyEventPayload       `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -162458,7 +163332,7 @@ func (s *WebhookEvent67) GetEntity() NilWebhookEvent67Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent67) GetData() UserUpdatedPayload {
+func (s *WebhookEvent67) GetData() EmptyEventPayload {
 	return s.Data
 }
 
@@ -162493,7 +163367,7 @@ func (s *WebhookEvent67) SetEntity(val NilWebhookEvent67Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent67) SetData(val UserUpdatedPayload) {
+func (s *WebhookEvent67) SetData(val EmptyEventPayload) {
 	s.Data = val
 }
 
@@ -162625,7 +163499,7 @@ type WebhookEvent68 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent68Entity `json:"entity"`
-	Data   VariableRemovedPayload  `json:"data"`
+	Data   UserUpdatedPayload      `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -162659,7 +163533,7 @@ func (s *WebhookEvent68) GetEntity() NilWebhookEvent68Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent68) GetData() VariableRemovedPayload {
+func (s *WebhookEvent68) GetData() UserUpdatedPayload {
 	return s.Data
 }
 
@@ -162694,7 +163568,7 @@ func (s *WebhookEvent68) SetEntity(val NilWebhookEvent68Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent68) SetData(val VariableRemovedPayload) {
+func (s *WebhookEvent68) SetData(val UserUpdatedPayload) {
 	s.Data = val
 }
 
@@ -162826,7 +163700,7 @@ type WebhookEvent69 struct {
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
 	Entity NilWebhookEvent69Entity `json:"entity"`
-	Data   VariableSetPayload      `json:"data"`
+	Data   VariableRemovedPayload  `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -162860,7 +163734,7 @@ func (s *WebhookEvent69) GetEntity() NilWebhookEvent69Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent69) GetData() VariableSetPayload {
+func (s *WebhookEvent69) GetData() VariableRemovedPayload {
 	return s.Data
 }
 
@@ -162895,7 +163769,7 @@ func (s *WebhookEvent69) SetEntity(val NilWebhookEvent69Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent69) SetData(val VariableSetPayload) {
+func (s *WebhookEvent69) SetData(val VariableRemovedPayload) {
 	s.Data = val
 }
 
@@ -163207,6 +164081,207 @@ func (s *WebhookEvent7) SetEntity(val NilWebhookEvent7Entity) {
 // SetData sets the value of Data.
 func (s *WebhookEvent7) SetData(val AuthConsentGrantedPayload) {
 	s.Data = val
+}
+
+// Merged schema.
+type WebhookEvent70 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent70Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent70Entity `json:"entity"`
+	Data   VariableSetPayload      `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent70) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent70) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent70) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent70) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent70) GetActor() NilWebhookEvent70Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent70) GetEntity() NilWebhookEvent70Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent70) GetData() VariableSetPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent70) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent70) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent70) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent70) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent70) SetActor(val NilWebhookEvent70Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent70) SetEntity(val NilWebhookEvent70Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent70) SetData(val VariableSetPayload) {
+	s.Data = val
+}
+
+type WebhookEvent70Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent70ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent70Actor) GetType() NilWebhookEvent70ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent70Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent70Actor) SetType(val NilWebhookEvent70ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent70Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent70ActorType string
+
+const (
+	WebhookEvent70ActorTypeHuman   WebhookEvent70ActorType = "human"
+	WebhookEvent70ActorTypeService WebhookEvent70ActorType = "service"
+	WebhookEvent70ActorTypeSystem  WebhookEvent70ActorType = "system"
+	WebhookEvent70ActorTypeAgent   WebhookEvent70ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent70ActorType values.
+func (WebhookEvent70ActorType) AllValues() []WebhookEvent70ActorType {
+	return []WebhookEvent70ActorType{
+		WebhookEvent70ActorTypeHuman,
+		WebhookEvent70ActorTypeService,
+		WebhookEvent70ActorTypeSystem,
+		WebhookEvent70ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent70ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent70ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent70ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent70ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent70ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent70ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent70ActorType(data) {
+	case WebhookEvent70ActorTypeHuman:
+		*s = WebhookEvent70ActorTypeHuman
+		return nil
+	case WebhookEvent70ActorTypeService:
+		*s = WebhookEvent70ActorTypeService
+		return nil
+	case WebhookEvent70ActorTypeSystem:
+		*s = WebhookEvent70ActorTypeSystem
+		return nil
+	case WebhookEvent70ActorTypeAgent:
+		*s = WebhookEvent70ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent70Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent70Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent70Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent70Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent70Entity) SetID(val NilString) {
+	s.ID = val
 }
 
 type WebhookEvent7Actor struct {
@@ -163537,8 +164612,8 @@ type WebhookEvent9 struct {
 	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
 	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
 	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
-	Entity NilWebhookEvent9Entity `json:"entity"`
-	Data   AuthFactorPayload      `json:"data"`
+	Entity NilWebhookEvent9Entity                    `json:"entity"`
+	Data   AuthFactorPasskeyEnrollmentRefusedPayload `json:"data"`
 }
 
 // GetID returns the value of ID.
@@ -163572,7 +164647,7 @@ func (s *WebhookEvent9) GetEntity() NilWebhookEvent9Entity {
 }
 
 // GetData returns the value of Data.
-func (s *WebhookEvent9) GetData() AuthFactorPayload {
+func (s *WebhookEvent9) GetData() AuthFactorPasskeyEnrollmentRefusedPayload {
 	return s.Data
 }
 
@@ -163607,7 +164682,7 @@ func (s *WebhookEvent9) SetEntity(val NilWebhookEvent9Entity) {
 }
 
 // SetData sets the value of Data.
-func (s *WebhookEvent9) SetData(val AuthFactorPayload) {
+func (s *WebhookEvent9) SetData(val AuthFactorPasskeyEnrollmentRefusedPayload) {
 	s.Data = val
 }
 

@@ -3,6 +3,7 @@ package zotel
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/log"
@@ -49,7 +50,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 	}
 	otel.SetTracerProvider(tracerProvider)
 
-	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, MetricResource(otelResource))
+	meterProvider, scrape, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, MetricResource(otelResource))
 	if err != nil {
 		return nil, err
 	}
@@ -64,6 +65,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 		loggerProvider:    loggerProvider,
 		tracerProvider:    tracerProvider,
 		meterProvider:     meterProvider,
+		scrape:            scrape,
 		textMapPropagator: propagator,
 	}, nil
 }
@@ -72,6 +74,7 @@ type OtelMetrics struct {
 	loggerProvider    *logsdk.LoggerProvider
 	tracerProvider    *tracesdk.TracerProvider
 	meterProvider     *metricsdk.MeterProvider
+	scrape            http.Handler
 	textMapPropagator propagation.TextMapPropagator
 }
 
@@ -85,6 +88,12 @@ func (m *OtelMetrics) TracerProvider() trace.TracerProvider {
 
 func (m *OtelMetrics) MeterProvider() metric.MeterProvider {
 	return m.meterProvider
+}
+
+// ScrapeHandler serves the metrics in the Prometheus text format, or is nil
+// when the metric exporter is not Prometheus.
+func (m *OtelMetrics) ScrapeHandler() http.Handler {
+	return m.scrape
 }
 
 func (m *OtelMetrics) TextMapPropagator() propagation.TextMapPropagator {

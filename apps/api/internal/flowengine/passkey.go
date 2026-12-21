@@ -31,11 +31,12 @@ func passkeyRegistrationChallengeParams(pc *processCtx, fields domain.FlowResolv
 	}
 	username, displayName := passkeyRegistrationDisplay(fields, pc.state.CollectedData.UserData)
 	return PasskeyRegistrationChallengeParams{
-		UserID:      pc.state.CollectedData.UserID,
-		Username:    username,
-		DisplayName: displayName,
-		RPID:        rp.RPID,
-		RPOrigins:   rp.Origins,
+		UserID:        pc.state.CollectedData.UserID,
+		Username:      username,
+		DisplayName:   displayName,
+		RPID:          rp.RPID,
+		RPOrigins:     rp.Origins,
+		UserSchemaURL: pc.state.UserSchemaURL,
 	}, nil
 }
 
@@ -72,4 +73,23 @@ func (r *Runtime) offersPasskey(ctx context.Context, state *State, step *domain.
 		return false, fmt.Errorf("flow state machine: read passkeys of the bound user: %w", err)
 	}
 	return has, nil
+}
+
+// offersPasskeyRegistration reports whether the step's passkey_register
+// actions are shown. They are, except when the enrollment waits for a passkey
+// check with user verification (ADR 097 §4.3, rule 1): a user who has a
+// passkey and proved themselves another way could only be refused. A flow that
+// lets such a user add a passkey offers that check before the enrollment.
+func (r *Runtime) offersPasskeyRegistration(ctx context.Context, state *State, step *domain.FlowDefinitionStep) (bool, error) {
+	if state.AuthAttemptID == "" || state.CollectedData.UserID == "" {
+		return true, nil
+	}
+	if !stepHasActionKind(step, domain.FlowActionKindPasskeyRegister) {
+		return true, nil
+	}
+	needsCheck, err := r.authAttempts.PasskeyEnrollmentNeedsPasskeyCheck(ctx, state.ProjectID, state.AuthAttemptID)
+	if err != nil {
+		return false, fmt.Errorf("flow state machine: read the passkey enrollment check: %w", err)
+	}
+	return !needsCheck, nil
 }
