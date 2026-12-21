@@ -139,7 +139,7 @@ func TestDeploymentMatrix(t *testing.T) {
 										)),
 										gomega.ContainElement(gomega.And(
 											gomega.HaveField("Name", gomega.Equal("masterkey")),
-											gomega.HaveField("MountPath", gomega.Equal("/var/lib/nextgen/master-keys")),
+											gomega.HaveField("MountPath", gomega.Equal("/var/lib/zitadel/nextgen-data/master-keys")),
 											gomega.HaveField("ReadOnly", gomega.BeTrue()),
 										)),
 									)),
@@ -812,7 +812,7 @@ func TestDeploymentMatrix(t *testing.T) {
 									VolumeMounts: assert.Matching[[]assert.VolumeMountAssertion](
 										gomega.ContainElement(gomega.And(
 											gomega.HaveField("Name", gomega.Equal("data")),
-											gomega.HaveField("MountPath", gomega.Equal("/var/lib/nextgen")),
+											gomega.HaveField("MountPath", gomega.Equal("/var/lib/zitadel/nextgen-data")),
 										)),
 									),
 								},
@@ -823,6 +823,32 @@ func TestDeploymentMatrix(t *testing.T) {
 									gomega.HaveField("PersistentVolumeClaim.ClaimName", gomega.HaveSuffix("-data")),
 								)),
 							),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "standalone-user-files",
+			setValues: map[string]string{
+				"zitadel.database.host":          "",
+				"zitadel.userFiles.admin\\.json": `{"a":1}`,
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						ObjectMeta: assert.ObjectMetaAssertion{
+							Annotations: assert.Matching[map[string]string](
+								gomega.HaveKey("checksum/users"),
+							),
+						},
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Some([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--migrate", "--user-file", "/etc/nextgen-users/admin.json"}),
+								},
+							}),
 						},
 					},
 				},

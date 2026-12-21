@@ -339,8 +339,10 @@ migrateJob:
   affinity: {}
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
   tolerations: []
+  # A Job pod failure policy: set rules to react to exit codes or pod conditions.
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
-  podFailurePolicy: {}
+  podFailurePolicy:
+    rules: []
   podReplacementPolicy: ""
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
@@ -371,8 +373,10 @@ seedJob:
   affinity: {}
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
   tolerations: []
+  # A Job pod failure policy: set rules to react to exit codes or pod conditions.
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
-  podFailurePolicy: {}
+  podFailurePolicy:
+    rules: []
   podReplacementPolicy: ""
   annotations:
     helm.sh/hook: pre-install,pre-upgrade

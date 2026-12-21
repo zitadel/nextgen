@@ -16,9 +16,9 @@ metadata:
     {{- end }}
 spec:
   backoffLimit: {{ .Values.seedJob.backoffLimit }}
-  {{- with .Values.seedJob.podFailurePolicy }}
+  {{- if .Values.seedJob.podFailurePolicy.rules }}
   podFailurePolicy:
-    {{- toYaml . | nindent 4 }}
+    {{- toYaml .Values.seedJob.podFailurePolicy | nindent 4 }}
   {{- end }}
   {{- with .Values.seedJob.podReplacementPolicy }}
   podReplacementPolicy: {{ . }}

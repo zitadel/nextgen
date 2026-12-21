@@ -16,9 +16,9 @@ metadata:
     {{- end }}
 spec:
   backoffLimit: {{ .Values.migrateJob.backoffLimit }}
-  {{- with .Values.migrateJob.podFailurePolicy }}
+  {{- if .Values.migrateJob.podFailurePolicy.rules }}
   podFailurePolicy:
-    {{- toYaml . | nindent 4 }}
+    {{- toYaml .Values.migrateJob.podFailurePolicy | nindent 4 }}
   {{- end }}
   {{- with .Values.migrateJob.podReplacementPolicy }}
   podReplacementPolicy: {{ . }}

@@ -5,5 +5,5 @@ env var. TLS cert file paths are also separate (PGSSLROOTCERT, PGSSLCERT,
 PGSSLKEY env vars).
 */}}
 {{- define "zitadel.dsn" -}}
-postgres://{{ .Values.zitadel.database.user }}@{{ .Values.zitadel.database.host }}:{{ .Values.zitadel.database.port | int }}/{{ .Values.zitadel.database.database }}?sslmode={{ .Values.zitadel.database.sslmode }}
+postgres://{{ .Values.zitadel.database.user | urlquery | replace "+" "%20" }}@{{ .Values.zitadel.database.host }}:{{ .Values.zitadel.database.port | int }}/{{ .Values.zitadel.database.database | urlquery | replace "+" "%20" }}?sslmode={{ .Values.zitadel.database.sslmode }}
 {{- end -}}

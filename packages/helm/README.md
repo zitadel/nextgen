@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -215,7 +215,7 @@ Kubernetes: `>= 1.30.0-0`
 | autoscaling.minReplicas | int | `3` |  |
 | autoscaling.targetCPU | string | `""` |  |
 | autoscaling.targetMemory | string | `""` |  |
-| command | list | `[]` |  |
+| command | list | `[]` | migrate, --require-schema, --seed=false and --user-file are not added. |
 | commonAnnotations | object | `{}` |  |
 | commonLabels | object | `{}` |  |
 | configMap.annotations | object | `{}` |  |
@@ -260,7 +260,7 @@ Kubernetes: `>= 1.30.0-0`
 | hostIPC | bool | `false` |  |
 | hostNetwork | bool | `false` |  |
 | hostPID | bool | `false` |  |
-| hostUsers | string | `null` |  |
+| hostUsers | string | `nil` |  |
 | image.digest | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"ghcr.io/zitadel/nextgen"` |  |
@@ -296,16 +296,16 @@ Kubernetes: `>= 1.30.0-0`
 | metrics.serviceMonitor.basicAuth | object | `{}` |  |
 | metrics.serviceMonitor.bearerTokenSecret | object | `{}` |  |
 | metrics.serviceMonitor.bodySizeLimit | string | `""` |  |
-| metrics.serviceMonitor.enableHttp2 | string | `null` |  |
+| metrics.serviceMonitor.enableHttp2 | string | `nil` |  |
 | metrics.serviceMonitor.enabled | bool | `false` |  |
 | metrics.serviceMonitor.fallbackScrapeProtocol | string | `""` |  |
-| metrics.serviceMonitor.filterRunning | string | `null` |  |
-| metrics.serviceMonitor.followRedirects | string | `null` |  |
+| metrics.serviceMonitor.filterRunning | string | `nil` |  |
+| metrics.serviceMonitor.followRedirects | string | `nil` |  |
 | metrics.serviceMonitor.honorLabels | bool | `false` |  |
 | metrics.serviceMonitor.honorTimestamps | bool | `true` |  |
 | metrics.serviceMonitor.interval | string | `""` |  |
 | metrics.serviceMonitor.jobLabel | string | `""` |  |
-| metrics.serviceMonitor.keepDroppedTargets | string | `null` |  |
+| metrics.serviceMonitor.keepDroppedTargets | string | `nil` |  |
 | metrics.serviceMonitor.labelLimit | string | `""` |  |
 | metrics.serviceMonitor.labelNameLengthLimit | string | `""` |  |
 | metrics.serviceMonitor.labelValueLengthLimit | string | `""` |  |
@@ -329,7 +329,7 @@ Kubernetes: `>= 1.30.0-0`
 | metrics.serviceMonitor.targetLabels | list | `[]` |  |
 | metrics.serviceMonitor.targetLimit | string | `""` |  |
 | metrics.serviceMonitor.tlsConfig | object | `{}` |  |
-| metrics.serviceMonitor.trackTimestampsStaleness | string | `null` |  |
+| metrics.serviceMonitor.trackTimestampsStaleness | string | `nil` |  |
 | migrateJob.activeDeadlineSeconds | int | `300` |  |
 | migrateJob.affinity | object | `{}` |  |
 | migrateJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
@@ -341,7 +341,7 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.labels | object | `{}` |  |
 | migrateJob.nodeSelector | object | `{}` |  |
 | migrateJob.podAnnotations | object | `{}` |  |
-| migrateJob.podFailurePolicy | object | `{}` |  |
+| migrateJob.podFailurePolicy.rules | list | `[]` |  |
 | migrateJob.podLabels | object | `{}` |  |
 | migrateJob.podReplacementPolicy | string | `""` |  |
 | migrateJob.resources | object | `{}` |  |
@@ -404,7 +404,7 @@ Kubernetes: `>= 1.30.0-0`
 | seedJob.labels | object | `{}` |  |
 | seedJob.nodeSelector | object | `{}` |  |
 | seedJob.podAnnotations | object | `{}` |  |
-| seedJob.podFailurePolicy | object | `{}` |  |
+| seedJob.podFailurePolicy.rules | list | `[]` |  |
 | seedJob.podLabels | object | `{}` |  |
 | seedJob.podReplacementPolicy | string | `""` |  |
 | seedJob.resources | object | `{}` |  |
@@ -440,7 +440,7 @@ Kubernetes: `>= 1.30.0-0`
 | serviceAccount.imagePullSecrets | list | `[]` |  |
 | serviceAccount.labels | object | `{}` |  |
 | serviceAccount.name | string | `""` |  |
-| setHostnameAsFQDN | string | `null` |  |
+| setHostnameAsFQDN | string | `nil` |  |
 | shareProcessNamespace | bool | `false` |  |
 | sidecars | list | `[]` |  |
 | startupProbe.enabled | bool | `true` |  |

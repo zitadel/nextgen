@@ -29,6 +29,7 @@ func TestServiceMatrix(t *testing.T) {
 					Labels: assert.Matching[map[string]string](gomega.And(
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
+						gomega.HaveKeyWithValue("app.kubernetes.io/component", "server"),
 					)),
 				},
 				Spec: assert.ServiceSpecAssertion{
