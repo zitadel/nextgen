@@ -2739,6 +2739,9 @@ export function decideEnsureAuthenticated(
       throw new Error(`[zitadel] basePath must not end with "/". Received: "${basePath}".`);
     }
   }
+  if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
+    assertLoginPath(options.pageUrl, "pageUrl");
+  }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
     throw new Error(
@@ -2799,6 +2802,9 @@ export function decideEnsureUnauthenticated(
     if (basePath.endsWith("/")) {
       throw new Error(`[zitadel] basePath must not end with "/". Received: "${basePath}".`);
     }
+  }
+  if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
+    assertLoginPath(options.pageUrl, "pageUrl");
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {

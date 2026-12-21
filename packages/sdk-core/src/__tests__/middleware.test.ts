@@ -2381,6 +2381,15 @@ describe("decideEnsureAuthenticated", () => {
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
   });
 
+  it.each(["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x"])(
+    "refuses the pageUrl %j that a browser reads as another site",
+    (pageUrl) => {
+      expect(() => {
+        return decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { pageUrl });
+      }).toThrow("pageUrl must be a relative path");
+    },
+  );
+
   it("finds a sign-in page at the root of the basePath", () => {
     expect(() => {
       return decideEnsureAuthenticated(
@@ -2475,7 +2484,7 @@ describe("decideEnsureUnauthenticated", () => {
         { auth: signedIn, url: `${APP}/login` },
         { redirectTo: "/\t/evil.example" },
       );
-    }).toThrow("redirectTo must stay on the origin");
+    }).toThrow("redirectTo must be a relative path");
   });
 
   it("ignores the basePath option when it looks for a page that is its own redirectTo", () => {
@@ -2511,8 +2520,17 @@ describe("decideEnsureUnauthenticated", () => {
         { auth: signedIn, url: `${APP}/login` },
         { pageUrl: "https://other.example/p", redirectTo: "/\t/other.example/x" },
       );
-    }).toThrow("redirectTo must stay on the origin");
+    }).toThrow("redirectTo must be a relative path");
   });
+
+  it.each(["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x"])(
+    "refuses the pageUrl %j that a browser reads as another site",
+    (pageUrl) => {
+      expect(() => {
+        return decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { pageUrl });
+      }).toThrow("pageUrl must be a relative path");
+    },
+  );
 
   it("refuses a redirectTo that is the requested page", () => {
     expect(() => {
