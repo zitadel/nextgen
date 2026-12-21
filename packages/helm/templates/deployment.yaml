@@ -5,12 +5,12 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "zitadel.server.labels" . | nindent 4 }}
-    {{- with .Values.labels }}
+    {{- with .Values.deployment.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-  {{- if or .Values.annotations .Values.commonAnnotations }}
+  {{- if or .Values.deployment.annotations .Values.commonAnnotations }}
   annotations:
-    {{- with .Values.annotations }}
+    {{- with .Values.deployment.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
     {{- with .Values.commonAnnotations }}
@@ -19,23 +19,23 @@ metadata:
   {{- end }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ .Values.deployment.replicas }}
   {{- end }}
-  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
-  {{- if .Values.paused }}
+  revisionHistoryLimit: {{ .Values.deployment.revisionHistoryLimit }}
+  {{- if .Values.deployment.paused }}
   paused: true
   {{- end }}
-  {{- if ne (toString .Values.progressDeadlineSeconds) "" }}
-  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
+  {{- if ne (toString .Values.deployment.progressDeadlineSeconds) "" }}
+  progressDeadlineSeconds: {{ .Values.deployment.progressDeadlineSeconds }}
   {{- end }}
-  {{- if .Values.minReadySeconds }}
-  minReadySeconds: {{ .Values.minReadySeconds }}
+  {{- if .Values.deployment.minReadySeconds }}
+  minReadySeconds: {{ .Values.deployment.minReadySeconds }}
   {{- end }}
   {{- if include "zitadel.standalone" . }}
   strategy:
     type: Recreate
   {{- else }}
-  {{- with .Values.updateStrategy }}
+  {{- with .Values.deployment.strategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -47,7 +47,7 @@ spec:
     metadata:
       labels:
         {{- include "zitadel.server.labels" . | nindent 8 }}
-        {{- with .Values.podLabels }}
+        {{- with .Values.pod.labels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       annotations:
@@ -56,60 +56,60 @@ spec:
         {{- if .Values.zitadel.userFiles }}
         checksum/users: {{ include (print $.Template.BasePath "/secret_users.yaml") . | sha256sum }}
         {{- end }}
-        {{- with .Values.podAnnotations }}
+        {{- with .Values.pod.annotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      {{- with .Values.imagePullSecrets }}
+      {{- with .Values.pod.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
-      enableServiceLinks: {{ .Values.enableServiceLinks }}
-      {{- if .Values.hostNetwork }}
+      automountServiceAccountToken: {{ .Values.pod.automountServiceAccountToken }}
+      enableServiceLinks: {{ .Values.pod.enableServiceLinks }}
+      {{- if .Values.pod.hostNetwork }}
       hostNetwork: true
       {{- end }}
-      {{- if .Values.hostPID }}
+      {{- if .Values.pod.hostPID }}
       hostPID: true
       {{- end }}
-      {{- if .Values.hostIPC }}
+      {{- if .Values.pod.hostIPC }}
       hostIPC: true
       {{- end }}
-      {{- if .Values.shareProcessNamespace }}
+      {{- if .Values.pod.shareProcessNamespace }}
       shareProcessNamespace: true
       {{- end }}
-      {{- with .Values.dnsPolicy }}
+      {{- with .Values.pod.dnsPolicy }}
       dnsPolicy: {{ . }}
       {{- end }}
-      {{- with .Values.dnsConfig }}
+      {{- with .Values.pod.dnsConfig }}
       dnsConfig:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.hostAliases }}
+      {{- with .Values.pod.hostAliases }}
       hostAliases:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.runtimeClassName }}
+      {{- with .Values.pod.runtimeClassName }}
       runtimeClassName: {{ . | quote }}
       {{- end }}
-      {{- if .Values.podSecurityContext.enabled }}
+      {{- if .Values.pod.securityContext.enabled }}
       securityContext:
         {{- include "zitadel.podSecurityContext" . | nindent 8 }}
       {{- end }}
-      {{- if ne (toString .Values.terminationGracePeriodSeconds) "" }}
-      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- if ne (toString .Values.pod.terminationGracePeriodSeconds) "" }}
+      terminationGracePeriodSeconds: {{ .Values.pod.terminationGracePeriodSeconds }}
       {{- end }}
-      {{- with .Values.priorityClassName }}
+      {{- with .Values.pod.priorityClassName }}
       priorityClassName: {{ . | quote }}
       {{- end }}
-      {{- with .Values.schedulerName }}
+      {{- with .Values.pod.schedulerName }}
       schedulerName: {{ . | quote }}
       {{- end }}
       {{- with (include "zitadel.podExtras" .) }}
       {{- . | nindent 6 }}
       {{- end }}
-      {{- with .Values.initContainers }}
+      {{- with .Values.pod.initContainers }}
       initContainers:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -120,10 +120,10 @@ spec:
           {{- if .Values.diagnosticMode.enabled }}
           command: {{- toYaml .Values.diagnosticMode.command | nindent 12 }}
           args: {{- toYaml .Values.diagnosticMode.args | nindent 12 }}
-          {{- else if .Values.command }}
-          command: {{- toYaml .Values.command | nindent 12 }}
-          {{- if .Values.args }}
-          args: {{- toYaml .Values.args | nindent 12 }}
+          {{- else if .Values.container.command }}
+          command: {{- toYaml .Values.container.command | nindent 12 }}
+          {{- if .Values.container.args }}
+          args: {{- toYaml .Values.container.args | nindent 12 }}
           {{- end }}
           {{- else }}
           args:
@@ -142,11 +142,11 @@ spec:
             {{- include "zitadel.userFileArgs" . | nindent 12 }}
             {{- end }}
           {{- end }}
-          {{- if .Values.containerSecurityContext.enabled }}
+          {{- if .Values.container.securityContext.enabled }}
           securityContext:
             {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
           {{- end }}
-          {{- with .Values.terminationMessagePolicy }}
+          {{- with .Values.container.terminationMessagePolicy }}
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
@@ -169,73 +169,73 @@ spec:
             - name: PGSSLKEY
               value: /etc/zitadel/db-certs/tls.key
             {{- end }}
-            {{- with .Values.extraEnvVars }}
+            {{- with .Values.container.extraEnvVars }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- if or .Values.extraEnvVarsCM .Values.extraEnvVarsSecret }}
+          {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
           envFrom:
-            {{- if .Values.extraEnvVarsCM }}
+            {{- if .Values.container.extraEnvVarsCM }}
             - configMapRef:
-                name: {{ .Values.extraEnvVarsCM }}
+                name: {{ .Values.container.extraEnvVarsCM }}
             {{- end }}
-            {{- if .Values.extraEnvVarsSecret }}
+            {{- if .Values.container.extraEnvVarsSecret }}
             - secretRef:
-                name: {{ .Values.extraEnvVarsSecret }}
+                name: {{ .Values.container.extraEnvVarsSecret }}
             {{- end }}
           {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.containerPorts.http }}
+              containerPort: {{ .Values.container.ports.http }}
               protocol: TCP
           {{- if not .Values.diagnosticMode.enabled }}
-          {{- if .Values.customLivenessProbe }}
+          {{- if .Values.container.customLivenessProbe }}
           livenessProbe:
-            {{- toYaml .Values.customLivenessProbe | nindent 12 }}
-          {{- else if .Values.livenessProbe.enabled }}
+            {{- toYaml .Values.container.customLivenessProbe | nindent 12 }}
+          {{- else if .Values.container.livenessProbe.enabled }}
           livenessProbe:
             httpGet:
               path: {{ include "zitadel.livenessProbePath" . }}
               port: http
-            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
-            timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
-            failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
-            successThreshold: {{ .Values.livenessProbe.successThreshold }}
+            initialDelaySeconds: {{ .Values.container.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.container.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.container.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.container.livenessProbe.failureThreshold }}
+            successThreshold: {{ .Values.container.livenessProbe.successThreshold }}
           {{- end }}
-          {{- if .Values.customReadinessProbe }}
+          {{- if .Values.container.customReadinessProbe }}
           readinessProbe:
-            {{- toYaml .Values.customReadinessProbe | nindent 12 }}
-          {{- else if .Values.readinessProbe.enabled }}
+            {{- toYaml .Values.container.customReadinessProbe | nindent 12 }}
+          {{- else if .Values.container.readinessProbe.enabled }}
           readinessProbe:
             httpGet:
               path: {{ include "zitadel.readinessProbePath" . }}
               port: http
-            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
-            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
-            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
-            successThreshold: {{ .Values.readinessProbe.successThreshold }}
+            initialDelaySeconds: {{ .Values.container.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.container.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.container.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.container.readinessProbe.failureThreshold }}
+            successThreshold: {{ .Values.container.readinessProbe.successThreshold }}
           {{- end }}
-          {{- if .Values.customStartupProbe }}
+          {{- if .Values.container.customStartupProbe }}
           startupProbe:
-            {{- toYaml .Values.customStartupProbe | nindent 12 }}
-          {{- else if .Values.startupProbe.enabled }}
+            {{- toYaml .Values.container.customStartupProbe | nindent 12 }}
+          {{- else if .Values.container.startupProbe.enabled }}
           startupProbe:
             httpGet:
               path: {{ include "zitadel.startupProbePath" . }}
               port: http
-            initialDelaySeconds: {{ .Values.startupProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.startupProbe.periodSeconds }}
-            timeoutSeconds: {{ .Values.startupProbe.timeoutSeconds }}
-            failureThreshold: {{ .Values.startupProbe.failureThreshold }}
-            successThreshold: {{ .Values.startupProbe.successThreshold }}
+            initialDelaySeconds: {{ .Values.container.startupProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.container.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.container.startupProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.container.startupProbe.failureThreshold }}
+            successThreshold: {{ .Values.container.startupProbe.successThreshold }}
           {{- end }}
           {{- end }}
-          {{- with .Values.resources }}
+          {{- with .Values.container.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.lifecycleHooks }}
+          {{- with .Values.container.lifecycle }}
           lifecycle:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -269,10 +269,10 @@ spec:
               subPath: {{ .Values.zitadel.database.tls.clientKeyRef.key }}
               readOnly: true
             {{- end }}
-            {{- with .Values.extraVolumeMounts }}
+            {{- with .Values.container.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-        {{- with .Values.sidecars }}
+        {{- with .Values.pod.sidecars }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
       volumes:
@@ -301,22 +301,22 @@ spec:
           secret:
             secretName: {{ .Values.zitadel.database.tls.clientKeyRef.name }}
         {{- end }}
-        {{- with .Values.extraVolumes }}
+        {{- with .Values.pod.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.nodeSelector }}
+      {{- with .Values.pod.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- with .Values.pod.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.tolerations }}
+      {{- with .Values.pod.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.topologySpreadConstraints }}
+      {{- with .Values.pod.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}

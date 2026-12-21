@@ -62,10 +62,10 @@ variables, and settings about Zitadel itself go in the configuration file. The
 chart sets the log level and format, the listen address, the idle timeout and
 the database through `NEXTGEN_*` variables, and the server's own configuration
 keys work the same way. For telemetry, proxies and certificates, use the
-standard variables through `extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
+standard variables through `container.extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
 the other `OTEL_*` variables, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and
-`SSL_CERT_FILE`. To trust a private CA, mount it with `extraVolumes` and
-`extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
+`SSL_CERT_FILE`. To trust a private CA, mount it with `pod.extraVolumes` and
+`container.extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
 same key in the configuration file.
 
 ## Bootstrap users

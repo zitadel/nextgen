@@ -301,46 +301,46 @@ hostname, else empty (the server's own default applies).
 
 {{/*
 Pod security context: every field of the Kubernetes object, as set under
-podSecurityContext (enabled switches it off).
+pod.securityContext (enabled switches it off).
 */}}
 {{- define "zitadel.podSecurityContext" -}}
-{{- toYaml (omit .Values.podSecurityContext "enabled") }}
+{{- toYaml (omit .Values.pod.securityContext "enabled") }}
 {{- end }}
 
 {{/*
 Container security context: every field of the Kubernetes object, as set
-under containerSecurityContext (enabled switches it off).
+under container.securityContext (enabled switches it off).
 */}}
 {{- define "zitadel.containerSecurityContext" -}}
-{{- toYaml (omit .Values.containerSecurityContext "enabled") }}
+{{- toYaml (omit .Values.container.securityContext "enabled") }}
 {{- end }}
 
 {{/*
 Pod spec fields that are written only when set.
 */}}
 {{- define "zitadel.podExtras" -}}
-{{- if not (kindIs "invalid" .Values.hostUsers) }}
-hostUsers: {{ .Values.hostUsers }}
+{{- if not (kindIs "invalid" .Values.pod.hostUsers) }}
+hostUsers: {{ .Values.pod.hostUsers }}
 {{- end }}
-{{- if not (kindIs "invalid" .Values.setHostnameAsFQDN) }}
-setHostnameAsFQDN: {{ .Values.setHostnameAsFQDN }}
+{{- if not (kindIs "invalid" .Values.pod.setHostnameAsFQDN) }}
+setHostnameAsFQDN: {{ .Values.pod.setHostnameAsFQDN }}
 {{- end }}
-{{- with .Values.preemptionPolicy }}
+{{- with .Values.pod.preemptionPolicy }}
 preemptionPolicy: {{ . }}
 {{- end }}
-{{- with .Values.os }}
+{{- with .Values.pod.os }}
 os:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.readinessGates }}
+{{- with .Values.pod.readinessGates }}
 readinessGates:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.schedulingGates }}
+{{- with .Values.pod.schedulingGates }}
 schedulingGates:
   {{- toYaml . | nindent 2 }}
 {{- end }}
-{{- with .Values.resourceClaims }}
+{{- with .Values.pod.resourceClaims }}
 resourceClaims:
   {{- toYaml . | nindent 2 }}
 {{- end }}
@@ -414,7 +414,7 @@ written, so the server's own default applies.
 - name: NEXTGEN_SERVER_DATA_DIR
   value: {{ include "zitadel.dataDir" . | quote }}
 - name: NEXTGEN_SERVER_ADDRESS
-  value: {{ printf ":%d" (int .Values.containerPorts.http) | quote }}
+  value: {{ printf ":%d" (int .Values.container.ports.http) | quote }}
 - name: NEXTGEN_SERVER_GENERATE_MASTER_KEY
   value: "false"
 {{- with .Values.zitadel.idleTimeout }}

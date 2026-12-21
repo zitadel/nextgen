@@ -31,6 +31,8 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
   `labels`, `annotations` and every field of its spec under the API's name.
 - Group the main workload as `deployment`, `pod` and `container`; never prefix
   a name instead (no `deploymentLabels`, no `podLabels`).
+- Give each Secret the chart generates its own group (`masterkeySecret`,
+  `databaseSecret`, `userFilesSecret`), and the ConfigMap `configMap`.
 - Use `enabled` to switch an optional resource on and `create` for one the
   chart can skip (`serviceAccount.create`, `pdb.create`).
 - Name a list that adds to a generated one `extra<Thing>`, and one that

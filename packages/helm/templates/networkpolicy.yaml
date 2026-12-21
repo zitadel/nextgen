@@ -27,7 +27,7 @@ spec:
   ingress:
     {{- if .Values.networkPolicy.allowExternal }}
     - ports:
-        - port: {{ .Values.containerPorts.http }}
+        - port: {{ .Values.container.ports.http }}
     {{- end }}
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}

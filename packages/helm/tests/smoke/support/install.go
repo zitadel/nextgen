@@ -59,7 +59,7 @@ func InstallZitadel(t *testing.T, env *testsupport.Env, testName string, setValu
 			os.Getenv("TEST_IMAGE_PULL_SECRET_USERNAME"),
 			os.Getenv("TEST_IMAGE_PULL_SECRET_PASSWORD"),
 		)
-		commonSetValues["imagePullSecrets[0].name"] = pullSecretName
+		commonSetValues["pod.imagePullSecrets[0].name"] = pullSecretName
 	}
 
 	releaseName := env.MakeRelease("zitadel-test", testName)

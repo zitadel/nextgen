@@ -109,7 +109,7 @@ zitadel:
   # The database connection is not set here: the chart passes it through the
   # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
   # out of the ConfigMap. Telemetry, proxies and certificates are platform
-  # settings: use the standard variables through extraEnvVars (OTEL_*,
+  # settings: use the standard variables through container.extraEnvVars (OTEL_*,
   # HTTP_PROXY, HTTPS_PROXY, NO_PROXY, SSL_CERT_FILE).
   # instrumentation.metric.exporter.type "prometheus" is accepted, but the
   # server mounts no /metrics endpoint yet, so metrics.serviceMonitor has
@@ -181,157 +181,173 @@ image:
   # Pin the image by digest, such as sha256:abc...; the tag stays in the name.
   digest: ""
   pullPolicy: IfNotPresent
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference
-imagePullSecrets: []
 
 ## @section Deployment
 
-# Port the server listens on (server.address). The Service, the probes and the
-# container port follow it.
-containerPorts:
-  http: 8080
+deployment:
+  # A standalone install (SQLite) runs exactly one replica.
+  replicas: 1
+  # Pause the rollout: the Deployment controller stops acting on changes.
+  paused: false
+  # A standalone install (SQLite) always uses Recreate, whatever is set here.
+  strategy:
+    type: RollingUpdate
+  # @schema type:[null,integer,string]
+  progressDeadlineSeconds: ""
+  revisionHistoryLimit: 10
+  minReadySeconds: 0
+  # Labels and annotations of the Deployment.
+  labels: {}
+  annotations: {}
 
-# A standalone install (SQLite) runs exactly one replica.
-replicaCount: 1
-# Pause the rollout: the Deployment controller stops acting on changes.
-paused: false
-# Setting command or args replaces the arguments the chart generates, so
-# --migrate, --require-schema, --seed=false and --user-file are not added.
-command: []
-args: []
-# A standalone install (SQLite) always uses Recreate, whatever is set here.
-updateStrategy:
-  type: RollingUpdate
-# @schema type:[null,integer,string]
-progressDeadlineSeconds: ""
-revisionHistoryLimit: 10
-minReadySeconds: 0
-enableServiceLinks: false
-automountServiceAccountToken: false
-# @schema type:[null,integer,string]
-terminationGracePeriodSeconds: ""
-terminationMessagePolicy: ""
-lifecycleHooks: {}
-priorityClassName: ""
-schedulerName: ""
-# @schema type:[null,string]
-dnsPolicy: ""
-# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig
-dnsConfig: {}
-hostNetwork: false
-hostPID: false
-hostIPC: false
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.HostAlias
-hostAliases: []
-runtimeClassName: ""
-shareProcessNamespace: false
-# @schema type:[null,boolean]
-hostUsers: null
-# @schema type:[null,boolean]
-setHostnameAsFQDN: null
-preemptionPolicy: ""
-os: {}
-readinessGates: []
-schedulingGates: []
-resourceClaims: []
+## @section Pod
 
-## @section Environment variables
+pod:
+  labels: {}
+  annotations: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
+  securityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 0
+    fsGroup: 1000
+    # Any other field of the Kubernetes PodSecurityContext goes here as well:
+    # fsGroupChangePolicy, supplementalGroups, sysctls, seLinuxOptions,
+    # seccompProfile, appArmorProfile, windowsOptions.
+  nodeSelector: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint
+  topologySpreadConstraints: []
 
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
-extraEnvVars: []
-# - name: OTEL_EXPORTER_OTLP_ENDPOINT
-#   value: "http://otel-collector:4318"
-# - name: OTEL_EXPORTER_OTLP_PROTOCOL
-#   value: "http/protobuf"
-# - name: SSL_CERT_FILE
-#   value: "/etc/ssl/custom/ca.crt"
-extraEnvVarsCM: ""
-extraEnvVarsSecret: ""
+  priorityClassName: ""
+  schedulerName: ""
+  # @schema type:[null,string]
+  dnsPolicy: ""
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig
+  dnsConfig: {}
+  hostNetwork: false
+  hostPID: false
+  hostIPC: false
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.HostAlias
+  hostAliases: []
+  # @schema type:[null,boolean]
+  hostUsers: null
+  runtimeClassName: ""
+  shareProcessNamespace: false
+  # @schema type:[null,boolean]
+  setHostnameAsFQDN: null
+  preemptionPolicy: ""
+  os: {}
+  readinessGates: []
+  schedulingGates: []
+  resourceClaims: []
 
-## @section Security context
+  # @schema type:[null,integer,string]
+  terminationGracePeriodSeconds: ""
+  enableServiceLinks: false
+  automountServiceAccountToken: false
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference
+  imagePullSecrets: []
 
-# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
-podSecurityContext:
-  enabled: true
-  runAsNonRoot: true
-  runAsUser: 1000
-  runAsGroup: 0
-  fsGroup: 1000
-  # Any other field of the Kubernetes PodSecurityContext goes here as well:
-  # fsGroupChangePolicy, supplementalGroups, sysctls, seLinuxOptions,
-  # seccompProfile, appArmorProfile, windowsOptions.
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  initContainers: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
+  sidecars: []
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Volume
+  extraVolumes: []
 
-# Any other field of the Kubernetes SecurityContext goes here as well:
-# procMount, seLinuxOptions, appArmorProfile, windowsOptions.
-# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext
-containerSecurityContext:
-  enabled: true
-  runAsNonRoot: true
-  runAsUser: 1000
-  runAsGroup: 0
-  readOnlyRootFilesystem: true
-  privileged: false
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop: ["ALL"]
-  seccompProfile:
-    type: RuntimeDefault
+## @section Container
 
-## @section Probes
+container:
+  # Setting command or args replaces the arguments the chart generates, so
+  # --migrate, --require-schema, --seed=false and --user-file are not added.
+  command: []
+  args: []
+  # Port the server listens on (server.address). The Service, the probes and the
+  # container port follow it.
+  ports:
+    http: 8080
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
+  extraEnvVars: []
+  # - name: OTEL_EXPORTER_OTLP_ENDPOINT
+  #   value: "http://otel-collector:4318"
+  # - name: OTEL_EXPORTER_OTLP_PROTOCOL
+  #   value: "http/protobuf"
+  # - name: SSL_CERT_FILE
+  #   value: "/etc/ssl/custom/ca.crt"
+  extraEnvVarsCM: ""
+  extraEnvVarsSecret: ""
 
-livenessProbe:
-  enabled: true
-  initialDelaySeconds: 0
-  periodSeconds: 5
-  timeoutSeconds: 5
-  failureThreshold: 3
-  successThreshold: 1
-readinessProbe:
-  enabled: true
-  initialDelaySeconds: 0
-  periodSeconds: 5
-  timeoutSeconds: 5
-  failureThreshold: 3
-  successThreshold: 1
-startupProbe:
-  enabled: true
-  initialDelaySeconds: 0
-  periodSeconds: 1
-  timeoutSeconds: 5
-  failureThreshold: 30
-  successThreshold: 1
-customLivenessProbe: {}
-customReadinessProbe: {}
-customStartupProbe: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
+  # Any other field of the Kubernetes SecurityContext goes here as well:
+  # procMount, seLinuxOptions, appArmorProfile, windowsOptions.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext
+  securityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 0
+    readOnlyRootFilesystem: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+    seccompProfile:
+      type: RuntimeDefault
 
-## @section Resources and scheduling
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  startupProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 1
+    timeoutSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+  customLivenessProbe: {}
+  customReadinessProbe: {}
+  customStartupProbe: {}
 
-# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
-resources: {}
-nodeSelector: {}
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
-tolerations: []
-# @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
-affinity: {}
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint
-topologySpreadConstraints: []
-
-## @section Labels and annotations
-
-# Labels and annotations of the Deployment.
-labels: {}
-annotations: {}
-podAnnotations: {}
-podLabels: {}
+  lifecycle: {}
+  terminationMessagePolicy: ""
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount
+  extraVolumeMounts: []
 
 ## @section Config map and secrets
 
-# Labels and annotations of the ConfigMap, and of the chart's Secrets.
+# Labels and annotations of the ConfigMap.
 configMap:
   labels: {}
   annotations: {}
   immutable: false
-secrets:
+# The Secret the chart generates for the master key.
+masterkeySecret:
+  labels: {}
+  annotations: {}
+# The Secret the chart builds from the database host fields.
+databaseSecret:
+  labels: {}
+  annotations: {}
+  immutable: false
+# The Secret the chart builds from zitadel.userFiles.
+userFilesSecret:
   labels: {}
   annotations: {}
   immutable: false
@@ -602,12 +618,4 @@ metrics:
 
 ## @section Extra resources
 
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
-initContainers: []
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Container
-sidecars: []
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Volume
-extraVolumes: []
-# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount
-extraVolumeMounts: []
 extraDeploy: []

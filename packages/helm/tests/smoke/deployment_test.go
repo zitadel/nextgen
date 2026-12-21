@@ -156,15 +156,15 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "component-overrides",
 			setValues: map[string]string{
-				"podSecurityContext.runAsNonRoot":                   "true",
-				"podSecurityContext.runAsUser":                      "2000",
-				"podSecurityContext.fsGroup":                        "2000",
-				"containerSecurityContext.runAsNonRoot":             "true",
-				"containerSecurityContext.runAsUser":                "2000",
-				"containerSecurityContext.readOnlyRootFilesystem":   "true",
-				"containerSecurityContext.privileged":               "false",
-				"containerSecurityContext.allowPrivilegeEscalation": "false",
-				"containerSecurityContext.capabilities.drop[0]":     "ALL",
+				"pod.securityContext.runAsNonRoot":                   "true",
+				"pod.securityContext.runAsUser":                      "2000",
+				"pod.securityContext.fsGroup":                        "2000",
+				"container.securityContext.runAsNonRoot":             "true",
+				"container.securityContext.runAsUser":                "2000",
+				"container.securityContext.readOnlyRootFilesystem":   "true",
+				"container.securityContext.privileged":               "false",
+				"container.securityContext.allowPrivilegeEscalation": "false",
+				"container.securityContext.capabilities.drop[0]":     "ALL",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -198,8 +198,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "runAsGroup-zero",
 			setValues: map[string]string{
-				"podSecurityContext.runAsGroup":       "0",
-				"containerSecurityContext.runAsGroup": "0",
+				"pod.securityContext.runAsGroup":       "0",
+				"container.securityContext.runAsGroup": "0",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -224,7 +224,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "progress-deadline-seconds",
 			setValues: map[string]string{
-				"progressDeadlineSeconds": "600",
+				"deployment.progressDeadlineSeconds": "600",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -235,7 +235,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "termination-grace-period-zero",
 			setValues: map[string]string{
-				"terminationGracePeriodSeconds": "0",
+				"pod.terminationGracePeriodSeconds": "0",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -250,7 +250,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "min-ready-seconds",
 			setValues: map[string]string{
-				"minReadySeconds": "5",
+				"deployment.minReadySeconds": "5",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -261,7 +261,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "termination-message-policy",
 			setValues: map[string]string{
-				"terminationMessagePolicy": "FallbackToLogsOnError",
+				"container.terminationMessagePolicy": "FallbackToLogsOnError",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -281,7 +281,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "revision-history-limit",
 			setValues: map[string]string{
-				"revisionHistoryLimit": "5",
+				"deployment.revisionHistoryLimit": "5",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -307,8 +307,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "pod-labels-and-annotations",
 			setValues: map[string]string{
-				"podLabels.team":                        "backend",
-				"podAnnotations.prometheus\\.io/scrape": "true",
+				"pod.labels.team":                        "backend",
+				"pod.annotations.prometheus\\.io/scrape": "true",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -328,7 +328,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "dns-policy",
 			setValues: map[string]string{
-				"dnsPolicy": "ClusterFirst",
+				"pod.dnsPolicy": "ClusterFirst",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -343,7 +343,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "deployment-annotations",
 			setValues: map[string]string{
-				"annotations.owner": "platform-team",
+				"deployment.annotations.owner": "platform-team",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
@@ -389,7 +389,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "automount-service-account-token",
 			setValues: map[string]string{
-				"automountServiceAccountToken": "true",
+				"pod.automountServiceAccountToken": "true",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -404,7 +404,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "enable-service-links-true",
 			setValues: map[string]string{
-				"enableServiceLinks": "true",
+				"pod.enableServiceLinks": "true",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -419,10 +419,10 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "tolerations",
 			setValues: map[string]string{
-				"tolerations[0].key":      "special-node",
-				"tolerations[0].operator": "Equal",
-				"tolerations[0].value":    "true",
-				"tolerations[0].effect":   "NoSchedule",
+				"pod.tolerations[0].key":      "special-node",
+				"pod.tolerations[0].operator": "Equal",
+				"pod.tolerations[0].value":    "true",
+				"pod.tolerations[0].effect":   "NoSchedule",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -444,8 +444,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "extra-env-vars",
 			setValues: map[string]string{
-				"extraEnvVars[0].name":  "MY_CUSTOM_VAR",
-				"extraEnvVars[0].value": "custom-value",
+				"container.extraEnvVars[0].name":  "MY_CUSTOM_VAR",
+				"container.extraEnvVars[0].value": "custom-value",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -470,9 +470,9 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "startup-probe-override",
 			setValues: map[string]string{
-				"startupProbe.initialDelaySeconds": "5",
-				"startupProbe.periodSeconds":       "2",
-				"startupProbe.failureThreshold":    "60",
+				"container.startupProbe.initialDelaySeconds": "5",
+				"container.startupProbe.periodSeconds":       "2",
+				"container.startupProbe.failureThreshold":    "60",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -496,9 +496,9 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "resources",
 			setValues: map[string]string{
-				"resources.requests.cpu":    "10m",
-				"resources.requests.memory": "64Mi",
-				"resources.limits.memory":   "2Gi",
+				"container.resources.requests.cpu":    "10m",
+				"container.resources.requests.memory": "64Mi",
+				"container.resources.limits.memory":   "2Gi",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -526,10 +526,10 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "extra-volumes-and-mounts",
 			setValues: map[string]string{
-				"extraVolumes[0].name":               "cache",
-				"extraVolumes[0].emptyDir.sizeLimit": "100Mi",
-				"extraVolumeMounts[0].name":          "cache",
-				"extraVolumeMounts[0].mountPath":     "/tmp/cache",
+				"pod.extraVolumes[0].name":                 "cache",
+				"pod.extraVolumes[0].emptyDir.sizeLimit":   "100Mi",
+				"container.extraVolumeMounts[0].name":      "cache",
+				"container.extraVolumeMounts[0].mountPath": "/tmp/cache",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -557,7 +557,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "pod-security-context-seccomp-profile",
 			setValues: map[string]string{
-				"podSecurityContext.seccompProfile.type": "RuntimeDefault",
+				"pod.securityContext.seccompProfile.type": "RuntimeDefault",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -576,7 +576,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "deployment-labels",
 			setValues: map[string]string{
-				"labels.team": "platform",
+				"deployment.labels.team": "platform",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
@@ -588,7 +588,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		},
 		{
 			name:      "paused",
-			setValues: map[string]string{"paused": "true"},
+			setValues: map[string]string{"deployment.paused": "true"},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
 					Paused: assert.Some(true),
@@ -598,7 +598,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "fs-group-change-policy",
 			setValues: map[string]string{
-				"podSecurityContext.fsGroupChangePolicy": "OnRootMismatch",
+				"pod.securityContext.fsGroupChangePolicy": "OnRootMismatch",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -615,8 +615,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "supplemental-groups",
 			setValues: map[string]string{
-				"podSecurityContext.supplementalGroups[0]": "1001",
-				"podSecurityContext.supplementalGroups[1]": "1002",
+				"pod.securityContext.supplementalGroups[0]": "1001",
+				"pod.securityContext.supplementalGroups[1]": "1002",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -633,10 +633,10 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "sidecars",
 			setValues: map[string]string{
-				"sidecars[0].name":       "sidecar",
-				"sidecars[0].image":      "busybox:1.36",
-				"sidecars[0].command[0]": "sleep",
-				"sidecars[0].args[0]":    "infinity",
+				"pod.sidecars[0].name":       "sidecar",
+				"pod.sidecars[0].image":      "busybox:1.36",
+				"pod.sidecars[0].command[0]": "sleep",
+				"pod.sidecars[0].args[0]":    "infinity",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -651,11 +651,11 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "init-containers",
 			setValues: map[string]string{
-				"initContainers[0].name":       "setup",
-				"initContainers[0].image":      "busybox:1.36",
-				"initContainers[0].command[0]": "sh",
-				"initContainers[0].args[0]":    "-c",
-				"initContainers[0].args[1]":    "echo init",
+				"pod.initContainers[0].name":       "setup",
+				"pod.initContainers[0].image":      "busybox:1.36",
+				"pod.initContainers[0].command[0]": "sh",
+				"pod.initContainers[0].args[0]":    "-c",
+				"pod.initContainers[0].args[1]":    "echo init",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -672,9 +672,9 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "lifecycle-hooks",
 			setValues: map[string]string{
-				"lifecycleHooks.preStop.exec.command[0]": "sh",
-				"lifecycleHooks.preStop.exec.command[1]": "-c",
-				"lifecycleHooks.preStop.exec.command[2]": "sleep 15",
+				"container.lifecycle.preStop.exec.command[0]": "sh",
+				"container.lifecycle.preStop.exec.command[1]": "-c",
+				"container.lifecycle.preStop.exec.command[2]": "sleep 15",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -700,8 +700,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "host-aliases",
 			setValues: map[string]string{
-				"hostAliases[0].ip":           "127.0.0.1",
-				"hostAliases[0].hostnames[0]": "my-host",
+				"pod.hostAliases[0].ip":           "127.0.0.1",
+				"pod.hostAliases[0].hostnames[0]": "my-host",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -721,8 +721,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "dns-config",
 			setValues: map[string]string{
-				"dnsConfig.nameservers[0]": "8.8.8.8",
-				"dnsConfig.searches[0]":    "example.com",
+				"pod.dnsConfig.nameservers[0]": "8.8.8.8",
+				"pod.dnsConfig.searches[0]":    "example.com",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -740,9 +740,9 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "topology-spread-constraints",
 			setValues: map[string]string{
-				"topologySpreadConstraints[0].maxSkew":           "1",
-				"topologySpreadConstraints[0].topologyKey":       "kubernetes.io/hostname",
-				"topologySpreadConstraints[0].whenUnsatisfiable": "ScheduleAnyway",
+				"pod.topologySpreadConstraints[0].maxSkew":           "1",
+				"pod.topologySpreadConstraints[0].topologyKey":       "kubernetes.io/hostname",
+				"pod.topologySpreadConstraints[0].whenUnsatisfiable": "ScheduleAnyway",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -765,7 +765,7 @@ func TestDeploymentMatrix(t *testing.T) {
 				"zitadel.logging.level":  "debug",
 				"zitadel.logging.format": "json",
 				"zitadel.idleTimeout":    "90s",
-				"containerPorts.http":    "9090",
+				"container.ports.http":   "9090",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -894,7 +894,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "update-strategy-recreate",
 			setValues: map[string]string{
-				"updateStrategy.type": "Recreate",
+				"deployment.strategy.type": "Recreate",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -920,7 +920,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "image-pull-secrets",
 			setValues: map[string]string{
-				"imagePullSecrets[0].name": "my-registry",
+				"pod.imagePullSecrets[0].name": "my-registry",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -939,8 +939,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "pod-security-context-sysctls",
 			setValues: map[string]string{
-				"podSecurityContext.sysctls[0].name":  "net.core.somaxconn",
-				"podSecurityContext.sysctls[0].value": "1024",
+				"pod.securityContext.sysctls[0].name":  "net.core.somaxconn",
+				"pod.securityContext.sysctls[0].value": "1024",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{

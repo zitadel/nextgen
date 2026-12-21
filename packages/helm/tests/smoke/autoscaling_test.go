@@ -138,7 +138,7 @@ func TestAutoscalingMatrix(t *testing.T) {
 			name: "disabled-with-replicas",
 			setValues: map[string]string{
 				"autoscaling.enabled": "false",
-				"replicaCount":        "2",
+				"deployment.replicas": "2",
 			},
 			zitadelDeployment: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{

@@ -7,7 +7,7 @@
 {{- if and .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name }}
 {{- fail "set zitadel.database.host or zitadel.database.dsnRef, not both" }}
 {{- end }}
-{{- if and (include "zitadel.standalone" .) (or (gt (int .Values.replicaCount) 1) .Values.autoscaling.enabled) }}
+{{- if and (include "zitadel.standalone" .) (or (gt (int .Values.deployment.replicas) 1) .Values.autoscaling.enabled) }}
 {{- fail "without an external database the server keeps a SQLite file and runs one replica: set zitadel.database.host or zitadel.database.dsnRef to scale out" }}
 {{- end }}
 {{- if and (not (include "zitadel.standalone" .)) (not .Values.migrateJob.enabled) .Values.seedJob.enabled }}

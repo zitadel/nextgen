@@ -156,7 +156,7 @@ func InstallZitadel(t *testing.T, k *k8s.KubectlOptions, opts ...ZitadelOption) 
 	chartPath := filepath.Join(filepath.Dir(filename), "..", "..")
 
 	values := map[string]string{
-		"replicaCount": "1",
+		"deployment.replicas": "1",
 	}
 
 	if repo := os.Getenv("TEST_IMAGE_REPOSITORY"); repo != "" {
@@ -171,7 +171,7 @@ func InstallZitadel(t *testing.T, k *k8s.KubectlOptions, opts ...ZitadelOption) 
 			os.Getenv("TEST_IMAGE_PULL_SECRET_USERNAME"),
 			os.Getenv("TEST_IMAGE_PULL_SECRET_PASSWORD"),
 		)
-		values["imagePullSecrets[0].name"] = pullSecretName
+		values["pod.imagePullSecrets[0].name"] = pullSecretName
 	}
 
 	hostname := cfg.domain

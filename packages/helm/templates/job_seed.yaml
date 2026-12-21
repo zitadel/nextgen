@@ -55,51 +55,51 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      {{- with .Values.imagePullSecrets }}
+      {{- with .Values.pod.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
-      enableServiceLinks: {{ .Values.enableServiceLinks }}
-      {{- if .Values.hostNetwork }}
+      automountServiceAccountToken: {{ .Values.pod.automountServiceAccountToken }}
+      enableServiceLinks: {{ .Values.pod.enableServiceLinks }}
+      {{- if .Values.pod.hostNetwork }}
       hostNetwork: true
       {{- end }}
-      {{- if .Values.hostPID }}
+      {{- if .Values.pod.hostPID }}
       hostPID: true
       {{- end }}
-      {{- if .Values.hostIPC }}
+      {{- if .Values.pod.hostIPC }}
       hostIPC: true
       {{- end }}
-      {{- if .Values.shareProcessNamespace }}
+      {{- if .Values.pod.shareProcessNamespace }}
       shareProcessNamespace: true
       {{- end }}
-      {{- with .Values.dnsPolicy }}
+      {{- with .Values.pod.dnsPolicy }}
       dnsPolicy: {{ . }}
       {{- end }}
-      {{- with .Values.dnsConfig }}
+      {{- with .Values.pod.dnsConfig }}
       dnsConfig:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.hostAliases }}
+      {{- with .Values.pod.hostAliases }}
       hostAliases:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.runtimeClassName }}
+      {{- with .Values.pod.runtimeClassName }}
       runtimeClassName: {{ . | quote }}
       {{- end }}
-      {{- if .Values.podSecurityContext.enabled }}
+      {{- if .Values.pod.securityContext.enabled }}
       securityContext:
         {{- include "zitadel.podSecurityContext" . | nindent 8 }}
       {{- end }}
-      {{- if ne (toString .Values.terminationGracePeriodSeconds) "" }}
-      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- if ne (toString .Values.pod.terminationGracePeriodSeconds) "" }}
+      terminationGracePeriodSeconds: {{ .Values.pod.terminationGracePeriodSeconds }}
       {{- end }}
       restartPolicy: Never
-      {{- with .Values.priorityClassName }}
+      {{- with .Values.pod.priorityClassName }}
       priorityClassName: {{ . | quote }}
       {{- end }}
-      {{- with .Values.schedulerName }}
+      {{- with .Values.pod.schedulerName }}
       schedulerName: {{ . | quote }}
       {{- end }}
       {{- with (include "zitadel.podExtras" .) }}
@@ -120,11 +120,11 @@ spec:
             {{- if include "zitadel.userFilesEnabled" . }}
             {{- include "zitadel.userFileArgs" . | nindent 12 }}
             {{- end }}
-          {{- if .Values.containerSecurityContext.enabled }}
+          {{- if .Values.container.securityContext.enabled }}
           securityContext:
             {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
           {{- end }}
-          {{- with .Values.terminationMessagePolicy }}
+          {{- with .Values.container.terminationMessagePolicy }}
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
@@ -147,18 +147,18 @@ spec:
             - name: PGSSLKEY
               value: /etc/zitadel/db-certs/tls.key
             {{- end }}
-            {{- with .Values.extraEnvVars }}
+            {{- with .Values.container.extraEnvVars }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- if or .Values.extraEnvVarsCM .Values.extraEnvVarsSecret }}
+          {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
           envFrom:
-            {{- if .Values.extraEnvVarsCM }}
+            {{- if .Values.container.extraEnvVarsCM }}
             - configMapRef:
-                name: {{ .Values.extraEnvVarsCM }}
+                name: {{ .Values.container.extraEnvVarsCM }}
             {{- end }}
-            {{- if .Values.extraEnvVarsSecret }}
+            {{- if .Values.container.extraEnvVarsSecret }}
             - secretRef:
-                name: {{ .Values.extraEnvVarsSecret }}
+                name: {{ .Values.container.extraEnvVarsSecret }}
             {{- end }}
           {{- end }}
           {{- with .Values.seedJob.resources }}
@@ -191,7 +191,7 @@ spec:
               subPath: {{ .Values.zitadel.database.tls.clientKeyRef.key }}
               readOnly: true
             {{- end }}
-            {{- with .Values.extraVolumeMounts }}
+            {{- with .Values.container.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
         {{- with .Values.seedJob.sidecars }}
@@ -220,22 +220,22 @@ spec:
           secret:
             secretName: {{ .Values.zitadel.database.tls.clientKeyRef.name }}
         {{- end }}
-        {{- with .Values.extraVolumes }}
+        {{- with .Values.pod.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with (.Values.seedJob.nodeSelector | default .Values.nodeSelector) }}
+      {{- with (.Values.seedJob.nodeSelector | default .Values.pod.nodeSelector) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with (.Values.seedJob.affinity | default .Values.affinity) }}
+      {{- with (.Values.seedJob.affinity | default .Values.pod.affinity) }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with (.Values.seedJob.tolerations | default .Values.tolerations) }}
+      {{- with (.Values.seedJob.tolerations | default .Values.pod.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.topologySpreadConstraints }}
+      {{- with .Values.pod.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}

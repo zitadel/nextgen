@@ -113,7 +113,7 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 			setValues: map[string]string{
 				"httpRoute.enabled":            "true",
 				"httpRoute.parentRefs[0].name": "my-gateway",
-				"commonAnnotations.managed-by":         "terraform",
+				"commonAnnotations.managed-by": "terraform",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{

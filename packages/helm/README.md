@@ -62,10 +62,10 @@ variables, and settings about Zitadel itself go in the configuration file. The
 chart sets the log level and format, the listen address, the idle timeout and
 the database through `NEXTGEN_*` variables, and the server's own configuration
 keys work the same way. For telemetry, proxies and certificates, use the
-standard variables through `extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
+standard variables through `container.extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
 the other `OTEL_*` variables, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and
-`SSL_CERT_FILE`. To trust a private CA, mount it with `extraVolumes` and
-`extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
+`SSL_CERT_FILE`. To trust a private CA, mount it with `pod.extraVolumes` and
+`container.extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
 same key in the configuration file.
 
 ## Bootstrap users
@@ -202,10 +202,6 @@ Kubernetes: `>= 1.30.0-0`
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| affinity | object | `{}` |  |
-| annotations | object | `{}` |  |
-| args | list | `[]` |  |
-| automountServiceAccountToken | bool | `false` |  |
 | autoscaling.annotations | object | `{}` |  |
 | autoscaling.behavior | object | `{}` |  |
 | autoscaling.enabled | bool | `false` |  |
@@ -215,43 +211,67 @@ Kubernetes: `>= 1.30.0-0`
 | autoscaling.minReplicas | int | `3` |  |
 | autoscaling.targetCPU | string | `""` |  |
 | autoscaling.targetMemory | string | `""` |  |
-| command | list | `[]` | migrate, --require-schema, --seed=false and --user-file are not added. |
 | commonAnnotations | object | `{}` |  |
 | commonLabels | object | `{}` |  |
 | configMap.annotations | object | `{}` |  |
 | configMap.immutable | bool | `false` |  |
 | configMap.labels | object | `{}` |  |
-| containerPorts.http | int | `8080` |  |
-| containerSecurityContext.allowPrivilegeEscalation | bool | `false` |  |
-| containerSecurityContext.capabilities.drop[0] | string | `"ALL"` |  |
-| containerSecurityContext.enabled | bool | `true` |  |
-| containerSecurityContext.privileged | bool | `false` |  |
-| containerSecurityContext.readOnlyRootFilesystem | bool | `true` |  |
-| containerSecurityContext.runAsGroup | int | `0` |  |
-| containerSecurityContext.runAsNonRoot | bool | `true` |  |
-| containerSecurityContext.runAsUser | int | `1000` |  |
-| containerSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
-| customLivenessProbe | object | `{}` |  |
-| customReadinessProbe | object | `{}` |  |
-| customStartupProbe | object | `{}` |  |
+| container.args | list | `[]` |  |
+| container.command | list | `[]` | migrate, --require-schema, --seed=false and --user-file are not added. |
+| container.customLivenessProbe | object | `{}` |  |
+| container.customReadinessProbe | object | `{}` |  |
+| container.customStartupProbe | object | `{}` |  |
+| container.extraEnvVars | list | `[]` |  |
+| container.extraEnvVarsCM | string | `""` |  |
+| container.extraEnvVarsSecret | string | `""` |  |
+| container.extraVolumeMounts | list | `[]` |  |
+| container.lifecycle | object | `{}` |  |
+| container.livenessProbe.enabled | bool | `true` |  |
+| container.livenessProbe.failureThreshold | int | `3` |  |
+| container.livenessProbe.initialDelaySeconds | int | `0` |  |
+| container.livenessProbe.periodSeconds | int | `5` |  |
+| container.livenessProbe.successThreshold | int | `1` |  |
+| container.livenessProbe.timeoutSeconds | int | `5` |  |
+| container.ports.http | int | `8080` |  |
+| container.readinessProbe.enabled | bool | `true` |  |
+| container.readinessProbe.failureThreshold | int | `3` |  |
+| container.readinessProbe.initialDelaySeconds | int | `0` |  |
+| container.readinessProbe.periodSeconds | int | `5` |  |
+| container.readinessProbe.successThreshold | int | `1` |  |
+| container.readinessProbe.timeoutSeconds | int | `5` |  |
+| container.resources | object | `{}` |  |
+| container.securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| container.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
+| container.securityContext.enabled | bool | `true` |  |
+| container.securityContext.privileged | bool | `false` |  |
+| container.securityContext.readOnlyRootFilesystem | bool | `true` |  |
+| container.securityContext.runAsGroup | int | `0` |  |
+| container.securityContext.runAsNonRoot | bool | `true` |  |
+| container.securityContext.runAsUser | int | `1000` |  |
+| container.securityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
+| container.startupProbe.enabled | bool | `true` |  |
+| container.startupProbe.failureThreshold | int | `30` |  |
+| container.startupProbe.initialDelaySeconds | int | `0` |  |
+| container.startupProbe.periodSeconds | int | `1` |  |
+| container.startupProbe.successThreshold | int | `1` |  |
+| container.startupProbe.timeoutSeconds | int | `5` |  |
+| container.terminationMessagePolicy | string | `""` |  |
+| databaseSecret.annotations | object | `{}` |  |
+| databaseSecret.immutable | bool | `false` |  |
+| databaseSecret.labels | object | `{}` |  |
+| deployment.annotations | object | `{}` |  |
+| deployment.labels | object | `{}` |  |
+| deployment.minReadySeconds | int | `0` |  |
+| deployment.paused | bool | `false` |  |
+| deployment.progressDeadlineSeconds | string | `""` |  |
+| deployment.replicas | int | `1` |  |
+| deployment.revisionHistoryLimit | int | `10` |  |
+| deployment.strategy.type | string | `"RollingUpdate"` |  |
 | diagnosticMode.args[0] | string | `"infinity"` |  |
 | diagnosticMode.command[0] | string | `"sleep"` |  |
 | diagnosticMode.enabled | bool | `false` |  |
-| dnsConfig | object | `{}` |  |
-| dnsPolicy | string | `""` |  |
-| enableServiceLinks | bool | `false` |  |
 | extraDeploy | list | `[]` |  |
-| extraEnvVars | list | `[]` |  |
-| extraEnvVarsCM | string | `""` |  |
-| extraEnvVarsSecret | string | `""` |  |
-| extraVolumeMounts | list | `[]` |  |
-| extraVolumes | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
-| hostAliases | list | `[]` |  |
-| hostIPC | bool | `false` |  |
-| hostNetwork | bool | `false` |  |
-| hostPID | bool | `false` |  |
-| hostUsers | string | `nil` |  |
 | httpRoute.annotations | object | `{}` |  |
 | httpRoute.enabled | bool | `false` |  |
 | httpRoute.filters | list | `[]` |  |
@@ -266,7 +286,6 @@ Kubernetes: `>= 1.30.0-0`
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"ghcr.io/zitadel/nextgen"` |  |
 | image.tag | string | `""` |  |
-| imagePullSecrets | list | `[]` |  |
 | ingress.annotations | object | `{}` |  |
 | ingress.defaultBackend | object | `{}` |  |
 | ingress.enabled | bool | `false` |  |
@@ -281,15 +300,8 @@ Kubernetes: `>= 1.30.0-0`
 | ingress.pathType | string | `"Prefix"` |  |
 | ingress.tls | bool | `false` |  |
 | ingress.tlsSecretName | string | `""` |  |
-| initContainers | list | `[]` |  |
-| labels | object | `{}` |  |
-| lifecycleHooks | object | `{}` |  |
-| livenessProbe.enabled | bool | `true` |  |
-| livenessProbe.failureThreshold | int | `3` |  |
-| livenessProbe.initialDelaySeconds | int | `0` |  |
-| livenessProbe.periodSeconds | int | `5` |  |
-| livenessProbe.successThreshold | int | `1` |  |
-| livenessProbe.timeoutSeconds | int | `5` |  |
+| masterkeySecret.annotations | object | `{}` |  |
+| masterkeySecret.labels | object | `{}` |  |
 | metrics.enabled | bool | `false` |  |
 | metrics.serviceMonitor.annotations | object | `{}` |  |
 | metrics.serviceMonitor.attachMetadata | object | `{}` |  |
@@ -354,7 +366,6 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.suspend | bool | `false` |  |
 | migrateJob.tolerations | list | `[]` |  |
 | migrateJob.ttlSecondsAfterFinished | string | `""` |  |
-| minReadySeconds | int | `0` |  |
 | nameOverride | string | `""` |  |
 | networkPolicy.allowExternal | bool | `true` |  |
 | networkPolicy.allowExternalEgress | bool | `true` |  |
@@ -365,9 +376,6 @@ Kubernetes: `>= 1.30.0-0`
 | networkPolicy.labels | object | `{}` |  |
 | networkPolicy.policyTypes[0] | string | `"Ingress"` |  |
 | networkPolicy.policyTypes[1] | string | `"Egress"` |  |
-| nodeSelector | object | `{}` |  |
-| os | object | `{}` |  |
-| paused | bool | `false` |  |
 | pdb.annotations | object | `{}` |  |
 | pdb.create | bool | `false` |  |
 | pdb.labels | object | `{}` |  |
@@ -385,33 +393,41 @@ Kubernetes: `>= 1.30.0-0`
 | persistence.volumeAttributesClassName | string | `""` |  |
 | persistence.volumeMode | string | `""` |  |
 | persistence.volumeName | string | `""` |  |
-| podAnnotations | object | `{}` |  |
-| podLabels | object | `{}` |  |
-| podSecurityContext.enabled | bool | `true` |  |
-| podSecurityContext.fsGroup | int | `1000` |  |
-| podSecurityContext.runAsGroup | int | `0` |  |
-| podSecurityContext.runAsNonRoot | bool | `true` |  |
-| podSecurityContext.runAsUser | int | `1000` |  |
-| preemptionPolicy | string | `""` |  |
-| priorityClassName | string | `""` |  |
-| progressDeadlineSeconds | string | `""` |  |
-| readinessGates | list | `[]` |  |
-| readinessProbe.enabled | bool | `true` |  |
-| readinessProbe.failureThreshold | int | `3` |  |
-| readinessProbe.initialDelaySeconds | int | `0` |  |
-| readinessProbe.periodSeconds | int | `5` |  |
-| readinessProbe.successThreshold | int | `1` |  |
-| readinessProbe.timeoutSeconds | int | `5` |  |
-| replicaCount | int | `1` |  |
-| resourceClaims | list | `[]` |  |
-| resources | object | `{}` |  |
-| revisionHistoryLimit | int | `10` |  |
-| runtimeClassName | string | `""` |  |
-| schedulerName | string | `""` |  |
-| schedulingGates | list | `[]` |  |
-| secrets.annotations | object | `{}` |  |
-| secrets.immutable | bool | `false` |  |
-| secrets.labels | object | `{}` |  |
+| pod.affinity | object | `{}` |  |
+| pod.annotations | object | `{}` |  |
+| pod.automountServiceAccountToken | bool | `false` |  |
+| pod.dnsConfig | object | `{}` |  |
+| pod.dnsPolicy | string | `""` |  |
+| pod.enableServiceLinks | bool | `false` |  |
+| pod.extraVolumes | list | `[]` |  |
+| pod.hostAliases | list | `[]` |  |
+| pod.hostIPC | bool | `false` |  |
+| pod.hostNetwork | bool | `false` |  |
+| pod.hostPID | bool | `false` |  |
+| pod.hostUsers | string | `nil` |  |
+| pod.imagePullSecrets | list | `[]` |  |
+| pod.initContainers | list | `[]` |  |
+| pod.labels | object | `{}` |  |
+| pod.nodeSelector | object | `{}` |  |
+| pod.os | object | `{}` |  |
+| pod.preemptionPolicy | string | `""` |  |
+| pod.priorityClassName | string | `""` |  |
+| pod.readinessGates | list | `[]` |  |
+| pod.resourceClaims | list | `[]` |  |
+| pod.runtimeClassName | string | `""` |  |
+| pod.schedulerName | string | `""` |  |
+| pod.schedulingGates | list | `[]` |  |
+| pod.securityContext.enabled | bool | `true` |  |
+| pod.securityContext.fsGroup | int | `1000` |  |
+| pod.securityContext.runAsGroup | int | `0` |  |
+| pod.securityContext.runAsNonRoot | bool | `true` |  |
+| pod.securityContext.runAsUser | int | `1000` |  |
+| pod.setHostnameAsFQDN | string | `nil` |  |
+| pod.shareProcessNamespace | bool | `false` |  |
+| pod.sidecars | list | `[]` |  |
+| pod.terminationGracePeriodSeconds | string | `""` |  |
+| pod.tolerations | list | `[]` |  |
+| pod.topologySpreadConstraints | list | `[]` |  |
 | seedJob.activeDeadlineSeconds | int | `300` |  |
 | seedJob.affinity | object | `{}` |  |
 | seedJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
@@ -464,20 +480,9 @@ Kubernetes: `>= 1.30.0-0`
 | serviceAccount.imagePullSecrets | list | `[]` |  |
 | serviceAccount.labels | object | `{}` |  |
 | serviceAccount.name | string | `""` |  |
-| setHostnameAsFQDN | string | `nil` |  |
-| shareProcessNamespace | bool | `false` |  |
-| sidecars | list | `[]` |  |
-| startupProbe.enabled | bool | `true` |  |
-| startupProbe.failureThreshold | int | `30` |  |
-| startupProbe.initialDelaySeconds | int | `0` |  |
-| startupProbe.periodSeconds | int | `1` |  |
-| startupProbe.successThreshold | int | `1` |  |
-| startupProbe.timeoutSeconds | int | `5` |  |
-| terminationGracePeriodSeconds | string | `""` |  |
-| terminationMessagePolicy | string | `""` |  |
-| tolerations | list | `[]` |  |
-| topologySpreadConstraints | list | `[]` |  |
-| updateStrategy.type | string | `"RollingUpdate"` |  |
+| userFilesSecret.annotations | object | `{}` |  |
+| userFilesSecret.immutable | bool | `false` |  |
+| userFilesSecret.labels | object | `{}` |  |
 | zitadel.config | object | `{}` |  |
 | zitadel.console.enabled | string | `nil` |  |
 | zitadel.console.origins | list | `[]` |  |
