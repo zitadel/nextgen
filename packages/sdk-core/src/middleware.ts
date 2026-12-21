@@ -213,6 +213,35 @@ export function assertLoginPath(loginPath: string, optionName = "loginPath"): Lo
 }
 
 /**
+ * Makes sure that a `pageUrl` path stays on the site of the request.
+ *
+ * The page comes from the visitor's browser, so it is resolved against the request the way a
+ * browser reads it, and an empty or `.` segment that stays on the site, such as `/reports//2024`,
+ * is fine.
+ *
+ * @param pageUrl - The page as a path with its query.
+ * @param requestUrl - The URL of the request.
+ * @throws When the path is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * assertPageUrl("/reports//2024", "https://app.example.com/_serverFn/abc");
+ * ```
+ *
+ * @internal
+ */
+function assertPageUrl(pageUrl: string, requestUrl: string | URL): void {
+  LocalPath.of(pageUrl, requestUrl) ??
+    fail(
+      new Error(
+        `[zitadel] pageUrl must be a relative path starting with a single "/". ` +
+          `Received: "${pageUrl}". Using an absolute or protocol-relative URL ` +
+          `would allow open-redirect attacks.`,
+      ),
+    );
+}
+
+/**
  * Returns the operation that a proxied path names: the path without the API prefix.
  *
  * `/api/v1/projects/p/sessions/me` and `/projects/p/sessions/me` name the same operation. Until version 1.0.0 the server
@@ -2711,7 +2740,7 @@ export function decideEnsureAuthenticated(
     }
   }
   if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
-    assertLoginPath(options.pageUrl, "pageUrl");
+    assertPageUrl(options.pageUrl, input.url);
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
@@ -2768,7 +2797,7 @@ export function decideEnsureUnauthenticated(
     }
   }
   if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
-    assertLoginPath(options.pageUrl, "pageUrl");
+    assertPageUrl(options.pageUrl, input.url);
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
@@ -2777,7 +2806,7 @@ export function decideEnsureUnauthenticated(
     );
   }
   const page = LocalPath.at(requested);
-  if (!input.auth.isAuthenticated || hasPendingSignIn(page?.query)) {
+  if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
   if (redirect.isRoute(page, basePath)) {

@@ -12,10 +12,12 @@ const RETURN_PARAM = "next";
  * site holds one.
  *
  * @param value - The string to check.
- * @returns `false` for an absolute URL, a protocol-relative one, or a `\` or control character.
+ * @returns `false` for an absolute URL, a protocol-relative one, a `\` or control character, or a
+ * lone surrogate.
  */
 function isSinglySlashed(value: string): boolean {
   return (
+    !/\p{Surrogate}/u.test(value) &&
     value.startsWith("/") &&
     !value.startsWith("//") &&
     ![...value].some((character) => {
@@ -49,6 +51,8 @@ function split(path: string): [pathname: string, query: string, hash: string] {
  *
  * @example
  * ```ts
+ * import { LocalPath } from "@zitadel/api/runtime/localpath";
+ *
  * const login = LocalPath.parse("/login");
  * const page = LocalPath.of("/reports?tab=open", window.location.href);
  * login?.withNext(page).toString(); // "/login?next=%2Freports%3Ftab%3Dopen"
@@ -101,7 +105,7 @@ export class LocalPath {
     if (!isSinglySlashed(target) || !URL.canParse(target, base)) {
       return undefined;
     }
-    return LocalPath.at(new URL(target, base));
+    return LocalPath.at(new URL(target, base), base);
   }
 
   /**

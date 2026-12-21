@@ -2320,6 +2320,15 @@ describe("decideEnsureAuthenticated", () => {
     });
   });
 
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%2F%2F2024" });
+  });
+
   it("puts the pageUrl option in next instead of the request URL", () => {
     expect(
       decideEnsureAuthenticated(

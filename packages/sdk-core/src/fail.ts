@@ -10,6 +10,8 @@
  *
  * @example
  * ```ts
+ * import { LocalPath } from "@zitadel/api/runtime/localpath";
+ *
  * const login = LocalPath.parse(option) ?? fail(new Error("loginPath must be a local path"));
  * ```
  *
