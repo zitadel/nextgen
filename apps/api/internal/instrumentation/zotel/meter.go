@@ -239,7 +239,9 @@ func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err 
 	case ExporterTypeGoogle:
 		return metricGoogleOption(cfg)
 	case ExporterTypePrometheus:
-		return metricPrometheusOption(prometheusclient.NewRegistry())
+		// NewMeterProvider builds this reader itself, with the registry it
+		// serves; a reader built here would have nothing to serve it.
+		return nil, errExporterType(cfg.Type, "metrics without a handler")
 	default:
 		return nil, errExporterType(cfg.Type, "metrics")
 	}

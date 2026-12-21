@@ -146,6 +146,7 @@ func TestNewMeterProvider_RefusesAnUnknownDrop(t *testing.T) {
 }
 
 func TestNewMeterProvider_ServesPrometheusOnlyForThePrometheusExporter(t *testing.T) {
+	t.Parallel()
 	for _, typ := range []zotel.ExporterType{zotel.ExporterTypeUnspecified, zotel.ExporterTypeNone, zotel.ExporterTypeStdOut} {
 		_, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: typ}, nil, resource.Empty())
 		require.NoError(t, err)

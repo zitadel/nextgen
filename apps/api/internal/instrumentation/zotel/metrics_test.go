@@ -3,6 +3,7 @@ package zotel
 import (
 	"context"
 	"errors"
+	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -140,27 +141,9 @@ func (e countingExporter) Export(context.Context, *metricdata.ResourceMetrics) e
 }
 
 func TestOtelMetrics_ScrapeHandler(t *testing.T) {
-	for _, tt := range []struct {
-		name     string
-		exporter ExporterType
-		served   bool
-	}{
-		{name: "prometheus serves a scrape", exporter: ExporterTypePrometheus, served: true},
-		{name: "none serves nothing", exporter: ExporterTypeNone},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			m, err := NewOtelMetrics(t.Context(), MetricsConfig{
-				ServiceName:    "test",
-				MetricExporter: ExporterConfig{Type: tt.exporter},
-			})
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
+	t.Parallel()
+	assert.Nil(t, (&OtelMetrics{}).ScrapeHandler(), "no handler unless the exporter is Prometheus")
 
-			if !tt.served {
-				assert.Nil(t, m.ScrapeHandler())
-				return
-			}
-			require.NotNil(t, m.ScrapeHandler())
-		})
-	}
+	handler := http.NotFoundHandler()
+	assert.NotNil(t, (&OtelMetrics{scrape: handler}).ScrapeHandler())
 }

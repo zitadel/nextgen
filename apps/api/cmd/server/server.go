@@ -1682,7 +1682,8 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // Zitadel did, on the main address. It is mounted only when the metric
 // exporter is Prometheus, so a server with any other exporter answers 404
 // there. It sits outside the API's chain: a scraper carries no session, and
-// the access log would hold a line per scrape.
+// the access log would hold a line per scrape. The request still gets the
+// server span every request gets.
 func mountMetrics(scrape http.Handler) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		mux.Handle("GET /metrics", scrape)
