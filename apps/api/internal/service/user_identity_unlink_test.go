@@ -167,11 +167,11 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
 
-	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
+	t.Run("every linked account of the user is read, and one of them counts", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
-			assert.True(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
+			assert.False(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
 			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: "idplink_2", ConnectionID: "conn_2"}}}, nil
 		})
 		unlinks(stmts)
