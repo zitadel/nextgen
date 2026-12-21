@@ -313,20 +313,19 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		assert.Equal(t, "user.read project.read", accessTokenClaimsOf(t, body["access_token"].(string))["scope"])
 	})
 
+	// The refusals that need the database or the configured issuer; the
+	// flaws of an assertion itself are oauth's TestAssertionGrant tests.
 	for name, tc := range map[string]struct {
 		set   map[string]any
 		form  url.Values
 		error string
 	}{
-		"the API itself":              {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
-		"a customer issuer's aud":     {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
-		"an assertion for 10 min":     {set: map[string]any{"exp": time.Now().Add(10 * time.Minute).Unix()}, error: "invalid_grant"},
-		"another client's assertion":  {set: map[string]any{"client_id": "https://other.example/client.json"}, error: "invalid_grant"},
-		"an email no user has":        {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},
-		"an email at another domain":  {set: map[string]any{"email": member.email + ".other"}, error: "access_denied"},
-		"another connection's tenant": {set: map[string]any{"aud_tenant": "idp_other"}, error: "invalid_grant"},
-		"a scope that writes":         {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
-		"a scope no API has":          {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
+		"the API itself":             {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
+		"a customer issuer's aud":    {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
+		"an email no user has":       {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},
+		"an email at another domain": {set: map[string]any{"email": member.email + ".other"}, error: "access_denied"},
+		"a scope that writes":        {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
+		"a scope no API has":         {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resp, body := token(t, tc.set, tc.form)
@@ -334,12 +333,6 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 			assert.Equal(t, tc.error, body["error"], body)
 		})
 	}
-
-	t.Run("a typ other than an ID-JAG's", func(t *testing.T) {
-		resp, body := trade(t, idp.Sign(t, "JWT", claims(nil)), nil)
-		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
-		assert.Equal(t, "invalid_grant", body["error"], body)
-	})
 
 	t.Run("the connection's own tenant", func(t *testing.T) {
 		resp, body := token(t, map[string]any{"aud_tenant": member.connectionID}, nil)

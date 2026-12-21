@@ -5,9 +5,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,6 +28,7 @@ type keyIssuer struct {
 	jwksURI  string // the jwks_uri the document names; the server's when empty
 	status   int
 	keys     []jose.JSONWebKey
+	keySet   string // the key set as text; keys when empty
 	fetches  atomic.Int32
 	keyFetch atomic.Int32
 }
@@ -51,6 +54,10 @@ func newKeyIssuer(t *testing.T) *keyIssuer {
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, _ *http.Request) {
 		k.keyFetch.Add(1)
+		if k.keySet != "" {
+			_, _ = w.Write([]byte(k.keySet))
+			return
+		}
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: k.keys})
 	})
 	k.server = httptest.NewTLSServer(mux)
@@ -94,8 +101,29 @@ func TestIssuerKeysFetchesTheIssuersKeys(t *testing.T) {
 	assert.EqualValues(t, 2, k.fetches.Load())
 }
 
+// A key this server cannot read, or may not use, leaves the issuer's others
+// usable.
+func TestIssuerKeysSkipsTheKeysItCannotUse(t *testing.T) {
+	t.Parallel()
+	k := newKeyIssuer(t)
+	usable, err := json.Marshal(ecPublic(t, "ec-1"))
+	require.NoError(t, err)
+	k.keySet = `{"keys":[{"kty":"AKP","alg":"ML-DSA-44","kid":"pq-1"},"no key",` + string(usable) + `]}`
+
+	key, err := NewIssuerKeys(k.server.Client()).Key(t.Context(), k.issuer, "ec-1", jose.ES256)
+
+	require.NoError(t, err)
+	assert.Equal(t, "ec-1", key.KeyID)
+}
+
 func TestIssuerKeysRefusals(t *testing.T) {
 	t.Parallel()
+	smallRSA, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err)
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	require.NoError(t, err)
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	for _, tt := range []struct {
 		name            string
 		change          func(*keyIssuer)
@@ -107,6 +135,23 @@ func TestIssuerKeysRefusals(t *testing.T) {
 		{name: "no key of an algorithm it may use", change: func(k *keyIssuer) {
 			k.keys = []jose.JSONWebKey{{Key: []byte("symmetric-key-material-32-bytes!"), KeyID: "ec-1", Algorithm: string(jose.HS256)}}
 		}},
+		{name: "an RSA key too small to trust", change: func(k *keyIssuer) {
+			k.keys = []jose.JSONWebKey{{Key: &smallRSA.PublicKey, KeyID: "ec-1"}}
+		}},
+		{name: "a key of another curve", change: func(k *keyIssuer) {
+			k.keys = []jose.JSONWebKey{{Key: &p384.PublicKey, KeyID: "ec-1"}}
+		}},
+		{name: "a key for encryption", change: func(k *keyIssuer) { k.keys[0].Use = "enc" }},
+		{name: "a key published with its private part", change: func(k *keyIssuer) {
+			k.keys = []jose.JSONWebKey{{Key: private, KeyID: "ec-1", Algorithm: string(jose.ES256), Use: "sig"}}
+		}},
+		{name: "a key without a kid", change: func(k *keyIssuer) { k.keys[0].KeyID = "" }},
+		{name: "a key set that is no JSON", change: func(k *keyIssuer) { k.keySet = "<html>" }},
+		{name: "a key set larger than one is", change: func(k *keyIssuer) {
+			k.keySet = `{"keys":[],"padding":"` + strings.Repeat("x", MaxIssuerDocumentBytes) + `"}`
+		}},
+		{name: "a host that does not answer", change: func(k *keyIssuer) { k.server.Close() }, wantUnavailable: true},
+		{name: "a 429", change: func(k *keyIssuer) { k.status = http.StatusTooManyRequests }, wantUnavailable: true},
 		{name: "a 404", change: func(k *keyIssuer) { k.status = http.StatusNotFound }},
 		{name: "a 503", change: func(k *keyIssuer) { k.status = http.StatusServiceUnavailable }, wantUnavailable: true},
 	} {
@@ -148,4 +193,34 @@ func TestIssuerKeysHoldAFailedFetch(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "ec-1", key.KeyID)
 	assert.EqualValues(t, 2, k.fetches.Load())
+}
+
+// An issuer that stops answering does not take its assertions down with it:
+// the keys read from it before are used until they are due again.
+func TestIssuerKeysUseTheKeysHeldWhileTheIssuerFails(t *testing.T) {
+	t.Parallel()
+	k := newKeyIssuer(t)
+	k.keys = []jose.JSONWebKey{ecPublic(t, "ec-1")}
+	keys := NewIssuerKeys(k.server.Client()).(*issuerKeys)
+	start := time.Now()
+	at := func(d time.Duration) { keys.now = func() time.Time { return start.Add(d) } }
+
+	at(0)
+	for range 2 {
+		_, err := keys.Key(t.Context(), k.issuer, "ec-1", jose.ES256)
+		require.NoError(t, err)
+	}
+	assert.EqualValues(t, 1, k.fetches.Load(), "a key held is not fetched again")
+
+	k.status = http.StatusBadGateway
+	at(issuerKeysRefetch + time.Second)
+	_, err := keys.Key(t.Context(), k.issuer, "made-up", jose.ES256)
+	require.True(t, errIsIssuerUnavailable(err), "%v", err)
+	_, err = keys.Key(t.Context(), k.issuer, "ec-1", jose.ES256)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, k.fetches.Load())
+
+	at(issuerKeysTTL)
+	_, err = keys.Key(t.Context(), k.issuer, "ec-1", jose.ES256)
+	assert.True(t, errIsIssuerUnavailable(err), "a key is not used past its time: %v", err)
 }
