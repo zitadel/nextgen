@@ -290,6 +290,27 @@ await signOut({ redirectTo: "/" });
 
 `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 
+## Reacting to sign-in and sign-out
+
+Subscribing is a function too. `onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. They are not hooks and need no component.
+
+```ts
+import { onSignedIn, onSignedOut } from "@zitadel/sdk-nuxt/components";
+
+onSignedIn((session) => {
+  console.log(`Welcome, ${session.display ?? session.userId}`);
+});
+
+const stopListening = onSignedOut(() => {
+  window.location.assign("/login");
+});
+
+// Later, when the code that listens goes away:
+stopListening();
+```
+
+Each change is reported once, however it happens: `signIn()` or `signOut()`, a widget, another tab of the site, or a session read that finds a different answer. `onSignedIn` receives the session as `sessionStore()` holds it. Neither function is called for a page that loads already signed in or already signed out, and neither is called while the session is `loading` or in `error`. Call them before or after `configureZitadel()`: they start listening once the project is known. A callback that throws is reported with `console.error` and stops neither the other callbacks nor the session store. On a server they do nothing and return a function that does nothing.
+
 ## Showing content by session
 
 `ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.

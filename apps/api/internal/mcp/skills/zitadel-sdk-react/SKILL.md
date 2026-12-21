@@ -200,6 +200,10 @@ independently and a hardcoded API list here would drift.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings instead of a `project` handle.
 - **TypeScript ≥ 5.0 required** — the published types use `export type *`, which
   older TypeScript cannot parse.

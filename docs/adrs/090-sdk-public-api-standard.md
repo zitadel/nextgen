@@ -129,7 +129,7 @@ component lifecycle that a hook could attach to, so the SDK has no `use*` hook,
 no widget wrapper and no `ZitadelSignedIn` or `ZitadelSignedOut`, and its
 `./components` entry has kind `other`. That entry imports `@zitadel/components`
 itself, so the `<zitadel-*>` elements register in the browser, and re-exports
-`sessionStore`, `userStore`, `signIn`, `signOut`, `configureZitadel`,
+`sessionStore`, `userStore`, `signIn`, `signOut`, `onSignedIn`, `onSignedOut`, `configureZitadel`,
 `businessLocales` and the widget types by name. The stores are the ones the
 hooks of every other SDK bind to, one per page, so two scripts or islands that
 read them share one read. The server reads are `getAuth` and `getMe`.
@@ -352,14 +352,18 @@ Angular also exports `ZitadelSessionService` and `ZitadelUserService`, root-prov
 
 ## Signing in and out
 
-Reading state is a hook; doing something is a function. Every UI SDK and every widget entry exports `signIn`, `signOut` and their options types `ZitadelSignInOptions` and `ZitadelSignOutOptions`, which the contract spec requires of all of them. There is no `useSignIn` or `useSignOut`: an action holds no state for a framework to bind.
+Reading state is a hook; doing something is a function. Every UI SDK and every widget entry exports `signIn`, `signOut`, `onSignedIn`, `onSignedOut` and the options types `ZitadelSignInOptions` and `ZitadelSignOutOptions`, which the contract spec requires of all of them. There is no `useSignIn` or `useSignOut`: an action holds no state for a framework to bind. Subscribing is a function too, so there is no hook for `onSignedIn` and `onSignedOut` either.
 
 | Function | Options | Behavior |
 | --- | --- | --- |
 | `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
 | `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, or found the session of the shown user already gone, fires `zitadel-signout` on `document`, otherwise fires nothing; it tells the other tabs when it ended a session or found it already gone while the page showed a user, so an app listener can call `signOut()`; either way the widgets and the session store show signed out, because they share the page's session with it; then navigates to an http(s) `redirectTo`. Each request times out after 10 s; calls made at the same time share one request and only one fires the event |
+| `onSignedIn` | `callback(session)` | calls `callback` with the session as `sessionStore()` holds it when the status changes from `unauthenticated` to `authenticated`; returns the function that stops listening |
+| `onSignedOut` | `callback()` | calls `callback` when the status changes from `authenticated` to `unauthenticated`; returns the function that stops listening |
 
-Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
+`onSignedIn` and `onSignedOut` listen to the session store, so a change is reported once however it happens: `signIn()`, `signOut()`, a widget, another tab through the `zitadel-session` channel, or a read that finds a different answer. The first settled answer only sets the starting point, so a page that loads already signed in or signed out calls nothing, and `loading` and `error` change nothing. A callback that throws is reported with `console.error` and stops neither the other callbacks nor the store. They may be called before `configureZitadel()` and start listening once the project is known. On a server they do nothing and return a function that does nothing. They change none of the existing events, props or store behavior.
+
+All four live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
 ## Route guards
 

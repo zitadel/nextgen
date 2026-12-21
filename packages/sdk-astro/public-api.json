@@ -76,6 +76,8 @@
         "ZitadelUserStore",
         "businessLocales",
         "configureZitadel",
+        "onSignedIn",
+        "onSignedOut",
         "sessionStore",
         "signIn",
         "signOut",

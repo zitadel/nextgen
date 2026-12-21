@@ -1,3 +1,4 @@
+import { describeSessionCallbacks } from "@zitadel/client-sdk-contract/session-callbacks";
 import { describeSessionComponents } from "@zitadel/client-sdk-contract/session-components";
 import { sessionStore } from "@zitadel/sdk-core/session";
 import { applySession } from "@zitadel/api-mock";
@@ -116,6 +117,17 @@ describeSessionComponents({
         host.remove();
       },
     };
+  },
+});
+
+describeSessionCallbacks({
+  it,
+  applySession,
+  store: sessionStore,
+  onSignedIn: sdk.onSignedIn,
+  onSignedOut: sdk.onSignedOut,
+  configure: () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
   },
 });
 

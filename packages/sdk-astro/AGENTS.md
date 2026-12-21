@@ -8,7 +8,7 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 - Astro has no component lifecycle, so this SDK exports no `use*` hook and no widget wrapper;
   `./components` is declared `other` in `public-api.json` for that reason.
 - Keep `src/components.ts` importing `@zitadel/components` (it registers the `<zitadel-*>` elements) and
-  re-exporting `sessionStore`, `userStore`, `signIn`, `signOut` and the widget types by name; never `export *`.
+  re-exporting `sessionStore`, `userStore`, `signIn`, `signOut`, `onSignedIn`, `onSignedOut` and the widget types by name; never `export *`.
 - Keep widgets out of `./server` and `./client`: those entries load on edge runtimes.
 - Keep `@zitadel/components` a runtime `dependency` (not a peer) that builds first.
 

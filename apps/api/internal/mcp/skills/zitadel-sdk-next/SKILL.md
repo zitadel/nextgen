@@ -187,6 +187,10 @@ Confirm names against those before writing code.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Never import the package root from a `"use client"` module.** The root
   re-exports the server-only `getAuth()`; pulling it into a client graph fails the
   build. Client code imports `useSession` and `sessionStore` from `/components`, `useAuth` and `AuthContextProvider` from `/react`, and client types from `/session`.

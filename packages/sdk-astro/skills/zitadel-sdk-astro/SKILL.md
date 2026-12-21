@@ -161,6 +161,10 @@ shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`). Check exac
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()` from
   `@zitadel/sdk-astro/components` in an event handler in the browser. Do not
   build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Import the browser entry only in a `<script>` or island.** `/server` and
   `/client` load on edge runtimes and export no widgets; `/components` registers
   custom elements and belongs in the browser.

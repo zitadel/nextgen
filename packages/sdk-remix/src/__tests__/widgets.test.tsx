@@ -1,4 +1,5 @@
 /** @jsxImportSource remix/component */
+import { describeSessionCallbacks } from "@zitadel/client-sdk-contract/session-callbacks";
 import {
   NESTED_CONTENT,
   describeSessionComponents,
@@ -35,6 +36,8 @@ import {
 import {
   businessLocales,
   configureZitadel,
+  onSignedIn,
+  onSignedOut,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -158,6 +161,17 @@ describeSessionComponents({
       },
       unmount,
     };
+  },
+});
+
+describeSessionCallbacks({
+  it,
+  applySession,
+  store: sessionStore,
+  onSignedIn,
+  onSignedOut,
+  configure: () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
   },
 });
 
