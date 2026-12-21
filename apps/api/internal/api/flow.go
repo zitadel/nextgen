@@ -76,6 +76,9 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 			case err == nil:
 				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(params.ProjectID) && token.UserID != "" {
 					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
+					// A session the authentication policy denies leaves an
+					// event; without this it would not name the session.
+					audit.BindPublicRequest(ctx, string(params.ProjectID), "", *token.SessionID)
 				}
 			case !isRejectedToken(err):
 				return nil, introspectionFailure(err)

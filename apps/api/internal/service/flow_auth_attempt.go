@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
 
 	"github.com/zitadel/nextgen/internal/flowengine"
 )
@@ -101,6 +102,36 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 		return false, err
 	}
 	return !view.IsExpired() && !view.IsHandedOff() && view.IsCompleted(), nil
+}
+
+// PasskeyEnrollmentNeedsPasskeyCheck reads the user's passkeys only for an
+// attempt that proved its user, so the answer names no passkey of an account
+// the visitor has only identified.
+func (a *FlowAuthAttempts) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal or a password change deletes the person's attempts in
+	// progress: the step a reload renders restarts the flow, as a submit would.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
+	if err != nil {
+		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
+	}
+	user, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+	if !ok || attempt.PasskeyEnrollmentRefusal(false) != "" {
+		return false, nil
+	}
+	opts := &database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), user.UserID),
+		),
+	}
+	passkeys, err := a.db.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("flow auth attempts: read user passkeys: %w", err)
+	}
+	return attempt.PasskeyEnrollmentRefusal(len(passkeys.Items) > 0) == domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey, nil
 }
 
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {
@@ -276,11 +307,12 @@ func (a *FlowAuthAttempts) issuePasskeyRegistrationChallenge(ctx context.Context
 		ProjectID: in.ProjectID,
 		AttemptID: in.AttemptID,
 		Challenge: PasskeyRegistrationChallenge{
-			UserID:      params.UserID,
-			Username:    params.Username,
-			DisplayName: params.DisplayName,
-			RPID:        params.RPID,
-			RPOrigins:   origins,
+			UserID:        params.UserID,
+			Username:      params.Username,
+			DisplayName:   params.DisplayName,
+			UserSchemaURL: params.UserSchemaURL,
+			RPID:          params.RPID,
+			RPOrigins:     origins,
 		},
 	})
 	if err != nil {

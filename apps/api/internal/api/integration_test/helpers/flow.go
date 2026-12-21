@@ -5,6 +5,10 @@ package helpers
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -33,12 +37,17 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			HTTPClient:     h.EnsureHttpClient(t),
 			Root:           h.RootAccount(t),
 		})
+		policyEngine, err := policy.New()
+		require.NoError(t, err)
+		requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(policyEngine, h.EnsurePolicyService(t), policyDecisions(h.EnsureServiceDB(t))), domain.OperationAuthAttemptHandOff)
+		require.NoError(t, err)
 		h.flowService.value = service.NewFlowService(
 			h.EnsureServiceDB(t),
 			engine,
 			BuiltinSchemaBases(),
 			protection,
-			h.EnsureClientDirectory(t))
+			h.EnsureClientDirectory(t),
+			requirements)
 	}
 	return h.flowService.value
 }
