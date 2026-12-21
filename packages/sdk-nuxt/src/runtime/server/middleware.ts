@@ -546,11 +546,14 @@ function redirectAndStop(event: H3Event, to: string): never {
  * read the session.
  *
  * @param event - The current H3 event.
- * @param options - The sign-in page, and the account name, screen and team to open it with. They go on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same URL that `signIn()` builds. Omit it to use the `loginPath` of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. Omit it to use the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
  *   when the session could not be judged.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control character.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, or `accountName` has more than 254 characters or a control character.
  * @example
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";
@@ -598,7 +601,8 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `303` to
  * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
- * (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
+ * (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor and a session that could not be
+ * judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
  * in, so it is called ensureUnauthenticated.

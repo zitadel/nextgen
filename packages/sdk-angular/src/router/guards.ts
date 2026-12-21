@@ -159,10 +159,16 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * Use path routing; hash routing is not supported. With `withHashLocation()` the page to return to cannot reach the sign-in
  * widget, so the guard throws an error that says so.
  *
- * @param options - Where the sign-in route is.
+ * @param options - Where the sign-in route is, and the account name, screen and team to open it
+ *   with,
+ *   passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid `flowPurpose` or
+ *   `accountName` is refused and nothing is navigated.
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose or
+ *   `accountName` is too long or holds a control character.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";
@@ -217,7 +223,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
  * page, for example through a route's `redirectTo`, the page opens. Everyone else gets the
  * page, including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request`, `flow` or `flow_purpose`, because the sign-in component has a request to answer.
+ * URL carries `auth_request`, `flow` or `flow_purpose`, because the sign-in component has a request
+ * to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for `canActivate` or `canActivateChild`.

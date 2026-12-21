@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { CreateFlowBodyPurpose } from "../generated/model/createFlowBodyPurpose";
+
 import {
   ACCOUNT_NAME_MAX_LENGTH,
   FLOW_PURPOSES,
@@ -17,6 +19,12 @@ describe("SIGN_IN_PARAMS", () => {
       flowPurpose: "flow_purpose",
       teamId: "team_id",
     });
+  });
+});
+
+describe("FLOW_PURPOSES", () => {
+  it("lists exactly the purposes the API accepts", () => {
+    expect([...FLOW_PURPOSES].sort()).toEqual(Object.values(CreateFlowBodyPurpose).sort());
   });
 });
 

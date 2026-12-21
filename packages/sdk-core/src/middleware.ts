@@ -2668,7 +2668,8 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * look for a pending sign-in (`auth_request`, `flow` or `flow_purpose`) in that URL. Pass the page as a path with
+   * look for a pending sign-in (`auth_request`, `flow` or `flow_purpose`) in that URL. Pass the
+   * page as a path with
    * its query, or as an `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
@@ -2781,7 +2782,8 @@ export function decideEnsureAuthenticated(
 /**
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
- * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`, `flow` or
+ * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`,
+ * `flow` or
  * `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.

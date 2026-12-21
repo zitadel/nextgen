@@ -197,9 +197,9 @@ independently and a hardcoded API list here would drift.
 - **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
   visitors with `signedOut()`, both from `@zitadel/sdk-react`, as the route's `loader` (`clientLoader` in React Router's framework mode, with `clientLoader.hydrate = true` when the route has a server `loader`). In any other
   app, do not write a guard of your own for this. Use path routing; hash routing is not supported.
-- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the `signIn()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
-  not build the login URL or call the sessions API by hand. The README has the options.
+  not build the login URL or call the sessions API by hand. The README has the options. `signIn()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings instead of a `project` handle.
 - **TypeScript ≥ 5.0 required** — the published types use `export type *`, which
   older TypeScript cannot parse.

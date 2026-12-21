@@ -603,10 +603,13 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * An explicit `loginPath` in `options` wins over it.
  *
  * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
- * @param options - The sign-in page, and the account name, screen and team to open it with. They go on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same URL that `signIn()` builds. It defaults to the loginPath of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. It defaults to the loginPath of the middleware.
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control character.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, or `accountName` has more than 254 characters or a control character.
  * @example
  * ```html
  * ---
@@ -659,7 +662,8 @@ export function ensureAuthenticated(
  * Stops a signed-in request inside a sign-in page, and lets a signed-out one stay.
  *
  * A signed-in visitor gets a `303` response whose `Location` is {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
- * A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor and a session that could not be
+ * A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor
+ * and a session that could not be
  * judged all stay, and the function returns `undefined`.
  *
  * As with {@link ensureAuthenticated}, the response is returned under the field `redirect` rather than thrown,

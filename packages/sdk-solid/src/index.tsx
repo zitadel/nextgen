@@ -93,7 +93,8 @@ declare module "solid-js" {
          */
         "publishable-key"?: string;
         /**
-         * The flow purpose attribute.
+         * The flow purpose attribute. The older name of `flow-purpose`: both set the same thing, and
+         * `flow-purpose` wins when both are set.
          */
         purpose?: string;
         /**
@@ -103,13 +104,13 @@ declare module "solid-js" {
         /**
          * The screen to open, such as `"register"` for the sign-up screen.
          *
-         * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
+         * It sets the same thing as `purpose`, and wins over it when both are
          * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
          * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter
          * that is not a known purpose is ignored. A value set here is sent as it is, without a check, and
          * the server refuses a purpose that it does not know.
          *
-         * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
+         * @defaultValue unset, so `purpose` applies
          * @example "register"
          */
         "flow-purpose"?: string;
