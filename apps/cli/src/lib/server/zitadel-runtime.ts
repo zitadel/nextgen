@@ -646,13 +646,13 @@ export class LocalRuntime extends ZitadelRuntime {
    * address that is not on this machine, or names no local server of this
    * project, comes back as it is, and no local record is read for it.
    *
-   * @param cwd - The project folder.
+   * @param cwd - The project folder; a relative one is taken from the process's directory.
    * @param address - The server as the user named it.
    * @returns The address to connect to.
    */
   static async addressFor(cwd: string, address: string): Promise<string> {
     if (URL.canParse(address) && isLoopbackHost(new URL(address).hostname)) {
-      for (const dir of ancestors(cwd, homedir())) {
+      for (const dir of ancestors(resolve(cwd), homedir())) {
         const runtime = await readRuntimeMetadata(Folder.of(dir)).catch(() => {
           return undefined;
         });

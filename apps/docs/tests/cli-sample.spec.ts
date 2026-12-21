@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { OperationObject } from "fumadocs-openapi";
 import type { RequestData } from "fumadocs-openapi/requests";
 
-import { cli, cliSample } from "../lib/cli-sample.ts";
+import { cli, cliSample } from "@/lib/cli-sample";
 
 function operation(operationId: string, command: string): OperationObject {
   return {

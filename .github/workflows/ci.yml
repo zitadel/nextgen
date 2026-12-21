@@ -104,8 +104,9 @@ jobs:
       # The postgres lane starts its databases through testcontainers, and
       # every package of the lane waits while the first one pulls the image.
       # Pull it in the background while the job installs; the name comes from
-      # the testdb package, so the two cannot drift. Both registries serve the
-      # same official image.
+      # the testdb package, so the two cannot drift. Google's, AWS's and
+      # Docker Hub's registries serve the same official image; AWS's caps
+      # anonymous downloads per address and Docker Hub may refuse the runner.
       - name: Pull the postgres lane's image
         run: |
           image="$(sed -n 's/^const containerImage = "\(.*\)"$/\1/p' apps/api/internal/storage/testdb/postgres.go)"
@@ -114,11 +115,12 @@ jobs:
             exit 0
           fi
           nohup bash -c '
-            if ! docker pull --quiet "$1"; then
-              fallback="docker.io/${1#public.ecr.aws/docker/}"
+            docker pull --quiet "$1" && exit 0
+            for fallback in "public.ecr.aws/docker/${1#*/}" "docker.io/${1#*/}"; do
               docker pull --quiet "$fallback" &&
-                docker tag "$fallback" "$1"
-            fi
+                docker tag "$fallback" "$1" &&
+                exit 0
+            done
           ' -- "$image" </dev/null >"$RUNNER_TEMP/postgres-image-pull.log" 2>&1 &
 
       - id: go

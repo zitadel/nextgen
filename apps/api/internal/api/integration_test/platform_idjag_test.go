@@ -126,7 +126,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	jti := helpers.RandString(16)
 	issued, err := grant(t, strings.ToUpper(member.email), jti)
 	require.NoError(t, err, "the email is matched as the user's attribute is")
-	assert.Empty(t, issued.RefreshToken)
+	assert.Empty(t, issued.RefreshToken.Reveal())
 
 	takes := func(t *testing.T, token string) bool {
 		t.Helper()
@@ -137,7 +137,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	server := newMCPServer(t)
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "claude", Version: "0"}, nil).Connect(t.Context(), &sdk.StreamableClientTransport{
 		Endpoint:   server.URL,
-		HTTPClient: &http.Client{Transport: projectSecret{secret: issued.AccessToken}},
+		HTTPClient: &http.Client{Transport: projectSecret{secret: issued.AccessToken.Reveal()}},
 	}, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = session.Close() })
@@ -193,9 +193,9 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("turning the connection off ends the token", func(t *testing.T) {
-		require.True(t, takes(t, issued.AccessToken))
+		require.True(t, takes(t, issued.AccessToken.Reveal()))
 		member.trust(t, platform.ID, false, member.domain())
-		assert.False(t, takes(t, issued.AccessToken), "the endpoint takes the token no longer")
+		assert.False(t, takes(t, issued.AccessToken.Reveal()), "the endpoint takes the token no longer")
 		_, err := grant(t, member.email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "nor trades another assertion")
 		member.trust(t, platform.ID, true, member.domain())
@@ -204,9 +204,9 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	t.Run("dropping the user's domain ends the token", func(t *testing.T) {
 		again, err := grant(t, member.email, helpers.RandString(16))
 		require.NoError(t, err)
-		require.True(t, takes(t, again.AccessToken))
+		require.True(t, takes(t, again.AccessToken.Reveal()))
 		member.trust(t, platform.ID, true, "elsewhere.example.com")
-		assert.False(t, takes(t, again.AccessToken), "the new revision revoked its delegation")
+		assert.False(t, takes(t, again.AccessToken.Reveal()), "the new revision revoked its delegation")
 		_, err = grant(t, member.email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user outside the domains gets no token")
 	})

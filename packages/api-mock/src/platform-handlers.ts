@@ -23,6 +23,19 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
+import { csrfRefusal, csrfTokenOf, signedInUser } from "./session.js";
+import {
+  errorBody,
+  INVALID_JSON,
+  isObject,
+  listQueryRecord,
+  pageOf,
+  parse,
+  parseOut,
+  queryRecord,
+  readJson,
+  type ErrorBody,
+} from "./validation.js";
 
 import type {
   AddProjectOrigin201,
@@ -46,8 +59,8 @@ import {
   AddProjectOriginParams,
   AddProjectOriginResponse,
   CompleteProjectClaimResponse,
-  PublishIdpBody,
-  PublishIdpResponse,
+  PublishConnectionBody,
+  PublishConnectionResponse,
   BuildReleaseBody,
   buildReleaseBodyBundleFlowDefinitionsMax,
   CancelInvitationParams,
@@ -98,8 +111,8 @@ import {
   GetFlowDefinitionResponse,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
-  GetIdpParams,
-  GetIdpResponse,
+  GetConnectionParams,
+  GetConnectionResponse,
   GetInvitationParams,
   GetInvitationResponse,
   GetPolicyParams,
@@ -135,8 +148,8 @@ import {
   EvaluatePolicyBody,
   EvaluatePolicyResponse,
   PublishPolicyResponse,
-  QueryIdpsBody,
-  QueryIdpsResponse,
+  QueryConnectionsBody,
+  QueryConnectionsResponse,
   QueryUsersBody,
   CreateSessionBody,
   CreateSessionResponse,
@@ -183,10 +196,6 @@ const buildReleaseRequestSchema = BuildReleaseBody.extend({
   }),
 });
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function shortId(): string {
   return randomUUID().replaceAll("-", "").slice(0, 12);
 }
@@ -203,84 +212,6 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-/**
- * Spec-defined error envelope. Matches `api/openapi/components/error-details.yaml`
- * and the structural shape of every per-endpoint `*Default`/`*4xx` error type
- * orval emits.
- */
-export type ErrorBody = {
-  code: string;
-  message: string;
-  details?: Record<string, unknown>;
-};
-
-export function errorBody(
-  code: string,
-  message: string,
-  details?: Record<string, unknown>,
-): ErrorBody {
-  return details === undefined ? { code, message } : { code, message, details };
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const parsed = (await request.json()) as unknown;
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-const INVALID_JSON = errorBody("req.invalid", "request body must be valid JSON");
-
-/**
- * Run `safeParse` against the generated Zod and return either the
- * parsed (and defaulted) value or a 400 `req.invalid` `HttpResponse`
- * carrying the Zod issue list, as the server answers a request that fails
- * base validation. The discriminant key (`ok`) lets the caller short-
- * circuit cleanly. Used uniformly for path params, query params and
- * request bodies.
- */
-function parse<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  return check(schema, value, 400, "req.invalid", "request does not conform to spec");
-}
-
-/**
- * `parse` for a response on its way out: a body the mock builds that breaks
- * the spec is the mock's own fault, so it answers `500 internal`.
- */
-function parseOut<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  return check(schema, value, 500, "internal", "mock response does not conform to spec");
-}
-
-function check<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-  status: number,
-  code: string,
-  message: string,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  const result = schema.safeParse(value);
-  if (result.success) {
-    return { ok: true, data: result.data };
-  }
-  return {
-    ok: false,
-    response: HttpResponse.json(errorBody(code, message, { issues: result.error.issues }), {
-      status,
-    }),
-  };
-}
-
 /** Build a query-string record msw can hand to the generated `QueryParams` zod. */
 /**
  * The project a request's path names (`/projects/{project_id}/...`).
@@ -293,47 +224,6 @@ function pathProject(
 ): string {
   const value = params.project_id;
   return typeof value === "string" ? value : "";
-}
-
-function queryRecord(request: Request): Record<string, string> {
-  return Object.fromEntries(new URL(request.url).searchParams);
-}
-
-/**
- * A `GET` list's query record with `limit` as a number: URLs carry strings and
- * the generated zod does not coerce, so an out-of-range limit is refused by the
- * schema rather than silently normalised.
- */
-function listQueryRecord(request: Request): Record<string, unknown> {
-  const { limit, ...rest } = queryRecord(request);
-  return { ...rest, ...(limit === undefined ? {} : { limit: Number(limit) }) };
-}
-
-/**
- * One page of a `GET` list. The real cursor is opaque; the mock's is the next
- * start index, and a token it never minted is refused with `req.invalid`, like
- * the real server.
- */
-function pageOf<T>(
-  records: readonly T[],
-  limit: number,
-  pageToken: string | undefined,
-):
-  | { ok: true; page: T[]; next: string | undefined }
-  | { ok: false; response: HttpResponse<ErrorBody> } {
-  const start = pageToken === undefined ? 0 : Number(pageToken);
-  if (!Number.isInteger(start) || start < 0) {
-    return {
-      ok: false,
-      response: HttpResponse.json(errorBody("req.invalid", "invalid page token"), { status: 400 }),
-    };
-  }
-  const page = records.slice(start, start + limit);
-  return {
-    ok: true,
-    page,
-    next: start + limit < records.length ? String(start + limit) : undefined,
-  };
 }
 
 /**
@@ -407,7 +297,7 @@ type ClaimRecord = {
  * One identity provider connection, as the CLI's syncer publishes it.
  *
  * Keyed by `id`; `slug` is what dedupes a write. The server files each edit as
- * a revision beneath one connection id, so a second `POST /idps` carrying a
+ * a revision beneath one connection id, so a second `POST /connections` carrying a
  * slug that already exists revises it rather than creating a second row —
  * which is what keeps the CLI's `plan`/`apply` idempotent.
  */
@@ -755,6 +645,39 @@ function personalAccessTokenResponse(token: PersonalAccessTokenRecord) {
 /** Extract a bearer token from the Authorization header, or "" when absent. */
 function bearerToken(request: Request): string {
   return (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+}
+
+/**
+ * Who a personal access token request acts for. A bearer names its person as it always has. With no
+ * bearer, the signed-in session's user does, and such a write must carry the session's CSRF token,
+ * as the spec's cookie scheme requires.
+ *
+ * @param request - The request.
+ * @returns The owner the token is kept under, and the CSRF token a cookie write must carry (`undefined`
+ *   for a bearer); `undefined` when neither a bearer nor a signed-in session authenticates the request.
+ */
+function tokenOwnerOf(request: Request): { owner: string; csrf: string | undefined } | undefined {
+  const bearer = bearerToken(request);
+  if (bearer !== "") {
+    return { owner: bearer, csrf: undefined };
+  }
+  const signed = signedInUser();
+  return signed ? { owner: `user:${signed.userId}`, csrf: csrfTokenOf(signed.session) } : undefined;
+}
+
+/**
+ * A cookie-authenticated write without the session's CSRF token is refused; a bearer is never
+ * checked for one.
+ *
+ * @param request - The request.
+ * @param csrf - The CSRF token a cookie write must carry, or `undefined` for a bearer.
+ * @returns The refusal, or `undefined` when the request may go on.
+ */
+function csrfRefusalFor(request: Request, csrf: string | undefined): Response | undefined {
+  if (csrf === undefined || request.headers.get("x-zitadel-csrf") === csrf) {
+    return undefined;
+  }
+  return csrfRefusal();
 }
 
 /**
@@ -1684,7 +1607,7 @@ function materializeBundle(
   // A connection is resolved by its slug, as the service does: an unchanged
   // document reuses the revision it already has, a changed one revises the same
   // connection so everything referencing the slug keeps pointing at it.
-  for (const item of asArray(bundle.idps)) {
+  for (const item of asArray(bundle.connections)) {
     const resource = isObject(item) ? item : {};
     const handle = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1698,14 +1621,14 @@ function materializeBundle(
       : existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: resource,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId,
             slug: handle,
             createdAt: now,
@@ -1774,7 +1697,7 @@ function bundleIdpFailures(
   bundle: Record<string, unknown>,
 ): Record<string, unknown>[] {
   const failures: Record<string, unknown>[] = [];
-  asArray(bundle.idps).forEach((item, index) => {
+  asArray(bundle.connections).forEach((item, index) => {
     const resource = isObject(item) ? item : {};
     const slug = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1786,7 +1709,7 @@ function bundleIdpFailures(
         kind: "idp",
         index,
         handle: slug,
-        code: "idp.field_immutable",
+        code: "conn.field_immutable",
         message: IDP_FIELD_IMMUTABLE_MESSAGE,
         details: { details: { fields } },
       });
@@ -1867,7 +1790,7 @@ function bundleDigestEntries(
   const groups: [string, string][] = [
     ["schemas", "schema"],
     ["flow_definitions", "flow_definition"],
-    ["idps", "idp"],
+    ["connections", "idp"],
     ["applications", "application"],
   ];
   for (const [field, kind] of groups) {
@@ -4153,22 +4076,22 @@ export function setupPlatformHandlers() {
     }),
 
     // --- identity provider connections -----------------------------------
-    // The CLI's connection syncer publishes `.zitadel/idps/*.json` here. These
+    // The CLI's connection syncer publishes `.zitadel/connections/*.json` here. These
     // stand in for the Go service in the CLI specs and the SSO journey, so
     // they mirror its refusals: a CLI check the mock skipped would pass a test
     // the real service fails.
 
-    http.post("*/projects/:project_id/idps", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(PublishIdpBody, raw);
+      const body = parse(PublishConnectionBody, raw);
       if (!body.ok) {
         return body.response;
       }
 
-      const definition = body.data.idp as unknown as Record<string, unknown>;
+      const definition = body.data.connection as unknown as Record<string, unknown>;
       // An oidc block names no endpoint or every one it needs. The server
       // refuses anything in between before it looks the slug up, and nests
       // the missing endpoints under details like any domain error's details.
@@ -4176,7 +4099,7 @@ export function setupPlatformHandlers() {
       if (missing.length > 0) {
         return HttpResponse.json(
           errorBody(
-            "idp.endpoints_partial",
+            "conn.endpoints_partial",
             "identity provider connection: the endpoints are partially set",
             { details: { missing } },
           ),
@@ -4195,7 +4118,7 @@ export function setupPlatformHandlers() {
         const fields = immutableFieldsChanged(existing.body, definition);
         if (fields.length > 0) {
           return HttpResponse.json(
-            errorBody("idp.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
+            errorBody("conn.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
             { status: 400 },
           );
         }
@@ -4203,14 +4126,14 @@ export function setupPlatformHandlers() {
       const record: IdpConnectionRecord = existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: definition,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId: pathProject(params),
             slug,
             createdAt: now,
@@ -4221,19 +4144,19 @@ export function setupPlatformHandlers() {
       store.idps.set(record.id, record);
 
       const responseBody = idpResponse(record);
-      const out = parseOut(PublishIdpResponse, responseBody);
+      const out = parseOut(PublishConnectionResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data, { status: existing ? 200 : 201 });
     }),
 
-    http.post("*/projects/:project_id/idps/query", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections/query", async ({ params, request }) => {
       // The body carries filters, sorting and paging. Accepting it unread
       // would let a CLI slug filter appear to work while returning every
       // connection in the project.
       const raw = (await readJson(request)) ?? {};
-      const body = parse(QueryIdpsBody, raw);
+      const body = parse(QueryConnectionsBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -4249,27 +4172,27 @@ export function setupPlatformHandlers() {
           return ascending ? order : -order;
         })
         .slice(0, body.data.limit ?? undefined);
-      const responseBody = { idps: records.map(idpResponse), next_page_token: null };
-      const out = parseOut(QueryIdpsResponse, responseBody);
+      const responseBody = { connections: records.map(idpResponse), next_page_token: null };
+      const out = parseOut(QueryConnectionsResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/projects/:project_id/idps/:idp_id", ({ params }) => {
-      const path = parse(GetIdpParams, params);
+    http.get("*/projects/:project_id/connections/:connection_id", ({ params }) => {
+      const path = parse(GetConnectionParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const record = store.idps.get(path.data.idp_id);
+      const record = store.idps.get(path.data.connection_id);
       if (!record || record.projectId !== pathProject(params)) {
         return HttpResponse.json(
-          errorBody("idp.not_found", "identity provider connection: not found"),
+          errorBody("conn.not_found", "identity provider connection: not found"),
           { status: 404 },
         );
       }
-      const out = parseOut(GetIdpResponse, idpResponse(record));
+      const out = parseOut(GetConnectionResponse, idpResponse(record));
       if (!out.ok) {
         return out.response;
       }
@@ -4772,10 +4695,15 @@ export function setupPlatformHandlers() {
     }),
 
     http.post("*/platform/users/me/personal_access_tokens", async ({ request }) => {
-      const owner = bearerToken(request);
-      if (owner === "") {
+      const who = tokenOwnerOf(request);
+      if (who === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
+      const csrfRefused = csrfRefusalFor(request, who.csrf);
+      if (csrfRefused !== undefined) {
+        return csrfRefused;
+      }
+      const owner = who.owner;
       // ADR 095 §5: a PAT never creates a PAT. The server's security handler
       // refuses it before the operation, as it refuses any credential the
       // operation does not take.
@@ -4828,10 +4756,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/platform/users/me/personal_access_tokens", ({ request }) => {
-      const owner = bearerToken(request);
-      if (owner === "") {
+      const who = tokenOwnerOf(request);
+      if (who === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
+      const owner = who.owner;
       const query = parse(ListMyPersonalAccessTokensQueryParams, listQueryRecord(request));
       if (!query.ok) {
         return query.response;
@@ -4856,10 +4785,15 @@ export function setupPlatformHandlers() {
     http.delete(
       "*/platform/users/me/personal_access_tokens/:personal_access_token_id",
       ({ params, request }) => {
-        const owner = bearerToken(request);
-        if (owner === "") {
+        const who = tokenOwnerOf(request);
+        if (who === undefined) {
           return HttpResponse.json(UNAUTHORIZED, { status: 401 });
         }
+        const csrfRefused = csrfRefusalFor(request, who.csrf);
+        if (csrfRefused !== undefined) {
+          return csrfRefused;
+        }
+        const owner = who.owner;
         const path = parse(RevokeMyPersonalAccessTokenParams, params);
         if (!path.ok) {
           return path.response;

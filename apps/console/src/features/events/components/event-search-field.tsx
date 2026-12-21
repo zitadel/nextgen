@@ -13,7 +13,7 @@ import {
   type SearchMeaning,
   searchMeanings,
   type ValueFilter,
-} from "../model";
+} from "@/features/events/model";
 import { EVENT_SHEET_WIDTH } from "./event-panel";
 
 /** What tells the two readings of one id apart. */

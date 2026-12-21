@@ -455,8 +455,12 @@ type IDPConnectionStatements interface {
 	// even when a newer one exists. Revision ids are unique per project. An
 	// unknown revision returns *database.NoRowFoundError. It serves both the
 	// auth attempt reading its pinned revision and the public
-	// `GET /idps/revisions/{revision_id}` read (#1252).
+	// `GET /connections/revisions/{revision_id}` read (#1252).
 	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error)
 	ListIDPConnections(ctx context.Context, filter *database.ListOptions[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 	// ListIDPConnectionRevisions pages one connection's revisions newest first.
 	// The endpoint offers no filter or sort, so page carries only the limit and
@@ -500,6 +504,10 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplicationRevisionsByID returns, in one read, the application at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error)
 	// ListApplications returns a list of applications, with each application
 	// at its newest revision. The caller should set the sort order.
 	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)
@@ -534,7 +542,7 @@ type ApplicationStatements interface {
 	// GetApplicationIdempotencyKey returns the record of keyHash in the
 	// project when it expires after now. No such record returns
 	// *database.NoRowFoundError.
-	GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error)
+	GetApplicationIdempotencyKey(ctx context.Context, projectID string, keyHash domain.Hashed, now time.Time) (*domain.ApplicationIdempotencyKey, error)
 	// CreateApplicationIdempotencyKey stores key, replacing a record of the
 	// same key that expired by key.CreatedAt. A record that has not expired
 	// returns *database.UniqueError.
@@ -553,6 +561,9 @@ type IDPIdentityLinkStatements interface {
 	// GetIDPIdentityLink returns the link matching filter. No match returns
 	// *database.NoRowFoundError.
 	GetIDPIdentityLink(ctx context.Context, filter database.Filter[domain.IDPIdentityLinkField]) (*domain.IDPIdentityLink, error)
+	// DeleteIDPIdentityLink removes the user's link with the given id. A link
+	// the user does not have returns *database.NoRowFoundError.
+	DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error
 	// ListIDPIdentityLinks pages the links matching filter. No match returns an
 	// empty page, so a caller needs UserExists to tell an unknown user from a
 	// user with no links.
@@ -762,6 +773,11 @@ type SessionStatements interface {
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
+	// DeleteOtherUserSessions deletes every session of the user but
+	// keepSessionID, with their tokens and resource_scope rows; checks cascade
+	// from sessions. An empty keepSessionID keeps none. It returns the ids of
+	// the sessions this call deleted, in id order.
+	DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error)
 	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
 	// order follow opts.Pagination like ListSessions. Returns the deleted rows
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
@@ -781,6 +797,10 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteUserAuthAttempts deletes every auth attempt of the project whose
+	// verified user is userID, handed off or not, with its checks. An attempt
+	// that has verified no user is nobody's and stays.
+	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
@@ -986,6 +1006,10 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// LockUserForTeamCreate holds the user row until the transaction ends so
 	// that the teams one person creates are created one after the other: a
 	// second caller waits for the commit and then counts the first's team.
@@ -1025,7 +1049,7 @@ type UserPasswordStatements interface {
 	// password keeps its row, its created_at and its place in the history. It
 	// changes nothing when pw.EncodedHash is no longer stored: a concurrent
 	// rehash got there first.
-	UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated string) error
+	UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated domain.Hashed) error
 	GetUserPassword(ctx context.Context, filter database.Filter[domain.UserPasswordField]) (*domain.UserPassword, error)
 	ListUserPasswords(ctx context.Context, filter *database.ListOptions[domain.UserPasswordField]) (*database.ListResult[*domain.UserPassword], error)
 	GetUserPasswordHistory(ctx context.Context, projectID, userID string) ([]*domain.UserPassword, error)
@@ -1174,7 +1198,7 @@ type AuthRequestStatements interface {
 	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
-	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
+	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
 }
 
 // RefreshGrantVerification carries the row state AccessTokenVerifier needs to
@@ -1234,6 +1258,10 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// ListStoredClients returns, in one read, each stored client whose
+	// client ID is one of clientIDs, with the newest revision document of its
+	// application. A client no application of projectID holds is left out.
+	ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error)
 	// RevokeConsent deletes the consent id of userID, every refresh grant its
 	// client holds for userID, and every authorization request of the client
 	// for userID whose code is not redeemed yet, and returns the consent. One that is
@@ -1258,7 +1286,7 @@ type InvitationStatements interface {
 	GetInvitationByID(ctx context.Context, projectID, id string) (*domain.Invitation, error)
 	// GetInvitationByTokenHash finds an invitation in any project by the hash
 	// of its link's token.
-	GetInvitationByTokenHash(ctx context.Context, tokenHash string) (*domain.Invitation, error)
+	GetInvitationByTokenHash(ctx context.Context, tokenHash domain.Hashed) (*domain.Invitation, error)
 	// ListInvitations lists invitations; invitation.ListOptions builds the
 	// project, status and type filters.
 	ListInvitations(ctx context.Context, filter *database.ListOptions[domain.InvitationField]) (*database.ListResult[*domain.Invitation], error)

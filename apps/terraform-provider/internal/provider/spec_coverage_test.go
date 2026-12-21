@@ -63,7 +63,7 @@ var apiCoverage = map[string]operationCoverage{
 	"buildRelease": {
 		sends: []string{"bundle", "message", "git_sha", "git_dirty"},
 		opaque: []string{
-			"bundle.schemas", "bundle.flow_definitions", "bundle.idps", "bundle.applications",
+			"bundle.schemas", "bundle.flow_definitions", "bundle.connections", "bundle.applications",
 			"bundle.policies", "bundle.branding", "bundle.oauth",
 		},
 	},

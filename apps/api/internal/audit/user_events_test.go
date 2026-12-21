@@ -36,7 +36,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitDelegationEvent":    {"authz.delegation.revoked"},
 	"emitApplicationEvent":   {"application.created", "application.updated", "application.client_secret.rotated"},
 	"emitOperatorEvent":      {"role_assignment.created", "role_assignment.deleted"},
-	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
+	"emitIDPConnectionEvent": {"connection.created", "connection.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
 	"recordDecision":         {"policy.evaluate.denied", "policy.evaluate.allowed"},
 }

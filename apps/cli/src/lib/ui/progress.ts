@@ -19,7 +19,7 @@ import { DrawnSpinner } from "./spinner";
 
 /** What a {@link Progress.run} task reports, one line each, under its result. */
 export interface Report {
-  /** Something was done: `Wrote  .zitadel/idps/google.json`. */
+  /** Something was done: `Wrote  .zitadel/connections/google.json`. */
   done(verb: string, subject: string): void;
   /** Something was left alone on purpose: `– Left  flows/default-login.json`. */
   skipped(verb: string, subject: string): void;

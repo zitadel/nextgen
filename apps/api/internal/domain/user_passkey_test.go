@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
@@ -155,19 +156,169 @@ func TestVerifyPasskeyChallenge(t *testing.T) {
 		assert.True(t, verification.UserVerified)
 	})
 
-	t.Run("discoverable login propagates the user lookup error", func(t *testing.T) {
+	// A failing lookup is a server fault, not a rejected assertion: it comes
+	// back as a domain error, which an invalid proof never is, for a
+	// usernameless login and for an identified user alike.
+	t.Run("discoverable login returns the user lookup error as a server fault", func(t *testing.T) {
+		for name, identified := range map[string]string{"usernameless": "", "identified user": testUserID} {
+			t.Run(name, func(t *testing.T) {
+				s := newPasskeyTestSetup(t)
+
+				challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+				require.NoError(t, err)
+
+				assertion := s.assertionFor(t, challenge)
+				lookupErr := errors.New("user lookup failed")
+				lookup := func(string) ([]*domain.UserPasskey, error) {
+					return nil, lookupErr
+				}
+
+				_, err = domain.VerifyPasskeyChallenge(challenge, assertion, identified, nil, lookup)
+				assert.ErrorIs(t, err, domain.ErrInternal(nil))
+				assert.ErrorIs(t, err, lookupErr)
+				assert.True(t, domain.IsServerFault(err))
+			})
+		}
+	})
+
+	// A lookup's answer that is no server fault, such as a not-found for the
+	// user handle, must not reach the caller: it would tell existing user IDs
+	// from unknown ones.
+	t.Run("discoverable login turns a lookup's other domain error into a server fault", func(t *testing.T) {
 		s := newPasskeyTestSetup(t)
 
 		challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
 		require.NoError(t, err)
 
 		assertion := s.assertionFor(t, challenge)
-		lookupErr := errors.New("user lookup failed")
 		lookup := func(string) ([]*domain.UserPasskey, error) {
-			return nil, lookupErr
+			return nil, domain.ErrAuthAttemptNotFound()
 		}
 
 		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, lookup)
+		// The answer is the outermost code; the lookup's error stays only as
+		// the cause, for the log.
+		outer, ok := errors.AsType[domain.Error](err)
+		require.True(t, ok, "expected a domain error, got %v", err)
+		assert.Equal(t, domain.ErrInternal(nil).Code, outer.Code)
+		assert.True(t, domain.IsServerFault(err))
+	})
+
+	t.Run("discoverable login keeps a lookup's server fault", func(t *testing.T) {
+		s := newPasskeyTestSetup(t)
+
+		challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+		require.NoError(t, err)
+
+		assertion := s.assertionFor(t, challenge)
+		lookup := func(string) ([]*domain.UserPasskey, error) {
+			return nil, domain.ErrUnavailable()
+		}
+
+		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, lookup)
+		assert.ErrorIs(t, err, domain.ErrUnavailable())
+	})
+
+	// The user handle comes from the client before any signature check. One
+	// that cannot be a stored user ID is a rejected proof, never a lookup (whose
+	// database failure would read as a server fault).
+	t.Run("discoverable login rejects a user handle that names no user", func(t *testing.T) {
+		for name, handle := range map[string][]byte{
+			"nul byte":     []byte("user\x00-1"),
+			"invalid utf8": {0xff, 0xfe, 'a'},
+		} {
+			t.Run(name, func(t *testing.T) {
+				s := newPasskeyTestSetup(t)
+				s.auth.Options.UserHandle = handle
+
+				challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+				require.NoError(t, err)
+
+				assertion := s.assertionFor(t, challenge)
+				_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, func(string) ([]*domain.UserPasskey, error) {
+					t.Fatal("a handle that names no user must not be looked up")
+					return nil, nil
+				})
+				assert.ErrorIs(t, err, domain.ErrPasskeyUserHandleInvalid)
+				_, isDomain := errors.AsType[domain.Error](err)
+				assert.False(t, isDomain, "a rejected handle must not read as a server fault: %v", err)
+			})
+		}
+	})
+
+	t.Run("an invalid assertion is not a domain error", func(t *testing.T) {
+		s := newPasskeyTestSetup(t)
+
+		challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+		require.NoError(t, err)
+
+		other := newPasskeyTestSetup(t)
+		assertion := s.assertionFor(t, challenge)
+		lookup := func(string) ([]*domain.UserPasskey, error) {
+			// The stored key is another credential's: the signature fails.
+			return []*domain.UserPasskey{other.passkey}, nil
+		}
+
+		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, lookup)
+		require.Error(t, err)
+		_, isDomain := errors.AsType[domain.Error](err)
+		assert.False(t, isDomain, "a rejected assertion must stay distinguishable from a server fault: %v", err)
+	})
+
+	// A challenge issued before a completed check lists no credentials even
+	// though the attempt identified a user; only that user's passkey passes.
+	t.Run("discoverable challenge with an identified user accepts that user's passkey", func(t *testing.T) {
+		s := newPasskeyTestSetup(t)
+
+		challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+		require.NoError(t, err)
+		require.False(t, challenge.IsIdentified())
+
+		assertion := s.assertionFor(t, challenge)
+		lookup := func(userHandle string) ([]*domain.UserPasskey, error) {
+			assert.Equal(t, testUserID, userHandle)
+			return []*domain.UserPasskey{s.passkey}, nil
+		}
+
+		verification, err := domain.VerifyPasskeyChallenge(challenge, assertion, testUserID, nil, lookup)
+		require.NoError(t, err)
+		assert.Equal(t, testUserID, verification.UserID)
+		assert.Equal(t, s.cred.ID, verification.CredentialID)
+	})
+
+	t.Run("discoverable challenge with an identified user refuses another user's passkey", func(t *testing.T) {
+		s := newPasskeyTestSetup(t)
+
+		challenge, err := domain.CreatePasskeyChallenge("", nil, "", testRPID, s.origins)
+		require.NoError(t, err)
+
+		assertion := s.assertionFor(t, challenge)
+		lookup := func(string) ([]*domain.UserPasskey, error) {
+			return []*domain.UserPasskey{s.passkey}, nil
+		}
+
+		// The same assertion is valid for a usernameless login.
+		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "", nil, lookup)
+		require.NoError(t, err)
+
+		// On an attempt that identified someone else it is not, and the
+		// other user's passkeys are never read.
+		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "user-2", nil, func(string) ([]*domain.UserPasskey, error) {
+			t.Fatal("passkeys of the asserted user must not be read")
+			return nil, nil
+		})
+		assert.ErrorIs(t, err, domain.ErrPasskeyOtherUser)
+	})
+
+	t.Run("identified challenge refuses a different identified user", func(t *testing.T) {
+		s := newPasskeyTestSetup(t)
+
+		challenge, err := domain.CreatePasskeyChallenge(testUserID, []*domain.UserPasskey{s.passkey}, "preferred", testRPID, s.origins)
+		require.NoError(t, err)
+		require.True(t, challenge.IsIdentified())
+
+		assertion := s.assertionFor(t, challenge)
+		_, err = domain.VerifyPasskeyChallenge(challenge, assertion, "user-2", []*domain.UserPasskey{s.passkey}, nil)
 		assert.Error(t, err)
 	})
 
@@ -267,5 +418,33 @@ func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
+	}
+}
+
+// A renamed passkey's name is not blank once its surrounding spaces are gone,
+// has no control character or bidirectional control, and may be of any length.
+func TestNormalizePasskeyName(t *testing.T) {
+	t.Parallel()
+
+	name, err := domain.NormalizePasskeyName("  Work laptop  ")
+	require.NoError(t, err)
+	assert.Equal(t, "Work laptop", name)
+
+	long := strings.Repeat("é", 1000)
+	name, err = domain.NormalizePasskeyName(long)
+	require.NoError(t, err)
+	assert.Equal(t, long, name)
+
+	family := "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+	england := "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F"
+	for _, accepted := range []string{family, england} {
+		name, err := domain.NormalizePasskeyName(accepted)
+		require.NoError(t, err, "%q", accepted)
+		assert.Equal(t, accepted, name)
+	}
+
+	for _, refused := range []string{"", "   ", "\t\n", "Work\x00laptop", "Work\nlaptop", "\u200b", " \u200b\ufeff ", "\u202e", "Work\u202elaptop", "Work\u2066laptop", "\u3164", "\ufe0f"} {
+		_, err := domain.NormalizePasskeyName(refused)
+		assert.ErrorIs(t, err, domain.ErrRequestInvalid(), "%q", refused)
 	}
 }

@@ -20,8 +20,8 @@ post:
        `identifier`, `password` or `passkey`.
     3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the
        credential, code or assertion. Repeat steps 2 and 3 until
-       `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-       `required_factors` is verified.
+       `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays
+       `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.
     4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.
     5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token
        for the session and its `session_token`.

@@ -130,7 +130,7 @@ After claim, the same sub-journey runs behind the Sign-in methods journey.
 A provider the catalog does not list is not an entry in it.
 The developer describes the connection instead, and the same sub-journey
 announces, collects credentials, scaffolds and writes it
-(`auth-method sso enable --provider custom`, and the "another OpenID Connect provider"
+(`connection add oidc`, and the "another OpenID Connect provider"
 option in `zitadel setup`, `--sso custom`).
 
 | Input | Rule |
@@ -161,7 +161,7 @@ What is different from a catalog provider:
 * **Credential variables follow the slug**: `ACME_SSO_CLIENT_ID` and
   `ACME_SSO_CLIENT_SECRET` for `acme-sso`, exactly as for a catalog provider.
 * **`setup` takes one custom connection.** The wizard offers the option once;
-  further connections are added with `auth-method sso enable`.
+  further connections are added with `connection add`.
 
 ## Callback URIs
 
@@ -371,7 +371,7 @@ without duplicating connections across re-runs.
 
 ### Scan & Match Logic
 
-* **Identity-Based Scan:** Scans `.zitadel/idps/*.json` matching on `template`
+* **Identity-Based Scan:** Scans `.zitadel/connections/*.json` matching on `template`
   (equal to catalog key) or the protocol block's `issuer` (equal to
   `https://accounts.google.com`).
   Endpoints take precedence if `template` conflicts.
@@ -400,8 +400,8 @@ Selecting `google` on the default scaffold touches the following target files:
 
 | Artifact | Change |
 | :--- | :--- |
-| **`.zitadel/idps/google.json`** | New connection file containing the captured `client_id`. |
-| **`.zitadel/meta/idp-connection.json`** | Local copy of the meta-schema. |
+| **`.zitadel/connections/google.json`** | New connection file containing the captured `client_id`. |
+| **`.zitadel/meta/connection.json`** | Local copy of the meta-schema. |
 | **`.zitadel/schemas/default-human-user.json`** | Sets `x-auth-methods.sso: { "enabled": true, "providers": ["google"] }`. |
 | **`.zitadel/flows/default-login.json`** | The SSO routing delta below. |
 | **`.zitadel/state.json`** | Connection state entry. |
@@ -430,7 +430,7 @@ either preset, once the providers and the routes it writes are set aside. A
 hand-edited one, including one whose provider routes were pointed elsewhere, is
 left alone and reported, as for every other generated step.
 A password step that is exactly the shipped one reads as unedited, so a button the
-developer removed on purpose comes back on the next `auth-method sso enable`; nothing in the file
+developer removed on purpose comes back on the next `connection add`; nothing in the file
 distinguishes that from a project enabled before the step offered providers.
 Showing only the providers linked to the identified user, or skipping the step
 for a user without a password, would tell anyone who types an email which
@@ -539,7 +539,7 @@ never presented as proof that sign-in works.
 * **Secret-free previews:** previews display only the reference
   (`${{ GOOGLE_CLIENT_SECRET }}`), never a value.
   Update previews show a field diff: the syncer reads the stored connection
-  through `GET /projects/{project_id}/idps/{idp_id}`, and refuses a body whose `client_secret` comes
+  through `GET /projects/{project_id}/connections/{connection_id}`, and refuses a body whose `client_secret` comes
   back as a value rather than a reference, so a resolved secret stops the
   plan instead of being printed into it.
 * **Delete:** a local file delete schedules a platform delete; what the server
