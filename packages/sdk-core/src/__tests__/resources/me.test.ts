@@ -1,6 +1,7 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { operations } from "@zitadel/api/generated/operations";
 import { applySession } from "@zitadel/api-mock";
+import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -178,7 +179,7 @@ const onPage = mockIt.extend<{
         ...mock.handlers,
         http.get(`${API_ORIGIN}/*`, () => HttpResponse.json({})),
       );
-      mock.applySession({ project_id: "proj-self", user_id: "user_self" });
+      applySession({ project_id: "proj-self", user_id: "user_self" });
       server.events.on("request:start", record);
       await use(requests);
       server.events.removeListener("request:start", record);
