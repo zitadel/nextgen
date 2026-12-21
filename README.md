@@ -85,8 +85,8 @@ npx @zitadel/cli@latest deploy --message "Default configuration"
 
 If the app's browser code reads Zitadel values, add `--public-prefix` with your
 framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
-`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
-run again in a folder it has linked, so pass it the first time.
+`VITE_` for a Vite app, `PUBLIC_` for Qwik Router, Astro and Remix). `project create`
+refuses to run again in a folder it has linked, so pass it the first time.
 
 `start` boots the local Zitadel runtime and creates a local admin,
 `admin@zitadel.localhost`. It ends by telling you to run `project create`.

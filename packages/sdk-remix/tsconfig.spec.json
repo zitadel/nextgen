@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.lib.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "types": ["node", "vitest", "vitest/globals", "vitest/importMeta"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "remix/component"
+  },
+  "include": [
+    "*.config.mts",
+    "*.config.ts",
+    "scripts/**/*.ts",
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/__tests__/**/*.ts",
+    "src/**/__tests__/**/*.tsx",
+    "src/test-setup.ts",
+    "src/browser-commands.d.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx"
+  ],
+  "exclude": []
+}

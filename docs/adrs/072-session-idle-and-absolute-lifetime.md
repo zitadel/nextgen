@@ -61,13 +61,13 @@ The exchange that ends a sign-in decides the lifetime, once:
 
 The reads a renewal would ride on:
 
-- The middlewares of sdk-next, sdk-nuxt, sdk-qwik-router, sdk-solid-start,
-  sdk-sveltekit and sdk-tanstack-start call `GET /sessions/me` server to
-  server on every request their matcher covers. A session token is a JWE,
-  whose header names an `enc`, so `isJwtShaped` rejects it and this path
-  always runs. They read the body and drop the headers: a `Set-Cookie` on that
-  answer never reaches the browser. Their `/__nextgen` proxies do forward `Set-Cookie`
-  (`getSetCookie()`).
+- The middlewares of sdk-astro, sdk-next, sdk-nuxt, sdk-qwik-router,
+  sdk-remix, sdk-solid-start, sdk-sveltekit and sdk-tanstack-start call
+  `GET /sessions/me` server to server on every request their matcher covers.
+  A session token is a JWE, whose header names an `enc`, so `isJwtShaped`
+  rejects it and this path always runs. They read the body and drop the
+  headers: a `Set-Cookie` on that answer never reaches the browser. Their
+  `/__nextgen` proxies do forward `Set-Cookie` (`getSetCookie()`).
 - The console's `_authed` guard calls `GET /sessions/me` on each navigation,
   behind a 15-second cache (`apps/console/src/auth/session.ts`).
 - When the probe fails, the middlewares delete every `__nextgen*` cookie: on a

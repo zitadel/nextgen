@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/date";
 import { server } from "@/test/msw";
 import { expectPinnedMenu } from "@/test/pinned-menu";
 import { scopedPath } from "@/test/project-scope.fixture";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.

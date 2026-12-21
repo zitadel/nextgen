@@ -4,7 +4,7 @@ import { createOpenAPI } from "fumadocs-openapi/server";
 // The server's API, shaped from the committed OpenAPI embed by
 // scripts/bundle-openapi.mjs and imported as a module, so it ships inside the
 // build.
-import openapiDocument from "../.generated/openapi.mjs";
+import openapiDocument from "@/.generated/openapi.mjs";
 
 type Document = typeof openapiDocument;
 

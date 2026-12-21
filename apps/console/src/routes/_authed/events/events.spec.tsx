@@ -7,7 +7,7 @@ import { _resetLiveForTesting } from "@/features/events/use-live-events";
 import { formatClockTime, formatEventDay, formatEventTime } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 import { scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

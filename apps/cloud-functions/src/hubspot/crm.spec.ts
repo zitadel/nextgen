@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { SignupAttribution } from "../contract";
-import { MOCK_PERSON } from "../mock";
-import type { CrmRequest, CrmWrite } from "../ports";
+import type { SignupAttribution } from "@/contract";
+import { MOCK_PERSON } from "@/mock";
+import type { CrmRequest, CrmWrite } from "@/ports";
 import { type HubspotAnswer, hubspotCrm } from "./crm";
 import type { HubspotSettings } from "./requests";
 

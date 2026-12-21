@@ -1,0 +1,17 @@
+language js
+
+// A module reaches another package folder through the package's `@/` alias
+// (tsconfig `paths`), never by climbing out with `../`, so a file can move
+// without its imports changing and every package reads the same. A sibling
+// import (`./x`) stays relative.
+or {
+  `import $names from $source`,
+  `import $source`,
+  `export { $names } from $source`,
+  `export * from $source`,
+  `export * as $ns from $source`,
+  `import($source)`
+} as $site where {
+  $source <: r"[\"']\.\.(?:/.*)?[\"']",
+  register_diagnostic(span=$site, message="Import through the package alias (`@/...`), not a parent-relative path (`../`).", severity="error")
+}
