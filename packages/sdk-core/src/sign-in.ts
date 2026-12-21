@@ -1,3 +1,6 @@
+import { fail } from "./fail.js";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
+
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
@@ -38,39 +41,6 @@ export interface ZitadelSignInOptions {
    * @defaultValue "/login"
    */
   loginPath?: string;
-}
-
-/**
- * A URL as a path with its query and fragment, when it is on `origin`.
- *
- * A path that starts with two slashes is refused, because a browser reads it as another host.
- * `<zitadel-login>` checks `next` again when it reads it.
- *
- * @param url - The URL to read.
- * @param origin - The origin of the app, such as `document.location.origin`.
- * @returns The path, query and fragment, or `undefined` when the URL is on another origin.
- *
- * @example
- * ```ts
- * sameOriginPath(new URL("/reports?tab=open", "https://app.example.com"), "https://app.example.com");
- * // "/reports?tab=open"
- * ```
- *
- * @internal
- */
-export function sameOriginPath(url: URL, origin: string): string | undefined {
-  const path = `${url.pathname}${url.search}${url.hash}`;
-  return url.origin === origin && !path.startsWith("//") ? path : undefined;
-}
-
-/**
- * `value` as a path on `page`'s origin, or `undefined` when it is anything else.
- */
-function pathOn(value: string, page: string): string | undefined {
-  if (!value.startsWith("/") || !URL.canParse(value, page)) {
-    return undefined;
-  }
-  return sameOriginPath(new URL(value, page), new URL(page).origin);
 }
 
 /**
@@ -115,19 +85,12 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const page = window.location.href;
-  const loginPath = pathOn(options.loginPath || DEFAULT_LOGIN_PATH, page);
-  if (loginPath === undefined) {
-    throw refused("loginPath", "/login");
-  }
+  const login =
+    LocalPath.parse(options.loginPath || DEFAULT_LOGIN_PATH) ??
+    fail(refused("loginPath", "/login"));
+  const next = options.redirectTo
+    ? (LocalPath.of(options.redirectTo, page) ?? fail(refused("redirectTo", "/reports")))
+    : undefined;
 
-  const url = new URL(loginPath, page);
-  if (options.redirectTo) {
-    const path = pathOn(options.redirectTo, page);
-    if (path === undefined) {
-      throw refused("redirectTo", "/reports");
-    }
-    url.searchParams.set("next", path);
-  }
-
-  window.location.href = url.href;
+  login.withNext(next).go();
 }

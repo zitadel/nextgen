@@ -20,8 +20,9 @@ import {
   NetworkError,
 } from "@zitadel/api/runtime/fetch";
 
+import { sendsInClear, serverOf } from "./plain-http";
 import {
-  type BackendError,
+  BackendError,
   ConflictError,
   ForbiddenError,
   InvalidError,
@@ -153,6 +154,7 @@ export type ZitadelClientOptions = Omit<ZitadelClientSettings, "fetch" | "onRequ
  * @returns The client.
  */
 export function createZitadelClient(opts: ZitadelClientOptions): ZitadelClient {
+  refuseInsecureTransport(opts.baseUrl, opts.token);
   return createZitadelApi(
     new Client({ ...opts, timeoutMs: opts.timeoutMs ?? REQUEST_TIMEOUT_MS }),
     {
@@ -161,6 +163,26 @@ export function createZitadelClient(opts: ZitadelClientOptions): ZitadelClient {
       },
     },
   );
+}
+
+/**
+ * Refuses to send a credential over plain HTTP to a server that is not on
+ * this machine ({@link sendsInClear}). A request with no credential sends
+ * nothing to read, so it goes as it is.
+ *
+ * @param baseUrl - The server the client is pointed at.
+ * @param token - The credential the client sends, if any.
+ * @throws {BackendError} `backend-insecure-transport` when the credential would leave the machine unencrypted.
+ */
+function refuseInsecureTransport(baseUrl: string | undefined, token: unknown): void {
+  if (token === undefined || token === "" || baseUrl === undefined || !sendsInClear(baseUrl)) {
+    return;
+  }
+  const server = serverOf(baseUrl);
+  throw new BackendError(`A credential is not sent to ${server} over plain HTTP`, {
+    refused: "backend-insecure-transport",
+    details: { server },
+  });
 }
 
 /** Where a client was pointed. */

@@ -1,0 +1,7 @@
+---
+"@zitadel/cli": minor
+---
+
+**Breaking:** the CLI no longer sends a credential over plain `http://` to a server that is not on this machine, where anyone on the network between could read it. This covers every request the CLI's API client makes with a personal access token, a `zitadel login` sign-in or a project secret (`reason: "backend-insecure-transport"`), the requests of `zitadel login` itself and of refreshing or ending a sign-in (`reason: "sign-in-insecure-transport"`), and `project create`, which the server answers with the project's secret. A setup that does, such as a Docker Compose service at `http://zitadel:8080`, now fails with `E_VALIDATION`. Name the server with `https://`, or set `ZITADEL_ALLOW_INSECURE_HTTP=1` (exactly `1`) in the shell on a network you trust; a `.env` file cannot set it. A local server at `http://localhost`, a name under `.localhost`, `http://127.0.0.1` or `http://[::1]` works as before.
+
+A command that acts as you on a local server this project started (`project create`, `api`, and the commands that pick a project with `--project`) reaches it at the address it was recorded at, and uses the `zitadel login` sign-in kept for that address, else the one kept under the spelling the run named. So `project create --server http://localhost:<port>` after `zitadel login --server http://127.0.0.1:<port>` creates the project as you instead of with no owner. `zitadel login`, `logout` and the other commands that act only as you still keep and use the sign-in under the spelling they are given.

@@ -3423,13 +3423,16 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
   -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>          Override the resolved server URL.
   -v, --verbose                 Verbose logging.
+      --anonymous               Create the project without your credential, instead of as you with ZITADEL_TOKEN or the
+                                sign-in login kept: it is claimed later or, on a local server, attached to the local
+                                admin's team.
       --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
                                 too.
       --debug                   Debug logging.
@@ -3460,10 +3463,19 @@ DESCRIPTION
   Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
+  The project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login
+  kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with
+  --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local
+  admin's team.
+
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  Create the project without your credential, even when you are signed in:
+
+    $ zitadel project create --origin http://localhost:3000 --anonymous
 ```
 
 ## `zitadel project get ID`
