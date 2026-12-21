@@ -2288,6 +2288,33 @@ describe("decideEnsureAuthenticated", () => {
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
   });
 
+  it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
+    expect(
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, { loginPath: "/登录" }),
+    ).toEqual({ action: "redirect", to: "/%E7%99%BB%E5%BD%95?next=%2Freports" });
+  });
+
+  it("puts a pageUrl with non-Latin characters in next", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/报告?标签=打开" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?next=%2F%25E6%258A%25A5%25E5%2591%258A%3F%25E6%25A0%2587%25E7%25AD%25BE%3D%25E6%2589%2593%25E5%25BC%2580",
+    });
+  });
+
+  it("refuses a pageUrl that is not an http or https URL", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "javascript:alert(1)" },
+      );
+    }).toThrow("pageUrl must be");
+  });
+
   it("uses only the path and query of the pageUrl option", () => {
     expect(
       decideEnsureAuthenticated(
@@ -2397,6 +2424,15 @@ describe("decideEnsureUnauthenticated", () => {
         { auth: signedIn, url: `${APP}/login` },
         { redirectTo: "https://evil.com" },
       );
-    }).toThrow("loginPath");
+    }).toThrow("redirectTo");
+  });
+
+  it("names redirectTo when it is not a relative path", () => {
+    expect(() => {
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "https://evil.example" },
+      );
+    }).toThrow("redirectTo must be");
   });
 });

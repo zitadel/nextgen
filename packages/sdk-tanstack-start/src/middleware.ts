@@ -12,6 +12,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  ZitadelRuntimeError,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -742,7 +743,8 @@ interface ZitadelEnsureContext {
  */
 function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
   if (context?.zitadelRequestUrl === undefined) {
-    throw new Error(
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_REQUEST_URL_MISSING",
       "ensureAuthenticated() and ensureUnauthenticated() need createZitadelRequestMiddleware() to be registered in start.ts, because the request URL is read from the context it sets.",
     );
   }

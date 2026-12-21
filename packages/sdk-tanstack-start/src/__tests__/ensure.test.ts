@@ -76,6 +76,46 @@ describe("ensureAuthenticated", () => {
     });
   });
 
+  it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/reports", SIGNED_OUT), { loginPath: "/登录" });
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location: "/%E7%99%BB%E5%BD%95?next=%2Freports",
+    });
+  });
+
+  it("puts a pageUrl with non-Latin characters in next", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "/报告?标签=打开",
+      });
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location:
+        "/login?next=%2F%25E6%258A%25A5%25E5%2591%258A%3F%25E6%25A0%2587%25E7%25AD%25BE%3D%25E6%2589%2593%25E5%25BC%2580",
+    });
+  });
+
+  it("refuses a pageUrl that is not an http or https URL", () => {
+    expect(() => {
+      return ensureAuthenticated(requestContext("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "javascript:alert(1)",
+      });
+    }).toThrow("pageUrl must be");
+  });
+
+  it("throws when the request middleware did not run", () => {
+    expect(() => {
+      return ensureAuthenticated({
+        ...requestContext("/reports", SIGNED_OUT),
+        zitadelRequestUrl: undefined,
+      });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_REQUEST_URL_MISSING" }));
+  });
+
   it("uses only the path and query of the pageUrl option", () => {
     const response = thrown(() => {
       return ensureAuthenticated(requestContext("/_serverFn/abc", SIGNED_OUT), {

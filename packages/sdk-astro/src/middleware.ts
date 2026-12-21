@@ -13,6 +13,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  ZitadelRuntimeError,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -706,7 +707,8 @@ export function ensureUnauthenticated(
  */
 function assertRequestPage(event: Pick<APIContext, "url" | "isPrerendered">): void {
   if (event.isPrerendered) {
-    throw new Error(
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_PRERENDERED",
       `${event.url.pathname} is prerendered, so ensureAuthenticated() and ensureUnauthenticated() have no request to judge. Add \`export const prerender = false\` to the page.`,
     );
   }

@@ -263,7 +263,7 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  *
  * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `redirect()` from
  * `next/navigation` to {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in
- * `next`. That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render
+ * `next`. Next.js adds the `basePath` of the app to the target of `redirect()`, so an explicit `loginPath` here leaves it out, as the middleware's does when it hands its own on. That `loginPath` defaults to the `loginPath` of the middleware, which the middleware hands to the render
  * on the internal `x-zitadel-ensure-login-path` header, and to `/login` when neither sets one. `redirect()` answers `307` in a Route Handler and `303` in a Server Action, and Next.js lets no caller choose. When the session could not be judged it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. The middleware
  * hands the visited URL to the render on the internal `x-zitadel-request-url` header, so the middleware
  * `matcher` must cover the route, as it must for {@link getAuth}.
@@ -319,11 +319,12 @@ export async function ensureAuthenticated(
  * @throws When `redirectTo` is not a relative path that starts with a single `/`.
  * @example
  * ```tsx
+ * import { ZitadelLogin } from "@zitadel/sdk-next/components";
  * import { ensureUnauthenticated } from "@zitadel/sdk-next/server";
  *
  * export default async function Page() {
  *   await ensureUnauthenticated();
- *   return <zitadel-login />;
+ *   return <ZitadelLogin />;
  * }
  * ```
  * @see {@link ensureAuthenticated}
@@ -345,10 +346,18 @@ export async function ensureUnauthenticated(
 /**
  * Reads the URL of the visited page that the middleware hands to the render.
  *
- * @returns The visited URL, or the origin root when the middleware did not run on this route.
+ * @returns The visited URL.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_REQUEST_URL_MISSING` when the middleware did not run on this route.
  */
 async function requestUrl(): Promise<string> {
-  return (await headers()).get("x-zitadel-request-url") ?? "http://localhost/";
+  const visitedUrl = (await headers()).get("x-zitadel-request-url");
+  if (visitedUrl === null) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_REQUEST_URL_MISSING",
+      "ensureAuthenticated() and ensureUnauthenticated() found no request URL, because the middleware did not run on this route. Add the route to the middleware matcher.",
+    );
+  }
+  return visitedUrl;
 }
 
 /**

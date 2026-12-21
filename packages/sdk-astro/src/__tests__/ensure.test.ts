@@ -68,6 +68,38 @@ describe("ensureAuthenticated", () => {
     expect(response.headers.get("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
+    const response = redirectOf(
+      ensureAuthenticated(requestEvent("/reports", SIGNED_OUT), { loginPath: "/登录" }),
+    );
+    expect(response.headers.get("location")).toBe("/%E7%99%BB%E5%BD%95?next=%2Freports");
+  });
+
+  it("puts a pageUrl with non-Latin characters in next", () => {
+    const response = redirectOf(
+      ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "/报告?标签=打开",
+      }),
+    );
+    expect(response.headers.get("location")).toBe(
+      "/login?next=%2F%25E6%258A%25A5%25E5%2591%258A%3F%25E6%25A0%2587%25E7%25AD%25BE%3D%25E6%2589%2593%25E5%25BC%2580",
+    );
+  });
+
+  it("refuses a pageUrl that is not an http or https URL", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "javascript:alert(1)",
+      });
+    }).toThrow("pageUrl must be");
+  });
+
+  it("throws on a prerendered page", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, true));
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_PRERENDERED" }));
+  });
+
   it("uses only the path and query of the pageUrl option", () => {
     const response = redirectOf(
       ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {

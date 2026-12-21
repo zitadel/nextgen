@@ -75,7 +75,11 @@ export const HOP_BY_HOP: ReadonlySet<string> = new Set([
  * of such a header on an incoming request as untrusted: a client can send it, so a server
  * component must verify what it reads and never trust it as set by the middleware.
  */
-export const INTERNAL_HEADERS: ReadonlySet<string> = new Set(["x-zitadel-auth-token"]);
+export const INTERNAL_HEADERS: ReadonlySet<string> = new Set([
+  "x-zitadel-auth-token",
+  "x-zitadel-request-url",
+  "x-zitadel-ensure-login-path",
+]);
 
 /**
  * Returns whether a pathname matches at least one route pattern.
@@ -197,6 +201,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  * middleware of every SDK checks its `loginPath` with this once, when it is created.
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
+ * @param optionName - The name of the option that holds the path, for the error message.
  * @throws When the path is not a relative path that starts with a single `/`.
  *
  * @example
@@ -206,10 +211,10 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  *
  * @internal
  */
-export function assertLoginPath(loginPath: string): void {
+export function assertLoginPath(loginPath: string, optionName = "loginPath"): void {
   if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
     throw new Error(
-      `[zitadel] loginPath must be a relative path starting with a single "/". ` +
+      `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
         `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
         `would allow open-redirect attacks.`,
     );
@@ -2584,8 +2589,8 @@ export interface ZitadelEnsureAuthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * put that URL in `next`. Pass the page as a path with its query, or as a URL; only its path and
-   * query are used, so a URL of another site changes nothing.
+   * put that URL in `next`. Pass the page as a path with its query, or as an `http` or `https` URL; only
+   * its path and query are used, so a URL of another site changes nothing.
    *
    * @defaultValue The URL of the request.
    */
@@ -2607,8 +2612,8 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * put that URL in `next`. Pass the page as a path with its query, or as a URL; only its path and
-   * query are used, so a URL of another site changes nothing.
+   * look for a pending sign-in (`auth_request` or `flow`) in that URL. Pass the page as a path with
+   * its query, or as an `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
    */
@@ -2683,6 +2688,11 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
+  if (requested.protocol !== "http:" && requested.protocol !== "https:") {
+    throw new Error(
+      `[zitadel] pageUrl must be a path or an http or https URL. Received: "${requested.href}".`,
+    );
+  }
   const login = loginRedirectUrl(loginPath, requested);
   if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(login.pathname)) {
     throw new ZitadelRuntimeError(
@@ -2715,8 +2725,13 @@ export function decideEnsureUnauthenticated(
   options: ZitadelEnsureUnauthenticatedOptions = {},
 ): ZitadelEnsureDecision {
   const redirectTo = options.redirectTo ?? "/";
-  assertLoginPath(redirectTo);
+  assertLoginPath(redirectTo, "redirectTo");
   const requested = new URL(options.pageUrl ?? input.url, input.url);
+  if (requested.protocol !== "http:" && requested.protocol !== "https:") {
+    throw new Error(
+      `[zitadel] pageUrl must be a path or an http or https URL. Received: "${requested.href}".`,
+    );
+  }
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
