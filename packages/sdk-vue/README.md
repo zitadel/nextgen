@@ -193,6 +193,35 @@ Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still 
 
 Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
+## Protecting routes
+
+`signedIn()` and `signedOut()` are route guards. Use them as the `beforeEnter` of a route in Vue Router.
+
+```ts
+import { signedIn, signedOut } from "@zitadel/sdk-vue";
+import { createRouter, createWebHistory } from "vue-router";
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: "/login", component: LoginPage, beforeEnter: signedOut({ redirectTo: "/profile" }) },
+    { path: "/profile", component: ProfilePage, beforeEnter: signedIn() },
+  ],
+});
+```
+
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
+- If the redirect leads back to the guarded page, `signedOut()` opens it, and `signedIn()` reports that the sign-in route is behind the guard. Keep the sign-in route outside the routes that `signedIn()` guards.
+- Vue Router does not run `beforeEnter` again when only a route's params or query change.
+
+The session is read in the browser, so `signedIn()` throws on a server.
+
+A guard decides what the router shows. Your API must still authorize each request.
+
+Use path routing; hash routing is not supported.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that the plugin or `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.

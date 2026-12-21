@@ -595,6 +595,11 @@ func (s *recordingUserService) ListUsers(context.Context, service.ListUsersInput
 	return nil, errReachedService
 }
 
+func (s *recordingUserService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
+	s.calls = append(s.calls, "UnlinkMyIdentity")
+	return nil
+}
+
 func (s *recordingUserService) DeletePasskey(context.Context, service.DeletePasskeyInput) error {
 	s.calls = append(s.calls, "DeletePasskey")
 	return errReachedService

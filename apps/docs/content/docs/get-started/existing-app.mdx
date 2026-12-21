@@ -28,7 +28,7 @@ To serve the app from another origin as well, add it to the project with `npx @z
 
 ## Merge the SDK's wiring into your files
 
-The SDK pages show the files that make sign-in work: the request boundary the framework runs before every request (such as Next.js's `proxy.ts`, SvelteKit's `src/hooks.server.ts` or Nuxt's module), or the dev proxy for a single-page app, and the login, register and profile pages. Where your app already has such a file, merge the SDK's part into it instead of replacing it. Next.js runs only one request boundary: on Next 16 that is `proxy.ts`, and Next refuses to run one beside a `middleware.ts`.
+The SDK pages show the files that make sign-in work: the request boundary the framework runs before every request (such as Next.js's `proxy.ts`, SvelteKit's `src/hooks.server.ts`, Astro's `src/middleware.ts`, Remix's router middleware or Nuxt's module), or the dev proxy for a single-page app, and the login, register and profile pages. Where your app already has such a file, merge the SDK's part into it instead of replacing it. Next.js runs only one request boundary: on Next 16 that is `proxy.ts`, and Next refuses to run one beside a `middleware.ts`.
 
 ## When project create stops
 

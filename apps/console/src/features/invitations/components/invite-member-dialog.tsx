@@ -15,8 +15,12 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
 
-import { createProjectInvitation } from "../api";
-import { type CreatedInvitation, PROJECT_ROLES, type ProjectRelation } from "../model";
+import { createProjectInvitation } from "@/features/invitations/api";
+import {
+  type CreatedInvitation,
+  PROJECT_ROLES,
+  type ProjectRelation,
+} from "@/features/invitations/model";
 import { CREATED_DESCRIPTION, CREATED_TITLE, InvitationCreated } from "./invitation-created";
 
 /** The longest name the API stores (`metadata.name`). */

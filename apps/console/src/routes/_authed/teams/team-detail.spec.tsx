@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath, TEST_PROJECT_ID } from "@/test/project-scope.fixture";
 import { server, stubProjectRead } from "@/test/msw";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.

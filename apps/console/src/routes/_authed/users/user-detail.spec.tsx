@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
 import { server, stubProjectRead } from "@/test/msw";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 
 /** The Save that belongs to the project-name card, not the invitation login URL. */
 function renameSave() {

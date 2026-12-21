@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { _setRuntimeForTesting } from "../runtime/runtime";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { server } from "@/test/msw";
-import { createAppRouter } from "../router";
+import { createAppRouter } from "@/router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.

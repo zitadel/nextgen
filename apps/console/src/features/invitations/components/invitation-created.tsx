@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
 
-import { type CreatedInvitation, invitationMessage } from "../model";
+import { type CreatedInvitation, invitationMessage } from "@/features/invitations/model";
 
 export const CREATED_TITLE = "Invitation created";
 export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invitation message now.";

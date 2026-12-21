@@ -31,8 +31,8 @@ npx @zitadel/cli@latest deploy --message "Default configuration"
 
 If the app's browser code reads Zitadel values, add `--public-prefix` with your
 framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
-`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
-run again in a folder it has linked, so pass it the first time.
+`VITE_` for a Vite app, `PUBLIC_` for Qwik Router, Astro and Remix). `project create`
+refuses to run again in a folder it has linked, so pass it the first time.
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
 under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
@@ -3451,7 +3451,7 @@ FLAGS
                                 <options: password-first|passkey-first|password-passkey>
       --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
-                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
+                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the

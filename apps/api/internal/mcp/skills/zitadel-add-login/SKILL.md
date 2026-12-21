@@ -43,7 +43,7 @@ Find out what you can without asking:
 - The framework, from `package.json`. A meta-framework also lists the library
   it builds on, so check in this order and take the first match: `next`,
   `nuxt`, `@sveltejs/kit`, `@tanstack/react-start`, `@solidjs/start`,
-  `@qwik.dev/router`, `@angular/core`; only then `svelte`, `vue`, `react`,
+  `@qwik.dev/router`, `astro`, `remix`, `@angular/core`; only then `svelte`, `vue`, `react`,
   `solid-js` or `@qwik.dev/core` for a single-page app. A meta-framework needs
   its own SDK skill, whose server middleware the single-page skills do not
   have. `@builder.io/qwik` is Qwik 1, which no SDK supports: tell the user. For
@@ -90,7 +90,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 \
 
 Use the app's real origin; repeat `--origin` for another one.
 `--public-prefix` is the prefix the framework hands to browser code:
-`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `PUBLIC_` for Qwik City,
+`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `PUBLIC_` for Qwik City, Astro and Remix,
 `VITE_` for any other Vite app (React, Vue, Svelte, SvelteKit, Solid,
 SolidStart, TanStack Start, Qwik). Leave it out for Angular, whose SDK skill
 says where the project's id goes. The envelope's

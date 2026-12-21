@@ -1,6 +1,6 @@
 import { getAuth } from "@zitadel/sdk-next/server";
 import { redirect } from "next/navigation";
-import { DEMO_PROJECT_ID } from "../../project";
+import { DEMO_PROJECT_ID } from "@/project";
 import { LoginWidget } from "./widget";
 
 export default async function LoginPage({
