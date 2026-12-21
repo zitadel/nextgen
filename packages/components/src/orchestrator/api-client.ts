@@ -31,9 +31,7 @@
  * orval gives the start-of-flow response.
  */
 import {
-  completeMyPasskeyRegistration,
   createFlow,
-  createMyPasskeyRegistration,
   createPlatformFlow,
   deleteMyIdentityLink,
   deleteMyPasskey,
@@ -73,10 +71,8 @@ import type {
   CreateMyPersonalAccessTokenBody,
   ListMyPersonalAccessTokens200PersonalAccessTokensItem,
   ListMyTeams200TeamsItem,
-  CompleteMyPasskeyRegistrationBody,
   CreateFlow201,
   CreateFlowBody,
-  CreateMyPasskeyRegistration201,
   ExchangeHandoff200,
   ExchangeHandoffBody,
   GetMyPasswordState200,
@@ -581,42 +577,6 @@ export async function listPasskeys(
     const page = await listMyPasskeys(client, projectId, { page_token: pageToken }, init);
     return { items: page.passkeys, next: page.next_page_token };
   });
-}
-
-/**
- * Starts the registration of a passkey for the signed-in user.
- *
- * @param client - The client that calls the API.
- * @param projectId - The project the user signed in to.
- * @param init - The request options, carrying the session cookie and CSRF token.
- * @returns The registration to complete in the browser.
- */
-export async function createPasskeyRegistration(
-  client: ZitadelClient,
-  projectId: string,
-  authAttemptId: string,
-  init: RequestInit,
-): Promise<CreateMyPasskeyRegistration201> {
-  return createMyPasskeyRegistration(client, projectId, { auth_attempt_id: authAttemptId }, init);
-}
-
-/**
- * Completes the registration of a passkey for the signed-in user.
- *
- * @param client - The client that calls the API.
- * @param projectId - The project the user signed in to.
- * @param registrationId - The ID of the registration.
- * @param body - The browser's answer to the registration.
- * @param init - The request options, carrying the session cookie and CSRF token.
- */
-export async function completePasskeyRegistration(
-  client: ZitadelClient,
-  projectId: string,
-  registrationId: string,
-  body: CompleteMyPasskeyRegistrationBody,
-  init: RequestInit,
-): Promise<void> {
-  await completeMyPasskeyRegistration(client, projectId, registrationId, body, init);
 }
 
 /**
