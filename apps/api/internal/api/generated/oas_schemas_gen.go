@@ -7281,6 +7281,575 @@ func (s *AuthFactorPasskeyEnrolledEventDelegationType) UnmarshalText(data []byte
 
 // Merged schema.
 // Ref: #
+type AuthFactorPasskeyEnrollmentRefusedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthFactorPasskeyEnrollmentRefusedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                                `json:"delegation_id"`
+	Grantor        OptString                                                `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                              `json:"correlation_id"`
+	Metadata      OptEventMetadata                          `json:"metadata"`
+	Payload       AuthFactorPasskeyEnrollmentRefusedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCategory() AuthFactorPasskeyEnrollmentRefusedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetActorType() OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetDelegationType() OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetPayload() AuthFactorPasskeyEnrollmentRefusedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCategory(val AuthFactorPasskeyEnrollmentRefusedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetActorType(val OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetDelegationType(val OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetPayload(val AuthFactorPasskeyEnrollmentRefusedPayload) {
+	s.Payload = val
+}
+
+type AuthFactorPasskeyEnrollmentRefusedEventActorType string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman   AuthFactorPasskeyEnrollmentRefusedEventActorType = "human"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeService AuthFactorPasskeyEnrollmentRefusedEventActorType = "service"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem  AuthFactorPasskeyEnrollmentRefusedEventActorType = "system"
+	AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent   AuthFactorPasskeyEnrollmentRefusedEventActorType = "agent"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventActorType values.
+func (AuthFactorPasskeyEnrollmentRefusedEventActorType) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return []AuthFactorPasskeyEnrollmentRefusedEventActorType{
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeService,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem,
+		AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeService:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventActorType(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeHuman
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeService:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeService
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeSystem
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthFactorPasskeyEnrollmentRefusedEventCategory string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest AuthFactorPasskeyEnrollmentRefusedEventCategory = "request"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth    AuthFactorPasskeyEnrollmentRefusedEventCategory = "auth"
+	AuthFactorPasskeyEnrollmentRefusedEventCategorySession AuthFactorPasskeyEnrollmentRefusedEventCategory = "session"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin   AuthFactorPasskeyEnrollmentRefusedEventCategory = "admin"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity  AuthFactorPasskeyEnrollmentRefusedEventCategory = "entity"
+	AuthFactorPasskeyEnrollmentRefusedEventCategorySignal  AuthFactorPasskeyEnrollmentRefusedEventCategory = "signal"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy  AuthFactorPasskeyEnrollmentRefusedEventCategory = "policy"
+	AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz   AuthFactorPasskeyEnrollmentRefusedEventCategory = "authz"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventCategory values.
+func (AuthFactorPasskeyEnrollmentRefusedEventCategory) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventCategory {
+	return []AuthFactorPasskeyEnrollmentRefusedEventCategory{
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth,
+		AuthFactorPasskeyEnrollmentRefusedEventCategorySession,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity,
+		AuthFactorPasskeyEnrollmentRefusedEventCategorySignal,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy,
+		AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySession:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventCategory(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryRequest
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuth
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySession:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySession
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAdmin
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryEntity
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategorySignal:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategorySignal
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryPolicy
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthFactorPasskeyEnrollmentRefusedEventDelegationType string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect    AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "direct"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "delegated"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "pat_shared"
+	AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged AuthFactorPasskeyEnrollmentRefusedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedEventDelegationType values.
+func (AuthFactorPasskeyEnrollmentRefusedEventDelegationType) AllValues() []AuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return []AuthFactorPasskeyEnrollmentRefusedEventDelegationType{
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared,
+		AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedEventDelegationType(data) {
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDirect
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeDelegated
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypePatShared
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
+		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey was to be enrolled for is
+// the event's entity.
+// Ref: #
+type AuthFactorPasskeyEnrollmentRefusedPayload struct {
+	// The auth attempt that refused the enrollment.
+	AuthAttemptID string `json:"auth_attempt_id"`
+	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+	// unauthenticated visitor who only entered the user's identifier causes it too.
+	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+	// verification in the attempt.
+	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
+}
+
+// GetAuthAttemptID returns the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetAuthAttemptID() string {
+	return s.AuthAttemptID
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetReason() AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return s.Reason
+}
+
+// SetAuthAttemptID sets the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetAuthAttemptID(val string) {
+	s.AuthAttemptID = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPasskeyEnrollmentRefusedPayloadReason) {
+	s.Reason = val
+}
+
+// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+// unauthenticated visitor who only entered the user's identifier causes it too.
+// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+// verification in the attempt.
+type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
+func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedPayloadReason(data) {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthFactorPasskeyRemovedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -27871,6 +28440,8 @@ type CreateFlowRequest struct {
 	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
 	//    names, when it names one;
 	//  - the user last signed in within the request's `max_age`;
+	//  - the checks of the session meet the `authentication` policy of the release that serves the
+	//    request, when the release has one;
 	//  - the client holds a secret, or its answer goes to an `https` address that is not a loopback one;
 	//  - the client needs no consent, or the user already gave it for every scope the request asks.
 	//
@@ -40977,77 +41548,78 @@ func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolatio
 // Event represents sum type.
 type Event struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                EventType
-	ApplicationClientSecretRotatedEvent ApplicationClientSecretRotatedEvent
-	ApplicationCreatedEvent             ApplicationCreatedEvent
-	ApplicationUpdatedEvent             ApplicationUpdatedEvent
-	AuthAttemptCreatedEvent             AuthAttemptCreatedEvent
-	AuthAttemptHandedOffEvent           AuthAttemptHandedOffEvent
-	AuthCheckFailedEvent                AuthCheckFailedEvent
-	AuthCheckSucceededEvent             AuthCheckSucceededEvent
-	AuthConsentGrantedEvent             AuthConsentGrantedEvent
-	AuthFactorPasskeyEnrolledEvent      AuthFactorPasskeyEnrolledEvent
-	AuthFactorPasskeyRemovedEvent       AuthFactorPasskeyRemovedEvent
-	AuthFactorPasskeyRenamedEvent       AuthFactorPasskeyRenamedEvent
-	AuthFactorPasswordSetEvent          AuthFactorPasswordSetEvent
-	AuthRequestCreatedEvent             AuthRequestCreatedEvent
-	AuthRequestExchangeFailedEvent      AuthRequestExchangeFailedEvent
-	AuthRequestRefusedEvent             AuthRequestRefusedEvent
-	AuthSSOAuthorizationFailedEvent     AuthSSOAuthorizationFailedEvent
-	AuthSSOExchangeFailedEvent          AuthSSOExchangeFailedEvent
-	AuthSSOExchangeSucceededEvent       AuthSSOExchangeSucceededEvent
-	AuthTokenIssuedEvent                AuthTokenIssuedEvent
-	AuthTokenRevokedEvent               AuthTokenRevokedEvent
-	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
-	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
-	BrandingCreatedEvent                BrandingCreatedEvent
-	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
-	ClaimCompletedEvent                 ClaimCompletedEvent
-	ConnectionCreatedEvent              ConnectionCreatedEvent
-	ConnectionIdentityLinkCreatedEvent  ConnectionIdentityLinkCreatedEvent
-	ConnectionIdentityLinkDeletedEvent  ConnectionIdentityLinkDeletedEvent
-	ConnectionUpdatedEvent              ConnectionUpdatedEvent
-	DeploymentCreatedEvent              DeploymentCreatedEvent
-	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
-	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
-	FlowdefCreatedEvent                 FlowdefCreatedEvent
-	FlowdefDeletedEvent                 FlowdefDeletedEvent
-	FlowdefUpdatedEvent                 FlowdefUpdatedEvent
-	InvitationAcceptedEvent             InvitationAcceptedEvent
-	InvitationCancelledEvent            InvitationCancelledEvent
-	InvitationCreatedEvent              InvitationCreatedEvent
-	InvitationRejectedEvent             InvitationRejectedEvent
-	OAuthSettingsCreatedEvent           OAuthSettingsCreatedEvent
-	OriginAddedEvent                    OriginAddedEvent
-	OriginRemovedEvent                  OriginRemovedEvent
-	PolicyCreatedEvent                  PolicyCreatedEvent
-	PolicyEvaluateAllowedEvent          PolicyEvaluateAllowedEvent
-	PolicyEvaluateDeniedEvent           PolicyEvaluateDeniedEvent
-	PolicyUpdatedEvent                  PolicyUpdatedEvent
-	PreviewRemovedEvent                 PreviewRemovedEvent
-	ProjectCreatedEvent                 ProjectCreatedEvent
-	ProjectDeletedEvent                 ProjectDeletedEvent
-	ProjectUpdatedEvent                 ProjectUpdatedEvent
-	ReleaseCreatedEvent                 ReleaseCreatedEvent
-	ReleaseRevokedEvent                 ReleaseRevokedEvent
-	RequestAPIEvent                     RequestAPIEvent
-	RoleAssignmentCreatedEvent          RoleAssignmentCreatedEvent
-	RoleAssignmentDeletedEvent          RoleAssignmentDeletedEvent
-	SchemaCreatedEvent                  SchemaCreatedEvent
-	SessionDeletedEvent                 SessionDeletedEvent
-	SessionEstablishedEvent             SessionEstablishedEvent
-	SessionExpiredEvent                 SessionExpiredEvent
-	TeamCreatedEvent                    TeamCreatedEvent
-	TeamDeactivatedEvent                TeamDeactivatedEvent
-	TeamMembershipUpdatedEvent          TeamMembershipUpdatedEvent
-	TeamUpdatedEvent                    TeamUpdatedEvent
-	UserCreateFailedEvent               UserCreateFailedEvent
-	UserCreatedEvent                    UserCreatedEvent
-	UserDeactivatedEvent                UserDeactivatedEvent
-	UserDeletedEvent                    UserDeletedEvent
-	UserUpdatedEvent                    UserUpdatedEvent
-	VariableRemovedEvent                VariableRemovedEvent
-	VariableSetEvent                    VariableSetEvent
+	Type                                    EventType
+	ApplicationClientSecretRotatedEvent     ApplicationClientSecretRotatedEvent
+	ApplicationCreatedEvent                 ApplicationCreatedEvent
+	ApplicationUpdatedEvent                 ApplicationUpdatedEvent
+	AuthAttemptCreatedEvent                 AuthAttemptCreatedEvent
+	AuthAttemptHandedOffEvent               AuthAttemptHandedOffEvent
+	AuthCheckFailedEvent                    AuthCheckFailedEvent
+	AuthCheckSucceededEvent                 AuthCheckSucceededEvent
+	AuthConsentGrantedEvent                 AuthConsentGrantedEvent
+	AuthFactorPasskeyEnrolledEvent          AuthFactorPasskeyEnrolledEvent
+	AuthFactorPasskeyEnrollmentRefusedEvent AuthFactorPasskeyEnrollmentRefusedEvent
+	AuthFactorPasskeyRemovedEvent           AuthFactorPasskeyRemovedEvent
+	AuthFactorPasskeyRenamedEvent           AuthFactorPasskeyRenamedEvent
+	AuthFactorPasswordSetEvent              AuthFactorPasswordSetEvent
+	AuthRequestCreatedEvent                 AuthRequestCreatedEvent
+	AuthRequestExchangeFailedEvent          AuthRequestExchangeFailedEvent
+	AuthRequestRefusedEvent                 AuthRequestRefusedEvent
+	AuthSSOAuthorizationFailedEvent         AuthSSOAuthorizationFailedEvent
+	AuthSSOExchangeFailedEvent              AuthSSOExchangeFailedEvent
+	AuthSSOExchangeSucceededEvent           AuthSSOExchangeSucceededEvent
+	AuthTokenIssuedEvent                    AuthTokenIssuedEvent
+	AuthTokenRevokedEvent                   AuthTokenRevokedEvent
+	AuthzDelegationCreatedEvent             AuthzDelegationCreatedEvent
+	AuthzDelegationRevokedEvent             AuthzDelegationRevokedEvent
+	BrandingCreatedEvent                    BrandingCreatedEvent
+	ClaimChallengeCreatedEvent              ClaimChallengeCreatedEvent
+	ClaimCompletedEvent                     ClaimCompletedEvent
+	ConnectionCreatedEvent                  ConnectionCreatedEvent
+	ConnectionIdentityLinkCreatedEvent      ConnectionIdentityLinkCreatedEvent
+	ConnectionIdentityLinkDeletedEvent      ConnectionIdentityLinkDeletedEvent
+	ConnectionUpdatedEvent                  ConnectionUpdatedEvent
+	DeploymentCreatedEvent                  DeploymentCreatedEvent
+	FlowSignupChallengeConsumedEvent        FlowSignupChallengeConsumedEvent
+	FlowSignupChallengeIssuedEvent          FlowSignupChallengeIssuedEvent
+	FlowdefCreatedEvent                     FlowdefCreatedEvent
+	FlowdefDeletedEvent                     FlowdefDeletedEvent
+	FlowdefUpdatedEvent                     FlowdefUpdatedEvent
+	InvitationAcceptedEvent                 InvitationAcceptedEvent
+	InvitationCancelledEvent                InvitationCancelledEvent
+	InvitationCreatedEvent                  InvitationCreatedEvent
+	InvitationRejectedEvent                 InvitationRejectedEvent
+	OAuthSettingsCreatedEvent               OAuthSettingsCreatedEvent
+	OriginAddedEvent                        OriginAddedEvent
+	OriginRemovedEvent                      OriginRemovedEvent
+	PolicyCreatedEvent                      PolicyCreatedEvent
+	PolicyEvaluateAllowedEvent              PolicyEvaluateAllowedEvent
+	PolicyEvaluateDeniedEvent               PolicyEvaluateDeniedEvent
+	PolicyUpdatedEvent                      PolicyUpdatedEvent
+	PreviewRemovedEvent                     PreviewRemovedEvent
+	ProjectCreatedEvent                     ProjectCreatedEvent
+	ProjectDeletedEvent                     ProjectDeletedEvent
+	ProjectUpdatedEvent                     ProjectUpdatedEvent
+	ReleaseCreatedEvent                     ReleaseCreatedEvent
+	ReleaseRevokedEvent                     ReleaseRevokedEvent
+	RequestAPIEvent                         RequestAPIEvent
+	RoleAssignmentCreatedEvent              RoleAssignmentCreatedEvent
+	RoleAssignmentDeletedEvent              RoleAssignmentDeletedEvent
+	SchemaCreatedEvent                      SchemaCreatedEvent
+	SessionDeletedEvent                     SessionDeletedEvent
+	SessionEstablishedEvent                 SessionEstablishedEvent
+	SessionExpiredEvent                     SessionExpiredEvent
+	TeamCreatedEvent                        TeamCreatedEvent
+	TeamDeactivatedEvent                    TeamDeactivatedEvent
+	TeamMembershipUpdatedEvent              TeamMembershipUpdatedEvent
+	TeamUpdatedEvent                        TeamUpdatedEvent
+	UserCreateFailedEvent                   UserCreateFailedEvent
+	UserCreatedEvent                        UserCreatedEvent
+	UserDeactivatedEvent                    UserDeactivatedEvent
+	UserDeletedEvent                        UserDeletedEvent
+	UserUpdatedEvent                        UserUpdatedEvent
+	VariableRemovedEvent                    VariableRemovedEvent
+	VariableSetEvent                        VariableSetEvent
 }
 
 // EventType is oneOf type of Event.
@@ -41055,76 +41627,77 @@ type EventType string
 
 // Possible values for EventType.
 const (
-	ApplicationClientSecretRotatedEventEvent EventType = "application.client_secret.rotated"
-	ApplicationCreatedEventEvent             EventType = "application.created"
-	ApplicationUpdatedEventEvent             EventType = "application.updated"
-	AuthAttemptCreatedEventEvent             EventType = "auth.attempt.created"
-	AuthAttemptHandedOffEventEvent           EventType = "auth.attempt.handed_off"
-	AuthCheckFailedEventEvent                EventType = "auth.check.failed"
-	AuthCheckSucceededEventEvent             EventType = "auth.check.succeeded"
-	AuthConsentGrantedEventEvent             EventType = "auth.consent.granted"
-	AuthFactorPasskeyEnrolledEventEvent      EventType = "auth.factor.passkey.enrolled"
-	AuthFactorPasskeyRemovedEventEvent       EventType = "auth.factor.passkey.removed"
-	AuthFactorPasskeyRenamedEventEvent       EventType = "auth.factor.passkey.renamed"
-	AuthFactorPasswordSetEventEvent          EventType = "auth.factor.password.set"
-	AuthRequestCreatedEventEvent             EventType = "auth.request.created"
-	AuthRequestExchangeFailedEventEvent      EventType = "auth.request.exchange.failed"
-	AuthRequestRefusedEventEvent             EventType = "auth.request.refused"
-	AuthSSOAuthorizationFailedEventEvent     EventType = "auth.sso.authorization.failed"
-	AuthSSOExchangeFailedEventEvent          EventType = "auth.sso.exchange.failed"
-	AuthSSOExchangeSucceededEventEvent       EventType = "auth.sso.exchange.succeeded"
-	AuthTokenIssuedEventEvent                EventType = "auth.token.issued"
-	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
-	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
-	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
-	BrandingCreatedEventEvent                EventType = "branding.created"
-	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
-	ClaimCompletedEventEvent                 EventType = "claim.completed"
-	ConnectionCreatedEventEvent              EventType = "connection.created"
-	ConnectionIdentityLinkCreatedEventEvent  EventType = "connection.identity_link.created"
-	ConnectionIdentityLinkDeletedEventEvent  EventType = "connection.identity_link.deleted"
-	ConnectionUpdatedEventEvent              EventType = "connection.updated"
-	DeploymentCreatedEventEvent              EventType = "deployment.created"
-	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
-	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
-	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
-	FlowdefDeletedEventEvent                 EventType = "flowdef.deleted"
-	FlowdefUpdatedEventEvent                 EventType = "flowdef.updated"
-	InvitationAcceptedEventEvent             EventType = "invitation.accepted"
-	InvitationCancelledEventEvent            EventType = "invitation.cancelled"
-	InvitationCreatedEventEvent              EventType = "invitation.created"
-	InvitationRejectedEventEvent             EventType = "invitation.rejected"
-	OAuthSettingsCreatedEventEvent           EventType = "oauth_settings.created"
-	OriginAddedEventEvent                    EventType = "origin.added"
-	OriginRemovedEventEvent                  EventType = "origin.removed"
-	PolicyCreatedEventEvent                  EventType = "policy.created"
-	PolicyEvaluateAllowedEventEvent          EventType = "policy.evaluate.allowed"
-	PolicyEvaluateDeniedEventEvent           EventType = "policy.evaluate.denied"
-	PolicyUpdatedEventEvent                  EventType = "policy.updated"
-	PreviewRemovedEventEvent                 EventType = "preview.removed"
-	ProjectCreatedEventEvent                 EventType = "project.created"
-	ProjectDeletedEventEvent                 EventType = "project.deleted"
-	ProjectUpdatedEventEvent                 EventType = "project.updated"
-	ReleaseCreatedEventEvent                 EventType = "release.created"
-	ReleaseRevokedEventEvent                 EventType = "release.revoked"
-	RequestAPIEventEvent                     EventType = "request.api"
-	RoleAssignmentCreatedEventEvent          EventType = "role_assignment.created"
-	RoleAssignmentDeletedEventEvent          EventType = "role_assignment.deleted"
-	SchemaCreatedEventEvent                  EventType = "schema.created"
-	SessionDeletedEventEvent                 EventType = "session.deleted"
-	SessionEstablishedEventEvent             EventType = "session.established"
-	SessionExpiredEventEvent                 EventType = "session.expired"
-	TeamCreatedEventEvent                    EventType = "team.created"
-	TeamDeactivatedEventEvent                EventType = "team.deactivated"
-	TeamMembershipUpdatedEventEvent          EventType = "team.membership.updated"
-	TeamUpdatedEventEvent                    EventType = "team.updated"
-	UserCreateFailedEventEvent               EventType = "user.create.failed"
-	UserCreatedEventEvent                    EventType = "user.created"
-	UserDeactivatedEventEvent                EventType = "user.deactivated"
-	UserDeletedEventEvent                    EventType = "user.deleted"
-	UserUpdatedEventEvent                    EventType = "user.updated"
-	VariableRemovedEventEvent                EventType = "variable.removed"
-	VariableSetEventEvent                    EventType = "variable.set"
+	ApplicationClientSecretRotatedEventEvent     EventType = "application.client_secret.rotated"
+	ApplicationCreatedEventEvent                 EventType = "application.created"
+	ApplicationUpdatedEventEvent                 EventType = "application.updated"
+	AuthAttemptCreatedEventEvent                 EventType = "auth.attempt.created"
+	AuthAttemptHandedOffEventEvent               EventType = "auth.attempt.handed_off"
+	AuthCheckFailedEventEvent                    EventType = "auth.check.failed"
+	AuthCheckSucceededEventEvent                 EventType = "auth.check.succeeded"
+	AuthConsentGrantedEventEvent                 EventType = "auth.consent.granted"
+	AuthFactorPasskeyEnrolledEventEvent          EventType = "auth.factor.passkey.enrolled"
+	AuthFactorPasskeyEnrollmentRefusedEventEvent EventType = "auth.factor.passkey.enrollment_refused"
+	AuthFactorPasskeyRemovedEventEvent           EventType = "auth.factor.passkey.removed"
+	AuthFactorPasskeyRenamedEventEvent           EventType = "auth.factor.passkey.renamed"
+	AuthFactorPasswordSetEventEvent              EventType = "auth.factor.password.set"
+	AuthRequestCreatedEventEvent                 EventType = "auth.request.created"
+	AuthRequestExchangeFailedEventEvent          EventType = "auth.request.exchange.failed"
+	AuthRequestRefusedEventEvent                 EventType = "auth.request.refused"
+	AuthSSOAuthorizationFailedEventEvent         EventType = "auth.sso.authorization.failed"
+	AuthSSOExchangeFailedEventEvent              EventType = "auth.sso.exchange.failed"
+	AuthSSOExchangeSucceededEventEvent           EventType = "auth.sso.exchange.succeeded"
+	AuthTokenIssuedEventEvent                    EventType = "auth.token.issued"
+	AuthTokenRevokedEventEvent                   EventType = "auth.token.revoked"
+	AuthzDelegationCreatedEventEvent             EventType = "authz.delegation.created"
+	AuthzDelegationRevokedEventEvent             EventType = "authz.delegation.revoked"
+	BrandingCreatedEventEvent                    EventType = "branding.created"
+	ClaimChallengeCreatedEventEvent              EventType = "claim.challenge_created"
+	ClaimCompletedEventEvent                     EventType = "claim.completed"
+	ConnectionCreatedEventEvent                  EventType = "connection.created"
+	ConnectionIdentityLinkCreatedEventEvent      EventType = "connection.identity_link.created"
+	ConnectionIdentityLinkDeletedEventEvent      EventType = "connection.identity_link.deleted"
+	ConnectionUpdatedEventEvent                  EventType = "connection.updated"
+	DeploymentCreatedEventEvent                  EventType = "deployment.created"
+	FlowSignupChallengeConsumedEventEvent        EventType = "flow.signup_challenge.consumed"
+	FlowSignupChallengeIssuedEventEvent          EventType = "flow.signup_challenge.issued"
+	FlowdefCreatedEventEvent                     EventType = "flowdef.created"
+	FlowdefDeletedEventEvent                     EventType = "flowdef.deleted"
+	FlowdefUpdatedEventEvent                     EventType = "flowdef.updated"
+	InvitationAcceptedEventEvent                 EventType = "invitation.accepted"
+	InvitationCancelledEventEvent                EventType = "invitation.cancelled"
+	InvitationCreatedEventEvent                  EventType = "invitation.created"
+	InvitationRejectedEventEvent                 EventType = "invitation.rejected"
+	OAuthSettingsCreatedEventEvent               EventType = "oauth_settings.created"
+	OriginAddedEventEvent                        EventType = "origin.added"
+	OriginRemovedEventEvent                      EventType = "origin.removed"
+	PolicyCreatedEventEvent                      EventType = "policy.created"
+	PolicyEvaluateAllowedEventEvent              EventType = "policy.evaluate.allowed"
+	PolicyEvaluateDeniedEventEvent               EventType = "policy.evaluate.denied"
+	PolicyUpdatedEventEvent                      EventType = "policy.updated"
+	PreviewRemovedEventEvent                     EventType = "preview.removed"
+	ProjectCreatedEventEvent                     EventType = "project.created"
+	ProjectDeletedEventEvent                     EventType = "project.deleted"
+	ProjectUpdatedEventEvent                     EventType = "project.updated"
+	ReleaseCreatedEventEvent                     EventType = "release.created"
+	ReleaseRevokedEventEvent                     EventType = "release.revoked"
+	RequestAPIEventEvent                         EventType = "request.api"
+	RoleAssignmentCreatedEventEvent              EventType = "role_assignment.created"
+	RoleAssignmentDeletedEventEvent              EventType = "role_assignment.deleted"
+	SchemaCreatedEventEvent                      EventType = "schema.created"
+	SessionDeletedEventEvent                     EventType = "session.deleted"
+	SessionEstablishedEventEvent                 EventType = "session.established"
+	SessionExpiredEventEvent                     EventType = "session.expired"
+	TeamCreatedEventEvent                        EventType = "team.created"
+	TeamDeactivatedEventEvent                    EventType = "team.deactivated"
+	TeamMembershipUpdatedEventEvent              EventType = "team.membership.updated"
+	TeamUpdatedEventEvent                        EventType = "team.updated"
+	UserCreateFailedEventEvent                   EventType = "user.create.failed"
+	UserCreatedEventEvent                        EventType = "user.created"
+	UserDeactivatedEventEvent                    EventType = "user.deactivated"
+	UserDeletedEventEvent                        EventType = "user.deleted"
+	UserUpdatedEventEvent                        EventType = "user.updated"
+	VariableRemovedEventEvent                    EventType = "variable.removed"
+	VariableSetEventEvent                        EventType = "variable.set"
 )
 
 // IsApplicationClientSecretRotatedEvent reports whether Event is ApplicationClientSecretRotatedEvent.
@@ -41156,6 +41729,11 @@ func (s Event) IsAuthConsentGrantedEvent() bool { return s.Type == AuthConsentGr
 // IsAuthFactorPasskeyEnrolledEvent reports whether Event is AuthFactorPasskeyEnrolledEvent.
 func (s Event) IsAuthFactorPasskeyEnrolledEvent() bool {
 	return s.Type == AuthFactorPasskeyEnrolledEventEvent
+}
+
+// IsAuthFactorPasskeyEnrollmentRefusedEvent reports whether Event is AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s Event) IsAuthFactorPasskeyEnrollmentRefusedEvent() bool {
+	return s.Type == AuthFactorPasskeyEnrollmentRefusedEventEvent
 }
 
 // IsAuthFactorPasskeyRemovedEvent reports whether Event is AuthFactorPasskeyRemovedEvent.
@@ -41549,6 +42127,27 @@ func (s Event) GetAuthFactorPasskeyEnrolledEvent() (v AuthFactorPasskeyEnrolledE
 func NewAuthFactorPasskeyEnrolledEventEvent(v AuthFactorPasskeyEnrolledEvent) Event {
 	var s Event
 	s.SetAuthFactorPasskeyEnrolledEvent(v)
+	return s
+}
+
+// SetAuthFactorPasskeyEnrollmentRefusedEvent sets Event to AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s *Event) SetAuthFactorPasskeyEnrollmentRefusedEvent(v AuthFactorPasskeyEnrollmentRefusedEvent) {
+	s.Type = AuthFactorPasskeyEnrollmentRefusedEventEvent
+	s.AuthFactorPasskeyEnrollmentRefusedEvent = v
+}
+
+// GetAuthFactorPasskeyEnrollmentRefusedEvent returns AuthFactorPasskeyEnrollmentRefusedEvent and true boolean if Event is AuthFactorPasskeyEnrollmentRefusedEvent.
+func (s Event) GetAuthFactorPasskeyEnrollmentRefusedEvent() (v AuthFactorPasskeyEnrollmentRefusedEvent, ok bool) {
+	if !s.IsAuthFactorPasskeyEnrollmentRefusedEvent() {
+		return v, false
+	}
+	return s.AuthFactorPasskeyEnrollmentRefusedEvent, true
+}
+
+// NewAuthFactorPasskeyEnrollmentRefusedEventEvent returns new Event from AuthFactorPasskeyEnrollmentRefusedEvent.
+func NewAuthFactorPasskeyEnrollmentRefusedEventEvent(v AuthFactorPasskeyEnrollmentRefusedEvent) Event {
+	var s Event
+	s.SetAuthFactorPasskeyEnrollmentRefusedEvent(v)
 	return s
 }
 
@@ -69400,6 +69999,52 @@ func (o OptAuthFactorPasskeyEnrolledEventDelegationType) Or(d AuthFactorPasskeyE
 	return d
 }
 
+// NewOptAuthFactorPasskeyEnrollmentRefusedEventDelegationType returns new OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType with value set to v.
+func NewOptAuthFactorPasskeyEnrollmentRefusedEventDelegationType(v AuthFactorPasskeyEnrollmentRefusedEventDelegationType) OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	return OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType is optional AuthFactorPasskeyEnrollmentRefusedEventDelegationType.
+type OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType struct {
+	Value AuthFactorPasskeyEnrollmentRefusedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType was set.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Reset() {
+	var v AuthFactorPasskeyEnrollmentRefusedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) SetTo(v AuthFactorPasskeyEnrollmentRefusedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Get() (v AuthFactorPasskeyEnrollmentRefusedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthFactorPasskeyEnrollmentRefusedEventDelegationType) Or(d AuthFactorPasskeyEnrollmentRefusedEventDelegationType) AuthFactorPasskeyEnrollmentRefusedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthFactorPasskeyRemovedEventDelegationType returns new OptAuthFactorPasskeyRemovedEventDelegationType with value set to v.
 func NewOptAuthFactorPasskeyRemovedEventDelegationType(v AuthFactorPasskeyRemovedEventDelegationType) OptAuthFactorPasskeyRemovedEventDelegationType {
 	return OptAuthFactorPasskeyRemovedEventDelegationType{
@@ -78516,6 +79161,74 @@ func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Get() (v AuthFactorPasske
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Or(d AuthFactorPasskeyEnrolledEventActorType) AuthFactorPasskeyEnrolledEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthFactorPasskeyEnrollmentRefusedEventActorType returns new OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType with value set to v.
+func NewOptNilAuthFactorPasskeyEnrollmentRefusedEventActorType(v AuthFactorPasskeyEnrollmentRefusedEventActorType) OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType {
+	return OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType is optional nullable AuthFactorPasskeyEnrollmentRefusedEventActorType.
+type OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType struct {
+	Value AuthFactorPasskeyEnrollmentRefusedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType was set.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Reset() {
+	var v AuthFactorPasskeyEnrollmentRefusedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) SetTo(v AuthFactorPasskeyEnrollmentRefusedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthFactorPasskeyEnrollmentRefusedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Get() (v AuthFactorPasskeyEnrollmentRefusedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthFactorPasskeyEnrollmentRefusedEventActorType) Or(d AuthFactorPasskeyEnrollmentRefusedEventActorType) AuthFactorPasskeyEnrollmentRefusedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -136763,76 +137476,77 @@ func (s *WebhookDelivered) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
-func (*WebhookDelivered) applicationClientSecretRotatedRes() {}
-func (*WebhookDelivered) applicationCreatedRes()             {}
-func (*WebhookDelivered) applicationUpdatedRes()             {}
-func (*WebhookDelivered) authAttemptCreatedRes()             {}
-func (*WebhookDelivered) authAttemptHandedOffRes()           {}
-func (*WebhookDelivered) authCheckFailedRes()                {}
-func (*WebhookDelivered) authCheckSucceededRes()             {}
-func (*WebhookDelivered) authConsentGrantedRes()             {}
-func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
-func (*WebhookDelivered) authFactorPasskeyRemovedRes()       {}
-func (*WebhookDelivered) authFactorPasskeyRenamedRes()       {}
-func (*WebhookDelivered) authFactorPasswordSetRes()          {}
-func (*WebhookDelivered) authRequestCreatedRes()             {}
-func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
-func (*WebhookDelivered) authRequestRefusedRes()             {}
-func (*WebhookDelivered) authSsoAuthorizationFailedRes()     {}
-func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
-func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
-func (*WebhookDelivered) authTokenIssuedRes()                {}
-func (*WebhookDelivered) authTokenRevokedRes()               {}
-func (*WebhookDelivered) authzDelegationCreatedRes()         {}
-func (*WebhookDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookDelivered) brandingCreatedRes()                {}
-func (*WebhookDelivered) claimChallengeCreatedRes()          {}
-func (*WebhookDelivered) claimCompletedRes()                 {}
-func (*WebhookDelivered) connectionCreatedRes()              {}
-func (*WebhookDelivered) connectionIdentityLinkCreatedRes()  {}
-func (*WebhookDelivered) connectionIdentityLinkDeletedRes()  {}
-func (*WebhookDelivered) connectionUpdatedRes()              {}
-func (*WebhookDelivered) deploymentCreatedRes()              {}
-func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
-func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
-func (*WebhookDelivered) flowdefCreatedRes()                 {}
-func (*WebhookDelivered) flowdefDeletedRes()                 {}
-func (*WebhookDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookDelivered) invitationAcceptedRes()             {}
-func (*WebhookDelivered) invitationCancelledRes()            {}
-func (*WebhookDelivered) invitationCreatedRes()              {}
-func (*WebhookDelivered) invitationRejectedRes()             {}
-func (*WebhookDelivered) oauthSettingsCreatedRes()           {}
-func (*WebhookDelivered) originAddedRes()                    {}
-func (*WebhookDelivered) originRemovedRes()                  {}
-func (*WebhookDelivered) policyCreatedRes()                  {}
-func (*WebhookDelivered) policyEvaluateAllowedRes()          {}
-func (*WebhookDelivered) policyEvaluateDeniedRes()           {}
-func (*WebhookDelivered) policyUpdatedRes()                  {}
-func (*WebhookDelivered) previewRemovedRes()                 {}
-func (*WebhookDelivered) projectCreatedRes()                 {}
-func (*WebhookDelivered) projectDeletedRes()                 {}
-func (*WebhookDelivered) projectUpdatedRes()                 {}
-func (*WebhookDelivered) releaseCreatedRes()                 {}
-func (*WebhookDelivered) releaseRevokedRes()                 {}
-func (*WebhookDelivered) requestApiRes()                     {}
-func (*WebhookDelivered) roleAssignmentCreatedRes()          {}
-func (*WebhookDelivered) roleAssignmentDeletedRes()          {}
-func (*WebhookDelivered) schemaCreatedRes()                  {}
-func (*WebhookDelivered) sessionDeletedRes()                 {}
-func (*WebhookDelivered) sessionEstablishedRes()             {}
-func (*WebhookDelivered) sessionExpiredRes()                 {}
-func (*WebhookDelivered) teamCreatedRes()                    {}
-func (*WebhookDelivered) teamDeactivatedRes()                {}
-func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookDelivered) teamUpdatedRes()                    {}
-func (*WebhookDelivered) userCreateFailedRes()               {}
-func (*WebhookDelivered) userCreatedRes()                    {}
-func (*WebhookDelivered) userDeactivatedRes()                {}
-func (*WebhookDelivered) userDeletedRes()                    {}
-func (*WebhookDelivered) userUpdatedRes()                    {}
-func (*WebhookDelivered) variableRemovedRes()                {}
-func (*WebhookDelivered) variableSetRes()                    {}
+func (*WebhookDelivered) applicationClientSecretRotatedRes()     {}
+func (*WebhookDelivered) applicationCreatedRes()                 {}
+func (*WebhookDelivered) applicationUpdatedRes()                 {}
+func (*WebhookDelivered) authAttemptCreatedRes()                 {}
+func (*WebhookDelivered) authAttemptHandedOffRes()               {}
+func (*WebhookDelivered) authCheckFailedRes()                    {}
+func (*WebhookDelivered) authCheckSucceededRes()                 {}
+func (*WebhookDelivered) authConsentGrantedRes()                 {}
+func (*WebhookDelivered) authFactorPasskeyEnrolledRes()          {}
+func (*WebhookDelivered) authFactorPasskeyEnrollmentRefusedRes() {}
+func (*WebhookDelivered) authFactorPasskeyRemovedRes()           {}
+func (*WebhookDelivered) authFactorPasskeyRenamedRes()           {}
+func (*WebhookDelivered) authFactorPasswordSetRes()              {}
+func (*WebhookDelivered) authRequestCreatedRes()                 {}
+func (*WebhookDelivered) authRequestExchangeFailedRes()          {}
+func (*WebhookDelivered) authRequestRefusedRes()                 {}
+func (*WebhookDelivered) authSsoAuthorizationFailedRes()         {}
+func (*WebhookDelivered) authSsoExchangeFailedRes()              {}
+func (*WebhookDelivered) authSsoExchangeSucceededRes()           {}
+func (*WebhookDelivered) authTokenIssuedRes()                    {}
+func (*WebhookDelivered) authTokenRevokedRes()                   {}
+func (*WebhookDelivered) authzDelegationCreatedRes()             {}
+func (*WebhookDelivered) authzDelegationRevokedRes()             {}
+func (*WebhookDelivered) brandingCreatedRes()                    {}
+func (*WebhookDelivered) claimChallengeCreatedRes()              {}
+func (*WebhookDelivered) claimCompletedRes()                     {}
+func (*WebhookDelivered) connectionCreatedRes()                  {}
+func (*WebhookDelivered) connectionIdentityLinkCreatedRes()      {}
+func (*WebhookDelivered) connectionIdentityLinkDeletedRes()      {}
+func (*WebhookDelivered) connectionUpdatedRes()                  {}
+func (*WebhookDelivered) deploymentCreatedRes()                  {}
+func (*WebhookDelivered) flowSignupChallengeConsumedRes()        {}
+func (*WebhookDelivered) flowSignupChallengeIssuedRes()          {}
+func (*WebhookDelivered) flowdefCreatedRes()                     {}
+func (*WebhookDelivered) flowdefDeletedRes()                     {}
+func (*WebhookDelivered) flowdefUpdatedRes()                     {}
+func (*WebhookDelivered) invitationAcceptedRes()                 {}
+func (*WebhookDelivered) invitationCancelledRes()                {}
+func (*WebhookDelivered) invitationCreatedRes()                  {}
+func (*WebhookDelivered) invitationRejectedRes()                 {}
+func (*WebhookDelivered) oauthSettingsCreatedRes()               {}
+func (*WebhookDelivered) originAddedRes()                        {}
+func (*WebhookDelivered) originRemovedRes()                      {}
+func (*WebhookDelivered) policyCreatedRes()                      {}
+func (*WebhookDelivered) policyEvaluateAllowedRes()              {}
+func (*WebhookDelivered) policyEvaluateDeniedRes()               {}
+func (*WebhookDelivered) policyUpdatedRes()                      {}
+func (*WebhookDelivered) previewRemovedRes()                     {}
+func (*WebhookDelivered) projectCreatedRes()                     {}
+func (*WebhookDelivered) projectDeletedRes()                     {}
+func (*WebhookDelivered) projectUpdatedRes()                     {}
+func (*WebhookDelivered) releaseCreatedRes()                     {}
+func (*WebhookDelivered) releaseRevokedRes()                     {}
+func (*WebhookDelivered) requestApiRes()                         {}
+func (*WebhookDelivered) roleAssignmentCreatedRes()              {}
+func (*WebhookDelivered) roleAssignmentDeletedRes()              {}
+func (*WebhookDelivered) schemaCreatedRes()                      {}
+func (*WebhookDelivered) sessionDeletedRes()                     {}
+func (*WebhookDelivered) sessionEstablishedRes()                 {}
+func (*WebhookDelivered) sessionExpiredRes()                     {}
+func (*WebhookDelivered) teamCreatedRes()                        {}
+func (*WebhookDelivered) teamDeactivatedRes()                    {}
+func (*WebhookDelivered) teamMembershipUpdatedRes()              {}
+func (*WebhookDelivered) teamUpdatedRes()                        {}
+func (*WebhookDelivered) userCreateFailedRes()                   {}
+func (*WebhookDelivered) userCreatedRes()                        {}
+func (*WebhookDelivered) userDeactivatedRes()                    {}
+func (*WebhookDelivered) userDeletedRes()                        {}
+func (*WebhookDelivered) userUpdatedRes()                        {}
+func (*WebhookDelivered) variableRemovedRes()                    {}
+func (*WebhookDelivered) variableSetRes()                        {}
 
 // Ref: #
 type WebhookNotDelivered struct {
@@ -136849,73 +137563,74 @@ func (s *WebhookNotDelivered) SetStatusCode(val int) {
 	s.StatusCode = val
 }
 
-func (*WebhookNotDelivered) applicationClientSecretRotatedRes() {}
-func (*WebhookNotDelivered) applicationCreatedRes()             {}
-func (*WebhookNotDelivered) applicationUpdatedRes()             {}
-func (*WebhookNotDelivered) authAttemptCreatedRes()             {}
-func (*WebhookNotDelivered) authAttemptHandedOffRes()           {}
-func (*WebhookNotDelivered) authCheckFailedRes()                {}
-func (*WebhookNotDelivered) authCheckSucceededRes()             {}
-func (*WebhookNotDelivered) authConsentGrantedRes()             {}
-func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
-func (*WebhookNotDelivered) authFactorPasskeyRemovedRes()       {}
-func (*WebhookNotDelivered) authFactorPasskeyRenamedRes()       {}
-func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
-func (*WebhookNotDelivered) authRequestCreatedRes()             {}
-func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}
-func (*WebhookNotDelivered) authRequestRefusedRes()             {}
-func (*WebhookNotDelivered) authSsoAuthorizationFailedRes()     {}
-func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
-func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
-func (*WebhookNotDelivered) authTokenIssuedRes()                {}
-func (*WebhookNotDelivered) authTokenRevokedRes()               {}
-func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
-func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookNotDelivered) brandingCreatedRes()                {}
-func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
-func (*WebhookNotDelivered) claimCompletedRes()                 {}
-func (*WebhookNotDelivered) connectionCreatedRes()              {}
-func (*WebhookNotDelivered) connectionIdentityLinkCreatedRes()  {}
-func (*WebhookNotDelivered) connectionIdentityLinkDeletedRes()  {}
-func (*WebhookNotDelivered) connectionUpdatedRes()              {}
-func (*WebhookNotDelivered) deploymentCreatedRes()              {}
-func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
-func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
-func (*WebhookNotDelivered) flowdefCreatedRes()                 {}
-func (*WebhookNotDelivered) flowdefDeletedRes()                 {}
-func (*WebhookNotDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookNotDelivered) invitationAcceptedRes()             {}
-func (*WebhookNotDelivered) invitationCancelledRes()            {}
-func (*WebhookNotDelivered) invitationCreatedRes()              {}
-func (*WebhookNotDelivered) invitationRejectedRes()             {}
-func (*WebhookNotDelivered) oauthSettingsCreatedRes()           {}
-func (*WebhookNotDelivered) originAddedRes()                    {}
-func (*WebhookNotDelivered) originRemovedRes()                  {}
-func (*WebhookNotDelivered) policyCreatedRes()                  {}
-func (*WebhookNotDelivered) policyEvaluateAllowedRes()          {}
-func (*WebhookNotDelivered) policyEvaluateDeniedRes()           {}
-func (*WebhookNotDelivered) policyUpdatedRes()                  {}
-func (*WebhookNotDelivered) previewRemovedRes()                 {}
-func (*WebhookNotDelivered) projectCreatedRes()                 {}
-func (*WebhookNotDelivered) projectDeletedRes()                 {}
-func (*WebhookNotDelivered) projectUpdatedRes()                 {}
-func (*WebhookNotDelivered) releaseCreatedRes()                 {}
-func (*WebhookNotDelivered) releaseRevokedRes()                 {}
-func (*WebhookNotDelivered) requestApiRes()                     {}
-func (*WebhookNotDelivered) roleAssignmentCreatedRes()          {}
-func (*WebhookNotDelivered) roleAssignmentDeletedRes()          {}
-func (*WebhookNotDelivered) schemaCreatedRes()                  {}
-func (*WebhookNotDelivered) sessionDeletedRes()                 {}
-func (*WebhookNotDelivered) sessionEstablishedRes()             {}
-func (*WebhookNotDelivered) sessionExpiredRes()                 {}
-func (*WebhookNotDelivered) teamCreatedRes()                    {}
-func (*WebhookNotDelivered) teamDeactivatedRes()                {}
-func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}
-func (*WebhookNotDelivered) teamUpdatedRes()                    {}
-func (*WebhookNotDelivered) userCreateFailedRes()               {}
-func (*WebhookNotDelivered) userCreatedRes()                    {}
-func (*WebhookNotDelivered) userDeactivatedRes()                {}
-func (*WebhookNotDelivered) userDeletedRes()                    {}
-func (*WebhookNotDelivered) userUpdatedRes()                    {}
-func (*WebhookNotDelivered) variableRemovedRes()                {}
-func (*WebhookNotDelivered) variableSetRes()                    {}
+func (*WebhookNotDelivered) applicationClientSecretRotatedRes()     {}
+func (*WebhookNotDelivered) applicationCreatedRes()                 {}
+func (*WebhookNotDelivered) applicationUpdatedRes()                 {}
+func (*WebhookNotDelivered) authAttemptCreatedRes()                 {}
+func (*WebhookNotDelivered) authAttemptHandedOffRes()               {}
+func (*WebhookNotDelivered) authCheckFailedRes()                    {}
+func (*WebhookNotDelivered) authCheckSucceededRes()                 {}
+func (*WebhookNotDelivered) authConsentGrantedRes()                 {}
+func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()          {}
+func (*WebhookNotDelivered) authFactorPasskeyEnrollmentRefusedRes() {}
+func (*WebhookNotDelivered) authFactorPasskeyRemovedRes()           {}
+func (*WebhookNotDelivered) authFactorPasskeyRenamedRes()           {}
+func (*WebhookNotDelivered) authFactorPasswordSetRes()              {}
+func (*WebhookNotDelivered) authRequestCreatedRes()                 {}
+func (*WebhookNotDelivered) authRequestExchangeFailedRes()          {}
+func (*WebhookNotDelivered) authRequestRefusedRes()                 {}
+func (*WebhookNotDelivered) authSsoAuthorizationFailedRes()         {}
+func (*WebhookNotDelivered) authSsoExchangeFailedRes()              {}
+func (*WebhookNotDelivered) authSsoExchangeSucceededRes()           {}
+func (*WebhookNotDelivered) authTokenIssuedRes()                    {}
+func (*WebhookNotDelivered) authTokenRevokedRes()                   {}
+func (*WebhookNotDelivered) authzDelegationCreatedRes()             {}
+func (*WebhookNotDelivered) authzDelegationRevokedRes()             {}
+func (*WebhookNotDelivered) brandingCreatedRes()                    {}
+func (*WebhookNotDelivered) claimChallengeCreatedRes()              {}
+func (*WebhookNotDelivered) claimCompletedRes()                     {}
+func (*WebhookNotDelivered) connectionCreatedRes()                  {}
+func (*WebhookNotDelivered) connectionIdentityLinkCreatedRes()      {}
+func (*WebhookNotDelivered) connectionIdentityLinkDeletedRes()      {}
+func (*WebhookNotDelivered) connectionUpdatedRes()                  {}
+func (*WebhookNotDelivered) deploymentCreatedRes()                  {}
+func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()        {}
+func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()          {}
+func (*WebhookNotDelivered) flowdefCreatedRes()                     {}
+func (*WebhookNotDelivered) flowdefDeletedRes()                     {}
+func (*WebhookNotDelivered) flowdefUpdatedRes()                     {}
+func (*WebhookNotDelivered) invitationAcceptedRes()                 {}
+func (*WebhookNotDelivered) invitationCancelledRes()                {}
+func (*WebhookNotDelivered) invitationCreatedRes()                  {}
+func (*WebhookNotDelivered) invitationRejectedRes()                 {}
+func (*WebhookNotDelivered) oauthSettingsCreatedRes()               {}
+func (*WebhookNotDelivered) originAddedRes()                        {}
+func (*WebhookNotDelivered) originRemovedRes()                      {}
+func (*WebhookNotDelivered) policyCreatedRes()                      {}
+func (*WebhookNotDelivered) policyEvaluateAllowedRes()              {}
+func (*WebhookNotDelivered) policyEvaluateDeniedRes()               {}
+func (*WebhookNotDelivered) policyUpdatedRes()                      {}
+func (*WebhookNotDelivered) previewRemovedRes()                     {}
+func (*WebhookNotDelivered) projectCreatedRes()                     {}
+func (*WebhookNotDelivered) projectDeletedRes()                     {}
+func (*WebhookNotDelivered) projectUpdatedRes()                     {}
+func (*WebhookNotDelivered) releaseCreatedRes()                     {}
+func (*WebhookNotDelivered) releaseRevokedRes()                     {}
+func (*WebhookNotDelivered) requestApiRes()                         {}
+func (*WebhookNotDelivered) roleAssignmentCreatedRes()              {}
+func (*WebhookNotDelivered) roleAssignmentDeletedRes()              {}
+func (*WebhookNotDelivered) schemaCreatedRes()                      {}
+func (*WebhookNotDelivered) sessionDeletedRes()                     {}
+func (*WebhookNotDelivered) sessionEstablishedRes()                 {}
+func (*WebhookNotDelivered) sessionExpiredRes()                     {}
+func (*WebhookNotDelivered) teamCreatedRes()                        {}
+func (*WebhookNotDelivered) teamDeactivatedRes()                    {}
+func (*WebhookNotDelivered) teamMembershipUpdatedRes()              {}
+func (*WebhookNotDelivered) teamUpdatedRes()                        {}
+func (*WebhookNotDelivered) userCreateFailedRes()                   {}
+func (*WebhookNotDelivered) userCreatedRes()                        {}
+func (*WebhookNotDelivered) userDeactivatedRes()                    {}
+func (*WebhookNotDelivered) userDeletedRes()                        {}
+func (*WebhookNotDelivered) userUpdatedRes()                        {}
+func (*WebhookNotDelivered) variableRemovedRes()                    {}
+func (*WebhookNotDelivered) variableSetRes()                        {}
