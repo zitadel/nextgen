@@ -169,3 +169,15 @@ func TestNewMeterProvider_ServesPrometheusOnlyForThePrometheusExporter(t *testin
 	require.NoError(t, err, "a second provider registers in a registry of its own")
 	assert.NotNil(t, second)
 }
+
+func TestNewMeterProvider_AutoServesPrometheusWhenTheStandardVariableAsksForIt(t *testing.T) {
+	t.Setenv("OTEL_METRICS_EXPORTER", "prometheus")
+	_, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.NotNil(t, scrape)
+
+	t.Setenv("OTEL_METRICS_EXPORTER", "none")
+	_, scrape, err = zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}, nil, resource.Empty())
+	require.NoError(t, err)
+	assert.Nil(t, scrape, "any other value is left to the OpenTelemetry environment")
+}

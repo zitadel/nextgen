@@ -2,4 +2,4 @@
 "@zitadel/server": minor
 ---
 
-With `instrumentation.metric.exporter.type` set to `prometheus`, the server serves its metrics at `GET /metrics` on the main address. Any other exporter type answers 404 there.
+With `instrumentation.metric.exporter.type` set to `prometheus`, or to `auto` with `OTEL_METRICS_EXPORTER=prometheus`, the server serves its metrics at `GET /metrics` on the main address. Any other exporter type answers 404 there.

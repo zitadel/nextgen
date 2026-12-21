@@ -172,6 +172,12 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	}
 	var scrape http.Handler
 	var readerOption sdkmetric.Option
+	if cfg.Type == ExporterTypeAuto && strings.TrimSpace(os.Getenv("OTEL_METRICS_EXPORTER")) == "prometheus" {
+		// The standard variable asks for Prometheus: serve it on /metrics
+		// of the main address, not on autoexport's own listener on
+		// localhost:9464, which a scraper in another pod cannot reach.
+		cfg.Type = ExporterTypePrometheus
+	}
 	if cfg.Type == ExporterTypePrometheus {
 		registry := prometheusclient.NewRegistry()
 		readerOption, err = metricPrometheusOption(registry)
