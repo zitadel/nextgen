@@ -12,10 +12,14 @@
         "ZitadelUnauthState",
         "ZitadelAuthSession",
         "ZitadelConfig",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "ZitadelMiddlewareOptions",
         "ZitadelProject",
         "configureZitadel",
         "createZitadelMiddleware",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
         "getApi",
         "getAuth",
         "getZitadelConfig"
@@ -34,7 +38,11 @@
       },
       "extras": [
         "ZitadelSolidFetchEvent",
-        "ZitadelSolidMiddlewareConfig"
+        "ZitadelSolidMiddlewareConfig",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions"
       ]
     },
     "./client": {

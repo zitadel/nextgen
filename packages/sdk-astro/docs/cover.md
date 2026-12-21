@@ -13,6 +13,8 @@ from `@zitadel/sdk-astro/components`, not hooks.
   per app; compose it with your own middleware through `sequence()`.
 - {@link server!getAuth} reads the verified auth state from the request context in a page,
   endpoint or action, after the middleware has run.
+- {@link server!ensureAuthenticated} guards a page and returns `{ redirect }` when it must stop the request;
+  {@link server!ensureUnauthenticated} returns `{ redirect }` for a signed-in visitor on a sign-in page.
 - {@link server!getMe} reads the signed-in user's own data on the server.
 - {@link server!ZitadelMiddleware} is the type of the middleware, so it can be composed and typed
   without importing it from Astro.

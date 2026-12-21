@@ -82,20 +82,30 @@ Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID`. With none set, nobody is
 signed in.
 
-**2. Read auth server-side** with `getAuth(Astro)` in a page or endpoint, and
-pass only client-safe fields to an island, never the raw token:
+**2. Guard a page** with `ensureAuthenticated(Astro)` in a page or endpoint. It returns
+`{ redirect }` instead of the state, because Astro cannot throw a redirect out of a page:
+that field holds the response for a signed-out visitor (sent to `loginPath`, default
+`/login`, with the page in `next`) and for a session that cannot be judged yet (`503`,
+never a redirect). When the URL of the request is not the page, pass the page as `pageUrl`:
+only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. Return it when present; otherwise the value is the signed-in state:
 
 ```astro
 ---
-import { getAuth } from '@zitadel/sdk-astro/server';
+import { ensureAuthenticated } from '@zitadel/sdk-astro/server';
 
-const auth = getAuth(Astro);
-if (!auth.isAuthenticated) {
-  return Astro.redirect('/login');
+const guard = ensureAuthenticated(Astro);
+if ("redirect" in guard) {
+  return guard.redirect;
 }
 ---
-<p>{auth.session.identifier}</p>
+<p>{guard.session.identifier}</p>
 ```
+
+`ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page: it returns
+`{ redirect }` for a signed-in visitor (sent to `redirectTo`, default `/`), and `undefined`
+when a sign-in is pending through `auth_request` or `flow`, or the visitor is signed out.
+Keep `getAuth(Astro)` to read the state without stopping the request, and pass only
+client-safe fields to an island, never the raw token.
 
 `getMe(Astro)` reads the signed-in user's own data (`profile()` and the other
 reads) on the server.
