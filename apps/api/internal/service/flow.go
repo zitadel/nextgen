@@ -408,7 +408,8 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *Au
 			return false, nil
 		}
 	}
-	// Last, so a denial is recorded only for a session that would answer.
+	// The last check of the session, so no denial is recorded for a session
+	// that fails an earlier one. Consent is checked after this, in the engine.
 	checks := make([]domain.AuthCheck, len(session.Factors))
 	for i, factor := range session.Factors {
 		checks[i] = factor
