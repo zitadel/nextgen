@@ -394,6 +394,22 @@ describe("Session.signOut", () => {
     });
   });
 
+  it("tells its onEnded listeners when a sign-out ends the session, and not after they stop", async ({
+    session,
+  }) => {
+    const heard: string[] = [];
+    const stop = session.onEnded(() => {
+      heard.push("ended");
+    });
+    await session.settled();
+
+    await session.signOut();
+    stop();
+    await session.signOut();
+
+    expect(heard).toEqual(["ended"]);
+  });
+
   it("fires zitadel-signout with the detail it was given", async ({
     session,
     target,

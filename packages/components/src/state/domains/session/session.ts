@@ -98,6 +98,8 @@ export class Session {
    */
   private keptEnded: SessionData | undefined;
 
+  private readonly endings = new Set<() => void>();
+
   /**
    * A page uses {@link Session.of}. A test builds its own.
    *
@@ -205,6 +207,21 @@ export class Session {
   }
 
   /**
+   * Calls the listener each time a sign-out of this project's session ends a session, or finds that
+   * the session of the user the page shows has already ended, even when the page then leaves and keeps
+   * showing the user until it is gone. A listener that throws does not stop the others.
+   *
+   * @param listener - Called once for each ended session.
+   * @returns The function that stops listening.
+   */
+  onEnded(listener: () => void): () => void {
+    this.endings.add(listener);
+    return () => {
+      this.endings.delete(listener);
+    };
+  }
+
+  /**
    * Reads the session again and shows that it does. It never rejects.
    */
   refresh(): Promise<void> {
@@ -291,6 +308,13 @@ export class Session {
     }
     if (ended || foundGone) {
       SessionBroadcast.shared()?.announce("signed-out");
+      for (const listener of [...this.endings]) {
+        try {
+          listener();
+        } catch (error) {
+          console.error("[zitadel] a sign-out listener threw:", error);
+        }
+      }
     }
     const keepsShown =
       (!ended && asked.data?.otherProject === true) ||

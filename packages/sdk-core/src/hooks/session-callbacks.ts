@@ -1,4 +1,6 @@
-import { getZitadelConfig, ZITADEL_SESSION_CHANGED_EVENT } from "../config.js";
+import { Session } from "@zitadel/components/session";
+
+import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
 import {
   sessionGate,
@@ -29,7 +31,7 @@ interface Watchers {
   gate: ReturnType<typeof sessionGate>;
   userId: string | null;
   /**
-   * The user whose sign-out `zitadel-signout` announced while the store still shows them.
+   * The user whose sign-out ended the page project's session while the store still shows them.
    */
   ended: string | null;
   /**
@@ -44,31 +46,18 @@ interface Watchers {
 const watched = new WeakMap<ZitadelSessionStore, Watchers>();
 
 /**
- * Whether a `zitadel-signout` event ends the session of the watched project: it fires on the page itself,
- * or on a widget that is bound to no other project than the one the page is configured with.
+ * Listens for the end of the page project's session, such as a `signOut({ redirectTo })` that leaves the
+ * page and keeps the store showing the user until it is gone.
  *
- * @param target - Where the event was fired.
- * @param page - The page's event target.
- * @param projectId - The project the page is configured with, if known.
- * @returns `true` when the sign-out is the watched project's own.
+ * @param listener - Called once for each ended session.
+ * @returns The function that stops listening.
  */
-function ownsSignOut(
-  target: EventTarget | null,
-  page: EventTarget,
-  projectId: string | undefined,
-): boolean {
-  if (target === page) {
-    return true;
+function pageEnds(listener: () => void): () => void {
+  const project = getZitadelConfig();
+  if (!project?.projectId) {
+    return () => {};
   }
-  if (!(target instanceof Element)) {
-    return false;
-  }
-  const bound: unknown = Reflect.get(target, "project");
-  const named =
-    typeof bound === "object" && bound !== null && "projectId" in bound
-      ? bound.projectId
-      : target.getAttribute("project-id");
-  return typeof named !== "string" || named === "" || named === projectId;
+  return Session.of(project).onEnded(listener);
 }
 
 /**
@@ -100,8 +89,8 @@ function callAll(
  * out calls nothing. A change from one user straight to another counts as a sign-out followed by a
  * sign-in: every signed-out callback runs first, while the snapshot already shows the new user, and then
  * every signed-in callback. A sign-out that this page starts and that then leaves the page, such as
- * `signOut({ redirectTo })`, is reported when `zitadel-signout` fires on `events` or on a widget of the page's own project,
- * so a widget bound to another project cannot trigger it. A first answer that follows a finished sign-in flow
+ * `signOut({ redirectTo })`, is reported when the page project's own session ends, because the store keeps showing the user until
+ * the page is gone. Nothing else ends it, so a widget of another project cannot trigger it. A first answer that follows a finished sign-in flow
  * counts as a sign-in when no answer was known before, such as after a failed first read. The leaving
  * sign-out is reported because the store keeps
  * showing the user until the page is gone. `loading` and `error` snapshots change nothing, and a failed
@@ -111,7 +100,8 @@ function callAll(
  * @param store - The session store to watch.
  * @param transition - The change to listen for.
  * @param callback - Called with the snapshot that shows the change.
- * @param events - Where `zitadel-signout` arrives; the page's `document` unless a test passes its own.
+ * @param events - Where `zitadel-flow-complete` and the configuration event arrive; the page's `document`.
+ * @param ends - Listens for the end of the page project's session; the page's own `Session` unless a test passes one.
  * @returns The function that stops listening.
  *
  * @internal
@@ -142,7 +132,7 @@ export function watchSessionTransition(
   transition: ZitadelSessionTransition,
   callback: (snapshot: ZitadelSessionSnapshot) => void,
   events: EventTarget = document,
-  projectId: () => string | undefined = () => getZitadelConfig()?.projectId,
+  ends: (listener: () => void) => () => void = pageEnds,
 ): () => void {
   let watchers = watched.get(store);
   if (!watchers) {
@@ -164,8 +154,8 @@ export function watchSessionTransition(
   };
   set.add(entry);
   if (mine.stop === null) {
-    const leaving = (event: Event): void => {
-      if (mine.gate !== "signed-in" || !ownsSignOut(event.target, events, projectId())) {
+    const leaving = (): void => {
+      if (mine.gate !== "signed-in") {
         return;
       }
       mine.ended = mine.userId;
@@ -177,12 +167,13 @@ export function watchSessionTransition(
       mine.completed = mine.gate === null;
       mine.ended = null;
     };
-    const changed = (): void => {
-      mine.ended = null;
+    let release = ends(leaving);
+    const configured = (): void => {
+      release();
+      release = ends(leaving);
     };
-    events.addEventListener("zitadel-signout", leaving);
     events.addEventListener("zitadel-flow-complete", completing);
-    events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, changed);
+    events.addEventListener(ZITADEL_CONFIGURED_EVENT, configured);
     const unsubscribe = store.subscribe((snapshot) => {
       const gate = sessionGate(snapshot);
       if (gate === null) {
@@ -210,9 +201,9 @@ export function watchSessionTransition(
       }
     });
     mine.stop = () => {
-      events.removeEventListener("zitadel-signout", leaving);
+      release();
       events.removeEventListener("zitadel-flow-complete", completing);
-      events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, changed);
+      events.removeEventListener(ZITADEL_CONFIGURED_EVENT, configured);
       unsubscribe();
       mine.stop = null;
       mine.gate = null;
