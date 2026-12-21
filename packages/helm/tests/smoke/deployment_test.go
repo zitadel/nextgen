@@ -494,6 +494,27 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "migrate-init-container-resources",
+			setValues: map[string]string{
+				"container.resources.requests.cpu":    "10m",
+				"container.resources.requests.memory": "64Mi",
+				"container.resources.limits.memory":   "64Mi",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							InitContainers: assert.Matching[[]assert.ContainerAssertion](
+								gomega.ConsistOf(
+									gomega.HaveField("Resources.Limits", gomega.HaveKey(corev1.ResourceMemory)),
+								),
+							),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "resources",
 			setValues: map[string]string{
 				"container.resources.requests.cpu":    "10m",

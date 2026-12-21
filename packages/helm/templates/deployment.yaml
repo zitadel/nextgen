@@ -167,7 +167,7 @@ spec:
                 name: {{ .Values.container.extraEnvVarsSecret }}
             {{- end }}
           {{- end }}
-          {{- with .Values.migrateJob.resources }}
+          {{- with (.Values.migrateJob.resources | default .Values.container.resources) }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}

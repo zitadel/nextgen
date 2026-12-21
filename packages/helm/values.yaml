@@ -572,7 +572,8 @@ userFilesSecret:
 migrationMode: initContainer
 
 # The migrate job runs `migrate` before each install and upgrade in the job
-# migration mode. `resources` also sizes the migrate init container.
+# migration mode. `resources` also sizes the migrate init container; unset, the
+# init container uses `container.resources`, so the pod keeps its QoS class.
 migrateJob:
   labels: {}
   # Scheduling for this job; unset, it follows the top-level setting.
@@ -809,6 +810,8 @@ vpa:
 
 # Needs a /metrics endpoint on the server, which it does not serve yet (see
 # zitadel.config).
+# The server has no HTTP metrics endpoint yet, so a ServiceMonitor scrapes a
+# 404 unless a sidecar or exporter serves /metrics on the http port.
 metrics:
   enabled: false
   # Alerting rules for the Prometheus Operator.
