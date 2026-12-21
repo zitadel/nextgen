@@ -123,6 +123,9 @@ export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordS
 /**
  * Reads the signed-in user's personal access tokens for an app's own UI.
  *
+ * Only a person of the platform project has personal access tokens, and only when the server turns them
+ * on. For anyone else the status is `error`, and `remove()` cannot succeed.
+ *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
  * the shared `listMyPersonalAccessTokens` store. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.

@@ -122,7 +122,7 @@ Some account hooks also return one-word actions that change the user's own data.
 | `useMySessions` | `signOut(id)` | Signs the user out of one session, such as another device. A session that is already gone counts as success. |
 | `useMyPasskeys` | `rename(id, name)` | Renames a passkey. |
 | `useMyPasskeys` | `remove(id, { authAttemptId? })` | Removes a passkey. The server ends the user's other sessions, so the session list reads again too. |
-| `useMyConsents`, `useMyAccessTokens` | `remove(id)` | Revokes one consent or one personal access token. |
+| `useMyConsents`, `useMyAccessTokens` | `remove(id)` | Revokes one consent or one personal access token. Tokens exist only for a person of the platform project. |
 
 Removing a passkey needs `authAttemptId`, an auth attempt that your backend creates with a project secret that has `auth_attempt.write`, when the session signed in more than 15 minutes ago. Adding a passkey is not an action yet. `useMyIdentityLinks` has no action, because the API has no operation to unlink an account yet.
 
