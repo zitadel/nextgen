@@ -18,8 +18,9 @@ export type ZitadelSessionTransition = "signed-in" | "signed-out";
  * Calls `callback` when the session of the store changes from one settled answer to the other.
  *
  * The first settled answer only sets the starting point, so a page that loads signed in or signed
- * out calls nothing. `loading` and `error` snapshots change nothing, and a failed refresh keeps the
- * last answer, so none of them calls anything either. A callback that throws is reported with
+ * out calls nothing. A change from one user straight to another counts as a sign-out followed by a
+ * sign-in, so both kinds of watcher are called. `loading` and `error` snapshots change nothing, and a
+ * failed refresh keeps the last answer, so none of them calls anything either. A callback that throws is reported with
  * `console.error` and stops neither the other callbacks nor the store.
  *
  * @param store - The session store to watch.
@@ -49,15 +50,21 @@ export function watchSessionTransition(
   transition: ZitadelSessionTransition,
   callback: (snapshot: ZitadelSessionSnapshot) => void,
 ): () => void {
-  const known: { gate: ReturnType<typeof sessionGate> } = { gate: null };
+  const known: { gate: ReturnType<typeof sessionGate>; userId: string | null } = {
+    gate: null,
+    userId: null,
+  };
   return store.subscribe((snapshot) => {
     const gate = sessionGate(snapshot);
     if (gate === null) {
       return;
     }
     const before = known.gate;
+    const userId = snapshot.session?.userId ?? null;
+    const switched = before === "signed-in" && gate === "signed-in" && known.userId !== userId;
     known.gate = gate;
-    if (before === null || before === gate || gate !== transition) {
+    known.userId = userId;
+    if (before === null || (before === gate && !switched) || (gate !== transition && !switched)) {
       return;
     }
     try {
@@ -102,7 +109,9 @@ export function watchSessionTransition(
  * unsubscribe();
  * ```
  */
-export function onSignedIn(callback: (session: Readonly<ZitadelClientSession>) => void): () => void {
+export function onSignedIn(
+  callback: (session: Readonly<ZitadelClientSession>) => void,
+): () => void {
   if (!onPage()) {
     return () => {};
   }

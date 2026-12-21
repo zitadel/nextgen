@@ -68,6 +68,7 @@ export function describeSessionCallbacks<Fixtures extends object>(
     test("call neither for a page that loads signed in", async () => {
       glue.configure();
       applySession(session);
+      await store().refresh();
       let count = 0;
       const stops = [
         onSignedIn(() => {

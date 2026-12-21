@@ -188,9 +188,7 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(store.getSnapshot().status).toBe("authenticated");
   });
 
-  test("start listening once configureZitadel() supplies the project", async ({
-    unconfigured,
-  }) => {
+  test("start listening once configureZitadel() supplies the project", async ({ unconfigured }) => {
     applySession(null);
     const { store, configure } = unconfigured;
     const calls = recorder();
@@ -222,6 +220,26 @@ describe("onSignedIn() and onSignedOut()", () => {
       expect(calls.seen).toHaveLength(1);
     });
     stop();
+  });
+
+  test("call both callbacks when one user turns straight into another", async ({ store }) => {
+    applySession(BOB);
+    await store.settled();
+    const signedIn = recorder();
+    const signedOut = recorder();
+    const stops = [
+      watchSessionTransition(store, "signed-in", signedIn),
+      watchSessionTransition(store, "signed-out", signedOut),
+    ];
+
+    applySession({ project_id: "callbacks-proj", user_id: "user-2" });
+    await store.refresh();
+    for (const stop of stops) {
+      stop();
+    }
+
+    expect(signedOut.seen).toHaveLength(1);
+    expect(signedIn.seen).toMatchObject([{ session: { userId: "user-2" } }]);
   });
 
   test("call the page's callbacks once for each change", async () => {
