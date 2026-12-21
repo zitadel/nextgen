@@ -167,7 +167,7 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
-  `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
+  `auth.factor.password.failed`, `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
   `auth.factor.passkey.renamed`, `connection.identity_link.created`,
   `connection.identity_link.deleted`.
 - A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
@@ -316,6 +316,7 @@ tracked below.
 | Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user removes their own passkey, or an administrator removes a passkey of a user (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A wrong current password on a person's own password change (`ChangeMyPassword`, written in its own statement so it stays when the change is refused; `entity_id` / `factor_id` = password row id; the password is not recorded) | `auth.factor.password.failed` | `auth` | `user_password` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

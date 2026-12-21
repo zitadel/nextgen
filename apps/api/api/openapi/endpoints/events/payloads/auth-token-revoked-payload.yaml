@@ -19,7 +19,6 @@ properties:
       - admin_revoked
       - client_revoked
       - user_deleted
-      - identity_unlinked
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
       personal access tokens. `identity_unlinked`: the person unlinked a

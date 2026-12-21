@@ -497,10 +497,6 @@ func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.Change
 	return errors.New("unexpected ChangeMyPassword")
 }
 
-func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
-	return errors.New("unexpected UnlinkMyIdentity")
-}
-
 func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.RecentSignInInput) error {
 	return errors.New("unexpected RequireRecentSignIn")
 }

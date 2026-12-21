@@ -615,7 +615,6 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.DeleteMyIdentityLinkOperation:          true,
 	api.GetMyPasswordStateOperation:            true,
 	api.UpdateMyPasswordOperation:              true,
-	api.DeleteMyIdentityLinkOperation:          true,
 	api.CreateMyPasskeyRegistrationOperation:   true,
 	api.CompleteMyPasskeyRegistrationOperation: true,
 	api.DeleteMyUserOperation:                  true,
