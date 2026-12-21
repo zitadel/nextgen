@@ -420,6 +420,134 @@ is entered again.
 5. Releases, deployments, previews and variable kinds are removed from the
    API, the CLI, the console and storage.
 
+## What changes, by area
+
+This section lists the changes against what `main` has today. A name marked
+"new" is proposed here and may change.
+
+Where a path below also exists under `/platform`, it changes the same way.
+
+### API
+
+**Removed**
+
+| Endpoint | Today |
+| --- | --- |
+| `POST /projects/{project_id}/releases` | Create a release |
+| `POST /projects/{project_id}/releases/build` | Build a release from files |
+| `GET /projects/{project_id}/releases`, `GET …/releases/{release_id}` | List and read releases |
+| `POST …/releases/{release_id}/revoke` | Revoke a release |
+| `POST /projects/{project_id}/deployments` | Create a deployment |
+| `GET /projects/{project_id}/deployments`, `GET …/deployments/{deployment_id}` | List and read deployments |
+| `POST …/deployments/{deployment_id}/rollback` | Roll back |
+| `GET …/deployments/{deployment_id}/variables` | The variables a deployment froze |
+| `GET /projects/{project_id}/previews`, `POST …/previews/remove` | List and remove previews |
+
+With them go:
+
+- the error codes that start with `rel.` and `dep.`, and
+  `proj.preview_not_live`,
+- the events `release.created`, `release.revoked`, `deployment.created` and
+  `preview.removed`,
+- `expected_deployment_id`.
+
+**Changed**
+
+| Endpoint | Today | With this ADR |
+| --- | --- | --- |
+| The publish calls: `POST …/schemas`, `…/flow_definitions`, `…/connections`, `…/applications`, `…/policies`, `…/branding` | Write a revision that nothing serves until a deployment | The revision is served at once (§1) |
+| The same calls, request | No expected revision | The caller names the revision it replaces (§3) |
+| The same calls, answer | The resource | The resource, and a list of warnings (§4) |
+| `POST …/schemas`, `…/flow_definitions`, `…/branding` | Answer an `id` that is the id of the revision | Answer a fixed `id` and a `revision_id`, as connections, applications and policies do (ADR 063) |
+| `GET`, `PATCH`, `DELETE …/variables`, `GET …/variables/{variable_name}` | Take `?kind=primary` or `preview`, and answer a value per kind | No `kind`. One value per name (§5) |
+| `PATCH …/variables`, `DELETE …/variables/{variable_name}` | Remove any name | Refused when a document still names it (§4) |
+| The events `variable.set` and `variable.removed` | Carry `kind` | No `kind` |
+| `GET …/applications/{application_id}` and the publish answer | Carry `declared` | No `declared` (§8) |
+| `POST …/origins`, and `origins` of a project | A pattern is of kind `primary` or `preview`. `preview` bounds the URLs a preview deployment may register | Open: `preview` is removed, or it admits requests from the URLs it matches |
+| The `Origin` header on `POST …/flows` and `PUT …/users/{user_id}/password` | Selects the deployment that serves the request | Selects nothing. It is still checked against the project's origins |
+
+**New**
+
+| What | Shape |
+| --- | --- |
+| The apply endpoint (§2) | It can take the bundle that `POST …/releases/build` takes today: the resources of `.zitadel/`, grouped by kind. It adds an expected revision per resource. The path, and where the expected revisions sit, are not decided. The body in §3 is an illustration |
+| A dry run of the apply endpoint | Answers the refusals and warnings, and writes nothing |
+| `strict`, on a publish call and on the apply endpoint | Turns warnings into refusals (§4) |
+| An error for "the newest revision is another one" (§3) | The code is not decided |
+| The warnings (§4) | A list of code, resource and detail. The codes are not decided |
+
+### CLI
+
+The project is chosen as today, with `--env` or `--env-file`.
+
+**Removed**
+
+| Command | Today |
+| --- | --- |
+| `zitadel deploy` | Builds a release from `.zitadel/` and deploys it |
+| `zitadel release create`, `release revoke` | Build a release without deploying it, and revoke one |
+| `zitadel deployment create`, `get`, `list`, `rollback` | Deploy an existing release, read deployments, roll back |
+| `zitadel preview`, `preview list`, `preview rm` | Deploy to the preview URLs of a pull request, and manage previews |
+
+**Changed**
+
+| Command | Today | With this ADR |
+| --- | --- | --- |
+| `zitadel pull [target]` | Writes `.zitadel/` from a release. The target is `latest`, a release id or a deployment id | Writes `.zitadel/` from the newest revisions. No target |
+| `zitadel variable set`, `variable list` | Take `--preview` | No `--preview` (§5) |
+| `zitadel origin add --kind primary\|preview` | Adds a pattern of either kind | Follows the open question on `preview` origins |
+| `zitadel application create` | Writes the file. The application exists after a deploy | Writes the file. The application exists after `zitadel apply` |
+
+**New**
+
+| Command | What it does |
+| --- | --- |
+| `zitadel apply` | Publishes the `.zitadel/` folder in one save (§2, §3) |
+| `zitadel apply <file>` | Publishes one resource |
+| `zitadel apply --dry-run` | Shows the difference, the refusals and the warnings. Writes nothing. Replaces `zitadel deploy --dry-run` |
+| `zitadel apply --overwrite` | Names no revisions, and replaces whatever is there |
+
+`zitadel check` is proposed on its own (§4).
+
+### Runtime
+
+**How a request finds its configuration**
+
+| Step | Today | With this ADR |
+| --- | --- | --- |
+| 1 | The `Origin` is checked against the project's origins | The same |
+| 2 | The origin selects a deployment: the newest primary deployment, or the preview deployment of that URL. No origin selects the newest primary deployment | There is no step 2 |
+| 3 | The deployment names a release. A revoked release serves nothing | There is no step 3 |
+| 4 | The release pins one revision of each resource, and the request reads those | The request reads the newest revision of each resource |
+| 5 | Variables come from the set the deployment froze | Variables are read as they are now |
+
+The resources read through a release today, and directly with this ADR:
+flow definitions, user schemas, connections, policies, branding and
+applications, including the application a consent screen shows.
+
+**What a request can no longer be answered**
+
+| Today | With this ADR |
+| --- | --- |
+| `rel.not_deployed`: nothing is deployed to this origin | Gone. A project serves what it holds. A project with no flow definition needs an answer of its own |
+| `proj.preview_not_live`: no live preview for this origin | Gone |
+| A release was revoked | Gone |
+
+**A sign-in in progress**
+
+| | Today | With this ADR |
+| --- | --- | --- |
+| What it remembers | The deployment and the release it started on. An authorization code starts with its deployment id | The revision of its flow |
+| A deployment or a save in the middle | It finishes on the release it started on | It starts again when its flow changed (§6) |
+
+**Other effects**
+
+- A save is served by the next request. A cache of configuration, where one
+  exists, must follow the newest revision.
+- A preview has no expiry to track.
+- A new project serves a sign-in as soon as it holds a flow. Nothing has to
+  be deployed first.
+
 ## Consequences
 
 ### Positive
