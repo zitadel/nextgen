@@ -11928,157 +11928,6 @@ func (s *AuthCsrfInvalidDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *AuthFactorEnrollmentRefusedPayload) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AuthFactorEnrollmentRefusedPayload) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("auth_attempt_id")
-		e.Str(s.AuthAttemptID)
-	}
-	{
-		e.FieldStart("reason")
-		s.Reason.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfAuthFactorEnrollmentRefusedPayload = [2]string{
-	0: "auth_attempt_id",
-	1: "reason",
-}
-
-// Decode decodes AuthFactorEnrollmentRefusedPayload from json.
-func (s *AuthFactorEnrollmentRefusedPayload) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorEnrollmentRefusedPayload to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "auth_attempt_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.AuthAttemptID = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
-			}
-		case "reason":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				if err := s.Reason.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"reason\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AuthFactorEnrollmentRefusedPayload")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAuthFactorEnrollmentRefusedPayload) {
-					name = jsonFieldsNameOfAuthFactorEnrollmentRefusedPayload[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AuthFactorEnrollmentRefusedPayload) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorEnrollmentRefusedPayload) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AuthFactorEnrollmentRefusedPayloadReason as json.
-func (s AuthFactorEnrollmentRefusedPayloadReason) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AuthFactorEnrollmentRefusedPayloadReason from json.
-func (s *AuthFactorEnrollmentRefusedPayloadReason) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AuthFactorEnrollmentRefusedPayloadReason to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AuthFactorEnrollmentRefusedPayloadReason(v) {
-	case AuthFactorEnrollmentRefusedPayloadReasonNoCheck:
-		*s = AuthFactorEnrollmentRefusedPayloadReasonNoCheck
-	case AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
-		*s = AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
-	default:
-		*s = AuthFactorEnrollmentRefusedPayloadReason(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AuthFactorEnrollmentRefusedPayloadReason) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AuthFactorEnrollmentRefusedPayloadReason) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *AuthFactorPasskeyEnrolledEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -13320,6 +13169,157 @@ func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) MarshalJSON() ([]
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("auth_attempt_id")
+		e.Str(s.AuthAttemptID)
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload = [2]string{
+	0: "auth_attempt_id",
+	1: "reason",
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedPayload from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedPayload to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "auth_attempt_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.AuthAttemptID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_attempt_id\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthFactorPasskeyEnrollmentRefusedPayload")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload) {
+					name = jsonFieldsNameOfAuthFactorPasskeyEnrollmentRefusedPayload[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthFactorPasskeyEnrollmentRefusedPayloadReason as json.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AuthFactorPasskeyEnrollmentRefusedPayloadReason from json.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthFactorPasskeyEnrollmentRefusedPayloadReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AuthFactorPasskeyEnrollmentRefusedPayloadReason(v) {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+	default:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

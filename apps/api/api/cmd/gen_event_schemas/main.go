@@ -124,7 +124,7 @@ var payloadByEventType = map[string]string{
 	"auth.factor.passkey.enrolled":           "auth-factor-payload.yaml",
 	"auth.factor.passkey.removed":            "auth-factor-payload.yaml",
 	"auth.factor.passkey.renamed":            "auth-factor-payload.yaml",
-	"auth.factor.passkey.enrollment_refused": "auth-factor-enrollment-refused-payload.yaml",
+	"auth.factor.passkey.enrollment_refused": "auth-factor-passkey-enrollment-refused-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",

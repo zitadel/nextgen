@@ -591,9 +591,9 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 			assert.Equal(t, new("user"), event.EntityType)
 			assert.Equal(t, new(passkeyUserID), event.EntityID)
 			assert.Equal(t, new(passkeyUserID), event.UserID)
-			var payload domain.AuthFactorEnrollmentRefusedPayload
+			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
 			require.NoError(t, json.Unmarshal(event.Payload, &payload))
-			assert.Equal(t, domain.AuthFactorEnrollmentRefusedPayload{
+			assert.Equal(t, domain.AuthFactorPasskeyEnrollmentRefusedPayload{
 				AuthAttemptID: "att-1",
 				Reason:        domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
 			}, payload)
@@ -664,7 +664,7 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
 				}, nil)
 			expectListUserPasskeys(stmts, existing)
-			recorded, err := json.Marshal(domain.AuthFactorEnrollmentRefusedPayload{AuthAttemptID: tc.recordedAttempt, Reason: tc.recordedReason})
+			recorded, err := json.Marshal(domain.AuthFactorPasskeyEnrollmentRefusedPayload{AuthAttemptID: tc.recordedAttempt, Reason: tc.recordedReason})
 			require.NoError(t, err)
 			stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
 				Return(&database.ListResult[*domain.Event]{Items: []*domain.Event{{

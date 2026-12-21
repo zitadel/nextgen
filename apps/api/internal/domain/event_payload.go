@@ -568,10 +568,10 @@ type AuthFactorPayload struct {
 	FactorID string `json:"factor_id,omitempty"`
 }
 
-// AuthFactorEnrollmentRefusedPayload is the
+// AuthFactorPasskeyEnrollmentRefusedPayload is the
 // auth.factor.passkey.enrollment_refused payload. The user is the event's
 // entity. Reason is one of the PasskeyEnrollmentRefused* values.
-type AuthFactorEnrollmentRefusedPayload struct {
+type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	AuthAttemptID string `json:"auth_attempt_id"`
 	Reason        string `json:"reason"`
 }

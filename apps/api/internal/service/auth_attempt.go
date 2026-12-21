@@ -1346,11 +1346,17 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		userHasPasskey := false
 		pinned, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
 		if ok {
-			passkeys, err := s.listUserPasskeys(ctx, attempt.ProjectID, pinned.UserID)
+			opts := &database.ListOptions[domain.UserPasskeyField]{
+				Filter: database.And(
+					database.Equal(database.Col(domain.UserPasskeyFieldProjectID), attempt.ProjectID),
+					database.Equal(database.Col(domain.UserPasskeyFieldUserID), pinned.UserID),
+				),
+			}
+			passkeys, err := s.stmts.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
 			if err != nil {
 				return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
-			userHasPasskey = len(passkeys) > 0
+			userHasPasskey = len(passkeys.Items) > 0
 		}
 		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
@@ -1481,7 +1487,7 @@ func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context,
 			return
 		}
 		for _, event := range recorded.Items {
-			var payload domain.AuthFactorEnrollmentRefusedPayload
+			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
 			if json.Unmarshal(event.Payload, &payload) == nil && payload.AuthAttemptID == attempt.ID && payload.Reason == reason {
 				return
 			}
@@ -1495,7 +1501,7 @@ func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context,
 		EntityID:   userID,
 		UserID:     userID,
 		SessionID:  attempt.SessionID,
-		Payload: domain.AuthFactorEnrollmentRefusedPayload{
+		Payload: domain.AuthFactorPasskeyEnrollmentRefusedPayload{
 			AuthAttemptID: attempt.ID,
 			Reason:        reason,
 		},

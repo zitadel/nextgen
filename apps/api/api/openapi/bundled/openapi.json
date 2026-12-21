@@ -41370,8 +41370,8 @@
           }
         ]
       },
-      "auth-factor-enrollment-refused-payload": {
-        "title": "AuthFactorEnrollmentRefusedPayload",
+      "auth-factor-passkey-enrollment-refused-payload": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedPayload",
         "type": "object",
         "description": "Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey\nwas to be enrolled for is the event's entity.\n",
         "required": [
@@ -41385,7 +41385,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt. `no_user_verified_passkey`: the user has a passkey and\ncompleted no passkey check with user verification in the attempt.\n",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
             "enum": [
               "no_check",
               "no_user_verified_passkey"
@@ -41412,7 +41412,7 @@
                 "const": "auth.factor.passkey.enrollment_refused"
               },
               "payload": {
-                "$ref": "#/components/schemas/auth-factor-enrollment-refused-payload"
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment-refused-payload"
               }
             }
           }

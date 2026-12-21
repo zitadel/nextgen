@@ -13,4 +13,4 @@ allOf:
         type: string
         const: auth.factor.passkey.enrollment_refused
       payload:
-        $ref: ../payloads/auth-factor-enrollment-refused-payload.yaml
+        $ref: ../payloads/auth-factor-passkey-enrollment-refused-payload.yaml

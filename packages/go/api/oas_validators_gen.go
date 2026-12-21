@@ -1843,40 +1843,6 @@ func (s AuthConsentGrantedEventDelegationType) Validate() error {
 	}
 }
 
-func (s *AuthFactorEnrollmentRefusedPayload) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Reason.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "reason",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s AuthFactorEnrollmentRefusedPayloadReason) Validate() error {
-	switch s {
-	case "no_check":
-		return nil
-	case "no_user_verified_passkey":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *AuthFactorPasskeyEnrolledEvent) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -2164,6 +2130,40 @@ func (s AuthFactorPasskeyEnrollmentRefusedEventDelegationType) Validate() error 
 	case "pat_shared":
 		return nil
 	case "exchanged":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) Validate() error {
+	switch s {
+	case "no_check":
+		return nil
+	case "no_user_verified_passkey":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

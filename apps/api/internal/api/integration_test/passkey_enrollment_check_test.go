@@ -100,7 +100,7 @@ func TestPasskeyEnrollmentCheck(t *testing.T) {
 					assert.Equal(t, f.userID, *refusals[0].UserID)
 					require.NotNil(t, refusals[0].EntityID)
 					assert.Equal(t, f.userID, *refusals[0].EntityID)
-					var payload domain.AuthFactorEnrollmentRefusedPayload
+					var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
 					require.NoError(t, json.Unmarshal(refusals[0].Payload, &payload))
 					assert.Equal(t, domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey, payload.Reason)
 

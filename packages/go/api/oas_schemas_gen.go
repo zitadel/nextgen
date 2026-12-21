@@ -6793,82 +6793,6 @@ func (s *AuthCsrfInvalidDetails) init() AuthCsrfInvalidDetails {
 	return m
 }
 
-// Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey was to be enrolled for is
-// the event's entity.
-// Ref: #
-type AuthFactorEnrollmentRefusedPayload struct {
-	// The auth attempt that refused the enrollment.
-	AuthAttemptID string `json:"auth_attempt_id"`
-	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt.
-	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-	// verification in the attempt.
-	Reason AuthFactorEnrollmentRefusedPayloadReason `json:"reason"`
-}
-
-// GetAuthAttemptID returns the value of AuthAttemptID.
-func (s *AuthFactorEnrollmentRefusedPayload) GetAuthAttemptID() string {
-	return s.AuthAttemptID
-}
-
-// GetReason returns the value of Reason.
-func (s *AuthFactorEnrollmentRefusedPayload) GetReason() AuthFactorEnrollmentRefusedPayloadReason {
-	return s.Reason
-}
-
-// SetAuthAttemptID sets the value of AuthAttemptID.
-func (s *AuthFactorEnrollmentRefusedPayload) SetAuthAttemptID(val string) {
-	s.AuthAttemptID = val
-}
-
-// SetReason sets the value of Reason.
-func (s *AuthFactorEnrollmentRefusedPayload) SetReason(val AuthFactorEnrollmentRefusedPayloadReason) {
-	s.Reason = val
-}
-
-// Why the enrollment was refused. `no_check`: the user completed no check in the attempt.
-// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-// verification in the attempt.
-type AuthFactorEnrollmentRefusedPayloadReason string
-
-const (
-	AuthFactorEnrollmentRefusedPayloadReasonNoCheck               AuthFactorEnrollmentRefusedPayloadReason = "no_check"
-	AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
-)
-
-// AllValues returns all AuthFactorEnrollmentRefusedPayloadReason values.
-func (AuthFactorEnrollmentRefusedPayloadReason) AllValues() []AuthFactorEnrollmentRefusedPayloadReason {
-	return []AuthFactorEnrollmentRefusedPayloadReason{
-		AuthFactorEnrollmentRefusedPayloadReasonNoCheck,
-		AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthFactorEnrollmentRefusedPayloadReason) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthFactorEnrollmentRefusedPayloadReasonNoCheck:
-		return []byte(s), nil
-	case AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthFactorEnrollmentRefusedPayloadReason) UnmarshalText(data []byte) error {
-	switch AuthFactorEnrollmentRefusedPayloadReason(data) {
-	case AuthFactorEnrollmentRefusedPayloadReasonNoCheck:
-		*s = AuthFactorEnrollmentRefusedPayloadReasonNoCheck
-		return nil
-	case AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
-		*s = AuthFactorEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Merged schema.
 // Ref: #
 type AuthFactorPasskeyEnrolledEvent struct {
@@ -7411,9 +7335,9 @@ type AuthFactorPasskeyEnrollmentRefusedEvent struct {
 	// its answer, and a project claim from its start to its completion. The server assigns it and never
 	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
-	CorrelationID OptNilString                       `json:"correlation_id"`
-	Metadata      OptEventMetadata                   `json:"metadata"`
-	Payload       AuthFactorEnrollmentRefusedPayload `json:"payload"`
+	CorrelationID OptNilString                              `json:"correlation_id"`
+	Metadata      OptEventMetadata                          `json:"metadata"`
+	Payload       AuthFactorPasskeyEnrollmentRefusedPayload `json:"payload"`
 }
 
 // GetID returns the value of ID.
@@ -7532,7 +7456,7 @@ func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetMetadata() OptEventMetadata
 }
 
 // GetPayload returns the value of Payload.
-func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetPayload() AuthFactorEnrollmentRefusedPayload {
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetPayload() AuthFactorPasskeyEnrollmentRefusedPayload {
 	return s.Payload
 }
 
@@ -7652,7 +7576,7 @@ func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetMetadata(val OptEventMetada
 }
 
 // SetPayload sets the value of Payload.
-func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetPayload(val AuthFactorEnrollmentRefusedPayload) {
+func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetPayload(val AuthFactorPasskeyEnrollmentRefusedPayload) {
 	s.Payload = val
 }
 
@@ -7845,6 +7769,84 @@ func (s *AuthFactorPasskeyEnrollmentRefusedEventDelegationType) UnmarshalText(da
 		return nil
 	case AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged:
 		*s = AuthFactorPasskeyEnrollmentRefusedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey was to be enrolled for is
+// the event's entity.
+// Ref: #
+type AuthFactorPasskeyEnrollmentRefusedPayload struct {
+	// The auth attempt that refused the enrollment.
+	AuthAttemptID string `json:"auth_attempt_id"`
+	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+	// unauthenticated visitor who only entered the user's identifier causes it too.
+	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+	// verification in the attempt.
+	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
+}
+
+// GetAuthAttemptID returns the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetAuthAttemptID() string {
+	return s.AuthAttemptID
+}
+
+// GetReason returns the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) GetReason() AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return s.Reason
+}
+
+// SetAuthAttemptID sets the value of AuthAttemptID.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetAuthAttemptID(val string) {
+	s.AuthAttemptID = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPasskeyEnrollmentRefusedPayloadReason) {
+	s.Reason = val
+}
+
+// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
+// unauthenticated visitor who only entered the user's identifier causes it too.
+// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
+// verification in the attempt.
+type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
+
+const (
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+)
+
+// AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
+func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorPasskeyEnrollmentRefusedPayloadReason {
+	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyEnrollmentRefusedPayloadReason(data) {
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
