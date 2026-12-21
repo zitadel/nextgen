@@ -118,7 +118,8 @@ describe("useMyProfile()", () => {
 });
 
 describe("self-scoped resource hooks with actions", () => {
-  it("useMyConsents returns remove() next to refresh", () => {
+  it("useMyConsents returns remove() next to refresh", ({ worker }) => {
+    worker.use(http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })));
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });
@@ -129,7 +130,8 @@ describe("self-scoped resource hooks with actions", () => {
     host.remove();
   });
 
-  it("useMyPasskeys returns rename() and remove()", () => {
+  it("useMyPasskeys returns rename() and remove()", ({ worker }) => {
+    worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });
@@ -139,7 +141,8 @@ describe("self-scoped resource hooks with actions", () => {
     host.remove();
   });
 
-  it("useMySessions returns signOut()", () => {
+  it("useMySessions returns signOut()", ({ worker }) => {
+    worker.use(http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })));
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });
@@ -149,7 +152,8 @@ describe("self-scoped resource hooks with actions", () => {
     host.remove();
   });
 
-  it("useMyProfile returns update()", () => {
+  it("useMyProfile returns update()", ({ worker }) => {
+    worker.use(http.get("*/users/me", () => HttpResponse.json(PROFILE)));
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });
@@ -159,7 +163,12 @@ describe("self-scoped resource hooks with actions", () => {
     host.remove();
   });
 
-  it("useMyAccessTokens returns remove()", () => {
+  it("useMyAccessTokens returns remove()", ({ worker }) => {
+    worker.use(
+      http.get("*/platform/users/me/personal_access_tokens", () =>
+        HttpResponse.json({ personal_access_tokens: [] }),
+      ),
+    );
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });

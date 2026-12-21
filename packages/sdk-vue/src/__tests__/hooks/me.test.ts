@@ -141,7 +141,8 @@ describe("useMyProfile()", () => {
 });
 
 describe("self-scoped action hooks", () => {
-  it("useMyConsents returns remove() next to refresh", () => {
+  it("useMyConsents returns remove() next to refresh", ({ worker }) => {
+    worker.use(http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })));
     const scope = effectScope();
     const result = scope.run(() => useMyConsents());
 
@@ -150,7 +151,8 @@ describe("self-scoped action hooks", () => {
     scope.stop();
   });
 
-  it("useMyPasskeys returns rename() and remove()", () => {
+  it("useMyPasskeys returns rename() and remove()", ({ worker }) => {
+    worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
     const scope = effectScope();
     const result = scope.run(() => useMyPasskeys());
     expect(typeof result?.rename).toBe("function");
@@ -158,7 +160,8 @@ describe("self-scoped action hooks", () => {
     scope.stop();
   });
 
-  it("useMySessions returns signOut()", () => {
+  it("useMySessions returns signOut()", ({ worker }) => {
+    worker.use(http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })));
     const scope = effectScope();
     const result = scope.run(() => useMySessions());
 
@@ -166,7 +169,8 @@ describe("self-scoped action hooks", () => {
     scope.stop();
   });
 
-  it("useMyProfile returns update()", () => {
+  it("useMyProfile returns update()", ({ worker }) => {
+    worker.use(http.get("*/users/me", () => HttpResponse.json(PROFILE)));
     const scope = effectScope();
     const result = scope.run(() => useMyProfile());
 
@@ -174,7 +178,12 @@ describe("self-scoped action hooks", () => {
     scope.stop();
   });
 
-  it("useMyAccessTokens returns remove()", () => {
+  it("useMyAccessTokens returns remove()", ({ worker }) => {
+    worker.use(
+      http.get("*/platform/users/me/personal_access_tokens", () =>
+        HttpResponse.json({ personal_access_tokens: [] }),
+      ),
+    );
     const scope = effectScope();
     const result = scope.run(() => useMyAccessTokens());
 
