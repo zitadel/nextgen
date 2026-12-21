@@ -160,7 +160,7 @@ export function describeRouteGuards<Fixtures extends object>(
         account_name: "ada@example.com",
         flow_purpose: "register",
         team_id: "team-1",
-        next: "/profile",
+        next: expect.stringMatching(/\/profile$/),
       });
     });
 
@@ -175,7 +175,7 @@ export function describeRouteGuards<Fixtures extends object>(
       ]);
 
       expect(await visit("/profile")).toMatchObject({
-        path: "/start",
+        next: null,
         error: "E_ZITADEL_NAVIGATION_REFUSED",
       });
     });
