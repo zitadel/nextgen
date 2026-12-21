@@ -4,11 +4,15 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../schemas/errors/platform-unavailable.yaml'
         - $ref: '../schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
         mapping:
+          platform.unavailable: '../schemas/errors/platform-unavailable.yaml'
           unavailable: '../schemas/errors/unavailable.yaml'
     examples:
+      platform.unavailable:
+        $ref: '../examples/errors/platform-unavailable.yaml'
       unavailable:
         $ref: '../examples/errors/unavailable.yaml'

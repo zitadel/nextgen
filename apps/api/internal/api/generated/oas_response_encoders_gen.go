@@ -2700,7 +2700,7 @@ func encodeCreateFlowResponse(response CreateFlowRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *CreateFlowServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4249,7 +4249,7 @@ func encodeCreatePlatformFlowResponse(response CreatePlatformFlowRes, w http.Res
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *CreateFlowServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10966,7 +10966,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *GetFlowStepServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14697,7 +14697,7 @@ func encodeGetPlatformFlowStepResponse(response GetPlatformFlowStepRes, w http.R
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *GetFlowStepServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -32910,7 +32910,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *SubmitFlowStepServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -33195,7 +33195,7 @@ func encodeSubmitPlatformFlowStepResponse(response SubmitPlatformFlowStepRes, w 
 
 		return nil
 
-	case *ServiceUnavailableResponse:
+	case *SubmitFlowStepServiceUnavailable:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))

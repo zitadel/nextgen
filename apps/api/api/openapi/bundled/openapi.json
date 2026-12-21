@@ -3793,7 +3793,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/createFlow-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -3944,7 +3944,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/getFlowStep-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -4092,7 +4092,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/submitFlowStep-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -17587,7 +17587,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/createFlow-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -17736,7 +17736,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/getFlowStep-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -17882,7 +17882,7 @@
             "$ref": "#/components/responses/not-implemented-response"
           },
           "503": {
-            "$ref": "#/components/responses/service-unavailable-response"
+            "$ref": "#/components/responses/submitFlowStep-service-unavailable"
           },
           "default": {
             "description": "Any other error, with the shared error body.",
@@ -29653,6 +29653,26 @@
               "code": {
                 "type": "string",
                 "const": "not_implemented"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "platform-unavailable": {
+        "description": "The platform did not answer in time, so the credential could not be checked. Try again shortly.\n\nError code: platform.unavailable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "platform.unavailable"
               }
             },
             "required": [
@@ -46534,6 +46554,13 @@
           "message": "This feature is not implemented yet."
         }
       },
+      "platform-unavailable": {
+        "summary": "platform.unavailable",
+        "value": {
+          "code": "platform.unavailable",
+          "message": "The platform did not answer in time, so the credential could not be checked. Try again shortly."
+        }
+      },
       "unavailable": {
         "summary": "unavailable",
         "value": {
@@ -48031,17 +48058,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/platform-unavailable"
+                },
+                {
                   "$ref": "#/components/schemas/unavailable"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "platform.unavailable": "#/components/schemas/platform-unavailable",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
             "examples": {
+              "platform.unavailable": {
+                "$ref": "#/components/examples/platform-unavailable"
+              },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
               }
@@ -52497,6 +52531,31 @@
           }
         }
       },
+      "createFlow-service-unavailable": {
+        "description": "Service Unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
       "getFlowStep-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -52714,6 +52773,31 @@
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "getFlowStep-service-unavailable": {
+        "description": "Service Unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               }
             }
           }
@@ -53070,6 +53154,31 @@
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "submitFlowStep-service-unavailable": {
+        "description": "Service Unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
               }
             }
           }

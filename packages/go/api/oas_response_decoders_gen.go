@@ -6714,7 +6714,7 @@ func decodeCreateFlowResponse(resp *http.Response) (res CreateFlowRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response CreateFlowServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10528,7 +10528,7 @@ func decodeCreatePlatformFlowResponse(resp *http.Response) (res CreatePlatformFl
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response CreateFlowServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27104,7 +27104,7 @@ func decodeGetFlowStepResponse(resp *http.Response) (res GetFlowStepRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response GetFlowStepServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36195,7 +36195,7 @@ func decodeGetPlatformFlowStepResponse(resp *http.Response) (res GetPlatformFlow
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response GetFlowStepServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -80842,7 +80842,7 @@ func decodeSubmitFlowStepResponse(resp *http.Response) (res SubmitFlowStepRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response SubmitFlowStepServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -81483,7 +81483,7 @@ func decodeSubmitPlatformFlowStepResponse(resp *http.Response) (res SubmitPlatfo
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ServiceUnavailableResponse
+			var response SubmitFlowStepServiceUnavailable
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

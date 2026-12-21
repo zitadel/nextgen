@@ -2316,6 +2316,44 @@ func (c *MockAllStatementsDeactivateUserCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// DeferCellOutbox mocks base method.
+func (m *MockAllStatements) DeferCellOutbox(ctx context.Context, seq, revision int64, next time.Time, lastError string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeferCellOutbox", ctx, seq, revision, next, lastError)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeferCellOutbox indicates an expected call of DeferCellOutbox.
+func (mr *MockAllStatementsMockRecorder) DeferCellOutbox(ctx, seq, revision, next, lastError any) *MockAllStatementsDeferCellOutboxCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeferCellOutbox", reflect.TypeOf((*MockAllStatements)(nil).DeferCellOutbox), ctx, seq, revision, next, lastError)
+	return &MockAllStatementsDeferCellOutboxCall{Call: call}
+}
+
+// MockAllStatementsDeferCellOutboxCall wrap *gomock.Call
+type MockAllStatementsDeferCellOutboxCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeferCellOutboxCall) Return(arg0 error) *MockAllStatementsDeferCellOutboxCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeferCellOutboxCall) Do(f func(context.Context, int64, int64, time.Time, string) error) *MockAllStatementsDeferCellOutboxCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeferCellOutboxCall) DoAndReturn(f func(context.Context, int64, int64, time.Time, string) error) *MockAllStatementsDeferCellOutboxCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteApplicationClientSecrets mocks base method.
 func (m *MockAllStatements) DeleteApplicationClientSecrets(ctx context.Context, projectID, applicationClientID string) error {
 	m.ctrl.T.Helper()
@@ -2464,6 +2502,45 @@ func (c *MockAllStatementsDeleteAuthzMembershipEdgesForTeamDeactivateCall) Do(f 
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteAuthzMembershipEdgesForTeamDeactivateCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteAuthzMembershipEdgesForTeamDeactivateCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteCellOutbox mocks base method.
+func (m *MockAllStatements) DeleteCellOutbox(ctx context.Context, seq, revision int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteCellOutbox", ctx, seq, revision)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteCellOutbox indicates an expected call of DeleteCellOutbox.
+func (mr *MockAllStatementsMockRecorder) DeleteCellOutbox(ctx, seq, revision any) *MockAllStatementsDeleteCellOutboxCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteCellOutbox", reflect.TypeOf((*MockAllStatements)(nil).DeleteCellOutbox), ctx, seq, revision)
+	return &MockAllStatementsDeleteCellOutboxCall{Call: call}
+}
+
+// MockAllStatementsDeleteCellOutboxCall wrap *gomock.Call
+type MockAllStatementsDeleteCellOutboxCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteCellOutboxCall) Return(arg0 bool, arg1 error) *MockAllStatementsDeleteCellOutboxCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteCellOutboxCall) Do(f func(context.Context, int64, int64) (bool, error)) *MockAllStatementsDeleteCellOutboxCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteCellOutboxCall) DoAndReturn(f func(context.Context, int64, int64) (bool, error)) *MockAllStatementsDeleteCellOutboxCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -3619,6 +3696,44 @@ func (c *MockAllStatementsEnqueueCall) Do(f func(context.Context, *domain.Job) (
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsEnqueueCall) DoAndReturn(f func(context.Context, *domain.Job) (*domain.Job, error)) *MockAllStatementsEnqueueCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// EnqueueCellOutbox mocks base method.
+func (m *MockAllStatements) EnqueueCellOutbox(ctx context.Context, item *domain.CellOutboxItem) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EnqueueCellOutbox", ctx, item)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// EnqueueCellOutbox indicates an expected call of EnqueueCellOutbox.
+func (mr *MockAllStatementsMockRecorder) EnqueueCellOutbox(ctx, item any) *MockAllStatementsEnqueueCellOutboxCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnqueueCellOutbox", reflect.TypeOf((*MockAllStatements)(nil).EnqueueCellOutbox), ctx, item)
+	return &MockAllStatementsEnqueueCellOutboxCall{Call: call}
+}
+
+// MockAllStatementsEnqueueCellOutboxCall wrap *gomock.Call
+type MockAllStatementsEnqueueCellOutboxCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsEnqueueCellOutboxCall) Return(arg0 error) *MockAllStatementsEnqueueCellOutboxCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsEnqueueCellOutboxCall) Do(f func(context.Context, *domain.CellOutboxItem) error) *MockAllStatementsEnqueueCellOutboxCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsEnqueueCellOutboxCall) DoAndReturn(f func(context.Context, *domain.CellOutboxItem) error) *MockAllStatementsEnqueueCellOutboxCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -7989,6 +8104,45 @@ func (c *MockAllStatementsListDeploymentsCall) Do(f func(context.Context, *datab
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListDeploymentsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.DeploymentField]) (*database.ListResult[*domain.Deployment], error)) *MockAllStatementsListDeploymentsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListDueCellOutbox mocks base method.
+func (m *MockAllStatements) ListDueCellOutbox(ctx context.Context, now time.Time, limit int) ([]*domain.CellOutboxItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDueCellOutbox", ctx, now, limit)
+	ret0, _ := ret[0].([]*domain.CellOutboxItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDueCellOutbox indicates an expected call of ListDueCellOutbox.
+func (mr *MockAllStatementsMockRecorder) ListDueCellOutbox(ctx, now, limit any) *MockAllStatementsListDueCellOutboxCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDueCellOutbox", reflect.TypeOf((*MockAllStatements)(nil).ListDueCellOutbox), ctx, now, limit)
+	return &MockAllStatementsListDueCellOutboxCall{Call: call}
+}
+
+// MockAllStatementsListDueCellOutboxCall wrap *gomock.Call
+type MockAllStatementsListDueCellOutboxCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListDueCellOutboxCall) Return(arg0 []*domain.CellOutboxItem, arg1 error) *MockAllStatementsListDueCellOutboxCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListDueCellOutboxCall) Do(f func(context.Context, time.Time, int) ([]*domain.CellOutboxItem, error)) *MockAllStatementsListDueCellOutboxCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListDueCellOutboxCall) DoAndReturn(f func(context.Context, time.Time, int) ([]*domain.CellOutboxItem, error)) *MockAllStatementsListDueCellOutboxCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

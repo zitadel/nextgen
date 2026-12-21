@@ -30822,6 +30822,50 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 	}
 }
 
+// CreateFlowServiceUnavailable represents sum type.
+type CreateFlowServiceUnavailable struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        CreateFlowServiceUnavailableType
+	Unavailable Unavailable
+}
+
+// CreateFlowServiceUnavailableType is oneOf type of CreateFlowServiceUnavailable.
+type CreateFlowServiceUnavailableType string
+
+// Possible values for CreateFlowServiceUnavailableType.
+const (
+	UnavailableCreateFlowServiceUnavailable CreateFlowServiceUnavailableType = "unavailable"
+)
+
+// IsUnavailable reports whether CreateFlowServiceUnavailable is Unavailable.
+func (s CreateFlowServiceUnavailable) IsUnavailable() bool {
+	return s.Type == UnavailableCreateFlowServiceUnavailable
+}
+
+// SetUnavailable sets CreateFlowServiceUnavailable to Unavailable.
+func (s *CreateFlowServiceUnavailable) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateFlowServiceUnavailable
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateFlowServiceUnavailable is Unavailable.
+func (s CreateFlowServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateFlowServiceUnavailable returns new CreateFlowServiceUnavailable from Unavailable.
+func NewUnavailableCreateFlowServiceUnavailable(v Unavailable) CreateFlowServiceUnavailable {
+	var s CreateFlowServiceUnavailable
+	s.SetUnavailable(v)
+	return s
+}
+
+func (*CreateFlowServiceUnavailable) createFlowRes()         {}
+func (*CreateFlowServiceUnavailable) createPlatformFlowRes() {}
+
 // CreateInvitationBadRequest represents sum type.
 type CreateInvitationBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -55825,6 +55869,50 @@ func (*GetFlowStepInternalServerError) getPlatformFlowStepRes() {}
 type GetFlowStepNotFound ErrorDetails
 
 func (*GetFlowStepNotFound) getFlowStepRes() {}
+
+// GetFlowStepServiceUnavailable represents sum type.
+type GetFlowStepServiceUnavailable struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        GetFlowStepServiceUnavailableType
+	Unavailable Unavailable
+}
+
+// GetFlowStepServiceUnavailableType is oneOf type of GetFlowStepServiceUnavailable.
+type GetFlowStepServiceUnavailableType string
+
+// Possible values for GetFlowStepServiceUnavailableType.
+const (
+	UnavailableGetFlowStepServiceUnavailable GetFlowStepServiceUnavailableType = "unavailable"
+)
+
+// IsUnavailable reports whether GetFlowStepServiceUnavailable is Unavailable.
+func (s GetFlowStepServiceUnavailable) IsUnavailable() bool {
+	return s.Type == UnavailableGetFlowStepServiceUnavailable
+}
+
+// SetUnavailable sets GetFlowStepServiceUnavailable to Unavailable.
+func (s *GetFlowStepServiceUnavailable) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetFlowStepServiceUnavailable
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetFlowStepServiceUnavailable is Unavailable.
+func (s GetFlowStepServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetFlowStepServiceUnavailable returns new GetFlowStepServiceUnavailable from Unavailable.
+func NewUnavailableGetFlowStepServiceUnavailable(v Unavailable) GetFlowStepServiceUnavailable {
+	var s GetFlowStepServiceUnavailable
+	s.SetUnavailable(v)
+	return s
+}
+
+func (*GetFlowStepServiceUnavailable) getFlowStepRes()         {}
+func (*GetFlowStepServiceUnavailable) getPlatformFlowStepRes() {}
 
 // GetFlowStepUnauthorized represents sum type.
 type GetFlowStepUnauthorized struct {
@@ -88948,6 +89036,52 @@ func (o OptPlatformPermissionDeniedDetails) Or(d PlatformPermissionDeniedDetails
 	return d
 }
 
+// NewOptPlatformUnavailableDetails returns new OptPlatformUnavailableDetails with value set to v.
+func NewOptPlatformUnavailableDetails(v PlatformUnavailableDetails) OptPlatformUnavailableDetails {
+	return OptPlatformUnavailableDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPlatformUnavailableDetails is optional PlatformUnavailableDetails.
+type OptPlatformUnavailableDetails struct {
+	Value PlatformUnavailableDetails
+	Set   bool
+}
+
+// IsSet returns true if OptPlatformUnavailableDetails was set.
+func (o OptPlatformUnavailableDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPlatformUnavailableDetails) Reset() {
+	var v PlatformUnavailableDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPlatformUnavailableDetails) SetTo(v PlatformUnavailableDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPlatformUnavailableDetails) Get() (v PlatformUnavailableDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPlatformUnavailableDetails) Or(d PlatformUnavailableDetails) PlatformUnavailableDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPolInvalidDetails returns new OptPolInvalidDetails with value set to v.
 func NewOptPolInvalidDetails(v PolInvalidDetails) OptPolInvalidDetails {
 	return OptPolInvalidDetails{
@@ -99609,6 +99743,59 @@ func (s *PlatformPermissionDenied) SetDetails(val OptPlatformPermissionDeniedDet
 type PlatformPermissionDeniedDetails map[string]jx.Raw
 
 func (s *PlatformPermissionDeniedDetails) init() PlatformPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type PlatformUnavailable struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptPlatformUnavailableDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *PlatformUnavailable) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *PlatformUnavailable) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *PlatformUnavailable) GetDetails() OptPlatformUnavailableDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *PlatformUnavailable) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PlatformUnavailable) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *PlatformUnavailable) SetDetails(val OptPlatformUnavailableDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type PlatformUnavailableDetails map[string]jx.Raw
+
+func (s *PlatformUnavailableDetails) init() PlatformUnavailableDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -121123,8 +121310,9 @@ func (s *SecretVariableInput) SetSecret(val bool) {
 // ServiceUnavailableResponse represents sum type.
 type ServiceUnavailableResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        ServiceUnavailableResponseType
-	Unavailable Unavailable
+	Type                ServiceUnavailableResponseType
+	PlatformUnavailable PlatformUnavailable
+	Unavailable         Unavailable
 }
 
 // ServiceUnavailableResponseType is oneOf type of ServiceUnavailableResponse.
@@ -121132,12 +121320,39 @@ type ServiceUnavailableResponseType string
 
 // Possible values for ServiceUnavailableResponseType.
 const (
-	UnavailableServiceUnavailableResponse ServiceUnavailableResponseType = "unavailable"
+	PlatformUnavailableServiceUnavailableResponse ServiceUnavailableResponseType = "platform.unavailable"
+	UnavailableServiceUnavailableResponse         ServiceUnavailableResponseType = "unavailable"
 )
+
+// IsPlatformUnavailable reports whether ServiceUnavailableResponse is PlatformUnavailable.
+func (s ServiceUnavailableResponse) IsPlatformUnavailable() bool {
+	return s.Type == PlatformUnavailableServiceUnavailableResponse
+}
 
 // IsUnavailable reports whether ServiceUnavailableResponse is Unavailable.
 func (s ServiceUnavailableResponse) IsUnavailable() bool {
 	return s.Type == UnavailableServiceUnavailableResponse
+}
+
+// SetPlatformUnavailable sets ServiceUnavailableResponse to PlatformUnavailable.
+func (s *ServiceUnavailableResponse) SetPlatformUnavailable(v PlatformUnavailable) {
+	s.Type = PlatformUnavailableServiceUnavailableResponse
+	s.PlatformUnavailable = v
+}
+
+// GetPlatformUnavailable returns PlatformUnavailable and true boolean if ServiceUnavailableResponse is PlatformUnavailable.
+func (s ServiceUnavailableResponse) GetPlatformUnavailable() (v PlatformUnavailable, ok bool) {
+	if !s.IsPlatformUnavailable() {
+		return v, false
+	}
+	return s.PlatformUnavailable, true
+}
+
+// NewPlatformUnavailableServiceUnavailableResponse returns new ServiceUnavailableResponse from PlatformUnavailable.
+func NewPlatformUnavailableServiceUnavailableResponse(v PlatformUnavailable) ServiceUnavailableResponse {
+	var s ServiceUnavailableResponse
+	s.SetPlatformUnavailable(v)
+	return s
 }
 
 // SetUnavailable sets ServiceUnavailableResponse to Unavailable.
@@ -121177,7 +121392,6 @@ func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                
 func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
 func (*ServiceUnavailableResponse) createCellRes()                              {}
 func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
-func (*ServiceUnavailableResponse) createFlowRes()                              {}
 func (*ServiceUnavailableResponse) createInvitationRes()                        {}
 func (*ServiceUnavailableResponse) createMyPasskeyRegistrationRes()             {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
@@ -121187,7 +121401,6 @@ func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
 func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                {}
-func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
 func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
@@ -121234,7 +121447,6 @@ func (*ServiceUnavailableResponse) getDelegationRes()                           
 func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
 func (*ServiceUnavailableResponse) getEventRes()                                {}
 func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
-func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
 func (*ServiceUnavailableResponse) getInvitationRes()                           {}
 func (*ServiceUnavailableResponse) getMyPasswordStateRes()                      {}
 func (*ServiceUnavailableResponse) getMyPlatformPasswordStateRes()              {}
@@ -121257,7 +121469,6 @@ func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   
 func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
 func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
-func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
 func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
@@ -121385,8 +121596,6 @@ func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 
 func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                         {}
 func (*ServiceUnavailableResponse) setVariablesRes()                            {}
-func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
-func (*ServiceUnavailableResponse) submitPlatformFlowStepRes()                  {}
 func (*ServiceUnavailableResponse) updateMyPasskeyRes()                         {}
 func (*ServiceUnavailableResponse) updateMyPlatformPasskeyRes()                 {}
 func (*ServiceUnavailableResponse) updateMyPlatformUserRes()                    {}
@@ -126931,6 +127140,50 @@ func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFoun
 
 func (*SubmitFlowStepNotFound) submitFlowStepRes()         {}
 func (*SubmitFlowStepNotFound) submitPlatformFlowStepRes() {}
+
+// SubmitFlowStepServiceUnavailable represents sum type.
+type SubmitFlowStepServiceUnavailable struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        SubmitFlowStepServiceUnavailableType
+	Unavailable Unavailable
+}
+
+// SubmitFlowStepServiceUnavailableType is oneOf type of SubmitFlowStepServiceUnavailable.
+type SubmitFlowStepServiceUnavailableType string
+
+// Possible values for SubmitFlowStepServiceUnavailableType.
+const (
+	UnavailableSubmitFlowStepServiceUnavailable SubmitFlowStepServiceUnavailableType = "unavailable"
+)
+
+// IsUnavailable reports whether SubmitFlowStepServiceUnavailable is Unavailable.
+func (s SubmitFlowStepServiceUnavailable) IsUnavailable() bool {
+	return s.Type == UnavailableSubmitFlowStepServiceUnavailable
+}
+
+// SetUnavailable sets SubmitFlowStepServiceUnavailable to Unavailable.
+func (s *SubmitFlowStepServiceUnavailable) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableSubmitFlowStepServiceUnavailable
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if SubmitFlowStepServiceUnavailable is Unavailable.
+func (s SubmitFlowStepServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableSubmitFlowStepServiceUnavailable returns new SubmitFlowStepServiceUnavailable from Unavailable.
+func NewUnavailableSubmitFlowStepServiceUnavailable(v Unavailable) SubmitFlowStepServiceUnavailable {
+	var s SubmitFlowStepServiceUnavailable
+	s.SetUnavailable(v)
+	return s
+}
+
+func (*SubmitFlowStepServiceUnavailable) submitFlowStepRes()         {}
+func (*SubmitFlowStepServiceUnavailable) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepUnauthorized represents sum type.
 type SubmitFlowStepUnauthorized struct {

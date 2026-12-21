@@ -107,6 +107,10 @@ type Answer struct {
 	// ExpiresAt bounds the cache: the answer is never kept past it, nor past
 	// the credential's own expiry.
 	ExpiresAt time.Time `json:"expires_at"`
+	// CredentialExpiresAt is when the credential itself stops being
+	// accepted, when the platform knows it: a cell never serves the answer
+	// past it, not even a stale one while the platform is down (ADR 103 §6).
+	CredentialExpiresAt *time.Time `json:"credential_expires_at,omitempty"`
 }
 
 // PlatformAuthority answers who a platform credential is and what it holds
@@ -118,4 +122,19 @@ type Answer struct {
 // a server fault (503), never a refusal.
 type PlatformAuthority interface {
 	Authorize(ctx context.Context, req AuthorizeRequest) (*Answer, error)
+}
+
+type readOnlyKey struct{}
+
+// WithReadOnly marks ctx as a request that only reads (a GET): while the
+// platform cannot be reached, a cell may serve it with an answer it got at
+// most a minute ago (ADR 103 §6). Every other request needs a fresh answer.
+func WithReadOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, readOnlyKey{}, true)
+}
+
+// IsReadOnly reports whether ctx is a request [WithReadOnly] marked.
+func IsReadOnly(ctx context.Context) bool {
+	readOnly, _ := ctx.Value(readOnlyKey{}).(bool)
+	return readOnly
 }

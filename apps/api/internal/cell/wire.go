@@ -57,11 +57,14 @@ type RotateKeyRequest struct {
 // ProjectSummary is what the platform shows of a project in lists
 // (listMyProjects) without asking its cell.
 type ProjectSummary struct {
-	ProjectID string    `json:"project_id"`
-	Name      string    `json:"name"`
-	Origins   []string  `json:"origins,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ProjectID string   `json:"project_id"`
+	Name      string   `json:"name"`
+	Origins   []string `json:"origins,omitempty"`
+	// OriginKinds are the kinds of Origins, in their order (primary or
+	// preview); a missing kind is primary.
+	OriginKinds []string  `json:"origin_kinds,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // ClaimCompleteRequest completes a claim on the platform: the person's
@@ -89,18 +92,37 @@ type ProjectDeletion struct {
 }
 
 // Event is one request.api event of a platform person, which belongs to
-// the person's home project on the platform (ADR 103 §4).
+// the person's home project on the platform (ADR 103 §4). It carries the
+// columns the platform's event list answers with; the cell made it, and the
+// platform keeps its id, so a batch sent again stores nothing twice.
 type Event struct {
 	ID         string          `json:"id"`
 	Type       string          `json:"type"`
 	OccurredAt time.Time       `json:"occurred_at"`
 	Payload    json.RawMessage `json:"payload"`
+	// ProjectID is the person's home project: the platform project.
+	ProjectID      string          `json:"project_id"`
+	Category       string          `json:"category,omitempty"`
+	ActorID        string          `json:"actor_id,omitempty"`
+	ActorType      string          `json:"actor_type,omitempty"`
+	UserID         string          `json:"user_id,omitempty"`
+	ClientID       string          `json:"client_id,omitempty"`
+	TokenID        string          `json:"token_id,omitempty"`
+	DelegationType string          `json:"delegation_type,omitempty"`
+	DelegationID   string          `json:"delegation_id,omitempty"`
+	RequestID      string          `json:"request_id,omitempty"`
+	SessionID      string          `json:"session_id,omitempty"`
+	CorrelationID  string          `json:"correlation_id,omitempty"`
+	Metadata       json.RawMessage `json:"metadata,omitempty"`
 }
 
 // EventsBatch is a batch of events from a cell's outbox.
 type EventsBatch struct {
 	Events []Event `json:"events"`
 }
+
+// MaxEventsBatch is the most events one batch carries.
+const MaxEventsBatch = 100
 
 // Error codes new to the cell contract.
 const (

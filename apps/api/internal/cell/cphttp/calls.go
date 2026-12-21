@@ -1,0 +1,285 @@
+package cphttp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/domain"
+)
+
+// CellCalls is the platform's side of the calls a cell makes about its
+// projects (ADR 103 §3, §4, §11). cellID is always the calling cell, whose
+// assertion [Verified] accepted; each refuses a project that is not placed
+// on it with domain.ErrCellNotPlaced.
+type CellCalls interface {
+	// ProjectCell is the cell projectID is placed on: the registry's, or,
+	// for a project not recorded yet, the one its id names; "" for none.
+	ProjectCell(ctx context.Context, projectID string) (string, error)
+	// CompleteClaim records the project and the team holding it, for the
+	// person userID the claim's credential stands for.
+	CompleteClaim(ctx context.Context, cellID, userID string, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
+	// UpdateSummary updates the project's summary in the registry.
+	UpdateSummary(ctx context.Context, cellID string, summary cell.ProjectSummary) error
+	// DeleteProject drops the registry entry and every platform role on the
+	// project.
+	DeleteProject(ctx context.Context, cellID string, deletion cell.ProjectDeletion) error
+	// StoreEvents stores request.api events of platform people.
+	StoreEvents(ctx context.Context, cellID string, events []cell.Event) error
+}
+
+// placedAuthorizeHandler is /_cp/v1/authorize on the platform: it answers
+// only for a project placed on the calling cell, and, for a question naming
+// no project, the principal alone.
+type placedAuthorizeHandler struct {
+	authority cell.PlatformAuthority
+	cells     CellCalls
+}
+
+func (h placedAuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var req cell.AuthorizeRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Credential == "" || (req.Endpoint != cell.EndpointAPI && req.Endpoint != cell.EndpointMCP) {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the question is not an authorize request")
+		return
+	}
+	if req.ProjectID != "" && !h.placed(w, r, req.ProjectID) {
+		return
+	}
+	answer, err := h.authority.Authorize(r.Context(), req)
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, answer)
+}
+
+// placed answers 403 cell.not_placed, and false, unless projectID is placed
+// on the calling cell.
+func (h placedAuthorizeHandler) placed(w http.ResponseWriter, r *http.Request, projectID string) bool {
+	caller, _ := CallingCell(r.Context())
+	if h.cells == nil {
+		writeError(w, http.StatusForbidden, cell.ErrCodeNotPlaced, "the project is not placed on the calling cell")
+		return false
+	}
+	placedOn, err := h.cells.ProjectCell(r.Context(), projectID)
+	if err != nil {
+		writeFault(w, err)
+		return false
+	}
+	if placedOn == "" || placedOn != caller {
+		writeError(w, http.StatusForbidden, cell.ErrCodeNotPlaced, "the project is not placed on the calling cell")
+		return false
+	}
+	return true
+}
+
+// claimHandler serves /_cp/v1/claims/complete: the person's credential is
+// verified by the platform's own authority, never taken from the cell.
+type claimHandler struct {
+	authority cell.PlatformAuthority
+	cells     CellCalls
+}
+
+func (h claimHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var req cell.ClaimCompleteRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Credential == "" || req.Project.ProjectID == "" {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the claim names no credential or no project")
+		return
+	}
+	if named, ok := domain.ProjectCell(req.Project.ProjectID); !ok || named != caller {
+		writeError(w, http.StatusForbidden, cell.ErrCodeNotPlaced, "the project is not placed on the calling cell")
+		return
+	}
+	answer, err := h.authority.Authorize(r.Context(), cell.AuthorizeRequest{
+		Credential: req.Credential, Endpoint: cell.EndpointAPI, ClientAddress: req.ClientAddress,
+	})
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	if answer.Principal.UserID == "" || !answer.Principal.Active {
+		writeError(w, http.StatusUnauthorized, codeRefused, "the credential is no active person's")
+		return
+	}
+	done, err := h.cells.CompleteClaim(r.Context(), caller, answer.Principal.UserID, req)
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, done)
+}
+
+type summaryHandler struct{ cells CellCalls }
+
+func (h summaryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var summary cell.ProjectSummary
+	if !decode(w, r, &summary) {
+		return
+	}
+	if summary.ProjectID != r.PathValue("project_id") {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the summary is not of the path's project")
+		return
+	}
+	if err := h.cells.UpdateSummary(r.Context(), caller, summary); err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+type deletionHandler struct{ cells CellCalls }
+
+func (h deletionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var deletion cell.ProjectDeletion
+	if !decode(w, r, &deletion) {
+		return
+	}
+	if deletion.ProjectID != r.PathValue("project_id") {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the deletion is not of the path's project")
+		return
+	}
+	if err := h.cells.DeleteProject(r.Context(), caller, deletion); err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+type eventsHandler struct{ cells CellCalls }
+
+func (h eventsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var batch cell.EventsBatch
+	if !decode(w, r, &batch) {
+		return
+	}
+	if len(batch.Events) > cell.MaxEventsBatch {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the batch holds too many events")
+		return
+	}
+	if err := h.cells.StoreEvents(r.Context(), caller, batch.Events); err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+// writeCallError answers err: the platform's refusal of the credential is
+// 401, a refusal of the call (an error that is no server fault) a 4xx with
+// its code, and a server fault what writeFault answers (internal/AGENTS.md,
+// Errors).
+func writeCallError(w http.ResponseWriter, err error) {
+	if errors.Is(err, cell.ErrRefused) {
+		writeError(w, http.StatusUnauthorized, codeRefused, "the platform refused the credential")
+		return
+	}
+	e, ok := errors.AsType[domain.Error](err)
+	if !ok || domain.IsServerFault(err) {
+		writeFault(w, err)
+		return
+	}
+	switch e.Code {
+	case domain.ErrRequestInvalid().Code:
+		writeFault(w, err)
+	case domain.ErrProjectAlreadyClaimed().Code:
+		writeError(w, http.StatusConflict, e.Code, e.Message)
+	case domain.ErrTeamNotFound().Code, domain.ErrProjectNotFound().Code:
+		writeError(w, http.StatusNotFound, e.Code, e.Message)
+	default:
+		writeError(w, http.StatusForbidden, e.Code, e.Message)
+	}
+}
+
+func writeNoContent(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// CallError is the platform's refusal of a cell's call: an answer with a
+// 4xx status other than the refusal of the credential. The cell's outbox
+// keeps the call and sends it again; a claim tells the person.
+type CallError struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *CallError) Error() string {
+	return fmt.Sprintf("cphttp: the platform refused the call (%d %s): %s", e.Status, e.Code, e.Message)
+}
+
+// call posts v to path and reads a 2xx answer into out, when set. A refused
+// credential is cell.ErrRefused, another 4xx a [*CallError], and a platform
+// that does not answer, or answers 5xx, domain.ErrPlatformUnavailable.
+func (c *Client) call(ctx context.Context, timeout time.Duration, path string, v, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	status, raw, err := c.send(ctx, path, v)
+	if err != nil {
+		return err
+	}
+	switch {
+	case status >= 200 && status < 300:
+		if out != nil {
+			if err := json.Unmarshal(raw, out); err != nil {
+				return unavailable(fmt.Errorf("decode the answer: %w", err))
+			}
+		}
+		return nil
+	case status >= 400 && status < 500:
+		var e errorBody
+		_ = json.Unmarshal(raw, &e)
+		if status == http.StatusUnauthorized && e.Code == codeRefused {
+			return fmt.Errorf("%w (%s)", cell.ErrRefused, e.Message)
+		}
+		return &CallError{Status: status, Code: e.Code, Message: e.Message}
+	}
+	return unavailable(fmt.Errorf("the platform answered %d", status))
+}
+
+// callTimeout bounds the calls the outbox sends and a claim's completion,
+// which nobody's every request waits for.
+const callTimeout = 10 * time.Second
+
+// CompleteClaim asks the platform to record the claim of req's project for
+// the person req's credential stands for (ADR 103 §11).
+func (c *Client) CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
+	var done cell.ClaimCompleteResponse
+	if err := c.call(ctx, callTimeout, cell.PathClaimComplete, req, &done); err != nil {
+		return nil, err
+	}
+	return &done, nil
+}
+
+// SendSummary sends a project's summary.
+func (c *Client) SendSummary(ctx context.Context, summary cell.ProjectSummary) error {
+	return c.call(ctx, callTimeout, projectPath(cell.PathProjectSummary, summary.ProjectID), summary, nil)
+}
+
+// SendDeletion tells the platform a project is gone.
+func (c *Client) SendDeletion(ctx context.Context, deletion cell.ProjectDeletion) error {
+	return c.call(ctx, callTimeout, projectPath(cell.PathProjectDeletion, deletion.ProjectID), deletion, nil)
+}
+
+// SendEvents sends a batch of request.api events of platform people.
+func (c *Client) SendEvents(ctx context.Context, events []cell.Event) error {
+	return c.call(ctx, callTimeout, cell.PathEvents, cell.EventsBatch{Events: events}, nil)
+}
+
+func projectPath(pattern, projectID string) string {
+	return strings.Replace(pattern, "{project_id}", projectID, 1)
+}

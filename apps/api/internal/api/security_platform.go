@@ -76,7 +76,13 @@ func (s SecurityHandler) askPlatform(ctx context.Context, raw string, bearer boo
 			authorization.answer, err = local.answer(ctx, authorization.credential, projectID)
 		}
 	} else {
-		authorization.answer, err = s.authority.Authorize(ctx, request)
+		asking := ctx
+		if readOnlyRequest(ctx) {
+			// A read may be served with an answer the cell got a while ago
+			// while the platform is down; a write never is (ADR 103 §6).
+			asking = cell.WithReadOnly(ctx)
+		}
+		authorization.answer, err = s.authority.Authorize(asking, request)
 	}
 	if err != nil {
 		return nil, nil, platformAuthorityFailure(err)
