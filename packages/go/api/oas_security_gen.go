@@ -341,6 +341,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
+	ListCellsOperation: []string{
+		"platform.read",
+	},
 	ListConnectionRevisionsOperation: []string{
 		"connection.read",
 	},
@@ -693,6 +696,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CompleteMyPasskeyRegistrationOperation:         []string{},
 	CompleteMyPlatformPasskeyRegistrationOperation: []string{},
 	CompleteProjectClaimOperation:                  []string{},
+	CreateCellOperation:                            []string{},
 	CreateDeploymentOperation:                      []string{},
 	CreateInvitationOperation:                      []string{},
 	CreateMyPasskeyRegistrationOperation:           []string{},
@@ -772,6 +776,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetUserPasswordStateOperation:                  []string{},
 	GetVariableOperation:                           []string{},
 	ListBrandingOperation:                          []string{},
+	ListCellsOperation:                             []string{},
 	ListDeploymentsOperation:                       []string{},
 	ListEventsOperation:                            []string{},
 	ListFlowDefinitionsOperation:                   []string{},

@@ -98,6 +98,7 @@ var platformRoutes = []platformRoute{
 var platformOwnPaths = []string{
 	"/platform/admins",
 	"/platform/admins/{user_id}",
+	"/platform/cells",
 	"/platform/invitations/accept",
 	"/platform/invitations/lookup",
 	"/platform/invitations/reject",

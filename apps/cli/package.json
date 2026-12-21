@@ -140,7 +140,7 @@
         "description": "Call any operation of the Zitadel API."
       },
       "platform": {
-        "description": "Manage the people who sign in to Zitadel, their teams, sessions and admins."
+        "description": "Manage the people who sign in to Zitadel, their teams, sessions and admins, and the deployment's cells."
       },
       "platform:user": {
         "description": "Create and manage the platform's users."
@@ -159,6 +159,9 @@
       },
       "platform:admin": {
         "description": "List the platform admins."
+      },
+      "platform:cell": {
+        "description": "List the deployment's cells."
       }
     }
   },

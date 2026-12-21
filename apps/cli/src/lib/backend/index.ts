@@ -63,6 +63,7 @@ export {
 } from "./services/release";
 export { SchemaService } from "./services/schema";
 export { PlatformAdminService } from "./services/platform-admin";
+export { PlatformCellService } from "./services/platform-cell";
 export { TEAM_ROLE_NAMES, TeamService, type TeamRoleName } from "./services/team";
 export { type Credential, type QueriedUser, type UserQuery, UserService } from "./services/user";
 export {

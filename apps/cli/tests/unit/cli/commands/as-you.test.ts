@@ -146,6 +146,38 @@ describe("platform admin list", () => {
   });
 });
 
+describe("platform cell list", () => {
+  it("lists the cells as the person signed in, and no join token", async ({ server, dir }) => {
+    await signInAt(dir, "person_signed_in");
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.get(`${SERVER}/api/v1/platform/cells`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return HttpResponse.json({
+          cells: [
+            {
+              id: "us1",
+              jurisdiction: "us",
+              url: "https://us1.example.com",
+              state: "active",
+              created_at: "2026-12-16T00:00:00.000Z",
+              updated_at: "2026-12-16T00:01:00.000Z",
+            },
+          ],
+        });
+      }),
+    );
+
+    const res = await run(dir, ["platform", "cell", "list", "--server", SERVER, "--json"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      data: { items: [{ id: "us1", jurisdiction: "us", state: "active" }] },
+    });
+  });
+});
+
 describe("platform team role get", () => {
   it("reads a platform team member's role on /platform as you, naming no project", async ({
     server,

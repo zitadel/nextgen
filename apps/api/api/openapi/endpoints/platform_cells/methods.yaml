@@ -1,0 +1,113 @@
+get:
+  operationId: listCells
+  x-zitadel-cli: platform cell list
+  x-zitadel-availability: platform
+  summary: List the cells
+  description: |
+    Lists the deployment's cells, oldest first: each cell's id,
+    jurisdiction, URL and state
+    ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).
+    No join token is ever listed.
+
+    Only a platform admin lists them (`403 platform.permission_denied`).
+    A token issued on an identity assertion never holds `platform.read`.
+  tags:
+    - Platform
+  security:
+    - oauth2:
+        - platform.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The cells.
+      content:
+        application/json:
+          schema:
+            $ref: list-cells-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/listCells-forbidden.yaml
+      description: The caller is no platform admin, or the token lacks `platform.read`.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    '404':
+      $ref: errors/listCells-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+post:
+  operationId: createCell
+  x-zitadel-availability: platform
+  x-zitadel-returns-secret: true
+  summary: Add a cell
+  description: |
+    Adds a cell to the deployment, `pending` until it joins, and answers
+    its one-time join token, shown this once
+    ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).
+    The cell's server starts with its id, the platform's URL and the token,
+    and joins within 15 minutes; the token works once. Writes a
+    `cell.created` event in the platform project with the caller as actor.
+    A token that expired before the cell joined cannot be renewed: add the
+    cell again under a new id.
+
+    Only a platform admin calls it, and only from their own console session,
+    signed in within the last 15 minutes and after their password was last
+    set, as `createPlatformAdmin` (`POST /platform/admins`) asks. The
+    operation takes the session cookie alone, so a token answers `401`; an
+    older sign-in answers `403 auth.sign_in_required`. Cookie requests
+    follow that scheme's CSRF rules.
+
+    A cell id the deployment has answers `409 cell.already_exists`.
+  tags:
+    - Platform
+  security:
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-cell-request.yaml
+  responses:
+    '201':
+      description: The cell, pending, and its join token.
+      content:
+        application/json:
+          schema:
+            $ref: create-cell-response.yaml
+    '400':
+      $ref: errors/createCell-bad-request.yaml
+      description: The id, jurisdiction or URL has the wrong shape.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid session token.
+    '403':
+      $ref: errors/createCell-forbidden.yaml
+      description: The caller is no platform admin, or did not sign in to this session within the last 15 minutes.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '404':
+      $ref: errors/createCell-not-found.yaml
+    '409':
+      $ref: errors/createCell-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

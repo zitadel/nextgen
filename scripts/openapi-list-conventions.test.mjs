@@ -55,6 +55,7 @@ const MAP_LISTS = {
 const WHOLE_LISTS = {
   listPlatformAdmins:
     "the deployment's platform admins, a handful, returned whole with the root account first",
+  listCells: "the deployment's cells, a handful, returned whole oldest first",
 };
 
 /** Departures by design. */

@@ -3075,6 +3075,147 @@
         }
       }
     },
+    "/platform/cells": {
+      "get": {
+        "operationId": "listCells",
+        "x-zitadel-cli": "platform cell list",
+        "x-zitadel-availability": "platform",
+        "summary": "List the cells",
+        "description": "Lists the deployment's cells, oldest first: each cell's id,\njurisdiction, URL and state\n([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).\nNo join token is ever listed.\n\nOnly a platform admin lists them (`403 platform.permission_denied`).\nA token issued on an identity assertion never holds `platform.read`.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "platform.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cells.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-cells-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/listCells-forbidden",
+            "description": "The caller is no platform admin, or the token lacks `platform.read`."
+          },
+          "404": {
+            "$ref": "#/components/responses/listCells-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCell",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-returns-secret": true,
+        "summary": "Add a cell",
+        "description": "Adds a cell to the deployment, `pending` until it joins, and answers\nits one-time join token, shown this once\n([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).\nThe cell's server starts with its id, the platform's URL and the token,\nand joins within 15 minutes; the token works once. Writes a\n`cell.created` event in the platform project with the caller as actor.\nA token that expired before the cell joined cannot be renewed: add the\ncell again under a new id.\n\nOnly a platform admin calls it, and only from their own console session,\nsigned in within the last 15 minutes and after their password was last\nset, as `createPlatformAdmin` (`POST /platform/admins`) asks. The\noperation takes the session cookie alone, so a token answers `401`; an\nolder sign-in answers `403 auth.sign_in_required`. Cookie requests\nfollow that scheme's CSRF rules.\n\nA cell id the deployment has answers `409 cell.already_exists`.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-cell-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The cell, pending, and its join token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-cell-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createCell-bad-request",
+            "description": "The id, jurisdiction or URL has the wrong shape."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session token."
+          },
+          "403": {
+            "$ref": "#/components/responses/createCell-forbidden",
+            "description": "The caller is no platform admin, or did not sign in to this session within the last 15 minutes."
+          },
+          "404": {
+            "$ref": "#/components/responses/createCell-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createCell-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/platform/teams/{team_id}/memberships/{user_id}/role": {
       "get": {
         "operationId": "getPlatformTeamRole",
@@ -27441,6 +27582,93 @@
         }
       }
     },
+    "cell.created": {
+      "post": {
+        "operationId": "cellCreated",
+        "summary": "cell.created",
+        "description": "A platform admin added a cell, which is pending until it joins. Recorded\nin the platform project; the join token never appears.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/cell-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "cell.joined": {
+      "post": {
+        "operationId": "cellJoined",
+        "summary": "cell.joined",
+        "description": "A cell joined the platform with its one-time join token and its first\npublic key, and is active. Recorded in the platform project, with the\nsystem as actor.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/cell-joined-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "cell.key_added": {
+      "post": {
+        "operationId": "cellKeyAdded",
+        "summary": "cell.key_added",
+        "description": "A cell added a newer public key, signed with a key it had; its older\nkeys retire at `retire_after`. Recorded in the platform project, with\nthe system as actor.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/cell-key_added-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "claim.challenge_created": {
       "post": {
         "operationId": "claimChallengeCreated",
@@ -31342,6 +31570,172 @@
               "code": {
                 "type": "string",
                 "const": "platform.admin_user_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "cell": {
+        "type": "object",
+        "title": "Cell",
+        "description": "A cell of the deployment: a server that holds projects in one\njurisdiction, and asks the platform about platform credentials\n([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §7).\n",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "jurisdiction",
+          "url",
+          "state",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The cell's id, which every project id it mints names (`proj_us1_…`).",
+            "example": "us1"
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "Where the cell keeps its projects' data.",
+            "example": "us"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where the cell is served.",
+            "example": "https://us1.example.com"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "draining",
+              "retired"
+            ],
+            "description": "`pending`: added, and not joined yet. `active`: joined; new projects\ngo to it. `draining`: serves its projects, and takes no new ones.\n`retired`: the platform refuses its calls.\n"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a platform admin added the cell."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the cell last changed state."
+          }
+        }
+      },
+      "list-cells-response": {
+        "type": "object",
+        "title": "ListCellsResponse",
+        "additionalProperties": false,
+        "required": [
+          "cells"
+        ],
+        "properties": {
+          "cells": {
+            "type": "array",
+            "description": "Every cell of the deployment, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/cell"
+            }
+          }
+        }
+      },
+      "create-cell-request": {
+        "type": "object",
+        "title": "CreateCellRequest",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "jurisdiction",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The cell's id, 2 to 16 lowercase letters or digits, starting with a letter. Used once.",
+            "pattern": "^[a-z][a-z0-9]{1,15}$",
+            "x-zitadel-pattern-message": "must be a cell ID: 2 to 16 lowercase letters or digits, starting with a letter",
+            "example": "us1"
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "Where the cell keeps its projects' data, 2 to 8 lowercase letters.",
+            "pattern": "^[a-z]{2,8}$",
+            "x-zitadel-pattern-message": "must be a jurisdiction: 2 to 8 lowercase letters",
+            "example": "us"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where the cell is served, an absolute http or https URL with no path.",
+            "example": "https://us1.example.com"
+          }
+        }
+      },
+      "create-cell-response": {
+        "type": "object",
+        "title": "CreateCellResponse",
+        "additionalProperties": false,
+        "required": [
+          "cell",
+          "join_token",
+          "join_token_expires_at"
+        ],
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/cell"
+          },
+          "join_token": {
+            "type": "string",
+            "description": "The one-time token the cell joins with. Shown this once: the platform\nkeeps only its hash. Give it to the cell's server, which joins with it\nat start.\n",
+            "example": "zcjt_4Hq8Zx2LmN7pR1sT5vW9yB3cD6fG0jK2mP4rS8uV1xY"
+          },
+          "join_token_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the join token stops working, 15 minutes after it was made."
+          }
+        }
+      },
+      "cell-invalid": {
+        "description": "The cell is invalid: check its id, jurisdiction and url.\n\nError code: cell.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "cell.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "cell-already_exists": {
+        "description": "A cell with this id exists: a cell id is used once.\n\nError code: cell.already_exists\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "cell.already_exists"
               }
             },
             "required": [
@@ -42679,6 +43073,120 @@
           }
         ]
       },
+      "cell-created-payload": {
+        "title": "CellCreatedPayload",
+        "type": "object",
+        "description": "Payload for `cell.created` events. The join token never appears.",
+        "properties": {
+          "cell_id": {
+            "type": "string",
+            "description": "The cell's id, such as `us1`."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "Where the cell keeps its projects' data, such as `us`."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the cell is served."
+          }
+        }
+      },
+      "cell-created-event": {
+        "title": "CellCreatedEvent",
+        "description": "An event of type cell.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "cell.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/cell-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "cell-key-payload": {
+        "title": "CellKeyPayload",
+        "type": "object",
+        "description": "Payload for `cell.joined` and `cell.key_added` events.",
+        "properties": {
+          "cell_id": {
+            "type": "string",
+            "description": "The cell's id."
+          },
+          "key_id": {
+            "type": "string",
+            "description": "The RFC 7638 thumbprint of the public key the cell signs with from now."
+          },
+          "retire_after": {
+            "type": "string",
+            "format": "date-time",
+            "description": "For `cell.key_added`, when the cell's older keys stop being accepted."
+          }
+        }
+      },
+      "cell-joined-event": {
+        "title": "CellJoinedEvent",
+        "description": "An event of type cell.joined, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "cell.joined"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/cell-key-payload"
+              }
+            }
+          }
+        ]
+      },
+      "cell-key_added-event": {
+        "title": "CellKeyAddedEvent",
+        "description": "An event of type cell.key_added, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "cell.key_added"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/cell-key-payload"
+              }
+            }
+          }
+        ]
+      },
       "claim-challenge-created-payload": {
         "title": "ClaimChallengeCreatedPayload",
         "type": "object",
@@ -44752,6 +45260,15 @@
             "$ref": "#/components/schemas/branding-created-event"
           },
           {
+            "$ref": "#/components/schemas/cell-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/cell-joined-event"
+          },
+          {
+            "$ref": "#/components/schemas/cell-key_added-event"
+          },
+          {
             "$ref": "#/components/schemas/claim-challenge_created-event"
           },
           {
@@ -44920,6 +45437,9 @@
             "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
             "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
+            "cell.created": "#/components/schemas/cell-created-event",
+            "cell.joined": "#/components/schemas/cell-joined-event",
+            "cell.key_added": "#/components/schemas/cell-key_added-event",
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
             "claim.completed": "#/components/schemas/claim-completed-event",
             "connection.created": "#/components/schemas/connection-created-event",
@@ -46313,6 +46833,20 @@
         "value": {
           "code": "platform.admin_user_not_active",
           "message": "The user is not active, so they cannot become a platform admin."
+        }
+      },
+      "cell-invalid": {
+        "summary": "cell.invalid",
+        "value": {
+          "code": "cell.invalid",
+          "message": "The cell is invalid: check its id, jurisdiction and url."
+        }
+      },
+      "cell-already_exists": {
+        "summary": "cell.already_exists",
+        "value": {
+          "code": "cell.already_exists",
+          "message": "A cell with this id exists: a cell id is used once."
         }
       },
       "team-permission_denied": {
@@ -50993,6 +51527,191 @@
             "examples": {
               "platform.admin_from_configuration": {
                 "$ref": "#/components/examples/platform-admin_from_configuration"
+              }
+            }
+          }
+        }
+      },
+      "listCells-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "platform.permission_denied": "#/components/schemas/platform-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "platform.permission_denied": {
+                "$ref": "#/components/examples/platform-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "listCells-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/req-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "req.not_found": "#/components/schemas/req-not_found"
+                }
+              }
+            },
+            "examples": {
+              "req.not_found": {
+                "$ref": "#/components/examples/req-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createCell-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/cell-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "cell.invalid": "#/components/schemas/cell-invalid",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "cell.invalid": {
+                "$ref": "#/components/examples/cell-invalid"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createCell-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/platform-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "platform.permission_denied": "#/components/schemas/platform-permission_denied",
+                  "auth.sign_in_required": "#/components/schemas/auth-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "platform.permission_denied": {
+                "$ref": "#/components/examples/platform-permission_denied"
+              },
+              "auth.sign_in_required": {
+                "$ref": "#/components/examples/auth-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "createCell-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/req-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "req.not_found": "#/components/schemas/req-not_found"
+                }
+              }
+            },
+            "examples": {
+              "req.not_found": {
+                "$ref": "#/components/examples/req-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createCell-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/cell-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "cell.already_exists": "#/components/schemas/cell-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "cell.already_exists": {
+                "$ref": "#/components/examples/cell-already_exists"
               }
             }
           }

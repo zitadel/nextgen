@@ -2,6 +2,7 @@ package cell
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -108,3 +109,18 @@ const (
 	ErrCodeUnavailable  = "platform.unavailable" // 503: the platform did not answer in time
 	ErrCodeCellMismatch = "cell.id_mismatch"     // start-up: config and database name different cells
 )
+
+// Error codes of the server-to-server calls, outside the public API.
+const (
+	// ErrCodeJoinRefused (401): the join token is unknown, wrong, used or
+	// expired, or the cell is not pending. One code for all, so a caller
+	// learns nothing about which.
+	ErrCodeJoinRefused = "cell.join_refused"
+	// ErrCodeAssertionRefused (401): the call's assertion is missing, or the
+	// platform does not accept it (ADR 103 §7).
+	ErrCodeAssertionRefused = "cell.assertion_refused"
+)
+
+// ErrJoinRefused is the platform's "no" to a join; it answers it with 401
+// [ErrCodeJoinRefused].
+var ErrJoinRefused = errors.New("cell: the platform refused the join")

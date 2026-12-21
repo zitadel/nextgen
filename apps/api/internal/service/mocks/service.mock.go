@@ -16,6 +16,7 @@ import (
 
 	jose "github.com/go-jose/go-jose/v4"
 	compiler "github.com/zitadel/nextgen/internal/authz/compiler"
+	cell "github.com/zitadel/nextgen/internal/cell"
 	crypto "github.com/zitadel/nextgen/internal/crypto"
 	domain "github.com/zitadel/nextgen/internal/domain"
 	service "github.com/zitadel/nextgen/internal/service"
@@ -283,6 +284,44 @@ func (c *MockAllStatementsAddAuthAttemptFactorCall) Do(f func(context.Context, s
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsAddAuthAttemptFactorCall) DoAndReturn(f func(context.Context, string, string, domain.AuthFactor) (string, error)) *MockAllStatementsAddAuthAttemptFactorCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// AddCellKey mocks base method.
+func (m *MockAllStatements) AddCellKey(ctx context.Context, key *domain.CellKey) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddCellKey", ctx, key)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddCellKey indicates an expected call of AddCellKey.
+func (mr *MockAllStatementsMockRecorder) AddCellKey(ctx, key any) *MockAllStatementsAddCellKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddCellKey", reflect.TypeOf((*MockAllStatements)(nil).AddCellKey), ctx, key)
+	return &MockAllStatementsAddCellKeyCall{Call: call}
+}
+
+// MockAllStatementsAddCellKeyCall wrap *gomock.Call
+type MockAllStatementsAddCellKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsAddCellKeyCall) Return(arg0 error) *MockAllStatementsAddCellKeyCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsAddCellKeyCall) Do(f func(context.Context, *domain.CellKey) error) *MockAllStatementsAddCellKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsAddCellKeyCall) DoAndReturn(f func(context.Context, *domain.CellKey) error) *MockAllStatementsAddCellKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -1131,6 +1170,82 @@ func (c *MockAllStatementsCreateBrandingCall) Do(f func(context.Context, *domain
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsCreateBrandingCall) DoAndReturn(f func(context.Context, *domain.Branding) error) *MockAllStatementsCreateBrandingCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CreateCell mocks base method.
+func (m *MockAllStatements) CreateCell(ctx context.Context, arg1 *domain.Cell, token *domain.CellJoinToken) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateCell", ctx, arg1, token)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateCell indicates an expected call of CreateCell.
+func (mr *MockAllStatementsMockRecorder) CreateCell(ctx, arg1, token any) *MockAllStatementsCreateCellCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCell", reflect.TypeOf((*MockAllStatements)(nil).CreateCell), ctx, arg1, token)
+	return &MockAllStatementsCreateCellCall{Call: call}
+}
+
+// MockAllStatementsCreateCellCall wrap *gomock.Call
+type MockAllStatementsCreateCellCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateCellCall) Return(arg0 error) *MockAllStatementsCreateCellCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateCellCall) Do(f func(context.Context, *domain.Cell, *domain.CellJoinToken) error) *MockAllStatementsCreateCellCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateCellCall) DoAndReturn(f func(context.Context, *domain.Cell, *domain.CellJoinToken) error) *MockAllStatementsCreateCellCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// CreateCellSigningKey mocks base method.
+func (m *MockAllStatements) CreateCellSigningKey(ctx context.Context, key *domain.CellSigningKey) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateCellSigningKey", ctx, key)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateCellSigningKey indicates an expected call of CreateCellSigningKey.
+func (mr *MockAllStatementsMockRecorder) CreateCellSigningKey(ctx, key any) *MockAllStatementsCreateCellSigningKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCellSigningKey", reflect.TypeOf((*MockAllStatements)(nil).CreateCellSigningKey), ctx, key)
+	return &MockAllStatementsCreateCellSigningKeyCall{Call: call}
+}
+
+// MockAllStatementsCreateCellSigningKeyCall wrap *gomock.Call
+type MockAllStatementsCreateCellSigningKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateCellSigningKeyCall) Return(arg0 error) *MockAllStatementsCreateCellSigningKeyCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateCellSigningKeyCall) Do(f func(context.Context, *domain.CellSigningKey) error) *MockAllStatementsCreateCellSigningKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateCellSigningKeyCall) DoAndReturn(f func(context.Context, *domain.CellSigningKey) error) *MockAllStatementsCreateCellSigningKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4321,6 +4436,123 @@ func (c *MockAllStatementsGetBrandingByIDCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetBrandingByIDCall) DoAndReturn(f func(context.Context, string, string) (*domain.Branding, error)) *MockAllStatementsGetBrandingByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetCell mocks base method.
+func (m *MockAllStatements) GetCell(ctx context.Context, cellID string) (*domain.Cell, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetCell", ctx, cellID)
+	ret0, _ := ret[0].(*domain.Cell)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetCell indicates an expected call of GetCell.
+func (mr *MockAllStatementsMockRecorder) GetCell(ctx, cellID any) *MockAllStatementsGetCellCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCell", reflect.TypeOf((*MockAllStatements)(nil).GetCell), ctx, cellID)
+	return &MockAllStatementsGetCellCall{Call: call}
+}
+
+// MockAllStatementsGetCellCall wrap *gomock.Call
+type MockAllStatementsGetCellCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetCellCall) Return(arg0 *domain.Cell, arg1 error) *MockAllStatementsGetCellCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetCellCall) Do(f func(context.Context, string) (*domain.Cell, error)) *MockAllStatementsGetCellCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetCellCall) DoAndReturn(f func(context.Context, string) (*domain.Cell, error)) *MockAllStatementsGetCellCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetCellJoinToken mocks base method.
+func (m *MockAllStatements) GetCellJoinToken(ctx context.Context, cellID string) (*domain.CellJoinToken, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetCellJoinToken", ctx, cellID)
+	ret0, _ := ret[0].(*domain.CellJoinToken)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetCellJoinToken indicates an expected call of GetCellJoinToken.
+func (mr *MockAllStatementsMockRecorder) GetCellJoinToken(ctx, cellID any) *MockAllStatementsGetCellJoinTokenCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCellJoinToken", reflect.TypeOf((*MockAllStatements)(nil).GetCellJoinToken), ctx, cellID)
+	return &MockAllStatementsGetCellJoinTokenCall{Call: call}
+}
+
+// MockAllStatementsGetCellJoinTokenCall wrap *gomock.Call
+type MockAllStatementsGetCellJoinTokenCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetCellJoinTokenCall) Return(arg0 *domain.CellJoinToken, arg1 error) *MockAllStatementsGetCellJoinTokenCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetCellJoinTokenCall) Do(f func(context.Context, string) (*domain.CellJoinToken, error)) *MockAllStatementsGetCellJoinTokenCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetCellJoinTokenCall) DoAndReturn(f func(context.Context, string) (*domain.CellJoinToken, error)) *MockAllStatementsGetCellJoinTokenCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetCellKey mocks base method.
+func (m *MockAllStatements) GetCellKey(ctx context.Context, cellID, keyID string) (*domain.CellKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetCellKey", ctx, cellID, keyID)
+	ret0, _ := ret[0].(*domain.CellKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetCellKey indicates an expected call of GetCellKey.
+func (mr *MockAllStatementsMockRecorder) GetCellKey(ctx, cellID, keyID any) *MockAllStatementsGetCellKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCellKey", reflect.TypeOf((*MockAllStatements)(nil).GetCellKey), ctx, cellID, keyID)
+	return &MockAllStatementsGetCellKeyCall{Call: call}
+}
+
+// MockAllStatementsGetCellKeyCall wrap *gomock.Call
+type MockAllStatementsGetCellKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetCellKeyCall) Return(arg0 *domain.CellKey, arg1 error) *MockAllStatementsGetCellKeyCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetCellKeyCall) Do(f func(context.Context, string, string) (*domain.CellKey, error)) *MockAllStatementsGetCellKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetCellKeyCall) DoAndReturn(f func(context.Context, string, string) (*domain.CellKey, error)) *MockAllStatementsGetCellKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -7605,6 +7837,84 @@ func (c *MockAllStatementsListBrandingsCall) DoAndReturn(f func(context.Context,
 	return c
 }
 
+// ListCellSigningKeys mocks base method.
+func (m *MockAllStatements) ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListCellSigningKeys", ctx, cellID)
+	ret0, _ := ret[0].([]*domain.CellSigningKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListCellSigningKeys indicates an expected call of ListCellSigningKeys.
+func (mr *MockAllStatementsMockRecorder) ListCellSigningKeys(ctx, cellID any) *MockAllStatementsListCellSigningKeysCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListCellSigningKeys", reflect.TypeOf((*MockAllStatements)(nil).ListCellSigningKeys), ctx, cellID)
+	return &MockAllStatementsListCellSigningKeysCall{Call: call}
+}
+
+// MockAllStatementsListCellSigningKeysCall wrap *gomock.Call
+type MockAllStatementsListCellSigningKeysCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListCellSigningKeysCall) Return(arg0 []*domain.CellSigningKey, arg1 error) *MockAllStatementsListCellSigningKeysCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListCellSigningKeysCall) Do(f func(context.Context, string) ([]*domain.CellSigningKey, error)) *MockAllStatementsListCellSigningKeysCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListCellSigningKeysCall) DoAndReturn(f func(context.Context, string) ([]*domain.CellSigningKey, error)) *MockAllStatementsListCellSigningKeysCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListCells mocks base method.
+func (m *MockAllStatements) ListCells(ctx context.Context) ([]*domain.Cell, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListCells", ctx)
+	ret0, _ := ret[0].([]*domain.Cell)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListCells indicates an expected call of ListCells.
+func (mr *MockAllStatementsMockRecorder) ListCells(ctx any) *MockAllStatementsListCellsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListCells", reflect.TypeOf((*MockAllStatements)(nil).ListCells), ctx)
+	return &MockAllStatementsListCellsCall{Call: call}
+}
+
+// MockAllStatementsListCellsCall wrap *gomock.Call
+type MockAllStatementsListCellsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListCellsCall) Return(arg0 []*domain.Cell, arg1 error) *MockAllStatementsListCellsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListCellsCall) Do(f func(context.Context) ([]*domain.Cell, error)) *MockAllStatementsListCellsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListCellsCall) DoAndReturn(f func(context.Context) ([]*domain.Cell, error)) *MockAllStatementsListCellsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListDelegations mocks base method.
 func (m *MockAllStatements) ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error) {
 	m.ctrl.T.Helper()
@@ -10163,6 +10473,44 @@ func (c *MockAllStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Co
 	return c
 }
 
+// RetireCellKeys mocks base method.
+func (m *MockAllStatements) RetireCellKeys(ctx context.Context, cellID, exceptKeyID string, retireAfter time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RetireCellKeys", ctx, cellID, exceptKeyID, retireAfter)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RetireCellKeys indicates an expected call of RetireCellKeys.
+func (mr *MockAllStatementsMockRecorder) RetireCellKeys(ctx, cellID, exceptKeyID, retireAfter any) *MockAllStatementsRetireCellKeysCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RetireCellKeys", reflect.TypeOf((*MockAllStatements)(nil).RetireCellKeys), ctx, cellID, exceptKeyID, retireAfter)
+	return &MockAllStatementsRetireCellKeysCall{Call: call}
+}
+
+// MockAllStatementsRetireCellKeysCall wrap *gomock.Call
+type MockAllStatementsRetireCellKeysCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsRetireCellKeysCall) Return(arg0 error) *MockAllStatementsRetireCellKeysCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsRetireCellKeysCall) Do(f func(context.Context, string, string, time.Time) error) *MockAllStatementsRetireCellKeysCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsRetireCellKeysCall) DoAndReturn(f func(context.Context, string, string, time.Time) error) *MockAllStatementsRetireCellKeysCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ReviseApplication mocks base method.
 func (m *MockAllStatements) ReviseApplication(ctx context.Context, application *domain.Application, clients []*domain.ApplicationClient) error {
 	m.ctrl.T.Helper()
@@ -10855,6 +11203,83 @@ func (c *MockAllStatementsSetAuthRequestCodeCall) Do(f func(context.Context, *do
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsSetAuthRequestCodeCall) DoAndReturn(f func(context.Context, *domain.AuthRequest, time.Time) error) *MockAllStatementsSetAuthRequestCodeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetCellSigningKeyState mocks base method.
+func (m *MockAllStatements) SetCellSigningKeyState(ctx context.Context, cellID, keyID string, state domain.CellSigningKeyState) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetCellSigningKeyState", ctx, cellID, keyID, state)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetCellSigningKeyState indicates an expected call of SetCellSigningKeyState.
+func (mr *MockAllStatementsMockRecorder) SetCellSigningKeyState(ctx, cellID, keyID, state any) *MockAllStatementsSetCellSigningKeyStateCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetCellSigningKeyState", reflect.TypeOf((*MockAllStatements)(nil).SetCellSigningKeyState), ctx, cellID, keyID, state)
+	return &MockAllStatementsSetCellSigningKeyStateCall{Call: call}
+}
+
+// MockAllStatementsSetCellSigningKeyStateCall wrap *gomock.Call
+type MockAllStatementsSetCellSigningKeyStateCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetCellSigningKeyStateCall) Return(arg0 error) *MockAllStatementsSetCellSigningKeyStateCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetCellSigningKeyStateCall) Do(f func(context.Context, string, string, domain.CellSigningKeyState) error) *MockAllStatementsSetCellSigningKeyStateCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetCellSigningKeyStateCall) DoAndReturn(f func(context.Context, string, string, domain.CellSigningKeyState) error) *MockAllStatementsSetCellSigningKeyStateCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetCellState mocks base method.
+func (m *MockAllStatements) SetCellState(ctx context.Context, cellID string, from, to cell.CellState, now time.Time) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetCellState", ctx, cellID, from, to, now)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetCellState indicates an expected call of SetCellState.
+func (mr *MockAllStatementsMockRecorder) SetCellState(ctx, cellID, from, to, now any) *MockAllStatementsSetCellStateCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetCellState", reflect.TypeOf((*MockAllStatements)(nil).SetCellState), ctx, cellID, from, to, now)
+	return &MockAllStatementsSetCellStateCall{Call: call}
+}
+
+// MockAllStatementsSetCellStateCall wrap *gomock.Call
+type MockAllStatementsSetCellStateCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetCellStateCall) Return(arg0 bool, arg1 error) *MockAllStatementsSetCellStateCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetCellStateCall) Do(f func(context.Context, string, cell.CellState, cell.CellState, time.Time) (bool, error)) *MockAllStatementsSetCellStateCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetCellStateCall) DoAndReturn(f func(context.Context, string, cell.CellState, cell.CellState, time.Time) (bool, error)) *MockAllStatementsSetCellStateCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11711,6 +12136,84 @@ func (c *MockAllStatementsUseAssertionJTICall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsUseAssertionJTICall) DoAndReturn(f func(context.Context, string, string, string, time.Time, time.Time) (bool, error)) *MockAllStatementsUseAssertionJTICall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UseCellAssertionJTI mocks base method.
+func (m *MockAllStatements) UseCellAssertionJTI(ctx context.Context, cellID, jtiHash string, expiresAt, now time.Time) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UseCellAssertionJTI", ctx, cellID, jtiHash, expiresAt, now)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UseCellAssertionJTI indicates an expected call of UseCellAssertionJTI.
+func (mr *MockAllStatementsMockRecorder) UseCellAssertionJTI(ctx, cellID, jtiHash, expiresAt, now any) *MockAllStatementsUseCellAssertionJTICall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UseCellAssertionJTI", reflect.TypeOf((*MockAllStatements)(nil).UseCellAssertionJTI), ctx, cellID, jtiHash, expiresAt, now)
+	return &MockAllStatementsUseCellAssertionJTICall{Call: call}
+}
+
+// MockAllStatementsUseCellAssertionJTICall wrap *gomock.Call
+type MockAllStatementsUseCellAssertionJTICall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUseCellAssertionJTICall) Return(arg0 bool, arg1 error) *MockAllStatementsUseCellAssertionJTICall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUseCellAssertionJTICall) Do(f func(context.Context, string, string, time.Time, time.Time) (bool, error)) *MockAllStatementsUseCellAssertionJTICall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUseCellAssertionJTICall) DoAndReturn(f func(context.Context, string, string, time.Time, time.Time) (bool, error)) *MockAllStatementsUseCellAssertionJTICall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UseCellJoinToken mocks base method.
+func (m *MockAllStatements) UseCellJoinToken(ctx context.Context, cellID, tokenHash string, now time.Time) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UseCellJoinToken", ctx, cellID, tokenHash, now)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UseCellJoinToken indicates an expected call of UseCellJoinToken.
+func (mr *MockAllStatementsMockRecorder) UseCellJoinToken(ctx, cellID, tokenHash, now any) *MockAllStatementsUseCellJoinTokenCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UseCellJoinToken", reflect.TypeOf((*MockAllStatements)(nil).UseCellJoinToken), ctx, cellID, tokenHash, now)
+	return &MockAllStatementsUseCellJoinTokenCall{Call: call}
+}
+
+// MockAllStatementsUseCellJoinTokenCall wrap *gomock.Call
+type MockAllStatementsUseCellJoinTokenCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUseCellJoinTokenCall) Return(arg0 bool, arg1 error) *MockAllStatementsUseCellJoinTokenCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUseCellJoinTokenCall) Do(f func(context.Context, string, string, time.Time) (bool, error)) *MockAllStatementsUseCellJoinTokenCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUseCellJoinTokenCall) DoAndReturn(f func(context.Context, string, string, time.Time) (bool, error)) *MockAllStatementsUseCellJoinTokenCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

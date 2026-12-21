@@ -78,7 +78,7 @@ API and events
   resources              List the resources this CLI manages
 
 Platform accounts
-  platform               Manage the people who sign in to Zitadel, their teams, sessions and admins
+  platform               Manage the people who sign in to Zitadel, their teams, sessions and admins, and the deployment's cells
 
 CLI
   commands               List all zitadel commands

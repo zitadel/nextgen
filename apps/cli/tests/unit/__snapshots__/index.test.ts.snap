@@ -730,6 +730,18 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "telemetry",
     "verbose",
   ],
+  "platform:cell:list": [
+    "color",
+    "cwd",
+    "debug",
+    "fields",
+    "input",
+    "non-interactive",
+    "plain",
+    "server",
+    "telemetry",
+    "verbose",
+  ],
   "platform:session:get": [
     "color",
     "cwd",

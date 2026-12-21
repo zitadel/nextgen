@@ -6620,6 +6620,38 @@
       ]
     },
     {
+      "id": "platform cell list",
+      "group": "Platform accounts",
+      "description": "List the cells of the deployment, oldest first. Add one in the console, which asks you to sign in again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform cell list"
+        },
+        {
+          "command": "platform cell list --json"
+        }
+      ]
+    },
+    {
       "id": "autocomplete",
       "group": "CLI",
       "description": "Display autocomplete installation instructions.",
