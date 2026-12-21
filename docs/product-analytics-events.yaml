@@ -441,7 +441,7 @@ properties:
     description: How many variables `variables list` found.
   role:
     type: string
-    values: [project_viewer, project_editor, project_admin]
+    values: [project_viewer, project_editor, project_admin, user_activation]
     description: The role an invitation grants, its type and role combined; never a name, an id or the link.
   invitation_journey_id:
     type: string

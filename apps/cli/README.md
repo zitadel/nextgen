@@ -1818,13 +1818,13 @@ EXAMPLES
 
 ## `zitadel invitation create`
 
-Invite someone into the project with a link to share.
+Invite someone into the project, or invite a user to activate, with a link to share.
 
 ```
 USAGE
   $ zitadel invitation create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--name <value>] [--role viewer|editor|admin] [--replaces
-    <value>]
+    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--type project_member|user_activation] [--user <value> |
+    --role viewer|editor|admin | --name <value>] [--replaces <value>]
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -1842,20 +1842,25 @@ FLAGS
                           positional arguments go under "args". Only the global flags may stand beside it.
       --name=<value>      Who the invitation is for, shown to other administrators. Never matched.
       --replaces=<value>  The invitation this one replaces; the new one keeps its journey.
-      --role=<option>     The project role whoever accepts receives.
+      --role=<option>     The project role whoever accepts receives (project_member).
                           <options: viewer|editor|admin>
       --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+      --type=<option>     The invitation type. Defaults to project_member, or user_activation when --user is set.
+                          <options: project_member|user_activation>
+      --user=<value>      The existing user a user_activation invitation is for.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Invite someone into the project with a link to share.
+  Invite someone into the project, or invite a user to activate, with a link to share.
 
 EXAMPLES
   $ zitadel invitation create
 
   $ zitadel invitation create --name "John Doe" --role editor
+
+  $ zitadel invitation create --type user_activation --user user_01JCQK5R7T9V1X3Z5B7D9F1H3J
 
   $ zitadel invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor
 ```

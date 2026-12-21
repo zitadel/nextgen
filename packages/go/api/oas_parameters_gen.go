@@ -1154,6 +1154,9 @@ type ListInvitationsParams struct {
 	Status []InvitationStatus `json:",omitempty"`
 	// Only invitations of this type.
 	Type OptListInvitationsType `json:",omitempty,omitzero"`
+	// Only invitations whose `user_activation.user_id` is this user. Other invitation types have no
+	// user_id and do not match.
+	UserID OptUserID `json:",omitempty,omitzero"`
 	// Related objects to embed on each returned invitation.
 	Expand []InvitationExpand `json:",omitempty"`
 }
@@ -1449,6 +1452,9 @@ type ListPlatformInvitationsParams struct {
 	Status []InvitationStatus `json:",omitempty"`
 	// Only invitations of this type.
 	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
+	// Only invitations whose `user_activation.user_id` is this user. Other invitation types have no
+	// user_id and do not match.
+	UserID OptUserID `json:",omitempty,omitzero"`
 	// Related objects to embed on each returned invitation.
 	Expand []InvitationExpand `json:",omitempty"`
 }

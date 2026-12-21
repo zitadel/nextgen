@@ -17,23 +17,28 @@ export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invit
  * wrapped in the message an administrator sends, since the link alone says
  * neither what it gives nor that it runs out.
  *
- * The link is a bearer credential for the role, addressed to nobody: the line
- * under the field says so, as the CLI does when it prints one.
+ * A project-member link is a bearer credential for the role, addressed to
+ * nobody; a user-activation link is addressed to one existing user. The line
+ * under the field says which, as the CLI does when it prints one.
  */
 export function InvitationCreated({
   projectName,
   created,
+  userName,
 }: {
   projectName: string;
   created: CreatedInvitation;
+  /** How the invited user is named, when the page knows it. */
+  userName?: string;
 }) {
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
-  const message = invitationMessage(
-    projectName,
-    { type: "project_member", project_member: { role: created.role } },
-    created.link,
-  );
+  const message = invitationMessage(projectName, created, created.link);
+  const whom = userName ?? "this user";
+  const hint =
+    created.type === "user_activation"
+      ? `Whoever opens the link can set a password or passkey for ${whom}.`
+      : "Whoever opens the link gets this role.";
 
   return (
     <div className={FORM_DIALOG_BODY}>
@@ -61,7 +66,7 @@ export function InvitationCreated({
           </InputGroupAddon>
         </InputGroup>
         <FieldDescription id={hintId} className="text-xs leading-4">
-          Whoever opens the link gets this role.
+          {hint}
         </FieldDescription>
       </Field>
     </div>
@@ -75,11 +80,13 @@ export function InvitationCreated({
 export function InvitationCreatedDialog({
   projectName,
   created,
+  userName,
   onClose,
 }: {
   projectName: string;
   /** The replacement; the dialog is open while there is one. */
   created: CreatedInvitation | undefined;
+  userName?: string;
   onClose: () => void;
 }) {
   return (
@@ -91,7 +98,9 @@ export function InvitationCreatedDialog({
       title={CREATED_TITLE}
       description={CREATED_DESCRIPTION}
     >
-      {created && <InvitationCreated projectName={projectName} created={created} />}
+      {created && (
+        <InvitationCreated projectName={projectName} created={created} userName={userName} />
+      )}
     </FormDialog>
   );
 }

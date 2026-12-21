@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
-import { server } from "@/test/msw";
+import { server, stubProjectRead } from "@/test/msw";
 import { createAppRouter } from "@/router";
 import { projectOf } from "@/test/project-of";
 
@@ -1186,6 +1186,7 @@ describe("users screen", () => {
         ],
       }),
     );
+    stubProjectRead();
     server.use(
       http.get("*/api/v1/projects/:projectId/users/user_1", () =>
         HttpResponse.json({ id: "user_1", identifier: "maya@acme.com", attributes: {} }),

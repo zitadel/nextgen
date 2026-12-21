@@ -61,6 +61,10 @@ function UserDetail() {
     identityLinks,
     idps,
     passwordSetAt,
+    pendingActivation,
+    projectId,
+    projectName,
+    invitationLoginUrl,
   } = Route.useLoaderData();
   const { userId } = Route.useParams();
   const router = useRouter();
@@ -152,9 +156,20 @@ function UserDetail() {
             }
           >
             <UserAuthentication
+              // The route reuses this for the next user: a shown-once link and
+              // a failed invite stay with the user they were made for.
+              key={userId}
+              projectId={projectId}
+              projectName={projectName}
+              invitationLoginUrl={invitationLoginUrl}
+              userId={userId}
+              userName={name}
+              userStatus={metadata.status}
               passwordSetAt={passwordSetAt}
+              passkeys={passkeys}
               identityLinks={identityLinks}
               idps={idps}
+              pendingActivation={pendingActivation}
             />
           </DetailSection>
           <UserPasskeys passkeys={passkeys} />

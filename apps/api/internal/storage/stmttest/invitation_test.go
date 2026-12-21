@@ -153,13 +153,13 @@ func TestInvitationStatements_List(t *testing.T) {
 
 		list := func(statuses []domain.InvitationStatus, typ *domain.InvitationType) []string {
 			t.Helper()
-			result, err := d.stmts.ListInvitations(t.Context(), invitation.ListOptions(projectID, statuses, typ, now, 50))
+			result, err := d.stmts.ListInvitations(t.Context(), invitation.ListOptions(projectID, statuses, typ, nil, now, 50))
 			require.NoError(t, err)
 			return invitationIDs(result.Items)
 		}
 
 		t.Run("newest_first", func(t *testing.T) {
-			result, err := d.stmts.ListInvitations(t.Context(), invitation.ListOptions(projectID, nil, nil, now, 50))
+			result, err := d.stmts.ListInvitations(t.Context(), invitation.ListOptions(projectID, nil, nil, nil, now, 50))
 			require.NoError(t, err)
 			assert.ElementsMatch(t, []string{pending.ID, expired.ID, accepted.ID, rejected.ID}, invitationIDs(result.Items))
 			for i := 1; i < len(result.Items); i++ {
@@ -184,6 +184,29 @@ func TestInvitationStatements_List(t *testing.T) {
 		t.Run("by_type", func(t *testing.T) {
 			assert.Len(t, list(nil, new(domain.InvitationTypeProjectMember)), 4)
 			assert.Empty(t, list(nil, new(domain.InvitationType("team_member"))))
+		})
+
+		t.Run("by_user_id", func(t *testing.T) {
+			userID := "user_list_filter_target"
+			otherID := "user_list_filter_other"
+			activation := newTestUserActivationInvitation(projectID, userID, now.Add(time.Hour))
+			require.NoError(t, d.stmts.CreateInvitation(t.Context(), activation))
+			other := newTestUserActivationInvitation(projectID, otherID, now.Add(time.Hour))
+			require.NoError(t, d.stmts.CreateInvitation(t.Context(), other))
+
+			typ := domain.InvitationTypeUserActivation
+			result, err := d.stmts.ListInvitations(t.Context(), invitation.ListOptions(
+				projectID, nil, &typ, &userID, now, 50,
+			))
+			require.NoError(t, err)
+			assert.Equal(t, []string{activation.ID}, invitationIDs(result.Items))
+
+			// project_member rows have no payload.user_id and must not match.
+			result, err = d.stmts.ListInvitations(t.Context(), invitation.ListOptions(
+				projectID, nil, nil, &userID, now, 50,
+			))
+			require.NoError(t, err)
+			assert.Equal(t, []string{activation.ID}, invitationIDs(result.Items))
 		})
 	})
 }
