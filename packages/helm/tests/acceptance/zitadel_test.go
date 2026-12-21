@@ -20,7 +20,7 @@ func TestPostgresInsecure(t *testing.T) {
 	testcluster.WithNamespace(t, func(ctx context.Context, k *k8s.KubectlOptions) {
 		InstallPostgres(t, k, WithPostgresDatabase("zitadel"))
 		InstallZitadel(t, k, WithDomain(domain), WithDatabaseHost("db-postgresql"))
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -39,7 +39,7 @@ func TestPostgresPassword(t *testing.T) {
 			WithDatabaseHost("db-postgresql"),
 			WithDatabasePassword("testpassword123"),
 		)
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -62,7 +62,7 @@ func TestPostgresPasswordRef(t *testing.T) {
 			WithDatabaseHost("db-postgresql"),
 			WithDatabasePasswordRef("pg-password"),
 		)
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -100,7 +100,7 @@ func TestPostgresSecure(t *testing.T) {
 			WithDatabaseSSLMode("verify-ca"),
 			WithDatabaseCACert("pg-ca-cert"),
 		)
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -139,7 +139,7 @@ func TestPostgresMutualTLS(t *testing.T) {
 			WithDatabaseCACert("pg-client-cert"),
 			WithDatabaseClientCert("pg-client-cert", "pg-client-cert"),
 		)
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -152,7 +152,7 @@ func TestIngress(t *testing.T) {
 	testcluster.WithNamespace(t, func(ctx context.Context, k *k8s.KubectlOptions) {
 		InstallPostgres(t, k, WithPostgresDatabase("zitadel"))
 		InstallZitadel(t, k, WithDomain(domain), WithDatabaseHost("db-postgresql"))
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
 
@@ -169,6 +169,6 @@ func TestGatewayAPI(t *testing.T) {
 			WithDatabaseHost("db-postgresql"),
 			WithGateway("traefik-gateway", "kube-system"),
 		)
-		checkHealthz(ctx, t, url)
+		checkReadyz(ctx, t, url)
 	})
 }
