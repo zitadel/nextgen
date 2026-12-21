@@ -32,7 +32,7 @@ var (
 
 func loginFlow() *domain.FlowDefinition {
 	return &domain.FlowDefinition{
-		ID:         "flowdef_1",
+		RevisionID: "flowdef_1",
 		Name:       "default-login",
 		UserSchema: "human-user",
 		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
@@ -49,7 +49,7 @@ func loginFlow() *domain.FlowDefinition {
 }
 
 func humanUser(document []byte) *domain.JSONSchema {
-	return &domain.JSONSchema{URL: "sch_1", ObjectType: new("human-user"), Schema: document}
+	return &domain.JSONSchema{RevisionID: "sch_1", ObjectType: new("human-user"), Schema: document}
 }
 
 var google = &domain.IDPConnection{ID: "idp_1", Slug: "google", RevisionID: "connrev_1",
@@ -71,7 +71,7 @@ func TestNewReleaseFromEveryKind(t *testing.T) {
 		Schemas:         []*domain.JSONSchema{humanUser(humanUserDocument)},
 		FlowDefinitions: []*domain.FlowDefinition{loginFlow()},
 		IDPConnections:  []*domain.IDPConnection{google},
-		Branding:        &domain.Branding{ID: "brnd_1"},
+		Branding:        &domain.Branding{RevisionID: "brnd_1"},
 	}, domain.ReleaseMetadata{})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.ReleasePointer{
@@ -88,7 +88,7 @@ func TestValidateReleaseRejectsSameSchemaTwice(t *testing.T) {
 	t.Parallel()
 
 	later := humanUser(humanUserWithoutEmail)
-	later.URL = "sch_2"
+	later.RevisionID = "sch_2"
 	err := domain.ValidateRelease(domain.ReleaseContent{
 		Schemas:         []*domain.JSONSchema{humanUser(humanUserDocument), later},
 		FlowDefinitions: []*domain.FlowDefinition{loginFlow()},
@@ -219,7 +219,7 @@ func TestValidateReleaseMFA(t *testing.T) {
 	mfa := []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"first_enrollment": "none"}`)}
 	schema := func(objectType, authMethods string) *domain.JSONSchema {
 		return &domain.JSONSchema{
-			URL:        "sch_" + objectType,
+			RevisionID: "sch_" + objectType,
 			ObjectType: new(objectType),
 			Schema:     []byte(`{"type": "object", "x-auth-methods": ` + authMethods + `}`),
 		}
@@ -242,14 +242,14 @@ func TestValidateReleaseMFA(t *testing.T) {
 }`))
 	// A second schema with no sign-in method, and a flow of it without a
 	// passkey action.
-	serviceUser := &domain.JSONSchema{URL: "sch_2", ObjectType: new("service-user"), Schema: []byte(`{
+	serviceUser := &domain.JSONSchema{RevisionID: "sch_2", ObjectType: new("service-user"), Schema: []byte(`{
   "type": "object",
   "x-identifier": "email",
   "x-auth-methods": {"otp": {"enabled": true}},
   "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
 }`)}
 	serviceLogin := loginFlow()
-	serviceLogin.ID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
+	serviceLogin.RevisionID, serviceLogin.Name, serviceLogin.UserSchema = "flowdef_2", "service-login", "service-user"
 	// A schema with passkeys needs the passkey action in its flow.
 	passkeyFlow := loginFlow()
 	passkeyFlow.Steps[0].Actions = append(passkeyFlow.Steps[0].Actions, domain.FlowStepAction{Name: "passkey", Kind: domain.FlowActionKindPasskey})
@@ -425,7 +425,7 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 	}
 	flow := func(purposes map[domain.FlowDefinitionPurpose]string, steps ...domain.FlowDefinitionStep) *domain.FlowDefinition {
 		return &domain.FlowDefinition{
-			ID:         "flowdef_1",
+			RevisionID: "flowdef_1",
 			Name:       "custom-login",
 			UserSchema: "human-user",
 			Purposes:   purposes,

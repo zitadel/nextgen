@@ -32,7 +32,7 @@ func sampleFlowDefinition(projectID, id, name string) *domain.FlowDefinition {
 	pivotAction := domain.Pivot
 	return &domain.FlowDefinition{
 		ProjectID:     projectID,
-		ID:            id,
+		RevisionID:    id,
 		Name:          name,
 		SchemaVersion: "1.0.0",
 		UserSchema:    "https://example.com/schemas/human-user.json",
@@ -618,7 +618,7 @@ func battleBrandings(t *testing.T, d dialect) {
 	for range 5 {
 		entity := sampleBranding(projectID, "")
 		require.NoError(t, d.stmts.CreateBranding(t.Context(), entity))
-		want = append(want, entity.ID)
+		want = append(want, entity.RevisionID)
 	}
 	filter := database.Equal(database.Col(domain.BrandingFieldProjectID), projectID)
 	orderAsc := branding.NewestFirst()
@@ -627,14 +627,14 @@ func battleBrandings(t *testing.T, d dialect) {
 		return d.stmts.ListBrandings(unfilteredListCtx(t), &database.ListOptions[domain.BrandingField]{
 			Filter: filter, Pagination: page,
 		})
-	}, func(b *domain.Branding) string { return b.ID }, 2)
+	}, func(b *domain.Branding) string { return b.RevisionID }, 2)
 
 	t.Run("newest_first_helper", func(t *testing.T) {
 		got := pageAll(t, len(want), nil, func(cursor []byte) (*database.ListResult[*domain.Branding], error) {
 			opts := branding.ListOptions(projectID, 2)
 			opts.Pagination.Cursor = cursor
 			return d.stmts.ListBrandings(unfilteredListCtx(t), opts)
-		}, func(b *domain.Branding) string { return b.ID })
+		}, func(b *domain.Branding) string { return b.RevisionID })
 		assertDrainMatch(t, want, got)
 	})
 }
@@ -689,7 +689,7 @@ func battleFlowDefinitions(t *testing.T, d dialect) {
 		return d.stmts.ListFlowDefinitions(unfilteredListCtx(t), &database.ListOptions[domain.FlowDefinitionField]{
 			Filter: filter, Pagination: page,
 		}, service.FlowDefinitionQueryOptions{})
-	}, func(def *domain.FlowDefinition) string { return def.ID }, 2)
+	}, func(def *domain.FlowDefinition) string { return def.RevisionID }, 2)
 
 	t.Run("default_order", func(t *testing.T) {
 		got := pageAll(t, len(want), nil, func(cursor []byte) (*database.ListResult[*domain.FlowDefinition], error) {
@@ -697,7 +697,7 @@ func battleFlowDefinitions(t *testing.T, d dialect) {
 				Filter:     filter,
 				Pagination: database.Page[domain.FlowDefinitionField]{Limit: 2, Cursor: cursor},
 			}, service.FlowDefinitionQueryOptions{})
-		}, func(def *domain.FlowDefinition) string { return def.ID })
+		}, func(def *domain.FlowDefinition) string { return def.RevisionID })
 		assertDrainMatch(t, want, got)
 	})
 }
@@ -709,12 +709,12 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 	want := make([]string, 0, 5)
 	for i := range 5 {
 		schema := &domain.JSONSchema{
-			ProjectID: projectID,
-			URL:       "https://example.com/schemas/battle-" + uniqueSuffix(t) + "-" + string(rune('a'+i)),
-			Schema:    []byte(`{"type":"object"}`),
+			ProjectID:  projectID,
+			RevisionID: "https://example.com/schemas/battle-" + uniqueSuffix(t) + "-" + string(rune('a'+i)),
+			Schema:     []byte(`{"type":"object"}`),
 		}
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
-		url := schema.URL
+		url := schema.RevisionID
 		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
 		created = append(created, schema)
 		want = append(want, url)
@@ -729,7 +729,7 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 		return d.stmts.ListJSONSchemas(unfilteredListCtx(t), &database.ListOptions[domain.JSONSchemaField]{
 			Filter: filter, Pagination: page,
 		}, service.JSONSchemaQueryOptions{})
-	}, func(s *domain.JSONSchema) string { return s.URL }, 2)
+	}, func(s *domain.JSONSchema) string { return s.RevisionID }, 2)
 
 	// SchemaService.ListSchemas pages by (created_at, url); url breaks
 	// created_at ties. Expected order comes from the timestamps the dialect
@@ -741,11 +741,11 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 			if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 				return c
 			}
-			return strings.Compare(a.URL, b.URL)
+			return strings.Compare(a.RevisionID, b.RevisionID)
 		})
 		wantByCreated := make([]string, 0, len(byCreated))
 		for _, schema := range byCreated {
-			wantByCreated = append(wantByCreated, schema.URL)
+			wantByCreated = append(wantByCreated, schema.RevisionID)
 		}
 		orderCreatedAsc := database.OrderBy[domain.JSONSchemaField]{
 			Columns: []database.Column[domain.JSONSchemaField]{
@@ -758,7 +758,7 @@ func battleJSONSchemas(t *testing.T, d dialect) {
 			return d.stmts.ListJSONSchemas(unfilteredListCtx(t), &database.ListOptions[domain.JSONSchemaField]{
 				Filter: filter, Pagination: page,
 			}, service.JSONSchemaQueryOptions{})
-		}, func(s *domain.JSONSchema) string { return s.URL }, 2)
+		}, func(s *domain.JSONSchema) string { return s.RevisionID }, 2)
 	})
 }
 
@@ -778,12 +778,12 @@ func battleJSONSchemasLatest(t *testing.T, d dialect) {
 		for _, revision := range []string{"-v1", "-v2"} {
 			schema := &domain.JSONSchema{
 				ProjectID:  projectID,
-				URL:        "https://example.com/schemas/" + objectType + revision,
+				RevisionID: "https://example.com/schemas/" + objectType + revision,
 				ObjectType: &objectType,
 				Schema:     []byte(`{"type":"object"}`),
 			}
 			require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
-			url := schema.URL
+			url := schema.RevisionID
 			t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
 			latestURL = url
 		}
@@ -803,7 +803,7 @@ func battleJSONSchemasLatest(t *testing.T, d dialect) {
 		return d.stmts.ListJSONSchemas(unfilteredListCtx(t), &database.ListOptions[domain.JSONSchemaField]{
 			Filter: filter, Pagination: page,
 		}, service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
-	}, func(s *domain.JSONSchema) string { return s.URL }, 2)
+	}, func(s *domain.JSONSchema) string { return s.RevisionID }, 2)
 }
 
 func battleEncryptionKeys(t *testing.T, d dialect) {

@@ -12,7 +12,7 @@ import (
 )
 
 type userSchemaReader interface {
-	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
 }
 
 type userSchemaStatements interface {
@@ -49,10 +49,10 @@ func resolveUserSchema(ctx context.Context, stmts userSchemaStatements, bases do
 	if !ok {
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("release does not pin user schema %q", handle))
 	}
-	if loaded != nil && loaded.URL == pin.RevisionID {
+	if loaded != nil && loaded.RevisionID == pin.RevisionID {
 		return loaded, nil
 	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	schema, err := stmts.GetJSONSchemaRevision(ctx, projectID, pin.RevisionID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
 		return nil, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing user schema %q", handle))
 	}
@@ -95,7 +95,7 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 // userSchemaObjectType returns the objectType the schema id (`$id` URL or
 // minted sch_ id) is a revision of. Every revision of a schema shares it.
 func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID, schemaID string) (string, error) {
-	return schemaObjectType(stmts.GetJSONSchemaByID(ctx, projectID, schemaID))
+	return schemaObjectType(stmts.GetJSONSchemaRevision(ctx, projectID, schemaID))
 }
 
 // pinnedUserSchema returns the document of the revision pins holds for the
@@ -115,7 +115,7 @@ func pinnedUserSchema(ctx context.Context, stmts userSchemaReader, pins domain.R
 	if !ok {
 		return nil, true, nil
 	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	schema, err := stmts.GetJSONSchemaRevision(ctx, projectID, pin.RevisionID)
 	if err != nil {
 		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
 	}

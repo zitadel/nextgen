@@ -173,7 +173,7 @@ func TestListSchemasRevisions(t *testing.T) {
 		}`, helpers.BuiltinSchemaBaseURL)),
 	}
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateJSONSchema(t.Context(), orphanRow))
-	orphan := orphanRow.URL
+	orphan := orphanRow.RevisionID
 
 	list := func(t *testing.T, params api.ListSchemasParams) *api.ListSchemasResponse {
 		t.Helper()

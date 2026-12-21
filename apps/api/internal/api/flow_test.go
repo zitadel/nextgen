@@ -267,7 +267,7 @@ func doRequestWithOrigin(t *testing.T, method, url string, body any, cookieValue
 
 func TestCreateFlow_ReturnsCookieAndFlowID(t *testing.T) {
 	ts := newTestServer(t)
-	ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 	ts.fake.startResult = flowengine.StepResult{
 		State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 		Step:  &flowengine.Step{Name: "identify"},
@@ -311,7 +311,7 @@ func TestCreateFlow_ExpiresTheOldestFlowCookies(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 			ts.fake.startResult = flowengine.StepResult{
 				State: &flowengine.State{ID: "flow_new", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 				Step:  &flowengine.Step{Name: "identify"},
@@ -373,7 +373,7 @@ func TestCreateFlow_StoresARedirectURIOnTheRequestOrigin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 			ts.fake.startResult = flowengine.StepResult{
 				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
 				Step:  &flowengine.Step{Name: "identify"},
@@ -461,7 +461,7 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ts := newTestServer(t)
-			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_1", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 
 			body := map[string]any{
 				"purpose":      "login",
@@ -484,7 +484,7 @@ func TestCreateFlow_RejectsARedirectURIOffTheRequestOrigin(t *testing.T) {
 // the project is handed to the flow, any other is no session. A flow that
 // ends as it starts answers with the redirect and sets no flow cookie.
 func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
-	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	login := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 	sessionToken := func(projectID, userID string) *domain.Token {
 		return &domain.Token{ProjectID: projectID, UserID: userID, Type: domain.TokenTypeSessionToken, SessionID: new("sess_live")}
 	}
@@ -550,7 +550,7 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 // sign-up): by the provider's id, else by its catalog template when exactly
 // one provider has it. Only a flow for an authorization request carries it.
 func TestCreateFlow_NamesTheProviderTheRequestAsksFor(t *testing.T) {
-	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	login := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 	google := domain.FlowSSOProvider{ID: "google", Name: "Google", Template: "google"}
 	claude := domain.FlowSSOProvider{ID: "acme-claude", Name: "Claude", Template: "claude"}
 	tests := []struct {
@@ -604,8 +604,8 @@ func TestCreateFlow_NamesTheProviderTheRequestAsksFor(t *testing.T) {
 // and pre-filled with the request's login_hint over the page's
 // hint.login_name. A request the browser does not hold starts no flow.
 func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
-	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
-	register := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "signup"}}
+	login := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	register := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "signup"}}
 	tests := []struct {
 		name          string
 		pageHint      string
@@ -707,7 +707,7 @@ func TestCreateFlow_StartsAsTheAuthorizationRequestAsks(t *testing.T) {
 // picks the definition by its audience, and every response names the client
 // that asks. A client of no application picks none.
 func TestCreateFlow_NamesTheClientThatAsks(t *testing.T) {
-	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	login := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
 	tests := []struct {
 		name      string
 		client    flowengine.RequestingClient
@@ -1463,8 +1463,8 @@ func TestCreateFlow_RefusesPromptNoneThatNoFlowCanAnswer(t *testing.T) {
 // prompt=create starts at registration in the definition the page names, else
 // in the one the audience picks: the page may name its sign-in alone.
 func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
-	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
-	register := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "profile"}}
+	login := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	register := &domain.FlowDefinition{ProjectID: "proj_1", RevisionID: "def_register", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "profile"}}
 	ts := newTestServer(t)
 	ts.fake.resolve = func(req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
 		switch {

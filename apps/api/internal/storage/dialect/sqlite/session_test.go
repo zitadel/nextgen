@@ -49,9 +49,9 @@ func ensureTestUser(t *testing.T, projectID, userID string) {
 	t.Helper()
 	schemaURL := "https://example.com/schemas/session-test-" + uniqueSuffix(t)
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Schema:     []byte(`{"type":"object"}`),
 	}))
 	emailAttr, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)

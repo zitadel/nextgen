@@ -50,10 +50,10 @@ func releasePointers(revision string) []domain.ReleasePointer {
 func releaseContent(revision string) domain.ReleaseContent {
 	return domain.ReleaseContent{
 		Schemas: []*domain.JSONSchema{
-			{URL: "https://example.com/schemas/human-user.json?v=" + revision, ObjectType: new("human-user")},
+			{RevisionID: "https://example.com/schemas/human-user.json?v=" + revision, ObjectType: new("human-user")},
 		},
-		FlowDefinitions: []*domain.FlowDefinition{{ID: "flowdef_" + revision, Name: "default-login"}},
-		Branding:        &domain.Branding{ID: "brnd_" + revision},
+		FlowDefinitions: []*domain.FlowDefinition{{RevisionID: "flowdef_" + revision, Name: "default-login"}},
+		Branding:        &domain.Branding{RevisionID: "brnd_" + revision},
 	}
 }
 

@@ -70,7 +70,7 @@ func newJSONSchemaStatements(client queryExecutor) jsonSchemaStatements {
 
 // CreateJSONSchema implements [service.JSONSchemaStatements].
 func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *domain.JSONSchema) error {
-	if err := ensureManagedID(&schema.URL, domain.PrefixJSONSchema); err != nil {
+	if err := ensureManagedID(&schema.RevisionID, domain.PrefixJSONSchema); err != nil {
 		return err
 	}
 	now := nowUnixNano()
@@ -80,7 +80,7 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 	}
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
 		row := tx.QueryRow(ctx, createJSONSchemaStmt,
-			schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), payload, now,
+			schema.ProjectID, schema.RevisionID, schema.ObjectType, schema.Kind.String(), payload, now,
 		)
 		scanned, err := scanJSONSchemaRow(row)
 		if err != nil {
@@ -88,7 +88,7 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 		}
 		*schema = *scanned
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.URL)); err != nil {
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.RevisionID)); err != nil {
 			return err
 		}
 		// The new revision is the newest of its object type, so search answers
@@ -139,8 +139,8 @@ func (js jsonSchemaStatements) replaceSearchEntry(ctx context.Context, tx queryE
 	return deleteSearchEntry(ctx, tx, entry.ProjectID, entry.Kind, entry.Key)
 }
 
-// GetJSONSchemaByID implements [service.JSONSchemaStatements].
-func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+// GetJSONSchemaRevision implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, jsonSchemaQuery, &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(
@@ -229,7 +229,7 @@ func scanJSONSchemaRow(row *sql.Row) (*domain.JSONSchema, error) {
 		createdNano int64
 		payloadStr  sql.NullString
 	)
-	if err := row.Scan(&schema.ProjectID, &schema.URL, &objectType, &kind, &createdNano, &payloadStr); err != nil {
+	if err := row.Scan(&schema.ProjectID, &schema.RevisionID, &objectType, &kind, &createdNano, &payloadStr); err != nil {
 		return nil, err
 	}
 	parsedKind, err := domain.JSONSchemaKindString(kind)
@@ -257,7 +257,7 @@ func jsonSchemaScanner(withInUse bool) func(rows *sql.Rows) (*domain.JSONSchema,
 			createdNano int64
 			payloadStr  sql.NullString
 		)
-		dest := []any{&schema.ProjectID, &schema.URL, &objectType, &kind, &createdNano, &payloadStr}
+		dest := []any{&schema.ProjectID, &schema.RevisionID, &objectType, &kind, &createdNano, &payloadStr}
 		if withInUse {
 			schema.InUse = new(bool)
 			dest = append(dest, schema.InUse)
@@ -290,7 +290,7 @@ var jsonSchemaSchema = database.NewSchema(map[domain.JSONSchemaField]database.Fi
 	},
 	domain.JSONSchemaFieldURL: {
 		SQLName:  "url",
-		Accessor: func(s *domain.JSONSchema) any { return s.URL },
+		Accessor: func(s *domain.JSONSchema) any { return s.RevisionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldObjectType: {

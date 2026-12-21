@@ -288,10 +288,10 @@ const registrationUserSchemaURL = "https://s/human"
 func expectRegistrationUser(stmts *mocks.MockAllStatements, schemaDocument string, attributes map[string]any) {
 	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 		Items: []*domain.JSONSchema{{
-			ProjectID: "proj",
-			URL:       registrationUserSchemaURL,
-			Kind:      domain.JSONSchemaKindUserSchema,
-			Schema:    []byte(schemaDocument),
+			ProjectID:  "proj",
+			RevisionID: registrationUserSchemaURL,
+			Kind:       domain.JSONSchemaKindUserSchema,
+			Schema:     []byte(schemaDocument),
 		}},
 	}, nil)
 	var users []*domain.User
@@ -504,8 +504,8 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(
 					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(tt.mfa)}, nil)
 			}
 			if tt.schema != "" {
-				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", schemaURL).Times(2).
-					Return(&domain.JSONSchema{URL: schemaURL, ObjectType: new(schemaHandle), Schema: []byte(tt.schema)}, nil)
+				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", schemaURL).Times(2).
+					Return(&domain.JSONSchema{RevisionID: schemaURL, ObjectType: new(schemaHandle), Schema: []byte(tt.schema)}, nil)
 			}
 			stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), "proj", "att-1", gomock.Any()).Return(nil)
 

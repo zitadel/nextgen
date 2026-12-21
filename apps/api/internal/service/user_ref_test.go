@@ -27,10 +27,10 @@ func TestStatementsUserRefResolver_ResolveUserRefs(t *testing.T) {
 
 	userSchema := func(schemaURL, document string) *domain.JSONSchema {
 		return &domain.JSONSchema{
-			ProjectID: "proj",
-			URL:       schemaURL,
-			Kind:      domain.JSONSchemaKindUserSchema,
-			Schema:    []byte(document),
+			ProjectID:  "proj",
+			RevisionID: schemaURL,
+			Kind:       domain.JSONSchemaKindUserSchema,
+			Schema:     []byte(document),
 		}
 	}
 
@@ -150,10 +150,10 @@ func TestStatementsUserRefResolver_ResolveRefsForUsers(t *testing.T) {
 		// mock: the callers already hold fully hydrated users (§3a).
 		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{{
-				ProjectID: "proj",
-				URL:       "https://s/human",
-				Kind:      domain.JSONSchemaKindUserSchema,
-				Schema:    []byte(`{"x-identifier":"email","x-display":["givenName"]}`),
+				ProjectID:  "proj",
+				RevisionID: "https://s/human",
+				Kind:       domain.JSONSchemaKindUserSchema,
+				Schema:     []byte(`{"x-identifier":"email","x-display":["givenName"]}`),
 			}}}, nil)
 
 		users := []*domain.User{
@@ -200,11 +200,11 @@ func TestCreateUser_SurvivesRefResolutionFailure(t *testing.T) {
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", gomock.Any()).Return(&domain.JSONSchema{
-		ProjectID: "proj",
-		URL:       "https://s/human",
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"type":"object","properties":{"email":{"type":"string"}}}`),
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", gomock.Any()).Return(&domain.JSONSchema{
+		ProjectID:  "proj",
+		RevisionID: "https://s/human",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"type":"object","properties":{"email":{"type":"string"}}}`),
 	}, nil)
 	stmts.EXPECT().NewManagedID(gomock.Any()).Return("user_new", nil).AnyTimes()
 	stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Return(nil)
@@ -244,16 +244,16 @@ func TestStatementsUserRefResolver_CacheReusesAndRefreshesOnNewSchema(t *testing
 	}
 
 	v1 := &domain.JSONSchema{
-		ProjectID: "proj",
-		URL:       "https://s/v1",
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"x-identifier":"email"}`),
+		ProjectID:  "proj",
+		RevisionID: "https://s/v1",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"x-identifier":"email"}`),
 	}
 	v2 := &domain.JSONSchema{
-		ProjectID: "proj",
-		URL:       "https://s/v2",
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"x-identifier":"username"}`),
+		ProjectID:  "proj",
+		RevisionID: "https://s/v2",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"x-identifier":"username"}`),
 	}
 
 	// First two ResolveRefsForUsers calls for v1 hit the DB only once.
@@ -304,10 +304,10 @@ func TestStatementsUserRefResolver_MissingSchemaURLReloadsOnce(t *testing.T) {
 	resolver := service.StatementsUserRefResolver{Pool: service.NewPool(pool), Cache: schemaCache}
 
 	v1 := &domain.JSONSchema{
-		ProjectID: "proj",
-		URL:       "https://s/v1",
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"x-identifier":"email"}`),
+		ProjectID:  "proj",
+		RevisionID: "https://s/v1",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"x-identifier":"email"}`),
 	}
 	// An imported user's placeholder schema is stored with kind unknown, so
 	// the user-schema listing never returns it.
@@ -346,10 +346,10 @@ func TestStatementsUserRefResolver_ColdLoadDoesNotMarkAbsent(t *testing.T) {
 	resolver := service.StatementsUserRefResolver{Pool: service.NewPool(pool), Cache: schemaCache}
 
 	fresh := &domain.JSONSchema{
-		ProjectID: "proj",
-		URL:       "https://s/new",
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"x-identifier":"email"}`),
+		ProjectID:  "proj",
+		RevisionID: "https://s/new",
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"x-identifier":"email"}`),
 	}
 	user := &domain.User{
 		ProjectID: "proj", SchemaURL: "https://s/new", ID: "u1",

@@ -15,9 +15,9 @@ import (
 // as the newest-revision list does.
 type fakeUserSchemas []*domain.JSONSchema
 
-func (f fakeUserSchemas) GetJSONSchemaByID(_ context.Context, _, id string) (*domain.JSONSchema, error) {
+func (f fakeUserSchemas) GetJSONSchemaRevision(_ context.Context, _, id string) (*domain.JSONSchema, error) {
 	for _, schema := range f {
-		if schema.URL == id {
+		if schema.RevisionID == id {
 			return schema, nil
 		}
 	}
@@ -43,7 +43,7 @@ func (f fakeUserSchemas) ListJSONSchemas(_ context.Context, opts *database.ListO
 func (f fakeUserSchemas) ListUserSchemaRevisionURLs(_ context.Context, _, schemaID string) ([]string, error) {
 	var objectType string
 	for _, schema := range f {
-		if schema.URL == schemaID && schema.ObjectType != nil {
+		if schema.RevisionID == schemaID && schema.ObjectType != nil {
 			objectType = *schema.ObjectType
 			break
 		}
@@ -54,7 +54,7 @@ func (f fakeUserSchemas) ListUserSchemaRevisionURLs(_ context.Context, _, schema
 	var urls []string
 	for _, schema := range f {
 		if schema.ObjectType != nil && *schema.ObjectType == objectType {
-			urls = append(urls, schema.URL)
+			urls = append(urls, schema.RevisionID)
 		}
 	}
 	return urls, nil
@@ -72,9 +72,9 @@ func (unlistedUserSchemas) ListUserSchemaRevisionURLs(context.Context, string, s
 }
 
 func TestResolveUserSchema(t *testing.T) {
-	human := &domain.JSONSchema{URL: "https://example.com/user.json", ObjectType: new("human-user")}
-	machine := &domain.JSONSchema{URL: "sch_machine", ObjectType: new("machine-user")}
-	unparsed := &domain.JSONSchema{URL: "https://example.com/fetched.json"}
+	human := &domain.JSONSchema{RevisionID: "https://example.com/user.json", ObjectType: new("human-user")}
+	machine := &domain.JSONSchema{RevisionID: "sch_machine", ObjectType: new("machine-user")}
+	unparsed := &domain.JSONSchema{RevisionID: "https://example.com/fetched.json"}
 	schemas := fakeUserSchemas{human, machine, unparsed}
 
 	tests := []struct {
@@ -84,16 +84,16 @@ func TestResolveUserSchema(t *testing.T) {
 		wantErr error
 	}{
 		{name: "objectType", ref: "human-user", want: human},
-		{name: "$id URL", ref: human.URL, want: human},
-		{name: "minted id", ref: machine.URL, want: machine},
+		{name: "$id URL", ref: human.RevisionID, want: human},
+		{name: "minted id", ref: machine.RevisionID, want: machine},
 		{name: "unknown objectType", ref: "visitor", wantErr: domain.ErrInternal(nil)},
 		{name: "unknown id", ref: "sch_unknown", wantErr: domain.ErrJSONSchemaNotFound()},
-		{name: "schema declaring no objectType", ref: unparsed.URL, wantErr: domain.ErrJSONSchemaNotFound()},
+		{name: "schema declaring no objectType", ref: unparsed.RevisionID, wantErr: domain.ErrJSONSchemaNotFound()},
 	}
 	// The release pins both schemas.
 	ctx := withPins(t,
-		domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: human.URL},
-		domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "machine-user", RevisionID: machine.URL},
+		domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: human.RevisionID},
+		domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "machine-user", RevisionID: machine.RevisionID},
 	)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,10 +113,10 @@ func TestResolveUserSchema(t *testing.T) {
 // seeded under.
 func TestResolveUserSchemaUnderAnotherBuiltinBase(t *testing.T) {
 	bases := domain.NewBuiltinSchemaBases("https://schemas.test/builtin/v1", "https://schemas.test/builtin/v0")
-	stored := &domain.JSONSchema{URL: "https://schemas.test/builtin/v1/default-human-user.json", ObjectType: new("human-user")}
+	stored := &domain.JSONSchema{RevisionID: "https://schemas.test/builtin/v1/default-human-user.json", ObjectType: new("human-user")}
 	schemas := fakeUserSchemas{stored}
 
-	ctx := withPins(t, domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: stored.URL})
+	ctx := withPins(t, domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: stored.RevisionID})
 	got, err := resolveUserSchema(ctx, schemas, bases, "proj", "https://schemas.test/builtin/v0/default-human-user.json")
 	require.NoError(t, err)
 	assert.Same(t, stored, got)
@@ -126,10 +126,10 @@ func TestResolveUserSchemaUnderAnotherBuiltinBase(t *testing.T) {
 }
 
 func TestResolveUserSchemaPinnedRevision(t *testing.T) {
-	v1 := &domain.JSONSchema{URL: "sch_v1", ObjectType: new("human-user")}
-	v2 := &domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user")}
+	v1 := &domain.JSONSchema{RevisionID: "sch_v1", ObjectType: new("human-user")}
+	v2 := &domain.JSONSchema{RevisionID: "sch_v2", ObjectType: new("human-user")}
 	schemas := fakeUserSchemas{v2, v1}
-	schemaV1 := domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: v1.URL}
+	schemaV1 := domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: v1.RevisionID}
 
 	pinned := withPins(t, schemaV1)
 	got, err := resolveUserSchema(pinned, schemas, domain.BuiltinSchemaBases{}, "proj", "human-user")
@@ -137,7 +137,7 @@ func TestResolveUserSchemaPinnedRevision(t *testing.T) {
 	assert.Same(t, v1, got)
 
 	// A schema id still resolves to the pinned revision, not the id named.
-	got, err = resolveUserSchema(pinned, schemas, domain.BuiltinSchemaBases{}, "proj", v2.URL)
+	got, err = resolveUserSchema(pinned, schemas, domain.BuiltinSchemaBases{}, "proj", v2.RevisionID)
 	require.NoError(t, err)
 	assert.Same(t, v1, got)
 
@@ -156,10 +156,10 @@ func withPins(t *testing.T, pointers ...domain.ReleasePointer) context.Context {
 }
 
 func TestSameUserSchema(t *testing.T) {
-	v1 := &domain.JSONSchema{URL: "sch_human_v1", ObjectType: new("human-user")}
-	v2 := &domain.JSONSchema{URL: "sch_human_v2", ObjectType: new("human-user")}
-	staff := &domain.JSONSchema{URL: "https://example.com/staff.json", ObjectType: new("staff-user")}
-	unparsed := &domain.JSONSchema{URL: "https://example.com/fetched.json"}
+	v1 := &domain.JSONSchema{RevisionID: "sch_human_v1", ObjectType: new("human-user")}
+	v2 := &domain.JSONSchema{RevisionID: "sch_human_v2", ObjectType: new("human-user")}
+	staff := &domain.JSONSchema{RevisionID: "https://example.com/staff.json", ObjectType: new("staff-user")}
+	unparsed := &domain.JSONSchema{RevisionID: "https://example.com/fetched.json"}
 	schemas := fakeUserSchemas{v1, v2, staff, unparsed}
 
 	tests := []struct {
@@ -170,10 +170,10 @@ func TestSameUserSchema(t *testing.T) {
 	}{
 		{name: "same id", a: "sch_human_v1", b: "sch_human_v1", want: true},
 		{name: "same id needs no read", a: "sch_unknown", b: "sch_unknown", want: true},
-		{name: "older revision of the same schema", a: v1.URL, b: v2.URL, want: true},
-		{name: "another schema", a: staff.URL, b: v2.URL, want: false},
-		{name: "unknown id", a: "sch_unknown", b: v2.URL, wantErr: domain.ErrJSONSchemaNotFound()},
-		{name: "schema declaring no objectType", a: unparsed.URL, b: v2.URL, wantErr: domain.ErrJSONSchemaNotFound()},
+		{name: "older revision of the same schema", a: v1.RevisionID, b: v2.RevisionID, want: true},
+		{name: "another schema", a: staff.RevisionID, b: v2.RevisionID, want: false},
+		{name: "unknown id", a: "sch_unknown", b: v2.RevisionID, wantErr: domain.ErrJSONSchemaNotFound()},
+		{name: "schema declaring no objectType", a: unparsed.RevisionID, b: v2.RevisionID, wantErr: domain.ErrJSONSchemaNotFound()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -189,9 +189,9 @@ func TestSameUserSchema(t *testing.T) {
 }
 
 func TestUserSchemaRevisionURLs(t *testing.T) {
-	v1 := &domain.JSONSchema{URL: "sch_human_v1", ObjectType: new("human-user")}
-	v2 := &domain.JSONSchema{URL: "sch_human_v2", ObjectType: new("human-user")}
-	staff := &domain.JSONSchema{URL: "https://example.com/staff.json", ObjectType: new("staff-user")}
+	v1 := &domain.JSONSchema{RevisionID: "sch_human_v1", ObjectType: new("human-user")}
+	v2 := &domain.JSONSchema{RevisionID: "sch_human_v2", ObjectType: new("human-user")}
+	staff := &domain.JSONSchema{RevisionID: "https://example.com/staff.json", ObjectType: new("staff-user")}
 	schemas := fakeUserSchemas{v1, v2, staff}
 
 	tests := []struct {
@@ -201,12 +201,12 @@ func TestUserSchemaRevisionURLs(t *testing.T) {
 		want     []string
 		wantErr  error
 	}{
-		{name: "one revision", schemaID: staff.URL, want: []string{staff.URL}},
-		{name: "several revisions", schemaID: v2.URL, want: []string{v1.URL, v2.URL}},
+		{name: "one revision", schemaID: staff.RevisionID, want: []string{staff.RevisionID}},
+		{name: "several revisions", schemaID: v2.RevisionID, want: []string{v1.RevisionID, v2.RevisionID}},
 		{name: "unknown id", schemaID: "sch_unknown", wantErr: domain.ErrJSONSchemaNotFound()},
 		// The id resolves but the listing finds no revision: an empty list
 		// would compile to broken SQL in the users read.
-		{name: "no revisions listed", stmts: unlistedUserSchemas{schemas}, schemaID: v2.URL, wantErr: domain.ErrInternal(nil)},
+		{name: "no revisions listed", stmts: unlistedUserSchemas{schemas}, schemaID: v2.RevisionID, wantErr: domain.ErrInternal(nil)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

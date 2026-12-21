@@ -146,7 +146,7 @@ func TestBuildRelease_AllocatesBrandingAndCreatesRelease(t *testing.T) {
 	statements.EXPECT().
 		CreateBranding(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, entity *domain.Branding) error {
-			entity.ID = "brnd_new"
+			entity.RevisionID = "brnd_new"
 			return nil
 		})
 	statements.EXPECT().
@@ -179,9 +179,9 @@ func TestBuildRelease_ReusesUnchangedBranding(t *testing.T) {
 	svc, statements := newMockedReleaseServiceWithBranding(t)
 
 	existing := &domain.Branding{
-		ProjectID: "proj_1",
-		ID:        "brnd_existing",
-		Layout:    domain.BrandingLayoutCentered,
+		ProjectID:  "proj_1",
+		RevisionID: "brnd_existing",
+		Layout:     domain.BrandingLayoutCentered,
 	}
 	statements.EXPECT().
 		ListBrandings(gomock.Any(), gomock.Any()).
@@ -223,7 +223,7 @@ func TestBuildRelease_CreateReleaseFailurePropagates(t *testing.T) {
 	statements.EXPECT().
 		CreateBranding(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, entity *domain.Branding) error {
-			entity.ID = "brnd_orphan_candidate"
+			entity.RevisionID = "brnd_orphan_candidate"
 			return nil
 		})
 	statements.EXPECT().
@@ -253,10 +253,10 @@ func TestBuildRelease_ReusesBuiltinSchemaUnderAnotherBase(t *testing.T) {
 	const stored = "https://schemas.test/builtin/v1/default-human-user.json"
 	svc, statements := newMockedReleaseServiceWithSchemas(t)
 
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{
 		ProjectID:  "proj_1",
-		URL:        stored,
+		RevisionID: stored,
 		ObjectType: new("human-user"),
 		Schema: []byte(`{"type": "object", "x-identifier": "email",
 			"x-auth-methods": {"password": {"enabled": true}},
@@ -288,7 +288,7 @@ func TestBuildRelease_NeverFetchesTheBuiltinNamespace(t *testing.T) {
 	t.Parallel()
 	svc, statements := newMockedReleaseServiceWithSchemas(t)
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", gomock.Any()).
 		Return(nil, new(database.NoRowFoundError)).
 		Times(2)
 

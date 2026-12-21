@@ -27,15 +27,15 @@ func (f *fakeBrandingReader) GetPinned(_ context.Context, _, id string) (*domain
 }
 
 func TestResolveFlowBranding(t *testing.T) {
-	v1 := &domain.Branding{ID: "brnd_v1", Layout: domain.BrandingLayoutSplit}
-	brandingV1 := domain.ReleasePointer{Kind: domain.ReleasePointerKindBranding, Handle: domain.ReleaseBrandingHandle, RevisionID: v1.ID}
+	v1 := &domain.Branding{RevisionID: "brnd_v1", Layout: domain.BrandingLayoutSplit}
+	brandingV1 := domain.ReleasePointer{Kind: domain.ReleasePointerKindBranding, Handle: domain.ReleaseBrandingHandle, RevisionID: v1.RevisionID}
 
 	t.Run("a release that pins a flow serves the pinned revision", func(t *testing.T) {
-		reader := &fakeBrandingReader{byID: map[string]*domain.Branding{v1.ID: v1}}
+		reader := &fakeBrandingReader{byID: map[string]*domain.Branding{v1.RevisionID: v1}}
 		got, err := service.ResolveFlowBranding(brandingContext(t, brandingV1), reader, "proj")
 		require.NoError(t, err)
 		assert.Equal(t, v1, got)
-		assert.Equal(t, v1.ID, reader.gotGetID)
+		assert.Equal(t, v1.RevisionID, reader.gotGetID)
 	})
 
 	t.Run("a release that pins a flow and no branding returns nil", func(t *testing.T) {
@@ -51,11 +51,11 @@ func TestResolveFlowBranding(t *testing.T) {
 		got, err := service.ResolveFlowBranding(brandingContext(t, brandingV1), reader, "proj")
 		require.EqualError(t, err, "db down")
 		assert.Nil(t, got)
-		assert.Equal(t, v1.ID, reader.gotGetID)
+		assert.Equal(t, v1.RevisionID, reader.gotGetID)
 	})
 
 	t.Run("no release is not deployed", func(t *testing.T) {
-		reader := &fakeBrandingReader{byID: map[string]*domain.Branding{v1.ID: v1}}
+		reader := &fakeBrandingReader{byID: map[string]*domain.Branding{v1.RevisionID: v1}}
 		got, err := service.ResolveFlowBranding(t.Context(), reader, "proj")
 		require.ErrorIs(t, err, domain.ErrReleaseNotDeployed(nil))
 		assert.Nil(t, got)

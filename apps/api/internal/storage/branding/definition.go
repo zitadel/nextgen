@@ -51,7 +51,7 @@ func ToDomain(projectID, id string, createdAt time.Time, definition []byte) (*do
 	}
 	return &domain.Branding{
 		ProjectID:      projectID,
-		ID:             id,
+		RevisionID:     id,
 		Layout:         def.Layout,
 		LiquidTemplate: def.LiquidTemplate,
 		LogoURL:        def.LogoURL,

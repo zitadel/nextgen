@@ -9,7 +9,7 @@ func validBranding(t *testing.T) *Branding {
 	t.Helper()
 	return &Branding{
 		ProjectID:      "proj_test",
-		ID:             "brnd_test",
+		RevisionID:     "brnd_test",
 		Layout:         BrandingLayoutCentered,
 		LiquidTemplate: `<div class="zl-shell">{% for f in fields %}<zl-field name="{{ f.name }}"></zl-field>{% endfor %}{% mandatory_gates %}</div>`,
 		LogoURL:        "https://cdn.example.com/logo.svg",
@@ -277,8 +277,8 @@ func TestNewBrandingDefaultsLayout(t *testing.T) {
 	if b.Layout != BrandingLayoutCentered {
 		t.Errorf("layout = %q, want %q", b.Layout, BrandingLayoutCentered)
 	}
-	if b.ID != "" {
-		t.Errorf("id = %q, want empty until dialect create", b.ID)
+	if b.RevisionID != "" {
+		t.Errorf("id = %q, want empty until dialect create", b.RevisionID)
 	}
 }
 

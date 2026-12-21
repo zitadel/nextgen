@@ -366,7 +366,7 @@ func emitSchemaCreated(ctx context.Context, stmts EventStatements, schema *domai
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  schema.ProjectID,
 		EntityType: "json_schema",
-		EntityID:   schema.URL,
+		EntityID:   schema.RevisionID,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(schema),
 	})
 }
@@ -377,7 +377,7 @@ func emitFlowdefCreated(ctx context.Context, stmts EventStatements, flowDef *dom
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  flowDef.ProjectID,
 		EntityType: "flow_definition",
-		EntityID:   flowDef.ID,
+		EntityID:   flowDef.RevisionID,
 		Payload:    domain.FlowdefPayloadSnapshot(flowDef),
 	})
 }

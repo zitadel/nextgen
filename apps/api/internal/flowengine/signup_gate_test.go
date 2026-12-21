@@ -36,7 +36,7 @@ func TestSignupGate_OnSuccessThatSpendsTheProof(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, started.Step.SignupRequired, "start")
 
-	defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{def.ID: def}}
+	defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{def.RevisionID: def}}
 	rejected, err := w.sm.Process(t.Context(), defs, started.State, flowengine.SubmitInput{
 		Action: flowengine.ActionSubmit,
 		Fields: map[string]any{"email": "not-an-email", "x-auth-methods#password": "correct-horse-battery-staple"},
@@ -44,7 +44,7 @@ func TestSignupGate_OnSuccessThatSpendsTheProof(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, rejected.Step.Error, "the step re-renders with its field error")
 	assert.True(t, rejected.Step.SignupRequired, "process")
-	assert.Equal(t, []string{def.ID}, defs.asked, "the gate reads the step from the definition the submission ran on")
+	assert.Equal(t, []string{def.RevisionID}, defs.asked, "the gate reads the step from the definition the submission ran on")
 
 	rendered, err := w.sm.Render(t.Context(), served(def), rejected.State)
 	require.NoError(t, err)
@@ -83,7 +83,7 @@ func TestSignupGate_PendingPasskeyRegistration(t *testing.T) {
 				ID:               "flow-1",
 				ProjectID:        testProjectID,
 				UserSchemaURL:    defaultSchemaURL,
-				DefinitionID:     def.ID,
+				DefinitionID:     def.RevisionID,
 				Purpose:          domain.FlowDefinitionPurposeLogin,
 				CurrentPurpose:   domain.FlowDefinitionPurposeLogin,
 				CurrentStep:      "register",
@@ -158,7 +158,7 @@ func TestSignupGate_EarlierRegistrationReadsNoAttempt(t *testing.T) {
 		ID:             "flow-1",
 		ProjectID:      testProjectID,
 		UserSchemaURL:  defaultSchemaURL,
-		DefinitionID:   def.ID,
+		DefinitionID:   def.RevisionID,
 		Purpose:        domain.FlowDefinitionPurposeLogin,
 		CurrentPurpose: domain.FlowDefinitionPurposeLogin,
 		CurrentStep:    "register",

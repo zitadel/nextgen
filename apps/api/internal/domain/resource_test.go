@@ -26,6 +26,23 @@ func TestResourcePrefixMatches(t *testing.T) {
 	}
 }
 
+// A revision prefix extends its resource's, so neither may match the other's ids.
+func TestRevisionPrefixesDoNotMatchTheirResource(t *testing.T) {
+	t.Parallel()
+	for resource, revision := range map[ResourcePrefix]ResourcePrefix{
+		PrefixFlowDefinition: PrefixFlowDefinitionRevision,
+		PrefixJSONSchema:     PrefixJSONSchemaRevision,
+		PrefixBranding:       PrefixBrandingRevision,
+	} {
+		if resource.Matches(revision.IDPrefix("01H")) {
+			t.Errorf("%s matches a %s id", resource, revision)
+		}
+		if revision.Matches(resource.IDPrefix("01H")) {
+			t.Errorf("%s matches a %s id", revision, resource)
+		}
+	}
+}
+
 func TestPlatformProjectID(t *testing.T) {
 	t.Parallel()
 	if PlatformProjectID != "proj_platform" {

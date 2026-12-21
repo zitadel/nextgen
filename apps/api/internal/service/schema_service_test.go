@@ -72,7 +72,7 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 	}{
 		{
 			name:    "url is taken",
-			found:   &domain.JSONSchema{URL: schemaID},
+			found:   &domain.JSONSchema{RevisionID: schemaID},
 			wantErr: domain.ErrJSONSchemaAlreadyExists(),
 		},
 		{
@@ -100,7 +100,7 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 				Transaction(gomock.Any(), gomock.Any()).
 				Return(database.NewUniqueError("json_schemas", "", errors.New("duplicate key")))
 			statements.EXPECT().
-				GetJSONSchemaByID(gomock.Any(), "proj_a", schemaID).
+				GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
 				Return(tc.found, tc.findErr)
 
 			_, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
@@ -192,7 +192,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			input:    service.ListSchemasInput{ProjectID: "proj_a"},
 			wantOpts: listSchemasOpts(20, ""),
 			result: &database.ListResult[*domain.JSONSchema]{
-				Items:      []*domain.JSONSchema{{URL: "sch_b"}, {URL: "sch_a"}},
+				Items:      []*domain.JSONSchema{{RevisionID: "sch_b"}, {RevisionID: "sch_a"}},
 				NextCursor: []byte("next"),
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
@@ -209,7 +209,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			wantOpts:      listSchemasOpts(20, ""),
 			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true},
 			result: &database.ListResult[*domain.JSONSchema]{
-				Items:      []*domain.JSONSchema{{URL: "sch_b"}},
+				Items:      []*domain.JSONSchema{{RevisionID: "sch_b"}},
 				NextCursor: []byte("next"),
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
@@ -289,7 +289,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			input:    service.ListSchemasInput{ProjectID: "proj_a"},
 			wantOpts: listSchemasOpts(20, ""),
 			result: &database.ListResult[*domain.JSONSchema]{
-				Items: []*domain.JSONSchema{{URL: "sch_a"}},
+				Items: []*domain.JSONSchema{{RevisionID: "sch_a"}},
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
 				assert.Empty(t, out.NextPageToken)
@@ -351,12 +351,12 @@ func TestSchemaService_GetSchemaUnderAnotherBuiltinBase(t *testing.T) {
 	const stored = "https://schemas.test/builtin/v1/default-human-user.json"
 
 	svc, statements := newMockedSchemaService(t)
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: stored}, nil)
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: stored}, nil)
 
 	got, err := svc.GetSchema(t.Context(), "proj_1", "", asked)
 	require.NoError(t, err)
-	assert.Equal(t, stored, got.URL)
+	assert.Equal(t, stored, got.RevisionID)
 }
 
 // Nothing under the built-in namespace is ever fetched, so creating a schema
@@ -372,17 +372,17 @@ func TestSchemaService_CreateSchemaByUrlInBuiltinNamespace(t *testing.T) {
 	t.Run("the row under the requested URL is returned", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: asked}, nil)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: asked}, nil)
 
 		got, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.NoError(t, err)
-		assert.Equal(t, asked, got.URL)
+		assert.Equal(t, asked, got.RevisionID)
 	})
 	t.Run("a row under another base is a conflict that names it", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: stored}, nil)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: stored}, nil)
 
 		_, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
@@ -393,7 +393,7 @@ func TestSchemaService_CreateSchemaByUrlInBuiltinNamespace(t *testing.T) {
 	t.Run("no row under any base is not found", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).Times(2)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).Times(2)
 
 		_, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.ErrorIs(t, err, domain.ErrJSONSchemaNotFound())
@@ -420,7 +420,7 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	objectType := "human-user"
 	schema := &domain.JSONSchema{
 		ProjectID:  "proj_1",
-		URL:        "https://schemas.example.com/schemas/user.json",
+		RevisionID: "https://schemas.example.com/schemas/user.json",
 		Kind:       domain.JSONSchemaKindUserSchema,
 		ObjectType: &objectType,
 		Schema:     []byte(`{}`),
@@ -436,5 +436,5 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, domain.EventTypeSchemaCreated, events[0].EventType)
 	require.NotNil(t, events[0].EntityID)
-	assert.Equal(t, schema.URL, *events[0].EntityID)
+	assert.Equal(t, schema.RevisionID, *events[0].EntityID)
 }

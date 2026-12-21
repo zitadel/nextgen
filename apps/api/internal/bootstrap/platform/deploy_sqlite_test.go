@@ -88,7 +88,7 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 	// platform variant, not the default (its shape is pinned in
 	// platform_schema_test.go).
 	assert.True(t, strings.HasPrefix(schemaID, "sch_"), schemaID)
-	userSchema, err := pool.Statements().GetJSONSchemaByID(ctx, domain.PlatformProjectID, schemaID)
+	userSchema, err := pool.Statements().GetJSONSchemaRevision(ctx, domain.PlatformProjectID, schemaID)
 	require.NoError(t, err)
 	assert.Equal(t, []string{schemas.PlatformDisplayNameProperty}, domain.DesignatedDisplay(userSchema.Schema))
 }

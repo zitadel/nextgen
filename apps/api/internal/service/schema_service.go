@@ -91,7 +91,7 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 			return nil, de
 		}
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
-			return nil, s.classifyCreateConflict(ctx, input.ProjectID, model.URL, err)
+			return nil, s.classifyCreateConflict(ctx, input.ProjectID, model.RevisionID, err)
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
 	}
@@ -140,7 +140,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 	// Pass the just-created payload so Resolve does not re-load (or HTTP-refetch
 	// and re-insert) the same URL inside this transaction — Spanner can surface
 	// the duplicate as a commit-time AlreadyExists otherwise.
-	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.URL, model.Schema); err != nil {
+	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.RevisionID, model.Schema); err != nil {
 		return resolveSchemaError(err)
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
@@ -148,7 +148,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  model.ProjectID,
 		EntityType: "json_schema",
-		EntityID:   model.URL,
+		EntityID:   model.RevisionID,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(model),
 	})
 }
@@ -159,7 +159,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 // insert lost the (object_type, created_at) race. An inconclusive read keeps the
 // broader of the two answers.
 func (s *SchemaService) classifyCreateConflict(ctx context.Context, projectID, schemaURL string, cause error) error {
-	_, err := s.v2Pool.Statements().GetJSONSchemaByID(ctx, projectID, schemaURL)
+	_, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, projectID, schemaURL)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
 		return domain.ErrJSONSchemaRevisionConflict().WithParent(cause)
 	}
@@ -208,10 +208,10 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 	if _, inNamespace := s.builtinBases.RelPath(strURI); inNamespace {
 		stored, err := s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), input.ProjectID, strURI)
 		if err == nil {
-			if stored.URL == strURI {
+			if stored.RevisionID == strURI {
 				return stored, nil
 			}
-			return nil, domain.ErrJSONSchemaAlreadyExists().WithDetails(fmt.Sprintf("the schema exists as %q", stored.URL))
+			return nil, domain.ErrJSONSchemaAlreadyExists().WithDetails(fmt.Sprintf("the schema exists as %q", stored.RevisionID))
 		}
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project; URLs under the built-in schema namespace are never fetched", strURI))
@@ -229,7 +229,7 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
 	}
 
-	return s.v2Pool.Statements().GetJSONSchemaByID(ctx, input.ProjectID, strURI)
+	return s.v2Pool.Statements().GetJSONSchemaRevision(ctx, input.ProjectID, strURI)
 }
 
 // createSchemaByURL resolves and stores a schema-url entry on stmts.
@@ -292,7 +292,7 @@ func (s *SchemaService) resolveOrCreateSchemaURL(
 	if err := s.createSchemaByURL(ctx, stmts, projectID, schemaURL); err != nil {
 		return nil, err
 	}
-	return stmts.GetJSONSchemaByID(ctx, projectID, schemaURL)
+	return stmts.GetJSONSchemaRevision(ctx, projectID, schemaURL)
 }
 
 // matchingSchemaByObjectType returns the newest revision of objectType whose

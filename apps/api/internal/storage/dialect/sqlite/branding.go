@@ -24,7 +24,7 @@ func newBrandingStatements(client queryExecutor) brandingStatements {
 
 // CreateBranding implements [service.BrandingStatements].
 func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.Branding) error {
-	if err := ensureManagedID(&entity.ID, domain.PrefixBranding); err != nil {
+	if err := ensureManagedID(&entity.RevisionID, domain.PrefixBranding); err != nil {
 		return err
 	}
 	raw, err := branding.Marshal(entity)
@@ -38,17 +38,17 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 	now := nowUnixNano()
 	return withTransaction(ctx, b.client, func(ctx context.Context, tx queryExecutor) error {
 		var createdNano int64
-		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.ID, defArg, now).Scan(&createdNano); err != nil {
+		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.RevisionID, defArg, now).Scan(&createdNano); err != nil {
 			return wrapError(err)
 		}
 		entity.CreatedAt = timeFromUnixNano(createdNano)
 		rsi := newResourceScopeStatements(tx)
-		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindBranding, entity.ProjectID, entity.ID))
+		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindBranding, entity.ProjectID, entity.RevisionID))
 	})
 }
 
-// GetBrandingByID implements [service.BrandingStatements].
-func (b brandingStatements) GetBrandingByID(ctx context.Context, projectID, id string) (*domain.Branding, error) {
+// GetBrandingRevision implements [service.BrandingStatements].
+func (b brandingStatements) GetBrandingRevision(ctx context.Context, projectID, id string) (*domain.Branding, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, brandingQuery, &database.ListOptions[domain.BrandingField]{
 		Filter: database.And(

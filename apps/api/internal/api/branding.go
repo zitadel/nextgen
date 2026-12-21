@@ -59,8 +59,8 @@ func (h *Handler) ListBranding(ctx context.Context, params api.ListBrandingParam
 	resp := api.ListBrandingResponse{Branding: make([]api.BrandingRevisionSummary, len(result.Items))}
 	for i, b := range result.Items {
 		resp.Branding[i] = api.BrandingRevisionSummary{
-			ID:         b.ID,
-			RevisionID: b.ID,
+			ID:         b.RevisionID,
+			RevisionID: b.RevisionID,
 			CreatedAt:  b.CreatedAt,
 		}
 	}
@@ -113,9 +113,9 @@ func defaultBranding() api.Branding {
 
 func brandingRevisionResponse(b *domain.Branding) *api.BrandingRevisionResponse {
 	return &api.BrandingRevisionResponse{
-		ID: b.ID,
+		ID: b.RevisionID,
 		// A stored row is one revision with its own id, so the id is the revision's too.
-		RevisionID: b.ID,
+		RevisionID: b.RevisionID,
 		CreatedAt:  b.CreatedAt,
 		Branding:   toAPIBranding(b),
 	}

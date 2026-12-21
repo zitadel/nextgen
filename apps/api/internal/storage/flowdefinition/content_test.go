@@ -20,7 +20,7 @@ func TestContent_TransitionRoundTrip_PreservesActionAndPurpose(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	def := &domain.FlowDefinition{
 		ProjectID:  "proj-1",
-		ID:         "flow-1",
+		RevisionID: "flow-1",
 		Name:       "combined",
 		UserSchema: "https://tenant.com/schemas/user.json",
 		Purposes: map[domain.FlowDefinitionPurpose]string{
@@ -62,7 +62,7 @@ func TestContent_TransitionRoundTrip_PreservesActionAndPurpose(t *testing.T) {
 	require.NoError(t, err)
 
 	got, err := flowdefinition.ToDomain(
-		def.ProjectID, def.ID, def.Name, def.SchemaVersion,
+		def.ProjectID, def.RevisionID, def.Name, def.SchemaVersion,
 		now, now, raw,
 	)
 	require.NoError(t, err)
@@ -126,7 +126,7 @@ func TestContent_SSOProvidersRoundTrip_StoresSlugs(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	def := &domain.FlowDefinition{
 		ProjectID:  "proj-1",
-		ID:         "flow-1",
+		RevisionID: "flow-1",
 		Name:       "login",
 		UserSchema: "https://tenant.com/schemas/user.json",
 		Purposes: map[domain.FlowDefinitionPurpose]string{
@@ -149,7 +149,7 @@ func TestContent_SSOProvidersRoundTrip_StoresSlugs(t *testing.T) {
 	assert.Contains(t, string(raw), `"sso_providers":["google","corp_idp"]`)
 
 	got, err := flowdefinition.ToDomain(
-		def.ProjectID, def.ID, def.Name, "1",
+		def.ProjectID, def.RevisionID, def.Name, "1",
 		now, now, raw,
 	)
 	require.NoError(t, err)

@@ -108,7 +108,7 @@ func (s *BrandingService) createBranding(ctx context.Context, stmts AllStatement
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  entity.ProjectID,
 		EntityType: "branding",
-		EntityID:   entity.ID,
+		EntityID:   entity.RevisionID,
 		Payload: domain.BrandingPayload{
 			Layout:  entity.Layout,
 			LogoURL: entity.LogoURL,
@@ -190,7 +190,7 @@ func (s *BrandingService) get(ctx context.Context, projectID, id string, fill bo
 		return entity, nil
 	}
 
-	entity, err := s.v2Pool.Statements().GetBrandingByID(ctx, projectID, id)
+	entity, err := s.v2Pool.Statements().GetBrandingRevision(ctx, projectID, id)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrBrandingNotFound()

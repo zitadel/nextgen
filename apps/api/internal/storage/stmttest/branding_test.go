@@ -33,7 +33,7 @@ func ensureBrandingProject(t *testing.T, stmts service.AllStatements, projectID 
 func sampleBranding(projectID, id string) *domain.Branding {
 	return &domain.Branding{
 		ProjectID:      projectID,
-		ID:             id,
+		RevisionID:     id,
 		Layout:         domain.BrandingLayoutSplit,
 		LiquidTemplate: `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`,
 		LogoURL:        "https://cdn.example.com/logo.svg",
@@ -52,11 +52,11 @@ func TestBrandingStatements_CreateAndGet(t *testing.T) {
 		assert.False(t, entity.CreatedAt.IsZero())
 		assert.WithinDuration(t, time.Now(), entity.CreatedAt, 5*time.Second)
 
-		got, err := d.stmts.GetBrandingByID(t.Context(), projectID, brandingID)
+		got, err := d.stmts.GetBrandingRevision(t.Context(), projectID, brandingID)
 		require.NoError(t, err)
 
 		assert.Equal(t, entity.ProjectID, got.ProjectID)
-		assert.Equal(t, entity.ID, got.ID)
+		assert.Equal(t, entity.RevisionID, got.RevisionID)
 		assert.Equal(t, entity.Layout, got.Layout)
 		assert.Equal(t, entity.LiquidTemplate, got.LiquidTemplate)
 		assert.Equal(t, entity.LogoURL, got.LogoURL)
@@ -73,12 +73,12 @@ func TestBrandingStatements_Create_EmptyIDAssigned(t *testing.T) {
 
 		entity := sampleBranding(projectID, "")
 		require.NoError(t, d.stmts.CreateBranding(t.Context(), entity))
-		require.NotEmpty(t, entity.ID)
-		assert.True(t, strings.HasPrefix(entity.ID, string(domain.PrefixBranding)+"_"))
+		require.NotEmpty(t, entity.RevisionID)
+		assert.True(t, strings.HasPrefix(entity.RevisionID, string(domain.PrefixBranding)+"_"))
 
-		got, err := d.stmts.GetBrandingByID(t.Context(), projectID, entity.ID)
+		got, err := d.stmts.GetBrandingRevision(t.Context(), projectID, entity.RevisionID)
 		require.NoError(t, err)
-		assert.Equal(t, entity.ID, got.ID)
+		assert.Equal(t, entity.RevisionID, got.RevisionID)
 	})
 }
 
@@ -97,14 +97,14 @@ func TestBrandingStatements_ListNewestFirst(t *testing.T) {
 		got, err := d.stmts.ListBrandings(unfilteredListCtx(t), branding.ListOptions(projectID, 0))
 		require.NoError(t, err)
 		require.Len(t, got.Items, 2)
-		assert.Equal(t, "brnd-002", got.Items[0].ID)
+		assert.Equal(t, "brnd-002", got.Items[0].RevisionID)
 		assert.Equal(t, second.LiquidTemplate, got.Items[0].LiquidTemplate)
-		assert.Equal(t, "brnd-001", got.Items[1].ID)
+		assert.Equal(t, "brnd-001", got.Items[1].RevisionID)
 
 		latest, err := d.stmts.ListBrandings(unfilteredListCtx(t), branding.ListOptions(projectID, 1))
 		require.NoError(t, err)
 		require.Len(t, latest.Items, 1)
-		assert.Equal(t, "brnd-002", latest.Items[0].ID)
+		assert.Equal(t, "brnd-002", latest.Items[0].RevisionID)
 	})
 }
 
@@ -124,7 +124,7 @@ func TestBrandingStatements_Get_NotFound(t *testing.T) {
 		projectID, brandingID := uniqueBrandingIDs(t)
 		ensureBrandingProject(t, d.stmts, projectID)
 
-		_, err := d.stmts.GetBrandingByID(t.Context(), projectID, brandingID)
+		_, err := d.stmts.GetBrandingRevision(t.Context(), projectID, brandingID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }

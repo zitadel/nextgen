@@ -112,7 +112,7 @@ func (b BuiltinSchemaBases) Equivalents(schemaURL string) []string {
 
 // JSONSchemaGetter reads one of a project's schemas by URL or minted id.
 type JSONSchemaGetter interface {
-	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*JSONSchema, error)
+	GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*JSONSchema, error)
 }
 
 // GetJSONSchema reads a project's schema by URL: the row stored under
@@ -126,7 +126,7 @@ func (b BuiltinSchemaBases) GetJSONSchema(ctx context.Context, store JSONSchemaG
 	var err error
 	for _, candidate := range b.Equivalents(schemaURL) {
 		var schema *JSONSchema
-		schema, err = store.GetJSONSchemaByID(ctx, projectID, candidate)
+		schema, err = store.GetJSONSchemaRevision(ctx, projectID, candidate)
 		if err == nil {
 			return schema, nil
 		}
@@ -137,7 +137,7 @@ func (b BuiltinSchemaBases) GetJSONSchema(ctx context.Context, store JSONSchemaG
 	return nil, err
 }
 
-// WithBuiltinSchemaAliases wraps store so that GetJSONSchemaByID follows
+// WithBuiltinSchemaAliases wraps store so that GetJSONSchemaRevision follows
 // [BuiltinSchemaBases.GetJSONSchema].
 func WithBuiltinSchemaAliases(store JSONSchemaStore, bases BuiltinSchemaBases) JSONSchemaStore {
 	return builtinAliasingStore{JSONSchemaStore: store, bases: bases}
@@ -148,7 +148,7 @@ type builtinAliasingStore struct {
 	bases BuiltinSchemaBases
 }
 
-func (s builtinAliasingStore) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*JSONSchema, error) {
+func (s builtinAliasingStore) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*JSONSchema, error) {
 	return s.bases.GetJSONSchema(ctx, s.JSONSchemaStore, projectID, schemaID)
 }
 

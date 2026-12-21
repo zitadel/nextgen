@@ -196,12 +196,12 @@ func TestShippedFlowsUnderMFA(t *testing.T) {
 		require.NoError(t, err)
 		definition, err := fromDocument(document, "https://example.com", "proj_mfa_round_trip")
 		require.NoError(t, err)
-		definition.ID = "flowdef_1"
+		definition.RevisionID = "flowdef_1"
 		schema, err := os.ReadFile(filepath.Join(defaults, schemaPath))
 		require.NoError(t, err)
 		return domain.ValidateRelease(domain.ReleaseContent{
 			Policies:        policies,
-			Schemas:         []*domain.JSONSchema{{URL: "sch_1", ObjectType: new(definition.UserSchema), Schema: schema}},
+			Schemas:         []*domain.JSONSchema{{RevisionID: "sch_1", ObjectType: new(definition.UserSchema), Schema: schema}},
 			FlowDefinitions: []*domain.FlowDefinition{definition},
 		})
 	}

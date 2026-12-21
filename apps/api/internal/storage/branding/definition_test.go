@@ -14,7 +14,7 @@ import (
 func TestMarshalAndToDomain(t *testing.T) {
 	in := &domain.Branding{
 		ProjectID:      "proj_1",
-		ID:             "brnd_1",
+		RevisionID:     "brnd_1",
 		Layout:         domain.BrandingLayoutSplit,
 		LiquidTemplate: `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`,
 		LogoURL:        "https://cdn.example.com/logo.svg",
@@ -43,7 +43,7 @@ func TestMarshalAndToDomain(t *testing.T) {
 	raw, err := branding.Marshal(in)
 	require.NoError(t, err)
 
-	got, err := branding.ToDomain(in.ProjectID, in.ID, in.CreatedAt, raw)
+	got, err := branding.ToDomain(in.ProjectID, in.RevisionID, in.CreatedAt, raw)
 	require.NoError(t, err)
 	assert.Equal(t, in, got)
 }

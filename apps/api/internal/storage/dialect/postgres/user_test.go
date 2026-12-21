@@ -26,9 +26,9 @@ func TestUserStatements_embeddedTeamsUTCOffUTCSession(t *testing.T) {
 	projectID, schemaURL := "proj-user-tz-"+suffix, "https://schemas.test/users/"+suffix+".json"
 	ensureTestProject(t, projectID)
 	require.NoError(t, testPool.CreateJSONSchema(ctx, &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Schema:    []byte(`{}`),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Schema:     []byte(`{}`),
 	}))
 	team := newTestTeam(projectID, "team-tz-"+suffix)
 	require.NoError(t, testPool.CreateTeam(ctx, team))

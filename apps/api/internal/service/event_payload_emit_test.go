@@ -322,8 +322,8 @@ func TestCreateUserAction_EventPayloadAttributeKeys(t *testing.T) {
 		}
 	}`)
 	schemaStore.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: schemaJSON}, nil)
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: schemaURL, Schema: schemaJSON}, nil)
 
 	action := service.NewCreateUserAction(service.CreateUserInput{
 		ProjectID: "proj_1",
@@ -376,8 +376,8 @@ func TestCreateUserAction_RecordsTheTeamMembership(t *testing.T) {
 
 	schemaURL := "https://example.test/schema.json"
 	schemaStore.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: []byte(`{
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: schemaURL, Schema: []byte(`{
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
 			"type": "object",
 			"properties": {"givenName": {"type": "string"}}
@@ -439,8 +439,8 @@ func TestPatchUserAction_EventPayloadAttributeKeys(t *testing.T) {
 	stmts.EXPECT().GetUserUniqueAttributeScopes(gomock.Any(), "proj_1", "user_1").
 		Return(map[domain.AttributeKey]string{}, nil)
 	schemaStore.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: schemaJSON}, nil)
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: schemaURL, Schema: schemaJSON}, nil)
 
 	action := service.NewPatchUserAction(service.PatchUserInput{
 		ProjectID: "proj_1",
@@ -648,7 +648,7 @@ func TestBrandingCreate_EventPayloadURLs(t *testing.T) {
 	)
 	statements.EXPECT().CreateBranding(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, b *domain.Branding) error {
-			b.ID = "brnd_1"
+			b.RevisionID = "brnd_1"
 			return nil
 		},
 	)

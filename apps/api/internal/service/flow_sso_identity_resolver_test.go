@@ -130,8 +130,8 @@ func (f *ssoResolverFixture) expectParked(attempt *domain.AuthAttempt, link *dom
 // the flow's: each id maps to the objectType it is a revision of.
 func (f *ssoResolverFixture) expectObjectTypes(objectTypes map[string]string) {
 	for schemaURL, objectType := range objectTypes {
-		f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, schemaURL).
-			Return(&domain.JSONSchema{ProjectID: ssoProjectID, URL: schemaURL, ObjectType: &objectType}, nil)
+		f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, schemaURL).
+			Return(&domain.JSONSchema{ProjectID: ssoProjectID, RevisionID: schemaURL, ObjectType: &objectType}, nil)
 	}
 }
 
@@ -139,8 +139,8 @@ func (f *ssoResolverFixture) expectObjectTypes(objectTypes map[string]string) {
 // schema read and the user insert. It returns the insert for ordering.
 func (f *ssoResolverFixture) expectCreateUser(createErr error) *servicemocks.MockAllStatementsCreateUserCall {
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_new", nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, ssoSchemaURL).
-		Return(&domain.JSONSchema{ProjectID: ssoProjectID, URL: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, ssoSchemaURL).
+		Return(&domain.JSONSchema{ProjectID: ssoProjectID, RevisionID: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
 	createUser := f.stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Return(createErr)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 		f.events = append(f.events, ev)
@@ -434,7 +434,7 @@ func TestFlowSSOIdentityResolver_LoadParked_UnknownUserSchemaIsInternal(t *testi
 	f := newSSOResolverFixture(t)
 	f.expectParked(parkedAttempt(parkedResult()), &domain.IDPIdentityLink{ID: "idplink-1", UserID: "user-1"}, nil)
 	f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{ID: "user-1", SchemaURL: "sch_gone"}, nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, "sch_gone").Return(nil, database.NewNoRowFoundError(nil))
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, "sch_gone").Return(nil, database.NewNoRowFoundError(nil))
 
 	_, err := f.resolver.LoadParked(t.Context(), loadInput())
 	var domErr domain.Error
@@ -449,7 +449,7 @@ func TestFlowSSOIdentityResolver_LoadParked_SchemaReadErrorFails(t *testing.T) {
 	f := newSSOResolverFixture(t)
 	f.expectParked(parkedAttempt(parkedResult()), &domain.IDPIdentityLink{ID: "idplink-1", UserID: "user-1"}, nil)
 	f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{ID: "user-1", SchemaURL: "sch_older"}, nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, "sch_older").Return(nil, boom)
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, "sch_older").Return(nil, boom)
 
 	_, err := f.resolver.LoadParked(t.Context(), loadInput())
 	require.ErrorIs(t, err, boom)
@@ -909,8 +909,8 @@ func TestFlowSSOIdentityResolver_CreateLinked_InvalidUserNamesLocations(t *testi
 	t.Parallel()
 	f := newSSOResolverFixture(t)
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_new", nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, ssoSchemaURL).
-		Return(&domain.JSONSchema{ProjectID: ssoProjectID, URL: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, ssoSchemaURL).
+		Return(&domain.JSONSchema{ProjectID: ssoProjectID, RevisionID: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
 	in := createInput()
 	in.Attributes = map[string]any{"email": map[string]any{"address": "secret-value"}}
 
@@ -938,7 +938,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_InvalidUserWithoutCause(t *testing
 	t.Parallel()
 	f := newSSOResolverFixture(t)
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_new", nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, ssoSchemaURL).
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, ssoSchemaURL).
 		Return(nil, database.NewNoRowFoundError(nil))
 
 	_, err := f.resolver.CreateLinked(t.Context(), createInput())
@@ -990,8 +990,8 @@ func TestFlowSSOIdentityResolver_CreateLinked_SettledRowWritesNothing(t *testing
 	f := newSSOResolverFixture(t)
 	f.inTransaction(t)
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_new", nil)
-	f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, ssoSchemaURL).
-		Return(&domain.JSONSchema{ProjectID: ssoProjectID, URL: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
+	f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, ssoSchemaURL).
+		Return(&domain.JSONSchema{ProjectID: ssoProjectID, RevisionID: ssoSchemaURL, Schema: []byte(ssoUserSchema)}, nil)
 	f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(domain.ErrSSOStateInvalid())
 	f.stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().CreateIDPIdentityLink(gomock.Any(), gomock.Any()).Times(0)
@@ -1084,7 +1084,7 @@ func TestFlowSSOIdentityResolver_FindUniqueOwner(t *testing.T) {
 				Return(tc.user, tc.err)
 			f.expectObjectTypes(tc.objectTypes)
 			if tc.schemaErr != nil {
-				f.schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), ssoProjectID, tc.user.SchemaURL).Return(nil, tc.schemaErr)
+				f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, tc.user.SchemaURL).Return(nil, tc.schemaErr)
 			}
 
 			got, err := f.resolver.FindUniqueOwner(t.Context(), ssoProjectID, ssoSchemaURL, "email", "alice@example.com")

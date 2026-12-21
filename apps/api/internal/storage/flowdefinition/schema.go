@@ -30,7 +30,7 @@ var Schema = database.NewSchema(map[domain.FlowDefinitionField]database.FieldBin
 	},
 	domain.FlowDefinitionFieldID: {
 		SQLName:  "id",
-		Accessor: func(d *domain.FlowDefinition) any { return d.ID },
+		Accessor: func(d *domain.FlowDefinition) any { return d.RevisionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldName: {

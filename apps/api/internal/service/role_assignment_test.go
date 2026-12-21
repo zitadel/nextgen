@@ -270,10 +270,10 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			expectClaimedProject(s, "proj_customer")
 			s.EXPECT().ListJSONSchemas(gomock.Any(), userSchemaListFilter(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 				Items: []*domain.JSONSchema{{
-					ProjectID: grantPlatformProjID,
-					URL:       "https://s/human",
-					Kind:      domain.JSONSchemaKindUserSchema,
-					Schema:    []byte(schemaDoc),
+					ProjectID:  grantPlatformProjID,
+					RevisionID: "https://s/human",
+					Kind:       domain.JSONSchemaKindUserSchema,
+					Schema:     []byte(schemaDoc),
 				}},
 			}, nil)
 			s.EXPECT().GetUser(gomock.Any(), userLocatorFilter(true), gomock.Any()).Return(&domain.User{
@@ -393,16 +393,16 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			s.EXPECT().ListJSONSchemas(gomock.Any(), userSchemaListFilter(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 				Items: []*domain.JSONSchema{
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/human",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(`{"x-identifier":"email"}`),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/human",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(`{"x-identifier":"email"}`),
 					},
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/admin",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(`{"x-identifier":"username"}`),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/admin",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(`{"x-identifier":"username"}`),
 					},
 				},
 			}, nil)
@@ -429,16 +429,16 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			s.EXPECT().ListJSONSchemas(gomock.Any(), userSchemaListFilter(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 				Items: []*domain.JSONSchema{
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/human",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(schemaDoc),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/human",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(schemaDoc),
 					},
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/machine",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(`{"properties":{"email":{"type":"string","x-unique":"project"}}}`),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/machine",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(`{"properties":{"email":{"type":"string","x-unique":"project"}}}`),
 					},
 				},
 			}, nil)
@@ -481,16 +481,16 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			s.EXPECT().ListJSONSchemas(gomock.Any(), userSchemaListFilter(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 				Items: []*domain.JSONSchema{
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/human",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(schemaDoc),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/human",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(schemaDoc),
 					},
 					{
-						ProjectID: grantPlatformProjID,
-						URL:       "https://s/admin",
-						Kind:      domain.JSONSchemaKindUserSchema,
-						Schema:    []byte(schemaDoc),
+						ProjectID:  grantPlatformProjID,
+						RevisionID: "https://s/admin",
+						Kind:       domain.JSONSchemaKindUserSchema,
+						Schema:     []byte(schemaDoc),
 					},
 				},
 			}, nil)
@@ -1031,10 +1031,10 @@ func schemaURLEquals(t *testing.T, filter database.Filter[domain.UserField]) []s
 func expectIdentifierSchema(s *servicemocks.MockAllStatements, schemaDoc string) {
 	s.EXPECT().ListJSONSchemas(gomock.Any(), userSchemaListFilter(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
 		Items: []*domain.JSONSchema{{
-			ProjectID: grantPlatformProjID,
-			URL:       "https://s/human",
-			Kind:      domain.JSONSchemaKindUserSchema,
-			Schema:    []byte(schemaDoc),
+			ProjectID:  grantPlatformProjID,
+			RevisionID: "https://s/human",
+			Kind:       domain.JSONSchemaKindUserSchema,
+			Schema:     []byte(schemaDoc),
 		}},
 	}, nil)
 }

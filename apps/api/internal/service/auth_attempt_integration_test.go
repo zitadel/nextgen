@@ -120,7 +120,7 @@ func TestAuthAttemptService_StaleReadCannotChangeTheUser_integration(t *testing.
 	objectType := "user"
 	schema := &domain.JSONSchema{
 		ProjectID:  projectID,
-		URL:        registrationTestSchemaURL,
+		RevisionID: registrationTestSchemaURL,
 		ObjectType: &objectType,
 		Kind:       domain.JSONSchemaKindUserSchema,
 		Schema: []byte(`{
@@ -160,7 +160,7 @@ func TestAuthAttemptService_StaleReadCannotChangeTheUser_integration(t *testing.
 		ChallengeID: challenge.GetID(),
 		Proof: service.UserProof{
 			AttributeName: "email",
-			UserSchemaURL: schema.URL,
+			UserSchemaURL: schema.RevisionID,
 			LoginName:     "other@example.com",
 		},
 	})

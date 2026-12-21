@@ -178,7 +178,7 @@ func (s *flowService) Resolve(ctx context.Context, req ResolveFlowRequest) (_ *d
 		if !ok {
 			return nil, domain.ErrFlowDefinitionNotFound()
 		}
-		def, err := s.v2Pool.Statements().GetFlowDefinitionByID(ctx, req.ProjectID, pin.RevisionID)
+		def, err := s.v2Pool.Statements().GetFlowDefinitionRevision(ctx, req.ProjectID, pin.RevisionID)
 		if err != nil {
 			if isNoRowFound(err) {
 				return nil, domain.ErrFlowDefinitionNotFound()
@@ -265,7 +265,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	userSchema, schemaErr := resolveUserSchema(ctx, s.v2Pool.Statements(), s.builtinBases, req.Definition.ProjectID, req.Definition.UserSchema)
 	if schemaErr != nil {
 		return flowengine.StepResult{}, domain.ErrInternal(schemaErr).WithMessage(
-			fmt.Sprintf("failed to resolve user schema %q of flow definition %s", req.Definition.UserSchema, req.Definition.ID))
+			fmt.Sprintf("failed to resolve user schema %q of flow definition %s", req.Definition.UserSchema, req.Definition.RevisionID))
 	}
 
 	// Mint and stamp before the state machine so Path B emits during Start
@@ -289,7 +289,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		Definition:    req.Definition,
 		Purpose:       req.Purpose,
 		RedirectURI:   req.RedirectURI,
-		UserSchemaURL: userSchema.URL,
+		UserSchemaURL: userSchema.RevisionID,
 		UserSchemaRaw: userSchema.Schema,
 		CorrelationID: correlationID,
 		LoginHint:     req.LoginHint,
@@ -310,7 +310,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin && req.AuthRequest.ClientIdentityAssured &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
-			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), s.requirements, req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), s.requirements, req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.RevisionID, time.Now())
 			if err != nil {
 				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
 			}
@@ -542,5 +542,5 @@ type flowDefinitions struct {
 }
 
 func (d flowDefinitions) Definition(ctx context.Context, id string) (*domain.FlowDefinition, error) {
-	return d.pool.Statements().GetFlowDefinitionByID(ctx, d.projectID, id)
+	return d.pool.Statements().GetFlowDefinitionRevision(ctx, d.projectID, id)
 }

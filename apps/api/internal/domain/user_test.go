@@ -464,7 +464,7 @@ func TestCheckUserSchemaMigration(t *testing.T) {
 	t.Parallel()
 
 	schema := func(url string, objectType *string) *domain.JSONSchema {
-		return &domain.JSONSchema{ProjectID: "proj_1", URL: url, ObjectType: objectType}
+		return &domain.JSONSchema{ProjectID: "proj_1", RevisionID: url, ObjectType: objectType}
 	}
 	humanV1 := schema("https://example.test/human/v1.json", new("human-user"))
 	humanV2 := schema("https://example.test/human/v2.json", new("human-user"))

@@ -198,7 +198,7 @@ type FlowDefinitionQueryOptions struct {
 type FlowDefinitionStatements interface {
 	Statements
 	CreateFlowDefinition(ctx context.Context, entity *domain.FlowDefinition) error
-	GetFlowDefinitionByID(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
+	GetFlowDefinitionRevision(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
 	ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error)
 	DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error
 }
@@ -251,7 +251,7 @@ type JSONSchemaQueryOptions struct {
 type JSONSchemaStatements interface {
 	Statements
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
-	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
+	GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
 	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
 	// sharing the object_type of schemaID in projectID, in a single query.
 	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
@@ -1004,7 +1004,7 @@ type UserRecoveryCodesStatements interface {
 type BrandingStatements interface {
 	Statements
 	CreateBranding(ctx context.Context, entity *domain.Branding) error
-	GetBrandingByID(ctx context.Context, projectID, id string) (*domain.Branding, error)
+	GetBrandingRevision(ctx context.Context, projectID, id string) (*domain.Branding, error)
 	ListBrandings(ctx context.Context, filter *database.ListOptions[domain.BrandingField]) (*database.ListResult[*domain.Branding], error)
 }
 

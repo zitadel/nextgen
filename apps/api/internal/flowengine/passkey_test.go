@@ -44,7 +44,7 @@ func passkeyLoginDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey",
+		RevisionID: "def-passkey",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "authenticate",
@@ -193,7 +193,7 @@ func TestFlowStateMachine_Process_NavigateToIdentifierAfterRefusedPasskeyStartsN
 	show := domain.FlowStepCompleteShow
 	def := &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-fallback",
+		RevisionID: "def-passkey-fallback",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "authenticate",
@@ -295,7 +295,7 @@ func passkeyAbandonDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-abandon",
+		RevisionID: "def-passkey-abandon",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "authenticate",
@@ -371,7 +371,7 @@ func passkeyIdentifierLoginDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-identifier",
+		RevisionID: "def-passkey-identifier",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "authenticate",
@@ -564,7 +564,7 @@ func passkeyRegisterDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-reg",
+		RevisionID: "def-passkey-reg",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "register",
@@ -588,7 +588,7 @@ func passkeyRegisterAfterIdentifierDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-reg-with-identifier",
+		RevisionID: "def-passkey-reg-with-identifier",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRegister: "identify",
@@ -622,7 +622,7 @@ func passkeyRegisterAfterUsernameAndEmailDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-reg-with-username-and-email",
+		RevisionID: "def-passkey-reg-with-username-and-email",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRegister: "identify",

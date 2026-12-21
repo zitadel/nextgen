@@ -179,13 +179,13 @@ func releaseVariableNames(ctx context.Context, stmts AllStatements, projectID st
 func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID string, pointer domain.ReleasePointer) ([]byte, error) {
 	switch pointer.Kind {
 	case domain.ReleasePointerKindSchema:
-		schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pointer.RevisionID)
+		schema, err := stmts.GetJSONSchemaRevision(ctx, projectID, pointer.RevisionID)
 		if err != nil {
 			return nil, revisionReadError(err)
 		}
 		return schema.Schema, nil
 	case domain.ReleasePointerKindFlowDefinition:
-		definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, pointer.RevisionID)
+		definition, err := stmts.GetFlowDefinitionRevision(ctx, projectID, pointer.RevisionID)
 		if err != nil {
 			return nil, revisionReadError(err)
 		}
@@ -213,7 +213,7 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 		}
 		return revision.Config, nil
 	case domain.ReleasePointerKindBranding:
-		branding, err := stmts.GetBrandingByID(ctx, projectID, pointer.RevisionID)
+		branding, err := stmts.GetBrandingRevision(ctx, projectID, pointer.RevisionID)
 		if err != nil {
 			return nil, revisionReadError(err)
 		}

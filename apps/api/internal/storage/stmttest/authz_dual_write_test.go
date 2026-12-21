@@ -144,9 +144,9 @@ func TestJSONSchemaStatements_CreateDelete_DualWriteResourceScope(t *testing.T) 
 		projectID := ensureProject(t, d.stmts)
 		schemaURL := "sch_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-			ProjectID: projectID,
-			URL:       schemaURL,
-			Schema:    []byte(`{"type":"object"}`),
+			ProjectID:  projectID,
+			RevisionID: schemaURL,
+			Schema:     []byte(`{"type":"object"}`),
 		}))
 
 		scope, err := d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectID, schemaURL)
@@ -174,14 +174,14 @@ func TestJSONSchemaStatements_SharedPublicURL_ScopedPerProject(t *testing.T) {
 		projectB := ensureProject(t, d.stmts)
 
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-			ProjectID: projectA,
-			URL:       sharedURL,
-			Schema:    []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
+			ProjectID:  projectA,
+			RevisionID: sharedURL,
+			Schema:     []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
 		}))
 		require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-			ProjectID: projectB,
-			URL:       sharedURL,
-			Schema:    []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
+			ProjectID:  projectB,
+			RevisionID: sharedURL,
+			Schema:     []byte(`{"type":"object","$id":"` + sharedURL + `"}`),
 		}))
 
 		scopeA, err := d.stmts.GetResourceScopeInProject(t.Context(), domain.ResourceKindSchema, projectA, sharedURL)

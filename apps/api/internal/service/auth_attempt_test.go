@@ -1454,8 +1454,8 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 	}
 	schema := func(id, document string) func(*mocks.MockAllStatements) {
 		return func(stmts *mocks.MockAllStatements) {
-			stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", id).
-				Return(&domain.JSONSchema{URL: id, ObjectType: new(schemaHandle), Schema: []byte(document)}, nil)
+			stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", id).
+				Return(&domain.JSONSchema{RevisionID: id, ObjectType: new(schemaHandle), Schema: []byte(document)}, nil)
 		}
 	}
 	user := func(stmts *mocks.MockAllStatements) {
@@ -1535,8 +1535,8 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
 				func(stmts *mocks.MockAllStatements) {
-					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
-						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(passkeyOnly)}, nil)
+					stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", pinnedSchema).Times(2).
+						Return(&domain.JSONSchema{RevisionID: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(passkeyOnly)}, nil)
 				},
 			},
 			want: "required",
@@ -1550,8 +1550,8 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
 				func(stmts *mocks.MockAllStatements) {
-					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
-						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(withPassword)}, nil)
+					stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", pinnedSchema).Times(2).
+						Return(&domain.JSONSchema{RevisionID: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(withPassword)}, nil)
 				},
 			},
 			want: "preferred",
@@ -1668,7 +1668,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			releaseID: releaseID,
 			withUser:  true,
 			expect: []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaEnabled), user, schema(userSchemaID, passkeyOnly), func(stmts *mocks.MockAllStatements) {
-				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Return(nil, readErr)
+				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj", pinnedSchema).Return(nil, readErr)
 			}},
 			wantErr: domain.ErrInternal(nil),
 		},

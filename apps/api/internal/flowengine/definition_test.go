@@ -52,32 +52,32 @@ func TestActiveDefinition_RoutingAndRenderingFollowTheState(t *testing.T) {
 		t.Parallel()
 		w := newFlowTestWorld(t)
 		w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).Times(0)
-		defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{active.ID: active, other.ID: other}}
+		defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{active.RevisionID: active, other.RevisionID: other}}
 
-		completed, err := w.sm.Process(t.Context(), defs, onStep2(active.ID), flowengine.SubmitInput{Action: "go"})
+		completed, err := w.sm.Process(t.Context(), defs, onStep2(active.RevisionID), flowengine.SubmitInput{Action: "go"})
 		require.NoError(t, err)
 		assert.Equal(t, "done", completed.Step.Name)
 		assert.NotNil(t, completed.Step.Complete)
 
-		moved, err := w.sm.Process(t.Context(), defs, onStep2(other.ID), flowengine.SubmitInput{Action: "go"})
+		moved, err := w.sm.Process(t.Context(), defs, onStep2(other.RevisionID), flowengine.SubmitInput{Action: "go"})
 		require.NoError(t, err)
 		assert.Equal(t, "step3", moved.Step.Name)
-		assert.Equal(t, []string{active.ID, other.ID}, defs.asked)
+		assert.Equal(t, []string{active.RevisionID, other.RevisionID}, defs.asked)
 	})
 
 	t.Run("render", func(t *testing.T) {
 		t.Parallel()
 		w := newFlowTestWorld(t)
 		w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
-		defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{active.ID: active, other.ID: other}}
+		defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{active.RevisionID: active, other.RevisionID: other}}
 
-		state := onStep2(other.ID)
+		state := onStep2(other.RevisionID)
 		state.CurrentStep = "step3"
 		rendered, err := w.sm.Render(t.Context(), defs, state)
 		require.NoError(t, err)
 		assert.Equal(t, "step3", rendered.Step.Name)
 
-		state = onStep2(active.ID)
+		state = onStep2(active.RevisionID)
 		state.CurrentStep = "step3"
 		_, err = w.sm.Render(t.Context(), defs, state)
 		require.ErrorIs(t, err, domain.ErrFlowIntegrity(), "the active definition has no step3")

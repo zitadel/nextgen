@@ -23,13 +23,13 @@ func newJSONSchemaStatements(client queryExecutor) jsonSchemaStatements {
 
 // CreateJSONSchema implements [service.JSONSchemaStatements].
 func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *domain.JSONSchema) error {
-	if err := ensureManagedID(&schema.URL, domain.PrefixJSONSchema); err != nil {
+	if err := ensureManagedID(&schema.RevisionID, domain.PrefixJSONSchema); err != nil {
 		return err
 	}
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
 		var kind string
-		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), schema.Schema).
-			Scan(&schema.ProjectID, &schema.URL, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema); err != nil {
+		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, schema.RevisionID, schema.ObjectType, schema.Kind.String(), schema.Schema).
+			Scan(&schema.ProjectID, &schema.RevisionID, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema); err != nil {
 			return wrapError(err)
 		}
 		parsedKind, err := domain.JSONSchemaKindString(kind)
@@ -38,7 +38,7 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 		}
 		schema.Kind = parsedKind
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.URL)); err != nil {
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.RevisionID)); err != nil {
 			return err
 		}
 		// The new revision is the newest of its object type, so search answers
@@ -144,8 +144,8 @@ const latestRevisionPerObjectType = `NOT EXISTS (SELECT 1 FROM zitadel_nextgen.j
 	` AND newer.object_type = zitadel_nextgen.json_schemas.object_type` +
 	` AND newer.created_at > zitadel_nextgen.json_schemas.created_at)`
 
-// GetJSONSchemaByID implements [service.JSONSchemaStatements].
-func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+// GetJSONSchemaRevision implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, jsonSchemaQuery, &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(
@@ -227,7 +227,7 @@ func jsonSchemaScanner(withInUse bool) pgx.RowToFunc[*domain.JSONSchema] {
 	return func(row pgx.CollectableRow) (*domain.JSONSchema, error) {
 		schema := new(domain.JSONSchema)
 		var kind string
-		dest := []any{&schema.ProjectID, &schema.URL, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema}
+		dest := []any{&schema.ProjectID, &schema.RevisionID, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema}
 		if withInUse {
 			schema.InUse = new(bool)
 			dest = append(dest, schema.InUse)
@@ -254,7 +254,7 @@ var jsonSchemaSchema = database.NewSchema(map[domain.JSONSchemaField]database.Fi
 	},
 	domain.JSONSchemaFieldURL: {
 		SQLName:  "url",
-		Accessor: func(s *domain.JSONSchema) any { return s.URL },
+		Accessor: func(s *domain.JSONSchema) any { return s.RevisionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldObjectType: {

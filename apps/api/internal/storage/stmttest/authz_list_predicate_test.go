@@ -234,7 +234,7 @@ func TestAuthzListPredicate_JSONSchemasLatestRevision(t *testing.T) {
 		catalogID, err := d.stmts.ActiveSystemCatalogID(t.Context())
 		require.NoError(t, err)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-			newTestAssignment(projectID, "asgn-"+suffix, domain.AuthzPrincipalTypeUser, principal, "project", "viewer", domain.NewResourceAssignmentScope(older.URL))))
+			newTestAssignment(projectID, "asgn-"+suffix, domain.AuthzPrincipalTypeUser, principal, "project", "viewer", domain.NewResourceAssignmentScope(older.RevisionID))))
 
 		ctx := service.WithAuthzListFilter(t.Context(), service.AuthzListFilter{
 			AuthzCheckParams: domain.AuthzCheckParams{
@@ -257,12 +257,12 @@ func TestAuthzListPredicate_JSONSchemasLatestRevision(t *testing.T) {
 			require.NoError(t, err)
 			urls := make([]string, 0, len(res.Items))
 			for _, item := range res.Items {
-				urls = append(urls, item.URL)
+				urls = append(urls, item.RevisionID)
 			}
 			return urls
 		}
 
-		assert.Equal(t, []string{older.URL}, list(service.JSONSchemaQueryOptions{}),
+		assert.Equal(t, []string{older.RevisionID}, list(service.JSONSchemaQueryOptions{}),
 			"the grant covers the older revision only")
 		assert.Empty(t, list(service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true}),
 			"the newer revision suppresses the older one even though the caller cannot read it")

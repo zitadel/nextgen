@@ -745,7 +745,7 @@ func searchDesignations(ctx context.Context, stmts AllStatements, projectIDs []s
 			d = &projectDesignations{documents: map[string][]byte{}}
 			byProject[schema.ProjectID] = d
 		}
-		d.documents[schema.URL] = schema.Schema
+		d.documents[schema.RevisionID] = schema.Schema
 		var designated []domain.AttributeKey
 		if identifier := domain.DesignatedIdentifier(schema.Schema); identifier != "" {
 			designated = append(designated, domain.AttributeKey(identifier))
@@ -1470,7 +1470,7 @@ func (s *userService) GetMyUserSchema(ctx context.Context, input GetMyUserInput)
 	if err != nil {
 		return nil, err
 	}
-	schema, err := s.v2Pool.Statements().GetJSONSchemaByID(ctx, input.Self.ProjectID(), user.SchemaURL)
+	schema, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, input.Self.ProjectID(), user.SchemaURL)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to get the user's schema from database")
 	}
@@ -1519,7 +1519,7 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 			WithMessage("No schema provided. A user must name the schema its attributes are validated against.")
 	}
 
-	schemaEntity, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, o.SchemaURL)
+	schemaEntity, err := o.schemaStore.GetJSONSchemaRevision(ctx, o.ProjectID, o.SchemaURL)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrUserInvalid().
@@ -1537,7 +1537,7 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 		ID:                   o.ID,
 		// The row that was found, which can sit under another built-in base
 		// than the one the caller named (domain.BuiltinSchemaBases).
-		SchemaURL:  schemaEntity.URL,
+		SchemaURL:  schemaEntity.RevisionID,
 		Schema:     schemaEntity.Schema,
 		Attributes: o.Attributes,
 	})
@@ -1703,7 +1703,7 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 		targetSchemaURL = user.SchemaURL
 	}
 
-	targetSchema, err := o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, targetSchemaURL)
+	targetSchema, err := o.schemaStore.GetJSONSchemaRevision(ctx, o.ProjectID, targetSchemaURL)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrUserInvalid().
@@ -1716,8 +1716,8 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 	// Compare rows, not spellings: the store resolves a built-in schema named
 	// under another base to the row the user may already be stored under.
 	currentSchema := targetSchema
-	if targetSchema.URL != user.SchemaURL {
-		currentSchema, err = o.schemaStore.GetJSONSchemaByID(ctx, o.ProjectID, user.SchemaURL)
+	if targetSchema.RevisionID != user.SchemaURL {
+		currentSchema, err = o.schemaStore.GetJSONSchemaRevision(ctx, o.ProjectID, user.SchemaURL)
 		if err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to get the user's current schema from database")
 		}
@@ -1730,7 +1730,7 @@ func (o *PatchUserAction) Prepare(ctx context.Context) error {
 	o.current = user
 	o.patch, err = domain.NewPatchUser(domain.PatchUserParams{
 		Current:                user,
-		SchemaURL:              targetSchema.URL,
+		SchemaURL:              targetSchema.RevisionID,
 		Schema:                 targetSchema.Schema,
 		AttributesPatch:        o.Attributes,
 		StoredUniqueTeamScopes: storedScopes,

@@ -29,8 +29,8 @@ func ensureUserSchema(t *testing.T, projectID string) {
 	t.Helper()
 	pool := integrationPoolOrFail(t)
 	err := pool.Statements().CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       registrationTestSchemaURL,
+		ProjectID:  projectID,
+		RevisionID: registrationTestSchemaURL,
 		Schema: []byte(`{
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
 			"$id": "` + registrationTestSchemaURL + `",

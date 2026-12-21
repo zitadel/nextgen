@@ -19,10 +19,10 @@ import (
 func createJSONSchemaWithKind(t *testing.T, stmts service.AllStatements, projectID, url string, kind domain.JSONSchemaKind) {
 	t.Helper()
 	require.NoError(t, stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       url,
-		Kind:      kind,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  projectID,
+		RevisionID: url,
+		Kind:       kind,
+		Schema:     []byte(`{"type":"object"}`),
 	}))
 	t.Cleanup(func() { _ = stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
 }
@@ -33,7 +33,7 @@ func createJSONSchemaRevision(t *testing.T, stmts service.AllStatements, project
 	t.Helper()
 	schema := &domain.JSONSchema{
 		ProjectID:  projectID,
-		URL:        url,
+		RevisionID: url,
 		ObjectType: objectType,
 		Kind:       domain.JSONSchemaKindUserSchema,
 		Schema:     []byte(`{"type":"object"}`),
@@ -51,7 +51,7 @@ func listJSONSchemaURLs(t *testing.T, stmts service.AllStatements, projectID str
 	require.NoError(t, err)
 	urls := make([]string, 0, len(result.Items))
 	for _, item := range result.Items {
-		urls = append(urls, item.URL)
+		urls = append(urls, item.RevisionID)
 	}
 	slices.Sort(urls)
 	return urls
@@ -65,7 +65,7 @@ func TestJSONSchemaStatements_KindRoundTrips(t *testing.T) {
 		url := "https://example.com/schemas/kind-" + suffix
 		createJSONSchemaWithKind(t, d.stmts, projectID, url, domain.JSONSchemaKindUserSchema)
 
-		got, err := d.stmts.GetJSONSchemaByID(t.Context(), projectID, url)
+		got, err := d.stmts.GetJSONSchemaRevision(t.Context(), projectID, url)
 		require.NoError(t, err)
 		assert.Equal(t, domain.JSONSchemaKindUserSchema, got.Kind)
 	})
@@ -91,7 +91,7 @@ func TestJSONSchemaStatements_ListFilterByKind(t *testing.T) {
 
 		urls := make([]string, 0, len(result.Items))
 		for _, item := range result.Items {
-			urls = append(urls, item.URL)
+			urls = append(urls, item.RevisionID)
 		}
 		// An unparsed schema is excluded.
 		assert.Equal(t, []string{wanted}, urls)
@@ -119,12 +119,12 @@ func TestJSONSchemaStatements_ListLatestRevisionPerObjectType(t *testing.T) {
 			"revisions of one object type must not share a created_at")
 
 		all := listJSONSchemaURLs(t, d.stmts, projectID, service.JSONSchemaQueryOptions{})
-		assert.Equal(t, []string{businessV1.URL, consumerV1.URL, consumerV2.URL, orphan.URL}, all)
+		assert.Equal(t, []string{businessV1.RevisionID, consumerV1.RevisionID, consumerV2.RevisionID, orphan.RevisionID}, all)
 
 		latest := listJSONSchemaURLs(t, d.stmts, projectID, service.JSONSchemaQueryOptions{
 			LatestRevisionPerObjectType: true,
 		})
-		assert.Equal(t, []string{businessV1.URL, consumerV2.URL, orphan.URL}, latest)
+		assert.Equal(t, []string{businessV1.RevisionID, consumerV2.RevisionID, orphan.RevisionID}, latest)
 	})
 }
 
@@ -196,7 +196,7 @@ func TestJSONSchemaStatements_ListInUse(t *testing.T) {
 			require.NoError(t, err)
 			byURL := make(map[string]*bool, len(result.Items))
 			for _, item := range result.Items {
-				byURL[item.URL] = item.InUse
+				byURL[item.RevisionID] = item.InUse
 			}
 			return byURL
 		}

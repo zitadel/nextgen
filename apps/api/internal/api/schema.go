@@ -149,9 +149,9 @@ func domainSchemaToApiSchema(schema *domain.JSONSchema) (*api.Schema, error) {
 		metadata.InUse = api.NewOptBool(*schema.InUse)
 	}
 	return &api.Schema{
-		ID: schema.URL,
+		ID: schema.RevisionID,
 		// A stored row is one revision with its own id, so the id is the revision's too.
-		RevisionID: schema.URL,
+		RevisionID: schema.RevisionID,
 		Schema:     api.NewUserSchemaSchemaDocument(document),
 		Metadata:   metadata,
 	}, nil

@@ -74,7 +74,7 @@ func (m *mockBuiltinSchemaProvider) LatestSchemaURI(kind domain.KnownSchemaKind)
 
 func Test_flowDefinitionService_Create(t *testing.T) {
 	userSchema := &domain.JSONSchema{
-		URL:        "https://tenant.com/schemas/my-user.json",
+		RevisionID: "https://tenant.com/schemas/my-user.json",
 		ObjectType: new("my-user"),
 		Schema:     tenantUserSchema,
 	}
@@ -112,7 +112,7 @@ func Test_flowDefinitionService_Create(t *testing.T) {
 				statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 					stmts := servicemocks.NewMockAllStatements(ctrl)
 					stmts.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, fd *domain.FlowDefinition) error {
-						fd.ID = "flowdef_test01"
+						fd.RevisionID = "flowdef_test01"
 						return nil
 					}).Times(1)
 					return stmts
@@ -199,7 +199,7 @@ func Test_flowDefinitionService_Create(t *testing.T) {
 				statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 					stmts := servicemocks.NewMockAllStatements(ctrl)
 					stmts.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, fd *domain.FlowDefinition) error {
-						fd.ID = "flowdef_test01"
+						fd.RevisionID = "flowdef_test01"
 						return nil
 					}).Times(1)
 					stmts.EXPECT().ListFlowDefinitions(gomock.Any(), gomock.Any(), gomock.Any()).Return(
@@ -612,7 +612,7 @@ func Test_flowDefinitionService_Create(t *testing.T) {
 				stmts = tt.fields.statements(ctrl)
 			}
 			if tt.fields.schemaReadErr != nil {
-				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, tt.fields.schemaReadErr).AnyTimes()
+				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, tt.fields.schemaReadErr).AnyTimes()
 			} else {
 				stubUserSchemas(stmts, userSchema)
 			}
@@ -638,7 +638,7 @@ func Test_flowDefinitionService_Create(t *testing.T) {
 }
 
 func assertFlowDefinition(t *testing.T, got, want *domain.FlowDefinition, before, after time.Time) {
-	assert.NotEmpty(t, got.ID)
+	assert.NotEmpty(t, got.RevisionID)
 	assert.Equal(t, want.ProjectID, got.ProjectID)
 	assert.Equal(t, want.Name, got.Name)
 	assert.Equal(t, want.SchemaVersion, got.SchemaVersion)
@@ -697,10 +697,10 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_123",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return &domain.FlowDefinition{
 						ProjectID:     "project1",
-						ID:            "flowdef_123",
+						RevisionID:    "flowdef_123",
 						Name:          "login-flow",
 						SchemaVersion: "1.0.0",
 						CreatedAt:     time.Time{},
@@ -733,7 +733,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			},
 			want: &domain.FlowDefinition{
 				ProjectID:     "project1",
-				ID:            "flowdef_123",
+				RevisionID:    "flowdef_123",
 				Name:          "login-flow",
 				SchemaVersion: "1.0.0",
 				CreatedAt:     time.Time{},
@@ -768,7 +768,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_890",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return nil, &database.NoRowFoundError{}
 				}).Times(1)
 				return stmts
@@ -781,7 +781,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_890",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return nil, assert.AnError
 				}).Times(1)
 				return stmts
@@ -850,14 +850,14 @@ func Test_flowDefinitionService_List(t *testing.T) {
 					&database.ListResult[*domain.FlowDefinition]{
 						Items: []*domain.FlowDefinition{
 							{
-								ProjectID: "project1",
-								ID:        "flowdef_123",
-								Name:      "login-flow-1",
+								ProjectID:  "project1",
+								RevisionID: "flowdef_123",
+								Name:       "login-flow-1",
 							},
 							{
-								ProjectID: "project1",
-								ID:        "flowdef_456",
-								Name:      "login-flow-2",
+								ProjectID:  "project1",
+								RevisionID: "flowdef_456",
+								Name:       "login-flow-2",
 							},
 						},
 						NextCursor: []byte("next-page"),
@@ -868,14 +868,14 @@ func Test_flowDefinitionService_List(t *testing.T) {
 			want: &service.ListFlowDefinitionsResponse{
 				Items: []*domain.FlowDefinition{
 					{
-						ProjectID: "project1",
-						ID:        "flowdef_123",
-						Name:      "login-flow-1",
+						ProjectID:  "project1",
+						RevisionID: "flowdef_123",
+						Name:       "login-flow-1",
 					},
 					{
-						ProjectID: "project1",
-						ID:        "flowdef_456",
-						Name:      "login-flow-2",
+						ProjectID:  "project1",
+						RevisionID: "flowdef_456",
+						Name:       "login-flow-2",
 					},
 				},
 				NextPageToken: "all.next-page",
@@ -893,7 +893,7 @@ func Test_flowDefinitionService_List(t *testing.T) {
 					func(_ context.Context, opts *database.ListOptions[domain.FlowDefinitionField], queryOpts service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
 						assert.True(t, queryOpts.LatestRevisionPerName)
 						return &database.ListResult[*domain.FlowDefinition]{
-							Items:      []*domain.FlowDefinition{{ProjectID: "project1", ID: "flowdef_123", Name: "login-flow"}},
+							Items:      []*domain.FlowDefinition{{ProjectID: "project1", RevisionID: "flowdef_123", Name: "login-flow"}},
 							NextCursor: []byte("next"),
 						}, nil
 					},
@@ -901,7 +901,7 @@ func Test_flowDefinitionService_List(t *testing.T) {
 				return stmts
 			},
 			want: &service.ListFlowDefinitionsResponse{
-				Items:         []*domain.FlowDefinition{{ProjectID: "project1", ID: "flowdef_123", Name: "login-flow"}},
+				Items:         []*domain.FlowDefinition{{ProjectID: "project1", RevisionID: "flowdef_123", Name: "login-flow"}},
 				NextPageToken: "latest.next",
 			},
 		},
@@ -1054,7 +1054,7 @@ func Test_flowDefinitionService_List_limit(t *testing.T) {
 func TestFlowDefinitionService_CreateResolvesBuiltinSchemaUnderAnotherBase(t *testing.T) {
 	bases := domain.NewBuiltinSchemaBases("https://schemas.test/builtin/v1", "https://schemas.test/builtin/v0")
 	stored := &domain.JSONSchema{
-		URL:        "https://schemas.test/builtin/v1/default-human-user.json",
+		RevisionID: "https://schemas.test/builtin/v1/default-human-user.json",
 		ObjectType: new("human-user"),
 		Schema:     tenantUserSchema,
 	}
@@ -1063,7 +1063,7 @@ func TestFlowDefinitionService_CreateResolvesBuiltinSchemaUnderAnotherBase(t *te
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	stubUserSchemas(stmts, stored)
 	stmts.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, fd *domain.FlowDefinition) error {
-		fd.ID = "flowdef_test01"
+		fd.RevisionID = "flowdef_test01"
 		return nil
 	}).Times(1)
 

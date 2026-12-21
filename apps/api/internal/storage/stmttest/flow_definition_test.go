@@ -23,12 +23,12 @@ func TestFlowDefinitionStatements_Create_ReturnTimestamps(t *testing.T) {
 		projectID := ensureProject(t, d.stmts)
 		def := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), "Default Login")
 		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, def.ID) })
+		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, def.RevisionID) })
 
 		require.False(t, def.CreatedAt.IsZero())
 		assert.Equal(t, def.CreatedAt, def.UpdatedAt)
 
-		stored, err := d.stmts.GetFlowDefinitionByID(t.Context(), projectID, def.ID)
+		stored, err := d.stmts.GetFlowDefinitionRevision(t.Context(), projectID, def.RevisionID)
 		require.NoError(t, err)
 		assert.Equal(t, stored.CreatedAt, def.CreatedAt)
 		assert.Equal(t, stored.UpdatedAt, def.UpdatedAt)
@@ -53,7 +53,7 @@ func listFlowDefinitionIDs(t *testing.T, stmts service.AllStatements, projectID 
 	require.NoError(t, err)
 	ids := make([]string, 0, len(result.Items))
 	for _, item := range result.Items {
-		ids = append(ids, item.ID)
+		ids = append(ids, item.RevisionID)
 	}
 	slices.Sort(ids)
 	return ids
@@ -76,12 +76,12 @@ func TestFlowDefinitionStatements_ListLatestRevisionPerName(t *testing.T) {
 			"revisions of one flow must not share a created_at")
 
 		all := listFlowDefinitionIDs(t, d.stmts, projectID, service.FlowDefinitionQueryOptions{})
-		assert.Equal(t, []string{loginV1.ID, loginV2.ID, registerV1.ID}, all)
+		assert.Equal(t, []string{loginV1.RevisionID, loginV2.RevisionID, registerV1.RevisionID}, all)
 
 		latest := listFlowDefinitionIDs(t, d.stmts, projectID, service.FlowDefinitionQueryOptions{
 			LatestRevisionPerName: true,
 		})
-		assert.Equal(t, []string{loginV2.ID, registerV1.ID}, latest)
+		assert.Equal(t, []string{loginV2.RevisionID, registerV1.RevisionID}, latest)
 	})
 }
 

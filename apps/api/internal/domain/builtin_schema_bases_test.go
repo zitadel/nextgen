@@ -158,37 +158,37 @@ func TestBuiltinSchemaBases_GetJSONSchema(t *testing.T) {
 
 	t.Run("the exact row wins", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", legacy).Return(&domain.JSONSchema{URL: legacy}, nil)
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", legacy).Return(&domain.JSONSchema{RevisionID: legacy}, nil)
 
 		got, err := testBases().GetJSONSchema(ctx, store, "proj-1", legacy)
 		require.NoError(t, err)
-		assert.Equal(t, legacy, got.URL)
+		assert.Equal(t, legacy, got.RevisionID)
 	})
 	t.Run("a legacy URL finds the row seeded under the canonical base", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 		gomock.InOrder(
-			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", legacy).Return(nil, database.NewNoRowFoundError(nil)),
-			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", current).Return(&domain.JSONSchema{URL: current}, nil),
+			store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", legacy).Return(nil, database.NewNoRowFoundError(nil)),
+			store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", current).Return(&domain.JSONSchema{RevisionID: current}, nil),
 		)
 
 		got, err := testBases().GetJSONSchema(ctx, store, "proj-1", legacy)
 		require.NoError(t, err)
-		assert.Equal(t, current, got.URL)
+		assert.Equal(t, current, got.RevisionID)
 	})
 	t.Run("a canonical URL finds the row a project seeded under a legacy base", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 		gomock.InOrder(
-			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", current).Return(nil, database.NewNoRowFoundError(nil)),
-			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", legacy).Return(&domain.JSONSchema{URL: legacy}, nil),
+			store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", current).Return(nil, database.NewNoRowFoundError(nil)),
+			store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", legacy).Return(&domain.JSONSchema{RevisionID: legacy}, nil),
 		)
 
 		got, err := testBases().GetJSONSchema(ctx, store, "proj-1", current)
 		require.NoError(t, err)
-		assert.Equal(t, legacy, got.URL)
+		assert.Equal(t, legacy, got.RevisionID)
 	})
 	t.Run("missing everywhere reports the lookup of the URL asked for", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 
 		_, err := testBases().GetJSONSchema(ctx, store, "proj-1", legacy)
 		var noRow *database.NoRowFoundError
@@ -197,14 +197,14 @@ func TestBuiltinSchemaBases_GetJSONSchema(t *testing.T) {
 	t.Run("a failed read is not papered over by the twin", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 		boom := errors.New("connection reset")
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", legacy).Return(nil, boom)
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", legacy).Return(nil, boom)
 
 		_, err := testBases().GetJSONSchema(ctx, store, "proj-1", legacy)
 		assert.ErrorIs(t, err, boom)
 	})
 	t.Run("a URL outside the namespace is read once", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", "sch_1").Return(nil, database.NewNoRowFoundError(nil))
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", "sch_1").Return(nil, database.NewNoRowFoundError(nil))
 
 		_, err := testBases().GetJSONSchema(ctx, store, "proj-1", "sch_1")
 		require.Error(t, err)
@@ -217,16 +217,16 @@ func TestWithBuiltinSchemaAliases(t *testing.T) {
 	legacy := testLegacyBase + "/default-human-user.json"
 
 	store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-	store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", legacy).Return(nil, database.NewNoRowFoundError(nil))
-	store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", current).Return(&domain.JSONSchema{URL: current}, nil)
-	created := &domain.JSONSchema{URL: "sch_1"}
+	store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", legacy).Return(nil, database.NewNoRowFoundError(nil))
+	store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", current).Return(&domain.JSONSchema{RevisionID: current}, nil)
+	created := &domain.JSONSchema{RevisionID: "sch_1"}
 	store.EXPECT().CreateJSONSchema(gomock.Any(), created).Return(nil)
 
 	aliasing := domain.WithBuiltinSchemaAliases(store, testBases())
 
-	got, err := aliasing.GetJSONSchemaByID(ctx, "proj-1", legacy)
+	got, err := aliasing.GetJSONSchemaRevision(ctx, "proj-1", legacy)
 	require.NoError(t, err)
-	assert.Equal(t, current, got.URL)
+	assert.Equal(t, current, got.RevisionID)
 	require.NoError(t, aliasing.CreateJSONSchema(ctx, created))
 }
 
@@ -255,8 +255,8 @@ func TestJSONSchemaResolver_LegacyBuiltinBase(t *testing.T) {
 	t.Run("a stored row named under a legacy base resolves from the canonical twin", func(t *testing.T) {
 		const doc = `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", testLegacyBase+"/default-human-user.json").Return(nil, database.NewNoRowFoundError(nil))
-		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", testCanonicalBase+"/default-human-user.json").Return(&domain.JSONSchema{Schema: []byte(doc)}, nil)
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", testLegacyBase+"/default-human-user.json").Return(nil, database.NewNoRowFoundError(nil))
+		store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", testCanonicalBase+"/default-human-user.json").Return(&domain.JSONSchema{Schema: []byte(doc)}, nil)
 		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, noFetch, base)
 
 		schema, err := r.Resolve(ctx, store, "proj-1", testLegacyBase+"/default-human-user.json", nil)
@@ -271,7 +271,7 @@ func TestJSONSchemaResolver_LegacyBuiltinBase(t *testing.T) {
 		} {
 			store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 			equivalents := domain.BuiltinSchemaBasesFor(testCanonicalBase).Equivalents(spelling)
-			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).Times(len(equivalents))
+			store.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj-1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).Times(len(equivalents))
 			r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, noFetch, base)
 
 			_, err := r.Resolve(ctx, store, "proj-1", spelling, nil)

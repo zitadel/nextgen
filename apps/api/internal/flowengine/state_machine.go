@@ -469,7 +469,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 	}
 	initialStepName, ok := in.Definition.InitialStepFor(in.Purpose)
 	if !ok {
-		return nil, fmt.Errorf("%w: definition %q does not serve purpose %s", domain.ErrFlowIntegrity(), in.Definition.ID, in.Purpose)
+		return nil, fmt.Errorf("%w: definition %q does not serve purpose %s", domain.ErrFlowIntegrity(), in.Definition.RevisionID, in.Purpose)
 	}
 
 	state := &State{
@@ -479,7 +479,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		DeploymentID:   in.DeploymentID,
 		ReleaseID:      in.ReleaseID,
 		CorrelationID:  in.CorrelationID,
-		DefinitionID:   in.Definition.ID,
+		DefinitionID:   in.Definition.RevisionID,
 		Purpose:        in.Purpose,
 		CurrentPurpose: in.Purpose,
 		CurrentStep:    initialStepName,

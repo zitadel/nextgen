@@ -140,7 +140,7 @@ func (fd *flowDefinitionService) createFlowDefinition(ctx context.Context, stmts
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  flowDefinition.ProjectID,
 		EntityType: "flow_definition",
-		EntityID:   flowDefinition.ID,
+		EntityID:   flowDefinition.RevisionID,
 		Payload:    domain.FlowdefPayloadSnapshot(flowDefinition),
 	})
 }
@@ -264,7 +264,7 @@ func (fd *flowDefinitionService) Get(ctx context.Context, projectID, id string) 
 	if id == "" {
 		return nil, domain.ErrMissingFlowDefinitionID()
 	}
-	definition, err := fd.v2Pool.Statements().GetFlowDefinitionByID(ctx, projectID, id)
+	definition, err := fd.v2Pool.Statements().GetFlowDefinitionRevision(ctx, projectID, id)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrFlowDefinitionNotFound()

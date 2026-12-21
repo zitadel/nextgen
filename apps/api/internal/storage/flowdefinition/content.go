@@ -216,7 +216,7 @@ func contentToDomain(
 
 	return &domain.FlowDefinition{
 		ProjectID:     projectID,
-		ID:            id,
+		RevisionID:    id,
 		Name:          name,
 		SchemaVersion: schemaVersion,
 		CreatedAt:     createdAt,

@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-const (
-	FlowDefinitionPrefix ResourcePrefix = "flowdef"
-)
+// PrefixFlowDefinitionRevision namespaces the id of one saved revision of a
+// flow definition, what releases and flows pin.
+const PrefixFlowDefinitionRevision ResourcePrefix = "flowdefrev"
 
 //go:generate go tool enumer -type FlowDefinitionPurpose -transform snake -trimprefix FlowDefinitionPurpose -sql
 type FlowDefinitionPurpose uint8
@@ -134,6 +134,7 @@ var reservedStepNames = map[string]struct{}{
 type FlowDefinition struct {
 	ProjectID     string
 	ID            string
+	RevisionID    string
 	Name          string
 	SchemaVersion string
 	CreatedAt     time.Time
@@ -159,7 +160,7 @@ func NewFlowDefinition(
 ) (_ *FlowDefinition, err error) {
 	return &FlowDefinition{
 		ProjectID:     projectID,
-		ID:            flowDefID,
+		RevisionID:    flowDefID,
 		Name:          name,
 		SchemaVersion: schemaVersion,
 		UserSchema:    userSchema,

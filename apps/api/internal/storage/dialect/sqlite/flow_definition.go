@@ -49,7 +49,7 @@ func newFlowDefinitionStatements(client queryExecutor) flowDefinitionStatements 
 
 // CreateFlowDefinition implements [service.FlowDefinitionStatements].
 func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, entity *domain.FlowDefinition) error {
-	if err := ensureManagedID(&entity.ID, domain.PrefixFlowDefinition); err != nil {
+	if err := ensureManagedID(&entity.RevisionID, domain.PrefixFlowDefinition); err != nil {
 		return err
 	}
 	content, err := flowdefinition.Marshal(entity)
@@ -67,13 +67,13 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	now := nowUnixNano()
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := scanFlowDefinitionTimestamps(entity, tx.QueryRow(ctx, createFlowDefinitionStmt,
-			entity.ProjectID, entity.ID, entity.Name, entity.SchemaVersion,
+			entity.ProjectID, entity.RevisionID, entity.Name, entity.SchemaVersion,
 			purposes, defStr, now, now,
 		)); err != nil {
 			return err
 		}
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindFlowDefinition, entity.ProjectID, entity.ID)); err != nil {
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindFlowDefinition, entity.ProjectID, entity.RevisionID)); err != nil {
 			return err
 		}
 		// The new revision is the newest of its name, so search answers with it.
@@ -81,8 +81,8 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	})
 }
 
-// GetFlowDefinitionByID implements [service.FlowDefinitionStatements].
-func (f flowDefinitionStatements) GetFlowDefinitionByID(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
+// GetFlowDefinitionRevision implements [service.FlowDefinitionStatements].
+func (f flowDefinitionStatements) GetFlowDefinitionRevision(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, flowDefinitionQuery, &database.ListOptions[domain.FlowDefinitionField]{
 		Filter: database.And(

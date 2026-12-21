@@ -78,9 +78,9 @@ func CheckUserSchemaMigration(current, target *JSONSchema) error {
 	return ErrUserInvalid().
 		WithMessage("cannot change the kind of user in a migration").
 		WithDetails(map[string]string{
-			"schema":              target.URL,
+			"schema":              target.RevisionID,
 			"object_type":         targetObjectType,
-			"current_schema":      current.URL,
+			"current_schema":      current.RevisionID,
 			"current_object_type": currentObjectType,
 		})
 }

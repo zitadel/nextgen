@@ -75,11 +75,11 @@ func TestFlowCreateUserWithPassword_PreMintsSharedUserID(t *testing.T) {
 
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_premint01", nil)
 	f.schemaStore.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/schema.json").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/schema.json").
 		Return(&domain.JSONSchema{
-			ProjectID: "proj_1",
-			URL:       "https://example.test/schema.json",
-			Schema:    []byte(passwordHandlerTestSchema),
+			ProjectID:  "proj_1",
+			RevisionID: "https://example.test/schema.json",
+			Schema:     []byte(passwordHandlerTestSchema),
 		}, nil)
 	f.hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, password string) (string, error) {
 		assert.Equal(t, "s3cret", password)
@@ -150,11 +150,11 @@ func TestFlowCreateUserWithPassword_TakenValueShowsStepError(t *testing.T) {
 
 	f.stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_premint01", nil)
 	f.schemaStore.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/schema.json").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/schema.json").
 		Return(&domain.JSONSchema{
-			ProjectID: "proj_1",
-			URL:       "https://example.test/schema.json",
-			Schema:    []byte(passwordHandlerTestSchema),
+			ProjectID:  "proj_1",
+			RevisionID: "https://example.test/schema.json",
+			Schema:     []byte(passwordHandlerTestSchema),
 		}, nil)
 	f.hasher.EXPECT().Hash(gomock.Any(), "s3cret").Return("hash-s3cret", nil)
 	f.stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).

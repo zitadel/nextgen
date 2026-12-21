@@ -537,11 +537,11 @@ func TestUserService_PatchUser_LastWriteWinsRetry(t *testing.T) {
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/schema.json").
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/schema.json").
 		Return(&domain.JSONSchema{
-			ProjectID: "proj_1",
-			URL:       "https://example.test/schema.json",
-			Schema:    []byte(schemaJSON),
+			ProjectID:  "proj_1",
+			RevisionID: "https://example.test/schema.json",
+			Schema:     []byte(schemaJSON),
 		}, nil).Times(2)
 
 	gomock.InOrder(
@@ -606,8 +606,8 @@ func TestUserService_PatchUser_ConflictAfterRetriesExhausted(t *testing.T) {
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), gomock.Any(), "https://example.test/schema.json").
-		Return(&domain.JSONSchema{URL: "https://example.test/schema.json", Schema: []byte(schemaJSON)}, nil).AnyTimes()
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), "https://example.test/schema.json").
+		Return(&domain.JSONSchema{RevisionID: "https://example.test/schema.json", Schema: []byte(schemaJSON)}, nil).AnyTimes()
 	stmts.EXPECT().GetUserUniqueAttributeScopes(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(map[domain.AttributeKey]string{}, nil).AnyTimes()
 
@@ -665,17 +665,17 @@ func TestUserService_PatchUser_OtherLogicalSchemaRefused(t *testing.T) {
 		Return(map[domain.AttributeKey]string{}, nil)
 
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/human.json").
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/human.json").
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "https://example.test/human.json",
+			RevisionID: "https://example.test/human.json",
 			ObjectType: new("human-user"),
 			Schema:     []byte(schemaJSON),
 		}, nil)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/machine.json").
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/machine.json").
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "https://example.test/machine.json",
+			RevisionID: "https://example.test/machine.json",
 			ObjectType: new("machine-user"),
 			Schema:     []byte(schemaJSON),
 		}, nil)
@@ -703,12 +703,12 @@ func TestUserService_GetMyUserSchema(t *testing.T) {
 		database.Equal(database.Col(domain.UserFieldProjectID), "proj_1"),
 		database.Equal(database.Col(domain.UserFieldID), "user_1"),
 	), gomock.Any()).Return(&domain.User{ProjectID: "proj_1", ID: "user_1", SchemaURL: "https://example.test/schema.json"}, nil)
-	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.test/schema.json").
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: "https://example.test/schema.json"}, nil)
+	stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.test/schema.json").
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: "https://example.test/schema.json"}, nil)
 
 	schema, err := svc.GetMyUserSchema(t.Context(), service.GetMyUserInput{Self: self})
 	require.NoError(t, err)
-	assert.Equal(t, "https://example.test/schema.json", schema.URL)
+	assert.Equal(t, "https://example.test/schema.json", schema.RevisionID)
 }
 
 func newMockedUserService(t *testing.T) (service.UserService, *servicemocks.MockAllStatements) {
@@ -735,7 +735,7 @@ func TestUserService_ListUsers_IdentifierFilter(t *testing.T) {
 
 	schemaCol := database.Col(domain.UserFieldSchemaURL)
 	schema := func(url, identifier string) *domain.JSONSchema {
-		return &domain.JSONSchema{URL: url, Schema: []byte(`{"x-identifier":"` + identifier + `"}`)}
+		return &domain.JSONSchema{RevisionID: url, Schema: []byte(`{"x-identifier":"` + identifier + `"}`)}
 	}
 
 	t.Run("starts_with searches each designated property in the order of the search index", func(t *testing.T) {
@@ -756,7 +756,7 @@ func TestUserService_ListUsers_IdentifierFilter(t *testing.T) {
 				schema("https://example.test/a-v1", "email"),
 				schema("https://example.test/a-v2", "email"),
 				schema("https://example.test/b", "username"),
-				{URL: "https://example.test/undesignated", Schema: []byte(`{}`)},
+				{RevisionID: "https://example.test/undesignated", Schema: []byte(`{}`)},
 			}}, nil).AnyTimes()
 		svcPool := service.NewPool(pool)
 		svc := service.NewUserService(svcPool, nil, nil, nil, service.StatementsUserRefResolver{Pool: svcPool}, domain.BuiltinSchemaBases{})
@@ -952,8 +952,8 @@ func newTakenAttributesFixture(t *testing.T, holders map[domain.AttributeKey]str
 		Return(map[domain.AttributeKey]string{"username": "team_1"}, nil).AnyTimes()
 
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(&domain.JSONSchema{URL: "https://example.test/schema.json", Schema: []byte(takenAttributesSchema)}, nil).AnyTimes()
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(&domain.JSONSchema{RevisionID: "https://example.test/schema.json", Schema: []byte(takenAttributesSchema)}, nil).AnyTimes()
 
 	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 		// The patch's read of the user it merges into.
@@ -1161,8 +1161,8 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 			t.Parallel()
 			ctrl := gomock.NewController(t)
 			schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-			schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
-				Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: schemaJSON}, nil)
+			schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", schemaURL).
+				Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: schemaURL, Schema: schemaJSON}, nil)
 			action := service.NewCreateUserAction(service.CreateUserInput{
 				ProjectID:            "proj_1",
 				LifecycleOwnerTeamID: new(owner),
@@ -1217,8 +1217,8 @@ func TestCreateUserAction_TeamThatIsNotActive(t *testing.T) {
 	const schemaURL = "https://example.test/schema.json"
 	ctrl := gomock.NewController(t)
 	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
-	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: []byte(`{"type": "object", "properties": {"email": {"type": "string"}}}`)}, nil)
+	schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: schemaURL, Schema: []byte(`{"type": "object", "properties": {"email": {"type": "string"}}}`)}, nil)
 	action := service.NewCreateUserAction(service.CreateUserInput{
 		ProjectID:  "proj_1",
 		TeamID:     new("team_1"),
@@ -1428,9 +1428,9 @@ func TestUserService_SearchUsers(t *testing.T) {
 		pool.EXPECT().Statements().Return(stmts).AnyTimes()
 		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&database.ListResult[*domain.JSONSchema]{Items: []*domain.JSONSchema{
-				{URL: "https://example.test/named", Schema: []byte(`{"x-identifier":"email","x-display":["givenName","familyName"]}`)},
-				{URL: "https://example.test/plain", Schema: []byte(`{"x-identifier":"username"}`)},
-				{URL: "https://example.test/undesignated", Schema: []byte(`{}`)},
+				{RevisionID: "https://example.test/named", Schema: []byte(`{"x-identifier":"email","x-display":["givenName","familyName"]}`)},
+				{RevisionID: "https://example.test/plain", Schema: []byte(`{"x-identifier":"username"}`)},
+				{RevisionID: "https://example.test/undesignated", Schema: []byte(`{}`)},
 			}}, nil).AnyTimes()
 		svcPool := service.NewPool(pool)
 		return service.NewUserService(svcPool, nil, nil, nil, service.StatementsUserRefResolver{Pool: svcPool}, domain.BuiltinSchemaBases{}), stmts
@@ -1645,7 +1645,7 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 				Handle:     objectType,
 				RevisionID: pinnedSchema,
 			}},
-			userSchema: &domain.JSONSchema{URL: userSchemaID, Schema: []byte(`{"type": "object"}`)},
+			userSchema: &domain.JSONSchema{RevisionID: userSchemaID, Schema: []byte(`{"type": "object"}`)},
 			want:       true,
 		},
 		{
@@ -1670,18 +1670,18 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 			objectTypeValue := objectType
 			userSchema := tt.userSchema
 			if userSchema == nil {
-				userSchema = &domain.JSONSchema{URL: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}
+				userSchema = &domain.JSONSchema{RevisionID: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}
 			}
 			// With no schema pin the answer is true before the user is read.
 			if len(tt.pointers) > 0 {
 				stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
-				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
+				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), projectID, userSchemaID).
 					Return(userSchema, tt.userSchemaErr)
 			}
 			for revisionID, schema := range tt.schemas {
-				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, revisionID).
-					Return(&domain.JSONSchema{URL: revisionID, Schema: []byte(schema)}, nil)
+				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), projectID, revisionID).
+					Return(&domain.JSONSchema{RevisionID: revisionID, Schema: []byte(schema)}, nil)
 			}
 
 			got, err := svc.PasswordSignInEnabled(ctx, service.GetPasswordInput{ProjectID: projectID, UserID: "user_1"})

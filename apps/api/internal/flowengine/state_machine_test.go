@@ -209,7 +209,7 @@ func loginDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-login",
+		RevisionID: "def-login",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "credentials",
@@ -246,7 +246,7 @@ func signupDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-signup",
+		RevisionID: "def-signup",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRegister: "credentials",
@@ -710,10 +710,10 @@ func TestFlowStateMachine_Process_DeadAttemptRestartsFlow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			def := signupDefinition()
-			defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{def.ID: def}}
+			defs := &definitionsByID{defs: map[string]*domain.FlowDefinition{def.RevisionID: def}}
 			attempts := flowenginemock.NewMockAuthAttemptService(gomock.NewController(t))
 			attempts.EXPECT().Usable(gomock.Any(), testProjectID, "att-1").DoAndReturn(func(context.Context, string, string) (bool, error) {
-				assert.Equal(t, []string{def.ID}, defs.asked, "the definition is read before the attempt")
+				assert.Equal(t, []string{def.RevisionID}, defs.asked, "the definition is read before the attempt")
 				return tc.usable, tc.readErr
 			})
 			// No other expectation: the controller fails the test on any call
@@ -723,7 +723,7 @@ func TestFlowStateMachine_Process_DeadAttemptRestartsFlow(t *testing.T) {
 			state := &flowengine.State{
 				ID:           "flow-1",
 				ProjectID:    testProjectID,
-				DefinitionID: def.ID, CurrentStep: "credentials",
+				DefinitionID: def.RevisionID, CurrentStep: "credentials",
 				AuthAttemptID: "att-1",
 			}
 			_, err := sm.Process(t.Context(), defs, state, flowengine.SubmitInput{Action: flowengine.ActionSubmit})
@@ -828,7 +828,7 @@ func multiStepSignupDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-multi-signup",
+		RevisionID: "def-multi-signup",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRegister: "profile",
@@ -902,7 +902,7 @@ func loginRegisterFlipDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-login-register-flip",
+		RevisionID: "def-login-register-flip",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin:    "identifier",
@@ -1022,7 +1022,7 @@ func purposeNavDefinition() *domain.FlowDefinition {
 	register := domain.FlowDefinitionPurposeRegister
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-purpose-nav",
+		RevisionID: "def-purpose-nav",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			login:    "identifier",
@@ -1095,7 +1095,7 @@ func sessionFlowDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-session",
+		RevisionID: "def-session",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin:    "verify",

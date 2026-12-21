@@ -27,7 +27,7 @@ func TestCheckRootSQLite(t *testing.T) {
 	const schemaURL = "https://example.com/schemas/root"
 	for _, project := range []string{platform, other} {
 		require.NoError(t, stmts.CreateProject(ctx, &domain.Project{ID: project, Name: project, Origins: []domain.Origin{}}))
-		require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: project, URL: schemaURL, Schema: []byte(`{"type":"object"}`)}))
+		require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: project, RevisionID: schemaURL, Schema: []byte(`{"type":"object"}`)}))
 	}
 	name, err := domain.NewCreateAttribute("name", "root", domain.AttributeUniquenessUnspecified)
 	require.NoError(t, err)

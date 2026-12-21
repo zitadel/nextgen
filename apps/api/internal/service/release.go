@@ -364,7 +364,7 @@ func (s *releaseService) loadContent(ctx context.Context, projectID string, requ
 			content.Schemas = append(content.Schemas, schema)
 
 		case domain.ReleasePointerKindFlowDefinition:
-			definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, pointer.RevisionID)
+			definition, err := stmts.GetFlowDefinitionRevision(ctx, projectID, pointer.RevisionID)
 			if err != nil {
 				return content, mapRevisionLookupError(err, pointer)
 			}
@@ -398,7 +398,7 @@ func (s *releaseService) loadContent(ctx context.Context, projectID string, requ
 			content.Policies = append(content.Policies, revision)
 
 		case domain.ReleasePointerKindBranding:
-			branding, err := stmts.GetBrandingByID(ctx, projectID, pointer.RevisionID)
+			branding, err := stmts.GetBrandingRevision(ctx, projectID, pointer.RevisionID)
 			if err != nil {
 				return content, mapRevisionLookupError(err, pointer)
 			}
