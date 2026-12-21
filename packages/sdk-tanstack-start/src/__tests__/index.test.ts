@@ -40,7 +40,7 @@ describe("package manifest", () => {
 
   it("declares its supported peer ranges", () => {
     expect(manifest.peerDependencies).toEqual({
-      "@tanstack/react-router": ">=1.170.46",
+      "@tanstack/react-router": ">=1.170.7",
       "@tanstack/react-start": ">=1.168.10",
       react: ">=18",
       "react-dom": ">=18",
