@@ -19,6 +19,7 @@ export default defineConfig({
           include: [
             "src/__tests__/contract-elements.test.ts",
             "src/__tests__/hooks/route-guard.test.ts",
+            "src/__tests__/hooks/session-callbacks.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
             "src/__tests__/hooks/user-store.test.ts",
           ],
@@ -42,6 +43,7 @@ export default defineConfig({
             edgeSpecs,
             "src/__tests__/contract-elements.test.ts",
             "src/__tests__/hooks/route-guard.test.ts",
+            "src/__tests__/hooks/session-callbacks.test.ts",
             "src/__tests__/hooks/session-store.test.ts",
             "src/__tests__/hooks/user-store.test.ts",
           ],
