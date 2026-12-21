@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.4.3](https://img.shields.io/badge/Version-0.4.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.4.4](https://img.shields.io/badge/Version-0.4.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -410,6 +410,7 @@ Kubernetes: `>= 1.30.0-0`
 | networkPolicy.allowExternal | bool | `true` |  |
 | networkPolicy.allowExternalEgress | bool | `true` |  |
 | networkPolicy.annotations | object | `{}` |  |
+| networkPolicy.databasePort | string | `nil` |  |
 | networkPolicy.enabled | bool | `false` |  |
 | networkPolicy.extraEgress | list | `[]` |  |
 | networkPolicy.extraIngress | list | `[]` |  |

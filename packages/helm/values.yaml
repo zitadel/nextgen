@@ -766,7 +766,15 @@ networkPolicy:
     - Ingress
     - Egress
   allowExternal: true
+  # true allows all outbound traffic. false allows only DNS and, with PostgreSQL,
+  # the database port, so the server cannot reach an identity provider or
+  # webhook; add rules for those (and for the Kubernetes API if you need it)
+  # through extraEgress.
   allowExternalEgress: true
+  # Database port the deny mode allows; defaults to zitadel.database.port. Set
+  # it when a dsn names another port.
+  # @schema type:[null,integer]
+  databasePort: null
   extraIngress: []
   extraEgress: []
 

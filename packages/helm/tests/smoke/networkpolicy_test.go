@@ -118,6 +118,24 @@ func TestNetworkPolicyMatrix(t *testing.T) {
 						networkingv1.PolicyTypeIngress,
 						networkingv1.PolicyTypeEgress,
 					}),
+					Egress: assert.Matching[[]assert.NetworkPolicyEgressRuleAssertion](
+						gomega.HaveLen(1),
+					),
+				},
+			},
+		},
+		{
+			name: "no-external-egress-database-port",
+			setValues: map[string]string{
+				"networkPolicy.enabled":             "true",
+				"networkPolicy.allowExternalEgress": "false",
+				"zitadel.database.host":             "db.example.com",
+			},
+			zitadel: &assert.NetworkPolicyAssertion{
+				Spec: assert.NetworkPolicySpecAssertion{
+					Egress: assert.Matching[[]assert.NetworkPolicyEgressRuleAssertion](
+						gomega.HaveLen(2),
+					),
 				},
 			},
 		},

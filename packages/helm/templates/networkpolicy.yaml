@@ -35,6 +35,17 @@ spec:
   egress:
     {{- if .Values.networkPolicy.allowExternalEgress }}
     - {}
+    {{- else }}
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- if not (include "zitadel.standalone" .) }}
+    - ports:
+        - port: {{ .Values.networkPolicy.databasePort | default .Values.zitadel.database.port }}
+          protocol: TCP
+    {{- end }}
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}

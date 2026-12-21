@@ -788,6 +788,12 @@
                 "annotations": {
                     "type": "object"
                 },
+                "databasePort": {
+                    "type": [
+                        "null",
+                        "integer"
+                    ]
+                },
                 "enabled": {
                     "type": "boolean"
                 },
