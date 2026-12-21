@@ -238,6 +238,20 @@ const { status, user } = useUser();
 </template>
 ```
 
+## Changing your own account
+
+The `useMy<Resource>` hooks read the signed-in user's own data, such as `useMyProfile()`, `useMySessions()`, `useMyPasskeys()`, `useMyConsents()` and `useMyAccessTokens()`. Each one returns its actions beside `refresh()`. An action is a plain function, not a hook, and a successful action reads its data again, so every component that uses the hook shows the change.
+
+- `useMyProfile()` returns `update(fields)`.
+- `useMySessions()` returns `signOut(id)`.
+- `useMyPasskeys()` returns `rename(id, name)` and `remove(id, options?)`.
+- `useMyConsents()` returns `remove(id)`.
+- `useMyAccessTokens()` returns `remove(id)`.
+
+Passkey `remove(id, { authAttemptId? })` needs an `authAttemptId` that your backend creates with a project secret, unless the user signed in within the last 15 minutes. Adding a passkey is not an action yet.
+
+An action that fails throws an error whose `code` is one of these. `E_ZITADEL_ACTION_NO_PROJECT` means no project is configured. `E_ZITADEL_ACTION_INVALID_ARGUMENT` means an argument is empty. `E_ZITADEL_ACTION_UNAUTHENTICATED` means nobody is signed in. `E_ZITADEL_ACTION_FAILED` means the server refused the action, and the error's `cause` says why.
+
 ## Standard HTML attributes
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.

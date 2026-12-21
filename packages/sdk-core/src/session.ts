@@ -27,7 +27,7 @@ export {
   type ZitadelUserSnapshot,
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
-export { sameOriginPath, signIn, type ZitadelSignInOptions } from "./sign-in.js";
+export { signIn, type ZitadelSignInOptions } from "./sign-in.js";
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";
 export { requireHookContext } from "./hooks/guard.js";
 export {
@@ -53,6 +53,8 @@ export { ZitadelRuntimeError } from "./runtime-error.js";
 export {
   createResourceBinding,
   resourceStore,
+  type ZitadelActionsOf,
+  type ZitadelResourceActions,
   type ZitadelBindableStore,
   type ZitadelHookLifecycle,
   type ZitadelResourceBinding,
@@ -63,3 +65,10 @@ export {
   type ZitadelResourceSnapshots,
 } from "./hooks/resource-binding.js";
 export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/me.js";
+export type {
+  ZitadelPasskeyActions,
+  ZitadelProfileActions,
+  ZitadelRemoveAction,
+  ZitadelRemovePasskeyOptions,
+  ZitadelSessionActions,
+} from "./resources/actions.js";

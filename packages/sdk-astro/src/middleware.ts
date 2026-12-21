@@ -1,6 +1,9 @@
 import type { APIContext } from "astro";
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -10,6 +13,11 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  ZitadelRuntimeError,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -81,6 +89,22 @@ declare global {
        * turns the missing case into a signed-out result.
        */
       zitadelAuth?: ZitadelAuthResult;
+      /**
+       * Whether the backend gave no verdict on the session of the current request.
+       *
+       * The middleware writes it beside {@link Locals.zitadelAuth}. {@link ensureAuthenticated} reads it so
+       * it never sends a visitor who may be signed in to the login page.
+       */
+      zitadelUndecided?: boolean;
+      /**
+       * The login page the middleware of the current request redirects a signed-out visitor to.
+       *
+       * The middleware writes it beside {@link Locals.zitadelAuth}, from its
+       * {@link ZitadelMiddlewareOptions.loginPath}. {@link ensureAuthenticated} reads it as the default of
+       * its own `loginPath`, so a page sends the visitor to the same sign-in page as the middleware does.
+       * It is `undefined` where {@link Locals.zitadelAuth} is.
+       */
+      zitadelLoginPath?: string;
       /**
        * The backend and the project the middleware judged the session of the current request by.
        *
@@ -316,7 +340,9 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelUndecided = undecided;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
+  event.locals.zitadelLoginPath = loginPath;
   const setCookies = sessionCookies.map(serializeSessionCookie);
 
   // The backend could not say whether the session is live. The user may well
@@ -555,4 +581,139 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  */
 export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
   return event.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * Stops a signed-out request inside a page, endpoint or action, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor gets a `303` response whose `Location` is
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the session
+ * could not be judged it gets a `503` response with the body `Service Unavailable` and never a redirect.
+ *
+ * This is the one framework-specific difference from the SvelteKit `ensureAuthenticated`. Astro cannot throw
+ * a redirect out of a page, so the function returns the response instead, under the field `redirect`, and the
+ * caller returns it. The field holds a response for a redirect and also for the `503`, because both stop the
+ * request in the same way. The `303` is set explicitly rather than taken from `Astro.redirect()`, which
+ * answers `302`, so the answer matches the other SDKs.
+ *
+ * Naming: Takes the framework's own request context and stops the request when the visitor is signed out, so it
+ * is called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
+ *
+ * The sign-in page defaults to the loginPath of the middleware, which the middleware stores beside the auth result.
+ * An explicit `loginPath` in `options` wins over it.
+ *
+ * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
+ * @param options - The sign-in page. It defaults to the loginPath of the middleware.
+ * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @example
+ * ```html
+ * ---
+ * import { ensureAuthenticated } from "@zitadel/sdk-astro/server";
+ *
+ * const guard = ensureAuthenticated(Astro);
+ * if ("redirect" in guard) {
+ *   return guard.redirect;
+ * }
+ * ---
+ * <p>Hello {guard.session.userId}</p>
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+):
+  | ZitadelAuthState
+  | {
+      /**
+       * The answer to return from the page.
+       */
+      readonly redirect: Response;
+    } {
+  assertRequestPage(event);
+  const decision = decideEnsureAuthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    {
+      loginPath: options.loginPath ?? event.locals.zitadelLoginPath,
+      basePath: options.basePath,
+      pageUrl: options.pageUrl,
+    },
+  );
+  if (decision.action === "redirect") {
+    return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };
+  }
+  if (decision.action === "unavailable") {
+    return {
+      redirect: new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS }),
+    };
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a sign-in page, and lets a signed-out one stay.
+ *
+ * A signed-in visitor gets a `303` response whose `Location` is {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
+ * A request with a sign-in pending (`auth_request` or `flow`), a signed-out visitor and a session that could not be
+ * judged all stay, and the function returns `undefined`.
+ *
+ * As with {@link ensureAuthenticated}, the response is returned under the field `redirect` rather than thrown,
+ * because Astro cannot throw a redirect out of a page. The caller returns `redirect` when it is present.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it returns the response that stops the request when the
+ * visitor is signed in.
+ *
+ * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
+ * @param options - The page a signed-in visitor is sent to.
+ * @returns `{ redirect }` holding the response to return from the page, or `undefined` when the visitor stays.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```html
+ * ---
+ * import { ensureUnauthenticated } from "@zitadel/sdk-astro/server";
+ *
+ * const guard = ensureUnauthenticated(Astro);
+ * if (guard) {
+ *   return guard.redirect;
+ * }
+ * ---
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+):
+  | {
+      /**
+       * The answer to return from the page.
+       */
+      readonly redirect: Response;
+    }
+  | undefined {
+  assertRequestPage(event);
+  const decision = decideEnsureUnauthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };
+  }
+  return undefined;
+}
+
+/**
+ * Refuses a page that Astro renders at build, which has no request to judge.
+ *
+ * @param event - The Astro context of the page.
+ * @throws When the page is prerendered, because every visitor would get the redirect.
+ */
+function assertRequestPage(event: Pick<APIContext, "url" | "isPrerendered">): void {
+  if (event.isPrerendered) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_PRERENDERED",
+      `${event.url.pathname} is prerendered, so ensureAuthenticated() and ensureUnauthenticated() have no request to judge. Add \`export const prerender = false\` to the page.`,
+    );
+  }
 }

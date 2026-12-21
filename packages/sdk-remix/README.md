@@ -53,16 +53,15 @@ Compose it with your own middleware by listing both in the same `middleware` arr
 
 ### 2. Reading auth in an action or a component
 
-In an action, or in a component that receives the router context, read the verified session with `getAuth`. It reads what the middleware already verified and makes no network call:
+In an action or loader, `ensureAuthenticated(context)` returns the verified session, so `session` needs no null check. It reads what the middleware already verified and makes no network call:
 
 ```ts
-import { getAuth } from '@zitadel/sdk-remix/server';
+import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 
-const auth = getAuth(context);
-if (!auth.isAuthenticated) {
-  return new Response(null, { status: 302, headers: { location: '/login' } });
-}
+const { session } = ensureAuthenticated(context);
 ```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the requested path in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays, as does a signed-out visitor or one whose session cannot be judged. Use `getAuth(context)` in a component that receives the router context and only needs to read the state.
 
 Read the signed-in user's own data with `getMe`. It resolves to `null` when nobody is signed in, and otherwise to an object with one method per read, such as `profile()`:
 
@@ -264,5 +263,27 @@ export function Greeting(handle: Handle) {
   const user = useUser(handle);
   return () =>
     user.status === 'authenticated' ? <p>Hello, {user.user?.display ?? user.user?.identifier}</p> : null;
+}
+```
+
+## Changing the signed-in user's account in components
+
+`useMyConsents` and the other `useMy*` hooks come from `@zitadel/sdk-remix/components`, and each takes the component `handle` as its first argument.
+
+The `useMy*` hooks read the signed-in user's own data, and each one also returns the actions that change it. An action is a method beside `refresh` on the hook's result: `update(fields)` on `useMyProfile()`, `signOut(id)` on `useMySessions()`, `rename(id, name)` and `remove(id)` on `useMyPasskeys()`, `remove(id)` on `useMyConsents()`, and `remove(id)` on `useMyAccessTokens()`. A successful action reads the data again, so every component on the page that uses the hook shows the change. The actions run in the browser only, after `configureZitadel()` has run.
+
+`remove(id, { authAttemptId? })` takes an optional auth attempt that your backend creates. Adding a passkey is not an action yet.
+
+An action that fails throws an error with one of these error codes: `E_ZITADEL_ACTION_NO_PROJECT` when `configureZitadel()` has not run, `E_ZITADEL_ACTION_INVALID_ARGUMENT` when an argument is missing or wrong, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, `E_ZITADEL_ACTION_FAILED` when the server refuses the change or cannot be reached.
+
+```tsx
+import { on, type Handle } from 'remix/component';
+import { useMyConsents } from '@zitadel/sdk-remix/components';
+
+export function RevokeConsent(handle: Handle) {
+  const consents = useMyConsents(handle);
+  return () => (
+    <button mix={on('click', () => void consents.remove('consent-1'))}>Revoke</button>
+  );
 }
 ```

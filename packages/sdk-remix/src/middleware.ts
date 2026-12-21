@@ -1,8 +1,12 @@
 import { Cookie } from "remix/headers";
 import { createContextKey } from "remix/router";
 import type { RequestContext } from "remix/router";
+import { redirect } from "remix/response/redirect";
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -12,6 +16,10 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -61,7 +69,26 @@ export type ZitadelMiddleware = (
   next: () => Promise<Response>,
 ) => Promise<Response>;
 
-const AUTH_KEY = createContextKey<ZitadelAuthResult>();
+/**
+ * The context key that holds the verified auth result of the current request.
+ */
+export const AUTH_KEY = createContextKey<ZitadelAuthResult>();
+
+/**
+ * The context key that holds whether the backend gave no verdict on the session of the current
+ * request. {@link ensureAuthenticated} reads it so it never sends a visitor who may be signed in to
+ * the login page.
+ */
+export const UNDECIDED_KEY = createContextKey<boolean>();
+
+/**
+ * The context key that holds the `loginPath` the middleware resolved for the current request.
+ *
+ * {@link ensureAuthenticated} reads it when it is given no `loginPath` of its own, so a page sends a
+ * signed-out visitor to the same sign-in page as the `protectedRoutes` redirect does.
+ */
+export const LOGIN_PATH_KEY = createContextKey<string>();
+
 const CONNECTION_KEY = createContextKey<ZitadelServerConnection>();
 
 /**
@@ -288,6 +315,8 @@ async function handleAuth(
   );
 
   event.set(AUTH_KEY, auth);
+  event.set(UNDECIDED_KEY, undecided);
+  event.set(LOGIN_PATH_KEY, loginPath);
   event.set(CONNECTION_KEY, { url: verification.url, projectId: verification.projectId });
   const setCookies = sessionCookies.map(serializeSessionCookie);
 
@@ -314,7 +343,15 @@ async function handleAuth(
     return new Response(null, { status: 302, headers });
   }
 
-  const response = await next();
+  let response: Response;
+  try {
+    response = await next();
+  } catch (thrown) {
+    if (!(thrown instanceof Response)) {
+      throw thrown;
+    }
+    response = thrown;
+  }
   if (setCookies.length === 0) {
     return response;
   }
@@ -518,4 +555,99 @@ export function getConnection(
   event: Pick<RequestContext, "get">,
 ): ZitadelServerConnection | undefined {
   return event.get(CONNECTION_KEY);
+}
+
+/**
+ * Stops a signed-out request inside a page, endpoint or action, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `303` to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When
+ * that option is left out, the visitor goes to the `loginPath` of the middleware, which defaults to
+ * `/login`. When the session could not be judged it answers `503` and never redirects.
+ *
+ * This function returns the signed-in state, so it cannot return a redirect, and the stop is a thrown
+ * `Response`. The middleware from {@link createZitadelMiddleware} catches that thrown `Response`,
+ * answers with it, and attaches the session cookies of the request. Call this only on routes that
+ * the middleware runs for. On a route in {@link ZitadelMiddlewareOptions.ignoredRoutes} the
+ * middleware passes the request to the page untouched, so the thrown `Response` is not caught there.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed out, so it is
+ * called ensureAuthenticated, and it is synchronous because the middleware has already read the session.
+ *
+ * @param event - The router request event that the middleware stored the auth result on, such as
+ *   the context an action receives.
+ * @param options - The sign-in page. It defaults to the `loginPath` of the middleware, and an explicit
+ *   value wins over it.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws {Response} A `303` redirect to the sign-in page, or a `503` answer with
+ *   `ENSURE_UNAVAILABLE_TEXT` when the session could not be judged.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @example
+ * ```ts
+ * import { ensureAuthenticated } from "@zitadel/sdk-remix/server";
+ *
+ * export function loader(event) {
+ *   const { session } = ensureAuthenticated(event);
+ *   return { userId: session.userId };
+ * }
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: Pick<RequestContext, "get" | "url">,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    { auth: getAuth(event), undecided: event.get(UNDECIDED_KEY), url: event.url },
+    {
+      loginPath: options.loginPath ?? event.get(LOGIN_PATH_KEY),
+      basePath: options.basePath,
+      pageUrl: options.pageUrl,
+    },
+  );
+  if (decision.action === "redirect") {
+    throw redirect(decision.to, 303);
+  }
+  if (decision.action === "unavailable") {
+    throw new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS });
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a page, endpoint or action of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `303` to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
+ * A request with a sign-in pending (`auth_request` or `flow`), a signed-out visitor and a session that
+ * could not be judged all stay. The stop is a thrown `Response`, as {@link ensureAuthenticated}
+ * describes, so it is caught by the middleware on the same routes.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
+ *
+ * @param event - The router request event that the middleware stored the auth result on.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws {Response} A `303` redirect to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```ts
+ * import { ensureUnauthenticated } from "@zitadel/sdk-remix/server";
+ *
+ * export function loader(event) {
+ *   ensureUnauthenticated(event);
+ *   return null;
+ * }
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: Pick<RequestContext, "get" | "url">,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    { auth: getAuth(event), undecided: event.get(UNDECIDED_KEY), url: event.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw redirect(decision.to, 303);
+  }
 }

@@ -49,6 +49,10 @@ type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
 
+type AuthFactorPasskeyEnrollmentRefusedRes interface {
+	authFactorPasskeyEnrollmentRefusedRes()
+}
+
 type AuthFactorPasskeyRemovedRes interface {
 	authFactorPasskeyRemovedRes()
 }
@@ -151,6 +155,10 @@ type ConnectionCreatedRes interface {
 
 type ConnectionIdentityLinkCreatedRes interface {
 	connectionIdentityLinkCreatedRes()
+}
+
+type ConnectionIdentityLinkDeletedRes interface {
+	connectionIdentityLinkDeletedRes()
 }
 
 type ConnectionUpdatedRes interface {
@@ -285,8 +293,16 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteMyIdentityLinkRes interface {
+	deleteMyIdentityLinkRes()
+}
+
 type DeleteMyPasskeyRes interface {
 	deleteMyPasskeyRes()
+}
+
+type DeleteMyPlatformIdentityLinkRes interface {
+	deleteMyPlatformIdentityLinkRes()
 }
 
 type DeleteMyPlatformPasskeyRes interface {

@@ -18,26 +18,34 @@ import {
 } from "@zitadel/sdk-core/session";
 
 /**
- * What the Angular binding returns: each snapshot field as a signal, and `refresh`.
+ * What the Angular binding returns: each snapshot field as a signal, `refresh`, and the actions of
+ * the resource beside them, or none for a resource without actions.
+ *
+ * @typeParam S - The snapshot of the resource.
+ * @typeParam A - The actions of the resource.
  */
-export type BoundResource<S> = {
+export type BoundResource<S, A extends object = object> = {
   readonly [K in keyof S]: Signal<S[K]>;
-} & ZitadelResourceRefresh<S>;
+} & ZitadelResourceRefresh<S> &
+  A;
 
 /**
- * Turns a signal of a snapshot into the object a hook returns: one signal per field, and `refresh`.
+ * Turns a signal of a snapshot into the object a hook returns: one signal per field, `refresh`, and
+ * the actions of the resource.
  *
  * @param state - The snapshot to read the fields from.
  * @param fields - The fields of the snapshot.
  * @param refresh - Reads the resource again.
- * @returns The fields as read-only signals, and `refresh`.
+ * @param actions - The actions of the resource, or an empty object.
+ * @returns The fields as read-only signals, `refresh`, and the actions.
  */
-export function boundResource<S extends object>(
+export function boundResource<S extends object, A extends object>(
   state: Signal<S>,
   fields: readonly (keyof S)[],
   refresh: () => Promise<S>,
-): BoundResource<S> {
-  const result = { refresh } as BoundResource<S>;
+  actions: A,
+): BoundResource<S, A> {
+  const result = { refresh, ...actions } as BoundResource<S, A>;
   for (const key of fields) {
     Object.defineProperty(result, key, {
       enumerable: true,
@@ -151,14 +159,14 @@ export class SharedResources {
    * @param owner - The environment injector that asks. The application's own, if left out.
    * @returns The same binding for the same injector and store.
    */
-  bind<S extends object>(
-    store: ZitadelBindableStore<S>,
+  bind<S extends object, A extends object>(
+    store: ZitadelBindableStore<S, A>,
     owner: Injector = this.injector,
-  ): BoundResource<S> {
+  ): BoundResource<S, A> {
     const bindings = this.bindingsOf(owner);
     const known = bindings.get(store);
     if (known) {
-      return known as BoundResource<S>;
+      return known as BoundResource<S, A>;
     }
     const binding = createResourceBinding(store);
     const state = signal<S>(binding.first({ mounted: this.browser }));
@@ -178,7 +186,7 @@ export class SharedResources {
         },
       );
     }
-    const result = boundResource(state, binding.fields, binding.refresh);
+    const result = boundResource(state, binding.fields, binding.refresh, binding.actions);
     bindings.set(store, result);
     return result;
   }

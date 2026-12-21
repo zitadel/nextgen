@@ -12,7 +12,9 @@ import type { ZitadelRemixHandle } from "./types.js";
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `update`, which saves the profile fields. A successful `update` reads the data
+ * again.
  */
 export function useMyProfile(
   handle: ZitadelRemixHandle,
@@ -66,7 +68,9 @@ export function useMySessionDetails(
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `signOut`, which ends one session by its id. A successful `signOut` reads the
+ * data again.
  */
 export function useMySessions(
   handle: ZitadelRemixHandle,
@@ -84,7 +88,8 @@ export function useMySessions(
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the actions `rename` and `remove`. A successful action reads the data again.
  */
 export function useMyPasskeys(
   handle: ZitadelRemixHandle,
@@ -120,7 +125,9 @@ export function useMyIdentityLinks(
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `remove`, which revokes one consent by its id. A successful `remove` reads the
+ * data again.
  */
 export function useMyConsents(
   handle: ZitadelRemixHandle,
@@ -150,13 +157,18 @@ export function useMyPasswordState(
 /**
  * Reads the signed-in user's personal access tokens for an app's own UI.
  *
+ * Only a person of the platform project has personal access tokens, and only when the server turns them
+ * on. For anyone else the status is `error`, and `remove()` cannot succeed.
+ *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
  * the shared `listMyPersonalAccessTokens` store. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param handle - The component's handle, which the component receives as its first argument.
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`.
+ * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
+ * returns the action `remove`, which revokes one personal access token by its id. A successful
+ * `remove` reads the data again.
  */
 export function useMyAccessTokens(
   handle: ZitadelRemixHandle,

@@ -11,6 +11,7 @@ import { describeRejection } from "./rejection";
  */
 export type BackendReason =
   | "backend-flow-unnamed"
+  | "backend-insecure-transport"
   | "backend-method-not-offered"
   | "backend-operation-method"
   | "backend-operation-similar"

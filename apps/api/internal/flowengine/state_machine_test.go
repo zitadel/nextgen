@@ -116,6 +116,9 @@ type flowTestWorld struct {
 	passwords          *fakePasswordPolicy
 	deps               flowengine.Deps
 	sm                 *flowengine.Runtime
+	// enrollmentNeedsPasskeyCheck is what the attempt answers
+	// PasskeyEnrollmentNeedsPasskeyCheck with.
+	enrollmentNeedsPasskeyCheck bool
 }
 
 // fakePasswordPolicy answers the password length bounds; the zero value is a
@@ -152,6 +155,12 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	authAttemptService := flowenginemock.NewMockAuthAttemptService(mock)
 	// Every submission first asks whether its attempt is still usable.
 	authAttemptService.EXPECT().Usable(gomock.Any(), gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	world := &flowTestWorld{}
+	// Every render of a passkey_register step for a known user asks whether
+	// the enrollment waits for a passkey check.
+	authAttemptService.EXPECT().PasskeyEnrollmentNeedsPasskeyCheck(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (bool, error) { return world.enrollmentNeedsPasskeyCheck, nil }).
+		AnyTimes()
 	createUser := flowenginemock.NewMockOnSuccessHandler(mock)
 	ssoProviders := flowenginemock.NewMockSSOProviderResolver(mock)
 	ssoIdentities := flowenginemock.NewMockSSOIdentityService(mock)
@@ -176,7 +185,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	}
 	sm := flowengine.New(deps)
 
-	return &flowTestWorld{
+	*world = flowTestWorld{
 		mock:               mock,
 		hasher:             hasher,
 		schemaResolver:     schemaResolver,
@@ -189,6 +198,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		deps:               deps,
 		sm:                 sm,
 	}
+	return world
 }
 
 // loginDefinition builds a single-step login flow: a `credentials`
@@ -1157,6 +1167,30 @@ func startSessionFlowFor(t *testing.T, w *flowTestWorld, purpose domain.FlowDefi
 	assert.Empty(t, start.State.CollectedData.UserID)
 	assert.Equal(t, userID, start.State.SessionUserID)
 	return start.State
+}
+
+// A step does not offer passkey_register to a user whose enrollment waits for
+// a passkey check with user verification: it could only be refused (ADR 097
+// §4.3, rule 1).
+func TestFlowStateMachine_Render_PasskeyRegisterWaitsForAPasskeyCheck(t *testing.T) {
+	t.Parallel()
+	for name, needsCheck := range map[string]bool{"offered": false, "hidden": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowTestWorld(t)
+			state := startSessionFlow(t, w, "att_01TEST", "user_alice")
+			state.CollectedData.UserID = "user_alice"
+			w.enrollmentNeedsPasskeyCheck = needsCheck
+			w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+			result, err := w.sm.Render(t.Context(), served(sessionFlowDefinition()), state)
+			require.NoError(t, err)
+			_, offered := findAction(result.Step.Actions, flowengine.ActionPasskeyRegister)
+			assert.Equal(t, !needsCheck, offered)
+			_, ok := findAction(result.Step.Actions, flowengine.ActionSubmit)
+			assert.True(t, ok, "the step's other actions stay")
+		})
+	}
 }
 
 // A flow for a signed-in session checks the password against the session's
