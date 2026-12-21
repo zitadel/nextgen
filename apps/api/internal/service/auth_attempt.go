@@ -1498,7 +1498,7 @@ func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context,
 			Pagination: database.Page[domain.EventField]{Limit: 10, OrderBy: events.CreatedAtDesc()},
 		})
 		if err != nil {
-			slog.WarnContext(ctx, "failed to read earlier auth.factor.passkey.enrollment_refused", slog.String("project_id", attempt.ProjectID), slog.Any("error", err))
+			getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "failed to read earlier auth.factor.passkey.enrollment_refused", slog.Any("error", err))
 			return
 		}
 		for _, event := range recorded.Items {
@@ -1521,7 +1521,7 @@ func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context,
 			Reason:        reason,
 		},
 	}); err != nil {
-		slog.WarnContext(ctx, "failed to emit auth.factor.passkey.enrollment_refused", slog.String("project_id", attempt.ProjectID), slog.Any("error", err))
+		getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "failed to emit auth.factor.passkey.enrollment_refused", slog.Any("error", err))
 	}
 }
 
