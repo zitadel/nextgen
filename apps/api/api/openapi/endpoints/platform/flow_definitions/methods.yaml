@@ -90,8 +90,9 @@ get:
   x-zitadel-availability: platform
   summary: List flow definitions on the platform
   description: |
-    Lists the project's flow definitions with their configurations, each once
-    at its newest revision, newest first. A flow definition sets which step of
+    Lists the project's flow definition revisions with their configurations,
+    newest first; with `revisions=latest`, each flow definition once at its
+    newest revision. A flow definition sets which step of
     a sign-in renders when, and which fields each step collects.
 
     The `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)
@@ -121,7 +122,8 @@ get:
       required: false
       description: |
         The flow name to filter by. Every revision of a flow definition shares
-        its `name`, so the result is that one flow definition.
+        its `name`, so the result is that flow definition's revisions, or with
+        `revisions=latest` its newest.
       schema:
         type: string
         pattern: '^[a-z][a-z0-9-]*$'

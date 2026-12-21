@@ -30,9 +30,26 @@ get:
       $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
     '400':
-      $ref: ../../../../../components/responses/bad-request-response.yaml
+      description: The request is not valid.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: ../../../../../components/schemas/errors/flowdef-missing_project_id.yaml
+              - $ref: ../../../../../components/schemas/errors/req-invalid.yaml
+            discriminator:
+              propertyName: code
+              mapping:
+                flowdef.missing_project_id: ../../../../../components/schemas/errors/flowdef-missing_project_id.yaml
+                req.invalid: ../../../../../components/schemas/errors/req-invalid.yaml
     '403':
       $ref: ../../../../flow_definitions/revisions/by_id/errors/getFlowDefinitionRevision-forbidden.yaml
+    '404':
+      description: No flow definition revision with that ID in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/schemas/errors/flowdef-not_found.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

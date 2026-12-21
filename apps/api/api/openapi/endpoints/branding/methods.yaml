@@ -45,6 +45,12 @@ post:
       $ref: errors/publishBranding-forbidden.yaml
     '404':
       $ref: errors/publishBranding-not-found.yaml
+    '409':
+      description: Another revision of the branding was created at the same instant. Publish again.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/errors/brnd-revision_conflict.yaml
     '500':
       $ref: ../../components/responses/internal-server-error-response.yaml
     '501':

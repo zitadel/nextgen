@@ -45,7 +45,8 @@ properties:
     maxLength: 512
     description: |
       The ID of the resource `revision_id` is a revision of, shared by every
-      revision of it. Absent on pointers that do not record it.
+      revision of it. Absent on `oauth` pointers: a project's OAuth settings
+      have no ID beyond their revisions.
     example: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
   revision_id:
     type: string

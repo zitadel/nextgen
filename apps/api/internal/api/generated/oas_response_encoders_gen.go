@@ -9861,6 +9861,18 @@ func encodeGetBrandingRevisionResponse(response GetBrandingRevisionRes, w http.R
 
 		return nil
 
+	case *BrndNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -10772,7 +10784,7 @@ func encodeGetFlowDefinitionRevisionResponse(response GetFlowDefinitionRevisionR
 
 		return nil
 
-	case *BadRequestResponse:
+	case *GetFlowDefinitionRevisionBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10799,6 +10811,18 @@ func encodeGetFlowDefinitionRevisionResponse(response GetFlowDefinitionRevisionR
 	case *GetFlowDefinitionRevisionForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *FlowdefNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -13842,6 +13866,18 @@ func encodeGetPlatformBrandingRevisionResponse(response GetPlatformBrandingRevis
 
 		return nil
 
+	case *BrndNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -14753,7 +14789,7 @@ func encodeGetPlatformFlowDefinitionRevisionResponse(response GetPlatformFlowDef
 
 		return nil
 
-	case *BadRequestResponse:
+	case *GetPlatformFlowDefinitionRevisionBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -14780,6 +14816,18 @@ func encodeGetPlatformFlowDefinitionRevisionResponse(response GetPlatformFlowDef
 	case *GetFlowDefinitionRevisionForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *FlowdefNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -15815,6 +15863,18 @@ func encodeGetPlatformSchemaRevisionResponse(response GetPlatformSchemaRevisionR
 	case *GetSchemaRevisionForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *SchNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -17921,6 +17981,18 @@ func encodeGetSchemaRevisionResponse(response GetSchemaRevisionRes, w http.Respo
 
 		return nil
 
+	case *SchNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -18860,6 +18932,18 @@ func encodeListBrandingRevisionsResponse(response ListBrandingRevisionsRes, w ht
 
 		return nil
 
+	case *BrndNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -19497,7 +19581,7 @@ func encodeListFlowDefinitionRevisionsResponse(response ListFlowDefinitionRevisi
 
 		return nil
 
-	case *BadRequestResponse:
+	case *ListFlowDefinitionRevisionsBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -19524,6 +19608,18 @@ func encodeListFlowDefinitionRevisionsResponse(response ListFlowDefinitionRevisi
 	case *ListFlowDefinitionRevisionsForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *FlowdefNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -22030,6 +22126,18 @@ func encodeListPlatformBrandingRevisionsResponse(response ListPlatformBrandingRe
 
 		return nil
 
+	case *BrndNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -22667,7 +22775,7 @@ func encodeListPlatformFlowDefinitionRevisionsResponse(response ListPlatformFlow
 
 		return nil
 
-	case *BadRequestResponse:
+	case *ListPlatformFlowDefinitionRevisionsBadRequest:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -22694,6 +22802,18 @@ func encodeListPlatformFlowDefinitionRevisionsResponse(response ListPlatformFlow
 	case *ListFlowDefinitionRevisionsForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *FlowdefNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -23504,6 +23624,18 @@ func encodeListPlatformSchemaRevisionsResponse(response ListPlatformSchemaRevisi
 	case *ListSchemaRevisionsForbidden:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(403)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *SchNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -25008,6 +25140,18 @@ func encodeListSchemaRevisionsResponse(response ListSchemaRevisionsRes, w http.R
 
 		return nil
 
+	case *SchNotFound:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -26148,6 +26292,18 @@ func encodePublishBrandingResponse(response PublishBrandingRes, w http.ResponseW
 
 		return nil
 
+	case *BrndRevisionConflict:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(409)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -26775,6 +26931,18 @@ func encodePublishPlatformBrandingResponse(response PublishPlatformBrandingRes, 
 	case *PublishBrandingNotFound:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *BrndRevisionConflict:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(409)
 
 		e := new(jx.Encoder)
 		response.Encode(e)

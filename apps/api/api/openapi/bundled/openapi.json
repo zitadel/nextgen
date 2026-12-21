@@ -6525,7 +6525,7 @@
         "x-zitadel-cli": "schema list",
         "x-zitadel-availability": "both",
         "summary": "List schemas",
-        "description": "Lists the schemas of a project, each once at its newest revision, newest\nfirst, paginated with a cursor. Filter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n",
+        "description": "Lists the schema revisions of a project, newest first, paginated with a\ncursor; with `revisions=latest`, each schema once at its newest revision.\nFilter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n",
         "tags": [
           "Schemas"
         ],
@@ -6751,6 +6751,21 @@
           },
           {
             "$ref": "#/components/parameters/page-token"
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "description": "Extra fields to add onto each returned revision. `in_use` says whether\nany user of the project is on the revision, and needs read on the\nwhole project.\n",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/schema-expand"
+              }
+            }
           }
         ],
         "responses": {
@@ -6773,6 +6788,16 @@
           },
           "403": {
             "$ref": "#/components/responses/listSchemaRevisions-forbidden"
+          },
+          "404": {
+            "description": "No schema with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sch-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6843,6 +6868,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getSchemaRevision-forbidden"
+          },
+          "404": {
+            "description": "No schema revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sch-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7529,7 +7564,7 @@
         "x-zitadel-cli": "flow-definition list",
         "x-zitadel-availability": "both",
         "summary": "List flow definitions",
-        "description": "Lists the project's flow definitions with their configurations, each once\nat its newest revision, newest first. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n",
+        "description": "Lists the project's flow definition revisions with their configurations,\nnewest first; with `revisions=latest`, each flow definition once at its\nnewest revision. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n",
         "tags": [
           "Flow Definitions"
         ],
@@ -7574,7 +7609,7 @@
             "name": "name",
             "in": "query",
             "required": false,
-            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that one flow definition.\n",
+            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that flow definition's revisions, or with\n`revisions=latest` its newest.\n",
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
@@ -7772,7 +7807,32 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_project_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/req-invalid"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code",
+                    "mapping": {
+                      "flowdef.missing_id": "#/components/schemas/flowdef-missing_id",
+                      "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                      "req.invalid": "#/components/schemas/req-invalid"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -7780,6 +7840,16 @@
           },
           "403": {
             "$ref": "#/components/responses/listFlowDefinitionRevisions-forbidden"
+          },
+          "404": {
+            "description": "No flow definition with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/flowdef-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7842,7 +7912,28 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_project_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/req-invalid"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code",
+                    "mapping": {
+                      "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                      "req.invalid": "#/components/schemas/req-invalid"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -7850,6 +7941,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getFlowDefinitionRevision-forbidden"
+          },
+          "404": {
+            "description": "No flow definition revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/flowdef-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8617,6 +8718,16 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "description": "Another revision of the branding was created at the same instant. Publish again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-revision_conflict"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8875,6 +8986,16 @@
           "403": {
             "$ref": "#/components/responses/listBrandingRevisions-forbidden"
           },
+          "404": {
+            "description": "No branding with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-not_found"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8944,6 +9065,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getBrandingRevision-forbidden"
+          },
+          "404": {
+            "description": "No branding revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11492,19 +11623,19 @@
                       },
                       {
                         "kind": "schema",
-                        "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                        "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                       },
                       {
                         "kind": "flow_definition",
-                        "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                        "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                       },
                       {
                         "kind": "flow_definition",
-                        "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                        "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                       },
                       {
                         "kind": "branding",
-                        "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                        "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                       },
                       {
                         "kind": "idp",
@@ -11549,17 +11680,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -11596,27 +11730,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                          "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                          "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                         }
                       ]
                     }
@@ -12032,17 +12171,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -12079,26 +12221,31 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "idp",
                           "handle": "google",
+                          "id": "conn_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "application",
                           "handle": "shop",
+                          "id": "app_01KWHF3A9QZ27F0N9WD3P2E4YM",
                           "revision_id": "apprev_01KWHF3A9QZ27F0N9WD3P2E4YM"
                         },
                         {
@@ -12262,27 +12409,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -12307,27 +12459,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                          "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                          "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                         }
                       ]
                     }
@@ -12428,17 +12585,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -14943,12 +15103,14 @@
                               {
                                 "kind": "schema",
                                 "handle": "human-user",
-                                "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                                "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                                "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                               },
                               {
                                 "kind": "branding",
                                 "handle": "default",
-                                "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                                "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                                "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                               }
                             ]
                           }
@@ -19985,7 +20147,7 @@
         "operationId": "listPlatformSchemas",
         "x-zitadel-availability": "platform",
         "summary": "List schemas on the platform",
-        "description": "Lists the schemas of a project, each once at its newest revision, newest\nfirst, paginated with a cursor. Filter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n\nThe platform's own `listSchemas`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists the schema revisions of a project, newest first, paginated with a\ncursor; with `revisions=latest`, each schema once at its newest revision.\nFilter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n\nThe platform's own `listSchemas`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -20203,6 +20365,21 @@
           },
           {
             "$ref": "#/components/parameters/page-token"
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "required": false,
+            "description": "Extra fields to add onto each returned revision. `in_use` says whether\nany user of the project is on the revision, and needs read on the\nwhole project.\n",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/components/schemas/schema-expand"
+              }
+            }
           }
         ],
         "responses": {
@@ -20225,6 +20402,16 @@
           },
           "403": {
             "$ref": "#/components/responses/listSchemaRevisions-forbidden"
+          },
+          "404": {
+            "description": "No schema with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sch-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20293,6 +20480,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getSchemaRevision-forbidden"
+          },
+          "404": {
+            "description": "No schema revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sch-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20975,7 +21172,7 @@
         "operationId": "listPlatformFlowDefinitions",
         "x-zitadel-availability": "platform",
         "summary": "List flow definitions on the platform",
-        "description": "Lists the project's flow definitions with their configurations, each once\nat its newest revision, newest first. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n\nThe platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists the project's flow definition revisions with their configurations,\nnewest first; with `revisions=latest`, each flow definition once at its\nnewest revision. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n\nThe platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -21017,7 +21214,7 @@
             "name": "name",
             "in": "query",
             "required": false,
-            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that one flow definition.\n",
+            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that flow definition's revisions, or with\n`revisions=latest` its newest.\n",
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
@@ -21210,7 +21407,32 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_project_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/req-invalid"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code",
+                    "mapping": {
+                      "flowdef.missing_id": "#/components/schemas/flowdef-missing_id",
+                      "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                      "req.invalid": "#/components/schemas/req-invalid"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -21218,6 +21440,16 @@
           },
           "403": {
             "$ref": "#/components/responses/listFlowDefinitionRevisions-forbidden"
+          },
+          "404": {
+            "description": "No flow definition with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/flowdef-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21278,7 +21510,28 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/flowdef-missing_project_id"
+                    },
+                    {
+                      "$ref": "#/components/schemas/req-invalid"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code",
+                    "mapping": {
+                      "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                      "req.invalid": "#/components/schemas/req-invalid"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -21286,6 +21539,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getFlowDefinitionRevision-forbidden"
+          },
+          "404": {
+            "description": "No flow definition revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/flowdef-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21937,6 +22200,16 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "description": "Another revision of the branding was created at the same instant. Publish again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-revision_conflict"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22187,6 +22460,16 @@
           "403": {
             "$ref": "#/components/responses/listBrandingRevisions-forbidden"
           },
+          "404": {
+            "description": "No branding with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-not_found"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22254,6 +22537,16 @@
           },
           "403": {
             "$ref": "#/components/responses/getBrandingRevision-forbidden"
+          },
+          "404": {
+            "description": "No branding revision with that ID in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/brnd-not_found"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24747,19 +25040,19 @@
                       },
                       {
                         "kind": "schema",
-                        "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                        "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                       },
                       {
                         "kind": "flow_definition",
-                        "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                        "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                       },
                       {
                         "kind": "flow_definition",
-                        "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                        "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                       },
                       {
                         "kind": "branding",
-                        "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                        "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                       },
                       {
                         "kind": "idp",
@@ -24804,17 +25097,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -24851,27 +25147,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                          "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                          "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                         }
                       ]
                     }
@@ -25279,17 +25580,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -25326,26 +25630,31 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "idp",
                           "handle": "google",
+                          "id": "conn_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "application",
                           "handle": "shop",
+                          "id": "app_01KWHF3A9QZ27F0N9WD3P2E4YM",
                           "revision_id": "apprev_01KWHF3A9QZ27F0N9WD3P2E4YM"
                         },
                         {
@@ -25506,27 +25815,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -25551,27 +25865,32 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
+                          "id": "https://example.com/schemas/default-human-user.json",
                           "revision_id": "https://example.com/schemas/default-human-user.json"
                         },
                         {
                           "kind": "schema",
                           "handle": "machine-user",
-                          "revision_id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "id": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "revision_id": "schrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "b2b-login",
-                          "revision_id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4"
+                          "id": "flowdef_01KWHG3B72K7M7F0N9WD3P2E4",
+                          "revision_id": "flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                          "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                          "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                         }
                       ]
                     }
@@ -25669,17 +25988,20 @@
                         {
                           "kind": "schema",
                           "handle": "human-user",
-                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                          "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                          "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                         },
                         {
                           "kind": "flow_definition",
                           "handle": "default-login",
-                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                          "id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5"
                         },
                         {
                           "kind": "branding",
                           "handle": "default",
-                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                          "id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5"
                         }
                       ]
                     }
@@ -27162,12 +27484,14 @@
                               {
                                 "kind": "schema",
                                 "handle": "human-user",
-                                "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                                "id": "sch_01KWHF18816ZQE7F0N9WD3P2E4",
+                                "revision_id": "schrev_01KWHF18816ZQE7F0N9WD3P2E4"
                               },
                               {
                                 "kind": "branding",
                                 "handle": "default",
-                                "revision_id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6"
+                                "id": "brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6",
+                                "revision_id": "brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6"
                               }
                             ]
                           }
@@ -32699,7 +33023,7 @@
           "id": {
             "readOnly": true,
             "type": "string",
-            "description": "The schema's ID, generated when the schema is first published and shared\nby every revision of it. A document's `$id` stays a property of the\ndocument.\n",
+            "description": "The schema's ID, shared by every revision of it. It may be a URL. A\ndocument's `$id` stays a property of the document.\n",
             "example": "sch_01H455VB4213EF62K49QF6M73F"
           },
           "revision_id": {
@@ -36380,7 +36704,7 @@
       },
       "list-schemas-response": {
         "type": "object",
-        "description": "A page of schemas, each at its newest revision, newest first.",
+        "description": "A page of schema revisions, newest first; with `revisions=latest`, each schema at its newest revision.",
         "required": [
           "schemas"
         ],
@@ -37291,7 +37615,7 @@
       },
       "flow-definition-list-response": {
         "type": "object",
-        "description": "A page of flow definitions, each at its newest revision, newest first.",
+        "description": "A page of flow definition revisions, newest first; with `revisions=latest`, each flow definition at its newest revision.",
         "required": [
           "flow_definitions"
         ],
@@ -38032,6 +38356,26 @@
               "code": {
                 "type": "string",
                 "const": "brnd.missing_project_id"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "brnd-revision_conflict": {
+        "description": "Branding: another revision was created at the same instant\n\nError code: brnd.revision_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "brnd.revision_conflict"
               }
             },
             "required": [
@@ -40468,7 +40812,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512,
-            "description": "The ID of the resource `revision_id` is a revision of, shared by every\nrevision of it. Absent on pointers that do not record it.\n",
+            "description": "The ID of the resource `revision_id` is a revision of, shared by every\nrevision of it. Absent on `oauth` pointers: a project's OAuth settings\nhave no ID beyond their revisions.\n",
             "example": "sch_01KWHF2XY6RN7F0N9WD3P2E4YM"
           },
           "revision_id": {
@@ -43600,7 +43944,7 @@
       "branding-created-payload": {
         "title": "BrandingCreatedPayload",
         "type": "object",
-        "description": "Payload for `branding.created`. It holds only the fields listed here and\nleaves out `liquid_template`.\n",
+        "description": "Payload for `branding.created`. It holds only the fields listed here and\nleaves out `liquid_template`. The branding ID is the event's `entity_id`.\n",
         "properties": {
           "layout": {
             "type": "string"
@@ -43613,6 +43957,10 @@
           },
           "hero_url": {
             "type": "string"
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The revision the write appended."
           }
         }
       },
@@ -43982,7 +44330,7 @@
       "flowdef-payload": {
         "title": "FlowdefPayload",
         "type": "object",
-        "description": "Payload for `flowdef.created`: the fields of the created flow definition\nrevision, without its steps. The retired `flowdef.updated` event carries the\nchanged fields in the same shape.\n",
+        "description": "Payload for `flowdef.created`: the fields of the created flow definition\nrevision, without its steps. The retired `flowdef.updated` event carries the\nchanged fields in the same shape. The flow definition ID is the event's\n`entity_id`.\n",
         "properties": {
           "name": {
             "type": "string"
@@ -44012,6 +44360,10 @@
                 }
               }
             }
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The revision the write appended."
           }
         }
       },
@@ -45084,7 +45436,7 @@
       "schema-created-payload": {
         "title": "SchemaCreatedPayload",
         "type": "object",
-        "description": "Payload for `schema.created`. It leaves out the schema document, which the\ncustomer writes and which has no size bound; the event's `entity_id`\nidentifies the schema that was created.\n",
+        "description": "Payload for `schema.created`. It leaves out the schema document, which the\ncustomer writes and which has no size bound. The schema ID is the event's\n`entity_id`.\n",
         "properties": {
           "kind": {
             "type": "string",
@@ -45093,6 +45445,10 @@
           "object_type": {
             "type": "string",
             "description": "The customer-chosen object type the schema describes. Absent when the\ndocument declares none.\n"
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The revision the write appended."
           }
         }
       },
@@ -62674,7 +63030,7 @@
         "name": "schema_id",
         "in": "path",
         "required": true,
-        "description": "The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`)\nlists. Every revision of the schema shares it.\n",
+        "description": "The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`)\nlists. Every revision of the schema shares it. It may be a URL, sent\npercent-encoded.\n",
         "schema": {
           "type": "string"
         },
@@ -62684,7 +63040,7 @@
         "name": "revision_id",
         "in": "path",
         "required": true,
-        "description": "The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a\nuser's `schema` names. It may be a URL.\n",
+        "description": "The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a\nuser's `schema` names. It may be a URL, sent percent-encoded.\n",
         "schema": {
           "type": "string"
         },

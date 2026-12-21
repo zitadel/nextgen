@@ -279,11 +279,11 @@ tracked below.
 | SSO exchange failed (token exchange, `id_token` or userinfo validation, configuration, or a server-side failure after a code arrived, including a callback refused before the exchange because its path names another connection than the state pins or its `iss` is not the connection's issuer) | `auth.sso.exchange.failed` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | SSO exchange succeeded (`SetSSOCallbackResult`; not a sign-in: the identity may still match no account) | `auth.sso.exchange.succeeded` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | Direct factor recorded (no challenge/proof cycle: sign-up establishing user+password/user factors, discoverable assertion pinning the resolved user, SSO bind recording the user and SSO factors) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
-| Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience` |
-| JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
+| Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience`, `revision_id` |
+| JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type`, `revision_id` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `role_assignment.created`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
-| Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
+| Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url`, `revision_id` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `policy`, `revision_id`, `config` |

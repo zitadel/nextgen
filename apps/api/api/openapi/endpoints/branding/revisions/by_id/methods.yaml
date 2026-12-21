@@ -31,6 +31,12 @@ get:
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: errors/getBrandingRevision-forbidden.yaml
+    '404':
+      description: No branding revision with that ID in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/brnd-not_found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':

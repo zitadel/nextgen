@@ -15617,122 +15617,118 @@ func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
 	return s
 }
 
-func (*BadRequestResponse) getApplicationRes()                      {}
-func (*BadRequestResponse) getApplicationRevisionRes()              {}
-func (*BadRequestResponse) getAuthAttemptRes()                      {}
-func (*BadRequestResponse) getBrandingRes()                         {}
-func (*BadRequestResponse) getBrandingRevisionRes()                 {}
-func (*BadRequestResponse) getConnectionRes()                       {}
-func (*BadRequestResponse) getConnectionRevisionRes()               {}
-func (*BadRequestResponse) getDelegationRes()                       {}
-func (*BadRequestResponse) getDeploymentRes()                       {}
-func (*BadRequestResponse) getFlowDefinitionRevisionRes()           {}
-func (*BadRequestResponse) getInvitationRes()                       {}
-func (*BadRequestResponse) getLiveRes()                             {}
-func (*BadRequestResponse) getMyPasswordStateRes()                  {}
-func (*BadRequestResponse) getMyPlatformPasswordStateRes()          {}
-func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()       {}
-func (*BadRequestResponse) getMyPlatformSessionRes()                {}
-func (*BadRequestResponse) getMyPlatformUserRes()                   {}
-func (*BadRequestResponse) getMyPlatformUserSchemaRes()             {}
-func (*BadRequestResponse) getMySessionCsrfTokenRes()               {}
-func (*BadRequestResponse) getMySessionRes()                        {}
-func (*BadRequestResponse) getMyUserRes()                           {}
-func (*BadRequestResponse) getMyUserSchemaRes()                     {}
-func (*BadRequestResponse) getOAuthSettingsRes()                    {}
-func (*BadRequestResponse) getPlatformApplicationRes()              {}
-func (*BadRequestResponse) getPlatformApplicationRevisionRes()      {}
-func (*BadRequestResponse) getPlatformAuthAttemptRes()              {}
-func (*BadRequestResponse) getPlatformBrandingRes()                 {}
-func (*BadRequestResponse) getPlatformBrandingRevisionRes()         {}
-func (*BadRequestResponse) getPlatformConnectionRes()               {}
-func (*BadRequestResponse) getPlatformConnectionRevisionRes()       {}
-func (*BadRequestResponse) getPlatformDelegationRes()               {}
-func (*BadRequestResponse) getPlatformDeploymentRes()               {}
-func (*BadRequestResponse) getPlatformFlowDefinitionRevisionRes()   {}
-func (*BadRequestResponse) getPlatformOAuthSettingsRes()            {}
-func (*BadRequestResponse) getPlatformPolicyRes()                   {}
-func (*BadRequestResponse) getPlatformPolicyRevisionRes()           {}
-func (*BadRequestResponse) getPlatformReleaseRes()                  {}
-func (*BadRequestResponse) getPlatformRes()                         {}
-func (*BadRequestResponse) getPlatformSchemaRes()                   {}
-func (*BadRequestResponse) getPlatformSchemaRevisionRes()           {}
-func (*BadRequestResponse) getPlatformSessionRes()                  {}
-func (*BadRequestResponse) getPlatformTeamRes()                     {}
-func (*BadRequestResponse) getPlatformTeamRoleRes()                 {}
-func (*BadRequestResponse) getPlatformUserPasswordStateRes()        {}
-func (*BadRequestResponse) getPlatformUserRes()                     {}
-func (*BadRequestResponse) getPlatformVariableRes()                 {}
-func (*BadRequestResponse) getPolicyRes()                           {}
-func (*BadRequestResponse) getPolicyRevisionRes()                   {}
-func (*BadRequestResponse) getProjectClaimStatusRes()               {}
-func (*BadRequestResponse) getProjectClaimWindowRes()               {}
-func (*BadRequestResponse) getProjectRes()                          {}
-func (*BadRequestResponse) getReadyRes()                            {}
-func (*BadRequestResponse) getReleaseRes()                          {}
-func (*BadRequestResponse) getRoleAssignmentRes()                   {}
-func (*BadRequestResponse) getSchemaRes()                           {}
-func (*BadRequestResponse) getSchemaRevisionRes()                   {}
-func (*BadRequestResponse) getSessionRes()                          {}
-func (*BadRequestResponse) getTeamRes()                             {}
-func (*BadRequestResponse) getUserPasswordStateRes()                {}
-func (*BadRequestResponse) getUserRes()                             {}
-func (*BadRequestResponse) getVariableRes()                         {}
-func (*BadRequestResponse) listBrandingRes()                        {}
-func (*BadRequestResponse) listBrandingRevisionsRes()               {}
-func (*BadRequestResponse) listConnectionRevisionsRes()             {}
-func (*BadRequestResponse) listDeploymentVariablesRes()             {}
-func (*BadRequestResponse) listDeploymentsRes()                     {}
-func (*BadRequestResponse) listFlowDefinitionRevisionsRes()         {}
-func (*BadRequestResponse) listInvitationsRes()                     {}
-func (*BadRequestResponse) listMyConsentsRes()                      {}
-func (*BadRequestResponse) listMyIdentityLinksRes()                 {}
-func (*BadRequestResponse) listMyPasskeysRes()                      {}
-func (*BadRequestResponse) listMyPersonalAccessTokensRes()          {}
-func (*BadRequestResponse) listMyPlatformConsentsRes()              {}
-func (*BadRequestResponse) listMyPlatformIdentityLinksRes()         {}
-func (*BadRequestResponse) listMyPlatformPasskeysRes()              {}
-func (*BadRequestResponse) listMyPlatformTeamsRes()                 {}
-func (*BadRequestResponse) listMyProjectsRes()                      {}
-func (*BadRequestResponse) listMyTeamsRes()                         {}
-func (*BadRequestResponse) listPlatformAdminsRes()                  {}
-func (*BadRequestResponse) listPlatformBrandingRes()                {}
-func (*BadRequestResponse) listPlatformBrandingRevisionsRes()       {}
-func (*BadRequestResponse) listPlatformConnectionRevisionsRes()     {}
-func (*BadRequestResponse) listPlatformDeploymentVariablesRes()     {}
-func (*BadRequestResponse) listPlatformDeploymentsRes()             {}
-func (*BadRequestResponse) listPlatformFlowDefinitionRevisionsRes() {}
-func (*BadRequestResponse) listPlatformPoliciesRes()                {}
-func (*BadRequestResponse) listPlatformPolicyRevisionsRes()         {}
-func (*BadRequestResponse) listPlatformPreviewsRes()                {}
-func (*BadRequestResponse) listPlatformReleasesRes()                {}
-func (*BadRequestResponse) listPlatformSchemaRevisionsRes()         {}
-func (*BadRequestResponse) listPlatformSchemasRes()                 {}
-func (*BadRequestResponse) listPlatformUserIdentityLinksRes()       {}
-func (*BadRequestResponse) listPlatformUserPasskeysRes()            {}
-func (*BadRequestResponse) listPlatformUserTeamsRes()               {}
-func (*BadRequestResponse) listPlatformVariablesRes()               {}
-func (*BadRequestResponse) listPoliciesRes()                        {}
-func (*BadRequestResponse) listPolicyRevisionsRes()                 {}
-func (*BadRequestResponse) listProjectPreviewsRes()                 {}
-func (*BadRequestResponse) listReleasesRes()                        {}
-func (*BadRequestResponse) listSchemaRevisionsRes()                 {}
-func (*BadRequestResponse) listSchemasRes()                         {}
-func (*BadRequestResponse) listUserIdentityLinksRes()               {}
-func (*BadRequestResponse) listUserPasskeysRes()                    {}
-func (*BadRequestResponse) listUserTeamsRes()                       {}
-func (*BadRequestResponse) listVariablesRes()                       {}
-func (*BadRequestResponse) lookupInvitationRes()                    {}
-func (*BadRequestResponse) queryApplicationsRes()                   {}
-func (*BadRequestResponse) queryConnectionsRes()                    {}
-func (*BadRequestResponse) queryDelegationsRes()                    {}
-func (*BadRequestResponse) queryPlatformApplicationsRes()           {}
-func (*BadRequestResponse) queryPlatformConnectionsRes()            {}
-func (*BadRequestResponse) queryPlatformDelegationsRes()            {}
-func (*BadRequestResponse) queryPlatformTeamsRes()                  {}
-func (*BadRequestResponse) queryPlatformUsersRes()                  {}
-func (*BadRequestResponse) queryTeamsRes()                          {}
-func (*BadRequestResponse) queryUsersRes()                          {}
+func (*BadRequestResponse) getApplicationRes()                  {}
+func (*BadRequestResponse) getApplicationRevisionRes()          {}
+func (*BadRequestResponse) getAuthAttemptRes()                  {}
+func (*BadRequestResponse) getBrandingRes()                     {}
+func (*BadRequestResponse) getBrandingRevisionRes()             {}
+func (*BadRequestResponse) getConnectionRes()                   {}
+func (*BadRequestResponse) getConnectionRevisionRes()           {}
+func (*BadRequestResponse) getDelegationRes()                   {}
+func (*BadRequestResponse) getDeploymentRes()                   {}
+func (*BadRequestResponse) getInvitationRes()                   {}
+func (*BadRequestResponse) getLiveRes()                         {}
+func (*BadRequestResponse) getMyPasswordStateRes()              {}
+func (*BadRequestResponse) getMyPlatformPasswordStateRes()      {}
+func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()   {}
+func (*BadRequestResponse) getMyPlatformSessionRes()            {}
+func (*BadRequestResponse) getMyPlatformUserRes()               {}
+func (*BadRequestResponse) getMyPlatformUserSchemaRes()         {}
+func (*BadRequestResponse) getMySessionCsrfTokenRes()           {}
+func (*BadRequestResponse) getMySessionRes()                    {}
+func (*BadRequestResponse) getMyUserRes()                       {}
+func (*BadRequestResponse) getMyUserSchemaRes()                 {}
+func (*BadRequestResponse) getOAuthSettingsRes()                {}
+func (*BadRequestResponse) getPlatformApplicationRes()          {}
+func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
+func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
+func (*BadRequestResponse) getPlatformBrandingRes()             {}
+func (*BadRequestResponse) getPlatformBrandingRevisionRes()     {}
+func (*BadRequestResponse) getPlatformConnectionRes()           {}
+func (*BadRequestResponse) getPlatformConnectionRevisionRes()   {}
+func (*BadRequestResponse) getPlatformDelegationRes()           {}
+func (*BadRequestResponse) getPlatformDeploymentRes()           {}
+func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
+func (*BadRequestResponse) getPlatformPolicyRes()               {}
+func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
+func (*BadRequestResponse) getPlatformReleaseRes()              {}
+func (*BadRequestResponse) getPlatformRes()                     {}
+func (*BadRequestResponse) getPlatformSchemaRes()               {}
+func (*BadRequestResponse) getPlatformSchemaRevisionRes()       {}
+func (*BadRequestResponse) getPlatformSessionRes()              {}
+func (*BadRequestResponse) getPlatformTeamRes()                 {}
+func (*BadRequestResponse) getPlatformTeamRoleRes()             {}
+func (*BadRequestResponse) getPlatformUserPasswordStateRes()    {}
+func (*BadRequestResponse) getPlatformUserRes()                 {}
+func (*BadRequestResponse) getPlatformVariableRes()             {}
+func (*BadRequestResponse) getPolicyRes()                       {}
+func (*BadRequestResponse) getPolicyRevisionRes()               {}
+func (*BadRequestResponse) getProjectClaimStatusRes()           {}
+func (*BadRequestResponse) getProjectClaimWindowRes()           {}
+func (*BadRequestResponse) getProjectRes()                      {}
+func (*BadRequestResponse) getReadyRes()                        {}
+func (*BadRequestResponse) getReleaseRes()                      {}
+func (*BadRequestResponse) getRoleAssignmentRes()               {}
+func (*BadRequestResponse) getSchemaRes()                       {}
+func (*BadRequestResponse) getSchemaRevisionRes()               {}
+func (*BadRequestResponse) getSessionRes()                      {}
+func (*BadRequestResponse) getTeamRes()                         {}
+func (*BadRequestResponse) getUserPasswordStateRes()            {}
+func (*BadRequestResponse) getUserRes()                         {}
+func (*BadRequestResponse) getVariableRes()                     {}
+func (*BadRequestResponse) listBrandingRes()                    {}
+func (*BadRequestResponse) listBrandingRevisionsRes()           {}
+func (*BadRequestResponse) listConnectionRevisionsRes()         {}
+func (*BadRequestResponse) listDeploymentVariablesRes()         {}
+func (*BadRequestResponse) listDeploymentsRes()                 {}
+func (*BadRequestResponse) listInvitationsRes()                 {}
+func (*BadRequestResponse) listMyConsentsRes()                  {}
+func (*BadRequestResponse) listMyIdentityLinksRes()             {}
+func (*BadRequestResponse) listMyPasskeysRes()                  {}
+func (*BadRequestResponse) listMyPersonalAccessTokensRes()      {}
+func (*BadRequestResponse) listMyPlatformConsentsRes()          {}
+func (*BadRequestResponse) listMyPlatformIdentityLinksRes()     {}
+func (*BadRequestResponse) listMyPlatformPasskeysRes()          {}
+func (*BadRequestResponse) listMyPlatformTeamsRes()             {}
+func (*BadRequestResponse) listMyProjectsRes()                  {}
+func (*BadRequestResponse) listMyTeamsRes()                     {}
+func (*BadRequestResponse) listPlatformAdminsRes()              {}
+func (*BadRequestResponse) listPlatformBrandingRes()            {}
+func (*BadRequestResponse) listPlatformBrandingRevisionsRes()   {}
+func (*BadRequestResponse) listPlatformConnectionRevisionsRes() {}
+func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
+func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
+func (*BadRequestResponse) listPlatformPoliciesRes()            {}
+func (*BadRequestResponse) listPlatformPolicyRevisionsRes()     {}
+func (*BadRequestResponse) listPlatformPreviewsRes()            {}
+func (*BadRequestResponse) listPlatformReleasesRes()            {}
+func (*BadRequestResponse) listPlatformSchemaRevisionsRes()     {}
+func (*BadRequestResponse) listPlatformSchemasRes()             {}
+func (*BadRequestResponse) listPlatformUserIdentityLinksRes()   {}
+func (*BadRequestResponse) listPlatformUserPasskeysRes()        {}
+func (*BadRequestResponse) listPlatformUserTeamsRes()           {}
+func (*BadRequestResponse) listPlatformVariablesRes()           {}
+func (*BadRequestResponse) listPoliciesRes()                    {}
+func (*BadRequestResponse) listPolicyRevisionsRes()             {}
+func (*BadRequestResponse) listProjectPreviewsRes()             {}
+func (*BadRequestResponse) listReleasesRes()                    {}
+func (*BadRequestResponse) listSchemaRevisionsRes()             {}
+func (*BadRequestResponse) listSchemasRes()                     {}
+func (*BadRequestResponse) listUserIdentityLinksRes()           {}
+func (*BadRequestResponse) listUserPasskeysRes()                {}
+func (*BadRequestResponse) listUserTeamsRes()                   {}
+func (*BadRequestResponse) listVariablesRes()                   {}
+func (*BadRequestResponse) lookupInvitationRes()                {}
+func (*BadRequestResponse) queryApplicationsRes()               {}
+func (*BadRequestResponse) queryConnectionsRes()                {}
+func (*BadRequestResponse) queryDelegationsRes()                {}
+func (*BadRequestResponse) queryPlatformApplicationsRes()       {}
+func (*BadRequestResponse) queryPlatformConnectionsRes()        {}
+func (*BadRequestResponse) queryPlatformDelegationsRes()        {}
+func (*BadRequestResponse) queryPlatformTeamsRes()              {}
+func (*BadRequestResponse) queryPlatformUsersRes()              {}
+func (*BadRequestResponse) queryTeamsRes()                      {}
+func (*BadRequestResponse) queryUsersRes()                      {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -16447,13 +16443,15 @@ func (s *BrandingCreatedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `branding.created`. It holds only the fields listed here and leaves out
-// `liquid_template`.
+// `liquid_template`. The branding ID is the event's `entity_id`.
 // Ref: #
 type BrandingCreatedPayload struct {
 	Layout  OptString `json:"layout"`
 	LogoURL OptString `json:"logo_url"`
 	FontURL OptString `json:"font_url"`
 	HeroURL OptString `json:"hero_url"`
+	// The revision the write appended.
+	RevisionID OptString `json:"revision_id"`
 }
 
 // GetLayout returns the value of Layout.
@@ -16476,6 +16474,11 @@ func (s *BrandingCreatedPayload) GetHeroURL() OptString {
 	return s.HeroURL
 }
 
+// GetRevisionID returns the value of RevisionID.
+func (s *BrandingCreatedPayload) GetRevisionID() OptString {
+	return s.RevisionID
+}
+
 // SetLayout sets the value of Layout.
 func (s *BrandingCreatedPayload) SetLayout(val OptString) {
 	s.Layout = val
@@ -16494,6 +16497,11 @@ func (s *BrandingCreatedPayload) SetFontURL(val OptString) {
 // SetHeroURL sets the value of HeroURL.
 func (s *BrandingCreatedPayload) SetHeroURL(val OptString) {
 	s.HeroURL = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *BrandingCreatedPayload) SetRevisionID(val OptString) {
+	s.RevisionID = val
 }
 
 // The layout preset the revision declares, `centered` or `split`. It is validated on publish and
@@ -17360,6 +17368,11 @@ func (s *BrndNotFound) SetDetails(val OptBrndNotFoundDetails) {
 	s.Details = val
 }
 
+func (*BrndNotFound) getBrandingRevisionRes()           {}
+func (*BrndNotFound) getPlatformBrandingRevisionRes()   {}
+func (*BrndNotFound) listBrandingRevisionsRes()         {}
+func (*BrndNotFound) listPlatformBrandingRevisionsRes() {}
+
 // Additional error-specific context.
 type BrndNotFoundDetails map[string]jx.Raw
 
@@ -17417,6 +17430,62 @@ func (s *BrndPermissionDenied) SetDetails(val OptBrndPermissionDeniedDetails) {
 type BrndPermissionDeniedDetails map[string]jx.Raw
 
 func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type BrndRevisionConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptBrndRevisionConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *BrndRevisionConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *BrndRevisionConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *BrndRevisionConflict) GetDetails() OptBrndRevisionConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *BrndRevisionConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *BrndRevisionConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *BrndRevisionConflict) SetDetails(val OptBrndRevisionConflictDetails) {
+	s.Details = val
+}
+
+func (*BrndRevisionConflict) publishBrandingRes()         {}
+func (*BrndRevisionConflict) publishPlatformBrandingRes() {}
+
+// Additional error-specific context.
+type BrndRevisionConflictDetails map[string]jx.Raw
+
+func (s *BrndRevisionConflictDetails) init() BrndRevisionConflictDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -45986,7 +46055,8 @@ func (s *FlowDefinitionExpand) UnmarshalText(data []byte) error {
 	}
 }
 
-// A page of flow definitions, each at its newest revision, newest first.
+// A page of flow definition revisions, newest first; with `revisions=latest`, each flow definition at
+// its newest revision.
 // Ref: #
 type FlowDefinitionListResponse struct {
 	FlowDefinitions []FlowDefinitionResponse `json:"flow_definitions"`
@@ -50703,6 +50773,11 @@ func (s *FlowdefNotFound) SetDetails(val OptFlowdefNotFoundDetails) {
 	s.Details = val
 }
 
+func (*FlowdefNotFound) getFlowDefinitionRevisionRes()           {}
+func (*FlowdefNotFound) getPlatformFlowDefinitionRevisionRes()   {}
+func (*FlowdefNotFound) listFlowDefinitionRevisionsRes()         {}
+func (*FlowdefNotFound) listPlatformFlowDefinitionRevisionsRes() {}
+
 // Additional error-specific context.
 type FlowdefNotFoundDetails map[string]jx.Raw
 
@@ -50716,13 +50791,16 @@ func (s *FlowdefNotFoundDetails) init() FlowdefNotFoundDetails {
 }
 
 // Payload for `flowdef.created`: the fields of the created flow definition revision, without its
-// steps. The retired `flowdef.updated` event carries the changed fields in the same shape.
+// steps. The retired `flowdef.updated` event carries the changed fields in the same shape. The flow
+// definition ID is the event's `entity_id`.
 // Ref: #
 type FlowdefPayload struct {
 	Name       OptString                 `json:"name"`
 	UserSchema OptString                 `json:"user_schema"`
 	Purposes   OptFlowdefPayloadPurposes `json:"purposes"`
 	Audience   OptFlowdefPayloadAudience `json:"audience"`
+	// The revision the write appended.
+	RevisionID OptString `json:"revision_id"`
 }
 
 // GetName returns the value of Name.
@@ -50745,6 +50823,11 @@ func (s *FlowdefPayload) GetAudience() OptFlowdefPayloadAudience {
 	return s.Audience
 }
 
+// GetRevisionID returns the value of RevisionID.
+func (s *FlowdefPayload) GetRevisionID() OptString {
+	return s.RevisionID
+}
+
 // SetName sets the value of Name.
 func (s *FlowdefPayload) SetName(val OptString) {
 	s.Name = val
@@ -50763,6 +50846,11 @@ func (s *FlowdefPayload) SetPurposes(val OptFlowdefPayloadPurposes) {
 // SetAudience sets the value of Audience.
 func (s *FlowdefPayload) SetAudience(val OptFlowdefPayloadAudience) {
 	s.Audience = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *FlowdefPayload) SetRevisionID(val OptString) {
+	s.RevisionID = val
 }
 
 type FlowdefPayloadAudience struct {
@@ -53246,6 +53334,77 @@ func NewFlowdefNotFoundGetFlowDefinitionNotFound(v FlowdefNotFound) GetFlowDefin
 func (*GetFlowDefinitionNotFound) getFlowDefinitionRes()         {}
 func (*GetFlowDefinitionNotFound) getPlatformFlowDefinitionRes() {}
 
+// GetFlowDefinitionRevisionBadRequest represents sum type.
+type GetFlowDefinitionRevisionBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    GetFlowDefinitionRevisionBadRequestType
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// GetFlowDefinitionRevisionBadRequestType is oneOf type of GetFlowDefinitionRevisionBadRequest.
+type GetFlowDefinitionRevisionBadRequestType string
+
+// Possible values for GetFlowDefinitionRevisionBadRequestType.
+const (
+	FlowdefMissingProjectIDGetFlowDefinitionRevisionBadRequest GetFlowDefinitionRevisionBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidGetFlowDefinitionRevisionBadRequest              GetFlowDefinitionRevisionBadRequestType = "req.invalid"
+)
+
+// IsFlowdefMissingProjectID reports whether GetFlowDefinitionRevisionBadRequest is FlowdefMissingProjectID.
+func (s GetFlowDefinitionRevisionBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDGetFlowDefinitionRevisionBadRequest
+}
+
+// IsReqInvalid reports whether GetFlowDefinitionRevisionBadRequest is ReqInvalid.
+func (s GetFlowDefinitionRevisionBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetFlowDefinitionRevisionBadRequest
+}
+
+// SetFlowdefMissingProjectID sets GetFlowDefinitionRevisionBadRequest to FlowdefMissingProjectID.
+func (s *GetFlowDefinitionRevisionBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDGetFlowDefinitionRevisionBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if GetFlowDefinitionRevisionBadRequest is FlowdefMissingProjectID.
+func (s GetFlowDefinitionRevisionBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDGetFlowDefinitionRevisionBadRequest returns new GetFlowDefinitionRevisionBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDGetFlowDefinitionRevisionBadRequest(v FlowdefMissingProjectID) GetFlowDefinitionRevisionBadRequest {
+	var s GetFlowDefinitionRevisionBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets GetFlowDefinitionRevisionBadRequest to ReqInvalid.
+func (s *GetFlowDefinitionRevisionBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetFlowDefinitionRevisionBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetFlowDefinitionRevisionBadRequest is ReqInvalid.
+func (s GetFlowDefinitionRevisionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetFlowDefinitionRevisionBadRequest returns new GetFlowDefinitionRevisionBadRequest from ReqInvalid.
+func NewReqInvalidGetFlowDefinitionRevisionBadRequest(v ReqInvalid) GetFlowDefinitionRevisionBadRequest {
+	var s GetFlowDefinitionRevisionBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*GetFlowDefinitionRevisionBadRequest) getFlowDefinitionRevisionRes() {}
+
 // GetFlowDefinitionRevisionForbidden represents sum type.
 type GetFlowDefinitionRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -54719,6 +54878,77 @@ func NewOauthsetNotFoundGetOAuthSettingsNotFound(v OauthsetNotFound) GetOAuthSet
 
 func (*GetOAuthSettingsNotFound) getOAuthSettingsRes()         {}
 func (*GetOAuthSettingsNotFound) getPlatformOAuthSettingsRes() {}
+
+// GetPlatformFlowDefinitionRevisionBadRequest represents sum type.
+type GetPlatformFlowDefinitionRevisionBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    GetPlatformFlowDefinitionRevisionBadRequestType
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// GetPlatformFlowDefinitionRevisionBadRequestType is oneOf type of GetPlatformFlowDefinitionRevisionBadRequest.
+type GetPlatformFlowDefinitionRevisionBadRequestType string
+
+// Possible values for GetPlatformFlowDefinitionRevisionBadRequestType.
+const (
+	FlowdefMissingProjectIDGetPlatformFlowDefinitionRevisionBadRequest GetPlatformFlowDefinitionRevisionBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidGetPlatformFlowDefinitionRevisionBadRequest              GetPlatformFlowDefinitionRevisionBadRequestType = "req.invalid"
+)
+
+// IsFlowdefMissingProjectID reports whether GetPlatformFlowDefinitionRevisionBadRequest is FlowdefMissingProjectID.
+func (s GetPlatformFlowDefinitionRevisionBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDGetPlatformFlowDefinitionRevisionBadRequest
+}
+
+// IsReqInvalid reports whether GetPlatformFlowDefinitionRevisionBadRequest is ReqInvalid.
+func (s GetPlatformFlowDefinitionRevisionBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetPlatformFlowDefinitionRevisionBadRequest
+}
+
+// SetFlowdefMissingProjectID sets GetPlatformFlowDefinitionRevisionBadRequest to FlowdefMissingProjectID.
+func (s *GetPlatformFlowDefinitionRevisionBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDGetPlatformFlowDefinitionRevisionBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if GetPlatformFlowDefinitionRevisionBadRequest is FlowdefMissingProjectID.
+func (s GetPlatformFlowDefinitionRevisionBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDGetPlatformFlowDefinitionRevisionBadRequest returns new GetPlatformFlowDefinitionRevisionBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDGetPlatformFlowDefinitionRevisionBadRequest(v FlowdefMissingProjectID) GetPlatformFlowDefinitionRevisionBadRequest {
+	var s GetPlatformFlowDefinitionRevisionBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets GetPlatformFlowDefinitionRevisionBadRequest to ReqInvalid.
+func (s *GetPlatformFlowDefinitionRevisionBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetPlatformFlowDefinitionRevisionBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetPlatformFlowDefinitionRevisionBadRequest is ReqInvalid.
+func (s GetPlatformFlowDefinitionRevisionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetPlatformFlowDefinitionRevisionBadRequest returns new GetPlatformFlowDefinitionRevisionBadRequest from ReqInvalid.
+func NewReqInvalidGetPlatformFlowDefinitionRevisionBadRequest(v ReqInvalid) GetPlatformFlowDefinitionRevisionBadRequest {
+	var s GetPlatformFlowDefinitionRevisionBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*GetPlatformFlowDefinitionRevisionBadRequest) getPlatformFlowDefinitionRevisionRes() {}
 
 type GetPlatformFlowStepConflict ErrorDetails
 
@@ -63447,6 +63677,105 @@ func (s *ListEventsStatusClassItem) UnmarshalText(data []byte) error {
 	}
 }
 
+// ListFlowDefinitionRevisionsBadRequest represents sum type.
+type ListFlowDefinitionRevisionsBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    ListFlowDefinitionRevisionsBadRequestType
+	FlowdefMissingID        FlowdefMissingID
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// ListFlowDefinitionRevisionsBadRequestType is oneOf type of ListFlowDefinitionRevisionsBadRequest.
+type ListFlowDefinitionRevisionsBadRequestType string
+
+// Possible values for ListFlowDefinitionRevisionsBadRequestType.
+const (
+	FlowdefMissingIDListFlowDefinitionRevisionsBadRequest        ListFlowDefinitionRevisionsBadRequestType = "flowdef.missing_id"
+	FlowdefMissingProjectIDListFlowDefinitionRevisionsBadRequest ListFlowDefinitionRevisionsBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidListFlowDefinitionRevisionsBadRequest              ListFlowDefinitionRevisionsBadRequestType = "req.invalid"
+)
+
+// IsFlowdefMissingID reports whether ListFlowDefinitionRevisionsBadRequest is FlowdefMissingID.
+func (s ListFlowDefinitionRevisionsBadRequest) IsFlowdefMissingID() bool {
+	return s.Type == FlowdefMissingIDListFlowDefinitionRevisionsBadRequest
+}
+
+// IsFlowdefMissingProjectID reports whether ListFlowDefinitionRevisionsBadRequest is FlowdefMissingProjectID.
+func (s ListFlowDefinitionRevisionsBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDListFlowDefinitionRevisionsBadRequest
+}
+
+// IsReqInvalid reports whether ListFlowDefinitionRevisionsBadRequest is ReqInvalid.
+func (s ListFlowDefinitionRevisionsBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListFlowDefinitionRevisionsBadRequest
+}
+
+// SetFlowdefMissingID sets ListFlowDefinitionRevisionsBadRequest to FlowdefMissingID.
+func (s *ListFlowDefinitionRevisionsBadRequest) SetFlowdefMissingID(v FlowdefMissingID) {
+	s.Type = FlowdefMissingIDListFlowDefinitionRevisionsBadRequest
+	s.FlowdefMissingID = v
+}
+
+// GetFlowdefMissingID returns FlowdefMissingID and true boolean if ListFlowDefinitionRevisionsBadRequest is FlowdefMissingID.
+func (s ListFlowDefinitionRevisionsBadRequest) GetFlowdefMissingID() (v FlowdefMissingID, ok bool) {
+	if !s.IsFlowdefMissingID() {
+		return v, false
+	}
+	return s.FlowdefMissingID, true
+}
+
+// NewFlowdefMissingIDListFlowDefinitionRevisionsBadRequest returns new ListFlowDefinitionRevisionsBadRequest from FlowdefMissingID.
+func NewFlowdefMissingIDListFlowDefinitionRevisionsBadRequest(v FlowdefMissingID) ListFlowDefinitionRevisionsBadRequest {
+	var s ListFlowDefinitionRevisionsBadRequest
+	s.SetFlowdefMissingID(v)
+	return s
+}
+
+// SetFlowdefMissingProjectID sets ListFlowDefinitionRevisionsBadRequest to FlowdefMissingProjectID.
+func (s *ListFlowDefinitionRevisionsBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDListFlowDefinitionRevisionsBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if ListFlowDefinitionRevisionsBadRequest is FlowdefMissingProjectID.
+func (s ListFlowDefinitionRevisionsBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDListFlowDefinitionRevisionsBadRequest returns new ListFlowDefinitionRevisionsBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDListFlowDefinitionRevisionsBadRequest(v FlowdefMissingProjectID) ListFlowDefinitionRevisionsBadRequest {
+	var s ListFlowDefinitionRevisionsBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets ListFlowDefinitionRevisionsBadRequest to ReqInvalid.
+func (s *ListFlowDefinitionRevisionsBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListFlowDefinitionRevisionsBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListFlowDefinitionRevisionsBadRequest is ReqInvalid.
+func (s ListFlowDefinitionRevisionsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListFlowDefinitionRevisionsBadRequest returns new ListFlowDefinitionRevisionsBadRequest from ReqInvalid.
+func NewReqInvalidListFlowDefinitionRevisionsBadRequest(v ReqInvalid) ListFlowDefinitionRevisionsBadRequest {
+	var s ListFlowDefinitionRevisionsBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*ListFlowDefinitionRevisionsBadRequest) listFlowDefinitionRevisionsRes() {}
+
 // ListFlowDefinitionRevisionsForbidden represents sum type.
 type ListFlowDefinitionRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -65609,6 +65938,105 @@ func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
 	}
 }
 
+// ListPlatformFlowDefinitionRevisionsBadRequest represents sum type.
+type ListPlatformFlowDefinitionRevisionsBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    ListPlatformFlowDefinitionRevisionsBadRequestType
+	FlowdefMissingID        FlowdefMissingID
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// ListPlatformFlowDefinitionRevisionsBadRequestType is oneOf type of ListPlatformFlowDefinitionRevisionsBadRequest.
+type ListPlatformFlowDefinitionRevisionsBadRequestType string
+
+// Possible values for ListPlatformFlowDefinitionRevisionsBadRequestType.
+const (
+	FlowdefMissingIDListPlatformFlowDefinitionRevisionsBadRequest        ListPlatformFlowDefinitionRevisionsBadRequestType = "flowdef.missing_id"
+	FlowdefMissingProjectIDListPlatformFlowDefinitionRevisionsBadRequest ListPlatformFlowDefinitionRevisionsBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidListPlatformFlowDefinitionRevisionsBadRequest              ListPlatformFlowDefinitionRevisionsBadRequestType = "req.invalid"
+)
+
+// IsFlowdefMissingID reports whether ListPlatformFlowDefinitionRevisionsBadRequest is FlowdefMissingID.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) IsFlowdefMissingID() bool {
+	return s.Type == FlowdefMissingIDListPlatformFlowDefinitionRevisionsBadRequest
+}
+
+// IsFlowdefMissingProjectID reports whether ListPlatformFlowDefinitionRevisionsBadRequest is FlowdefMissingProjectID.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDListPlatformFlowDefinitionRevisionsBadRequest
+}
+
+// IsReqInvalid reports whether ListPlatformFlowDefinitionRevisionsBadRequest is ReqInvalid.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListPlatformFlowDefinitionRevisionsBadRequest
+}
+
+// SetFlowdefMissingID sets ListPlatformFlowDefinitionRevisionsBadRequest to FlowdefMissingID.
+func (s *ListPlatformFlowDefinitionRevisionsBadRequest) SetFlowdefMissingID(v FlowdefMissingID) {
+	s.Type = FlowdefMissingIDListPlatformFlowDefinitionRevisionsBadRequest
+	s.FlowdefMissingID = v
+}
+
+// GetFlowdefMissingID returns FlowdefMissingID and true boolean if ListPlatformFlowDefinitionRevisionsBadRequest is FlowdefMissingID.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) GetFlowdefMissingID() (v FlowdefMissingID, ok bool) {
+	if !s.IsFlowdefMissingID() {
+		return v, false
+	}
+	return s.FlowdefMissingID, true
+}
+
+// NewFlowdefMissingIDListPlatformFlowDefinitionRevisionsBadRequest returns new ListPlatformFlowDefinitionRevisionsBadRequest from FlowdefMissingID.
+func NewFlowdefMissingIDListPlatformFlowDefinitionRevisionsBadRequest(v FlowdefMissingID) ListPlatformFlowDefinitionRevisionsBadRequest {
+	var s ListPlatformFlowDefinitionRevisionsBadRequest
+	s.SetFlowdefMissingID(v)
+	return s
+}
+
+// SetFlowdefMissingProjectID sets ListPlatformFlowDefinitionRevisionsBadRequest to FlowdefMissingProjectID.
+func (s *ListPlatformFlowDefinitionRevisionsBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDListPlatformFlowDefinitionRevisionsBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if ListPlatformFlowDefinitionRevisionsBadRequest is FlowdefMissingProjectID.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDListPlatformFlowDefinitionRevisionsBadRequest returns new ListPlatformFlowDefinitionRevisionsBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDListPlatformFlowDefinitionRevisionsBadRequest(v FlowdefMissingProjectID) ListPlatformFlowDefinitionRevisionsBadRequest {
+	var s ListPlatformFlowDefinitionRevisionsBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets ListPlatformFlowDefinitionRevisionsBadRequest to ReqInvalid.
+func (s *ListPlatformFlowDefinitionRevisionsBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListPlatformFlowDefinitionRevisionsBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListPlatformFlowDefinitionRevisionsBadRequest is ReqInvalid.
+func (s ListPlatformFlowDefinitionRevisionsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListPlatformFlowDefinitionRevisionsBadRequest returns new ListPlatformFlowDefinitionRevisionsBadRequest from ReqInvalid.
+func NewReqInvalidListPlatformFlowDefinitionRevisionsBadRequest(v ReqInvalid) ListPlatformFlowDefinitionRevisionsBadRequest {
+	var s ListPlatformFlowDefinitionRevisionsBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*ListPlatformFlowDefinitionRevisionsBadRequest) listPlatformFlowDefinitionRevisionsRes() {}
+
 type ListPlatformFlowDefinitionsPurpose string
 
 const (
@@ -67066,7 +67494,8 @@ func NewSchNotFoundListSchemasNotFound(v SchNotFound) ListSchemasNotFound {
 func (*ListSchemasNotFound) listPlatformSchemasRes() {}
 func (*ListSchemasNotFound) listSchemasRes()         {}
 
-// A page of schemas, each at its newest revision, newest first.
+// A page of schema revisions, newest first; with `revisions=latest`, each schema at its newest
+// revision.
 // Ref: #
 type ListSchemasResponse struct {
 	Schemas []Schema `json:"schemas"`
@@ -72456,6 +72885,52 @@ func (o OptBrndPermissionDeniedDetails) Get() (v BrndPermissionDeniedDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBrndPermissionDeniedDetails) Or(d BrndPermissionDeniedDetails) BrndPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBrndRevisionConflictDetails returns new OptBrndRevisionConflictDetails with value set to v.
+func NewOptBrndRevisionConflictDetails(v BrndRevisionConflictDetails) OptBrndRevisionConflictDetails {
+	return OptBrndRevisionConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBrndRevisionConflictDetails is optional BrndRevisionConflictDetails.
+type OptBrndRevisionConflictDetails struct {
+	Value BrndRevisionConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptBrndRevisionConflictDetails was set.
+func (o OptBrndRevisionConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBrndRevisionConflictDetails) Reset() {
+	var v BrndRevisionConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBrndRevisionConflictDetails) SetTo(v BrndRevisionConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBrndRevisionConflictDetails) Get() (v BrndRevisionConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBrndRevisionConflictDetails) Or(d BrndRevisionConflictDetails) BrndRevisionConflictDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -110103,7 +110578,7 @@ type ReleasePointer struct {
 	// therefore names the same resource in every release.
 	Handle string `json:"handle"`
 	// The ID of the resource `revision_id` is a revision of, shared by every revision of it. Absent on
-	// pointers that do not record it.
+	// `oauth` pointers: a project's OAuth settings have no ID beyond their revisions.
 	ID OptString `json:"id"`
 	// The revision of that resource this release pins.
 	//
@@ -117576,6 +118051,11 @@ func (s *SchNotFound) SetDetails(val OptSchNotFoundDetails) {
 	s.Details = val
 }
 
+func (*SchNotFound) getPlatformSchemaRevisionRes()   {}
+func (*SchNotFound) getSchemaRevisionRes()           {}
+func (*SchNotFound) listPlatformSchemaRevisionsRes() {}
+func (*SchNotFound) listSchemaRevisionsRes()         {}
+
 // Additional error-specific context.
 type SchNotFoundDetails map[string]jx.Raw
 
@@ -117703,8 +118183,8 @@ func (s *SchRevisionConflictDetails) init() SchRevisionConflictDetails {
 // own `$id`.
 // Ref: #
 type Schema struct {
-	// The schema's ID, generated when the schema is first published and shared by every revision of it. A
-	// document's `$id` stays a property of the document.
+	// The schema's ID, shared by every revision of it. It may be a URL. A document's `$id` stays a
+	// property of the document.
 	ID string `json:"id"`
 	// The ID of the revision this entry holds: the value a release pins for `kind: schema` and a user's
 	// `schema` names. It may be a URL. `getSchema` (`GET /schemas/{schema_id}`) and `listSchemas`
@@ -118254,7 +118734,7 @@ func (s *SchemaCreatedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `schema.created`. It leaves out the schema document, which the customer writes and which
-// has no size bound; the event's `entity_id` identifies the schema that was created.
+// has no size bound. The schema ID is the event's `entity_id`.
 // Ref: #
 type SchemaCreatedPayload struct {
 	// The kind the stored document declares. `unknown` when the schema was stored without parsing its
@@ -118262,6 +118742,8 @@ type SchemaCreatedPayload struct {
 	Kind OptString `json:"kind"`
 	// The customer-chosen object type the schema describes. Absent when the document declares none.
 	ObjectType OptString `json:"object_type"`
+	// The revision the write appended.
+	RevisionID OptString `json:"revision_id"`
 }
 
 // GetKind returns the value of Kind.
@@ -118274,6 +118756,11 @@ func (s *SchemaCreatedPayload) GetObjectType() OptString {
 	return s.ObjectType
 }
 
+// GetRevisionID returns the value of RevisionID.
+func (s *SchemaCreatedPayload) GetRevisionID() OptString {
+	return s.RevisionID
+}
+
 // SetKind sets the value of Kind.
 func (s *SchemaCreatedPayload) SetKind(val OptString) {
 	s.Kind = val
@@ -118282,6 +118769,11 @@ func (s *SchemaCreatedPayload) SetKind(val OptString) {
 // SetObjectType sets the value of ObjectType.
 func (s *SchemaCreatedPayload) SetObjectType(val OptString) {
 	s.ObjectType = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *SchemaCreatedPayload) SetRevisionID(val OptString) {
+	s.RevisionID = val
 }
 
 // The customer-authored JSON Schema document, served verbatim.

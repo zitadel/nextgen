@@ -163,15 +163,15 @@ registration store — ADR 056 folds the ceremony into auth-attempt checks.)
   [ADR 030](030-error-model-mapping-and-reporting.md) storage-error work (no
   new public codes).
 
-## Amendment 2026-12-21: connection and revision prefixes
+## Amendment (2026-12-21): connection and revision prefixes
 
 The §2 table is read with these changes:
 
 | Resource | Prefix |
 |---|---|
-| connection | `conn` (not `idp`) |
-| connection revision | `connrev` (not `idprev`) |
-| connection identity link (`idp_identity_links`, storage-only) | `connlink` (not `idplink`) |
+| connection | `conn` |
+| connection revision | `connrev` |
+| connection identity link (`idp_identity_links`, storage-only) | `connlink` |
 | flow definition revision | `flowdefrev` |
 | JSON schema revision | `schrev` |
 | branding revision | `brndrev` |

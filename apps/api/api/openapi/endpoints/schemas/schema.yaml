@@ -20,9 +20,8 @@ properties:
     readOnly: true
     type: string
     description: |
-      The schema's ID, generated when the schema is first published and shared
-      by every revision of it. A document's `$id` stays a property of the
-      document.
+      The schema's ID, shared by every revision of it. It may be a URL. A
+      document's `$id` stays a property of the document.
     example: sch_01H455VB4213EF62K49QF6M73F
   revision_id:
     readOnly: true

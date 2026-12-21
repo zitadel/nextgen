@@ -10114,7 +10114,8 @@ func decodeGetPlatformReleaseParams(args [1]string, argsEscaped bool, r *http.Re
 // GetPlatformSchemaParams is parameters of getPlatformSchema operation.
 type GetPlatformSchemaParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists. Every revision of the schema shares it.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
@@ -10258,7 +10259,7 @@ func decodeGetPlatformSchemaParams(args [1]string, argsEscaped bool, r *http.Req
 type GetPlatformSchemaRevisionParams struct {
 	// The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that
 	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a
-	// user's `schema` names. It may be a URL.
+	// user's `schema` names. It may be a URL, sent percent-encoded.
 	RevisionID string
 }
 
@@ -12096,7 +12097,8 @@ func decodeGetRoleAssignmentParams(args [2]string, argsEscaped bool, r *http.Req
 // GetSchemaParams is parameters of getSchema operation.
 type GetSchemaParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists. Every revision of the schema shares it.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
@@ -12313,7 +12315,7 @@ type GetSchemaRevisionParams struct {
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that
 	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a
-	// user's `schema` names. It may be a URL.
+	// user's `schema` names. It may be a URL, sent percent-encoded.
 	RevisionID string
 }
 
@@ -16369,7 +16371,7 @@ type ListFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that one flow definition.
+	// that flow definition's revisions, or with `revisions=latest` its newest.
 	Name OptString `json:",omitempty,omitzero"`
 	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
 	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
@@ -22181,7 +22183,7 @@ type ListPlatformFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that one flow definition.
+	// that flow definition's revisions, or with `revisions=latest` its newest.
 	Name OptString `json:",omitempty,omitzero"`
 	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
 	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
@@ -23457,7 +23459,8 @@ func decodeListPlatformReleasesParams(args [0]string, argsEscaped bool, r *http.
 // ListPlatformSchemaRevisionsParams is parameters of listPlatformSchemaRevisions operation.
 type ListPlatformSchemaRevisionsParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists. Every revision of the schema shares it.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -23465,6 +23468,9 @@ type ListPlatformSchemaRevisionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned revision. `in_use` says whether any user of the project is on
+	// the revision, and needs read on the whole project.
+	Expand []SchemaExpand `json:",omitempty"`
 }
 
 func unpackListPlatformSchemaRevisionsParams(packed middleware.Parameters) (params ListPlatformSchemaRevisionsParams) {
@@ -23491,6 +23497,15 @@ func unpackListPlatformSchemaRevisionsParams(packed middleware.Parameters) (para
 		}
 		if v, ok := packed[key]; ok {
 			params.PageToken = v.(OptPageToken)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expand",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Expand = v.([]SchemaExpand)
 		}
 	}
 	return params
@@ -23655,6 +23670,86 @@ func decodeListPlatformSchemaRevisionsParams(args [1]string, argsEscaped bool, r
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "page_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: expand.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				params.Expand = nil
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotExpandVal SchemaExpand
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotExpandVal = SchemaExpand(c)
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Expand = append(params.Expand, paramsDotExpandVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Expand == nil {
+					return nil // optional
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    0,
+					MaxLengthSet: false,
+				}).ValidateLength(len(params.Expand)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				if err := validate.UniqueItems(params.Expand); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				var failures []validate.FieldError
+				for i, elem := range params.Expand {
+					if err := func() error {
+						if err := elem.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						failures = append(failures, validate.FieldError{
+							Name:  fmt.Sprintf("[%d]", i),
+							Error: err,
+						})
+					}
+				}
+				if len(failures) > 0 {
+					return &validate.Error{Fields: failures}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expand",
 			In:   "query",
 			Err:  err,
 		}
@@ -26288,7 +26383,8 @@ type ListSchemaRevisionsParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists. Every revision of the schema shares it.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -26296,6 +26392,9 @@ type ListSchemaRevisionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned revision. `in_use` says whether any user of the project is on
+	// the revision, and needs read on the whole project.
+	Expand []SchemaExpand `json:",omitempty"`
 }
 
 func unpackListSchemaRevisionsParams(packed middleware.Parameters) (params ListSchemaRevisionsParams) {
@@ -26329,6 +26428,15 @@ func unpackListSchemaRevisionsParams(packed middleware.Parameters) (params ListS
 		}
 		if v, ok := packed[key]; ok {
 			params.PageToken = v.(OptPageToken)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expand",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Expand = v.([]SchemaExpand)
 		}
 	}
 	return params
@@ -26553,6 +26661,86 @@ func decodeListSchemaRevisionsParams(args [2]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "page_token",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: expand.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				params.Expand = nil
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotExpandVal SchemaExpand
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotExpandVal = SchemaExpand(c)
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Expand = append(params.Expand, paramsDotExpandVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Expand == nil {
+					return nil // optional
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    0,
+					MaxLengthSet: false,
+				}).ValidateLength(len(params.Expand)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				if err := validate.UniqueItems(params.Expand); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				var failures []validate.FieldError
+				for i, elem := range params.Expand {
+					if err := func() error {
+						if err := elem.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						failures = append(failures, validate.FieldError{
+							Name:  fmt.Sprintf("[%d]", i),
+							Error: err,
+						})
+					}
+				}
+				if len(failures) > 0 {
+					return &validate.Error{Fields: failures}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expand",
 			In:   "query",
 			Err:  err,
 		}

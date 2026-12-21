@@ -99,8 +99,9 @@ get:
   x-zitadel-availability: platform
   summary: List schemas on the platform
   description: |
-    Lists the schemas of a project, each once at its newest revision, newest
-    first, paginated with a cursor. Filter by `object_type` or `kind`.
+    Lists the schema revisions of a project, newest first, paginated with a
+    cursor; with `revisions=latest`, each schema once at its newest revision.
+    Filter by `object_type` or `kind`.
     `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the
     revisions of one.
 

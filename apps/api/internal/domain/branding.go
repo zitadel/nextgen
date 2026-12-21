@@ -16,6 +16,12 @@ func ErrBrandingInvalid(details any, parent error) Error {
 	return newError(PrefixBranding.ErrorCodePrefix("invalid"), "branding: invalid", details, parent)
 }
 
+// ErrBrandingRevisionConflict reports that another revision of the project's
+// branding was created at the same instant; the caller can retry.
+func ErrBrandingRevisionConflict() Error {
+	return newError(PrefixBranding.ErrorCodePrefix("revision_conflict"), "branding: another revision was created at the same instant", nil, nil)
+}
+
 func ErrBrandingMissingProjectID() Error {
 	return newError(PrefixBranding.ErrorCodePrefix("missing_project_id"), "branding: missing project id", nil, nil)
 }

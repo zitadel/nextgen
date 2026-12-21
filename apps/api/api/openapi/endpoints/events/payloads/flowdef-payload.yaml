@@ -3,7 +3,8 @@ type: object
 description: |
   Payload for `flowdef.created`: the fields of the created flow definition
   revision, without its steps. The retired `flowdef.updated` event carries the
-  changed fields in the same shape.
+  changed fields in the same shape. The flow definition ID is the event's
+  `entity_id`.
 properties:
   name:
     type: string
@@ -24,3 +25,6 @@ properties:
         type: array
         items:
           type: string
+  revision_id:
+    type: string
+    description: The revision the write appended.

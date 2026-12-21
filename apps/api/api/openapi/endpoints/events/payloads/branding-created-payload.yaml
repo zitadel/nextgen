@@ -2,7 +2,7 @@ title: BrandingCreatedPayload
 type: object
 description: |
   Payload for `branding.created`. It holds only the fields listed here and
-  leaves out `liquid_template`.
+  leaves out `liquid_template`. The branding ID is the event's `entity_id`.
 properties:
   layout:
     type: string
@@ -12,3 +12,6 @@ properties:
     type: string
   hero_url:
     type: string
+  revision_id:
+    type: string
+    description: The revision the write appended.

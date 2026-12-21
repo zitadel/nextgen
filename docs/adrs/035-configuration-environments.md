@@ -4,7 +4,7 @@
 > **Date:** 2026-07-07
 > **Context:** Multi-environment lifecycle for source-controlled configuration
 > **Amended by:** [ADR 068](068-project-is-the-data-boundary.md) (environments are removed; a deployment targets origins — see the [2026-10-08 amendment](#amendment-2026-10-08-environments-are-removed-a-deployment-targets-origins))
-> **Proposed amendment:** [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) (fixed `id` plus `revision_id` on every revisioned resource; a pointer pins `revision_id`)
+> **Amended by:** [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) (fixed `id` plus `revision_id` on every revisioned resource; a pointer pins `revision_id` — see the [2026-12-21 amendment](#amendment-2026-12-21-a-pointer-pins-a-revision-id))
 
 ## Status quo
 
@@ -616,3 +616,11 @@ rest are settled in the spike's design documents.
 
 The amendments of 2026-09-02 and 2026-09-11 above still apply to releases.
 What they say about environments goes with the entity.
+
+## Amendment (2026-12-21): a pointer pins a revision ID
+
+[ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) gives every
+revisioned resource a fixed `id` shared by all its revisions and a
+`revision_id` per revision. A release pointer pins the `revision_id`; it also
+carries the resource's `id` where the resource has one. A cross-resource
+reference by handle is unchanged.

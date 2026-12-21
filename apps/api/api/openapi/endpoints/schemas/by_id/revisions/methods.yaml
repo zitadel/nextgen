@@ -22,6 +22,20 @@ get:
     - $ref: ../../../../components/parameters/schema-id.yaml
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
+    - name: expand
+      in: query
+      required: false
+      description: |
+        Extra fields to add onto each returned revision. `in_use` says whether
+        any user of the project is on the revision, and needs read on the
+        whole project.
+      style: form
+      explode: true
+      schema:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: ../../schema-expand.yaml
   responses:
     '200':
       description: A page of the schema's revisions.
@@ -36,6 +50,12 @@ get:
       $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: errors/listSchemaRevisions-forbidden.yaml
+    '404':
+      description: No schema with that ID in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/sch-not_found.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
