@@ -28,7 +28,7 @@ conflict.
 | `apps/demo-*/` | reference apps for the sign-in component | [next](apps/demo-next/README.md), [nuxt](apps/demo-nuxt/README.md) |
 | `apps/cloud/` | the hosted cloud | [runbook](docs/runbooks/cloud.md) |
 | `deploy/cloud/`, `.github/workflows/cloud-*.yml`, `infra.yml` | the hosted cloud on Google Cloud: OpenTofu, images, releases | [deploy](deploy/cloud/AGENTS.md) |
-| `deploy/cells/` | the router's rules for a deployment with cells (ADR 103) | [cells](deploy/cells/README.md) |
+| `deploy/cells/` | the router's rules for a deployment with cells (ADR 103), and the prototype's Compose stack | [cells](deploy/cells/README.md) |
 | `conformance/` | the SDK conformance lane: one generated fixture app per SDK and the suite they share | [conformance](conformance/AGENTS.md) |
 | `e2e/` | every end-to-end lane, package `@zitadel/e2e` | [journey](e2e/journey/AGENTS.md), [console](e2e/console/AGENTS.md), [demo-next](e2e/demo-next/AGENTS.md), [demo-nuxt](e2e/demo-nuxt/AGENTS.md) |
 | `packages/` | SDKs (`sdk-*`), API client, config schemas | [packages](packages/AGENTS.md) |
@@ -58,6 +58,7 @@ conflict.
 | Rerun one failed task              | `turbo run <task> --filter=<package>`         |
 | Check a PR title                   | `node scripts/check-pr-title.mjs --title "…"` |
 | Run the hosted cloud locally       | `pnpm run cloud`                              |
+| Run the cells prototype locally    | `pnpm cells:up`                               |
 | Check a deployment of the cloud    | `CLOUD_URL=<url> pnpm check:cloud`            |
 | Check a cloud deploy change        | `deploy/cloud/release/test.sh`                |
 

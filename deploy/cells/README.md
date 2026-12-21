@@ -1,4 +1,4 @@
-# Cells: the router's rules
+# Cells: the router's rules and a local stack
 
 [`router.json`](router.json) is how one public origin reaches a deployment
 with cells (ADR 103 §8, §11): the `platform` (`NEXTGEN_ROLE=platform`, with
@@ -8,7 +8,88 @@ that routes the hosted cloud by `vercel.json`; this file uses the same
 format. Each server still refuses the other side's paths with
 `421 cell.misdirected`, so a wrong rule fails loudly instead of serving.
 
-## Running it
+## Run the prototype locally
+
+[`docker-compose.yaml`](docker-compose.yaml) runs the whole topology on one
+machine, built from this checkout by [`Dockerfile`](Dockerfile) (the server
+with the console embedded at `/console`, and the router). Only Docker is
+needed; the first build takes several minutes.
+
+```sh
+docker compose -f deploy/cells/docker-compose.yaml up --build
+```
+
+or `pnpm cells:up`, which starts it in the background, waits for the
+bootstrap and prints its output. When the `bootstrap` service exits it prints the console URL, the
+root's email and password, a personal access token, and the CLI and `curl`
+commands to try. Print them again with
+`docker compose -f deploy/cells/docker-compose.yaml run --rm bootstrap`.
+
+| Service       | What it is                                                                                                                     | Port              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| `data`        | one-shot: makes `deploy/cells/.data/state/`, where the bootstrap keeps the root's login and tokens                             | —                 |
+| `root`        | one-shot: mints the root account's password and the document the platform imports ([`bootstrap.mjs`](bootstrap.mjs) `root`)    | —                 |
+| `platform-db` | Postgres for the platform and `eu1`, its data in a volume                                                                      | `127.0.0.1:15432` |
+| `us1-db`      | Postgres for `us1`, its data in a volume                                                                                       | `127.0.0.1:15433` |
+| `platform`    | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, Postgres in `platform-db`, the console at `/console`                     | `127.0.0.1:8081`  |
+| `router`      | `cmd/cloud-router` with `router.json`: the one public origin                                                                   | `8080`            |
+| `enroll`      | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in `.data/state/`            | —                 |
+| `us1`         | `NEXTGEN_ROLE=cell`, Postgres in `us1-db`; joins the platform with that token at its first start                               | `127.0.0.1:8082`  |
+| `bootstrap`   | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | —                 |
+
+Every server's public base is `http://localhost:8080`, the router's origin:
+the router forwards the Host unchanged. Use only that origin from a browser,
+the CLI or a script; `8081` and `8082` reach one server each, for checking
+what a server answers on its own. `CELLS_PORT`, `CELLS_PLATFORM_PORT` and
+`CELLS_US1_PORT` move the ports.
+
+Once it is up, through the router:
+
+```sh
+curl -s http://localhost:8080/api/v1/platform/residencies   # eu1 and us1
+curl -s -X POST http://localhost:8080/api/v1/projects -H 'X-Client-Region: us' \
+  -H 'content-type: application/json' -d '{"name":"demo"}'   # proj_us1_…, unclaimed
+pnpm run cli -- login --server http://localhost:8080
+pnpm run cli -- project create --server http://localhost:8080 --residency us1 \
+  --name demo --origin http://localhost:3000            # signed in, claimed at once
+```
+
+`--server` goes after the command. A script signs in without a browser
+with the root's personal access token, as `ZITADEL_TOKEN` for the CLI or
+`Authorization: Bearer` for the API, or as `bootstrap.mjs` does: the
+platform's login flow with the publishable key from `/console/runtime.json`,
+then `POST /api/v1/platform/sessions/exchange` for a session cookie. The
+root's login and token stay in `deploy/cells/.data/state/`:
+
+```sh
+cat deploy/cells/.data/state/root.json deploy/cells/.data/state/root.pat
+```
+
+Each server has a Postgres of its own, as a cell in another region would:
+`platform-db` holds the platform and `eu1`, `us1-db` holds `us1`. Their data
+is in Docker volumes, not on your disk, and both answer on the host while
+the stack runs (user and password `zitadel`, the tables in the schema
+`zitadel_nextgen`). `CELLS_PLATFORM_DB_PORT` and `CELLS_US1_DB_PORT` move
+the ports.
+
+```sh
+psql 'postgres://zitadel:zitadel@localhost:15432/zitadel?options=-csearch_path%3Dzitadel_nextgen'   # the platform and eu1
+psql 'postgres://zitadel:zitadel@localhost:15433/zitadel?options=-csearch_path%3Dzitadel_nextgen'   # us1
+# without psql on the host:
+docker compose -f deploy/cells/docker-compose.yaml exec -e PGOPTIONS=--search_path=zitadel_nextgen us1-db psql -U zitadel
+```
+
+The steps are idempotent: `up` again reuses the volumes and `.data/` and
+changes nothing.
+Stop with `docker compose -f deploy/cells/docker-compose.yaml down`
+(`pnpm cells:down`). To start over, delete the databases and the root
+account with it: `down -v`, then `rm -rf deploy/cells/.data` (the files may
+need `sudo` on Linux). `stop platform` and `start platform` (or
+`us1`) take one server away and back. A stack whose `us1` never joined after
+`enroll` added it cannot recover the one-time join token (valid 15 minutes):
+start over.
+
+## Running the router
 
 ```sh
 cd apps/api && go build -o nextgen-router ./cmd/cloud-router
