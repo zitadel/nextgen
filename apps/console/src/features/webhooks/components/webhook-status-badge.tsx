@@ -1,7 +1,7 @@
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 
-import { STATE_LABEL, type WebhookState } from "../model";
+import { STATE_LABEL, type WebhookState } from "@/features/webhooks/model";
 
 /**
  * A webhook's state pill. `active` and `disabled` are states like any

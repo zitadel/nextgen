@@ -15,6 +15,7 @@ import {
 } from "@angular/router";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { describeRouteGuards, type GuardedRoute } from "@zitadel/client-sdk-contract/route-guards";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { HttpResponse, http } from "msw";
@@ -627,7 +628,7 @@ describe("a guard whose redirect comes back to it", () => {
         [{ path: "home", component: Page, canActivate: [signedOut({ redirectTo: "/home" })] }],
         "/home?tab=1",
       ),
-    ).resolves.toBe("/home");
+    ).resolves.toBe("/home?tab=1");
   });
 });
 
@@ -755,4 +756,53 @@ describe("with a session store provided by the application", () => {
 
     await expect(visit("/login", [otherProject])).resolves.toMatchObject({ url: "/login" });
   });
+});
+
+describeRouteGuards({
+  it,
+  projectId: PROJECT_ID,
+  applySession,
+  open: async (routes: readonly GuardedRoute[]) => {
+    let reported: string | null = null;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: "start", component: Page },
+          ...routes.map((route) => {
+            const path = route.path === "*" ? "**" : route.path.slice(1);
+            if (route.redirectTo !== undefined) {
+              return { path, pathMatch: "full" as const, redirectTo: route.redirectTo };
+            }
+            const canActivate = route.signedIn
+              ? [signedIn(route.signedIn)]
+              : route.signedOut
+                ? [signedOut(route.signedOut)]
+                : [];
+            return { path, component: Page, canActivate };
+          }),
+        ]),
+        {
+          provide: ErrorHandler,
+          useValue: {
+            handleError: (error: { code: string }) => {
+              reported = error.code;
+            },
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl("/start");
+    return async (url) => {
+      reported = null;
+      await router.navigateByUrl(url);
+      const { queryParams } = router.parseUrl(router.url);
+      return {
+        path: router.url.split("?")[0] ?? "",
+        next: (queryParams.next as string | undefined) ?? null,
+        tab: (queryParams.tab as string | undefined) ?? null,
+        error: reported,
+      };
+    };
+  },
 });

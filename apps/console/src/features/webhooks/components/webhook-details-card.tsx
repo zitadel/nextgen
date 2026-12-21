@@ -6,8 +6,14 @@ import { CARD_ACTION_BUTTON, DetailSection } from "@/components/detail-page";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 
-import { draftOf, isComplete, updateBody, type Webhook, type WebhookDraft } from "../model";
-import { useWebhookSave } from "../use-webhook-save";
+import {
+  draftOf,
+  isComplete,
+  updateBody,
+  type Webhook,
+  type WebhookDraft,
+} from "@/features/webhooks/model";
+import { useWebhookSave } from "@/features/webhooks/use-webhook-save";
 import { WebhookFields } from "./webhook-fields";
 
 /**

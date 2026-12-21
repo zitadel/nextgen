@@ -457,6 +457,22 @@ oneOf:
             const: connection.identity_link.created
           data:
             $ref: payloads/connection-identity-link-created-payload.yaml
+  - title: connection.identity_link.deleted
+    description: |
+      A person unlinked a provider account from their user. The payload
+      names the connection and the user, never the provider's subject.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: connection.identity_link.deleted
+          data:
+            $ref: payloads/connection-identity-link-deleted-payload.yaml
   - title: connection.updated
     description: |
       A connection was revised. `data` holds the new revision and the fields
