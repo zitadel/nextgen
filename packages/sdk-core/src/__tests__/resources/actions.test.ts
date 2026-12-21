@@ -27,8 +27,8 @@ const onPage = mockIt.extend<{ requests: Request[] }>({
       Reflect.set(globalThis, "window", {});
       _resetConfigForTesting();
       server.resetHandlers(
-        ...mock.handlers,
         http.get(`${BASE}/sessions/me/csrf`, () => HttpResponse.json({ csrf_token: "csrf-1" })),
+        ...mock.handlers,
         http.get(`${API_ORIGIN}/*`, () => HttpResponse.json({})),
       );
       server.events.on("request:start", record);

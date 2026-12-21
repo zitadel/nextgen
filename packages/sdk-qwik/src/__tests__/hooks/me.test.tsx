@@ -185,6 +185,7 @@ describe("self-scoped resource hooks with actions", () => {
   it("useMyConsents remove() reads the list again", async ({ worker }) => {
     let reads = 0;
     worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
       http.get("*/projects/qwik-me/users/me/consents", () => {
         reads += 1;
         return HttpResponse.json({ consents: [] });

@@ -122,7 +122,7 @@ describe("action hooks", () => {
       seen.hook = useMyProfile();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     expect(typeof seen.hook?.update).toBe("function");
     unmount();
   });
@@ -134,7 +134,7 @@ describe("action hooks", () => {
       seen.hook = useMySessions();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     expect(typeof seen.hook?.signOut).toBe("function");
     unmount();
   });
@@ -146,7 +146,7 @@ describe("action hooks", () => {
       seen.hook = useMyPasskeys();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     expect(typeof seen.hook?.rename).toBe("function");
     expect(typeof seen.hook?.remove).toBe("function");
     unmount();
@@ -159,7 +159,7 @@ describe("action hooks", () => {
       seen.hook = useMyConsents();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     expect(typeof seen.hook?.remove).toBe("function");
     expect(typeof seen.hook?.refresh).toBe("function");
     unmount();
@@ -176,7 +176,7 @@ describe("action hooks", () => {
       seen.hook = useMyAccessTokens();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     expect(typeof seen.hook?.remove).toBe("function");
     unmount();
   });
@@ -196,7 +196,7 @@ describe("action hooks", () => {
       seen.hook = useMyConsents();
       return <span>probe</span>;
     }
-    const { unmount } = render(<Probe />);
+    const { unmount } = render(() => <Probe />);
     await vi.waitFor(() => {
       expect(seen.hook?.status).toBe("ready");
     });

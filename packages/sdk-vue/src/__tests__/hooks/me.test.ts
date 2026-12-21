@@ -104,6 +104,52 @@ const Consents = defineComponent({
   },
 });
 
+describe("useMyProfile()", () => {
+  it("renders loading, then the profile the API answers", async ({ worker }) => {
+    let release = (): void => {};
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    worker.use(
+      http.get("*/users/me", async () => {
+        await answered;
+        return HttpResponse.json(PROFILE);
+      }),
+    );
+
+    const { findByText, unmount } = render(Profile);
+
+    expect(await findByText("loading")).toBeTruthy();
+    release();
+    expect(await findByText("ada-lovelace")).toBeTruthy();
+    unmount();
+  });
+
+  it("renders the error and drops the profile when the API answers 401", async ({ worker }) => {
+    worker.use(
+      http.get("*/users/me", () => {
+        return HttpResponse.json(PROFILE);
+      }),
+    );
+    const { findByText, getByRole, queryByText, unmount } = render(Profile);
+    expect(await findByText("ada-lovelace")).toBeTruthy();
+
+    worker.use(
+      http.get("*/users/me", () => {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401 },
+        );
+      }),
+    );
+    await fireEvent.click(getByRole("button", { name: "Refresh" }));
+
+    expect(await findByText("error")).toBeTruthy();
+    expect(queryByText("ada-lovelace")).toBeNull();
+    unmount();
+  });
+});
+
 describe("self-scoped action hooks", () => {
   it("useMyConsents returns remove() next to refresh", () => {
     const scope = effectScope();
@@ -166,52 +212,6 @@ describe("self-scoped action hooks", () => {
     await fireEvent.click(getByRole("button", { name: "Remove" }));
 
     expect(await findByText("0")).toBeTruthy();
-    unmount();
-  });
-});
-
-describe("useMyProfile()", () => {
-  it("renders loading, then the profile the API answers", async ({ worker }) => {
-    let release = (): void => {};
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    worker.use(
-      http.get("*/users/me", async () => {
-        await answered;
-        return HttpResponse.json(PROFILE);
-      }),
-    );
-
-    const { findByText, unmount } = render(Profile);
-
-    expect(await findByText("loading")).toBeTruthy();
-    release();
-    expect(await findByText("ada-lovelace")).toBeTruthy();
-    unmount();
-  });
-
-  it("renders the error and drops the profile when the API answers 401", async ({ worker }) => {
-    worker.use(
-      http.get("*/users/me", () => {
-        return HttpResponse.json(PROFILE);
-      }),
-    );
-    const { findByText, getByRole, queryByText, unmount } = render(Profile);
-    expect(await findByText("ada-lovelace")).toBeTruthy();
-
-    worker.use(
-      http.get("*/users/me", () => {
-        return HttpResponse.json(
-          { code: "auth.unauthorized", message: "no session cookie" },
-          { status: 401 },
-        );
-      }),
-    );
-    await fireEvent.click(getByRole("button", { name: "Refresh" }));
-
-    expect(await findByText("error")).toBeTruthy();
-    expect(queryByText("ada-lovelace")).toBeNull();
     unmount();
   });
 });

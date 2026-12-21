@@ -99,6 +99,62 @@ describe("self-scoped resource hooks", () => {
   });
 });
 
+describe("injectMyProfile()", () => {
+  it("renders loading, then the profile the API answers", async ({ worker }) => {
+    let release = (): void => {};
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    worker.use(
+      http.get("*/users/me", async () => {
+        await answered;
+        return HttpResponse.json(PROFILE);
+      }),
+    );
+
+    const { fixture } = await render(Profile);
+
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("status").textContent).toBe("loading");
+    });
+    release();
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
+    });
+  });
+
+  it("renders the error and drops the profile when the API answers 401", async ({ worker }) => {
+    worker.use(
+      http.get("*/users/me", () => {
+        return HttpResponse.json(PROFILE);
+      }),
+    );
+    const { fixture } = await render(Profile);
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
+    });
+
+    worker.use(
+      http.get("*/users/me", () => {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "no session cookie" },
+          { status: 401 },
+        );
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("status").textContent).toBe("error");
+    });
+    expect(screen.getByTestId("id").textContent).toBe("none");
+  });
+});
+
 describe("self-scoped action hooks", () => {
   it("injectMyConsents returns remove() next to refresh", () => {
     const result = TestBed.runInInjectionContext(() => {
@@ -167,61 +223,5 @@ describe("self-scoped action hooks", () => {
       fixture.detectChanges();
       expect(screen.getByTestId("count").textContent).toBe("0");
     });
-  });
-});
-
-describe("injectMyProfile()", () => {
-  it("renders loading, then the profile the API answers", async ({ worker }) => {
-    let release = (): void => {};
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    worker.use(
-      http.get("*/users/me", async () => {
-        await answered;
-        return HttpResponse.json(PROFILE);
-      }),
-    );
-
-    const { fixture } = await render(Profile);
-
-    await waitFor(() => {
-      fixture.detectChanges();
-      expect(screen.getByTestId("status").textContent).toBe("loading");
-    });
-    release();
-    await waitFor(() => {
-      fixture.detectChanges();
-      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
-    });
-  });
-
-  it("renders the error and drops the profile when the API answers 401", async ({ worker }) => {
-    worker.use(
-      http.get("*/users/me", () => {
-        return HttpResponse.json(PROFILE);
-      }),
-    );
-    const { fixture } = await render(Profile);
-    await waitFor(() => {
-      fixture.detectChanges();
-      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
-    });
-
-    worker.use(
-      http.get("*/users/me", () => {
-        return HttpResponse.json(
-          { code: "auth.unauthorized", message: "no session cookie" },
-          { status: 401 },
-        );
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-
-    await waitFor(() => {
-      fixture.detectChanges();
-      expect(screen.getByTestId("status").textContent).toBe("error");
-    });
-    expect(screen.getByTestId("id").textContent).toBe("none");
   });
 });
