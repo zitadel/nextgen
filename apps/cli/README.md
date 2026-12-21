@@ -2878,7 +2878,8 @@ Update a platform team by id.
 ```
 USAGE
   $ zitadel platform team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
+    [--dry-run] [-f] [--telemetry] [--name <value>] [--default-residency <value>] [--data <value> | --file <value>]
+    [--set <value>...]
 
 ARGUMENTS
   ID  platform team id
@@ -2903,11 +2904,13 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
+                               platform's built-in cell.
+  --name=<value>               The new name of the team.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a platform team by id.
@@ -5070,8 +5073,8 @@ Update a team by id.
 ```
 USAGE
   $ zitadel team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>] [--data
-    <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>]
+    [--default-residency <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  team id
@@ -5104,11 +5107,13 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
+                               platform's built-in cell.
+  --name=<value>               The new name of the team.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a team by id.
