@@ -306,7 +306,7 @@ export function passkeyActions(): ZitadelPasskeyActions {
           registration.registration_id,
           {
             auth_attempt_id: options.authAttemptId,
-            attestation: serializePasskeyCredential(credential),
+            attestation: { ...serializePasskeyCredential(credential) },
             ...(options.name === undefined ? {} : { name: options.name }),
           },
           init,
