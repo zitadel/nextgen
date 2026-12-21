@@ -684,9 +684,10 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 		// A clock ahead of this one stamped the last sign-in.
 		{name: "prompt=login after a sign-in stamped ahead", prompt: []string{domain.AuthRequestPromptLogin}, maxAge: new(time.Duration(0)), session: signedInAgo(-time.Minute)},
 		{name: "prompt=none", prompt: []string{domain.AuthRequestPromptNone}, session: signedInAgo(time.Hour), userActive: new(true), wantLive: true, wantNone: true},
-		{name: "a password under mfa_enabled", policy: mfaEnabled, session: signedInAgo(time.Hour)},
+		{name: "a password under mfa_enabled", policy: mfaEnabled, session: signedInAgo(time.Hour), userActive: new(true)},
+		{name: "prompt=none for a password under mfa_enabled", prompt: []string{domain.AuthRequestPromptNone}, policy: mfaEnabled, session: signedInAgo(time.Hour), userActive: new(true), wantNone: true},
 		{name: "a passkey with user verification under mfa_enabled", policy: mfaEnabled, session: &domain.Session{ID: "sess_live", UserID: new(userID), Factors: []domain.AuthFactor{&domain.AuthFactorPasskey{UserVerified: true}}}, userActive: new(true), wantLive: true},
-		{name: "a policy that cannot be read", policy: failingPolicy{}, session: signedInAgo(time.Hour), wantErr: true},
+		{name: "a policy that cannot be read", policy: failingPolicy{}, session: signedInAgo(time.Hour), userActive: new(true), wantErr: true},
 		{name: "a session gone", sessionErr: domain.ErrSessionNotFound()},
 		{name: "a session of another user", session: &domain.Session{ID: "sess_live", UserID: new("user_bob"), Factors: signedInAgo(time.Hour).Factors}},
 		{name: "a user no longer active", session: signedInAgo(time.Hour), userActive: new(false)},

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -871,4 +872,94 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, string(raw))
 		assert.Empty(t, resp.Header.Values("Set-Cookie"))
 	})
+}
+
+// TestOAuthSignInFromALiveSessionUnderMFA answers a request from a session
+// only when the session's checks meet the authentication policy of the
+// serving release (#3746, ADR 097 §4.1). The sessions are older than the
+// release that sets mfa_enabled. It keeps what only the whole path shows:
+// the factors a stored session holds, the release the request is served
+// under, and the recorded denial.
+func TestOAuthSignInFromALiveSessionUnderMFA(t *testing.T) {
+	t.Parallel()
+	f := newSignInFixture(t)
+	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+	authenticator := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserHandle: []byte(f.userID)})
+	credential := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	credential.ID = []byte("live-cred-" + helpers.RandString(10))
+	authenticator.AddCredential(credential)
+	require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+		ProjectID:    f.project.ID,
+		UserID:       f.userID,
+		CredentialID: base64.RawURLEncoding.EncodeToString(credential.ID),
+		PublicKey:    credential.Key.AttestationData(),
+		AAGUID:       authenticator.Aaguid[:],
+		Transports:   []string{},
+		UserVerified: true,
+	}))
+	// The fixture of the session API's reuse tests signs in, over this
+	// project and its user, who has the same password.
+	require.Equal(t, reusePassword, f.password)
+	reuse := &reuseFixture{
+		project: f.project, client: f.client, userID: f.userID, origin: origin,
+		rp:            virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: origin.Hostname(), Origin: origin.String()},
+		authenticator: &authenticator, credential: credential,
+	}
+	signInWith := func(method api.ChallengeMethod) (reusedSession, *http.Cookie) {
+		attemptID := newAttempt(t, f.client, f.project)
+		verifyAttemptProof(t, f.client, attemptID, api.ChallengeMethodIdentifier, identifierProof(f.email))
+		reuse.verify(t, attemptID, method)
+		exchanged := reuse.exchange(t, attemptID)
+		return reusedSession{id: exchanged.Session.SessionID, token: exchanged.SessionToken},
+			&http.Cookie{Name: "__Host-zitadel_session", Value: exchanged.SessionToken}
+	}
+	password, passwordCookie := signInWith(api.ChallengeMethodPassword)
+	_, passkeyCookie := signInWith(api.ChallengeMethodPasskey)
+	code := func(flow flowAnswer) string {
+		target, err := url.Parse(flow.RedirectURI)
+		require.NoError(t, err)
+		return target.Query().Get("code")
+	}
+
+	published, err := f.client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+		Policy: api.AuthenticationPolicyNameAuthentication,
+		Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(false)},
+	}), api.PublishPolicyParams{ProjectID: api.ProjectID(f.project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.Policy{}, published, helpers.MustMarshal(t, published))
+	deployWithOAuth(t, f.project.ID)
+	_, flow := f.startFromTheClient(t, signInOwnClient, nil, nil, passwordCookie)
+	assert.NotEmpty(t, code(flow), "mfa_enabled: false asks nothing of a password")
+
+	// A release with mfa_enabled takes only login flows that offer a passkey,
+	// so the fixture's flow gets a revision that does.
+	withPasskey := passwordPasskeyFlow(t)
+	withPasskey.Name = "password-login"
+	revised, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: withPasskey}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowDefinitionResponse{}, revised, helpers.MustMarshal(t, revised))
+	publishMFAEnabled(t, f.project)
+	deployWithOAuth(t, f.project.ID)
+	_, flow = f.startFromTheClient(t, signInOwnClient, nil, nil, passkeyCookie)
+	assert.Equal(t, "redirect", flow.Step.Complete)
+	assert.True(t, strings.HasPrefix(flow.RedirectURI, redirectOf(signInOwnClient)+"?"), flow.RedirectURI)
+	assert.NotEmpty(t, code(flow), "a passkey with user verification meets mfa_enabled")
+
+	_, flow = f.startFromTheClient(t, signInOwnClient, nil, nil, passwordCookie)
+	assert.Empty(t, flow.Step.Complete, "the person signs in")
+	assert.Empty(t, flow.RedirectURI, "no code is issued")
+
+	read, err := f.client.GetSession(t.Context(), api.GetSessionParams{ProjectID: api.ProjectID(f.project.ID), SessionID: password.id})
+	require.NoError(t, err)
+	require.IsType(t, &api.SessionResponse{}, read, helpers.MustMarshal(t, read))
+	assert.Equal(t, api.SessionResponseStateActive, read.(*api.SessionResponse).State, "the person is not signed out")
+
+	denials := policyDenials(t, f.project.ID)
+	require.Len(t, denials, 1)
+	require.NotNil(t, denials[0].UserID)
+	assert.Equal(t, f.userID, *denials[0].UserID)
+	var decision domain.PolicyDecisionPayload
+	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
+	assert.Equal(t, domain.OperationAuthAttemptHandOff, decision.Operation)
+	assert.Equal(t, true, decision.Violations["mfa"])
 }

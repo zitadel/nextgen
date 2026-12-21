@@ -377,20 +377,6 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *Au
 			return false, nil
 		}
 	}
-	checks := make([]domain.AuthCheck, len(session.Factors))
-	for i, factor := range session.Factors {
-		checks[i] = factor
-	}
-	// true writes the decision as an event (ADR 097 §4). Nothing else
-	// evaluates the policy for a session reuse, so without the event nobody
-	// can see why the person had to sign in again.
-	// This runs on every session reuse. Limit the event volume with
-	// events.policy.decisions, not here: with its default, deny, only a
-	// session that fails the policy writes an event.
-	decision, err := requirements.Check(ctx, request.ProjectID, browser.UserID, checks, true)
-	if err != nil || !decision.Allow {
-		return false, err
-	}
 	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
 	if err != nil || user == nil {
 		return false, err
@@ -408,19 +394,36 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *Au
 	if !slices.Contains(revisions, user.SchemaURL) {
 		return false, nil
 	}
-	if request.LoginHint == "" {
-		return true, nil
+	if request.LoginHint != "" {
+		// The client says who signs in; a session of someone else, or a hint
+		// that names nobody, leaves the person to sign in.
+		hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
+		if errors.Is(err, errIdentifierUnresolved) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if hinted.ID != user.ID {
+			return false, nil
+		}
 	}
-	// The client says who signs in; a session of someone else, or a hint
-	// that names nobody, leaves the person to sign in.
-	hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
-	if errors.Is(err, errIdentifierUnresolved) {
-		return false, nil
+	// Last, so a denial is recorded only for a session that would answer.
+	checks := make([]domain.AuthCheck, len(session.Factors))
+	for i, factor := range session.Factors {
+		checks[i] = factor
 	}
+	// true writes the decision as an event (ADR 097 §4). Nothing else
+	// evaluates the policy for a session reuse, so without the event nobody
+	// can see why the person had to sign in again.
+	// This runs on every session reuse. Limit the event volume with
+	// events.policy.decisions, not here: with its default, deny, only a
+	// session that fails the policy writes an event.
+	decision, err := requirements.Check(ctx, request.ProjectID, browser.UserID, checks, true)
 	if err != nil {
 		return false, err
 	}
-	return hinted.ID == user.ID, nil
+	return decision.Allow, nil
 }
 
 func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *AdmittedAuthRequest, err error) {
