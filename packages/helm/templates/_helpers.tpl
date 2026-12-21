@@ -121,7 +121,11 @@ ServiceAccount name
 ConfigMap name
 */}}
 {{- define "zitadel.configmapName" -}}
+{{- if .Values.configMap.immutable }}
+{{- printf "%s-config-%s" (include "zitadel.fullname" .) (include "zitadel.config" . | sha256sum | trunc 8) }}
+{{- else }}
 {{- printf "%s-config" (include "zitadel.fullname" .) }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -246,7 +250,11 @@ Volume for the data directory: the SQLite file lives here.
 Database DSN Secret name.
 */}}
 {{- define "zitadel.dbSecretName" -}}
+{{- if .Values.databaseSecret.immutable }}
+{{- printf "%s-db-%s" (include "zitadel.fullname" .) (printf "%s%s" (include "zitadel.dsn" .) (.Values.zitadel.database.password | default "") | sha256sum | trunc 8) }}
+{{- else }}
 {{- printf "%s-db" (include "zitadel.fullname" .) }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -257,7 +265,7 @@ Uses passwordRef.name if set, otherwise the chart-managed password secret.
 {{- if .Values.zitadel.database.passwordRef.name }}
 {{- .Values.zitadel.database.passwordRef.name }}
 {{- else }}
-{{- printf "%s-db" (include "zitadel.fullname" .) }}
+{{- include "zitadel.dbSecretName" . }}
 {{- end }}
 {{- end }}
 
@@ -382,7 +390,13 @@ Secret that holds the bootstrap user files: the one the chart builds from
 zitadel.userFiles, or the one zitadel.userFilesRef names.
 */}}
 {{- define "zitadel.userFilesSecretName" -}}
-{{- .Values.zitadel.userFilesRef.name | default (printf "%s-users" (include "zitadel.fullname" .)) }}
+{{- if .Values.zitadel.userFilesRef.name }}
+{{- .Values.zitadel.userFilesRef.name }}
+{{- else if .Values.userFilesSecret.immutable }}
+{{- printf "%s-users-%s" (include "zitadel.fullname" .) (toJson .Values.zitadel.userFiles | sha256sum | trunc 8) }}
+{{- else }}
+{{- printf "%s-users" (include "zitadel.fullname" .) }}
+{{- end }}
 {{- end }}
 
 {{/*

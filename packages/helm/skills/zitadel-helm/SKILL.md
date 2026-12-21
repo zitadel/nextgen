@@ -101,6 +101,13 @@ image), `container.podIdentityEnv` (POD_NAME, POD_NAMESPACE, POD_IP, NODE_NAME)
 (OTEL_* for telemetry). The new variables reach the migrate init container and the
 jobs. Setting both a Secret and a ConfigMap for trustedCA fails the render.
 
+## Immutable ConfigMap and Secrets
+
+`configMap.immutable`, `databaseSecret.immutable` and `userFilesSecret.immutable`
+put a hash of the content in the object's name, because an immutable object
+cannot change. A change creates a new object, the pods roll, and Helm deletes
+the old one.
+
 ## Traffic
 
 - Ingress, a Gateway API `HTTPRoute` and an OpenShift `Route` are separate

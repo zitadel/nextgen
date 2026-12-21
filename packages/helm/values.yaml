@@ -563,6 +563,9 @@ container:
 configMap:
   labels: {}
   annotations: {}
+  # An immutable object cannot change, so its name carries a hash of its
+  # content: a change creates a new object and rolls the pods, and Helm removes
+  # the old one. The same holds for the two Secrets below.
   immutable: false
 # The Secret the chart generates for the master key.
 masterkeySecret:

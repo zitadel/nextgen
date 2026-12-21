@@ -1,6 +1,7 @@
 package smoke_test_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gruntwork-io/terratest/modules/helm"
@@ -219,6 +220,98 @@ func TestConfigMapMatrix(t *testing.T) {
 					env.AssertPartial(t, releaseName+"-config", *tc.zitadel)
 				}
 			})
+		})
+	}
+}
+
+func TestImmutableObjectNames(t *testing.T) {
+	t.Parallel()
+
+	render := func(t *testing.T, template string, values map[string]string) string {
+		t.Helper()
+
+		return helm.RenderTemplate(
+			t,
+			&helm.Options{SetValues: values},
+			setup.ChartPath(t),
+			"immutable",
+			[]string{template},
+		)
+	}
+
+	testCases := []struct {
+		name     string
+		template string
+		prefix   string
+		base     map[string]string
+		changed  map[string]string
+	}{
+		{
+			name:     "config-map",
+			template: "templates/configmap.yaml",
+			prefix:   "name: immutable-zitadel-config-",
+			base: map[string]string{
+				"configMap.immutable": "true",
+				"zitadel.publicBase":  "http://a.test",
+			},
+			changed: map[string]string{
+				"configMap.immutable": "true",
+				"zitadel.publicBase":  "http://b.test",
+			},
+		},
+		{
+			name:     "database-secret",
+			template: "templates/secret_db.yaml",
+			prefix:   "name: immutable-zitadel-db-",
+			base: map[string]string{
+				"databaseSecret.immutable":  "true",
+				"zitadel.database.host":     "db",
+				"zitadel.database.password": "one",
+			},
+			changed: map[string]string{
+				"databaseSecret.immutable":  "true",
+				"zitadel.database.host":     "db",
+				"zitadel.database.password": "two",
+			},
+		},
+		{
+			name:     "user-files-secret",
+			template: "templates/secret_users.yaml",
+			prefix:   "name: immutable-zitadel-users-",
+			base: map[string]string{
+				"userFilesSecret.immutable": "true",
+				"zitadel.userFiles.a":       "one",
+			},
+			changed: map[string]string{
+				"userFilesSecret.immutable": "true",
+				"zitadel.userFiles.a":       "two",
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			name := func(out string) string {
+				for _, line := range strings.Split(out, "\n") {
+					if strings.Contains(line, tc.prefix) {
+						return strings.TrimSpace(line)
+					}
+				}
+
+				return ""
+			}
+
+			first := name(render(t, tc.template, tc.base))
+			again := name(render(t, tc.template, tc.base))
+			second := name(render(t, tc.template, tc.changed))
+
+			g := gomega.NewWithT(t)
+			g.Expect(first).To(gomega.HavePrefix(tc.prefix))
+			g.Expect(again).To(gomega.Equal(first))
+			g.Expect(second).To(gomega.HavePrefix(tc.prefix))
+			g.Expect(second).NotTo(gomega.Equal(first))
 		})
 	}
 }
