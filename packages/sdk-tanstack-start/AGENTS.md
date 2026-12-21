@@ -12,3 +12,10 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 - `configureZitadel` lives in `./client`; keep widgets out of `./server` and `./client`.
 - Keep `@zitadel/sdk-react` a runtime `dependency` (not a peer) that builds first.
 - The reasons are in [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk); read them before changing it.
+
+## Guards on client-side navigation
+
+- **Do not add a `url` option or any workaround for `next` in a server function.** On a client-side navigation the
+  server function runs at `/_serverFn/<id>`, so `ensureAuthenticated(context)` puts that URL in `next`.
+- **A page guard is the `beforeLoad` pattern** (a server function that reads `getAuth`, then `redirect` with
+  `location.publicHref`), which gives the right `next` on both a hard load and a click. Keep the guard identical in every SDK.
