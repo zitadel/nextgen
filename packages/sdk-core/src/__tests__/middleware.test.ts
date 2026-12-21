@@ -2560,6 +2560,15 @@ describe("decideEnsureUnauthenticated", () => {
     ).toEqual({ action: "open", auth: signedIn });
   });
 
+  it.each(["flow_purpose=foo", "flow_purpose=login", "flow_purpose=register"])(
+    "redirects a signed-in visitor when the purpose needs no signed-in visitor: %s",
+    (query) => {
+      expect(
+        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+      ).toBe("redirect");
+    },
+  );
+
   it("redirects a signed-in visitor to the default page", () => {
     expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
       action: "redirect",
@@ -2580,14 +2589,17 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
-    "keeps a pending sign-in open: %s",
-    (query) => {
-      expect(
-        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
-      ).toBe("open");
-    },
-  );
+  it.each([
+    "auth_request=abc",
+    "flow=abc",
+    "flow_purpose=reauth",
+    "flow_purpose=link_account",
+    "flow_purpose=profiling",
+  ])("keeps a pending sign-in open: %s", (query) => {
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+    ).toBe("open");
+  });
 
   it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
     expect(() => {

@@ -144,6 +144,21 @@ describe("a purpose of the URL that the project cannot start", () => {
     expect(starts).toBe(1);
   });
 
+  it.each([401, 403, 429])("does not start another flow on a %s", async (status) => {
+    let starts = 0;
+    server.use(
+      http.post("*/flows", () => {
+        starts += 1;
+        return HttpResponse.json({ code: "refused", message: "refused" }, { status });
+      }),
+    );
+    history.replaceState(null, "", "/login?flow_purpose=reauth");
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull());
+    expect(starts).toBe(1);
+  });
+
   it("still fails the page when the attribute asked for it", async () => {
     refuseReauth();
     element.setAttribute("flow-purpose", "reauth");

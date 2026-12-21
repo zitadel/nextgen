@@ -48,7 +48,7 @@ export interface ZitadelLoginPageOptions {
   flowPurpose?: ZitadelFlowPurpose;
 
   /**
-   * The team to scope the sign-in to.
+   * The team to scope the sign-in to. At most 128 characters and no control character.
    *
    * @defaultValue unset, the sign-in is not scoped to a team
    * @example "team-1"

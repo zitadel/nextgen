@@ -91,6 +91,36 @@ export function isAccountName(value: string): boolean {
 }
 
 /**
+ * The longest team id that a sign-in option accepts, in characters.
+ */
+export const TEAM_ID_MAX_LENGTH = 128;
+
+/**
+ * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control character.
+ *
+ * @param value - The text to check.
+ * @returns `true` when the text is acceptable.
+ *
+ * @example
+ * ```ts
+ * isTeamId("team-1"); // true
+ * ```
+ */
+export function isTeamId(value: string): boolean {
+  return [...value].length <= TEAM_ID_MAX_LENGTH && !/\p{Cc}/u.test(value);
+}
+
+/**
+ * The flow purposes that need a signed-in visitor, so a login page opened for one of them must not
+ * send a signed-in visitor away.
+ */
+export const SIGNED_IN_FLOW_PURPOSES: readonly FlowPurpose[] = [
+  "profiling",
+  "reauth",
+  "link_account",
+];
+
+/**
  * The first option that is not acceptable, named for an error message. The message never holds the
  * value, because an account name must not reach a log through an error.
  *
@@ -109,6 +139,9 @@ export function signInOptionsProblem(options: SignInOptions): string | undefined
   }
   if (options.accountName && !isAccountName(options.accountName)) {
     return `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control character.`;
+  }
+  if (options.teamId && !isTeamId(options.teamId)) {
+    return `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control character.`;
   }
   return undefined;
 }
@@ -133,6 +166,6 @@ export function signInOptionsFromQuery(query: URLSearchParams): SignInOptions {
   return {
     ...(accountName && isAccountName(accountName) ? { accountName } : {}),
     ...(flowPurpose && isFlowPurpose(flowPurpose) ? { flowPurpose } : {}),
-    ...(teamId ? { teamId } : {}),
+    ...(teamId && isTeamId(teamId) ? { teamId } : {}),
   };
 }

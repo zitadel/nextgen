@@ -49,7 +49,9 @@ describe("hasPendingSignIn()", () => {
   it.each([
     ["auth_request in a query", ["auth_request=1"], true],
     ["flow in a later query", ["a=1", "flow=abc"], true],
-    ["flow_purpose in a query", ["flow_purpose=reauth"], true],
+    ["a signed-in purpose in a query", ["flow_purpose=reauth"], true],
+    ["an unknown purpose in a query", ["flow_purpose=foo"], false],
+    ["the login purpose in a query", ["flow_purpose=login"], false],
     ["no pending parameter", ["a=1", "b=2"], false],
     ["no query", [], false],
   ])("answers %s", (_name, queries, expected) => {

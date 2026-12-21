@@ -29,7 +29,12 @@ import {
   HttpGoneError,
   HttpNotFoundError,
 } from "@zitadel/api/runtime/fetch";
-import { signInOptionsFromQuery, type SignInOptions } from "@zitadel/api/runtime/sign-in-options";
+import {
+  isAccountName,
+  isTeamId,
+  signInOptionsFromQuery,
+  type SignInOptions,
+} from "@zitadel/api/runtime/sign-in-options";
 import { leavesDocument } from "../internal/leaves-document.js";
 import { SessionBroadcast } from "../session/broadcast.js";
 import { Session } from "../state/domains/session/index.js";
@@ -1234,14 +1239,15 @@ export class ZitadelLogin extends ZitadelSurface {
           if (
             !options.purposeFromUrl ||
             request.purpose === this.purpose ||
-            !(error instanceof HttpClientError)
+            !(error instanceof HttpClientError) ||
+            (error.status !== 400 && error.status !== 404)
           ) {
             throw describeStartError(error, projectId, request);
           }
           // A purpose that only a link asked for must never take the sign-in page down: a
           // project may have no flow for it, so start the page's own purpose instead. Only a
-          // refusal of the request can mean that: the page's own purpose, a network failure
-          // and a server error are reported as they are.
+          // refusal of the purpose (400 or 404) can mean that: the page's own purpose, a network
+          // failure, a sign-in or rate-limit refusal and a server error are reported as they are.
           console.warn(
             `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${this.purpose}".`,
           );
@@ -1280,9 +1286,25 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
+   * Check an attribute value, and drop it with a warning that never holds the value.
+   *
+   * @param value - The attribute value.
+   * @param check - Whether the value is acceptable.
+   * @param attribute - The attribute name, for the warning.
+   * @returns The value when it is acceptable or empty, otherwise an empty string.
+   */
+  private acceptable(value: string, check: (text: string) => boolean, attribute: string): string {
+    if (!value || check(value)) {
+      return value;
+    }
+    console.warn(`[zitadel-login] the ${attribute} attribute is not acceptable and is ignored.`);
+    return "";
+  }
+
+  /**
    * The purpose, account name and team to start the flow with. An attribute that is set wins over
    * the page's query parameter, and a query value that is not acceptable is ignored, so a crafted
-   * link cannot fail the page. An attribute value is sent as it is, without a check. `purpose` is the
+   * link cannot fail the page. An attribute value is checked the same way, and one that is not acceptable is ignored with a warning. `purpose` is the
    * older name of `flowPurpose`, and counts when it is not the default `login`.
    *
    * @returns The purpose, account name and team id, each empty when none is set.
@@ -1299,8 +1321,11 @@ export class ZitadelLogin extends ZitadelSurface {
     return {
       flowPurpose: flowPurpose as CreateFlowBodyPurpose,
       purposeFromUrl: !explicit && Boolean(fromUrl.flowPurpose),
-      accountName: this.accountName || fromUrl.accountName || "",
-      teamId: this.teamId || fromUrl.teamId || "",
+      accountName:
+        this.acceptable(this.accountName, isAccountName, "account-name") ||
+        fromUrl.accountName ||
+        "",
+      teamId: this.acceptable(this.teamId, isTeamId, "team-id") || fromUrl.teamId || "",
     };
   }
 

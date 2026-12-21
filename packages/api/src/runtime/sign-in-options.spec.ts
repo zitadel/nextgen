@@ -7,9 +7,11 @@ import {
   FLOW_PURPOSES,
   isAccountName,
   isFlowPurpose,
+  isTeamId,
   SIGN_IN_PARAMS,
   signInOptionsFromQuery,
   signInOptionsProblem,
+  TEAM_ID_MAX_LENGTH,
 } from "./sign-in-options.js";
 
 describe("SIGN_IN_PARAMS", () => {
@@ -99,5 +101,30 @@ describe("signInOptionsFromQuery", () => {
     expect(
       signInOptionsFromQuery(new URLSearchParams("flow_purpose=enroll&account_name=a%0Ab")),
     ).toEqual({});
+  });
+});
+
+describe("isTeamId", () => {
+  it("accepts the longest id", () => {
+    expect(isTeamId("t".repeat(TEAM_ID_MAX_LENGTH))).toBe(true);
+  });
+
+  it("refuses an id that is one character too long", () => {
+    expect(isTeamId("t".repeat(TEAM_ID_MAX_LENGTH + 1))).toBe(false);
+  });
+
+  it("refuses a control character", () => {
+    expect(isTeamId("team\n1")).toBe(false);
+  });
+
+  it("is refused by signInOptionsProblem without echoing the value", () => {
+    const problem = signInOptionsProblem({ teamId: "t".repeat(TEAM_ID_MAX_LENGTH + 1) });
+    expect(problem).toContain("teamId");
+    expect(problem).not.toContain("ttt");
+  });
+
+  it("is left out of the options read from a query", () => {
+    const query = new URLSearchParams({ team_id: "t".repeat(TEAM_ID_MAX_LENGTH + 1) });
+    expect(signInOptionsFromQuery(query)).toEqual({});
   });
 });
