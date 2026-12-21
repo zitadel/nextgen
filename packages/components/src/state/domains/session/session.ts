@@ -207,9 +207,10 @@ export class Session {
   }
 
   /**
-   * Calls the listener each time a sign-out of this project's session ends a session, or finds that
-   * the session of the user the page shows has already ended, even when the page then leaves and keeps
-   * showing the user until it is gone. A listener that throws does not stop the others.
+   * Calls the listener each time a sign-out of this project's session ends the session of the user the
+   * page shows, or finds it already ended, once the store shows the result. When the page then leaves, the
+   * store keeps showing the user, and the listener still runs. It does not run when another user signed in
+   * meanwhile. A listener that throws does not stop the others.
    *
    * @param listener - Called once for each ended session.
    * @returns The function that stops listening.
@@ -308,13 +309,6 @@ export class Session {
     }
     if (ended || foundGone) {
       SessionBroadcast.shared()?.announce("signed-out");
-      for (const listener of [...this.endings]) {
-        try {
-          listener();
-        } catch (error) {
-          console.error("[zitadel] a sign-out listener threw:", error);
-        }
-      }
     }
     const keepsShown =
       (!ended && asked.data?.otherProject === true) ||
@@ -332,6 +326,15 @@ export class Session {
       void this.store.refresh();
     } else {
       this.store.show(NOBODY);
+    }
+    if ((ended || foundGone) && !answerChanged) {
+      for (const listener of [...this.endings]) {
+        try {
+          listener();
+        } catch (error) {
+          console.error("[zitadel] a sign-out listener threw:", error);
+        }
+      }
     }
     if (redirectTo) {
       window.location.href = redirectTo;
