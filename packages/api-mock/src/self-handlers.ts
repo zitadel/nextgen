@@ -47,7 +47,7 @@ import {
   UpdateMyUserBody,
   UpdateMyUserResponse,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
-import { http, HttpResponse, type RequestHandler } from "msw";
+import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
 import type { z } from "zod";
 
 import {
@@ -80,7 +80,7 @@ const IDENTIFIER_PROPERTY = "email";
  * not imported here: that module reads files from disk, and this one is in the browser bundle.
  * The spec-conformance spec holds the two equal on these fields.
  */
-const DEFAULT_HUMAN_USER_SCHEMA = {
+const DEFAULT_HUMAN_USER_SCHEMA: GetMyUserSchema200["schema"] = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "DefaultHumanUserSchema",
   metaSchema: "https://zitadel.example.com/user-schema.json",
@@ -324,7 +324,7 @@ function served<S extends z.ZodTypeAny>(schema: S, value: unknown, status = 200)
   if (!out.ok) {
     return out.response;
   }
-  return HttpResponse.json(out.data, { status, headers: PRIVATE });
+  return HttpResponse.json(out.data as JsonBodyType, { status, headers: PRIVATE });
 }
 
 /**
