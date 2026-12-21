@@ -146,8 +146,7 @@ describe("injectMyProfile()", () => {
 });
 
 describe("self-scoped action hooks", () => {
-  it("injectMyConsents returns remove() next to refresh", ({ worker }) => {
-    worker.use(http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })));
+  it("injectMyConsents returns remove() next to refresh", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMyConsents();
     });
@@ -156,8 +155,7 @@ describe("self-scoped action hooks", () => {
     expect(typeof result.refresh).toBe("function");
   });
 
-  it("injectMyPasskeys returns rename() and remove()", ({ worker }) => {
-    worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
+  it("injectMyPasskeys returns rename() and remove()", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMyPasskeys();
     });
@@ -165,8 +163,7 @@ describe("self-scoped action hooks", () => {
     expect(typeof result.remove).toBe("function");
   });
 
-  it("injectMySessions returns signOut()", ({ worker }) => {
-    worker.use(http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })));
+  it("injectMySessions returns signOut()", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMySessions();
     });
@@ -174,8 +171,7 @@ describe("self-scoped action hooks", () => {
     expect(typeof result.signOut).toBe("function");
   });
 
-  it("injectMyProfile returns update()", ({ worker }) => {
-    worker.use(http.get("*/users/me", () => HttpResponse.json(PROFILE)));
+  it("injectMyProfile returns update()", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMyProfile();
     });
@@ -183,12 +179,7 @@ describe("self-scoped action hooks", () => {
     expect(typeof result.update).toBe("function");
   });
 
-  it("injectMyAccessTokens returns remove()", ({ worker }) => {
-    worker.use(
-      http.get("*/platform/users/me/personal_access_tokens", () =>
-        HttpResponse.json({ personal_access_tokens: [] }),
-      ),
-    );
+  it("injectMyAccessTokens returns remove()", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMyAccessTokens();
     });

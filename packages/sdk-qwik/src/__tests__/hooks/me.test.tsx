@@ -151,41 +151,32 @@ describe("useMyProfile()", () => {
 });
 
 describe("self-scoped resource hooks with actions", () => {
-  it("useMyConsents returns remove() next to refresh", async ({ worker }) => {
-    worker.use(http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })));
+  it("useMyConsents returns remove() next to refresh", async () => {
     const host = await mountActions();
 
     await expect.poll(() => text(host, "[data-consents-refresh]")).toBe("function");
     expect(text(host, "[data-consents-remove]")).toBe("function");
   });
 
-  it("useMyPasskeys returns rename() and remove()", async ({ worker }) => {
-    worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
+  it("useMyPasskeys returns rename() and remove()", async () => {
     const host = await mountActions();
     expect(text(host, "[data-passkeys-rename]")).toBe("function");
     expect(text(host, "[data-passkeys-remove]")).toBe("function");
   });
 
-  it("useMySessions returns signOut()", async ({ worker }) => {
-    worker.use(http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })));
+  it("useMySessions returns signOut()", async () => {
     const host = await mountActions();
 
     await expect.poll(() => text(host, "[data-sessions-sign-out]")).toBe("function");
   });
 
-  it("useMyProfile returns update()", async ({ worker }) => {
-    worker.use(http.get("*/users/me", () => HttpResponse.json(PROFILE)));
+  it("useMyProfile returns update()", async () => {
     const host = await mountActions();
 
     await expect.poll(() => text(host, "[data-profile-update]")).toBe("function");
   });
 
-  it("useMyAccessTokens returns remove()", async ({ worker }) => {
-    worker.use(
-      http.get("*/platform/users/me/personal_access_tokens", () =>
-        HttpResponse.json({ personal_access_tokens: [] }),
-      ),
-    );
+  it("useMyAccessTokens returns remove()", async () => {
     const host = await mountActions();
 
     await expect.poll(() => text(host, "[data-tokens-remove]")).toBe("function");

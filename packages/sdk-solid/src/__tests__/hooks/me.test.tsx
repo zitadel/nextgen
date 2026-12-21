@@ -115,8 +115,7 @@ describe("useMyProfile()", () => {
 });
 
 describe("action hooks", () => {
-  it("useMyProfile returns update()", ({ worker }) => {
-    worker.use(http.get("*/users/me", () => HttpResponse.json(PROFILE)));
+  it("useMyProfile returns update()", () => {
     const seen: { hook?: ReturnType<typeof useMyProfile> } = {};
     function Probe() {
       seen.hook = useMyProfile();
@@ -127,8 +126,7 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMySessions returns signOut()", ({ worker }) => {
-    worker.use(http.get("*/users/me/sessions", () => HttpResponse.json({ sessions: [] })));
+  it("useMySessions returns signOut()", () => {
     const seen: { hook?: ReturnType<typeof useMySessions> } = {};
     function Probe() {
       seen.hook = useMySessions();
@@ -139,8 +137,7 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMyPasskeys returns rename() and remove()", ({ worker }) => {
-    worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
+  it("useMyPasskeys returns rename() and remove()", () => {
     const seen: { hook?: ReturnType<typeof useMyPasskeys> } = {};
     function Probe() {
       seen.hook = useMyPasskeys();
@@ -152,8 +149,7 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMyConsents returns remove() next to refresh", ({ worker }) => {
-    worker.use(http.get("*/users/me/consents", () => HttpResponse.json({ consents: [] })));
+  it("useMyConsents returns remove() next to refresh", () => {
     const seen: { hook?: ReturnType<typeof useMyConsents> } = {};
     function Probe() {
       seen.hook = useMyConsents();
@@ -165,12 +161,7 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMyAccessTokens returns remove()", ({ worker }) => {
-    worker.use(
-      http.get("*/platform/users/me/personal_access_tokens", () =>
-        HttpResponse.json({ personal_access_tokens: [] }),
-      ),
-    );
+  it("useMyAccessTokens returns remove()", () => {
     const seen: { hook?: ReturnType<typeof useMyAccessTokens> } = {};
     function Probe() {
       seen.hook = useMyAccessTokens();
