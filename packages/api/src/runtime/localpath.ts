@@ -152,13 +152,13 @@ export class LocalPath {
     }
     const [pathname, query, hash] = split(this.#path);
     const [returnPathname, returnQuery, returnHash] = split(page.#path);
-    const returnParams = new URLSearchParams(returnQuery);
-    returnParams.delete(RETURN_PARAM);
+    const kept = returnQuery
+      .slice(1)
+      .split("&")
+      .filter((pair) => pair !== "" && !new URLSearchParams(pair).has(RETURN_PARAM))
+      .join("&");
     const params = new URLSearchParams(query);
-    params.set(
-      RETURN_PARAM,
-      `${returnPathname}${returnParams.size > 0 ? `?${returnParams}` : ""}${returnHash}`,
-    );
+    params.set(RETURN_PARAM, `${returnPathname}${kept === "" ? "" : `?${kept}`}${returnHash}`);
     return new LocalPath(`${pathname}?${params}${hash}`);
   }
 
