@@ -415,6 +415,10 @@ instrumentation:
   (`server.address`), the way the original Zitadel did. Any other exporter
   type answers 404 there. The endpoint has no authentication: scrape it from
   inside the network and block `/metrics` at the public ingress.
+- On Kubernetes, a Prometheus Operator `ServiceMonitor` scrapes it through the
+  Service port that maps to `server.address`, with `path: /metrics` and the
+  default `http` scheme. Set the exporter type to `prometheus` on the pods, or
+  the scrape gets a 404 and the target shows as down.
 - Metrics are exported only when an exporter type is set and is not `none`.
   Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
