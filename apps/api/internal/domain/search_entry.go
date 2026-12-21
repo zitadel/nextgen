@@ -108,7 +108,7 @@ func FlowDefinitionSearchEntry(definition *FlowDefinition) SearchEntry {
 		ProjectID:  definition.ProjectID,
 		Kind:       ResourceKindFlowDefinition,
 		Key:        definition.Name,
-		ResourceID: definition.RevisionID,
+		ResourceID: definition.ID,
 		Title:      definition.Name,
 		Subtitle:   strings.Join(purposes, ", "),
 		Names:      []string{definition.Name},
@@ -126,16 +126,16 @@ func SchemaSearchEntry(schema *JSONSchema) (SearchEntry, bool) {
 	if schema.ObjectType != nil {
 		objectType = *schema.ObjectType
 	}
-	// A schema without an object type is a revision of nothing, so it stands
-	// alone under its own id.
-	key := cmp.Or(objectType, schema.RevisionID)
+	// A schema without an object type has one revision, so it stands alone
+	// under its own id.
+	key := cmp.Or(objectType, schema.ID)
 	title := schema.Title()
 	entry := SearchEntry{
 		ProjectID:  schema.ProjectID,
 		Kind:       ResourceKindSchema,
 		Key:        key,
-		ResourceID: schema.RevisionID,
-		Title:      cmp.Or(title, objectType, schema.RevisionID),
+		ResourceID: schema.ID,
+		Title:      cmp.Or(title, objectType, schema.ID),
 		Names:      []string{title, objectType},
 	}
 	if title != "" && objectType != title {

@@ -613,6 +613,7 @@ func Test_flowDefinitionService_Create(t *testing.T) {
 			}
 			if tt.fields.schemaReadErr != nil {
 				stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, tt.fields.schemaReadErr).AnyTimes()
+				stmts.EXPECT().GetJSONSchema(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, tt.fields.schemaReadErr).AnyTimes()
 			} else {
 				stubUserSchemas(stmts, userSchema)
 			}
@@ -878,71 +879,8 @@ func Test_flowDefinitionService_List(t *testing.T) {
 						Name:       "login-flow-2",
 					},
 				},
-				NextPageToken: "all.next-page",
+				NextPageToken: "next-page",
 			},
-		},
-		{
-			name: "latest mode reaches the statement and stamps its own token",
-			req: service.ListFlowDefinitionsRequest{
-				ProjectID:      "project1",
-				LatestRevision: true,
-			},
-			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
-				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().ListFlowDefinitions(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
-					func(_ context.Context, opts *database.ListOptions[domain.FlowDefinitionField], queryOpts service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
-						assert.True(t, queryOpts.LatestRevision)
-						return &database.ListResult[*domain.FlowDefinition]{
-							Items:      []*domain.FlowDefinition{{ProjectID: "project1", RevisionID: "flowdef_123", Name: "login-flow"}},
-							NextCursor: []byte("next"),
-						}, nil
-					},
-				).Times(1)
-				return stmts
-			},
-			want: &service.ListFlowDefinitionsResponse{
-				Items:         []*domain.FlowDefinition{{ProjectID: "project1", RevisionID: "flowdef_123", Name: "login-flow"}},
-				NextPageToken: "latest.next",
-			},
-		},
-		{
-			name: "latest mode page token is unwrapped into the cursor",
-			req: service.ListFlowDefinitionsRequest{
-				ProjectID:      "project1",
-				LatestRevision: true,
-				PageToken:      "latest.tok",
-			},
-			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
-				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().ListFlowDefinitions(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
-					func(_ context.Context, opts *database.ListOptions[domain.FlowDefinitionField], _ service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
-						assert.Equal(t, []byte("tok"), opts.Pagination.Cursor)
-						return &database.ListResult[*domain.FlowDefinition]{}, nil
-					},
-				).Times(1)
-				return stmts
-			},
-			want: &service.ListFlowDefinitionsResponse{},
-		},
-		{
-			// Both modes sort identically, so nothing downstream would notice
-			// the swap: the token has to be refused here or the caller silently
-			// gets a page of a row set they did not ask for.
-			name: "token from the other mode is rejected",
-			req: service.ListFlowDefinitionsRequest{
-				ProjectID:      "project1",
-				LatestRevision: true,
-				PageToken:      "all.tok",
-			},
-			wantErr: domain.ErrRequestInvalid(),
-		},
-		{
-			name: "unstamped page token is rejected",
-			req: service.ListFlowDefinitionsRequest{
-				ProjectID: "project1",
-				PageToken: "tok",
-			},
-			wantErr: domain.ErrRequestInvalid(),
 		},
 		{
 			name: "name filter narrows the list to one flow's revisions",

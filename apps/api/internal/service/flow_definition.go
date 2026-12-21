@@ -326,11 +326,9 @@ type ListFlowDefinitionsRequest struct {
 	Purpose   string
 	Name      string
 	// ID narrows the list to the flow definition with this id.
-	ID string
-	// LatestRevision keeps only the newest revision of each flow name.
-	LatestRevision bool
-	Limit          int
-	PageToken      string
+	ID        string
+	Limit     int
+	PageToken string
 }
 
 type ListFlowDefinitionsResponse struct {
@@ -362,24 +360,17 @@ func (fd *flowDefinitionService) List(ctx context.Context, req ListFlowDefinitio
 	if req.ID != "" {
 		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldID), req.ID))
 	}
-	cursor, err := revisionsCursor(req.PageToken, req.LatestRevision)
-	if err != nil {
-		return nil, err
-	}
 	opts := &database.ListOptions[domain.FlowDefinitionField]{
 		Filter: database.And(filters...),
 		Pagination: database.Page[domain.FlowDefinitionField]{
 			Limit:  uint32(normalizeLimit(req.Limit)),
-			Cursor: cursor,
+			Cursor: []byte(req.PageToken),
 		},
 	}
 	result, err := fd.v2Pool.Statements().ListFlowDefinitions(ctx, opts,
-		FlowDefinitionQueryOptions{LatestRevision: req.LatestRevision})
+		FlowDefinitionQueryOptions{LatestRevision: true})
 	if err != nil {
 		return nil, mapListError(err, "failed to list flow definitions")
 	}
-	return &ListFlowDefinitionsResponse{
-		Items:         result.Items,
-		NextPageToken: stampRevisionsMode(result.NextCursor, req.LatestRevision),
-	}, nil
+	return &ListFlowDefinitionsResponse{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
 }

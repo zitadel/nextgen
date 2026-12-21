@@ -177,15 +177,11 @@ func listSchemasOpts(
 	}, extraFilters...)
 	// No page token means no cursor at all, not an empty one — the two are
 	// different values to the matcher.
-	var cursorBytes []byte
-	if cursor != "" {
-		cursorBytes = []byte(cursor)
-	}
 	return &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(filters...),
 		Pagination: database.Page[domain.JSONSchemaField]{
 			Limit:  limit,
-			Cursor: cursorBytes,
+			Cursor: []byte(cursor),
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
@@ -222,54 +218,8 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
 				assert.Len(t, out.Items, 2)
-				assert.Equal(t, "all.next", out.NextPageToken)
+				assert.Equal(t, "next", out.NextPageToken)
 			},
-		},
-		{
-			name: "latest mode reaches the statement and stamps its own token",
-			input: service.ListSchemasInput{
-				ProjectID:      "proj_a",
-				LatestRevision: true,
-			},
-			wantOpts:      listSchemasOpts(20, ""),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevision: true},
-			result: &database.ListResult[*domain.JSONSchema]{
-				Items:      []*domain.JSONSchema{{RevisionID: "sch_b"}},
-				NextCursor: []byte("next"),
-			},
-			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
-				assert.Equal(t, "latest.next", out.NextPageToken)
-			},
-		},
-		{
-			name: "latest mode page token is unwrapped into the cursor",
-			input: service.ListSchemasInput{
-				ProjectID:      "proj_a",
-				LatestRevision: true,
-				PageToken:      "latest.tok",
-			},
-			wantOpts:      listSchemasOpts(20, "tok"),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevision: true},
-			result:        &database.ListResult[*domain.JSONSchema]{},
-		},
-		{
-			// Both modes sort identically, so nothing downstream would notice the
-			// swap: the token has to be refused here or the caller silently gets
-			// a page of a row set they did not ask for.
-			name: "token from the other mode is rejected",
-			input: service.ListSchemasInput{
-				ProjectID:      "proj_a",
-				LatestRevision: true,
-				PageToken:      "all.tok",
-			},
-			wantNoCall: true,
-			wantErr:    domain.ErrRequestInvalid(),
-		},
-		{
-			name:       "unstamped page token is rejected",
-			input:      service.ListSchemasInput{ProjectID: "proj_a", PageToken: "tok"},
-			wantNoCall: true,
-			wantErr:    domain.ErrRequestInvalid(),
 		},
 		{
 			name:  "object type filter applied",
@@ -305,7 +255,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		},
 		{
 			name:     "page token passed through as cursor",
-			input:    service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.tok"},
+			input:    service.ListSchemasInput{ProjectID: "proj_a", PageToken: "tok"},
 			wantOpts: listSchemasOpts(20, "tok"),
 			result:   &database.ListResult[*domain.JSONSchema]{},
 		},
@@ -329,14 +279,14 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		},
 		{
 			name:         "invalid cursor maps to request invalid",
-			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.bad"},
+			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "bad"},
 			wantOpts:     listSchemasOpts(20, "bad"),
 			statementErr: database.ErrInvalidCursor(),
 			wantErr:      domain.ErrRequestInvalid(),
 		},
 		{
 			name:         "cursor order mismatch maps to request invalid",
-			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.bad"},
+			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "bad"},
 			wantOpts:     listSchemasOpts(20, "bad"),
 			statementErr: database.ErrCursorOrderMismatch(),
 			wantErr:      domain.ErrRequestInvalid(),
@@ -348,9 +298,12 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			t.Parallel()
 
 			svc, statements := newMockedSchemaService(t)
+			// The list answers each schema once, at its newest revision.
+			wantQueryOpts := tc.wantQueryOpts
+			wantQueryOpts.LatestRevision = true
 			if !tc.wantNoCall {
 				statements.EXPECT().
-					ListJSONSchemas(gomock.Any(), tc.wantOpts, tc.wantQueryOpts).
+					ListJSONSchemas(gomock.Any(), tc.wantOpts, wantQueryOpts).
 					Return(tc.result, tc.statementErr)
 			}
 

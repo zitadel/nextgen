@@ -180,6 +180,24 @@ var gateRows = []gateRow{
 	{op: "ListBranding", cookie: true, relation: viewer, target: onProject, list: true, miss: brandingCodes.readMiss},
 	{op: "PublishBranding", relation: editor, target: onProject, denied: brandingCodes.denied, miss: brandingCodes.writeMiss},
 	{op: "GetBranding", cookie: true, relation: viewer, target: onResource, idField: "BrandingID", kind: domain.ResourceKindBranding, denied: brandingCodes.denied, miss: brandingCodes.readMiss},
+	// A revision is gated on its branding, an unknown one on its own id as
+	// the target (#2112).
+	{op: "ListBrandingRevisions", cookie: true, relation: viewer, target: onResource, idField: "BrandingID", kind: domain.ResourceKindBranding, denied: brandingCodes.denied, miss: brandingCodes.readMiss},
+	{
+		op: "GetBrandingRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
+		idField: "RevisionID", kind: domain.ResourceKindBranding, rsiID: "brnd_of_revision",
+		denied: brandingCodes.denied, miss: brandingCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetBrandingRevision(gomock.Any(), c.project, c.id).Return(&domain.Branding{ID: "brnd_of_revision"}, nil)
+		},
+	},
+	{
+		op: "GetBrandingRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
+		idField: "RevisionID", denied: brandingCodes.denied, miss: brandingCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetBrandingRevision(gomock.Any(), c.project, c.id).Return(nil, &database.NoRowFoundError{})
+		},
+	},
 	{op: "GetOAuthSettings", cookie: true, relation: viewer, target: onResource, idField: "OAuthSettingsID", kind: domain.ResourceKindOAuthSettings, denied: oauthSetCodes.denied, miss: oauthSetCodes.readMiss},
 
 	// Deployments and previews.
@@ -199,6 +217,22 @@ var gateRows = []gateRow{
 	{op: "ListFlowDefinitions", cookie: true, relation: viewer, target: onProject, list: true, miss: flowDefCodes.readMiss},
 	{op: "PublishFlowDefinition", relation: editor, target: onProject, denied: flowDefCodes.denied, miss: flowDefCodes.writeMiss},
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
+	{op: "ListFlowDefinitionRevisions", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
+	{
+		op: "GetFlowDefinitionRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
+		idField: "RevisionID", kind: domain.ResourceKindFlowDefinition, rsiID: "flowdef_of_revision",
+		denied: flowDefCodes.denied, miss: flowDefCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), c.project, c.id).Return(&domain.FlowDefinition{ID: "flowdef_of_revision"}, nil)
+		},
+	},
+	{
+		op: "GetFlowDefinitionRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
+		idField: "RevisionID", denied: flowDefCodes.denied, miss: flowDefCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), c.project, c.id).Return(nil, &database.NoRowFoundError{})
+		},
+	},
 
 	// Grants.
 	{op: "CreateRoleAssignment", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
@@ -289,6 +323,22 @@ var gateRows = []gateRow{
 	{op: "ListSchemas", cookie: true, relation: viewer, target: onProject, list: true, miss: schemaCodes.readMiss},
 	{op: "PublishSchema", relation: editor, target: onProject, denied: schemaCodes.denied, miss: schemaCodes.writeMiss},
 	{op: "GetSchema", cookie: true, relation: viewer, target: onResource, idField: "SchemaID", kind: domain.ResourceKindSchema, denied: schemaCodes.denied, miss: schemaCodes.readMiss},
+	{op: "ListSchemaRevisions", cookie: true, relation: viewer, target: onResource, idField: "SchemaID", kind: domain.ResourceKindSchema, denied: schemaCodes.denied, miss: schemaCodes.readMiss},
+	{
+		op: "GetSchemaRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
+		idField: "RevisionID", kind: domain.ResourceKindSchema, rsiID: "sch_of_revision",
+		denied: schemaCodes.denied, miss: schemaCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), c.project, c.id).Return(&domain.JSONSchema{ID: "sch_of_revision"}, nil)
+		},
+	},
+	{
+		op: "GetSchemaRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
+		idField: "RevisionID", denied: schemaCodes.denied, miss: schemaCodes.readMiss,
+		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
+			f.stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), c.project, c.id).Return(nil, &database.NoRowFoundError{})
+		},
+	},
 
 	// Search answers for the project before it reads any type.
 	{op: "Search", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
@@ -565,6 +615,7 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 		schemaService:         service.NewSchemaService(db, nil, nil, domain.BuiltinSchemaBases{}),
 		teamService:           service.NewTeamService(db),
 		brandingService:       service.NewBrandingService(db),
+		flowDefinitionService: service.NewFlowDefinitionService(db, nil, nil, domain.BuiltinSchemaBases{}),
 		eventService:          service.NewEventService(db, ""),
 		roleAssignmentService: service.NewRoleAssignmentService(db, nil, ""),
 		policyService:         service.NewPolicyService(db, nil),

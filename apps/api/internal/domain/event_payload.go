@@ -264,6 +264,7 @@ type ClaimCompletedPayload struct {
 type SchemaCreatedPayload struct {
 	Kind       string `json:"kind,omitempty"`
 	ObjectType string `json:"object_type,omitempty"`
+	RevisionID string `json:"revision_id,omitempty"`
 }
 
 // SchemaCreatedPayloadSnapshot builds the schema.created payload.
@@ -271,7 +272,7 @@ func SchemaCreatedPayloadSnapshot(schema *JSONSchema) SchemaCreatedPayload {
 	if schema == nil {
 		return SchemaCreatedPayload{}
 	}
-	payload := SchemaCreatedPayload{Kind: schema.Kind.String()}
+	payload := SchemaCreatedPayload{Kind: schema.Kind.String(), RevisionID: schema.RevisionID}
 	if schema.ObjectType != nil {
 		payload.ObjectType = *schema.ObjectType
 	}
@@ -285,6 +286,7 @@ type FlowdefPayload struct {
 	UserSchema string                  `json:"user_schema,omitempty"`
 	Purposes   map[string]string       `json:"purposes,omitempty"`
 	Audience   *FlowdefAudiencePayload `json:"audience,omitempty"`
+	RevisionID string                  `json:"revision_id,omitempty"`
 }
 
 // FlowdefAudiencePayload is the allowlisted audience snapshot for flowdef events.
@@ -303,6 +305,7 @@ func FlowdefPayloadSnapshot(fd *FlowDefinition) FlowdefPayload {
 		UserSchema: fd.UserSchema,
 		Purposes:   flowdefPurposesWire(fd.Purposes),
 		Audience:   flowdefAudiencePayload(fd.Audience),
+		RevisionID: fd.RevisionID,
 	}
 }
 
@@ -328,10 +331,11 @@ func flowdefAudiencePayload(a FlowDefinitionAudience) *FlowdefAudiencePayload {
 }
 
 type BrandingPayload struct {
-	Layout  string `json:"layout,omitempty"`
-	LogoURL string `json:"logo_url,omitempty"`
-	FontURL string `json:"font_url,omitempty"`
-	HeroURL string `json:"hero_url,omitempty"`
+	Layout     string `json:"layout,omitempty"`
+	LogoURL    string `json:"logo_url,omitempty"`
+	FontURL    string `json:"font_url,omitempty"`
+	HeroURL    string `json:"hero_url,omitempty"`
+	RevisionID string `json:"revision_id,omitempty"`
 }
 
 // BrandingCreatedPayload is an alias for branding.created.

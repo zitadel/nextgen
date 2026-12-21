@@ -17,13 +17,13 @@ type userSchemaReader interface {
 
 type userSchemaStatements interface {
 	userSchemaReader
+	GetJSONSchema(ctx context.Context, projectID, id string) (*domain.JSONSchema, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	ListUserSchemaRevisionIDs(ctx context.Context, projectID, schemaID string) ([]string, error)
 }
 
 // resolveUserSchema returns the user schema revision ref names. ref is an
-// objectType, or a schema revision id (a `$id` URL or a minted id) that
-// stands for its objectType. A `$id` under one of the built-in bases resolves under
+// objectType, or a schema id or revision id that stands for its objectType. A `$id` under one of the built-in bases resolves under
 // every base bases knows (domain.BuiltinSchemaBases).
 //
 // The revision is the one the request's release pins for the handle.
@@ -37,7 +37,7 @@ func resolveUserSchema(ctx context.Context, stmts userSchemaStatements, bases do
 		handle string
 	)
 	if isUserSchemaID(ref) {
-		loaded, err = bases.GetJSONSchema(ctx, stmts, projectID, ref)
+		loaded, err = userSchemaByRef(ctx, stmts, bases, projectID, ref)
 		handle, err = schemaObjectType(loaded, err)
 	} else {
 		handle = ref
@@ -66,7 +66,17 @@ func userSchemaHandle(ctx context.Context, stmts userSchemaStatements, bases dom
 	if !isUserSchemaID(ref) {
 		return ref, nil
 	}
-	return schemaObjectType(bases.GetJSONSchema(ctx, stmts, projectID, ref))
+	return schemaObjectType(userSchemaByRef(ctx, stmts, bases, projectID, ref))
+}
+
+// userSchemaByRef reads the schema revision ref names, or the newest revision
+// when ref is a schema id.
+func userSchemaByRef(ctx context.Context, stmts userSchemaStatements, bases domain.BuiltinSchemaBases, projectID, ref string) (*domain.JSONSchema, error) {
+	schema, err := bases.GetJSONSchema(ctx, stmts, projectID, ref)
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		return stmts.GetJSONSchema(ctx, projectID, ref)
+	}
+	return schema, err
 }
 
 // newestUserSchema is the catalog read for flow-definition create and release

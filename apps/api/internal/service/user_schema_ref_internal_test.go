@@ -11,8 +11,9 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// fakeUserSchemas serves schema reads from memory: by id, and by objectType
-// as the newest-revision list does.
+// fakeUserSchemas serves schema reads from memory: by revision id, by id (the
+// last one listed is the newest), and by objectType as the newest-revision
+// list does.
 type fakeUserSchemas []*domain.JSONSchema
 
 func (f fakeUserSchemas) GetJSONSchemaRevision(_ context.Context, _, id string) (*domain.JSONSchema, error) {
@@ -22,6 +23,19 @@ func (f fakeUserSchemas) GetJSONSchemaRevision(_ context.Context, _, id string) 
 		}
 	}
 	return nil, new(database.NoRowFoundError)
+}
+
+func (f fakeUserSchemas) GetJSONSchema(_ context.Context, _, id string) (*domain.JSONSchema, error) {
+	var newest *domain.JSONSchema
+	for _, schema := range f {
+		if schema.ID == id {
+			newest = schema
+		}
+	}
+	if newest == nil {
+		return nil, new(database.NoRowFoundError)
+	}
+	return newest, nil
 }
 
 func (f fakeUserSchemas) ListJSONSchemas(_ context.Context, opts *database.ListOptions[domain.JSONSchemaField], _ JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {

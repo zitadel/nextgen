@@ -383,7 +383,7 @@ func TestSearchConfiguration(t *testing.T) {
 		_, _ = harness.EnsureServiceDB(t).Statements().DeleteProjectByID(context.Background(), f.project.ID)
 	})
 
-	schemaID := harness.CreateUserSchema(t, f.project, `{
+	schemaID := harness.PublishUserSchema(t, f.project, `{
 		"title": "Partner Staff",
 		"metaSchema": "https://test.example.schemas.com/schemas/user-schema.json",
 		"$id": "https://search.example.com/schemas/partner-staff.json",
@@ -395,7 +395,7 @@ func TestSearchConfiguration(t *testing.T) {
 		"properties": {
 			"email": {"type": "string", "format": "email", "x-unique": "project"}
 		}
-	}`)
+	}`).ID
 
 	flowSchema := harness.CreateUserSchema(t, f.project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(newFlowDefinitionFixture("partner-sign-in", flowSchema)), api.PublishFlowDefinitionParams{ProjectID: f.projectID()})

@@ -42,6 +42,48 @@ func (h Handler) GetFlowDefinition(ctx context.Context, params api.GetFlowDefini
 	return flowDefinitionResponse(definition), nil
 }
 
+func (h Handler) GetFlowDefinitionRevision(ctx context.Context, params api.GetFlowDefinitionRevisionParams) (api.GetFlowDefinitionRevisionRes, error) {
+	projectID := string(params.ProjectID)
+	definition, err := h.flowDefinitionService.GetRevision(ctx, projectID, params.RevisionID)
+	if err != nil {
+		// A miss answers as a revision outside the caller's scope does.
+		if accessErr := h.requireTargetAccess(ctx, projectID, params.RevisionID, flowDefinitionAccess, opRead); accessErr != nil {
+			return nil, accessErr
+		}
+		return nil, err
+	}
+	if _, err := h.requireResourceAccessInProject(ctx, projectID, definition.ID, flowDefinitionAccess, opRead); err != nil {
+		return nil, err
+	}
+	return flowDefinitionResponse(definition), nil
+}
+
+func (h Handler) ListFlowDefinitionRevisions(ctx context.Context, params api.ListFlowDefinitionRevisionsParams) (api.ListFlowDefinitionRevisionsRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.FlowDefinitionID, flowDefinitionAccess, opRead)
+	if err != nil {
+		return nil, err
+	}
+	// Every row is a revision of the flow definition the check above allowed.
+	ctx = service.WithAuthzListSkipOnce(ctx)
+	listed, err := h.flowDefinitionService.ListRevisions(ctx, service.ListFlowDefinitionRevisionsRequest{
+		ProjectID: projectID,
+		ID:        params.FlowDefinitionID,
+		Limit:     int(params.Limit.Or(0)),
+		PageToken: string(params.PageToken.Or("")),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := &api.ListFlowDefinitionRevisionsResponse{Revisions: make([]api.FlowDefinitionResponse, 0, len(listed.Items))}
+	for _, def := range listed.Items {
+		resp.Revisions = append(resp.Revisions, *flowDefinitionResponse(def))
+	}
+	if listed.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
+	}
+	return resp, nil
+}
+
 func (h Handler) ListFlowDefinitions(ctx context.Context, params api.ListFlowDefinitionsParams) (api.ListFlowDefinitionsRes, error) {
 	ctx, _, err := h.requireProjectListAccess(ctx, string(params.ProjectID), flowDefinitionAccess, domain.ResourceKindFlowDefinition)
 	if err != nil {
@@ -108,10 +150,9 @@ func (h Handler) expandUserSchemas(ctx context.Context, projectID string, defini
 		// schema query of the same maximum returns. If either cap ever moves
 		// independently, chunk this loop instead.
 		schemas, err := h.schemaService.ListSchemas(ctx, service.ListSchemasInput{
-			ProjectID:      projectID,
-			ObjectTypes:    objectTypes,
-			LatestRevision: true,
-			Limit:          len(objectTypes),
+			ProjectID:   projectID,
+			ObjectTypes: objectTypes,
+			Limit:       len(objectTypes),
 		})
 		if err != nil {
 			return err
@@ -168,10 +209,7 @@ func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest, projectID s
 }
 
 func mapListRequestToService(params api.ListFlowDefinitionsParams) service.ListFlowDefinitionsRequest {
-	req := service.ListFlowDefinitionsRequest{
-		ProjectID:      string(params.ProjectID),
-		LatestRevision: params.Revisions.Value == api.ListFlowDefinitionsRevisionsLatest,
-	}
+	req := service.ListFlowDefinitionsRequest{ProjectID: string(params.ProjectID)}
 	purpose, ok := params.Purpose.Get()
 	if ok {
 		req.Purpose = string(purpose)
@@ -204,8 +242,7 @@ func flowDefinitionResponse(flowDefinition *domain.FlowDefinition) *api.FlowDefi
 	steps := mapDomainStepsToAPI(flowDefinition.Steps)
 
 	return &api.FlowDefinitionResponse{
-		ID: flowDefinition.RevisionID,
-		// A stored row is one revision with its own id, so the id is the revision's too.
+		ID:         flowDefinition.ID,
 		RevisionID: flowDefinition.RevisionID,
 		ProjectID:  flowDefinition.ProjectID,
 		FlowDefinition: api.FlowDefinition{

@@ -66,6 +66,52 @@ func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (ap
 	return apiSchema, nil
 }
 
+func (h *Handler) GetSchemaRevision(ctx context.Context, params api.GetSchemaRevisionParams) (api.GetSchemaRevisionRes, error) {
+	projectID := string(params.ProjectID)
+	schema, err := h.schemaService.GetSchemaRevision(ctx, projectID, params.RevisionID)
+	if err != nil {
+		// A miss answers as a revision outside the caller's scope does.
+		if accessErr := h.requireTargetAccess(ctx, projectID, params.RevisionID, schemaAccess, opRead); accessErr != nil {
+			return nil, accessErr
+		}
+		return nil, err
+	}
+	if _, err := h.requireResourceAccessInProject(ctx, projectID, schema.ID, schemaAccess, opRead); err != nil {
+		return nil, err
+	}
+	return domainSchemaToApiSchema(schema)
+}
+
+func (h *Handler) ListSchemaRevisions(ctx context.Context, params api.ListSchemaRevisionsParams) (api.ListSchemaRevisionsRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.SchemaID, schemaAccess, opRead)
+	if err != nil {
+		return nil, err
+	}
+	// Every row is a revision of the schema the check above allowed.
+	ctx = service.WithAuthzListSkipOnce(ctx)
+	listed, err := h.schemaService.ListSchemaRevisions(ctx, service.ListSchemaRevisionsInput{
+		ProjectID: projectID,
+		ID:        params.SchemaID,
+		PageToken: string(params.PageToken.Or("")),
+		Limit:     int(params.Limit.Or(0)),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := &api.ListSchemaRevisionsResponse{Revisions: make([]api.Schema, len(listed.Items))}
+	for i, schema := range listed.Items {
+		apiSchema, err := domainSchemaToApiSchema(schema)
+		if err != nil {
+			return nil, err
+		}
+		resp.Revisions[i] = *apiSchema
+	}
+	if listed.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
+	}
+	return resp, nil
+}
+
 func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams) (api.ListSchemasRes, error) {
 	ctx, projectWide, err := h.requireProjectListAccess(ctx, string(params.ProjectID), schemaAccess, domain.ResourceKindSchema)
 	if err != nil {
@@ -109,13 +155,12 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 		objectTypes = []string{objectType}
 	}
 	schemas, err := h.schemaService.ListSchemas(ctx, service.ListSchemasInput{
-		ProjectID:      string(params.ProjectID),
-		ObjectTypes:    objectTypes,
-		Kind:           kind,
-		LatestRevision: params.Revisions.Value == api.ListSchemasRevisionsLatest,
-		IncludeInUse:   includeInUse,
-		PageToken:      string(params.PageToken.Value),
-		Limit:          int(params.Limit.Value),
+		ProjectID:    string(params.ProjectID),
+		ObjectTypes:  objectTypes,
+		Kind:         kind,
+		IncludeInUse: includeInUse,
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
 	})
 	if err != nil {
 		return nil, err
@@ -149,8 +194,7 @@ func domainSchemaToApiSchema(schema *domain.JSONSchema) (*api.Schema, error) {
 		metadata.InUse = api.NewOptBool(*schema.InUse)
 	}
 	return &api.Schema{
-		ID: schema.RevisionID,
-		// A stored row is one revision with its own id, so the id is the revision's too.
+		ID:         schema.ID,
 		RevisionID: schema.RevisionID,
 		Schema:     api.NewUserSchemaSchemaDocument(document),
 		Metadata:   metadata,

@@ -46055,8 +46055,7 @@ func (s *FlowDefinitionExpand) UnmarshalText(data []byte) error {
 	}
 }
 
-// A page of flow definition revisions, newest first; with `revisions=latest`, each flow definition at
-// its newest revision.
+// A page of flow definitions, each at its newest revision, newest first.
 // Ref: #
 type FlowDefinitionListResponse struct {
 	FlowDefinitions []FlowDefinitionResponse `json:"flow_definitions"`
@@ -52238,6 +52237,7 @@ type GetBrandingRevisionForbidden struct {
 	Type                  GetBrandingRevisionForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
+	BrndPermissionDenied  BrndPermissionDenied
 }
 
 // GetBrandingRevisionForbiddenType is oneOf type of GetBrandingRevisionForbidden.
@@ -52247,6 +52247,7 @@ type GetBrandingRevisionForbiddenType string
 const (
 	AuthProjectMismatchGetBrandingRevisionForbidden   GetBrandingRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetBrandingRevisionForbidden GetBrandingRevisionForbiddenType = "auth.scope_insufficient"
+	BrndPermissionDeniedGetBrandingRevisionForbidden  GetBrandingRevisionForbiddenType = "brnd.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether GetBrandingRevisionForbidden is AuthProjectMismatch.
@@ -52257,6 +52258,11 @@ func (s GetBrandingRevisionForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether GetBrandingRevisionForbidden is AuthScopeInsufficient.
 func (s GetBrandingRevisionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetBrandingRevisionForbidden
+}
+
+// IsBrndPermissionDenied reports whether GetBrandingRevisionForbidden is BrndPermissionDenied.
+func (s GetBrandingRevisionForbidden) IsBrndPermissionDenied() bool {
+	return s.Type == BrndPermissionDeniedGetBrandingRevisionForbidden
 }
 
 // SetAuthProjectMismatch sets GetBrandingRevisionForbidden to AuthProjectMismatch.
@@ -52298,6 +52304,27 @@ func (s GetBrandingRevisionForbidden) GetAuthScopeInsufficient() (v AuthScopeIns
 func NewAuthScopeInsufficientGetBrandingRevisionForbidden(v AuthScopeInsufficient) GetBrandingRevisionForbidden {
 	var s GetBrandingRevisionForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetBrndPermissionDenied sets GetBrandingRevisionForbidden to BrndPermissionDenied.
+func (s *GetBrandingRevisionForbidden) SetBrndPermissionDenied(v BrndPermissionDenied) {
+	s.Type = BrndPermissionDeniedGetBrandingRevisionForbidden
+	s.BrndPermissionDenied = v
+}
+
+// GetBrndPermissionDenied returns BrndPermissionDenied and true boolean if GetBrandingRevisionForbidden is BrndPermissionDenied.
+func (s GetBrandingRevisionForbidden) GetBrndPermissionDenied() (v BrndPermissionDenied, ok bool) {
+	if !s.IsBrndPermissionDenied() {
+		return v, false
+	}
+	return s.BrndPermissionDenied, true
+}
+
+// NewBrndPermissionDeniedGetBrandingRevisionForbidden returns new GetBrandingRevisionForbidden from BrndPermissionDenied.
+func NewBrndPermissionDeniedGetBrandingRevisionForbidden(v BrndPermissionDenied) GetBrandingRevisionForbidden {
+	var s GetBrandingRevisionForbidden
+	s.SetBrndPermissionDenied(v)
 	return s
 }
 
@@ -53408,9 +53435,10 @@ func (*GetFlowDefinitionRevisionBadRequest) getFlowDefinitionRevisionRes() {}
 // GetFlowDefinitionRevisionForbidden represents sum type.
 type GetFlowDefinitionRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  GetFlowDefinitionRevisionForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
+	Type                    GetFlowDefinitionRevisionForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
+	AuthScopeInsufficient   AuthScopeInsufficient
+	FlowdefPermissionDenied FlowdefPermissionDenied
 }
 
 // GetFlowDefinitionRevisionForbiddenType is oneOf type of GetFlowDefinitionRevisionForbidden.
@@ -53418,8 +53446,9 @@ type GetFlowDefinitionRevisionForbiddenType string
 
 // Possible values for GetFlowDefinitionRevisionForbiddenType.
 const (
-	AuthProjectMismatchGetFlowDefinitionRevisionForbidden   GetFlowDefinitionRevisionForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetFlowDefinitionRevisionForbidden GetFlowDefinitionRevisionForbiddenType = "auth.scope_insufficient"
+	AuthProjectMismatchGetFlowDefinitionRevisionForbidden     GetFlowDefinitionRevisionForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetFlowDefinitionRevisionForbidden   GetFlowDefinitionRevisionForbiddenType = "auth.scope_insufficient"
+	FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden GetFlowDefinitionRevisionForbiddenType = "flowdef.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether GetFlowDefinitionRevisionForbidden is AuthProjectMismatch.
@@ -53430,6 +53459,11 @@ func (s GetFlowDefinitionRevisionForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether GetFlowDefinitionRevisionForbidden is AuthScopeInsufficient.
 func (s GetFlowDefinitionRevisionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetFlowDefinitionRevisionForbidden
+}
+
+// IsFlowdefPermissionDenied reports whether GetFlowDefinitionRevisionForbidden is FlowdefPermissionDenied.
+func (s GetFlowDefinitionRevisionForbidden) IsFlowdefPermissionDenied() bool {
+	return s.Type == FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden
 }
 
 // SetAuthProjectMismatch sets GetFlowDefinitionRevisionForbidden to AuthProjectMismatch.
@@ -53471,6 +53505,27 @@ func (s GetFlowDefinitionRevisionForbidden) GetAuthScopeInsufficient() (v AuthSc
 func NewAuthScopeInsufficientGetFlowDefinitionRevisionForbidden(v AuthScopeInsufficient) GetFlowDefinitionRevisionForbidden {
 	var s GetFlowDefinitionRevisionForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetFlowdefPermissionDenied sets GetFlowDefinitionRevisionForbidden to FlowdefPermissionDenied.
+func (s *GetFlowDefinitionRevisionForbidden) SetFlowdefPermissionDenied(v FlowdefPermissionDenied) {
+	s.Type = FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden
+	s.FlowdefPermissionDenied = v
+}
+
+// GetFlowdefPermissionDenied returns FlowdefPermissionDenied and true boolean if GetFlowDefinitionRevisionForbidden is FlowdefPermissionDenied.
+func (s GetFlowDefinitionRevisionForbidden) GetFlowdefPermissionDenied() (v FlowdefPermissionDenied, ok bool) {
+	if !s.IsFlowdefPermissionDenied() {
+		return v, false
+	}
+	return s.FlowdefPermissionDenied, true
+}
+
+// NewFlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden returns new GetFlowDefinitionRevisionForbidden from FlowdefPermissionDenied.
+func NewFlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden(v FlowdefPermissionDenied) GetFlowDefinitionRevisionForbidden {
+	var s GetFlowDefinitionRevisionForbidden
+	s.SetFlowdefPermissionDenied(v)
 	return s
 }
 
@@ -56308,6 +56363,7 @@ type GetSchemaRevisionForbidden struct {
 	Type                  GetSchemaRevisionForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
+	SchPermissionDenied   SchPermissionDenied
 }
 
 // GetSchemaRevisionForbiddenType is oneOf type of GetSchemaRevisionForbidden.
@@ -56317,6 +56373,7 @@ type GetSchemaRevisionForbiddenType string
 const (
 	AuthProjectMismatchGetSchemaRevisionForbidden   GetSchemaRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetSchemaRevisionForbidden GetSchemaRevisionForbiddenType = "auth.scope_insufficient"
+	SchPermissionDeniedGetSchemaRevisionForbidden   GetSchemaRevisionForbiddenType = "sch.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether GetSchemaRevisionForbidden is AuthProjectMismatch.
@@ -56327,6 +56384,11 @@ func (s GetSchemaRevisionForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether GetSchemaRevisionForbidden is AuthScopeInsufficient.
 func (s GetSchemaRevisionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetSchemaRevisionForbidden
+}
+
+// IsSchPermissionDenied reports whether GetSchemaRevisionForbidden is SchPermissionDenied.
+func (s GetSchemaRevisionForbidden) IsSchPermissionDenied() bool {
+	return s.Type == SchPermissionDeniedGetSchemaRevisionForbidden
 }
 
 // SetAuthProjectMismatch sets GetSchemaRevisionForbidden to AuthProjectMismatch.
@@ -56368,6 +56430,27 @@ func (s GetSchemaRevisionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsuf
 func NewAuthScopeInsufficientGetSchemaRevisionForbidden(v AuthScopeInsufficient) GetSchemaRevisionForbidden {
 	var s GetSchemaRevisionForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetSchPermissionDenied sets GetSchemaRevisionForbidden to SchPermissionDenied.
+func (s *GetSchemaRevisionForbidden) SetSchPermissionDenied(v SchPermissionDenied) {
+	s.Type = SchPermissionDeniedGetSchemaRevisionForbidden
+	s.SchPermissionDenied = v
+}
+
+// GetSchPermissionDenied returns SchPermissionDenied and true boolean if GetSchemaRevisionForbidden is SchPermissionDenied.
+func (s GetSchemaRevisionForbidden) GetSchPermissionDenied() (v SchPermissionDenied, ok bool) {
+	if !s.IsSchPermissionDenied() {
+		return v, false
+	}
+	return s.SchPermissionDenied, true
+}
+
+// NewSchPermissionDeniedGetSchemaRevisionForbidden returns new GetSchemaRevisionForbidden from SchPermissionDenied.
+func NewSchPermissionDeniedGetSchemaRevisionForbidden(v SchPermissionDenied) GetSchemaRevisionForbidden {
+	var s GetSchemaRevisionForbidden
+	s.SetSchPermissionDenied(v)
 	return s
 }
 
@@ -62596,6 +62679,7 @@ type ListBrandingRevisionsForbidden struct {
 	Type                  ListBrandingRevisionsForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
+	BrndPermissionDenied  BrndPermissionDenied
 }
 
 // ListBrandingRevisionsForbiddenType is oneOf type of ListBrandingRevisionsForbidden.
@@ -62605,6 +62689,7 @@ type ListBrandingRevisionsForbiddenType string
 const (
 	AuthProjectMismatchListBrandingRevisionsForbidden   ListBrandingRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListBrandingRevisionsForbidden ListBrandingRevisionsForbiddenType = "auth.scope_insufficient"
+	BrndPermissionDeniedListBrandingRevisionsForbidden  ListBrandingRevisionsForbiddenType = "brnd.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether ListBrandingRevisionsForbidden is AuthProjectMismatch.
@@ -62615,6 +62700,11 @@ func (s ListBrandingRevisionsForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether ListBrandingRevisionsForbidden is AuthScopeInsufficient.
 func (s ListBrandingRevisionsForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientListBrandingRevisionsForbidden
+}
+
+// IsBrndPermissionDenied reports whether ListBrandingRevisionsForbidden is BrndPermissionDenied.
+func (s ListBrandingRevisionsForbidden) IsBrndPermissionDenied() bool {
+	return s.Type == BrndPermissionDeniedListBrandingRevisionsForbidden
 }
 
 // SetAuthProjectMismatch sets ListBrandingRevisionsForbidden to AuthProjectMismatch.
@@ -62656,6 +62746,27 @@ func (s ListBrandingRevisionsForbidden) GetAuthScopeInsufficient() (v AuthScopeI
 func NewAuthScopeInsufficientListBrandingRevisionsForbidden(v AuthScopeInsufficient) ListBrandingRevisionsForbidden {
 	var s ListBrandingRevisionsForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetBrndPermissionDenied sets ListBrandingRevisionsForbidden to BrndPermissionDenied.
+func (s *ListBrandingRevisionsForbidden) SetBrndPermissionDenied(v BrndPermissionDenied) {
+	s.Type = BrndPermissionDeniedListBrandingRevisionsForbidden
+	s.BrndPermissionDenied = v
+}
+
+// GetBrndPermissionDenied returns BrndPermissionDenied and true boolean if ListBrandingRevisionsForbidden is BrndPermissionDenied.
+func (s ListBrandingRevisionsForbidden) GetBrndPermissionDenied() (v BrndPermissionDenied, ok bool) {
+	if !s.IsBrndPermissionDenied() {
+		return v, false
+	}
+	return s.BrndPermissionDenied, true
+}
+
+// NewBrndPermissionDeniedListBrandingRevisionsForbidden returns new ListBrandingRevisionsForbidden from BrndPermissionDenied.
+func NewBrndPermissionDeniedListBrandingRevisionsForbidden(v BrndPermissionDenied) ListBrandingRevisionsForbidden {
+	var s ListBrandingRevisionsForbidden
+	s.SetBrndPermissionDenied(v)
 	return s
 }
 
@@ -63779,9 +63890,10 @@ func (*ListFlowDefinitionRevisionsBadRequest) listFlowDefinitionRevisionsRes() {
 // ListFlowDefinitionRevisionsForbidden represents sum type.
 type ListFlowDefinitionRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  ListFlowDefinitionRevisionsForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
+	Type                    ListFlowDefinitionRevisionsForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
+	AuthScopeInsufficient   AuthScopeInsufficient
+	FlowdefPermissionDenied FlowdefPermissionDenied
 }
 
 // ListFlowDefinitionRevisionsForbiddenType is oneOf type of ListFlowDefinitionRevisionsForbidden.
@@ -63789,8 +63901,9 @@ type ListFlowDefinitionRevisionsForbiddenType string
 
 // Possible values for ListFlowDefinitionRevisionsForbiddenType.
 const (
-	AuthProjectMismatchListFlowDefinitionRevisionsForbidden   ListFlowDefinitionRevisionsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListFlowDefinitionRevisionsForbidden ListFlowDefinitionRevisionsForbiddenType = "auth.scope_insufficient"
+	AuthProjectMismatchListFlowDefinitionRevisionsForbidden     ListFlowDefinitionRevisionsForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientListFlowDefinitionRevisionsForbidden   ListFlowDefinitionRevisionsForbiddenType = "auth.scope_insufficient"
+	FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden ListFlowDefinitionRevisionsForbiddenType = "flowdef.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether ListFlowDefinitionRevisionsForbidden is AuthProjectMismatch.
@@ -63801,6 +63914,11 @@ func (s ListFlowDefinitionRevisionsForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether ListFlowDefinitionRevisionsForbidden is AuthScopeInsufficient.
 func (s ListFlowDefinitionRevisionsForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientListFlowDefinitionRevisionsForbidden
+}
+
+// IsFlowdefPermissionDenied reports whether ListFlowDefinitionRevisionsForbidden is FlowdefPermissionDenied.
+func (s ListFlowDefinitionRevisionsForbidden) IsFlowdefPermissionDenied() bool {
+	return s.Type == FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden
 }
 
 // SetAuthProjectMismatch sets ListFlowDefinitionRevisionsForbidden to AuthProjectMismatch.
@@ -63842,6 +63960,27 @@ func (s ListFlowDefinitionRevisionsForbidden) GetAuthScopeInsufficient() (v Auth
 func NewAuthScopeInsufficientListFlowDefinitionRevisionsForbidden(v AuthScopeInsufficient) ListFlowDefinitionRevisionsForbidden {
 	var s ListFlowDefinitionRevisionsForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetFlowdefPermissionDenied sets ListFlowDefinitionRevisionsForbidden to FlowdefPermissionDenied.
+func (s *ListFlowDefinitionRevisionsForbidden) SetFlowdefPermissionDenied(v FlowdefPermissionDenied) {
+	s.Type = FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden
+	s.FlowdefPermissionDenied = v
+}
+
+// GetFlowdefPermissionDenied returns FlowdefPermissionDenied and true boolean if ListFlowDefinitionRevisionsForbidden is FlowdefPermissionDenied.
+func (s ListFlowDefinitionRevisionsForbidden) GetFlowdefPermissionDenied() (v FlowdefPermissionDenied, ok bool) {
+	if !s.IsFlowdefPermissionDenied() {
+		return v, false
+	}
+	return s.FlowdefPermissionDenied, true
+}
+
+// NewFlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden returns new ListFlowDefinitionRevisionsForbidden from FlowdefPermissionDenied.
+func NewFlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden(v FlowdefPermissionDenied) ListFlowDefinitionRevisionsForbidden {
+	var s ListFlowDefinitionRevisionsForbidden
+	s.SetFlowdefPermissionDenied(v)
 	return s
 }
 
@@ -64243,47 +64382,6 @@ func (s *ListFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case ListFlowDefinitionsPurposeLinkAccount:
 		*s = ListFlowDefinitionsPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListFlowDefinitionsRevisions string
-
-const (
-	ListFlowDefinitionsRevisionsAll    ListFlowDefinitionsRevisions = "all"
-	ListFlowDefinitionsRevisionsLatest ListFlowDefinitionsRevisions = "latest"
-)
-
-// AllValues returns all ListFlowDefinitionsRevisions values.
-func (ListFlowDefinitionsRevisions) AllValues() []ListFlowDefinitionsRevisions {
-	return []ListFlowDefinitionsRevisions{
-		ListFlowDefinitionsRevisionsAll,
-		ListFlowDefinitionsRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListFlowDefinitionsRevisionsAll:
-		return []byte(s), nil
-	case ListFlowDefinitionsRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
-	switch ListFlowDefinitionsRevisions(data) {
-	case ListFlowDefinitionsRevisionsAll:
-		*s = ListFlowDefinitionsRevisionsAll
-		return nil
-	case ListFlowDefinitionsRevisionsLatest:
-		*s = ListFlowDefinitionsRevisionsLatest
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -66106,47 +66204,6 @@ func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 	}
 }
 
-type ListPlatformFlowDefinitionsRevisions string
-
-const (
-	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
-	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
-)
-
-// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
-func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
-	return []ListPlatformFlowDefinitionsRevisions{
-		ListPlatformFlowDefinitionsRevisionsAll,
-		ListPlatformFlowDefinitionsRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListPlatformFlowDefinitionsRevisionsAll:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
-	switch ListPlatformFlowDefinitionsRevisions(data) {
-	case ListPlatformFlowDefinitionsRevisionsAll:
-		*s = ListPlatformFlowDefinitionsRevisionsAll
-		return nil
-	case ListPlatformFlowDefinitionsRevisionsLatest:
-		*s = ListPlatformFlowDefinitionsRevisionsLatest
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type ListPlatformSchemasKind string
 
 const (
@@ -66175,47 +66232,6 @@ func (s *ListPlatformSchemasKind) UnmarshalText(data []byte) error {
 	switch ListPlatformSchemasKind(data) {
 	case ListPlatformSchemasKindUserSchema:
 		*s = ListPlatformSchemasKindUserSchema
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListPlatformSchemasRevisions string
-
-const (
-	ListPlatformSchemasRevisionsAll    ListPlatformSchemasRevisions = "all"
-	ListPlatformSchemasRevisionsLatest ListPlatformSchemasRevisions = "latest"
-)
-
-// AllValues returns all ListPlatformSchemasRevisions values.
-func (ListPlatformSchemasRevisions) AllValues() []ListPlatformSchemasRevisions {
-	return []ListPlatformSchemasRevisions{
-		ListPlatformSchemasRevisionsAll,
-		ListPlatformSchemasRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListPlatformSchemasRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListPlatformSchemasRevisionsAll:
-		return []byte(s), nil
-	case ListPlatformSchemasRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListPlatformSchemasRevisions) UnmarshalText(data []byte) error {
-	switch ListPlatformSchemasRevisions(data) {
-	case ListPlatformSchemasRevisionsAll:
-		*s = ListPlatformSchemasRevisionsAll
-		return nil
-	case ListPlatformSchemasRevisionsLatest:
-		*s = ListPlatformSchemasRevisionsLatest
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -67220,6 +67236,7 @@ type ListSchemaRevisionsForbidden struct {
 	Type                  ListSchemaRevisionsForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
+	SchPermissionDenied   SchPermissionDenied
 }
 
 // ListSchemaRevisionsForbiddenType is oneOf type of ListSchemaRevisionsForbidden.
@@ -67229,6 +67246,7 @@ type ListSchemaRevisionsForbiddenType string
 const (
 	AuthProjectMismatchListSchemaRevisionsForbidden   ListSchemaRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListSchemaRevisionsForbidden ListSchemaRevisionsForbiddenType = "auth.scope_insufficient"
+	SchPermissionDeniedListSchemaRevisionsForbidden   ListSchemaRevisionsForbiddenType = "sch.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether ListSchemaRevisionsForbidden is AuthProjectMismatch.
@@ -67239,6 +67257,11 @@ func (s ListSchemaRevisionsForbidden) IsAuthProjectMismatch() bool {
 // IsAuthScopeInsufficient reports whether ListSchemaRevisionsForbidden is AuthScopeInsufficient.
 func (s ListSchemaRevisionsForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientListSchemaRevisionsForbidden
+}
+
+// IsSchPermissionDenied reports whether ListSchemaRevisionsForbidden is SchPermissionDenied.
+func (s ListSchemaRevisionsForbidden) IsSchPermissionDenied() bool {
+	return s.Type == SchPermissionDeniedListSchemaRevisionsForbidden
 }
 
 // SetAuthProjectMismatch sets ListSchemaRevisionsForbidden to AuthProjectMismatch.
@@ -67280,6 +67303,27 @@ func (s ListSchemaRevisionsForbidden) GetAuthScopeInsufficient() (v AuthScopeIns
 func NewAuthScopeInsufficientListSchemaRevisionsForbidden(v AuthScopeInsufficient) ListSchemaRevisionsForbidden {
 	var s ListSchemaRevisionsForbidden
 	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetSchPermissionDenied sets ListSchemaRevisionsForbidden to SchPermissionDenied.
+func (s *ListSchemaRevisionsForbidden) SetSchPermissionDenied(v SchPermissionDenied) {
+	s.Type = SchPermissionDeniedListSchemaRevisionsForbidden
+	s.SchPermissionDenied = v
+}
+
+// GetSchPermissionDenied returns SchPermissionDenied and true boolean if ListSchemaRevisionsForbidden is SchPermissionDenied.
+func (s ListSchemaRevisionsForbidden) GetSchPermissionDenied() (v SchPermissionDenied, ok bool) {
+	if !s.IsSchPermissionDenied() {
+		return v, false
+	}
+	return s.SchPermissionDenied, true
+}
+
+// NewSchPermissionDeniedListSchemaRevisionsForbidden returns new ListSchemaRevisionsForbidden from SchPermissionDenied.
+func NewSchPermissionDeniedListSchemaRevisionsForbidden(v SchPermissionDenied) ListSchemaRevisionsForbidden {
+	var s ListSchemaRevisionsForbidden
+	s.SetSchPermissionDenied(v)
 	return s
 }
 
@@ -67494,8 +67538,7 @@ func NewSchNotFoundListSchemasNotFound(v SchNotFound) ListSchemasNotFound {
 func (*ListSchemasNotFound) listPlatformSchemasRes() {}
 func (*ListSchemasNotFound) listSchemasRes()         {}
 
-// A page of schema revisions, newest first; with `revisions=latest`, each schema at its newest
-// revision.
+// A page of schemas, each at its newest revision, newest first.
 // Ref: #
 type ListSchemasResponse struct {
 	Schemas []Schema `json:"schemas"`
@@ -67526,47 +67569,6 @@ func (s *ListSchemasResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListSchemasResponse) listPlatformSchemasRes() {}
 func (*ListSchemasResponse) listSchemasRes()         {}
-
-type ListSchemasRevisions string
-
-const (
-	ListSchemasRevisionsAll    ListSchemasRevisions = "all"
-	ListSchemasRevisionsLatest ListSchemasRevisions = "latest"
-)
-
-// AllValues returns all ListSchemasRevisions values.
-func (ListSchemasRevisions) AllValues() []ListSchemasRevisions {
-	return []ListSchemasRevisions{
-		ListSchemasRevisionsAll,
-		ListSchemasRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListSchemasRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListSchemasRevisionsAll:
-		return []byte(s), nil
-	case ListSchemasRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListSchemasRevisions) UnmarshalText(data []byte) error {
-	switch ListSchemasRevisions(data) {
-	case ListSchemasRevisionsAll:
-		*s = ListSchemasRevisionsAll
-		return nil
-	case ListSchemasRevisionsLatest:
-		*s = ListSchemasRevisionsLatest
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
 
 // ListUserIdentityLinksForbidden represents sum type.
 type ListUserIdentityLinksForbidden struct {
@@ -79193,52 +79195,6 @@ func (o OptListFlowDefinitionsPurpose) Or(d ListFlowDefinitionsPurpose) ListFlow
 	return d
 }
 
-// NewOptListFlowDefinitionsRevisions returns new OptListFlowDefinitionsRevisions with value set to v.
-func NewOptListFlowDefinitionsRevisions(v ListFlowDefinitionsRevisions) OptListFlowDefinitionsRevisions {
-	return OptListFlowDefinitionsRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListFlowDefinitionsRevisions is optional ListFlowDefinitionsRevisions.
-type OptListFlowDefinitionsRevisions struct {
-	Value ListFlowDefinitionsRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListFlowDefinitionsRevisions was set.
-func (o OptListFlowDefinitionsRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListFlowDefinitionsRevisions) Reset() {
-	var v ListFlowDefinitionsRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListFlowDefinitionsRevisions) SetTo(v ListFlowDefinitionsRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListFlowDefinitionsRevisions) Get() (v ListFlowDefinitionsRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListFlowDefinitionsRevisions) Or(d ListFlowDefinitionsRevisions) ListFlowDefinitionsRevisions {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListInvitationsType returns new OptListInvitationsType with value set to v.
 func NewOptListInvitationsType(v ListInvitationsType) OptListInvitationsType {
 	return OptListInvitationsType{
@@ -79377,52 +79333,6 @@ func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsP
 	return d
 }
 
-// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
-func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
-	return OptListPlatformFlowDefinitionsRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
-type OptListPlatformFlowDefinitionsRevisions struct {
-	Value ListPlatformFlowDefinitionsRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
-func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
-	var v ListPlatformFlowDefinitionsRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListPlatformSchemasKind returns new OptListPlatformSchemasKind with value set to v.
 func NewOptListPlatformSchemasKind(v ListPlatformSchemasKind) OptListPlatformSchemasKind {
 	return OptListPlatformSchemasKind{
@@ -79463,52 +79373,6 @@ func (o OptListPlatformSchemasKind) Get() (v ListPlatformSchemasKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListPlatformSchemasKind) Or(d ListPlatformSchemasKind) ListPlatformSchemasKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListPlatformSchemasRevisions returns new OptListPlatformSchemasRevisions with value set to v.
-func NewOptListPlatformSchemasRevisions(v ListPlatformSchemasRevisions) OptListPlatformSchemasRevisions {
-	return OptListPlatformSchemasRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListPlatformSchemasRevisions is optional ListPlatformSchemasRevisions.
-type OptListPlatformSchemasRevisions struct {
-	Value ListPlatformSchemasRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListPlatformSchemasRevisions was set.
-func (o OptListPlatformSchemasRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListPlatformSchemasRevisions) Reset() {
-	var v ListPlatformSchemasRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListPlatformSchemasRevisions) SetTo(v ListPlatformSchemasRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListPlatformSchemasRevisions) Get() (v ListPlatformSchemasRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListPlatformSchemasRevisions) Or(d ListPlatformSchemasRevisions) ListPlatformSchemasRevisions {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -79601,52 +79465,6 @@ func (o OptListSchemasKind) Get() (v ListSchemasKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListSchemasKind) Or(d ListSchemasKind) ListSchemasKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListSchemasRevisions returns new OptListSchemasRevisions with value set to v.
-func NewOptListSchemasRevisions(v ListSchemasRevisions) OptListSchemasRevisions {
-	return OptListSchemasRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListSchemasRevisions is optional ListSchemasRevisions.
-type OptListSchemasRevisions struct {
-	Value ListSchemasRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListSchemasRevisions was set.
-func (o OptListSchemasRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListSchemasRevisions) Reset() {
-	var v ListSchemasRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListSchemasRevisions) SetTo(v ListSchemasRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListSchemasRevisions) Get() (v ListSchemasRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListSchemasRevisions) Or(d ListSchemasRevisions) ListSchemasRevisions {
 	if v, ok := o.Get(); ok {
 		return v
 	}

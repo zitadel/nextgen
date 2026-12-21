@@ -122,7 +122,7 @@ func TestCreateSchema(t *testing.T) {
 			require.IsType(t, &api.PublishSchemaBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		})
 
-		t.Run("duplicates are not allowed", func(t *testing.T) {
+		t.Run("a $id another schema holds is refused", func(t *testing.T) {
 			t.Parallel()
 
 			schema := fmt.Sprintf(
@@ -146,9 +146,10 @@ func TestCreateSchema(t *testing.T) {
 			project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 			require.NoError(t, err)
 			harness.CreateUserSchema(t, project, schema)
+			other := strings.Replace(schema, `"objectType": "duplicate-id"`, `"objectType": "duplicate-id-other"`, 1)
 
 			apiSchema := api.UserSchema{}
-			err = apiSchema.UnmarshalJSON([]byte(schema))
+			err = apiSchema.UnmarshalJSON([]byte(other))
 			require.NoError(t, err)
 
 			client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -231,7 +232,7 @@ func TestGetSchema(t *testing.T) {
 			schemaJSON, err := json.Marshal(schemaObj)
 			require.NoError(t, err)
 
-			schemaID := harness.CreateUserSchema(t, project, string(schemaJSON))
+			schemaID := harness.PublishUserSchema(t, project, string(schemaJSON)).ID
 			require.True(t, strings.HasPrefix(schemaID, "sch_"), "want managed sch_* id, got %q", schemaID)
 
 			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: client.ProjectID(t),
@@ -270,7 +271,7 @@ func TestGetSchema(t *testing.T) {
 			delete(schemaObj, "$id")
 			schemaJSON, err = json.Marshal(schemaObj)
 			require.NoError(t, err)
-			schemaID := harness.CreateUserSchema(t, owner, string(schemaJSON))
+			schemaID := harness.PublishUserSchema(t, owner, string(schemaJSON)).ID
 
 			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 			require.NoError(t, err)
@@ -387,7 +388,7 @@ func TestSchemaRevisions(t *testing.T) {
 				)
 				require.NoError(t, err)
 				if assert.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp)) {
-					lastCreatedID = resp.(*api.Schema).ID
+					lastCreatedID = resp.(*api.Schema).RevisionID
 				}
 			}
 
@@ -401,11 +402,9 @@ func TestSchemaRevisions(t *testing.T) {
 			require.NoError(t, err)
 			if assert.IsType(t, &api.ListSchemasResponse{}, resp, helpers.MustMarshal(t, resp)) {
 				list := resp.(*api.ListSchemasResponse).Schemas
-				// ensure all revisions are present
-				assert.Len(t, list, len(tc.schemaRevisions))
-
-				// ensure list endpoint is LIFO and latest items match
-				assert.Equal(t, list[0].ID, lastCreatedID)
+				// the schema is listed once, at its newest revision
+				require.Len(t, list, 1)
+				assert.Equal(t, lastCreatedID, list[0].RevisionID)
 
 				// every row carries the full document alongside the envelope
 				for _, item := range list {

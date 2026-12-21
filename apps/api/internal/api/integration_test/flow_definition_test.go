@@ -286,7 +286,7 @@ func TestCreateFlowDefinition(t *testing.T) {
 			assert.NoError(t, err)
 			assertFlowDefinitionResponse(t, tt.wantResp, resp)
 			if created, ok := resp.(*api.FlowDefinitionResponse); ok {
-				assert.NotEqual(t, existing.ID, created.ID, "every create allocates a new revision id")
+				assert.NotEqual(t, existing.RevisionID, created.RevisionID, "every create allocates a new revision id")
 			}
 		})
 	}
@@ -623,11 +623,10 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 	})
 }
 
-// GET /flow_definitions answers two cardinalities from one endpoint, mirroring
-// GET /schemas (#923): `all` is the revision history, `latest` is one row per
-// flow. Which one is being asked for is a parameter of its own, so both stay
-// reachable with or without a name filter.
-func TestListFlowDefinitionsRevisions(t *testing.T) {
+// A flow definition keeps its id across revisions: the list answers it once
+// at its newest revision, and its revisions are listed and read on their own
+// routes.
+func TestFlowDefinitionRevisions(t *testing.T) {
 	t.Parallel()
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -636,115 +635,101 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
+	projectID := api.ProjectID(project.ID)
 
 	userSchemaURI := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-	createRevision := func(t *testing.T, name string) string {
+	publish := func(t *testing.T, name string, purposes map[string]string) *api.FlowDefinitionResponse {
 		t.Helper()
 		resp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 			FlowDefinition: api.FlowDefinition{
 				Name:       name,
 				UserSchema: userSchemaURI,
-				Purposes:   map[string]string{"login": "step_1"},
+				Purposes:   purposes,
 				Steps:      validSteps(),
 			},
-		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
+		}, api.PublishFlowDefinitionParams{ProjectID: projectID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.FlowDefinitionResponse).ID
+		return resp.(*api.FlowDefinitionResponse)
 	}
 
-	loginV1 := createRevision(t, "revisions-login")
-	loginV2 := createRevision(t, "revisions-login")
-	registerV1 := createRevision(t, "revisions-register")
+	loginV1 := publish(t, "revisions-login", map[string]string{"login": "step_1"})
+	loginV2 := publish(t, "revisions-login", map[string]string{"login": "step_1", "profiling": "step_1"})
+	register := publish(t, "revisions-register", map[string]string{"register": "step_1"})
 
-	list := func(t *testing.T, params api.ListFlowDefinitionsParams) *api.FlowDefinitionListResponse {
-		t.Helper()
-		params.ProjectID = api.ProjectID(project.ID)
-		res, err := client.ListFlowDefinitions(t.Context(), params)
+	t.Run("a revision keeps the id of its flow definition", func(t *testing.T) {
+		assert.Equal(t, loginV1.ID, loginV2.ID)
+		assert.NotEqual(t, loginV1.RevisionID, loginV2.RevisionID)
+		assert.NotEqual(t, loginV1.ID, register.ID)
+	})
+
+	t.Run("get answers the newest revision", func(t *testing.T) {
+		res, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: projectID, FlowDefinitionID: loginV1.ID})
+		require.NoError(t, err)
+		require.IsType(t, &api.FlowDefinitionResponse{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, loginV2.RevisionID, res.(*api.FlowDefinitionResponse).RevisionID)
+	})
+
+	t.Run("an older revision is read by its revision id", func(t *testing.T) {
+		res, err := client.GetFlowDefinitionRevision(t.Context(), api.GetFlowDefinitionRevisionParams{ProjectID: projectID, RevisionID: loginV1.RevisionID})
+		require.NoError(t, err)
+		require.IsType(t, &api.FlowDefinitionResponse{}, res, helpers.MustMarshal(t, res))
+		got := res.(*api.FlowDefinitionResponse)
+		assert.Equal(t, loginV1.ID, got.ID)
+		assert.Equal(t, api.FlowDefinitionPurposes{"login": "step_1"}, got.FlowDefinition.Purposes)
+	})
+
+	t.Run("an unknown revision is not found", func(t *testing.T) {
+		res, err := client.GetFlowDefinitionRevision(t.Context(), api.GetFlowDefinitionRevisionParams{ProjectID: projectID, RevisionID: "flowdefrev_unknown"})
+		require.NoError(t, err)
+		require.IsType(t, &api.GetFlowDefinitionRevisionNotFound{}, res, helpers.MustMarshal(t, res))
+	})
+
+	t.Run("the list answers each flow definition once", func(t *testing.T) {
+		res, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: projectID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionListResponse{}, res, helpers.MustMarshal(t, res))
-		return res.(*api.FlowDefinitionListResponse)
-	}
-	ids := func(resp *api.FlowDefinitionListResponse) []string {
-		out := make([]string, 0, len(resp.FlowDefinitions))
-		for _, item := range resp.FlowDefinitions {
-			out = append(out, item.ID)
+		revisions := map[string]string{}
+		for _, item := range res.(*api.FlowDefinitionListResponse).FlowDefinitions {
+			if item.FlowDefinition.Name == "default-login" {
+				continue
+			}
+			assert.NotContains(t, revisions, item.ID, "listed twice")
+			revisions[item.ID] = item.RevisionID
 		}
-		return out
-	}
-
-	latestParam := api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsLatest)
-
-	t.Run("all is the default and keeps every revision", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Name: api.NewOptString("revisions-login")}))
-		assert.Equal(t, []string{loginV2, loginV1}, got, "newest first")
-
-		explicit := ids(list(t, api.ListFlowDefinitionsParams{
-			ProjectID: api.ProjectID(project.ID),
-			Name:      api.NewOptString("revisions-login"),
-			Revisions: api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsAll),
-		}))
-		assert.Equal(t, got, explicit, "the default and the explicit value are the same request")
+		assert.Equal(t, map[string]string{loginV2.ID: loginV2.RevisionID, register.ID: register.RevisionID}, revisions)
 	})
 
-	t.Run("latest keeps one revision per name", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Revisions: latestParam}))
-		assert.Contains(t, got, loginV2)
-		assert.Contains(t, got, registerV1)
-		assert.NotContains(t, got, loginV1, "a superseded revision is not current")
-	})
-
-	t.Run("latest narrows to one row when a name is given", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{
-			ProjectID: api.ProjectID(project.ID),
-			Name:      api.NewOptString("revisions-login"),
-			Revisions: latestParam,
-		}))
-		assert.Equal(t, []string{loginV2}, got)
-	})
-
-	t.Run("paging latest visits each flow exactly once", func(t *testing.T) {
+	t.Run("the revisions are listed newest first, a page at a time", func(t *testing.T) {
 		var got []string
 		var pageToken api.OptPageToken
 		for pages := 0; ; pages++ {
 			require.Less(t, pages, 20, "paging did not terminate")
-			page := list(t, api.ListFlowDefinitionsParams{
-				ProjectID: api.ProjectID(project.ID),
-				Revisions: latestParam,
-				Limit:     api.NewOptLimit(1),
-				PageToken: pageToken,
+			res, err := client.ListFlowDefinitionRevisions(t.Context(), api.ListFlowDefinitionRevisionsParams{
+				ProjectID:        projectID,
+				FlowDefinitionID: loginV1.ID,
+				Limit:            api.NewOptLimit(1),
+				PageToken:        pageToken,
 			})
-			got = append(got, ids(page)...)
+			require.NoError(t, err)
+			require.IsType(t, &api.ListFlowDefinitionRevisionsResponse{}, res, helpers.MustMarshal(t, res))
+			page := res.(*api.ListFlowDefinitionRevisionsResponse)
+			for _, item := range page.Revisions {
+				got = append(got, item.RevisionID)
+			}
 			token, ok := page.NextPageToken.Get()
 			if !ok {
 				break
 			}
 			pageToken = api.NewOptPageToken(token)
 		}
-		assert.Equal(t, 1, countOccurrences(got, loginV2))
-		assert.Equal(t, 1, countOccurrences(got, registerV1))
-		assert.Zero(t, countOccurrences(got, loginV1))
+		assert.Equal(t, []string{loginV2.RevisionID, loginV1.RevisionID}, got)
 	})
 
-	// Both modes sort by the same columns, so the keyset predicate alone cannot
-	// tell that the row set underneath it changed. The token carries the mode.
-	t.Run("a token from the other mode is rejected", func(t *testing.T) {
-		first := list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Limit: api.NewOptLimit(1)})
-		token, ok := first.NextPageToken.Get()
-		require.True(t, ok, "a full page carries a cursor")
-
-		res, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
-			ProjectID: api.ProjectID(project.ID),
-			Revisions: latestParam,
-			Limit:     api.NewOptLimit(1),
-			PageToken: api.NewOptPageToken(token),
-		})
+	t.Run("the revisions of an unknown flow definition are not found", func(t *testing.T) {
+		res, err := client.ListFlowDefinitionRevisions(t.Context(), api.ListFlowDefinitionRevisionsParams{ProjectID: projectID, FlowDefinitionID: "flowdef_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListFlowDefinitionsBadRequest{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ListFlowDefinitionsBadRequest)
-		invalid := domain.ErrRequestInvalid()
-		assert.Equal(t, api.ErrorCode(invalid.Code), api.ErrorCode(errRes.Type))
-		assert.Equal(t, invalid.Message, errRes.ReqInvalid.Message)
+		require.IsType(t, &api.ListFlowDefinitionRevisionsNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 }
 
@@ -805,7 +790,7 @@ func TestListFlowDefinitions(t *testing.T) {
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp2, helpers.MustMarshal(t, resp2))
 	flowDef2 := resp2.(*api.FlowDefinitionResponse)
 
-	// A second revision of flow-1: same name, new id, created last.
+	// A second revision of flow-1: same name and id, a new revision id, created last.
 	resp1b, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		FlowDefinition: api.FlowDefinition{
 			Name:       "flow-1",
@@ -816,7 +801,8 @@ func TestListFlowDefinitions(t *testing.T) {
 	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project1.ID)})
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp1b, helpers.MustMarshal(t, resp1b))
 	flowDef1b := resp1b.(*api.FlowDefinitionResponse)
-	require.NotEqual(t, flowDef1.ID, flowDef1b.ID)
+	require.Equal(t, flowDef1.ID, flowDef1b.ID)
+	require.NotEqual(t, flowDef1.RevisionID, flowDef1b.RevisionID)
 
 	harness.SetProjectSecretOnApiClient(t, client, project2)
 	resp3, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
@@ -857,7 +843,6 @@ func TestListFlowDefinitions(t *testing.T) {
 			want: []api.FlowDefinitionResponse{
 				*flowDef1b,
 				*flowDef2,
-				*flowDef1,
 			},
 		},
 		{
@@ -899,11 +884,10 @@ func TestListFlowDefinitions(t *testing.T) {
 			wantDefault: true,
 			want: []api.FlowDefinitionResponse{
 				*flowDef1b,
-				*flowDef1,
 			},
 		},
 		{
-			name:    "revisions of one flow, newest first",
+			name:    "a name narrows the list to its flow, at its newest revision",
 			project: project1,
 			req: api.ListFlowDefinitionsParams{
 				ProjectID: api.ProjectID(project1.ID),
@@ -911,7 +895,6 @@ func TestListFlowDefinitions(t *testing.T) {
 			},
 			want: []api.FlowDefinitionResponse{
 				*flowDef1b,
-				*flowDef1,
 			},
 		},
 		{
@@ -999,7 +982,7 @@ func TestListFlowDefinitionsExpandUserSchema(t *testing.T) {
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID
 
-	schemaRes, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: schemaURI})
+	schemaRes, err := client.GetSchemaRevision(t.Context(), api.GetSchemaRevisionParams{ProjectID: api.ProjectID(project.ID), RevisionID: schemaURI})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, schemaRes, helpers.MustMarshal(t, schemaRes))
 	wantSchema := *schemaRes.(*api.Schema)
@@ -1134,5 +1117,5 @@ func TestFlowDefinitionFollowsSchemaRevisions(t *testing.T) {
 	assert.Equal(t, flowID, list[0].ID)
 	assert.Equal(t, "example-user", list[0].FlowDefinition.UserSchema)
 	require.True(t, list[0].UserSchema.Set, helpers.MustMarshal(t, &list[0]))
-	assert.Equal(t, v2, list[0].UserSchema.Value.ID, "the newest revision")
+	assert.Equal(t, v2, list[0].UserSchema.Value.RevisionID, "the newest revision")
 }

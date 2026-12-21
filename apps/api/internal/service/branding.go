@@ -114,10 +114,11 @@ func (s *BrandingService) createBranding(ctx context.Context, stmts AllStatement
 		EntityType: "branding",
 		EntityID:   entity.ID,
 		Payload: domain.BrandingPayload{
-			Layout:  entity.Layout,
-			LogoURL: entity.LogoURL,
-			FontURL: entity.Typography.FontURL,
-			HeroURL: entity.HeroURL,
+			Layout:     entity.Layout,
+			LogoURL:    entity.LogoURL,
+			FontURL:    entity.Typography.FontURL,
+			HeroURL:    entity.HeroURL,
+			RevisionID: entity.RevisionID,
 		},
 	})
 }

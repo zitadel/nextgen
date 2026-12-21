@@ -1205,18 +1205,8 @@ type ListFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that flow definition's revisions, or with `revisions=latest` its newest.
+	// that one flow definition.
 	Name OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
-	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
-	//
-	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
-	// parameter remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
@@ -1532,18 +1522,8 @@ type ListPlatformFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that flow definition's revisions, or with `revisions=latest` its newest.
+	// that one flow definition.
 	Name OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
-	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
-	//
-	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
-	// parameter remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
@@ -1626,16 +1606,6 @@ type ListPlatformSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
-	// (`GET /schemas/{schema_id}/revisions`) instead.
-	//
-	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
-	// remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListPlatformSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//
 	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema
@@ -1802,16 +1772,6 @@ type ListSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
-	// (`GET /schemas/{schema_id}/revisions`) instead.
-	//
-	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
-	// remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//
 	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema

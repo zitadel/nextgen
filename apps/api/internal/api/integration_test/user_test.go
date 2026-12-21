@@ -1537,7 +1537,7 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	schema, err = client.GetMyUserSchema(t.Context(), api.GetMyUserSchemaParams{ProjectID: own})
 	require.NoError(t, err)
 	require.IsType(t, &api.SchemaHeaders{}, schema, helpers.MustMarshal(t, schema))
-	assert.Equal(t, read.(*api.User).Schema, schema.(*api.SchemaHeaders).Response.ID)
+	assert.Equal(t, read.(*api.User).Schema, schema.(*api.SchemaHeaders).Response.RevisionID)
 
 	teams, err = client.ListMyTeams(t.Context(), api.ListMyTeamsParams{ProjectID: own})
 	require.NoError(t, err)
@@ -1683,7 +1683,7 @@ func TestSelfAccessReads(t *testing.T) {
 
 		status, body = cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/schema", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
-		assert.Equal(t, me.Schema, helpers.MustUnmarshal[api.Schema](t, []byte(body)).ID)
+		assert.Equal(t, me.Schema, helpers.MustUnmarshal[api.Schema](t, []byte(body)).RevisionID)
 	})
 
 	t.Run("own teams, without a grant", func(t *testing.T) {

@@ -15604,17 +15604,6 @@ func (s ListFlowDefinitionsPurpose) Validate() error {
 	}
 }
 
-func (s ListFlowDefinitionsRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *ListInvitationsResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -15965,31 +15954,9 @@ func (s ListPlatformFlowDefinitionsPurpose) Validate() error {
 	}
 }
 
-func (s ListPlatformFlowDefinitionsRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s ListPlatformSchemasKind) Validate() error {
 	switch s {
 	case "user-schema":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformSchemasRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -16296,17 +16263,6 @@ func (s *ListSchemasResponse) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s ListSchemasRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *ListUserIdentityLinksResponse) Validate() error {

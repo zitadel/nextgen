@@ -75,7 +75,8 @@ func TestSearchEntries(t *testing.T) {
 		objectType := "partner-user"
 		entry, ok := domain.SchemaSearchEntry(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			RevisionID: "sch_1",
+			RevisionID: "schrev_1",
+			ID:         "sch_1",
 			ObjectType: &objectType,
 			Kind:       domain.JSONSchemaKindUserSchema,
 			Schema:     []byte(`{"title":"Partner Staff"}`),
@@ -142,7 +143,8 @@ func TestSearchEntries(t *testing.T) {
 		t.Parallel()
 		entry := domain.FlowDefinitionSearchEntry(&domain.FlowDefinition{
 			ProjectID:  "proj_1",
-			RevisionID: "flowdef_1",
+			RevisionID: "flowdefrev_1",
+			ID:         "flowdef_1",
 			Name:       "partner-sign-in",
 			Purposes: map[domain.FlowDefinitionPurpose]string{
 				domain.FlowDefinitionPurposeRegister: "a",
@@ -150,6 +152,7 @@ func TestSearchEntries(t *testing.T) {
 			},
 		})
 		assert.Equal(t, "partner-sign-in", entry.Key)
+		assert.Equal(t, "flowdef_1", entry.ResourceID)
 		assert.Equal(t, "login, register", entry.Subtitle)
 	})
 }

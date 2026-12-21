@@ -2817,9 +2817,9 @@ type Invoker interface {
 	ListFlowDefinitionRevisions(ctx context.Context, params ListFlowDefinitionRevisionsParams) (ListFlowDefinitionRevisionsRes, error)
 	// ListFlowDefinitions invokes listFlowDefinitions operation.
 	//
-	// Lists the project's flow definition revisions with their configurations, newest first; with
-	// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-	// step of a sign-in renders when, and which fields each step collects.
+	// Lists the project's flow definitions with their configurations, each once at its newest revision,
+	// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+	// step collects.
 	//
 	// The `id` of an entry is the flow definition ID that `getFlowDefinition`
 	// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -3181,9 +3181,9 @@ type Invoker interface {
 	ListPlatformFlowDefinitionRevisions(ctx context.Context, params ListPlatformFlowDefinitionRevisionsParams) (ListPlatformFlowDefinitionRevisionsRes, error)
 	// ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
 	//
-	// Lists the project's flow definition revisions with their configurations, newest first; with
-	// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-	// step of a sign-in renders when, and which fields each step collects.
+	// Lists the project's flow definitions with their configurations, each once at its newest revision,
+	// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+	// step collects.
 	//
 	// The `id` of an entry is the flow definition ID that `getFlowDefinition`
 	// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -3275,9 +3275,9 @@ type Invoker interface {
 	ListPlatformSchemaRevisions(ctx context.Context, params ListPlatformSchemaRevisionsParams) (ListPlatformSchemaRevisionsRes, error)
 	// ListPlatformSchemas invokes listPlatformSchemas operation.
 	//
-	// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-	// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+	// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+	// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 	//
 	// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
@@ -3440,9 +3440,9 @@ type Invoker interface {
 	ListSchemaRevisions(ctx context.Context, params ListSchemaRevisionsParams) (ListSchemaRevisionsRes, error)
 	// ListSchemas invokes listSchemas operation.
 	//
-	// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-	// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+	// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+	// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 	//
 	// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
@@ -28377,9 +28377,9 @@ func (c *Client) sendListFlowDefinitionRevisions(ctx context.Context, params Lis
 
 // ListFlowDefinitions invokes listFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -28525,23 +28525,6 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Name.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "revisions" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Revisions.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
 		}); err != nil {
@@ -33053,9 +33036,9 @@ func (c *Client) sendListPlatformFlowDefinitionRevisions(ctx context.Context, pa
 
 // ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -33182,23 +33165,6 @@ func (c *Client) sendListPlatformFlowDefinitions(ctx context.Context, params Lis
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Name.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "revisions" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Revisions.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
 		}); err != nil {
@@ -34294,9 +34260,9 @@ func (c *Client) sendListPlatformSchemaRevisions(ctx context.Context, params Lis
 
 // ListPlatformSchemas invokes listPlatformSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
@@ -34403,23 +34369,6 @@ func (c *Client) sendListPlatformSchemas(ctx context.Context, params ListPlatfor
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ObjectType.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "revisions" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Revisions.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
 		}); err != nil {
@@ -36613,9 +36562,9 @@ func (c *Client) sendListSchemaRevisions(ctx context.Context, params ListSchemaR
 
 // ListSchemas invokes listSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
@@ -36741,23 +36690,6 @@ func (c *Client) sendListSchemas(ctx context.Context, params ListSchemasParams) 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ObjectType.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "revisions" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Revisions.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
 		}); err != nil {

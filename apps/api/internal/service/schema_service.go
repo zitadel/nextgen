@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -35,13 +34,10 @@ type ListSchemasInput struct {
 	// Kind is nil when the caller did not filter by one. It is a pointer rather
 	// than a zero value because JSONSchemaKindUnknown is a real stored kind, so
 	// it cannot double as "no filter".
-	Kind *domain.JSONSchemaKind
-	// LatestRevision asks for the newest revision of each object
-	// type instead of the full revision history.
-	LatestRevision bool
-	IncludeInUse   bool
-	PageToken      string
-	Limit          int
+	Kind         *domain.JSONSchemaKind
+	IncludeInUse bool
+	PageToken    string
+	Limit        int
 }
 
 type ListSchemaRevisionsInput struct {
@@ -468,16 +464,11 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		)
 	}
 
-	cursor, err := revisionsCursor(input.PageToken, input.LatestRevision)
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := s.v2Pool.Statements().ListJSONSchemas(ctx, &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(filters...),
 		Pagination: database.Page[domain.JSONSchemaField]{
 			Limit:  uint32(normalizeLimit(input.Limit)),
-			Cursor: cursor,
+			Cursor: []byte(input.PageToken),
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				// The revision id, with project_id fixed by the filter, makes
 				// the order total so page boundaries cannot skip or repeat
@@ -490,55 +481,14 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 			},
 		},
 	}, JSONSchemaQueryOptions{
-		LatestRevision: input.LatestRevision,
+		LatestRevision: true,
 		IncludeInUse:   input.IncludeInUse,
 	})
 	if err != nil {
 		return nil, mapListError(err, "failed to list schemas")
 	}
 
-	return &ListSchemasOutput{
-		Items:         result.Items,
-		NextPageToken: stampRevisionsMode(result.NextCursor, input.LatestRevision),
-	}, nil
-}
-
-// Both revision modes sort by the same columns in the same direction — they
-// have to, or a keyset boundary would tie-break differently on either side of
-// it — so the cursor's own MatchesOrderBy cannot tell a token minted in one
-// from a token minted in the other. The mode is stamped onto the token instead.
-const (
-	revisionsModeAll       = "all"
-	revisionsModeLatest    = "latest"
-	revisionsModeSeparator = "."
-)
-
-func revisionsMode(latest bool) string {
-	if latest {
-		return revisionsModeLatest
-	}
-	return revisionsModeAll
-}
-
-func stampRevisionsMode(cursor []byte, latest bool) string {
-	if len(cursor) == 0 {
-		return ""
-	}
-	return revisionsMode(latest) + revisionsModeSeparator + string(cursor)
-}
-
-// revisionsCursor strips the mode a page token was minted in, rejecting one
-// that names the other mode: the keyset predicate would resume happily against
-// a different row set and silently skip everything between the two.
-func revisionsCursor(pageToken string, latest bool) ([]byte, error) {
-	if pageToken == "" {
-		return nil, nil
-	}
-	mode, cursor, ok := strings.Cut(pageToken, revisionsModeSeparator)
-	if !ok || mode != revisionsMode(latest) {
-		return nil, domain.ErrRequestInvalid().WithDetails("page token was issued for a different revisions mode")
-	}
-	return []byte(cursor), nil
+	return &ListSchemasOutput{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
 }
 
 // recordingSchemaStore is the store a resolve writes through: every schema

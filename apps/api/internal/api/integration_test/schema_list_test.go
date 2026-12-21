@@ -14,7 +14,7 @@ import (
 )
 
 // GET /schemas pages with a cursor (#924): a page-token walk covers every
-// revision exactly once, each page but the last carries a token, the final
+// schema exactly once, each page but the last carries a token, the final
 // page carries none even when it is full (#849), and a malformed token is
 // rejected rather than silently ignored.
 func TestListSchemasPagination(t *testing.T) {
@@ -30,7 +30,7 @@ func TestListSchemasPagination(t *testing.T) {
 	const objectType = "list-schemas-pagination"
 	for i := range 3 {
 		doc := fmt.Sprintf(`{
-			"title": "revision %d",
+			"title": "schema %d",
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
 			"objectType": %q,
 			"metaSchema": "%s/user-schema.json",
@@ -42,7 +42,7 @@ func TestListSchemasPagination(t *testing.T) {
 			"properties": {
 				"prop%d": { "type": "string" }
 			}
-		}`, i, objectType, helpers.BuiltinSchemaBaseURL, i)
+		}`, i, fmt.Sprintf("%s-%d", objectType, i), helpers.BuiltinSchemaBaseURL, i)
 		sch := api.UserSchema{}
 		require.NoError(t, sch.UnmarshalJSON([]byte(doc)))
 		resp, err := client.PublishSchema(
@@ -57,7 +57,6 @@ func TestListSchemasPagination(t *testing.T) {
 	listSchemas := func(t *testing.T, params api.ListSchemasParams) *api.ListSchemasResponse {
 		t.Helper()
 		params.ProjectID = api.ProjectID(project.ID)
-		params.ObjectType = api.NewOptString(objectType)
 		res, err := client.ListSchemas(t.Context(), params)
 		require.NoError(t, err)
 		require.IsType(t, &api.ListSchemasResponse{}, res, helpers.MustMarshal(t, res))
@@ -66,7 +65,7 @@ func TestListSchemasPagination(t *testing.T) {
 
 	// The whole result fits in one page, so no cursor is emitted.
 	full := listSchemas(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID)})
-	require.Len(t, full.Schemas, 3)
+	require.GreaterOrEqual(t, len(full.Schemas), 3)
 	assert.False(t, full.NextPageToken.IsSet(), "the whole result fits in one page")
 	wantIDs := make([]string, 0, len(full.Schemas))
 	for _, item := range full.Schemas {
@@ -109,11 +108,9 @@ func TestListSchemasPagination(t *testing.T) {
 	})
 }
 
-// GET /schemas answers two cardinalities from one endpoint (#923): `all` is the
-// revision history `schema list` reads, `latest` is the one-row-per-schema the
-// console directory shows. Which one is being asked for is a parameter of its
-// own, so both stay reachable with or without an object_type filter.
-func TestListSchemasRevisions(t *testing.T) {
+// A schema keeps its id across revisions: the list answers it once at its
+// newest revision, and its revisions are listed and read on their own routes.
+func TestSchemaRevisionRoutes(t *testing.T) {
 	t.Parallel()
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -122,8 +119,9 @@ func TestListSchemasRevisions(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
+	projectID := api.ProjectID(project.ID)
 
-	createSchema := func(t *testing.T, title, objectType string) string {
+	publish := func(t *testing.T, title, objectType string) *api.Schema {
 		t.Helper()
 		doc := fmt.Sprintf(`{
 			"title": %q,
@@ -144,215 +142,108 @@ func TestListSchemasRevisions(t *testing.T) {
 		resp, err := client.PublishSchema(
 			t.Context(),
 			api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-			api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
+			api.PublishSchemaParams{ProjectID: projectID},
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.Schema).ID
+		return resp.(*api.Schema)
 	}
 
 	const (
-		consumer = "list-schemas-revisions-consumer"
-		business = "list-schemas-revisions-business"
+		consumer = "schema-revisions-consumer"
+		business = "schema-revisions-business"
 	)
-	consumerV1 := createSchema(t, "consumer v1", consumer)
-	consumerV2 := createSchema(t, "consumer v2", consumer)
-	businessV1 := createSchema(t, "business v1", business)
+	consumerV1 := publish(t, "consumer v1", consumer)
+	consumerV2 := publish(t, "consumer v2", consumer)
+	businessV1 := publish(t, "business v1", business)
 	// A document fetched by URL is stored unparsed (#812), so its row carries
-	// no object type whatever the document declares. Such a row is a revision
-	// of nothing.
+	// no object type whatever the document declares: a schema of its own.
 	orphanRow := &domain.JSONSchema{
 		ProjectID: project.ID,
 		Kind:      domain.JSONSchemaKindUnknown,
 		Schema: []byte(fmt.Sprintf(`{
 			"title": "no object type",
-			"objectType": "list-schemas-revisions-orphan",
+			"objectType": "schema-revisions-orphan",
 			"metaSchema": "%s/user-schema.json",
 			"kind": "user-schema",
 			"x-auth-methods": {"passkey": {"enabled": true}}
 		}`, helpers.BuiltinSchemaBaseURL)),
 	}
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateJSONSchema(t.Context(), orphanRow))
-	orphan := orphanRow.RevisionID
 
-	list := func(t *testing.T, params api.ListSchemasParams) *api.ListSchemasResponse {
-		t.Helper()
-		params.ProjectID = api.ProjectID(project.ID)
-		res, err := client.ListSchemas(t.Context(), params)
+	t.Run("a revision keeps the id of its schema", func(t *testing.T) {
+		assert.Equal(t, consumerV1.ID, consumerV2.ID)
+		assert.NotEqual(t, consumerV1.RevisionID, consumerV2.RevisionID)
+		assert.NotEqual(t, consumerV1.ID, businessV1.ID)
+	})
+
+	t.Run("get answers the newest revision", func(t *testing.T) {
+		res, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: projectID, SchemaID: consumerV1.ID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemasResponse{}, res, helpers.MustMarshal(t, res))
-		return res.(*api.ListSchemasResponse)
-	}
-	ids := func(resp *api.ListSchemasResponse) []string {
-		out := make([]string, 0, len(resp.Schemas))
-		for _, item := range resp.Schemas {
-			out = append(out, item.ID)
-		}
-		return out
-	}
-
-	latestParam := api.NewOptListSchemasRevisions(api.ListSchemasRevisionsLatest)
-
-	t.Run("all is the default and keeps every revision", func(t *testing.T) {
-		got := ids(list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), ObjectType: api.NewOptString(consumer)}))
-		assert.Equal(t, []string{consumerV2, consumerV1}, got, "newest first")
-
-		explicit := ids(list(t, api.ListSchemasParams{
-			ProjectID:  api.ProjectID(project.ID),
-			ObjectType: api.NewOptString(consumer),
-			Revisions:  api.NewOptListSchemasRevisions(api.ListSchemasRevisionsAll),
-		}))
-		assert.Equal(t, got, explicit, "the default and the explicit value are the same request")
+		require.IsType(t, &api.Schema{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, consumerV2.RevisionID, res.(*api.Schema).RevisionID)
 	})
 
-	t.Run("latest keeps one revision per object type", func(t *testing.T) {
-		got := ids(list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), Revisions: latestParam}))
-		assert.Contains(t, got, consumerV2)
-		assert.Contains(t, got, businessV1)
-		assert.NotContains(t, got, consumerV1, "a superseded revision is not current")
-		// Grouping a row with no object type would have to invent a group; it is
-		// returned instead of silently dropped.
-		assert.Contains(t, got, orphan)
+	t.Run("an older revision is read by its revision id", func(t *testing.T) {
+		res, err := client.GetSchemaRevision(t.Context(), api.GetSchemaRevisionParams{ProjectID: projectID, RevisionID: consumerV1.RevisionID})
+		require.NoError(t, err)
+		require.IsType(t, &api.Schema{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, consumerV1.ID, res.(*api.Schema).ID)
 	})
 
-	t.Run("latest narrows to one schema when an object type is given", func(t *testing.T) {
-		got := ids(list(t, api.ListSchemasParams{
-			ProjectID:  api.ProjectID(project.ID),
-			ObjectType: api.NewOptString(consumer),
-			Revisions:  latestParam,
-		}))
-		assert.Equal(t, []string{consumerV2}, got)
+	t.Run("an unknown revision is not found", func(t *testing.T) {
+		res, err := client.GetSchemaRevision(t.Context(), api.GetSchemaRevisionParams{ProjectID: projectID, RevisionID: "schrev_unknown"})
+		require.NoError(t, err)
+		require.IsType(t, &api.GetSchemaRevisionNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 
-	t.Run("paging latest visits each schema exactly once", func(t *testing.T) {
-		var got []string
+	t.Run("the list answers each schema once, a page at a time", func(t *testing.T) {
+		revisions := map[string]string{}
 		var pageToken api.OptPageToken
 		for pages := 0; ; pages++ {
 			require.Less(t, pages, 20, "paging did not terminate")
-			page := list(t, api.ListSchemasParams{
-				ProjectID: api.ProjectID(project.ID),
-				Revisions: latestParam,
-				Limit:     api.NewOptLimit(1),
-				PageToken: pageToken,
-			})
-			got = append(got, ids(page)...)
+			res, err := client.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: projectID, Limit: api.NewOptLimit(1), PageToken: pageToken})
+			require.NoError(t, err)
+			require.IsType(t, &api.ListSchemasResponse{}, res, helpers.MustMarshal(t, res))
+			page := res.(*api.ListSchemasResponse)
+			for _, item := range page.Schemas {
+				assert.NotContains(t, revisions, item.ID, "listed twice")
+				revisions[item.ID] = item.RevisionID
+			}
 			token, ok := page.NextPageToken.Get()
 			if !ok {
 				break
 			}
 			pageToken = api.NewOptPageToken(token)
 		}
-		assert.Equal(t, 1, countOccurrences(got, consumerV2))
-		assert.Equal(t, 1, countOccurrences(got, businessV1))
-		assert.Equal(t, 1, countOccurrences(got, orphan))
-		assert.Zero(t, countOccurrences(got, consumerV1))
+		assert.Equal(t, consumerV2.RevisionID, revisions[consumerV1.ID])
+		assert.Equal(t, businessV1.RevisionID, revisions[businessV1.ID])
+		assert.Equal(t, orphanRow.RevisionID, revisions[orphanRow.ID])
 	})
 
-	// Both modes sort by the same columns, so the keyset predicate alone cannot
-	// tell that the row set underneath it changed. The token carries the mode.
-	t.Run("a token from the other mode is rejected", func(t *testing.T) {
-		first := list(t, api.ListSchemasParams{ProjectID: api.ProjectID(project.ID), Limit: api.NewOptLimit(1)})
-		token, ok := first.NextPageToken.Get()
-		require.True(t, ok, "a full page carries a cursor")
-
-		res, err := client.ListSchemas(t.Context(), api.ListSchemasParams{
-			ProjectID: api.ProjectID(project.ID),
-			Revisions: latestParam,
-			Limit:     api.NewOptLimit(1),
-			PageToken: api.NewOptPageToken(token),
-		})
-		require.NoError(t, err)
-		require.IsType(t, &api.BadRequestResponse{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.BadRequestResponse)
-		assert.Equal(t, api.BadRequestResponseType(domain.ErrRequestInvalid().Code), errRes.Type)
-	})
-}
-
-func countOccurrences(haystack []string, needle string) int {
-	n := 0
-	for _, item := range haystack {
-		if item == needle {
-			n++
-		}
-	}
-	return n
-}
-
-// expand=in_use reports per revision whether any user is on it, and is absent
-// unless asked for. Its gate is pinned by TestConsoleSessionSchemaInUseNeedsProjectRead.
-func TestListSchemasInUse(t *testing.T) {
-	t.Parallel()
-
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-	require.NoError(t, err)
-
-	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-	require.NoError(t, err)
-	harness.SetProjectSecretOnApiClient(t, client, project)
-
-	const objectType = "list-schemas-in-use"
-	createSchema := func(t *testing.T, title string) string {
-		t.Helper()
-		doc := fmt.Sprintf(`{
-			"title": %q,
-			"$schema": "https://json-schema.org/draft/2020-12/schema",
-			"objectType": %q,
-			"metaSchema": "%s/user-schema.json",
-			"kind": "user-schema",
-			"type": "object",
-			"x-auth-methods": {
-				"passkey": { "enabled": true }
-			},
-			"properties": {
-				"givenName": { "type": "string" }
-			}
-		}`, title, objectType, helpers.BuiltinSchemaBaseURL)
-		sch := api.UserSchema{}
-		require.NoError(t, sch.UnmarshalJSON([]byte(doc)))
-		resp, err := client.PublishSchema(
-			t.Context(),
-			api.PublishSchemaReq{Type: api.UserSchemaPublishSchemaReq, UserSchema: sch},
-			api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)},
-		)
-		require.NoError(t, err)
-		require.IsType(t, &api.Schema{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.Schema).ID
-	}
-	v1 := createSchema(t, "in use v1")
-	v2 := createSchema(t, "in use v2")
-
-	email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
-	require.NoError(t, err)
-	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-		ProjectID:  project.ID,
-		SchemaURL:  v1,
-		ID:         "user_" + helpers.RandString(8),
-		Attributes: domain.CreateAttributes{*email},
-	}))
-
-	listInUse := func(t *testing.T, client *helpers.ApiClient, expand []api.SchemaExpand) map[string]api.OptBool {
-		t.Helper()
-		res, err := client.ListSchemas(t.Context(), api.ListSchemasParams{
-			ProjectID:  api.ProjectID(project.ID),
-			ObjectType: api.NewOptString(objectType),
-			Expand:     expand,
-		})
+	t.Run("an object type narrows the list to its schema", func(t *testing.T) {
+		res, err := client.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: projectID, ObjectType: api.NewOptString(consumer)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListSchemasResponse{}, res, helpers.MustMarshal(t, res))
-		inUse := make(map[string]api.OptBool)
-		for _, schema := range res.(*api.ListSchemasResponse).Schemas {
-			inUse[schema.ID] = schema.Metadata.InUse
+		page := res.(*api.ListSchemasResponse)
+		require.Len(t, page.Schemas, 1)
+		assert.Equal(t, consumerV2.RevisionID, page.Schemas[0].RevisionID)
+	})
+
+	t.Run("the revisions are listed newest first", func(t *testing.T) {
+		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{ProjectID: projectID, SchemaID: consumerV1.ID})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListSchemaRevisionsResponse{}, res, helpers.MustMarshal(t, res))
+		var got []string
+		for _, item := range res.(*api.ListSchemaRevisionsResponse).Revisions {
+			got = append(got, item.RevisionID)
 		}
-		return inUse
-	}
-	expandInUse := []api.SchemaExpand{api.SchemaExpandInUse}
-
-	t.Run("absent unless asked for", func(t *testing.T) {
-		assert.Equal(t, map[string]api.OptBool{v1: {}, v2: {}}, listInUse(t, client, nil))
+		assert.Equal(t, []string{consumerV2.RevisionID, consumerV1.RevisionID}, got)
 	})
 
-	t.Run("marks each revision", func(t *testing.T) {
-		assert.Equal(t, map[string]api.OptBool{v1: api.NewOptBool(true), v2: api.NewOptBool(false)}, listInUse(t, client, expandInUse))
+	t.Run("the revisions of an unknown schema are not found", func(t *testing.T) {
+		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{ProjectID: projectID, SchemaID: "sch_unknown"})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListSchemaRevisionsNotFound{}, res, helpers.MustMarshal(t, res))
 	})
-
 }
