@@ -99,6 +99,9 @@ func TestDatabaseSecretMatrix(t *testing.T) {
 						gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
 						gomega.HaveKeyWithValue("app.kubernetes.io/managed-by", "Helm"),
 					)),
+					Annotations: assert.Matching[map[string]string](
+						gomega.Not(gomega.HaveKey("helm.sh/hook")),
+					),
 				},
 				Type: assert.Some(corev1.SecretTypeOpaque),
 				Data: assert.Matching[map[string][]byte](

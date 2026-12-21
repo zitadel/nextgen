@@ -742,6 +742,34 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "migrate-init-container-database-tls",
+			setValues: map[string]string{
+				"zitadel.database.host":               "db.example.com",
+				"zitadel.database.sslmode":            "verify-ca",
+				"zitadel.database.tls.caCertRef.name": "pg-ca",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							InitContainers: assert.Matching[[]assert.ContainerAssertion](
+								gomega.ConsistOf(gomega.And(
+									gomega.HaveField("Name", gomega.Equal("migrate")),
+									gomega.HaveField("Env", gomega.ContainElement(gomega.And(
+										gomega.HaveField("Name", gomega.Equal("PGSSLROOTCERT")),
+										gomega.HaveField("Value", gomega.Equal("/etc/zitadel/db-certs/ca.crt")),
+									))),
+									gomega.HaveField("VolumeMounts", gomega.ContainElement(
+										gomega.HaveField("MountPath", gomega.Equal("/etc/zitadel/db-certs")),
+									)),
+								)),
+							),
+						},
+					},
+				},
+			},
+		},
+		{
 			name:      "migration-mode-job",
 			setValues: map[string]string{"migrationMode": "job"},
 			zitadel: &assert.DeploymentAssertion{
