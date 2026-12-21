@@ -99,9 +99,11 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			pool.EXPECT().
 				Transaction(gomock.Any(), gomock.Any()).
 				Return(database.NewUniqueError("json_schemas", "", errors.New("duplicate key")))
+			// Read once before the insert, for the `$id` an older revision
+			// holds, and once after it fails.
 			statements.EXPECT().
 				GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
-				Return(tc.found, tc.findErr)
+				Return(tc.found, tc.findErr).Times(2)
 
 			_, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
 				ProjectID: "proj_a",
@@ -110,6 +112,29 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			require.ErrorIs(t, err, tc.wantErr)
 		})
 	}
+}
+
+// A revision may declare the `$id` an older revision of the same schema is
+// stored under: it gets a revision id of its own and keeps the `$id`.
+func TestSchemaService_CreateSchemaReusesOwnID(t *testing.T) {
+	t.Parallel()
+
+	const schemaID = conflictSchemaBase + "/conflict-user.json"
+	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
+	require.NoError(t, err)
+	svc, statements, pool := newMockedSchemaServiceWithPool(t, validator)
+	statements.EXPECT().
+		GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
+		Return(&domain.JSONSchema{ID: "sch_1", RevisionID: schemaID, ObjectType: new("conflict-user")}, nil)
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).Return(nil)
+
+	created, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
+		ProjectID: "proj_a",
+		Schema:    conflictSchemaDocument(schemaID),
+	})
+	require.NoError(t, err)
+	assert.Empty(t, created.RevisionID, "the statement mints the revision id")
+	assert.Contains(t, string(created.Schema), schemaID)
 }
 
 // A schema the meta-schema refuses is answered with the property path and the
@@ -354,7 +379,7 @@ func TestSchemaService_GetSchemaUnderAnotherBuiltinBase(t *testing.T) {
 	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
 	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: stored}, nil)
 
-	got, err := svc.GetSchema(t.Context(), "proj_1", "", asked)
+	got, err := svc.GetSchemaRevision(t.Context(), "proj_1", asked)
 	require.NoError(t, err)
 	assert.Equal(t, stored, got.RevisionID)
 }
@@ -420,6 +445,7 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	objectType := "human-user"
 	schema := &domain.JSONSchema{
 		ProjectID:  "proj_1",
+		ID:         "sch_1",
 		RevisionID: "https://schemas.example.com/schemas/user.json",
 		Kind:       domain.JSONSchemaKindUserSchema,
 		ObjectType: &objectType,
@@ -436,5 +462,5 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, domain.EventTypeSchemaCreated, events[0].EventType)
 	require.NotNil(t, events[0].EntityID)
-	assert.Equal(t, schema.RevisionID, *events[0].EntityID)
+	assert.Equal(t, schema.ID, *events[0].EntityID)
 }

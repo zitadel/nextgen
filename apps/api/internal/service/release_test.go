@@ -340,7 +340,7 @@ func TestReleaseServiceCreateReferencesIDPConnection(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.ReleasePointer{
-		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", ID: "idp_1", RevisionID: "connrev_1"},
 	}, result.Release.Pointers)
 }
 

@@ -30,7 +30,7 @@ type ListSchemasInput struct {
 	ProjectID string
 	// ObjectTypes narrows the list to any of the given object types.
 	ObjectTypes []string
-	// ID narrows the list to the revision with this id.
+	// ID narrows the list to the schema with this id.
 	ID string
 	// Kind is nil when the caller did not filter by one. It is a pointer rather
 	// than a zero value because JSONSchemaKindUnknown is a real stored kind, so
@@ -42,6 +42,14 @@ type ListSchemasInput struct {
 	IncludeInUse   bool
 	PageToken      string
 	Limit          int
+}
+
+type ListSchemaRevisionsInput struct {
+	ProjectID    string
+	ID           string
+	IncludeInUse bool
+	PageToken    string
+	Limit        int
 }
 
 type ListSchemasOutput struct {
@@ -82,6 +90,7 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	if err != nil {
 		return nil, err
 	}
+	s.releaseOwnID(ctx, model)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return s.createSchema(ctx, tx.Statements(), model)
@@ -97,6 +106,25 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	}
 
 	return model, nil
+}
+
+// releaseOwnID lets a revision declare the `$id` an older revision of the same
+// schema is stored under: the `$id` stays in the document and the revision
+// gets an id of its own. A `$id` another schema holds stays taken, and the
+// insert reports it.
+func (s *SchemaService) releaseOwnID(ctx context.Context, model *domain.JSONSchema) {
+	if model.RevisionID == "" || model.ObjectType == nil {
+		return
+	}
+	// Any failed read leaves the `$id` to the insert, which refuses it when
+	// taken.
+	holder, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, model.ProjectID, model.RevisionID)
+	if err != nil {
+		return
+	}
+	if holder.ObjectType != nil && *holder.ObjectType == *model.ObjectType {
+		model.RevisionID = ""
+	}
 }
 
 // prepareSchema validates and builds the domain model without writing.
@@ -148,7 +176,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  model.ProjectID,
 		EntityType: "json_schema",
-		EntityID:   model.RevisionID,
+		EntityID:   model.ID,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(model),
 	})
 }
@@ -354,11 +382,57 @@ func LatestSchemaByObjectType(ctx context.Context, stmts AllStatements, projectI
 	return result.Items[0], nil
 }
 
-func (s *SchemaService) GetSchema(ctx context.Context, projectID string, teamID string, schemaID string) (_ *domain.JSONSchema, err error) {
+// GetSchema returns the newest revision of a schema.
+func (s *SchemaService) GetSchema(ctx context.Context, projectID string, schemaID string) (_ *domain.JSONSchema, err error) {
 	ctx, end := startSpan(ctx, "SchemaService.GetSchema")
 	defer end(&err)
 
-	schema, err := s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), projectID, schemaID)
+	return schemaRead(s.v2Pool.Statements().GetJSONSchema(ctx, projectID, schemaID))
+}
+
+// GetSchemaRevision returns one revision of a schema. A built-in schema's
+// `$id` finds it under whichever base the project stores it.
+func (s *SchemaService) GetSchemaRevision(ctx context.Context, projectID string, revisionID string) (_ *domain.JSONSchema, err error) {
+	ctx, end := startSpan(ctx, "SchemaService.GetSchemaRevision")
+	defer end(&err)
+
+	return schemaRead(s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), projectID, revisionID))
+}
+
+// ListSchemaRevisions lists the revisions of a schema, newest first.
+func (s *SchemaService) ListSchemaRevisions(ctx context.Context, input ListSchemaRevisionsInput) (_ *ListSchemasOutput, err error) {
+	ctx, end := startSpan(ctx, "SchemaService.ListSchemaRevisions")
+	defer end(&err)
+
+	// The list answers an unknown schema with an empty page, so the lookup is
+	// what tells a miss from a history.
+	if _, err := s.GetSchema(ctx, input.ProjectID, input.ID); err != nil {
+		return nil, err
+	}
+	result, err := s.v2Pool.Statements().ListJSONSchemas(ctx, &database.ListOptions[domain.JSONSchemaField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.JSONSchemaFieldProjectID), input.ProjectID),
+			database.Equal(database.Col(domain.JSONSchemaFieldID), input.ID),
+		),
+		Pagination: database.Page[domain.JSONSchemaField]{
+			Limit:  uint32(normalizeLimit(input.Limit)),
+			Cursor: []byte(input.PageToken),
+			OrderBy: database.OrderBy[domain.JSONSchemaField]{
+				Columns: []database.Column[domain.JSONSchemaField]{
+					database.Col(domain.JSONSchemaFieldCreatedAt),
+					database.Col(domain.JSONSchemaFieldRevisionID),
+				},
+				Direction: database.OrderDesc,
+			},
+		},
+	}, JSONSchemaQueryOptions{IncludeInUse: input.IncludeInUse})
+	if err != nil {
+		return nil, mapListError(err, "failed to list schema revisions")
+	}
+	return &ListSchemasOutput{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
+}
+
+func schemaRead(schema *domain.JSONSchema, err error) (*domain.JSONSchema, error) {
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrJSONSchemaNotFound()
@@ -383,7 +457,7 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		filters = append(filters, database.Or(objectTypes...))
 	}
 	if input.ID != "" {
-		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldRevisionID), input.ID))
+		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldID), input.ID))
 	}
 	// Schemas persisted without their document being parsed — ingested by URL,
 	// or a $ref target pulled in during resolution (#812) — are stored as
@@ -405,9 +479,9 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 			Limit:  uint32(normalizeLimit(input.Limit)),
 			Cursor: cursor,
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
-				// url is the resource id and, with project_id fixed by the
-				// filter, makes the order total so page boundaries cannot
-				// skip or repeat rows sharing a created_at.
+				// The revision id, with project_id fixed by the filter, makes
+				// the order total so page boundaries cannot skip or repeat
+				// rows sharing a created_at.
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
 					database.Col(domain.JSONSchemaFieldRevisionID),

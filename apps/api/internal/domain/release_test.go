@@ -93,6 +93,7 @@ func TestNewReleasePinsPolicyByName(t *testing.T) {
 	assert.Contains(t, release.Pointers, domain.ReleasePointer{
 		Kind:       domain.ReleasePointerKindPolicy,
 		Handle:     "password",
+		ID:         "pol_1",
 		RevisionID: "polrev_1",
 	})
 

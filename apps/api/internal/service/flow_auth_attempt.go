@@ -62,7 +62,7 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 	if user == nil {
 		return attempt.ID, "", nil
 	}
-	revisions, err := userSchemaRevisionURLs(ctx, stmts, in.ProjectID, in.UserSchemaURL)
+	revisions, err := userSchemaRevisionIDs(ctx, stmts, in.ProjectID, in.UserSchemaURL)
 	if err != nil {
 		return "", "", fmt.Errorf("flow auth attempts: list the flow's schema revisions: %w", err)
 	}

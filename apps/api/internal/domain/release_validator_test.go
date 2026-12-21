@@ -77,7 +77,7 @@ func TestNewReleaseFromEveryKind(t *testing.T) {
 	assert.Equal(t, []domain.ReleasePointer{
 		{Kind: domain.ReleasePointerKindBranding, Handle: "default", RevisionID: "brnd_1"},
 		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "default-login", RevisionID: "flowdef_1"},
-		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", ID: "idp_1", RevisionID: "connrev_1"},
 		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"},
 	}, release.Pointers)
 }

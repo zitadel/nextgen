@@ -1181,7 +1181,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 // enforcement, not here.
 func (s *authAttemptService) resolveIdentifier(ctx context.Context, projectID string, p UserProof) (*domain.User, error) {
 	if p.AttributeName != "" {
-		schemaURLs, err := userSchemaRevisionURLs(ctx, s.stmts.Statements(), projectID, p.UserSchemaURL)
+		schemaURLs, err := userSchemaRevisionIDs(ctx, s.stmts.Statements(), projectID, p.UserSchemaURL)
 		if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
 			return nil, domain.ErrInternal(err).WithMessage("user schema revision not found")
 		}

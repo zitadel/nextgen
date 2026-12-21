@@ -383,7 +383,7 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *Au
 	}
 	// A sign-in through the definition finds only users of its schema
 	// (ADR 058 §5): a session of anyone else's is no answer for it.
-	revisions, err := userSchemaRevisionURLs(ctx, stmts, request.ProjectID, userSchemaURL)
+	revisions, err := userSchemaRevisionIDs(ctx, stmts, request.ProjectID, userSchemaURL)
 	// The flow resolved this schema a moment ago.
 	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
 		return false, domain.ErrInternal(err).WithMessage("user schema revision not found")

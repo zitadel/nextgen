@@ -156,10 +156,10 @@ func withPins(t *testing.T, pointers ...domain.ReleasePointer) context.Context {
 }
 
 func TestSameUserSchema(t *testing.T) {
-	v1 := &domain.JSONSchema{RevisionID: "sch_human_v1", ObjectType: new("human-user")}
-	v2 := &domain.JSONSchema{RevisionID: "sch_human_v2", ObjectType: new("human-user")}
-	staff := &domain.JSONSchema{RevisionID: "https://example.com/staff.json", ObjectType: new("staff-user")}
-	unparsed := &domain.JSONSchema{RevisionID: "https://example.com/fetched.json"}
+	v1 := &domain.JSONSchema{ID: "sch_human", RevisionID: "sch_human_v1", ObjectType: new("human-user")}
+	v2 := &domain.JSONSchema{ID: "sch_human", RevisionID: "sch_human_v2", ObjectType: new("human-user")}
+	staff := &domain.JSONSchema{ID: "sch_staff", RevisionID: "https://example.com/staff.json", ObjectType: new("staff-user")}
+	unparsed := &domain.JSONSchema{ID: "https://example.com/fetched.json", RevisionID: "https://example.com/fetched.json"}
 	schemas := fakeUserSchemas{v1, v2, staff, unparsed}
 
 	tests := []struct {
@@ -173,7 +173,7 @@ func TestSameUserSchema(t *testing.T) {
 		{name: "older revision of the same schema", a: v1.RevisionID, b: v2.RevisionID, want: true},
 		{name: "another schema", a: staff.RevisionID, b: v2.RevisionID, want: false},
 		{name: "unknown id", a: "sch_unknown", b: v2.RevisionID, wantErr: domain.ErrJSONSchemaNotFound()},
-		{name: "schema declaring no objectType", a: unparsed.RevisionID, b: v2.RevisionID, wantErr: domain.ErrJSONSchemaNotFound()},
+		{name: "schema declaring no objectType", a: unparsed.RevisionID, b: v2.RevisionID, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -214,7 +214,7 @@ func TestUserSchemaRevisionURLs(t *testing.T) {
 			if stmts == nil {
 				stmts = schemas
 			}
-			got, err := userSchemaRevisionURLs(t.Context(), stmts, "proj", tt.schemaID)
+			got, err := userSchemaRevisionIDs(t.Context(), stmts, "proj", tt.schemaID)
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 				return

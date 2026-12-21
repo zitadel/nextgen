@@ -697,7 +697,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_123",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinition(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return &domain.FlowDefinition{
 						ProjectID:     "project1",
 						RevisionID:    "flowdef_123",
@@ -768,7 +768,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_890",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinition(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return nil, &database.NoRowFoundError{}
 				}).Times(1)
 				return stmts
@@ -781,7 +781,7 @@ func Test_flowDefinitionService_Get(t *testing.T) {
 			id:        "flowdef_890",
 			statements: func(ctrl *gomock.Controller) *servicemocks.MockAllStatements {
 				stmts := servicemocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
+				stmts.EXPECT().GetFlowDefinition(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.FlowDefinition, error) {
 					return nil, assert.AnError
 				}).Times(1)
 				return stmts

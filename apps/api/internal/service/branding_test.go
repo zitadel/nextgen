@@ -96,7 +96,7 @@ func TestBrandingServiceGetNotFound(t *testing.T) {
 		GetBrandingRevision(gomock.Any(), "proj_1", "brnd_missing").
 		Return(nil, &database.NoRowFoundError{})
 
-	_, err := svc.Get(t.Context(), "proj_1", "brnd_missing")
+	_, err := svc.GetRevision(t.Context(), "proj_1", "brnd_missing")
 	var domErr domain.Error
 	require.True(t, errors.As(err, &domErr))
 	assert.Equal(t, domain.ErrBrandingNotFound().Code, domErr.Code)
@@ -121,7 +121,7 @@ func TestBrandingServiceGetCachesImmutableRevisions(t *testing.T) {
 	second, err := svc.GetPinned(t.Context(), "proj_1", "brnd_1")
 	require.NoError(t, err)
 	assert.Same(t, first, second)
-	managed, err := svc.Get(t.Context(), "proj_1", "brnd_1")
+	managed, err := svc.GetRevision(t.Context(), "proj_1", "brnd_1")
 	require.NoError(t, err)
 	assert.Same(t, first, managed, "a management read answers from the cache")
 
@@ -145,9 +145,9 @@ func TestBrandingServiceGetDoesNotFillTheRevisionCache(t *testing.T) {
 	stored := &domain.Branding{ProjectID: "proj_1", RevisionID: "brnd_old", Layout: domain.BrandingLayoutSplit}
 	statements.EXPECT().GetBrandingRevision(gomock.Any(), "proj_1", "brnd_old").Return(stored, nil).Times(2)
 
-	_, err = svc.Get(t.Context(), "proj_1", "brnd_old")
+	_, err = svc.GetRevision(t.Context(), "proj_1", "brnd_old")
 	require.NoError(t, err)
-	_, err = svc.Get(t.Context(), "proj_1", "brnd_old")
+	_, err = svc.GetRevision(t.Context(), "proj_1", "brnd_old")
 	require.NoError(t, err)
 	_, ok := revisions.Get(service.BrandingRevisionKey{ProjectID: "proj_1", RevisionID: "brnd_old"})
 	assert.False(t, ok)

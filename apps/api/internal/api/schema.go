@@ -54,7 +54,7 @@ func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (ap
 	if err != nil {
 		return nil, err
 	}
-	schema, err := h.schemaService.GetSchema(ctx, projectID, string(params.TeamID.Value), params.SchemaID)
+	schema, err := h.schemaService.GetSchema(ctx, projectID, params.SchemaID)
 	if err != nil {
 		return nil, err
 	}

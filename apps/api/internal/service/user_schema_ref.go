@@ -22,8 +22,8 @@ type userSchemaStatements interface {
 }
 
 // resolveUserSchema returns the user schema revision ref names. ref is an
-// objectType, or a schema id (`$id` URL or minted sch_ id) that stands for
-// its objectType. A `$id` under one of the built-in bases resolves under
+// objectType, or a schema revision id (a `$id` URL or a minted id) that
+// stands for its objectType. A `$id` under one of the built-in bases resolves under
 // every base bases knows (domain.BuiltinSchemaBases).
 //
 // The revision is the one the request's release pins for the handle.
@@ -92,8 +92,8 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 	return result.Items[0], nil
 }
 
-// userSchemaObjectType returns the objectType the schema id (`$id` URL or
-// minted sch_ id) is a revision of. Every revision of a schema shares it.
+// userSchemaObjectType returns the objectType the schema revision id (a `$id`
+// URL or a minted id) is a revision of. Every revision of a schema shares it.
 func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID, schemaID string) (string, error) {
 	return schemaObjectType(stmts.GetJSONSchemaRevision(ctx, projectID, schemaID))
 }
@@ -140,32 +140,44 @@ func schemaObjectType(schema *domain.JSONSchema, err error) (string, error) {
 	return *schema.ObjectType, nil
 }
 
-// sameUserSchema reports whether a user's schema id and a flow's schema id are
-// revisions of one user schema. A user keeps the revision it was created under
-// (users.schema_url) while a flow runs against the revision it resolved, and every
-// republish mints a new id, so comparing the ids directly would treat each
-// existing user as a user of another schema once the schema changes (#1507:
-// users on older revisions keep signing in). Equal ids need no read.
+// sameUserSchema reports whether a user's schema revision and a flow's schema
+// revision are revisions of one user schema. A user keeps the revision it was
+// created under (users.schema_url) while a flow runs against the revision it
+// resolved, so comparing the revision ids would treat each existing user as a
+// user of another schema once the schema changes (#1507: users on older
+// revisions keep signing in). Equal ids need no read.
 func sameUserSchema(ctx context.Context, stmts userSchemaReader, projectID, userSchemaID, flowSchemaID string) (bool, error) {
 	if userSchemaID == flowSchemaID {
 		return true, nil
 	}
-	userType, err := userSchemaObjectType(ctx, stmts, projectID, userSchemaID)
+	userSchema, err := userSchemaRevision(ctx, stmts, projectID, userSchemaID)
 	if err != nil {
 		return false, err
 	}
-	flowType, err := userSchemaObjectType(ctx, stmts, projectID, flowSchemaID)
+	flowSchema, err := userSchemaRevision(ctx, stmts, projectID, flowSchemaID)
 	if err != nil {
 		return false, err
 	}
-	return userType == flowType, nil
+	return userSchema.ID == flowSchema.ID, nil
 }
 
-// userSchemaRevisionURLs returns the id of every revision of the user schema
+// userSchemaRevision reads a user schema revision; a miss is not-found.
+func userSchemaRevision(ctx context.Context, stmts userSchemaReader, projectID, revisionID string) (*domain.JSONSchema, error) {
+	schema, err := stmts.GetJSONSchemaRevision(ctx, projectID, revisionID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrJSONSchemaNotFound()
+	}
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get schema from database")
+	}
+	return schema, nil
+}
+
+// userSchemaRevisionIDs returns the id of every revision of the user schema
 // schemaID is a revision of. A user keeps the revision it was created under
 // (users.schema_url), so a lookup scoped to one schema must accept them all
 // (#1507).
-func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, projectID, schemaID string) ([]string, error) {
+func userSchemaRevisionIDs(ctx context.Context, stmts userSchemaStatements, projectID, schemaID string) ([]string, error) {
 	urls, err := stmts.ListUserSchemaRevisionIDs(ctx, projectID, schemaID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
 		return nil, domain.ErrJSONSchemaNotFound()
@@ -180,7 +192,7 @@ func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, pro
 }
 
 func isUserSchemaID(ref string) bool {
-	if domain.PrefixJSONSchema.Matches(ref) {
+	if domain.PrefixJSONSchemaRevision.Matches(ref) || domain.PrefixJSONSchema.Matches(ref) {
 		return true
 	}
 	u, err := url.Parse(ref)

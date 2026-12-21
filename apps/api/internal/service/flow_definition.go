@@ -14,7 +14,9 @@ import (
 type FlowDefinitionService interface {
 	Create(ctx context.Context, req FlowDefinitionRequest) (*domain.FlowDefinition, error)
 	Get(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
+	GetRevision(ctx context.Context, projectID, revisionID string) (*domain.FlowDefinition, error)
 	List(ctx context.Context, req ListFlowDefinitionsRequest) (*ListFlowDefinitionsResponse, error)
+	ListRevisions(ctx context.Context, req ListFlowDefinitionRevisionsRequest) (*ListFlowDefinitionsResponse, error)
 }
 
 type BuiltinSchemaProvider interface {
@@ -140,7 +142,7 @@ func (fd *flowDefinitionService) createFlowDefinition(ctx context.Context, stmts
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  flowDefinition.ProjectID,
 		EntityType: "flow_definition",
-		EntityID:   flowDefinition.RevisionID,
+		EntityID:   flowDefinition.ID,
 		Payload:    domain.FlowdefPayloadSnapshot(flowDefinition),
 	})
 }
@@ -264,21 +266,66 @@ func (fd *flowDefinitionService) Get(ctx context.Context, projectID, id string) 
 	if id == "" {
 		return nil, domain.ErrMissingFlowDefinitionID()
 	}
-	definition, err := fd.v2Pool.Statements().GetFlowDefinitionRevision(ctx, projectID, id)
+	return flowDefinitionRead(fd.v2Pool.Statements().GetFlowDefinition(ctx, projectID, id))
+}
+
+func (fd *flowDefinitionService) GetRevision(ctx context.Context, projectID, revisionID string) (_ *domain.FlowDefinition, err error) {
+	ctx, end := startSpan(ctx, "FlowDefinitionService.GetRevision")
+	defer end(&err)
+
+	if projectID == "" {
+		return nil, domain.ErrMissingProjectID()
+	}
+	return flowDefinitionRead(fd.v2Pool.Statements().GetFlowDefinitionRevision(ctx, projectID, revisionID))
+}
+
+func flowDefinitionRead(definition *domain.FlowDefinition, err error) (*domain.FlowDefinition, error) {
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrFlowDefinitionNotFound()
+	}
 	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrFlowDefinitionNotFound()
-		}
 		return nil, err
 	}
 	return definition, nil
+}
+
+type ListFlowDefinitionRevisionsRequest struct {
+	ProjectID string
+	ID        string
+	Limit     int
+	PageToken string
+}
+
+func (fd *flowDefinitionService) ListRevisions(ctx context.Context, req ListFlowDefinitionRevisionsRequest) (_ *ListFlowDefinitionsResponse, err error) {
+	ctx, end := startSpan(ctx, "FlowDefinitionService.ListRevisions")
+	defer end(&err)
+
+	// The list answers an unknown flow definition with an empty page, so the
+	// lookup is what tells a miss from a history.
+	if _, err := fd.Get(ctx, req.ProjectID, req.ID); err != nil {
+		return nil, err
+	}
+	result, err := fd.v2Pool.Statements().ListFlowDefinitions(ctx, &database.ListOptions[domain.FlowDefinitionField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), req.ProjectID),
+			database.Equal(database.Col(domain.FlowDefinitionFieldID), req.ID),
+		),
+		Pagination: database.Page[domain.FlowDefinitionField]{
+			Limit:  uint32(normalizeLimit(req.Limit)),
+			Cursor: []byte(req.PageToken),
+		},
+	}, FlowDefinitionQueryOptions{})
+	if err != nil {
+		return nil, mapListError(err, "failed to list flow definition revisions")
+	}
+	return &ListFlowDefinitionsResponse{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
 }
 
 type ListFlowDefinitionsRequest struct {
 	ProjectID string
 	Purpose   string
 	Name      string
-	// ID narrows the list to the revision with this id.
+	// ID narrows the list to the flow definition with this id.
 	ID string
 	// LatestRevision keeps only the newest revision of each flow name.
 	LatestRevision bool
@@ -313,7 +360,7 @@ func (fd *flowDefinitionService) List(ctx context.Context, req ListFlowDefinitio
 		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldName), req.Name))
 	}
 	if req.ID != "" {
-		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldRevisionID), req.ID))
+		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldID), req.ID))
 	}
 	cursor, err := revisionsCursor(req.PageToken, req.LatestRevision)
 	if err != nil {

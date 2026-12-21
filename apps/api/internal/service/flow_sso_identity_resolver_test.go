@@ -131,7 +131,7 @@ func (f *ssoResolverFixture) expectParked(attempt *domain.AuthAttempt, link *dom
 func (f *ssoResolverFixture) expectObjectTypes(objectTypes map[string]string) {
 	for schemaURL, objectType := range objectTypes {
 		f.schemaStore.EXPECT().GetJSONSchemaRevision(gomock.Any(), ssoProjectID, schemaURL).
-			Return(&domain.JSONSchema{ProjectID: ssoProjectID, RevisionID: schemaURL, ObjectType: &objectType}, nil)
+			Return(&domain.JSONSchema{ProjectID: ssoProjectID, ID: "sch_" + objectType, RevisionID: schemaURL, ObjectType: &objectType}, nil)
 	}
 }
 
