@@ -2775,7 +2775,7 @@ export function decideEnsureUnauthenticated(
 ): ZitadelEnsureDecision {
   const redirectTo = options.redirectTo ?? "/";
   const basePath = options.basePath ?? "";
-  assertLoginPath(redirectTo, "redirectTo");
+  const redirect = assertLoginPath(redirectTo, "redirectTo");
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {
@@ -2794,12 +2794,7 @@ export function decideEnsureUnauthenticated(
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
-  const target = new URL(redirectTo, input.url);
-  if (target.origin !== new URL(input.url).origin || target.pathname.startsWith("//")) {
-    throw new Error(
-      `[zitadel] redirectTo must stay on the origin of the request. Received: "${redirectTo}".`,
-    );
-  }
+  const target = redirect.on(input.url);
   const requestedPage =
     requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
       ? requested.pathname.slice(basePath.length) || "/"
