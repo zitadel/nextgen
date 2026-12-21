@@ -2602,19 +2602,29 @@ export interface ZitadelEnsureUnauthenticatedOptions {
  */
 export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthResult> =
   | {
-      /** The visitor may stay. */
+      /**
+       * The visitor may stay.
+       */
       readonly action: "open";
-      /** The signed-in state, or the signed-out one on a page that needs none. */
+      /**
+       * The signed-in state, or the signed-out one on a page that needs none.
+       */
       readonly auth: TAuth;
     }
   | {
-      /** The visitor is sent elsewhere. */
+      /**
+       * The visitor is sent elsewhere.
+       */
       readonly action: "redirect";
-      /** The path, with its query, on the origin of the request. */
+      /**
+       * The path, with its query, on the origin of the request.
+       */
       readonly to: string;
     }
   | {
-      /** The session could not be judged, so the answer is `503` and never a redirect. */
+      /**
+       * The session could not be judged, so the answer is `503` and never a redirect.
+       */
       readonly action: "unavailable";
     };
 

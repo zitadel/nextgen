@@ -625,7 +625,9 @@ export function ensureAuthenticated(
 ):
   | ZitadelAuthState
   | {
-      /** The answer to return from the page. */
+      /**
+       * The answer to return from the page.
+       */
       readonly redirect: Response;
     } {
   assertRequestPage(event);
@@ -679,7 +681,9 @@ export function ensureUnauthenticated(
   options: ZitadelEnsureUnauthenticatedOptions = {},
 ):
   | {
-      /** The answer to return from the page. */
+      /**
+       * The answer to return from the page.
+       */
       readonly redirect: Response;
     }
   | undefined {
