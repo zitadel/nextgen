@@ -238,7 +238,7 @@ const TEAM_SIGNED_OUT_REFUSAL = {
 const TEAM_UNNAMED_REFUSAL = {
   code: "E_NOT_FOUND",
   message: 'No team named "{team}" on {server}, so no project was created',
-  hint: "Name a team of the platform you are an admin of, by its name or its id. `zitadel api listMyPlatformTeams` lists the teams you belong to.",
+  hint: "Name a team of the platform you are an admin of, by its name or its id. `zitadel api /platform/users/me/teams` lists the teams you belong to.",
   details: { team: "{team}", server: "{server}" },
 } as const satisfies Refusal;
 
@@ -254,7 +254,7 @@ const TEAM_UNREADABLE_REFUSAL = {
 const TEAM_NOT_FOUND_REFUSAL = {
   code: "E_NOT_FOUND",
   message: "{server} has no active team {team} that you belong to, so no project was created",
-  hint: "Name a team of the platform you are an admin of. `zitadel api listMyPlatformTeams` lists the teams you belong to; leave out --team to have your personal team own the project.",
+  hint: "Name a team of the platform you are an admin of. `zitadel api /platform/users/me/teams` lists the teams you belong to; leave out --team to have your personal team own the project.",
   details: { team: "{team}", server: "{server}" },
 } as const satisfies Refusal;
 

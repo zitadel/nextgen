@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 // sharedTeam is an active team of the platform project, such as a company
@@ -102,8 +103,12 @@ func TestCreateProjectForANamedTeam(t *testing.T) {
 			team: func(t *testing.T, userID string) string {
 				project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 				require.NoError(t, err)
-				_, teamID := harness.CreateUserOwnedByTeam(t, project.ID)
-				return teamID
+				team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+					ProjectID: project.ID,
+					Name:      helpers.TeamName(),
+				})
+				require.NoError(t, err)
+				return team.ID
 			},
 			status: http.StatusNotFound,
 			code:   "team.team_not_found",
