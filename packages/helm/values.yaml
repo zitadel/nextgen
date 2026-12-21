@@ -183,8 +183,11 @@ containerPorts:
 
 # A standalone install (SQLite) runs exactly one replica.
 replicaCount: 1
+# Setting command or args replaces the arguments the chart generates, so
+# --migrate, --require-schema, --seed=false and --user-file are not added.
 command: []
 args: []
+# A standalone install (SQLite) always uses Recreate, whatever is set here.
 updateStrategy:
   type: RollingUpdate
 # @schema type:[null,integer,string]
