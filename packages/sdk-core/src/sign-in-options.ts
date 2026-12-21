@@ -7,7 +7,11 @@ import type { ZitadelFlowPurpose } from "./types.js";
 /**
  * The options that shape the login page a visitor is sent to. They are shared by `signIn()`, by the
  * server `ensureAuthenticated()` and by the `signedIn()` route guard, which put them on the URL of
- * the login page, where `<zitadel-login>` reads them.
+ * the login page, where `<zitadel-login>` reads them. They shape only the redirect of a signed-out
+ * visitor: a signed-in visitor is never checked against them.
+ *
+ * Only `login` and `register` run on the default flow. The other purposes are reserved, so a
+ * project needs a flow definition that serves one before `flowPurpose` can open it.
  *
  * The account name is visible in the URL, in server logs and in the browser history. It carries no
  * secret, and the server never trusts it: the login page only pre-fills the field and never submits
