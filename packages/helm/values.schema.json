@@ -3,7 +3,6 @@
     "type": "object",
     "properties": {
         "affinity": {
-            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity",
             "type": "object"
         },
         "annotations": {
@@ -22,7 +21,6 @@
                     "type": "object"
                 },
                 "behavior": {
-                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.HorizontalPodAutoscalerBehavior",
                     "type": "object"
                 },
                 "enabled": {
@@ -37,7 +35,7 @@
                 "metrics": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.MetricSpec"
+                        "type": "object"
                     }
                 },
                 "minReplicas": {
@@ -67,7 +65,6 @@
             "type": "object"
         },
         "containerSecurityContext": {
-            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext",
             "type": "object",
             "properties": {
                 "allowPrivilegeEscalation": {
@@ -156,7 +153,6 @@
             }
         },
         "dnsConfig": {
-            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig",
             "type": "object"
         },
         "dnsPolicy": {
@@ -174,7 +170,7 @@
         "extraEnvVars": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar"
+                "type": "object"
             }
         },
         "extraEnvVarsCM": {
@@ -186,13 +182,13 @@
         "extraVolumeMounts": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount"
+                "type": "object"
             }
         },
         "extraVolumes": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Volume"
+                "type": "object"
             }
         },
         "fullnameOverride": {
@@ -249,7 +245,7 @@
         "hostAliases": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.HostAlias"
+                "type": "object"
             }
         },
         "hostIPC": {
@@ -278,7 +274,7 @@
         "imagePullSecrets": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference"
+                "type": "object"
             }
         },
         "ingress": {
@@ -288,7 +284,6 @@
                     "type": "object"
                 },
                 "defaultBackend": {
-                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.networking.v1.IngressBackend",
                     "type": "object"
                 },
                 "enabled": {
@@ -332,7 +327,7 @@
         "initContainers": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                "type": "object"
             }
         },
         "migrateJob": {
@@ -364,7 +359,7 @@
                 "initContainers": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                        "type": "object"
                     }
                 },
                 "podAnnotations": {
@@ -374,13 +369,12 @@
                     "type": "object"
                 },
                 "resources": {
-                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
                     "type": "object"
                 },
                 "sidecars": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                        "type": "object"
                     }
                 },
                 "ttlSecondsAfterFinished": {
@@ -590,7 +584,6 @@
             "type": "object"
         },
         "podSecurityContext": {
-            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext",
             "type": "object",
             "properties": {
                 "enabled": {
@@ -656,7 +649,6 @@
             "type": "integer"
         },
         "resources": {
-            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
             "type": "object"
         },
         "revisionHistoryLimit": {
@@ -693,7 +685,7 @@
                 "extraPorts": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.ServicePort"
+                        "type": "object"
                     }
                 },
                 "healthCheckNodePort": {
@@ -773,7 +765,7 @@
                 "imagePullSecrets": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference"
+                        "type": "object"
                     }
                 },
                 "labels": {
@@ -813,7 +805,7 @@
                 "initContainers": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                        "type": "object"
                     }
                 },
                 "podAnnotations": {
@@ -823,13 +815,12 @@
                     "type": "object"
                 },
                 "resources": {
-                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
                     "type": "object"
                 },
                 "sidecars": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                        "type": "object"
                     }
                 },
                 "ttlSecondsAfterFinished": {
@@ -847,7 +838,7 @@
         "sidecars": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Container"
+                "type": "object"
             }
         },
         "startupProbe": {
@@ -903,13 +894,13 @@
         "tolerations": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration"
+                "type": "object"
             }
         },
         "topologySpreadConstraints": {
             "type": "array",
             "items": {
-                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.30.0/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint"
+                "type": "object"
             }
         },
         "updateStrategy": {
