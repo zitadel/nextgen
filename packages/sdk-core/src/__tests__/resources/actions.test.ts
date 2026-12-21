@@ -268,6 +268,15 @@ describe("account actions", () => {
     },
   );
 
+  onPage("add() refuses a blank name before any request", async ({ requests }) => {
+    configureZitadel(PROJECT);
+
+    await expect(
+      resourceStore("myPasskeys").actions?.add({ authAttemptId: "att-1", name: " " }),
+    ).rejects.toMatchObject({ code: "E_ZITADEL_ACTION_INVALID_ARGUMENT" });
+    expect(requests).toHaveLength(0);
+  });
+
   onPage("add() refuses an empty authAttemptId", async () => {
     configureZitadel(PROJECT);
 

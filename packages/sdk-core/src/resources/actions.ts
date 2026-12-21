@@ -70,7 +70,7 @@ export interface ZitadelPasskeyActions {
    * @returns The passkey that was added.
    * @throws `ZitadelRuntimeError` with `E_ZITADEL_NO_BROWSER` on a server,
    * `E_ZITADEL_ACTION_NO_PROJECT` before `configureZitadel()`,
-   * `E_ZITADEL_ACTION_INVALID_ARGUMENT` for an empty `authAttemptId`,
+   * `E_ZITADEL_ACTION_INVALID_ARGUMENT` for an empty `authAttemptId` or a blank `name`,
    * `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the browser has no passkey support, returns nothing or
    * the user dismisses it, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, or
    * `E_ZITADEL_ACTION_FAILED` when the server refuses (the `cause` says why).
@@ -268,6 +268,9 @@ export function passkeyActions(): ZitadelPasskeyActions {
   return {
     add: async (options) => {
       needText("authAttemptId", options?.authAttemptId);
+      if (options.name !== undefined) {
+        needText("name", options.name);
+      }
       return write(["listMyPasskeys"], async ({ api, projectId, init }) => {
         if (typeof PublicKeyCredential === "undefined") {
           throw new ZitadelRuntimeError(
