@@ -347,7 +347,11 @@ export async function ensureUnauthenticated(
   const { auth, undecided } = await readAuth(options);
   const decision = decideEnsureUnauthenticated(
     { auth, undecided, url: await requestUrl() },
-    { redirectTo: options.redirectTo, pageUrl: options.pageUrl },
+    {
+      redirectTo: options.redirectTo,
+      basePath: options.basePath ?? (await requestBasePath()),
+      pageUrl: options.pageUrl,
+    },
   );
   if (decision.action === "redirect") {
     const { redirect } = await import("next/navigation");

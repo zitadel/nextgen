@@ -2641,6 +2641,16 @@ export interface ZitadelEnsureUnauthenticatedOptions {
   readonly redirectTo?: string;
 
   /**
+   * The base path that the app is served under, a path that starts with a single `/` and does not end
+   * with one, or `""` for none.
+   *
+   * The check for a page that is its own `redirectTo` ignores it on both paths.
+   *
+   * @defaultValue `""`
+   */
+  readonly basePath?: string;
+
+  /**
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
@@ -2714,6 +2724,12 @@ export function decideEnsureAuthenticated(
   const loginPath = options.loginPath ?? "/login";
   const basePath = options.basePath ?? "";
   assertLoginPath(loginPath);
+  if (basePath !== "") {
+    assertLoginPath(basePath, "basePath");
+    if (basePath.endsWith("/")) {
+      throw new Error(`[zitadel] basePath must not end with "/". Received: "${basePath}".`);
+    }
+  }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
     throw new Error(
@@ -2727,12 +2743,14 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const login = loginRedirectUrl(loginPath, requested);
-  const requestedPage = requested.pathname.startsWith(`${basePath}/`)
-    ? requested.pathname.slice(basePath.length)
-    : requested.pathname;
-  const loginPage = login.pathname.startsWith(`${basePath}/`)
-    ? login.pathname.slice(basePath.length)
-    : login.pathname;
+  const requestedPage =
+    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
+      ? requested.pathname.slice(basePath.length) || "/"
+      : requested.pathname;
+  const loginPage =
+    login.pathname === basePath || login.pathname.startsWith(`${basePath}/`)
+      ? login.pathname.slice(basePath.length) || "/"
+      : login.pathname;
   if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(loginPage)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
@@ -2765,7 +2783,14 @@ export function decideEnsureUnauthenticated(
   options: ZitadelEnsureUnauthenticatedOptions = {},
 ): ZitadelEnsureDecision {
   const redirectTo = options.redirectTo ?? "/";
+  const basePath = options.basePath ?? "";
   assertLoginPath(redirectTo, "redirectTo");
+  if (basePath !== "") {
+    assertLoginPath(basePath, "basePath");
+    if (basePath.endsWith("/")) {
+      throw new Error(`[zitadel] basePath must not end with "/". Received: "${basePath}".`);
+    }
+  }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
     throw new Error(
@@ -2776,12 +2801,20 @@ export function decideEnsureUnauthenticated(
     return { action: "open", auth: input.auth };
   }
   const target = new URL(redirectTo, requested);
-  if (target.origin !== requested.origin || target.pathname.startsWith("//")) {
+  if (target.origin !== new URL(input.url).origin || target.pathname.startsWith("//")) {
     throw new Error(
       `[zitadel] redirectTo must stay on the origin of the request. Received: "${redirectTo}".`,
     );
   }
-  if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(target.pathname)) {
+  const requestedPage =
+    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
+      ? requested.pathname.slice(basePath.length) || "/"
+      : requested.pathname;
+  const targetPage =
+    target.pathname === basePath || target.pathname.startsWith(`${basePath}/`)
+      ? target.pathname.slice(basePath.length) || "/"
+      : target.pathname;
+  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(targetPage)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_REDIRECT_LOOP",
       `ensureUnauthenticated() sent a signed-in visitor to "${redirectTo}" from "${requested.pathname}", so the page is its own redirect target. Set redirectTo to another page.`,

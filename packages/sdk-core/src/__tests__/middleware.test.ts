@@ -2375,6 +2375,21 @@ describe("decideEnsureAuthenticated", () => {
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
   });
 
+  it("finds a sign-in page at the root of the basePath", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/app` },
+        { basePath: "/app", loginPath: "/app" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
+  it("refuses a basePath that does not start with a slash", () => {
+    expect(() => {
+      return decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/a` }, { basePath: "app" });
+    }).toThrow("basePath must be");
+  });
+
   it("does not take a longer path for the basePath", () => {
     expect(
       decideEnsureAuthenticated(
@@ -2453,6 +2468,33 @@ describe("decideEnsureUnauthenticated", () => {
       return decideEnsureUnauthenticated(
         { auth: signedIn, url: `${APP}/login` },
         { redirectTo: "/\t/evil.example" },
+      );
+    }).toThrow("redirectTo must stay on the origin");
+  });
+
+  it("ignores the basePath option when it looks for a page that is its own redirectTo", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/app` },
+        { basePath: "/app" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_REDIRECT_LOOP" }));
+  });
+
+  it("refuses a basePath that ends with a slash", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { basePath: "/app/" },
+      );
+    }).toThrow("basePath must not end");
+  });
+
+  it("compares a redirectTo with the origin of the request, not of the pageUrl", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { pageUrl: "https://other.example/p", redirectTo: "/\t/other.example/x" },
       );
     }).toThrow("redirectTo must stay on the origin");
   });

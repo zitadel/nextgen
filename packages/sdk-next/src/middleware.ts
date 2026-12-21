@@ -392,9 +392,10 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
 
   // Next.js adds the base path to a redirect() target itself, so the render gets the login path without it.
   const { basePath } = req.nextUrl;
-  const renderLoginPath = loginPath.startsWith(`${basePath}/`)
-    ? loginPath.slice(basePath.length)
-    : loginPath;
+  const renderLoginPath =
+    loginPath === basePath || loginPath.startsWith(`${basePath}/`)
+      ? loginPath.slice(basePath.length) || "/"
+      : loginPath;
 
   let response: NextResponse;
   if (auth.isAuthenticated) {
