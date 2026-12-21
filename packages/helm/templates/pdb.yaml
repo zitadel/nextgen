@@ -3,7 +3,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: {{ include "zitadel.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
     {{- with .Values.pdb.labels }}

@@ -913,6 +913,65 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "extra-args",
+			setValues: map[string]string{
+				"container.extraArgs[0]": "--log-level=debug",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Args: assert.Matching[[]string](gomega.ContainElement("--log-level=debug")),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "pod-anti-affinity-preset",
+			setValues: map[string]string{
+				"pod.podAntiAffinityPreset": "hard",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Affinity: assert.AffinityAssertion{
+								PodAntiAffinity: assert.PodAntiAffinityAssertion{
+									RequiredDuringSchedulingIgnoredDuringExecution: assert.Matching[[]assert.PodAffinityTermAssertion](gomega.HaveLen(1)),
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "global-image-registry",
+			setValues: map[string]string{
+				"global.imageRegistry": "registry.example.com",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name:  assert.Some("zitadel"),
+									Image: assert.Matching[string](gomega.HavePrefix("registry.example.com/zitadel/nextgen:")),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "postgres-dsn-ref",
 			setValues: map[string]string{
 				"zitadel.database.host":        "",

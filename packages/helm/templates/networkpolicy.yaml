@@ -3,7 +3,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ include "zitadel.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
     {{- with .Values.networkPolicy.labels }}

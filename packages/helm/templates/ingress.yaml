@@ -3,7 +3,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "zitadel.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
     {{- with .Values.ingress.labels }}
@@ -12,7 +12,7 @@ metadata:
   {{- if or .Values.ingress.annotations .Values.commonAnnotations }}
   annotations:
     {{- with .Values.ingress.annotations }}
-    {{- toYaml . | nindent 4 }}
+    {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 4 }}
     {{- end }}
     {{- with .Values.commonAnnotations }}
     {{- toYaml . | nindent 4 }}
@@ -28,7 +28,7 @@ spec:
   {{- end }}
   rules:
     {{- if .Values.ingress.hostname }}
-    - host: {{ .Values.ingress.hostname | quote }}
+    - host: {{ tpl .Values.ingress.hostname $ | quote }}
       http:
         paths:
           - path: {{ .Values.ingress.path }}
@@ -64,7 +64,7 @@ spec:
   tls:
     {{- if and .Values.ingress.tls .Values.ingress.hostname }}
     - hosts:
-        - {{ .Values.ingress.hostname | quote }}
+        - {{ tpl .Values.ingress.hostname $ | quote }}
       secretName: {{ .Values.ingress.tlsSecretName | default (printf "%s-tls" (include "zitadel.fullname" .)) }}
     {{- end }}
     {{- range .Values.ingress.extraTls }}

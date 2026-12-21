@@ -1,4 +1,4 @@
 {{- range .Values.extraDeploy }}
 ---
-{{ toYaml . }}
+{{ include "zitadel.tplvalue" (dict "value" . "context" $) }}
 {{- end }}

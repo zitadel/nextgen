@@ -221,7 +221,7 @@ Volume for the data directory: the SQLite file lives here.
 {{- define "zitadel.dataVolume" -}}
 - name: data
   persistentVolumeClaim:
-    claimName: {{ include "zitadel.fullname" . }}-data
+    claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "zitadel.fullname" .)) }}
 {{- end }}
 
 {{/*
@@ -280,10 +280,15 @@ Return the image name
 */}}
 {{- define "zitadel.image" -}}
 {{- $tag := .Values.image.tag | default .Chart.AppVersion }}
+{{- $registry := .Values.global.imageRegistry }}
+{{- $repository := .Values.image.repository }}
+{{- if $registry }}
+{{- $repository = printf "%s/%s" $registry (regexReplaceAll "^(localhost|[^/]*[.:][^/]*)/" .Values.image.repository "") }}
+{{- end }}
 {{- if .Values.image.digest }}
-{{- printf "%s:%s@%s" .Values.image.repository $tag .Values.image.digest }}
+{{- printf "%s:%s@%s" $repository $tag .Values.image.digest }}
 {{- else }}
-{{- printf "%s:%s" .Values.image.repository $tag }}
+{{- printf "%s:%s" $repository $tag }}
 {{- end }}
 {{- end }}
 
@@ -295,7 +300,7 @@ hostname, else empty (the server's own default applies).
 {{- if .Values.zitadel.publicBase }}
 {{- .Values.zitadel.publicBase }}
 {{- else if and .Values.ingress.enabled .Values.ingress.hostname }}
-{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) .Values.ingress.hostname }}
+{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) (tpl .Values.ingress.hostname .) }}
 {{- end }}
 {{- end }}
 
@@ -304,7 +309,9 @@ Pod security context: every field of the Kubernetes object, as set under
 pod.securityContext (enabled switches it off).
 */}}
 {{- define "zitadel.podSecurityContext" -}}
-{{- toYaml (omit .Values.pod.securityContext "enabled") }}
+{{- $ctx := omit .Values.pod.securityContext "enabled" }}
+{{- if include "zitadel.openshift" . }}{{ $ctx = omit $ctx "runAsUser" "runAsGroup" "fsGroup" "seccompProfile" }}{{ end }}
+{{- toYaml $ctx }}
 {{- end }}
 
 {{/*
@@ -312,7 +319,9 @@ Container security context: every field of the Kubernetes object, as set
 under container.securityContext (enabled switches it off).
 */}}
 {{- define "zitadel.containerSecurityContext" -}}
-{{- toYaml (omit .Values.container.securityContext "enabled") }}
+{{- $ctx := omit .Values.container.securityContext "enabled" }}
+{{- if include "zitadel.openshift" . }}{{ $ctx = omit $ctx "runAsUser" "runAsGroup" "seccompProfile" }}{{ end }}
+{{- toYaml $ctx }}
 {{- end }}
 
 {{/*
@@ -511,4 +520,70 @@ each from an existing Secret: a setting stays out of the ConfigMap.
       key: {{ $item.ref.key }}
 {{- end }}
 {{- end }}
+{{- end }}
+
+{{/*
+Namespace the resources go in: namespaceOverride, else the release namespace.
+*/}}
+{{- define "zitadel.namespace" -}}
+{{- default .Release.Namespace .Values.namespaceOverride }}
+{{- end }}
+
+{{/*
+True (non-empty) on OpenShift, or when forced: the security contexts then leave
+out the user, group and seccomp fields so the platform assigns them.
+*/}}
+{{- define "zitadel.openshift" -}}
+{{- $mode := .Values.global.compatibility.openshift.adaptSecurityContext }}
+{{- if or (eq $mode "force") (and (eq $mode "auto") (.Capabilities.APIVersions.Has "security.openshift.io/v1/SecurityContextConstraints")) }}true{{ end -}}
+{{- end }}
+
+{{/*
+Image pull secrets: the global ones, then the pod's own.
+*/}}
+{{- define "zitadel.imagePullSecrets" -}}
+{{- with (concat .Values.global.imagePullSecrets .Values.pod.imagePullSecrets) }}
+{{- toYaml . }}
+{{- end }}
+{{- end }}
+
+{{/*
+Render a value that may hold templates: a string, or any YAML structure.
+Takes a dict with value and context.
+*/}}
+{{- define "zitadel.tplvalue" -}}
+{{- if typeIs "string" .value }}
+{{- tpl .value .context }}
+{{- else }}
+{{- tpl (toYaml .value) .context }}
+{{- end }}
+{{- end }}
+
+{{/*
+Pod affinity: the affinity setting as given, else the node and pod presets.
+Takes a dict with ctx (the root) and affinity.
+*/}}
+{{- define "zitadel.affinity" -}}
+{{- $ctx := .ctx -}}
+{{- if .affinity -}}
+{{- toYaml .affinity -}}
+{{- else -}}
+{{- $out := dict -}}
+{{- $p := $ctx.Values.pod -}}
+{{- if and $p.nodeAffinityPreset.type $p.nodeAffinityPreset.key $p.nodeAffinityPreset.values -}}
+{{- $expr := dict "matchExpressions" (list (dict "key" $p.nodeAffinityPreset.key "operator" "In" "values" $p.nodeAffinityPreset.values)) -}}
+{{- if eq $p.nodeAffinityPreset.type "hard" -}}
+{{- $_ := set $out "nodeAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (dict "nodeSelectorTerms" (list $expr))) -}}
+{{- else if eq $p.nodeAffinityPreset.type "soft" -}}
+{{- $_ := set $out "nodeAffinity" (dict "preferredDuringSchedulingIgnoredDuringExecution" (list (dict "weight" 1 "preference" $expr))) -}}
+{{- end -}}
+{{- end -}}
+{{- $term := dict "labelSelector" (dict "matchLabels" (include "zitadel.server.selectorLabels" $ctx | fromYaml)) "topologyKey" "kubernetes.io/hostname" -}}
+{{- if eq $p.podAntiAffinityPreset "hard" -}}
+{{- $_ := set $out "podAntiAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list $term)) -}}
+{{- else if eq $p.podAntiAffinityPreset "soft" -}}
+{{- $_ := set $out "podAntiAffinity" (dict "preferredDuringSchedulingIgnoredDuringExecution" (list (dict "weight" 1 "podAffinityTerm" $term))) -}}
+{{- end -}}
+{{- if $out }}{{ toYaml $out }}{{ end -}}
+{{- end -}}
 {{- end }}

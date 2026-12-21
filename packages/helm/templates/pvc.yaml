@@ -1,9 +1,9 @@
-{{- if include "zitadel.standalone" . }}
+{{- if and (include "zitadel.standalone" .) (not .Values.persistence.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "zitadel.fullname" . }}-data
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
     {{- with .Values.persistence.labels }}

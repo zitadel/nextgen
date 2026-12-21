@@ -221,6 +221,7 @@ Kubernetes: `>= 1.30.0-0`
 | container.customLivenessProbe | object | `{}` |  |
 | container.customReadinessProbe | object | `{}` |  |
 | container.customStartupProbe | object | `{}` |  |
+| container.extraArgs | list | `[]` |  |
 | container.extraEnvVars | list | `[]` |  |
 | container.extraEnvVarsCM | string | `""` |  |
 | container.extraEnvVarsSecret | string | `""` |  |
@@ -272,6 +273,9 @@ Kubernetes: `>= 1.30.0-0`
 | diagnosticMode.enabled | bool | `false` |  |
 | extraDeploy | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
+| global.compatibility.openshift.adaptSecurityContext | string | `"auto"` |  |
+| global.imagePullSecrets | list | `[]` |  |
+| global.imageRegistry | string | `""` |  |
 | httpRoute.annotations | object | `{}` |  |
 | httpRoute.enabled | bool | `false` |  |
 | httpRoute.filters | list | `[]` |  |
@@ -303,6 +307,11 @@ Kubernetes: `>= 1.30.0-0`
 | masterkeySecret.annotations | object | `{}` |  |
 | masterkeySecret.labels | object | `{}` |  |
 | metrics.enabled | bool | `false` |  |
+| metrics.prometheusRule.annotations | object | `{}` |  |
+| metrics.prometheusRule.enabled | bool | `false` |  |
+| metrics.prometheusRule.groups | list | `[]` |  |
+| metrics.prometheusRule.labels | object | `{}` |  |
+| metrics.prometheusRule.namespace | string | `""` |  |
 | metrics.serviceMonitor.annotations | object | `{}` |  |
 | metrics.serviceMonitor.attachMetadata | object | `{}` |  |
 | metrics.serviceMonitor.authorization | object | `{}` |  |
@@ -367,6 +376,7 @@ Kubernetes: `>= 1.30.0-0`
 | migrateJob.tolerations | list | `[]` |  |
 | migrateJob.ttlSecondsAfterFinished | string | `""` |  |
 | nameOverride | string | `""` |  |
+| namespaceOverride | string | `""` |  |
 | networkPolicy.allowExternal | bool | `true` |  |
 | networkPolicy.allowExternalEgress | bool | `true` |  |
 | networkPolicy.annotations | object | `{}` |  |
@@ -386,6 +396,7 @@ Kubernetes: `>= 1.30.0-0`
 | persistence.annotations | object | `{}` |  |
 | persistence.dataSource | object | `{}` |  |
 | persistence.dataSourceRef | object | `{}` |  |
+| persistence.existingClaim | string | `""` |  |
 | persistence.labels | object | `{}` |  |
 | persistence.selector | object | `{}` |  |
 | persistence.size | string | `"1Gi"` |  |
@@ -408,8 +419,12 @@ Kubernetes: `>= 1.30.0-0`
 | pod.imagePullSecrets | list | `[]` |  |
 | pod.initContainers | list | `[]` |  |
 | pod.labels | object | `{}` |  |
+| pod.nodeAffinityPreset.key | string | `""` |  |
+| pod.nodeAffinityPreset.type | string | `""` |  |
+| pod.nodeAffinityPreset.values | list | `[]` |  |
 | pod.nodeSelector | object | `{}` |  |
 | pod.os | object | `{}` |  |
+| pod.podAntiAffinityPreset | string | `""` |  |
 | pod.preemptionPolicy | string | `""` |  |
 | pod.priorityClassName | string | `""` |  |
 | pod.readinessGates | list | `[]` |  |
@@ -429,6 +444,15 @@ Kubernetes: `>= 1.30.0-0`
 | pod.terminationGracePeriodSeconds | string | `""` |  |
 | pod.tolerations | list | `[]` |  |
 | pod.topologySpreadConstraints | list | `[]` |  |
+| route.annotations | object | `{}` |  |
+| route.enabled | bool | `false` |  |
+| route.host | string | `""` |  |
+| route.labels | object | `{}` |  |
+| route.path | string | `""` |  |
+| route.tls.insecureEdgeTerminationPolicy | string | `"Redirect"` |  |
+| route.tls.termination | string | `"edge"` |  |
+| route.weight | int | `100` |  |
+| route.wildcardPolicy | string | `"None"` |  |
 | seedJob.activeDeadlineSeconds | int | `300` |  |
 | seedJob.affinity | object | `{}` |  |
 | seedJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |

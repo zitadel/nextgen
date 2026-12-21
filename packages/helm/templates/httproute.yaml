@@ -4,7 +4,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: {{ $fullName }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
     {{- with .Values.httpRoute.labels }}

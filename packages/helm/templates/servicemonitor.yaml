@@ -6,7 +6,7 @@ metadata:
   {{- if .Values.metrics.serviceMonitor.namespace }}
   namespace: {{ .Values.metrics.serviceMonitor.namespace }}
   {{- else }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   {{- end }}
   labels:
     {{- include "zitadel.labels" . | nindent 4 }}
@@ -146,6 +146,6 @@ spec:
   {{- else }}
   namespaceSelector:
     matchNames:
-      - {{ .Release.Namespace }}
+      - {{ (include "zitadel.namespace" $) }}
   {{- end }}
 {{- end }}

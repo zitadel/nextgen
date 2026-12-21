@@ -84,6 +84,9 @@
                 "customStartupProbe": {
                     "type": "object"
                 },
+                "extraArgs": {
+                    "type": "array"
+                },
                 "extraEnvVars": {
                     "type": "array",
                     "items": {
@@ -315,6 +318,30 @@
         "fullnameOverride": {
             "type": "string"
         },
+        "global": {
+            "type": "object",
+            "properties": {
+                "compatibility": {
+                    "type": "object",
+                    "properties": {
+                        "openshift": {
+                            "type": "object",
+                            "properties": {
+                                "adaptSecurityContext": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "imagePullSecrets": {
+                    "type": "array"
+                },
+                "imageRegistry": {
+                    "type": "string"
+                }
+            }
+        },
         "httpRoute": {
             "type": "object",
             "properties": {
@@ -439,6 +466,26 @@
             "properties": {
                 "enabled": {
                     "type": "boolean"
+                },
+                "prometheusRule": {
+                    "type": "object",
+                    "properties": {
+                        "annotations": {
+                            "type": "object"
+                        },
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "groups": {
+                            "type": "array"
+                        },
+                        "labels": {
+                            "type": "object"
+                        },
+                        "namespace": {
+                            "type": "string"
+                        }
+                    }
                 },
                 "serviceMonitor": {
                     "type": "object",
@@ -713,6 +760,9 @@
         "nameOverride": {
             "type": "string"
         },
+        "namespaceOverride": {
+            "type": "string"
+        },
         "networkPolicy": {
             "type": "object",
             "properties": {
@@ -793,6 +843,9 @@
                 },
                 "dataSourceRef": {
                     "type": "object"
+                },
+                "existingClaim": {
+                    "type": "string"
                 },
                 "labels": {
                     "type": "object"
@@ -885,11 +938,28 @@
                 "labels": {
                     "type": "object"
                 },
+                "nodeAffinityPreset": {
+                    "type": "object",
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "type": {
+                            "type": "string"
+                        },
+                        "values": {
+                            "type": "array"
+                        }
+                    }
+                },
                 "nodeSelector": {
                     "type": "object"
                 },
                 "os": {
                     "type": "object"
+                },
+                "podAntiAffinityPreset": {
+                    "type": "string"
                 },
                 "preemptionPolicy": {
                     "type": "string"
@@ -970,6 +1040,43 @@
                     "items": {
                         "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.TopologySpreadConstraint"
                     }
+                }
+            }
+        },
+        "route": {
+            "type": "object",
+            "properties": {
+                "annotations": {
+                    "type": "object"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "labels": {
+                    "type": "object"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "tls": {
+                    "type": "object",
+                    "properties": {
+                        "insecureEdgeTerminationPolicy": {
+                            "type": "string"
+                        },
+                        "termination": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "weight": {
+                    "type": "integer"
+                },
+                "wildcardPolicy": {
+                    "type": "string"
                 }
             }
         },

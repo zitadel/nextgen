@@ -1,5 +1,18 @@
 ## @section Common parameters
 
+# Settings shared with other charts in the same release.
+global:
+  # Registry host that replaces the one at the start of image.repository.
+  imageRegistry: ""
+  # Pull secrets for every pod, before pod.imagePullSecrets.
+  imagePullSecrets: []
+  compatibility:
+    openshift:
+      # Leave the user, group and seccomp fields out of the security contexts so
+      # OpenShift assigns them: auto detects OpenShift, force always does, disabled never.
+      adaptSecurityContext: auto
+# Namespace for every resource; the release namespace when empty.
+namespaceOverride: ""
 nameOverride: ""
 fullnameOverride: ""
 commonLabels: {}
@@ -322,6 +335,8 @@ zitadel:
 # The volume for the SQLite file of a standalone install (no external
 # database). Ignored when zitadel.database.host or zitadel.database.dsnRef is set.
 persistence:
+  # Use this existing claim instead of creating one.
+  existingClaim: ""
   size: 1Gi
   storageClass: ""
   accessModes:
@@ -411,6 +426,13 @@ pod:
   readinessGates: []
   schedulingGates: []
   resourceClaims: []
+  # Spread replicas over nodes: soft prefers, hard requires. Ignored when affinity is set.
+  podAntiAffinityPreset: ""
+  # Prefer or require nodes by label: type soft or hard, one label key, its values.
+  nodeAffinityPreset:
+    type: ""
+    key: ""
+    values: []
   # Resources for the whole pod (Kubernetes 1.34 and later). The container
   # requests and limits below still apply.
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -437,6 +459,8 @@ container:
   # --migrate, --require-schema, --seed=false and --user-file are not added.
   command: []
   args: []
+  # Arguments added after the ones the chart generates.
+  extraArgs: []
   # Port the server listens on (server.address). The Service, the probes and the
   # container port follow it.
   ports:
@@ -676,6 +700,21 @@ httpRoute:
   filters: []
   timeouts: {}
 
+## @section OpenShift Route
+
+# A Route for OpenShift, in place of an Ingress.
+route:
+  enabled: false
+  host: ""
+  path: ""
+  weight: 100
+  wildcardPolicy: None
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  annotations: {}
+  labels: {}
+
 ## @section Network policy
 
 networkPolicy:
@@ -754,6 +793,15 @@ vpa:
 # zitadel.config).
 metrics:
   enabled: false
+  # Alerting rules for the Prometheus Operator.
+  prometheusRule:
+    enabled: false
+    # Namespace of the rule; the release namespace when empty.
+    namespace: ""
+    labels: {}
+    annotations: {}
+    # Rule groups, as in the PrometheusRule spec.
+    groups: []
   serviceMonitor:
     enabled: false
     namespace: ""

@@ -3,7 +3,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ include "zitadel.fullname" . }}-migrate
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.migrate.labels" . | nindent 4 }}
     {{- with .Values.migrateJob.labels }}
@@ -55,9 +55,9 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      {{- with .Values.pod.imagePullSecrets }}
+      {{- with (include "zitadel.imagePullSecrets" .) }}
       imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
+        {{- . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.pod.automountServiceAccountToken }}
@@ -145,7 +145,7 @@ spec:
               value: /etc/zitadel/db-certs/tls.key
             {{- end }}
             {{- with .Values.container.extraEnvVars }}
-            {{- toYaml . | nindent 12 }}
+            {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 12 }}
             {{- end }}
           {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
           envFrom:

@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "zitadel.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.server.labels" . | nindent 4 }}
     {{- with .Values.deployment.labels }}
@@ -60,9 +60,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      {{- with .Values.pod.imagePullSecrets }}
+      {{- with (include "zitadel.imagePullSecrets" .) }}
       imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
+        {{- . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.pod.automountServiceAccountToken }}
@@ -145,6 +145,9 @@ spec:
             {{- if include "zitadel.userFilesOnServer" . }}
             {{- include "zitadel.userFileArgs" . | nindent 12 }}
             {{- end }}
+            {{- with .Values.container.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- if .Values.container.securityContext.enabled }}
           securityContext:
@@ -177,7 +180,7 @@ spec:
               value: /etc/zitadel/db-certs/tls.key
             {{- end }}
             {{- with .Values.container.extraEnvVars }}
-            {{- toYaml . | nindent 12 }}
+            {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 12 }}
             {{- end }}
           {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
           envFrom:
@@ -250,6 +253,8 @@ spec:
             - name: config
               mountPath: /etc/nextgen
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
             {{- if include "zitadel.standalone" . }}
             - name: data
               mountPath: {{ include "zitadel.dataDir" . }}
@@ -286,6 +291,8 @@ spec:
         - name: config
           configMap:
             name: {{ include "zitadel.configmapName" . }}
+        - name: tmp
+          emptyDir: {}
         {{- if include "zitadel.standalone" . }}
         {{- include "zitadel.dataVolume" . | nindent 8 }}
         {{- end }}
@@ -315,9 +322,9 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.pod.affinity }}
+      {{- with (include "zitadel.affinity" (dict "ctx" . "affinity" .Values.pod.affinity)) }}
       affinity:
-        {{- toYaml . | nindent 8 }}
+        {{- . | nindent 8 }}
       {{- end }}
       {{- with .Values.pod.tolerations }}
       tolerations:
