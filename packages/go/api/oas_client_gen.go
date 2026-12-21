@@ -108,7 +108,7 @@ type Invoker interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -150,7 +150,7 @@ type Invoker interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -348,7 +348,7 @@ type Invoker interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -691,7 +691,7 @@ type Invoker interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -842,7 +842,7 @@ type Invoker interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1061,7 +1061,7 @@ type Invoker interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -4646,7 +4646,7 @@ type Invoker interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -4728,7 +4728,7 @@ type Invoker interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -5528,7 +5528,7 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -5689,7 +5689,7 @@ func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildRel
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -7253,7 +7253,7 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -8984,7 +8984,7 @@ func (c *Client) sendCreatePlatformAuthAttemptChallenge(ctx context.Context, req
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -9515,7 +9515,7 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -10812,7 +10812,7 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -44632,7 +44632,7 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -44858,7 +44858,7 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new

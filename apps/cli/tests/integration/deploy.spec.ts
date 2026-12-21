@@ -237,7 +237,7 @@ describe("deploy", () => {
         ["deploy", (app: ScaffoldedApp) => app.deploy()],
         ["deploy --dry-run", (app: ScaffoldedApp) => app.deployDryRun()],
       ])(
-        "warns without asking about a route mfa_enabled would refuse on %s",
+        "warns without asking about a route mfa_enforced would refuse on %s",
         async (_name, run) => {
           const app = await aSetUpApp(["--preset", "password-passkey"]);
           await app.requireMfa();
