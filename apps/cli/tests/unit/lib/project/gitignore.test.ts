@@ -17,6 +17,13 @@ const NUXT = "# Local env files\n.env\n.env.*\n!.env.example\n";
 /** The whole `.gitignore` of the SolidStart template `create-solid` takes. */
 const SOLID_START = ".env\n!.env.example\n";
 
+/** The `.gitignore` of Astro's basics example, which ignores the `.env` and `.env.production` files. */
+const ASTRO =
+  "# build output\ndist/\n\n# generated types\n.astro/\n\n# dependencies\nnode_modules/\n\n# logs\nnpm-debug.log*\nyarn-debug.log*\nyarn-error.log*\npnpm-debug.log*\n\n# environment variables\n.env\n.env.production\n\n# macOS-specific files\n.DS_Store\n\n# jetbrains setting folder\n.idea/\n";
+
+/** The `.gitignore` of Remix's starter template, which ignores no env file. */
+const REMIX = "node_modules/\ndb/*.sqlite\ntmp/\n.DS_Store\n";
+
 /** The env lines `create-next-app` writes. */
 const NEXT = "# env files (can opt-in for committing if needed)\n.env*\n";
 
@@ -47,6 +54,8 @@ const SHAPES = [
   ["Vite", VITE],
   ["Qwik City", QWIK_ROUTER],
   ["Angular", ANGULAR],
+  ["Astro", ASTRO],
+  ["Remix", REMIX],
   ["an older setup", AN_OLDER_SETUP],
   ["an app already set up", ALREADY_SET_UP],
   ["a customer's own", A_CUSTOMERS_OWN],

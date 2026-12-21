@@ -5,9 +5,9 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeTestSession } from "@/test/session.fixture";
-import { createAppRouter } from "../router";
-import { _resetRuntimeForTesting, _setRuntimeForTesting } from "../runtime/runtime";
-import { THEME_STORAGE_KEY } from "../theme";
+import { createAppRouter } from "@/router";
+import { _resetRuntimeForTesting, _setRuntimeForTesting } from "@/runtime/runtime";
+import { THEME_STORAGE_KEY } from "@/theme";
 import { server } from "@/test/msw";
 
 /**

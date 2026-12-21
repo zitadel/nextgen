@@ -56,7 +56,7 @@ Reading the session is a hook, and doing something with it is a function. Every 
 
 On a server, and in a component while it hydrates, every hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
 
-A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. Enforce access on the server as well. Angular has ready-made guards: see [Protect routes](/docs/sdks/angular#protect-routes).
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. Enforce access on the server as well. Angular, Vue and React have ready-made guards: see [Protect routes](/docs/sdks/angular#protect-routes), [Vue](/docs/sdks/vue#protect-routes) and [React](/docs/sdks/react#protect-routes).
 
 The server frameworks also have a server helper for checking the session in server code. Each SDK's hook page names it.
 

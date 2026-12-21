@@ -13222,9 +13222,10 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens,
-// except that a session ended by a passkey removal names `passkey_removed`. When setting a person's
-// password or removing a passkey ended their personal access tokens, one event stands for all of them
-// and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// except that a session ended by a passkey removal names `passkey_removed`, and one ended by an
+// identity unlink names `identity_unlinked`. When setting a person's password or removing a passkey
+// ended their personal access tokens, one event stands for all of them and says so. When a refresh
+// grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
@@ -13235,7 +13236,9 @@ type AuthTokenRevokedPayload struct {
 	// `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 	// endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
-	// sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
+	// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
+	// provider account, which ended their personal access tokens for the project that issues them. Absent
+	// for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13281,7 +13284,9 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 // endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
-// sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
+// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
+// provider account, which ended their personal access tokens for the project that issues them. Absent
+// for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
@@ -13292,6 +13297,7 @@ const (
 	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
 	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonIdentityUnlinked AuthTokenRevokedPayloadReason = "identity_unlinked"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -13304,6 +13310,7 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonAdminRevoked,
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
+		AuthTokenRevokedPayloadReasonIdentityUnlinked,
 	}
 }
 
@@ -13323,6 +13330,8 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13352,6 +13361,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -23605,6 +23617,528 @@ func (s *ConnectionIdentityLinkCreatedPayload) SetConnectionID(val string) {
 
 // SetUserID sets the value of UserID.
 func (s *ConnectionIdentityLinkCreatedPayload) SetUserID(val string) {
+	s.UserID = val
+}
+
+// Merged schema.
+// Ref: #
+type ConnectionIdentityLinkDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ConnectionIdentityLinkDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilConnectionIdentityLinkDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptConnectionIdentityLinkDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                           `json:"delegation_id"`
+	Grantor        OptString                                           `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                         `json:"correlation_id"`
+	Metadata      OptEventMetadata                     `json:"metadata"`
+	Payload       ConnectionIdentityLinkDeletedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ConnectionIdentityLinkDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ConnectionIdentityLinkDeletedEvent) GetCategory() ConnectionIdentityLinkDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ConnectionIdentityLinkDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ConnectionIdentityLinkDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ConnectionIdentityLinkDeletedEvent) GetActorType() OptNilConnectionIdentityLinkDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ConnectionIdentityLinkDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ConnectionIdentityLinkDeletedEvent) GetDelegationType() OptConnectionIdentityLinkDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ConnectionIdentityLinkDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ConnectionIdentityLinkDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ConnectionIdentityLinkDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ConnectionIdentityLinkDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ConnectionIdentityLinkDeletedEvent) GetPayload() ConnectionIdentityLinkDeletedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ConnectionIdentityLinkDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ConnectionIdentityLinkDeletedEvent) SetCategory(val ConnectionIdentityLinkDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ConnectionIdentityLinkDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ConnectionIdentityLinkDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ConnectionIdentityLinkDeletedEvent) SetActorType(val OptNilConnectionIdentityLinkDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ConnectionIdentityLinkDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ConnectionIdentityLinkDeletedEvent) SetDelegationType(val OptConnectionIdentityLinkDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ConnectionIdentityLinkDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ConnectionIdentityLinkDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ConnectionIdentityLinkDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ConnectionIdentityLinkDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ConnectionIdentityLinkDeletedEvent) SetPayload(val ConnectionIdentityLinkDeletedPayload) {
+	s.Payload = val
+}
+
+type ConnectionIdentityLinkDeletedEventActorType string
+
+const (
+	ConnectionIdentityLinkDeletedEventActorTypeHuman   ConnectionIdentityLinkDeletedEventActorType = "human"
+	ConnectionIdentityLinkDeletedEventActorTypeService ConnectionIdentityLinkDeletedEventActorType = "service"
+	ConnectionIdentityLinkDeletedEventActorTypeSystem  ConnectionIdentityLinkDeletedEventActorType = "system"
+	ConnectionIdentityLinkDeletedEventActorTypeAgent   ConnectionIdentityLinkDeletedEventActorType = "agent"
+)
+
+// AllValues returns all ConnectionIdentityLinkDeletedEventActorType values.
+func (ConnectionIdentityLinkDeletedEventActorType) AllValues() []ConnectionIdentityLinkDeletedEventActorType {
+	return []ConnectionIdentityLinkDeletedEventActorType{
+		ConnectionIdentityLinkDeletedEventActorTypeHuman,
+		ConnectionIdentityLinkDeletedEventActorTypeService,
+		ConnectionIdentityLinkDeletedEventActorTypeSystem,
+		ConnectionIdentityLinkDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventActorTypeService:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkDeletedEventActorType(data) {
+	case ConnectionIdentityLinkDeletedEventActorTypeHuman:
+		*s = ConnectionIdentityLinkDeletedEventActorTypeHuman
+		return nil
+	case ConnectionIdentityLinkDeletedEventActorTypeService:
+		*s = ConnectionIdentityLinkDeletedEventActorTypeService
+		return nil
+	case ConnectionIdentityLinkDeletedEventActorTypeSystem:
+		*s = ConnectionIdentityLinkDeletedEventActorTypeSystem
+		return nil
+	case ConnectionIdentityLinkDeletedEventActorTypeAgent:
+		*s = ConnectionIdentityLinkDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ConnectionIdentityLinkDeletedEventCategory string
+
+const (
+	ConnectionIdentityLinkDeletedEventCategoryRequest ConnectionIdentityLinkDeletedEventCategory = "request"
+	ConnectionIdentityLinkDeletedEventCategoryAuth    ConnectionIdentityLinkDeletedEventCategory = "auth"
+	ConnectionIdentityLinkDeletedEventCategorySession ConnectionIdentityLinkDeletedEventCategory = "session"
+	ConnectionIdentityLinkDeletedEventCategoryAdmin   ConnectionIdentityLinkDeletedEventCategory = "admin"
+	ConnectionIdentityLinkDeletedEventCategoryEntity  ConnectionIdentityLinkDeletedEventCategory = "entity"
+	ConnectionIdentityLinkDeletedEventCategorySignal  ConnectionIdentityLinkDeletedEventCategory = "signal"
+	ConnectionIdentityLinkDeletedEventCategoryPolicy  ConnectionIdentityLinkDeletedEventCategory = "policy"
+	ConnectionIdentityLinkDeletedEventCategoryAuthz   ConnectionIdentityLinkDeletedEventCategory = "authz"
+)
+
+// AllValues returns all ConnectionIdentityLinkDeletedEventCategory values.
+func (ConnectionIdentityLinkDeletedEventCategory) AllValues() []ConnectionIdentityLinkDeletedEventCategory {
+	return []ConnectionIdentityLinkDeletedEventCategory{
+		ConnectionIdentityLinkDeletedEventCategoryRequest,
+		ConnectionIdentityLinkDeletedEventCategoryAuth,
+		ConnectionIdentityLinkDeletedEventCategorySession,
+		ConnectionIdentityLinkDeletedEventCategoryAdmin,
+		ConnectionIdentityLinkDeletedEventCategoryEntity,
+		ConnectionIdentityLinkDeletedEventCategorySignal,
+		ConnectionIdentityLinkDeletedEventCategoryPolicy,
+		ConnectionIdentityLinkDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategorySession:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategorySignal:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkDeletedEventCategory(data) {
+	case ConnectionIdentityLinkDeletedEventCategoryRequest:
+		*s = ConnectionIdentityLinkDeletedEventCategoryRequest
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategoryAuth:
+		*s = ConnectionIdentityLinkDeletedEventCategoryAuth
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategorySession:
+		*s = ConnectionIdentityLinkDeletedEventCategorySession
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategoryAdmin:
+		*s = ConnectionIdentityLinkDeletedEventCategoryAdmin
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategoryEntity:
+		*s = ConnectionIdentityLinkDeletedEventCategoryEntity
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategorySignal:
+		*s = ConnectionIdentityLinkDeletedEventCategorySignal
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategoryPolicy:
+		*s = ConnectionIdentityLinkDeletedEventCategoryPolicy
+		return nil
+	case ConnectionIdentityLinkDeletedEventCategoryAuthz:
+		*s = ConnectionIdentityLinkDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ConnectionIdentityLinkDeletedEventDelegationType string
+
+const (
+	ConnectionIdentityLinkDeletedEventDelegationTypeDirect    ConnectionIdentityLinkDeletedEventDelegationType = "direct"
+	ConnectionIdentityLinkDeletedEventDelegationTypeDelegated ConnectionIdentityLinkDeletedEventDelegationType = "delegated"
+	ConnectionIdentityLinkDeletedEventDelegationTypePatShared ConnectionIdentityLinkDeletedEventDelegationType = "pat_shared"
+	ConnectionIdentityLinkDeletedEventDelegationTypeExchanged ConnectionIdentityLinkDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ConnectionIdentityLinkDeletedEventDelegationType values.
+func (ConnectionIdentityLinkDeletedEventDelegationType) AllValues() []ConnectionIdentityLinkDeletedEventDelegationType {
+	return []ConnectionIdentityLinkDeletedEventDelegationType{
+		ConnectionIdentityLinkDeletedEventDelegationTypeDirect,
+		ConnectionIdentityLinkDeletedEventDelegationTypeDelegated,
+		ConnectionIdentityLinkDeletedEventDelegationTypePatShared,
+		ConnectionIdentityLinkDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkDeletedEventDelegationType(data) {
+	case ConnectionIdentityLinkDeletedEventDelegationTypeDirect:
+		*s = ConnectionIdentityLinkDeletedEventDelegationTypeDirect
+		return nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypeDelegated:
+		*s = ConnectionIdentityLinkDeletedEventDelegationTypeDelegated
+		return nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypePatShared:
+		*s = ConnectionIdentityLinkDeletedEventDelegationTypePatShared
+		return nil
+	case ConnectionIdentityLinkDeletedEventDelegationTypeExchanged:
+		*s = ConnectionIdentityLinkDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `connection.identity_link.deleted`, sent when a person unlinks a provider account from
+// their user. The link ID is the event's `entity_id`. The provider's subject and claims are never
+// included.
+// Ref: #
+type ConnectionIdentityLinkDeletedPayload struct {
+	// The IdP connection the account signed in through.
+	ConnectionID string `json:"connection_id"`
+	// The user the provider account was linked to.
+	UserID string `json:"user_id"`
+}
+
+// GetConnectionID returns the value of ConnectionID.
+func (s *ConnectionIdentityLinkDeletedPayload) GetConnectionID() string {
+	return s.ConnectionID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionIdentityLinkDeletedPayload) GetUserID() string {
+	return s.UserID
+}
+
+// SetConnectionID sets the value of ConnectionID.
+func (s *ConnectionIdentityLinkDeletedPayload) SetConnectionID(val string) {
+	s.ConnectionID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionIdentityLinkDeletedPayload) SetUserID(val string) {
 	s.UserID = val
 }
 
@@ -35591,6 +36125,355 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// DeleteMyIdentityLinkBadRequest represents sum type.
+type DeleteMyIdentityLinkBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       DeleteMyIdentityLinkBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// DeleteMyIdentityLinkBadRequestType is oneOf type of DeleteMyIdentityLinkBadRequest.
+type DeleteMyIdentityLinkBadRequestType string
+
+// Possible values for DeleteMyIdentityLinkBadRequestType.
+const (
+	EvtInvalidDeleteMyIdentityLinkBadRequest DeleteMyIdentityLinkBadRequestType = "evt.invalid"
+	ReqInvalidDeleteMyIdentityLinkBadRequest DeleteMyIdentityLinkBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether DeleteMyIdentityLinkBadRequest is EvtInvalid.
+func (s DeleteMyIdentityLinkBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteMyIdentityLinkBadRequest
+}
+
+// IsReqInvalid reports whether DeleteMyIdentityLinkBadRequest is ReqInvalid.
+func (s DeleteMyIdentityLinkBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteMyIdentityLinkBadRequest
+}
+
+// SetEvtInvalid sets DeleteMyIdentityLinkBadRequest to EvtInvalid.
+func (s *DeleteMyIdentityLinkBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteMyIdentityLinkBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteMyIdentityLinkBadRequest is EvtInvalid.
+func (s DeleteMyIdentityLinkBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteMyIdentityLinkBadRequest returns new DeleteMyIdentityLinkBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteMyIdentityLinkBadRequest(v EvtInvalid) DeleteMyIdentityLinkBadRequest {
+	var s DeleteMyIdentityLinkBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteMyIdentityLinkBadRequest to ReqInvalid.
+func (s *DeleteMyIdentityLinkBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteMyIdentityLinkBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteMyIdentityLinkBadRequest is ReqInvalid.
+func (s DeleteMyIdentityLinkBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteMyIdentityLinkBadRequest returns new DeleteMyIdentityLinkBadRequest from ReqInvalid.
+func NewReqInvalidDeleteMyIdentityLinkBadRequest(v ReqInvalid) DeleteMyIdentityLinkBadRequest {
+	var s DeleteMyIdentityLinkBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*DeleteMyIdentityLinkBadRequest) deleteMyIdentityLinkRes()         {}
+func (*DeleteMyIdentityLinkBadRequest) deleteMyPlatformIdentityLinkRes() {}
+
+// DeleteMyIdentityLinkConflict represents sum type.
+type DeleteMyIdentityLinkConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 DeleteMyIdentityLinkConflictType
+	UserLastSignInMethod UserLastSignInMethod
+}
+
+// DeleteMyIdentityLinkConflictType is oneOf type of DeleteMyIdentityLinkConflict.
+type DeleteMyIdentityLinkConflictType string
+
+// Possible values for DeleteMyIdentityLinkConflictType.
+const (
+	UserLastSignInMethodDeleteMyIdentityLinkConflict DeleteMyIdentityLinkConflictType = "user.last_sign_in_method"
+)
+
+// IsUserLastSignInMethod reports whether DeleteMyIdentityLinkConflict is UserLastSignInMethod.
+func (s DeleteMyIdentityLinkConflict) IsUserLastSignInMethod() bool {
+	return s.Type == UserLastSignInMethodDeleteMyIdentityLinkConflict
+}
+
+// SetUserLastSignInMethod sets DeleteMyIdentityLinkConflict to UserLastSignInMethod.
+func (s *DeleteMyIdentityLinkConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
+	s.Type = UserLastSignInMethodDeleteMyIdentityLinkConflict
+	s.UserLastSignInMethod = v
+}
+
+// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if DeleteMyIdentityLinkConflict is UserLastSignInMethod.
+func (s DeleteMyIdentityLinkConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
+	if !s.IsUserLastSignInMethod() {
+		return v, false
+	}
+	return s.UserLastSignInMethod, true
+}
+
+// NewUserLastSignInMethodDeleteMyIdentityLinkConflict returns new DeleteMyIdentityLinkConflict from UserLastSignInMethod.
+func NewUserLastSignInMethodDeleteMyIdentityLinkConflict(v UserLastSignInMethod) DeleteMyIdentityLinkConflict {
+	var s DeleteMyIdentityLinkConflict
+	s.SetUserLastSignInMethod(v)
+	return s
+}
+
+func (*DeleteMyIdentityLinkConflict) deleteMyIdentityLinkRes()         {}
+func (*DeleteMyIdentityLinkConflict) deleteMyPlatformIdentityLinkRes() {}
+
+// DeleteMyIdentityLinkForbidden represents sum type.
+type DeleteMyIdentityLinkForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                DeleteMyIdentityLinkForbiddenType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	SessProjectMismatch SessProjectMismatch
+	UserRootProtected   UserRootProtected
+	UserSignInRequired  UserSignInRequired
+}
+
+// DeleteMyIdentityLinkForbiddenType is oneOf type of DeleteMyIdentityLinkForbidden.
+type DeleteMyIdentityLinkForbiddenType string
+
+// Possible values for DeleteMyIdentityLinkForbiddenType.
+const (
+	AuthCsrfInvalidDeleteMyIdentityLinkForbidden     DeleteMyIdentityLinkForbiddenType = "auth.csrf_invalid"
+	SessProjectMismatchDeleteMyIdentityLinkForbidden DeleteMyIdentityLinkForbiddenType = "sess.project_mismatch"
+	UserRootProtectedDeleteMyIdentityLinkForbidden   DeleteMyIdentityLinkForbiddenType = "user.root_protected"
+	UserSignInRequiredDeleteMyIdentityLinkForbidden  DeleteMyIdentityLinkForbiddenType = "user.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteMyIdentityLinkForbidden is AuthCsrfInvalid.
+func (s DeleteMyIdentityLinkForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteMyIdentityLinkForbidden
+}
+
+// IsSessProjectMismatch reports whether DeleteMyIdentityLinkForbidden is SessProjectMismatch.
+func (s DeleteMyIdentityLinkForbidden) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchDeleteMyIdentityLinkForbidden
+}
+
+// IsUserRootProtected reports whether DeleteMyIdentityLinkForbidden is UserRootProtected.
+func (s DeleteMyIdentityLinkForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteMyIdentityLinkForbidden
+}
+
+// IsUserSignInRequired reports whether DeleteMyIdentityLinkForbidden is UserSignInRequired.
+func (s DeleteMyIdentityLinkForbidden) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredDeleteMyIdentityLinkForbidden
+}
+
+// SetAuthCsrfInvalid sets DeleteMyIdentityLinkForbidden to AuthCsrfInvalid.
+func (s *DeleteMyIdentityLinkForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteMyIdentityLinkForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteMyIdentityLinkForbidden is AuthCsrfInvalid.
+func (s DeleteMyIdentityLinkForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteMyIdentityLinkForbidden(v AuthCsrfInvalid) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets DeleteMyIdentityLinkForbidden to SessProjectMismatch.
+func (s *DeleteMyIdentityLinkForbidden) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchDeleteMyIdentityLinkForbidden
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if DeleteMyIdentityLinkForbidden is SessProjectMismatch.
+func (s DeleteMyIdentityLinkForbidden) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from SessProjectMismatch.
+func NewSessProjectMismatchDeleteMyIdentityLinkForbidden(v SessProjectMismatch) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteMyIdentityLinkForbidden to UserRootProtected.
+func (s *DeleteMyIdentityLinkForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteMyIdentityLinkForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteMyIdentityLinkForbidden is UserRootProtected.
+func (s DeleteMyIdentityLinkForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteMyIdentityLinkForbidden(v UserRootProtected) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetUserRootProtected(v)
+	return s
+}
+
+// SetUserSignInRequired sets DeleteMyIdentityLinkForbidden to UserSignInRequired.
+func (s *DeleteMyIdentityLinkForbidden) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredDeleteMyIdentityLinkForbidden
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if DeleteMyIdentityLinkForbidden is UserSignInRequired.
+func (s DeleteMyIdentityLinkForbidden) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredDeleteMyIdentityLinkForbidden returns new DeleteMyIdentityLinkForbidden from UserSignInRequired.
+func NewUserSignInRequiredDeleteMyIdentityLinkForbidden(v UserSignInRequired) DeleteMyIdentityLinkForbidden {
+	var s DeleteMyIdentityLinkForbidden
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+func (*DeleteMyIdentityLinkForbidden) deleteMyIdentityLinkRes()         {}
+func (*DeleteMyIdentityLinkForbidden) deleteMyPlatformIdentityLinkRes() {}
+
+// DeleteMyIdentityLinkNoContent is response for DeleteMyIdentityLink operation.
+type DeleteMyIdentityLinkNoContent struct{}
+
+func (*DeleteMyIdentityLinkNoContent) deleteMyIdentityLinkRes() {}
+
+// DeleteMyIdentityLinkNotFound represents sum type.
+type DeleteMyIdentityLinkNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     DeleteMyIdentityLinkNotFoundType
+	ProjNotFound             ProjNotFound
+	UserIdentityLinkNotFound UserIdentityLinkNotFound
+	UserNotFound             UserNotFound
+}
+
+// DeleteMyIdentityLinkNotFoundType is oneOf type of DeleteMyIdentityLinkNotFound.
+type DeleteMyIdentityLinkNotFoundType string
+
+// Possible values for DeleteMyIdentityLinkNotFoundType.
+const (
+	ProjNotFoundDeleteMyIdentityLinkNotFound             DeleteMyIdentityLinkNotFoundType = "proj.not_found"
+	UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound DeleteMyIdentityLinkNotFoundType = "user.identity_link_not_found"
+	UserNotFoundDeleteMyIdentityLinkNotFound             DeleteMyIdentityLinkNotFoundType = "user.not_found"
+)
+
+// IsProjNotFound reports whether DeleteMyIdentityLinkNotFound is ProjNotFound.
+func (s DeleteMyIdentityLinkNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundDeleteMyIdentityLinkNotFound
+}
+
+// IsUserIdentityLinkNotFound reports whether DeleteMyIdentityLinkNotFound is UserIdentityLinkNotFound.
+func (s DeleteMyIdentityLinkNotFound) IsUserIdentityLinkNotFound() bool {
+	return s.Type == UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound
+}
+
+// IsUserNotFound reports whether DeleteMyIdentityLinkNotFound is UserNotFound.
+func (s DeleteMyIdentityLinkNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeleteMyIdentityLinkNotFound
+}
+
+// SetProjNotFound sets DeleteMyIdentityLinkNotFound to ProjNotFound.
+func (s *DeleteMyIdentityLinkNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundDeleteMyIdentityLinkNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if DeleteMyIdentityLinkNotFound is ProjNotFound.
+func (s DeleteMyIdentityLinkNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundDeleteMyIdentityLinkNotFound returns new DeleteMyIdentityLinkNotFound from ProjNotFound.
+func NewProjNotFoundDeleteMyIdentityLinkNotFound(v ProjNotFound) DeleteMyIdentityLinkNotFound {
+	var s DeleteMyIdentityLinkNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetUserIdentityLinkNotFound sets DeleteMyIdentityLinkNotFound to UserIdentityLinkNotFound.
+func (s *DeleteMyIdentityLinkNotFound) SetUserIdentityLinkNotFound(v UserIdentityLinkNotFound) {
+	s.Type = UserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound
+	s.UserIdentityLinkNotFound = v
+}
+
+// GetUserIdentityLinkNotFound returns UserIdentityLinkNotFound and true boolean if DeleteMyIdentityLinkNotFound is UserIdentityLinkNotFound.
+func (s DeleteMyIdentityLinkNotFound) GetUserIdentityLinkNotFound() (v UserIdentityLinkNotFound, ok bool) {
+	if !s.IsUserIdentityLinkNotFound() {
+		return v, false
+	}
+	return s.UserIdentityLinkNotFound, true
+}
+
+// NewUserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound returns new DeleteMyIdentityLinkNotFound from UserIdentityLinkNotFound.
+func NewUserIdentityLinkNotFoundDeleteMyIdentityLinkNotFound(v UserIdentityLinkNotFound) DeleteMyIdentityLinkNotFound {
+	var s DeleteMyIdentityLinkNotFound
+	s.SetUserIdentityLinkNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets DeleteMyIdentityLinkNotFound to UserNotFound.
+func (s *DeleteMyIdentityLinkNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeleteMyIdentityLinkNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeleteMyIdentityLinkNotFound is UserNotFound.
+func (s DeleteMyIdentityLinkNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeleteMyIdentityLinkNotFound returns new DeleteMyIdentityLinkNotFound from UserNotFound.
+func NewUserNotFoundDeleteMyIdentityLinkNotFound(v UserNotFound) DeleteMyIdentityLinkNotFound {
+	var s DeleteMyIdentityLinkNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*DeleteMyIdentityLinkNotFound) deleteMyIdentityLinkRes()         {}
+func (*DeleteMyIdentityLinkNotFound) deleteMyPlatformIdentityLinkRes() {}
+
 // DeleteMyPasskeyBadRequest represents sum type.
 type DeleteMyPasskeyBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -35883,6 +36766,11 @@ func NewUserPasskeyNotFoundDeleteMyPasskeyNotFound(v UserPasskeyNotFound) Delete
 
 func (*DeleteMyPasskeyNotFound) deleteMyPasskeyRes()         {}
 func (*DeleteMyPasskeyNotFound) deleteMyPlatformPasskeyRes() {}
+
+// DeleteMyPlatformIdentityLinkNoContent is response for DeleteMyPlatformIdentityLink operation.
+type DeleteMyPlatformIdentityLinkNoContent struct{}
+
+func (*DeleteMyPlatformIdentityLinkNoContent) deleteMyPlatformIdentityLinkRes() {}
 
 // DeleteMyPlatformPasskeyNoContent is response for DeleteMyPlatformPasskey operation.
 type DeleteMyPlatformPasskeyNoContent struct{}
@@ -40209,7 +41097,9 @@ func (*ErrorDetailsStatusCode) createUserPasskeyRegistrationRes()           {}
 func (*ErrorDetailsStatusCode) createUserRes()                              {}
 func (*ErrorDetailsStatusCode) deactivatePlatformTeamRes()                  {}
 func (*ErrorDetailsStatusCode) deactivateTeamRes()                          {}
+func (*ErrorDetailsStatusCode) deleteMyIdentityLinkRes()                    {}
 func (*ErrorDetailsStatusCode) deleteMyPasskeyRes()                         {}
+func (*ErrorDetailsStatusCode) deleteMyPlatformIdentityLinkRes()            {}
 func (*ErrorDetailsStatusCode) deleteMyPlatformPasskeyRes()                 {}
 func (*ErrorDetailsStatusCode) deletePlatformAdminRes()                     {}
 func (*ErrorDetailsStatusCode) deletePlatformTeamMembershipRes()            {}
@@ -40884,6 +41774,7 @@ type Event struct {
 	ClaimCompletedEvent                 ClaimCompletedEvent
 	ConnectionCreatedEvent              ConnectionCreatedEvent
 	ConnectionIdentityLinkCreatedEvent  ConnectionIdentityLinkCreatedEvent
+	ConnectionIdentityLinkDeletedEvent  ConnectionIdentityLinkDeletedEvent
 	ConnectionUpdatedEvent              ConnectionUpdatedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
@@ -40960,6 +41851,7 @@ const (
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
 	ConnectionCreatedEventEvent              EventType = "connection.created"
 	ConnectionIdentityLinkCreatedEventEvent  EventType = "connection.identity_link.created"
+	ConnectionIdentityLinkDeletedEventEvent  EventType = "connection.identity_link.deleted"
 	ConnectionUpdatedEventEvent              EventType = "connection.updated"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
@@ -41103,6 +41995,11 @@ func (s Event) IsConnectionCreatedEvent() bool { return s.Type == ConnectionCrea
 // IsConnectionIdentityLinkCreatedEvent reports whether Event is ConnectionIdentityLinkCreatedEvent.
 func (s Event) IsConnectionIdentityLinkCreatedEvent() bool {
 	return s.Type == ConnectionIdentityLinkCreatedEventEvent
+}
+
+// IsConnectionIdentityLinkDeletedEvent reports whether Event is ConnectionIdentityLinkDeletedEvent.
+func (s Event) IsConnectionIdentityLinkDeletedEvent() bool {
+	return s.Type == ConnectionIdentityLinkDeletedEventEvent
 }
 
 // IsConnectionUpdatedEvent reports whether Event is ConnectionUpdatedEvent.
@@ -41799,6 +42696,27 @@ func (s Event) GetConnectionIdentityLinkCreatedEvent() (v ConnectionIdentityLink
 func NewConnectionIdentityLinkCreatedEventEvent(v ConnectionIdentityLinkCreatedEvent) Event {
 	var s Event
 	s.SetConnectionIdentityLinkCreatedEvent(v)
+	return s
+}
+
+// SetConnectionIdentityLinkDeletedEvent sets Event to ConnectionIdentityLinkDeletedEvent.
+func (s *Event) SetConnectionIdentityLinkDeletedEvent(v ConnectionIdentityLinkDeletedEvent) {
+	s.Type = ConnectionIdentityLinkDeletedEventEvent
+	s.ConnectionIdentityLinkDeletedEvent = v
+}
+
+// GetConnectionIdentityLinkDeletedEvent returns ConnectionIdentityLinkDeletedEvent and true boolean if Event is ConnectionIdentityLinkDeletedEvent.
+func (s Event) GetConnectionIdentityLinkDeletedEvent() (v ConnectionIdentityLinkDeletedEvent, ok bool) {
+	if !s.IsConnectionIdentityLinkDeletedEvent() {
+		return v, false
+	}
+	return s.ConnectionIdentityLinkDeletedEvent, true
+}
+
+// NewConnectionIdentityLinkDeletedEventEvent returns new Event from ConnectionIdentityLinkDeletedEvent.
+func NewConnectionIdentityLinkDeletedEventEvent(v ConnectionIdentityLinkDeletedEvent) Event {
+	var s Event
+	s.SetConnectionIdentityLinkDeletedEvent(v)
 	return s
 }
 
@@ -56205,6 +57123,8 @@ func (s *IdentifierProof) SetLoginName(val string) {
 	s.LoginName = val
 }
 
+type IdentityLinkID string
+
 // The claim challenge for a project.
 // Ref: #
 type InitClaimResponse struct {
@@ -56373,7 +57293,9 @@ func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()          
 func (*InternalServerErrorResponse) createUserRes()                              {}
 func (*InternalServerErrorResponse) deactivatePlatformTeamRes()                  {}
 func (*InternalServerErrorResponse) deactivateTeamRes()                          {}
+func (*InternalServerErrorResponse) deleteMyIdentityLinkRes()                    {}
 func (*InternalServerErrorResponse) deleteMyPasskeyRes()                         {}
+func (*InternalServerErrorResponse) deleteMyPlatformIdentityLinkRes()            {}
 func (*InternalServerErrorResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*InternalServerErrorResponse) deletePlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) deletePlatformTeamMembershipRes()            {}
@@ -68081,7 +69003,9 @@ func (*NotImplementedResponse) createUserPasskeyRegistrationRes()           {}
 func (*NotImplementedResponse) createUserRes()                              {}
 func (*NotImplementedResponse) deactivatePlatformTeamRes()                  {}
 func (*NotImplementedResponse) deactivateTeamRes()                          {}
+func (*NotImplementedResponse) deleteMyIdentityLinkRes()                    {}
 func (*NotImplementedResponse) deleteMyPasskeyRes()                         {}
+func (*NotImplementedResponse) deleteMyPlatformIdentityLinkRes()            {}
 func (*NotImplementedResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*NotImplementedResponse) deletePlatformAdminRes()                     {}
 func (*NotImplementedResponse) deletePlatformTeamMembershipRes()            {}
@@ -73224,6 +74148,52 @@ func (o OptConnectionIdentityLinkCreatedEventDelegationType) Get() (v Connection
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConnectionIdentityLinkCreatedEventDelegationType) Or(d ConnectionIdentityLinkCreatedEventDelegationType) ConnectionIdentityLinkCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionIdentityLinkDeletedEventDelegationType returns new OptConnectionIdentityLinkDeletedEventDelegationType with value set to v.
+func NewOptConnectionIdentityLinkDeletedEventDelegationType(v ConnectionIdentityLinkDeletedEventDelegationType) OptConnectionIdentityLinkDeletedEventDelegationType {
+	return OptConnectionIdentityLinkDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionIdentityLinkDeletedEventDelegationType is optional ConnectionIdentityLinkDeletedEventDelegationType.
+type OptConnectionIdentityLinkDeletedEventDelegationType struct {
+	Value ConnectionIdentityLinkDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionIdentityLinkDeletedEventDelegationType was set.
+func (o OptConnectionIdentityLinkDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionIdentityLinkDeletedEventDelegationType) Reset() {
+	var v ConnectionIdentityLinkDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionIdentityLinkDeletedEventDelegationType) SetTo(v ConnectionIdentityLinkDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionIdentityLinkDeletedEventDelegationType) Get() (v ConnectionIdentityLinkDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionIdentityLinkDeletedEventDelegationType) Or(d ConnectionIdentityLinkDeletedEventDelegationType) ConnectionIdentityLinkDeletedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -81040,6 +82010,74 @@ func (o OptNilConnectionIdentityLinkCreatedEventActorType) Get() (v ConnectionId
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilConnectionIdentityLinkCreatedEventActorType) Or(d ConnectionIdentityLinkCreatedEventActorType) ConnectionIdentityLinkCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilConnectionIdentityLinkDeletedEventActorType returns new OptNilConnectionIdentityLinkDeletedEventActorType with value set to v.
+func NewOptNilConnectionIdentityLinkDeletedEventActorType(v ConnectionIdentityLinkDeletedEventActorType) OptNilConnectionIdentityLinkDeletedEventActorType {
+	return OptNilConnectionIdentityLinkDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilConnectionIdentityLinkDeletedEventActorType is optional nullable ConnectionIdentityLinkDeletedEventActorType.
+type OptNilConnectionIdentityLinkDeletedEventActorType struct {
+	Value ConnectionIdentityLinkDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilConnectionIdentityLinkDeletedEventActorType was set.
+func (o OptNilConnectionIdentityLinkDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilConnectionIdentityLinkDeletedEventActorType) Reset() {
+	var v ConnectionIdentityLinkDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilConnectionIdentityLinkDeletedEventActorType) SetTo(v ConnectionIdentityLinkDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilConnectionIdentityLinkDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilConnectionIdentityLinkDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ConnectionIdentityLinkDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilConnectionIdentityLinkDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilConnectionIdentityLinkDeletedEventActorType) Get() (v ConnectionIdentityLinkDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilConnectionIdentityLinkDeletedEventActorType) Or(d ConnectionIdentityLinkDeletedEventActorType) ConnectionIdentityLinkDeletedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93120,6 +94158,52 @@ func (o OptUserID) Or(d UserID) UserID {
 	return d
 }
 
+// NewOptUserIdentityLinkNotFoundDetails returns new OptUserIdentityLinkNotFoundDetails with value set to v.
+func NewOptUserIdentityLinkNotFoundDetails(v UserIdentityLinkNotFoundDetails) OptUserIdentityLinkNotFoundDetails {
+	return OptUserIdentityLinkNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserIdentityLinkNotFoundDetails is optional UserIdentityLinkNotFoundDetails.
+type OptUserIdentityLinkNotFoundDetails struct {
+	Value UserIdentityLinkNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserIdentityLinkNotFoundDetails was set.
+func (o OptUserIdentityLinkNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserIdentityLinkNotFoundDetails) Reset() {
+	var v UserIdentityLinkNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserIdentityLinkNotFoundDetails) SetTo(v UserIdentityLinkNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserIdentityLinkNotFoundDetails) Get() (v UserIdentityLinkNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserIdentityLinkNotFoundDetails) Or(d UserIdentityLinkNotFoundDetails) UserIdentityLinkNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserInvalidDetails returns new OptUserInvalidDetails with value set to v.
 func NewOptUserInvalidDetails(v UserInvalidDetails) OptUserInvalidDetails {
 	return OptUserInvalidDetails{
@@ -93160,6 +94244,52 @@ func (o OptUserInvalidDetails) Get() (v UserInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUserInvalidDetails) Or(d UserInvalidDetails) UserInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUserLastSignInMethodDetails returns new OptUserLastSignInMethodDetails with value set to v.
+func NewOptUserLastSignInMethodDetails(v UserLastSignInMethodDetails) OptUserLastSignInMethodDetails {
+	return OptUserLastSignInMethodDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserLastSignInMethodDetails is optional UserLastSignInMethodDetails.
+type OptUserLastSignInMethodDetails struct {
+	Value UserLastSignInMethodDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserLastSignInMethodDetails was set.
+func (o OptUserLastSignInMethodDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserLastSignInMethodDetails) Reset() {
+	var v UserLastSignInMethodDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserLastSignInMethodDetails) SetTo(v UserLastSignInMethodDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserLastSignInMethodDetails) Get() (v UserLastSignInMethodDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserLastSignInMethodDetails) Or(d UserLastSignInMethodDetails) UserLastSignInMethodDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -119384,7 +120514,9 @@ func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()           
 func (*ServiceUnavailableResponse) createUserRes()                              {}
 func (*ServiceUnavailableResponse) deactivatePlatformTeamRes()                  {}
 func (*ServiceUnavailableResponse) deactivateTeamRes()                          {}
+func (*ServiceUnavailableResponse) deleteMyIdentityLinkRes()                    {}
 func (*ServiceUnavailableResponse) deleteMyPasskeyRes()                         {}
+func (*ServiceUnavailableResponse) deleteMyPlatformIdentityLinkRes()            {}
 func (*ServiceUnavailableResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*ServiceUnavailableResponse) deletePlatformAdminRes()                     {}
 func (*ServiceUnavailableResponse) deletePlatformTeamMembershipRes()            {}
@@ -124059,6 +125191,7 @@ type SubmitFlowStepConflict struct {
 	TeamLastAdmin                      TeamLastAdmin
 	UserAlreadyExists                  UserAlreadyExists
 	UserConflict                       UserConflict
+	UserLastSignInMethod               UserLastSignInMethod
 }
 
 // SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
@@ -124083,6 +125216,7 @@ const (
 	TeamLastAdminSubmitFlowStepConflict                      SubmitFlowStepConflictType = "team.last_admin"
 	UserAlreadyExistsSubmitFlowStepConflict                  SubmitFlowStepConflictType = "user.already_exists"
 	UserConflictSubmitFlowStepConflict                       SubmitFlowStepConflictType = "user.conflict"
+	UserLastSignInMethodSubmitFlowStepConflict               SubmitFlowStepConflictType = "user.last_sign_in_method"
 )
 
 // IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
@@ -124168,6 +125302,11 @@ func (s SubmitFlowStepConflict) IsUserAlreadyExists() bool {
 // IsUserConflict reports whether SubmitFlowStepConflict is UserConflict.
 func (s SubmitFlowStepConflict) IsUserConflict() bool {
 	return s.Type == UserConflictSubmitFlowStepConflict
+}
+
+// IsUserLastSignInMethod reports whether SubmitFlowStepConflict is UserLastSignInMethod.
+func (s SubmitFlowStepConflict) IsUserLastSignInMethod() bool {
+	return s.Type == UserLastSignInMethodSubmitFlowStepConflict
 }
 
 // SetAttAlreadyHandedOff sets SubmitFlowStepConflict to AttAlreadyHandedOff.
@@ -124524,6 +125663,27 @@ func (s SubmitFlowStepConflict) GetUserConflict() (v UserConflict, ok bool) {
 func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflict {
 	var s SubmitFlowStepConflict
 	s.SetUserConflict(v)
+	return s
+}
+
+// SetUserLastSignInMethod sets SubmitFlowStepConflict to UserLastSignInMethod.
+func (s *SubmitFlowStepConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
+	s.Type = UserLastSignInMethodSubmitFlowStepConflict
+	s.UserLastSignInMethod = v
+}
+
+// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if SubmitFlowStepConflict is UserLastSignInMethod.
+func (s SubmitFlowStepConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
+	if !s.IsUserLastSignInMethod() {
+		return v, false
+	}
+	return s.UserLastSignInMethod, true
+}
+
+// NewUserLastSignInMethodSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserLastSignInMethod.
+func NewUserLastSignInMethodSubmitFlowStepConflict(v UserLastSignInMethod) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetUserLastSignInMethod(v)
 	return s
 }
 
@@ -125013,13 +126173,14 @@ func (*SubmitFlowStepInternalServerError) submitPlatformFlowStepRes() {}
 // SubmitFlowStepNotFound represents sum type.
 type SubmitFlowStepNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         SubmitFlowStepNotFoundType
-	AttNotFound  AttNotFound
-	DepNotFound  DepNotFound
-	FlowNotFound FlowNotFound
-	InvNotFound  InvNotFound
-	RelNotFound  RelNotFound
-	UserNotFound UserNotFound
+	Type                     SubmitFlowStepNotFoundType
+	AttNotFound              AttNotFound
+	DepNotFound              DepNotFound
+	FlowNotFound             FlowNotFound
+	InvNotFound              InvNotFound
+	RelNotFound              RelNotFound
+	UserIdentityLinkNotFound UserIdentityLinkNotFound
+	UserNotFound             UserNotFound
 }
 
 // SubmitFlowStepNotFoundType is oneOf type of SubmitFlowStepNotFound.
@@ -125027,12 +126188,13 @@ type SubmitFlowStepNotFoundType string
 
 // Possible values for SubmitFlowStepNotFoundType.
 const (
-	AttNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "att.not_found"
-	DepNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "dep.not_found"
-	FlowNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "flow.not_found"
-	InvNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "inv.not_found"
-	RelNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "rel.not_found"
-	UserNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.not_found"
+	AttNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "att.not_found"
+	DepNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "dep.not_found"
+	FlowNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "flow.not_found"
+	InvNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "inv.not_found"
+	RelNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "rel.not_found"
+	UserIdentityLinkNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.identity_link_not_found"
+	UserNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "user.not_found"
 )
 
 // IsAttNotFound reports whether SubmitFlowStepNotFound is AttNotFound.
@@ -125058,6 +126220,11 @@ func (s SubmitFlowStepNotFound) IsInvNotFound() bool {
 // IsRelNotFound reports whether SubmitFlowStepNotFound is RelNotFound.
 func (s SubmitFlowStepNotFound) IsRelNotFound() bool {
 	return s.Type == RelNotFoundSubmitFlowStepNotFound
+}
+
+// IsUserIdentityLinkNotFound reports whether SubmitFlowStepNotFound is UserIdentityLinkNotFound.
+func (s SubmitFlowStepNotFound) IsUserIdentityLinkNotFound() bool {
+	return s.Type == UserIdentityLinkNotFoundSubmitFlowStepNotFound
 }
 
 // IsUserNotFound reports whether SubmitFlowStepNotFound is UserNotFound.
@@ -125167,6 +126334,27 @@ func (s SubmitFlowStepNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
 func NewRelNotFoundSubmitFlowStepNotFound(v RelNotFound) SubmitFlowStepNotFound {
 	var s SubmitFlowStepNotFound
 	s.SetRelNotFound(v)
+	return s
+}
+
+// SetUserIdentityLinkNotFound sets SubmitFlowStepNotFound to UserIdentityLinkNotFound.
+func (s *SubmitFlowStepNotFound) SetUserIdentityLinkNotFound(v UserIdentityLinkNotFound) {
+	s.Type = UserIdentityLinkNotFoundSubmitFlowStepNotFound
+	s.UserIdentityLinkNotFound = v
+}
+
+// GetUserIdentityLinkNotFound returns UserIdentityLinkNotFound and true boolean if SubmitFlowStepNotFound is UserIdentityLinkNotFound.
+func (s SubmitFlowStepNotFound) GetUserIdentityLinkNotFound() (v UserIdentityLinkNotFound, ok bool) {
+	if !s.IsUserIdentityLinkNotFound() {
+		return v, false
+	}
+	return s.UserIdentityLinkNotFound, true
+}
+
+// NewUserIdentityLinkNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserIdentityLinkNotFound.
+func NewUserIdentityLinkNotFoundSubmitFlowStepNotFound(v UserIdentityLinkNotFound) SubmitFlowStepNotFound {
+	var s SubmitFlowStepNotFound
+	s.SetUserIdentityLinkNotFound(v)
 	return s
 }
 
@@ -128930,7 +130118,9 @@ func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()           {}
 func (*UnauthorizedResponse) createUserRes()                              {}
 func (*UnauthorizedResponse) deactivatePlatformTeamRes()                  {}
 func (*UnauthorizedResponse) deactivateTeamRes()                          {}
+func (*UnauthorizedResponse) deleteMyIdentityLinkRes()                    {}
 func (*UnauthorizedResponse) deleteMyPasskeyRes()                         {}
+func (*UnauthorizedResponse) deleteMyPlatformIdentityLinkRes()            {}
 func (*UnauthorizedResponse) deleteMyPlatformPasskeyRes()                 {}
 func (*UnauthorizedResponse) deletePlatformAdminRes()                     {}
 func (*UnauthorizedResponse) deletePlatformTeamMembershipRes()            {}
@@ -133685,6 +134875,59 @@ func (s *UserIdentityLink) SetCreatedAt(val time.Time) {
 
 // Merged schema.
 // Ref: #
+type UserIdentityLinkNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserIdentityLinkNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserIdentityLinkNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserIdentityLinkNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserIdentityLinkNotFound) GetDetails() OptUserIdentityLinkNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserIdentityLinkNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserIdentityLinkNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserIdentityLinkNotFound) SetDetails(val OptUserIdentityLinkNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserIdentityLinkNotFoundDetails map[string]jx.Raw
+
+func (s *UserIdentityLinkNotFoundDetails) init() UserIdentityLinkNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type UserInvalid struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -133728,6 +134971,59 @@ func (s *UserInvalid) SetDetails(val OptUserInvalidDetails) {
 type UserInvalidDetails map[string]jx.Raw
 
 func (s *UserInvalidDetails) init() UserInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserLastSignInMethod struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserLastSignInMethodDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserLastSignInMethod) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserLastSignInMethod) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserLastSignInMethod) GetDetails() OptUserLastSignInMethodDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserLastSignInMethod) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserLastSignInMethod) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserLastSignInMethod) SetDetails(val OptUserLastSignInMethodDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserLastSignInMethodDetails map[string]jx.Raw
+
+func (s *UserLastSignInMethodDetails) init() UserLastSignInMethodDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -138354,6 +139650,7 @@ func (*WebhookDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookDelivered) claimCompletedRes()                 {}
 func (*WebhookDelivered) connectionCreatedRes()              {}
 func (*WebhookDelivered) connectionIdentityLinkCreatedRes()  {}
+func (*WebhookDelivered) connectionIdentityLinkDeletedRes()  {}
 func (*WebhookDelivered) connectionUpdatedRes()              {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
@@ -138439,6 +139736,7 @@ func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookNotDelivered) claimCompletedRes()                 {}
 func (*WebhookNotDelivered) connectionCreatedRes()              {}
 func (*WebhookNotDelivered) connectionIdentityLinkCreatedRes()  {}
+func (*WebhookNotDelivered) connectionIdentityLinkDeletedRes()  {}
 func (*WebhookNotDelivered) connectionUpdatedRes()              {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}

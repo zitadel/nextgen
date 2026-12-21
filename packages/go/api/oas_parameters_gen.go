@@ -326,6 +326,16 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
+// DeleteMyIdentityLinkParams is parameters of deleteMyIdentityLink operation.
+type DeleteMyIdentityLinkParams struct {
+	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
+	// returns.
+	IdentityLinkID IdentityLinkID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
 type DeleteMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
@@ -336,6 +346,13 @@ type DeleteMyPasskeyParams struct {
 	// The auth attempt on this session that proves the removal with a check of another passkey, with user
 	// verification.
 	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+// DeleteMyPlatformIdentityLinkParams is parameters of deleteMyPlatformIdentityLink operation.
+type DeleteMyPlatformIdentityLinkParams struct {
+	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
+	// returns.
+	IdentityLinkID IdentityLinkID
 }
 
 // DeleteMyPlatformPasskeyParams is parameters of deleteMyPlatformPasskey operation.

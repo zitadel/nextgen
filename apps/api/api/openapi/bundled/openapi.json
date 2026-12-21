@@ -1935,6 +1935,73 @@
         }
       }
     },
+    "/projects/{project_id}/users/me/identity_links/{identity_link_id}": {
+      "delete": {
+        "operationId": "deleteMyIdentityLink",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Unlink a provider account from me",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens for the project that\nissues them, as setting a password does, and emits\n`connection.identity_link.deleted`. Their other sessions end too, and\ntheir sign-ins in progress stop, as when a passkey is removed. The session\nthat asks stays open.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identity-link-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account was unlinked."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/users/me/passkeys": {
       "get": {
         "operationId": "listMyPasskeys",
@@ -3656,6 +3723,7 @@
               "flow.not_found",
               "inv.not_found",
               "rel.not_found",
+              "user.identity_link_not_found",
               "user.not_found"
             ],
             "x-zitadel-status-override": true,
@@ -3686,7 +3754,8 @@
               "rel.revoked",
               "team.last_admin",
               "user.already_exists",
-              "user.conflict"
+              "user.conflict",
+              "user.last_sign_in_method"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -16503,6 +16572,71 @@
         "x-zitadel-platform-of": "listMyIdentityLinks"
       }
     },
+    "/platform/users/me/identity_links/{identity_link_id}": {
+      "delete": {
+        "operationId": "deleteMyPlatformIdentityLink",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Unlink a provider account from me on the platform",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens for the project that\nissues them, as setting a password does, and emits\n`connection.identity_link.deleted`. Their other sessions end too, and\ntheir sign-ins in progress stop, as when a passkey is removed. The session\nthat asks stays open.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identity-link-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account was unlinked."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "deleteMyIdentityLink"
+      }
+    },
     "/platform/users/me/passkeys": {
       "get": {
         "operationId": "listMyPlatformPasskeys",
@@ -17398,6 +17532,7 @@
               "flow.not_found",
               "inv.not_found",
               "rel.not_found",
+              "user.identity_link_not_found",
               "user.not_found"
             ],
             "x-zitadel-status-override": true,
@@ -17428,7 +17563,8 @@
               "rel.revoked",
               "team.last_admin",
               "user.already_exists",
-              "user.conflict"
+              "user.conflict",
+              "user.last_sign_in_method"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -27932,6 +28068,35 @@
         }
       }
     },
+    "connection.identity_link.deleted": {
+      "post": {
+        "operationId": "connectionIdentityLinkDeleted",
+        "summary": "connection.identity_link.deleted",
+        "description": "A person unlinked a provider account from their user. The payload names\nthe connection and the user, never the provider's subject.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/connection-identity_link-deleted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "connection.updated": {
       "post": {
         "operationId": "connectionUpdated",
@@ -30853,12 +31018,11 @@
           }
         ]
       },
-      "attempt-id": {
+      "identity-link-id": {
         "type": "string",
-        "pattern": "^att_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
-        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+        "pattern": "^connlink_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an identity link ID: connlink_ followed by letters, digits, _ or -",
+        "example": "connlink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
       "user-sign_in_required": {
         "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
@@ -30879,6 +31043,53 @@
             ]
           }
         ]
+      },
+      "user-identity_link_not_found": {
+        "description": "The user has no such linked account.\n\nError code: user.identity_link_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.identity_link_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-last_sign_in_method": {
+        "description": "This is the only way the user can sign in. Add a passkey or another sign-in method first.\n\nError code: user.last_sign_in_method\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.last_sign_in_method"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "attempt-id": {
+        "type": "string",
+        "pattern": "^att_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
       },
       "update-my-passkey-request": {
         "type": "object",
@@ -42834,7 +43045,7 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, except that a session ended by a passkey removal names\n`passkey_removed`. When setting a person's password or removing a passkey\nended their personal access tokens, one event stands for all of them and says\nso. When a refresh grant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, except that a session ended by a passkey removal names\n`passkey_removed`, and one ended by an identity unlink names\n`identity_unlinked`. When setting a person's password or removing a passkey\nended their personal access tokens, one event stands for all of them and says\nso. When a refresh grant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
@@ -42845,9 +43056,10 @@
               "app_disconnected",
               "admin_revoked",
               "client_revoked",
-              "user_deleted"
+              "user_deleted",
+              "identity_unlinked"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. Absent for a token that ended\notherwise.\n"
           },
           "type": {
             "type": "string",
@@ -43240,6 +43452,50 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/connection-identity-link-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "connection-identity-link-deleted-payload": {
+        "title": "ConnectionIdentityLinkDeletedPayload",
+        "type": "object",
+        "description": "Payload for `connection.identity_link.deleted`, sent when a person unlinks a\nprovider account from their user. The link ID is the event's `entity_id`.\nThe provider's subject and claims are never included.\n",
+        "required": [
+          "connection_id",
+          "user_id"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "description": "The IdP connection the account signed in through."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the provider account was linked to."
+          }
+        }
+      },
+      "connection-identity_link-deleted-event": {
+        "title": "ConnectionIdentityLinkDeletedEvent",
+        "description": "An event of type connection.identity_link.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "connection.identity_link.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/connection-identity-link-deleted-payload"
               }
             }
           }
@@ -45173,6 +45429,9 @@
             "$ref": "#/components/schemas/connection-identity_link-created-event"
           },
           {
+            "$ref": "#/components/schemas/connection-identity_link-deleted-event"
+          },
+          {
             "$ref": "#/components/schemas/connection-updated-event"
           },
           {
@@ -45329,6 +45588,7 @@
             "claim.completed": "#/components/schemas/claim-completed-event",
             "connection.created": "#/components/schemas/connection-created-event",
             "connection.identity_link.created": "#/components/schemas/connection-identity_link-created-event",
+            "connection.identity_link.deleted": "#/components/schemas/connection-identity_link-deleted-event",
             "connection.updated": "#/components/schemas/connection-updated-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
@@ -46612,6 +46872,20 @@
         "value": {
           "code": "user.sign_in_required",
           "message": "Sign in again, then retry."
+        }
+      },
+      "user-identity_link_not_found": {
+        "summary": "user.identity_link_not_found",
+        "value": {
+          "code": "user.identity_link_not_found",
+          "message": "The user has no such linked account."
+        }
+      },
+      "user-last_sign_in_method": {
+        "summary": "user.last_sign_in_method",
+        "value": {
+          "code": "user.last_sign_in_method",
+          "message": "This is the only way the user can sign in. Add a passkey or another sign-in method first."
         }
       },
       "user-passkeys_not_enabled": {
@@ -49918,6 +50192,148 @@
           }
         }
       },
+      "deleteMyIdentityLink-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                }
+              }
+            },
+            "examples": {
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
       "listMyPasskeys-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -52464,6 +52880,9 @@
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -52475,6 +52894,7 @@
                   "flow.not_found": "#/components/schemas/flow-not_found",
                   "inv.not_found": "#/components/schemas/inv-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -52494,6 +52914,9 @@
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
@@ -52558,6 +52981,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
@@ -52579,7 +53005,8 @@
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "team.last_admin": "#/components/schemas/team-last_admin",
                   "user.already_exists": "#/components/schemas/user-already_exists",
-                  "user.conflict": "#/components/schemas/user-conflict"
+                  "user.conflict": "#/components/schemas/user-conflict",
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
                 }
               }
             },
@@ -52634,6 +53061,9 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
+              },
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
               }
             }
           }
@@ -61918,6 +62348,16 @@
           "$ref": "#/components/schemas/consent-id"
         },
         "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "identity-link-id": {
+        "name": "identity_link_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of an identity link: the `id` that `listMyIdentityLinks`\n(`GET /users/me/identity_links`) returns.\n",
+        "schema": {
+          "$ref": "#/components/schemas/identity-link-id"
+        },
+        "example": "connlink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
       "passkey-id": {
         "name": "passkey_id",

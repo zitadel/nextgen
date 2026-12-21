@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 
-import { atTerminal, type Terminal } from "../helpers/keyboard";
+import { atTerminal, type Terminal } from "@tests/helpers/keyboard";
 import { test as base } from "./log";
 
 /**

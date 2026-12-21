@@ -1,5 +1,5 @@
 import { getAuth } from "@zitadel/sdk-next/server";
-import { DEMO_PROJECT_ID } from "../../project";
+import { DEMO_PROJECT_ID } from "@/project";
 
 /**
  * A protected page a sign-in can return to (see `proxy.ts`). It says who is
