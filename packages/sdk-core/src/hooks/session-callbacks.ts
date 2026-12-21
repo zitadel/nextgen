@@ -31,6 +31,10 @@ interface Watchers {
    * The user whose sign-out `zitadel-signout` announced while the store still shows them.
    */
   ended: string | null;
+  /**
+   * Whether a sign-in flow finished while no answer was known yet.
+   */
+  completed: boolean;
 }
 
 /**
@@ -67,7 +71,10 @@ function callAll(
  * out calls nothing. A change from one user straight to another counts as a sign-out followed by a
  * sign-in: every signed-out callback runs first, while the snapshot already shows the new user, and then
  * every signed-in callback. A sign-out that this page starts and that then leaves the page, such as
- * `signOut({ redirectTo })`, is reported when `zitadel-signout` reaches `events`, because the store keeps
+ * `signOut({ redirectTo })`, is reported when `zitadel-signout` fires on `events` itself, not on a widget,
+ * so a widget of another project cannot trigger it. A first answer that follows a finished sign-in flow
+ * counts as a sign-in when no answer was known before, such as after a failed first read. The leaving
+ * sign-out is reported because the store keeps
  * showing the user until the page is gone. `loading` and `error` snapshots change nothing, and a failed
  * refresh keeps the last answer, so none of them calls anything either. A callback that throws is
  * reported with `console.error` and stops neither the other callbacks nor the store.
@@ -109,7 +116,15 @@ export function watchSessionTransition(
 ): () => void {
   let watchers = watched.get(store);
   if (!watchers) {
-    watchers = { out: new Set(), in: new Set(), stop: null, gate: null, userId: null, ended: null };
+    watchers = {
+      out: new Set(),
+      in: new Set(),
+      stop: null,
+      gate: null,
+      userId: null,
+      ended: null,
+      completed: false,
+    };
     watched.set(store, watchers);
   }
   const mine = watchers;
@@ -119,8 +134,8 @@ export function watchSessionTransition(
   };
   set.add(entry);
   if (mine.stop === null) {
-    const leaving = (): void => {
-      if (mine.gate !== "signed-in") {
+    const leaving = (event: Event): void => {
+      if (event.target !== events || mine.gate !== "signed-in") {
         return;
       }
       mine.ended = mine.userId;
@@ -128,7 +143,11 @@ export function watchSessionTransition(
       mine.userId = null;
       callAll(mine.out, store.getSnapshot(), "onSignedOut");
     };
+    const completing = (): void => {
+      mine.completed = mine.gate === null;
+    };
     events.addEventListener("zitadel-signout", leaving);
+    events.addEventListener("zitadel-flow-complete", completing);
     const unsubscribe = store.subscribe((snapshot) => {
       const gate = sessionGate(snapshot);
       if (gate === null) {
@@ -143,7 +162,9 @@ export function watchSessionTransition(
       const switched = before === "signed-in" && gate === "signed-in" && mine.userId !== userId;
       mine.gate = gate;
       mine.userId = userId;
-      if (before === null || (before === gate && !switched)) {
+      const completed = before === null && gate === "signed-in" && mine.completed;
+      mine.completed = false;
+      if (!completed && (before === null || (before === gate && !switched))) {
         return;
       }
       if (gate === "signed-out" || switched) {
@@ -155,11 +176,13 @@ export function watchSessionTransition(
     });
     mine.stop = () => {
       events.removeEventListener("zitadel-signout", leaving);
+      events.removeEventListener("zitadel-flow-complete", completing);
       unsubscribe();
       mine.stop = null;
       mine.gate = null;
       mine.userId = null;
       mine.ended = null;
+      mine.completed = false;
     };
   }
   return () => {

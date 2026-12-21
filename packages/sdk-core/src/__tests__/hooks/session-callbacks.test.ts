@@ -280,6 +280,40 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(calls.seen).toHaveLength(1);
   });
 
+  test("ignore a sign-out that a widget of another project fires", async ({ store }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const stop = watchSessionTransition(store, "signed-out", calls);
+    const widget = document.createElement("div");
+    document.body.append(widget);
+
+    widget.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true }));
+    stop();
+    widget.remove();
+
+    expect(calls.seen).toHaveLength(0);
+  });
+
+  test("call onSignedIn for a sign-in that finishes after a failed first read", async ({
+    store,
+    events,
+    mock,
+  }) => {
+    applySession(null);
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    const calls = recorder();
+    const stop = watchSessionTransition(store, "signed-in", calls, events);
+    await store.settled();
+
+    events.dispatchEvent(new CustomEvent("zitadel-flow-complete"));
+    applySession(BOB);
+    await store.refresh();
+    stop();
+
+    expect(calls.seen).toHaveLength(1);
+  });
+
   test("call the page's callbacks once for each change", async () => {
     applySession(null);
     await sessionStore().refresh();
