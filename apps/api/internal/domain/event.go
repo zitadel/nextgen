@@ -204,8 +204,11 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
-	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
-	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"
+	// An auth attempt refused to enroll a passkey for an existing user whose
+	// checks in the attempt do not allow it (ADR 097 §4.3, rule 1).
+	EventTypeAuthFactorPasskeyEnrollmentRefused EventType = "auth.factor.passkey.enrollment_refused"
+	EventTypeAuthFactorPasskeyRemoved           EventType = "auth.factor.passkey.removed"
+	EventTypeAuthFactorPasskeyRenamed           EventType = "auth.factor.passkey.renamed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).

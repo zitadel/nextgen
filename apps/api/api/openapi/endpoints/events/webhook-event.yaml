@@ -153,6 +153,23 @@ oneOf:
             const: auth.factor.passkey.enrolled
           data:
             $ref: payloads/auth-factor-payload.yaml
+  - title: auth.factor.passkey.enrollment_refused
+    description: |
+      An auth attempt refused to enroll a passkey for a user, because the
+      user did not complete the checks the enrollment takes in that attempt.
+      No passkey was stored.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: auth.factor.passkey.enrollment_refused
+          data:
+            $ref: payloads/auth-factor-passkey-enrollment-refused-payload.yaml
   - title: auth.factor.passkey.removed
     description: |
       A passkey was removed from a user.
