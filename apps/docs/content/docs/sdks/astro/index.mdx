@@ -131,19 +131,25 @@ export const prerender = false;
 
 Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*` hooks, and no `ZitadelLogin`, `ZitadelSession`, `ZitadelSignedIn` or `ZitadelSignedOut` components. You write the elements as plain tags. It gives you the same state where Astro runs code.
 
-On the server, in a page, endpoint or action, read the session with `getAuth` and show or hide markup with plain conditions:
+On the server, in a page, endpoint or action, guard the page with `ensureAuthenticated` and show or hide markup with plain conditions:
 
 ```astro
 ---
-import { getAuth } from "@zitadel/sdk-astro/server";
+import { ensureAuthenticated } from "@zitadel/sdk-astro/server";
 
-const auth = getAuth(Astro);
-if (!auth.isAuthenticated) {
-  return Astro.redirect("/login");
+const guard = ensureAuthenticated(Astro);
+if ("redirect" in guard) {
+  return guard.redirect;
 }
 ---
-<p>Signed in as {auth.session.identifier}</p>
+<p>Signed in as {guard.session.identifier}</p>
 ```
+
+`ensureAuthenticated(Astro)` returns `{ redirect }` instead of the signed-in state, because Astro cannot throw a redirect out of a page. That field holds the response for a signed-out visitor, which goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page they asked for in `next`, and also the response for a session that cannot be judged yet, which answers `503` and never redirects. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. Return `guard.redirect` when it is present. Otherwise `guard` is the signed-in state, so `session` needs no null check.
+
+`ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page. It returns `{ redirect }` for a signed-in visitor, which goes to `redirectTo` (default `/`), and `undefined` otherwise. A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page.
+
+Use `getAuth` where you only need to read the state without stopping the request.
 
 Pass only client-safe fields from `getAuth()` to an island: island props are serialized into the page, and the result carries the session token.
 

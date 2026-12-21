@@ -169,6 +169,23 @@ async function Greeting() {
 
 `getAuth()` sees a session only on routes the middleware's `matcher` covers. The `matcher` above covers every page; a narrower one has to include the page's route, for example `"/dashboard/:path*"`.
 
+## Guard a page
+
+To send a signed-out visitor to sign in, call `ensureAuthenticated()` instead of checking `getAuth()` by hand. It returns the signed-in state, so `session` needs no null check:
+
+```tsx
+import { ensureAuthenticated } from "@zitadel/sdk-next/server";
+
+export default async function Page() {
+  const { session } = await ensureAuthenticated();
+  return <p>Hello {session.userId}</p>;
+}
+```
+
+A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. Like `getAuth()`, it reads the request, so render it inside `<Suspense>`.
+
+`ensureUnauthenticated()` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged. Pass the page with `await ensureUnauthenticated({ redirectTo: "/admin" })`.
+
 ## Read the signed-in user's data on the server
 
 `getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that `getAuth()` verified. A method rejects when Zitadel refuses the read or cannot be reached.

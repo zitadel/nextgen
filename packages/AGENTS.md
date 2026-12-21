@@ -108,7 +108,10 @@ may have nothing else to read. Rules for those comments:
 - **Link a name only where every SDK that shows the comment exports it.**
   Otherwise write it as a plain literal; TypeDoc fails on a dead link.
 - **Build the references with `pnpm run docs:api`** at the root; a warning
-  fails CI.
+  fails CI, and `test` does not run it, so run it before pushing an SDK change.
+- **Document each member of an inline type literal** (a union member or a returned
+  `{ redirect: Response }`), and fence examples as `ts`, `tsx`, `html` or `bash`:
+  TypeDoc warns on an undocumented member and on any other fence language.
 - **Keep each SDK's `typedoc.json` to its `name` and `entryPoints`** (Svelte also
   `tsconfig`); shared options live in the root `typedoc.base.json`.
 - **Name every exported type by the rules** in [Naming of types](../docs/adrs/090-sdk-public-api-standard.md#naming-of-types);
@@ -121,6 +124,11 @@ may have nothing else to read. Rules for those comments:
 Check each rule on every SDK, and write its test once for all of them (see "Write
 shared cases once" above).
 
+- **A shared `describe` block is edited in every SDK at once.** `sdk-core`'s
+  `contract.test.ts` requires blocks such as "a request with the internal auth header"
+  word for word in each SDK, so put a case that only one SDK needs in its own block.
+  Run that spec and `docs:api` before pushing.
+- **Never hand-edit `pnpm-lock.yaml`;** run `pnpm install` and commit its result.
 - **A renamed string fails silently.** A renamed export breaks the build; an old
   config key, env var, header, cookie, state key or file name is just ignored.
 - **List every name an app can set,** not only exports: config keys, `NUXT_*` and
@@ -181,6 +189,8 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
   UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
 - Angular, Vue and React route guards decide in `guardRoute()` of `sdk-core`; an adapter only says
   which redirects led to a navigation. Run shared cases through `client-sdk-contract/route-guards`.
+- The full-stack SDKs' `ensureAuthenticated` and `ensureUnauthenticated` decide in `sdk-core/middleware`; a
+  wrapper only stops the request the way its framework does and stores `zitadelUndecided` beside `getAuth`'s state.
 - Angular also exposes both stores as root services (`ZitadelSessionService`,
   `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the

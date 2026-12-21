@@ -3262,6 +3262,9 @@ importers:
         specifier: 'catalog:'
         version: 1.6.4
     devDependencies:
+      '@tanstack/react-router':
+        specifier: 'catalog:'
+        version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
