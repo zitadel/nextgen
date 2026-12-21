@@ -21,7 +21,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      {{- include "zitadel.server.selectorLabels" . | nindent 6 }}
+      {{- include "zitadel.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
     - Egress

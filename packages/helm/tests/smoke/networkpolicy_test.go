@@ -51,7 +51,7 @@ func TestNetworkPolicyMatrix(t *testing.T) {
 					PodSelector: assert.LabelSelectorAssertion{
 						MatchLabels: assert.Matching[map[string]string](gomega.And(
 							gomega.HaveKeyWithValue("app.kubernetes.io/name", "zitadel"),
-							gomega.HaveKeyWithValue("app.kubernetes.io/component", "server"),
+							gomega.Not(gomega.HaveKey("app.kubernetes.io/component")),
 						)),
 					},
 					Ingress: assert.Matching[[]assert.NetworkPolicyIngressRuleAssertion](
