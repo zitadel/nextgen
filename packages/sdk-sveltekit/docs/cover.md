@@ -15,6 +15,8 @@ from one package.
   Use it once per app; compose it with your own hooks through `sequence()`.
 - {@link server!getAuth} reads the verified auth state from a request event in a load
   function, endpoint or action, after the hook has run.
+- {@link server!ensureAuthenticated} stops a signed-out request for a page and returns the
+  signed-in state; {@link server!ensureUnauthenticated} stops a signed-in request for a sign-in page.
 - {@link server!ZitadelHandle} is the type of the hook, so it can be composed and
   typed without importing it from SvelteKit.
 - {@link server!ZitadelMiddlewareOptions} lists every setting the hook accepts

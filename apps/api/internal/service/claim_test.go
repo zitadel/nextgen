@@ -13,6 +13,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -32,18 +33,18 @@ var (
 	past         = time.Now().Add(-time.Minute)
 )
 
-func pendingClaimChallenge(expiresAt time.Time) *domain.ClaimChallenge {
+func pendingClaimChallenge(t testing.TB, expiresAt time.Time) *domain.ClaimChallenge {
 	return &domain.ClaimChallenge{
 		ID:                   claimTokenID,
 		ProjectID:            "proj_1",
-		InitiatingSecretHash: "secret_hash_1",
+		InitiatingSecretHash: domaintest.Hashed(t, "secret_hash_1"),
 		Status:               domain.ClaimChallengeStatusPending,
 		ExpiresAt:            expiresAt,
 	}
 }
 
-func completedClaimChallenge(expiresAt time.Time) *domain.ClaimChallenge {
-	c := pendingClaimChallenge(expiresAt)
+func completedClaimChallenge(t testing.TB, expiresAt time.Time) *domain.ClaimChallenge {
+	c := pendingClaimChallenge(t, expiresAt)
 	c.Status = domain.ClaimChallengeStatusCompleted
 	return c
 }
@@ -95,7 +96,7 @@ func TestClaimService_Init(t *testing.T) {
 				assert.True(t, strings.HasPrefix(got.ChallengeID, "ch_"))
 				assert.Equal(t, domain.HashClaimChallengeToken(got.ChallengeID), captured.ID)
 				assert.Equal(t, "proj_1", captured.ProjectID)
-				assert.Equal(t, "secret_hash_1", captured.InitiatingSecretHash)
+				assert.Equal(t, domaintest.Hashed(t, "secret_hash_1"), captured.InitiatingSecretHash)
 				assert.Equal(t, domain.ClaimChallengeStatusPending, captured.Status)
 				assert.WithinDuration(t, time.Now().Add(domain.ClaimChallengeTTL), captured.ExpiresAt, 2*time.Second)
 				assert.Equal(t, captured.ExpiresAt, got.ExpiresAt)
@@ -158,7 +159,7 @@ func TestClaimService_Init(t *testing.T) {
 				tc.setupStmt(t, s, &captured)
 			})
 
-			got, err := svc.Init(t.Context(), "proj_1", "secret_hash_1")
+			got, err := svc.Init(t.Context(), "proj_1", domaintest.Hashed(t, "secret_hash_1"))
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
@@ -202,7 +203,7 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 		}),
 	)
 
-	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
+	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", domaintest.Hashed(t, "secret_hash_1"))
 	require.NoError(t, err)
 
 	require.NotNil(t, event)
@@ -228,7 +229,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 			return fn(ctx, statementer)
 		})
 	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+	stmts.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 	stmts.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: "team_1"}, nil)
@@ -311,7 +312,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "secret mismatch",
 			secretHash: "someone_elses_hash",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 			},
 			wantErr: domain.ErrProjectPermissionDenied(),
 		},
@@ -319,7 +320,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "secret mismatch wins over expiry",
 			secretHash: "someone_elses_hash",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 			},
 			wantErr: domain.ErrProjectPermissionDenied(),
 		},
@@ -327,7 +328,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "pending",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -337,7 +338,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "pending expired",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -349,7 +350,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "claim window closed",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -361,7 +362,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "claim window closed wins over challenge expiry",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -371,7 +372,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "completed",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(claimGrant, nil)
 			},
@@ -388,7 +389,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "completed stays completed past expiry and closed window",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(claimGrant, nil)
 			},
@@ -407,7 +408,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "claimed through another challenge reports completed past the window",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(claimGrant, nil)
 			},
@@ -422,7 +423,7 @@ func TestClaimService_Status(t *testing.T) {
 			name:       "completed but grant row missing",
 			secretHash: "secret_hash_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -436,7 +437,7 @@ func TestClaimService_Status(t *testing.T) {
 
 			svc := newMockedClaimService(t, tc.setupStmt)
 
-			got, err := svc.Status(t.Context(), "proj_1", claimToken, tc.secretHash)
+			got, err := svc.Status(t.Context(), "proj_1", claimToken, domaintest.Hashed(t, tc.secretHash))
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
@@ -469,7 +470,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "ok",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
@@ -502,7 +503,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "challenge expired",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -513,7 +514,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// a fresh claim init recovers only from an expired challenge.
 			name: "claim window closed wins over challenge expiry",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -522,7 +523,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "claim window closed",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -531,7 +532,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "project claimed via another challenge",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalID: "team_2"}, nil)
 			},
@@ -545,7 +546,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// matching the OpenAPI contract and the api-mock.
 			name: "re-spent completed challenge reports already claimed",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(completedClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalID: teamID}, nil)
 			},
@@ -557,7 +558,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// sign-in (#527), so the refusal clears itself.
 			name: "no personal team",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
@@ -570,7 +571,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// must be told something else.
 			name: "personal team exists but is not active",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
@@ -591,7 +592,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// one and the next attempt succeeds.
 			name: "membership turned active between the two reads",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(nil, database.NewNoRowFoundError(nil))
 				s.EXPECT().GetPersonalTeamMembership(gomock.Any(), claimPlatformProjID, "usr_1").
@@ -610,7 +611,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// admins', not theirs.
 			name: "an owner who no longer admins their personal team is refused",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
@@ -621,7 +622,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "lost the same-challenge race",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
@@ -636,7 +637,7 @@ func TestClaimService_Complete(t *testing.T) {
 			// (ADR 054 §2) and Complete re-reads the winner for the 409 details.
 			name: "lost the cross-challenge race maps the unique violation to 409",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
@@ -654,7 +655,7 @@ func TestClaimService_Complete(t *testing.T) {
 		{
 			name: "grant write failure propagates",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
@@ -727,7 +728,7 @@ func TestClaimService_Window(t *testing.T) {
 			name: "open window",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				p := claimableProject()
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(p, nil)
 			},
 			wantExpiresAt: func() time.Time { return time.Now().Add(domain.ClaimWindow) },
@@ -737,7 +738,7 @@ func TestClaimService_Window(t *testing.T) {
 			// still shows the deadline next to the "link expired" message.
 			name: "expired challenge still reports the window",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(past), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, past), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 			},
 			wantExpiresAt: func() time.Time { return time.Now().Add(domain.ClaimWindow) },
@@ -745,7 +746,7 @@ func TestClaimService_Window(t *testing.T) {
 		{
 			name: "closed window",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(expiredWindowProject(), nil)
 			},
 			// expiredWindowProject was created a full window plus an hour ago.
@@ -765,7 +766,7 @@ func TestClaimService_Window(t *testing.T) {
 			// a project id exists.
 			name: "missing project reports not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrClaimChallengeNotFound(),

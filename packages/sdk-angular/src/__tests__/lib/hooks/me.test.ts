@@ -72,6 +72,17 @@ const it = mockIt.extend<{ resetTestBed: undefined }>({
   ],
 });
 
+@Component({
+  selector: "test-consents",
+  template: `
+    <span data-testid="count">{{ consents.data()?.consents?.length ?? "none" }}</span>
+    <button type="button" (click)="consents.remove('consent-1')">Remove</button>
+  `,
+})
+class Consents {
+  protected readonly consents = injectMyConsents();
+}
+
 describe("self-scoped resource hooks", () => {
   it.each(Object.entries(HOOKS))("exports %s as a function", (_name, hook) => {
     expect(typeof hook).toBe("function");
@@ -131,5 +142,72 @@ describe("injectMyProfile()", () => {
       expect(screen.getByTestId("status").textContent).toBe("error");
     });
     expect(screen.getByTestId("id").textContent).toBe("none");
+  });
+});
+
+describe("self-scoped action hooks", () => {
+  it("injectMyConsents returns remove() next to refresh", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyConsents();
+    });
+
+    expect(typeof result.remove).toBe("function");
+    expect(typeof result.refresh).toBe("function");
+  });
+
+  it("injectMyPasskeys returns rename() and remove()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyPasskeys();
+    });
+    expect(typeof result.rename).toBe("function");
+    expect(typeof result.remove).toBe("function");
+  });
+
+  it("injectMySessions returns signOut()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMySessions();
+    });
+
+    expect(typeof result.signOut).toBe("function");
+  });
+
+  it("injectMyProfile returns update()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyProfile();
+    });
+
+    expect(typeof result.update).toBe("function");
+  });
+
+  it("injectMyAccessTokens returns remove()", () => {
+    const result = TestBed.runInInjectionContext(() => {
+      return injectMyAccessTokens();
+    });
+
+    expect(typeof result.remove).toBe("function");
+  });
+
+  it("injectMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
+      http.get("*/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
+    );
+    const { fixture } = await render(Consents);
+    await waitFor(() => {
+      fixture.detectChanges();
+      expect(screen.getByTestId("count").textContent).toBe("0");
+    });
+    const before = reads;
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => {
+      expect(reads).toBe(before + 1);
+    });
   });
 });

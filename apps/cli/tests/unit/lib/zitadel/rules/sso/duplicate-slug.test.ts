@@ -32,7 +32,7 @@ describe("sso/duplicate-slug", () => {
       {
         severity: "error",
         rule: "sso/duplicate-slug",
-        file: `.zitadel/idps/${COPY_FILE}`,
+        file: `.zitadel/connections/${COPY_FILE}`,
         message: `connection slug "acme" is also used by ${CONNECTION_PATH}. A slug names one connection: change the slug here, or delete one of the two files.`,
       },
     ]);

@@ -130,7 +130,7 @@ func TestSessionCSRF(t *testing.T) {
 
 	// Reads may omit the token (ADR 053 §5), but a POST query is still an
 	// unsafe method, so the origin check applies to it.
-	for _, query := range []string{"/teams/query", "/idps/query"} {
+	for _, query := range []string{"/teams/query", "/connections/query"} {
 		path := "/projects/" + home.ID + query
 		t.Run("a query POST needs no token but must be same-origin: "+path, func(t *testing.T) {
 			t.Parallel()

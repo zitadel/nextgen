@@ -1,0 +1,20 @@
+type: object
+description: The request body for finishing to add a passkey to the signed-in user's account.
+required:
+  - auth_attempt_id
+  - attestation
+additionalProperties: false
+properties:
+  auth_attempt_id:
+    $ref: ../../../../../../components/schemas/attempt-id.yaml
+  attestation:
+    type: object
+    description: The WebAuthn AttestationResponse object from `navigator.credentials.create()`.
+    additionalProperties: true
+  name:
+    type: string
+    minLength: 1
+    description: |
+      Label for the passkey in passkey management surfaces. Optional: when
+      omitted, a name is derived from the credential itself.
+    example: Work laptop

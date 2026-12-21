@@ -27,7 +27,7 @@ func startSSOStepFlow(t *testing.T, w *flowTestWorld, def *domain.FlowDefinition
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoProviders.EXPECT().
 		Resolve(gomock.Any(), testProjectID, []string{"google", "github"}).
 		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google"}, {ID: "github", Name: "GitHub"}}, nil)
@@ -230,7 +230,7 @@ func TestFlowStateMachine_Start_RendersSSOProvidersInStepOrder(t *testing.T) {
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	google := domain.FlowSSOProvider{ID: "google", Name: "Google", Template: "google"}
 	github := domain.FlowSSOProvider{ID: "github", Name: "GitHub", Template: "github"}
 	w.ssoProviders.EXPECT().
@@ -256,7 +256,7 @@ func TestFlowStateMachine_Start_AsksForTheSSODescriptionOnAStepOfferingProviders
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoProviders.EXPECT().
 		Resolve(gomock.Any(), testProjectID, []string{"google", "github"}).
 		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google", Template: "google"}}, nil)
@@ -280,7 +280,7 @@ func TestFlowStateMachine_Start_KeepsThePlainDescriptionWhenNoListedProviderReso
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoProviders.EXPECT().
 		Resolve(gomock.Any(), testProjectID, []string{"google", "github"}).
 		Return(nil, nil)
@@ -302,7 +302,7 @@ func TestFlowStateMachine_Start_KeepsThePlainDescriptionWhenNoProviderIsOffered(
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 	result, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    signupDefinition(),
@@ -326,7 +326,7 @@ func TestFlowStateMachine_Process_ReRenderResolvesSSOProvidersAgain(t *testing.T
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	gomock.InOrder(
 		w.ssoProviders.EXPECT().
 			Resolve(gomock.Any(), testProjectID, []string{"google", "github"}).
@@ -362,7 +362,7 @@ func TestFlowStateMachine_Start_SSOProviderResolverErrorFailsRender(t *testing.T
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoProviders.EXPECT().
 		Resolve(gomock.Any(), testProjectID, []string{"google", "github"}).
 		Return(nil, errors.New("connection store unavailable"))
@@ -1022,7 +1022,7 @@ func TestFlowStateMachine_Render_SSOCollisionWithPurposeStartsThatPurposeFresh(t
 	w.expectParked(unlinkedParked(map[string]any{"email": "alice@example.com"}, nil), nil)
 	w.expectOwner("email", "alice@example.com", "user-9")
 	w.expectBindCollision("user-9", nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("att-2", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("att-2", "", nil)
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)

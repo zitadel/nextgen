@@ -58,10 +58,10 @@ type Screen = {
 
 const SCREENS: Screen[] = [
   { name: "Projects", path: "/projects" },
-  { name: "Settings — General", path: "/project/general" },
-  { name: "Settings — Members", path: "/project/members" },
+  { name: "Project settings — General", path: "/project/general" },
+  { name: "Project settings — Members", path: "/project/members" },
   { name: "Teams", path: "/teams" },
-  { name: "Team detail", path: "/teams", firstRow: "/teams/" },
+  { name: "Team users", path: "/teams", firstRow: "/teams/" },
   { name: "Users", path: "/users" },
   { name: "User detail", path: "/users", firstRow: "/users/" },
   {
@@ -72,13 +72,13 @@ const SCREENS: Screen[] = [
   },
   { name: "Authentication", path: "/authentication" },
   {
-    name: "Authentication — Identity providers",
-    path: "/authentication?tab=identity-providers",
+    name: "Authentication — Connections",
+    path: "/authentication?tab=connections",
   },
   {
     name: "Identity provider detail",
-    path: "/authentication?tab=identity-providers",
-    firstRow: "/authentication/idps/",
+    path: "/authentication?tab=connections",
+    firstRow: "/authentication/connections/",
   },
   { name: "Login flows", path: "/flow-definitions" },
   { name: "Login flow detail", path: "/flow-definitions", firstRow: "/flow-definitions/" },

@@ -51,6 +51,40 @@ func TestAuthAttemptStatements_HandoffRefusesSecond(t *testing.T) {
 	})
 }
 
+func TestAuthAttemptStatements_DeleteUserAuthAttempts(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		otherProjectID := ensureProject(t, d.stmts)
+		userID := "user_" + uniqueSuffix(t)
+
+		verified := attemptWithPassword(t, d.stmts, projectID, userID)
+		_, handedOff := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+			a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}
+			a.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, domain.SetAuthFactorPassword(time.Now().UTC())}
+		})
+		someoneElses := attemptWithPassword(t, d.stmts, projectID, userID+"_other")
+		elsewhere := attemptWithPassword(t, d.stmts, otherProjectID, userID)
+		unbound := createBareAttempt(t, d.stmts, projectID)
+
+		require.NoError(t, d.stmts.DeleteUserAuthAttempts(t.Context(), projectID, userID))
+
+		for _, id := range []string{verified.ID, handedOff.ID} {
+			_, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, id)
+			assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+		}
+		_, err := d.stmts.GetAuthAttemptByHandoffToken(t.Context(), projectID, handedOff.HandoffToken.TokenHash)
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+		for _, kept := range []*domain.AuthAttempt{someoneElses, unbound} {
+			_, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, kept.ID)
+			assert.NoError(t, err)
+		}
+		_, err = d.stmts.GetAuthAttemptByID(t.Context(), otherProjectID, elsewhere.ID)
+		assert.NoError(t, err)
+
+		require.NoError(t, d.stmts.DeleteUserAuthAttempts(t.Context(), projectID, userID))
+	})
+}
+
 func TestAuthAttemptStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("by_id_returns_handed_off_attempt", func(t *testing.T) {
@@ -101,7 +135,7 @@ func TestAuthAttemptStatements_SetSSOFactorRoundTrip(t *testing.T) {
 		bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user_1")
 
 		_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID,
-			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1", AttemptID: attempt.ID}, "user_1")
+			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1", AttemptID: attempt.ID}, "user_1")
 		require.NoError(t, err)
 
 		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
@@ -109,7 +143,7 @@ func TestAuthAttemptStatements_SetSSOFactorRoundTrip(t *testing.T) {
 		factor, ok := domain.CheckAs[*domain.AuthFactorSSO](got, domain.AuthCheckTypeSSO)
 		require.True(t, ok)
 		assert.Equal(t, "idp_1", factor.ConnectionID)
-		assert.Equal(t, "idplink_1", factor.LinkID)
+		assert.Equal(t, "connlink_1", factor.LinkID)
 		assert.Equal(t, attempt.ID, factor.AttemptID)
 		assert.False(t, factor.GetLastVerifiedAt().IsZero())
 	})

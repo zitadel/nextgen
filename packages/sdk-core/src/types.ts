@@ -191,7 +191,7 @@ export interface ZitadelFlowInputDetail {
  * widget navigates once every registered promise has settled, or after a short timeout.
  *
  * Only the events after which the widget navigates carry it: `zitadel-flow-complete`,
- * `zitadel-flow-redirect` and `zitadel-signout`. The events that do not navigate, such as
+ * `zitadel-flow-redirect`. The other events, such as
  * `zitadel-flow-step`, have no `waitUntil`.
  */
 export interface ZitadelNavigationDetail {
@@ -346,18 +346,20 @@ export interface ZitadelSessionErrorDetail {
 /**
  * The payload of the `zitadel-signout` event.
  *
- * The `<zitadel-logout>` and `<zitadel-session>` widgets fire the event once the session has been
- * ended and before the widget navigates away. Use it to clear client-side state that belongs to
- * the user, such as a cache or a store.
+ * `signOut()` fires the event when it ended a session, or when the page showed a user whose session had
+ * already ended. The `<zitadel-logout>` and
+ * `<zitadel-session>` widgets fire it after every sign-out the server answered, also when there was
+ * no session left to end. Both fire it before they navigate away, and neither waits for the
+ * listeners. Use it to clear client-side state that belongs to the user, such as a cache or a store.
  *
  * @example
  * ```ts
  * const onSignout = (detail: ZitadelSignoutDetail) => {
- *   detail.waitUntil(queryClient.clear());
+ *   queryClient.clear();
  * };
  * ```
  */
-export interface ZitadelSignoutDetail extends ZitadelNavigationDetail {
+export interface ZitadelSignoutDetail {
   /**
    * The display rendering of the signed-out user.
    *
@@ -1090,8 +1092,8 @@ export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
  * Every SDK's wrappers listen for the widget's `zitadel-*` DOM events and forward them to the
  * callback the app passed. The forward has to happen synchronously inside the listener, because
  * `waitUntil` only holds the widget back while the event is still being dispatched: a promise
- * registered after the listener returns arrives too late. The three navigating details
- * (flow-complete, flow-redirect, signout) carry `waitUntil`; on the others the call is a no-op, so
+ * registered after the listener returns arrives too late. The two navigating details
+ * (flow-complete, flow-redirect) carry `waitUntil`; on the others the call is a no-op, so
  * a promise returned from them is ignored.
  *
  * @typeParam Detail - The detail type the event carries.
@@ -1125,4 +1127,42 @@ export function withDetail<Detail>(
   }
   const result = handler(event.detail);
   event.detail.waitUntil?.(result);
+}
+
+/**
+ * Maps a proxy path to the value its widget attribute and property must carry.
+ *
+ * An explicit empty proxy path means the origin root, because the API client strips trailing
+ * slashes. A widget, however, treats an empty `proxy-path` as unset and falls back to
+ * `/__nextgen`. The value `/` survives that and normalizes to the root.
+ *
+ * @param path - The proxy path, or `undefined` when unset.
+ * @returns `/` for an empty path, otherwise the path unchanged.
+ *
+ * @example
+ * ```ts
+ * proxyPathAttr(""); // "/"
+ * ```
+ *
+ * @internal
+ */
+export function proxyPathAttr(path: string | undefined): string | undefined {
+  return path === "" ? "/" : path;
+}
+
+/**
+ * Maps a boolean prop to the value of a boolean widget attribute.
+ *
+ * @param value - The prop value.
+ * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
+ *
+ * @example
+ * ```ts
+ * flagAttr(true); // ""
+ * ```
+ *
+ * @internal
+ */
+export function flagAttr(value: boolean | undefined): string | undefined {
+  return value ? "" : undefined;
 }

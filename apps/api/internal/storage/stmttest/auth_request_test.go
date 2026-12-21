@@ -42,6 +42,7 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					Prompt:    []string{domain.AuthRequestPromptConsent, domain.AuthRequestPromptCreate},
 					MaxAge:    new(90 * time.Second),
 					LoginHint: "alice@example.com",
+					IDPHint:   "claude",
 				},
 			},
 			{
@@ -214,7 +215,7 @@ func TestAuthRequestStatements_CodeUnknown(t *testing.T) {
 		err := d.stmts.SetAuthRequestCode(t.Context(), &unknown, authRequestNow())
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), request.ProjectID, domain.HashSecret("never issued"))
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), request.ProjectID, domain.HashOf("never issued"))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
 		setCode(&request, "code_1")
@@ -372,7 +373,7 @@ func createAuthRequestIn(t *testing.T, d dialect, projectID string) domain.AuthR
 }
 
 func setCode(request *domain.AuthRequest, code string) {
-	request.CodeHash = domain.HashSecret(code)
+	request.CodeHash = domain.HashOf(code)
 	request.UserID = "user_1"
 	request.SessionID = "sess_1"
 	request.CodeExpiresAt = new(authRequestNow().Add(time.Minute))

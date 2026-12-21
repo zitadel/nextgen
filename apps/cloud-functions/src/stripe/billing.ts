@@ -1,4 +1,4 @@
-import type { Billing, BillingRequest } from "../ports";
+import type { Billing, BillingRequest } from "@/ports";
 import { createCustomer, findCustomer } from "./requests";
 
 /** Stripe's answer to one call. */

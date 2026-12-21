@@ -19,6 +19,7 @@ export {
   responseFailure,
   type ZitadelClient,
 } from "./client";
+export { sendsInClear, serverOf } from "./plain-http";
 export {
   BackendError,
   ForbiddenError,

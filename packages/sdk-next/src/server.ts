@@ -23,7 +23,7 @@
  *
  * @module
  */
-export { getAuth } from "./auth.js";
+export { ensureAuthenticated, ensureUnauthenticated, getAuth } from "./auth.js";
 export type { ZitadelAuthOptions } from "./auth.js";
 export { getMe } from "./me.js";
 export type { ZitadelMe } from "@zitadel/sdk-core/me";
@@ -35,4 +35,6 @@ export type {
   ZitadelAuthSession,
   ZitadelClientAuthResult,
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
 } from "./types.js";
