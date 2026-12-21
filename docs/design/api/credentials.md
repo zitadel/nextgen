@@ -65,7 +65,7 @@ sk_team_… MUST NEVER:
                                       human/team_admin territory; team.read of
                                       the token's own team is under MAY)
   billing.*
-  idp.*
+  connection.*
   application.*
   app_group.*
   role_assignment.*

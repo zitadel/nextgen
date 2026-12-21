@@ -257,8 +257,8 @@ var dualSchemeRequests = []struct {
 	{"flow definition get", http.MethodGet, "/projects/proj_1/flow_definitions/fdef_1", ""},
 	{"branding list", http.MethodGet, "/projects/proj_1/branding", ""},
 	{"branding get", http.MethodGet, "/projects/proj_1/branding/brand_1", ""},
-	{"idps query", http.MethodPost, "/projects/proj_1/idps/query", `{}`},
-	{"idp get", http.MethodGet, "/projects/proj_1/idps/idp_1", ""},
+	{"connections query", http.MethodPost, "/projects/proj_1/connections/query", `{}`},
+	{"connection get", http.MethodGet, "/projects/proj_1/connections/idp_1", ""},
 	{"releases list", http.MethodGet, "/projects/proj_1/releases", ""},
 	{"release get", http.MethodGet, "/projects/proj_1/releases/rel_1", ""},
 	{"deployments list", http.MethodGet, "/projects/proj_1/deployments", ""},
@@ -293,8 +293,8 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.GetFlowDefinitionOperation,
 		api.ListBrandingOperation,
 		api.GetBrandingOperation,
-		api.QueryIdpsOperation,
-		api.GetIdpOperation,
+		api.QueryConnectionsOperation,
+		api.GetConnectionOperation,
 		api.ListReleasesOperation,
 		api.GetReleaseOperation,
 		api.ListDeploymentsOperation,
@@ -433,7 +433,7 @@ func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
 	t.Parallel()
 
 	nested := &validate.Error{Fields: []validate.FieldError{
-		{Name: "idp", Error: &validate.Error{Fields: []validate.FieldError{
+		{Name: "connection", Error: &validate.Error{Fields: []validate.FieldError{
 			{Name: "slug", Error: errors.New("pattern mismatch")},
 			{Name: "oidc", Error: &validate.Error{Fields: []validate.FieldError{
 				{Name: "client_secret", Error: errors.New("secret value leaks here")},
@@ -442,7 +442,7 @@ func TestBodyFieldPathsOfAValidationFailure(t *testing.T) {
 	}}
 	wrapped := &ogenerrors.DecodeRequestError{Err: fmt.Errorf("validate: %w", nested)}
 
-	require.Equal(t, []string{"idp.slug", "idp.oidc.client_secret"}, bodyFieldPaths("", wrapped))
+	require.Equal(t, []string{"connection.slug", "connection.oidc.client_secret"}, bodyFieldPaths("", wrapped))
 	require.Nil(t, bodyFieldPaths("", &ogenerrors.DecodeRequestError{Err: errors.New("unexpected end of JSON input")}))
 }
 
@@ -589,10 +589,10 @@ var unmappedClientCodes = map[string]bool{
 	"clientdoc.unavailable":            true,
 	"enc_key.no_replacement_key":       true,
 	"enc_key.not_found":                true,
-	"idp.endpoint_cleartext":           true,
-	"idp.endpoints_partial":            true,
-	"idp.protocol_block_missing":       true,
-	"idp.scopes_missing_openid":        true,
+	"conn.endpoint_cleartext":          true,
+	"conn.endpoints_partial":           true,
+	"conn.protocol_block_missing":      true,
+	"conn.scopes_missing_openid":       true,
 	"refresh.scope_not_granted":        true,
 	"refresh.token_invalid":            true,
 	"tkn.invalid":                      true,

@@ -23,7 +23,8 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.qwik.mjs"
+      "import": "./dist/index.qwik.mjs",
+      "default": "./dist/index.qwik.mjs"
     }
   },
   "publishConfig": {

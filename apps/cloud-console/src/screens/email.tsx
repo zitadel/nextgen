@@ -13,7 +13,6 @@ import {
   PAGE_TITLE_ROW,
   Page,
   SettingsCard,
-  SettingsColumn,
   SettingsSection,
   Switch,
 } from "@zitadel/console/addon/ui";
@@ -56,32 +55,30 @@ function EmailScreen({ data, reload }: AddonScreenProps<EmailPreferences>) {
   };
 
   return (
-    <Page>
-      <SettingsColumn>
-        <div className={PAGE_TITLE_ROW}>
-          <h1 className={DETAIL_TITLE}>Email</h1>
-        </div>
-        <SettingsSection
-          title="What we send you"
-          description="Email about your account, its security, billing and support requests always reaches you."
-        >
-          <SettingsCard>
-            <Field orientation="horizontal">
-              <FieldContent>
-                <FieldLabel htmlFor={id}>Product news</FieldLabel>
-                <FieldDescription>New features, guides and events.</FieldDescription>
-              </FieldContent>
-              <Switch
-                id={id}
-                checked={data.product_news}
-                disabled={saving}
-                onCheckedChange={(checked) => void change(checked)}
-              />
-            </Field>
-            <FormError message={error} />
-          </SettingsCard>
-        </SettingsSection>
-      </SettingsColumn>
+    <Page width="narrow">
+      <div className={PAGE_TITLE_ROW}>
+        <h1 className={DETAIL_TITLE}>Email</h1>
+      </div>
+      <SettingsSection
+        title="What we send you"
+        description="Email about your account, its security, billing and support requests always reaches you."
+      >
+        <SettingsCard>
+          <Field orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor={id}>Product news</FieldLabel>
+              <FieldDescription>New features, guides and events.</FieldDescription>
+            </FieldContent>
+            <Switch
+              id={id}
+              checked={data.product_news}
+              disabled={saving}
+              onCheckedChange={(checked) => void change(checked)}
+            />
+          </Field>
+          <FormError message={error} />
+        </SettingsCard>
+      </SettingsSection>
     </Page>
   );
 }

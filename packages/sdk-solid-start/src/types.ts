@@ -13,6 +13,8 @@ export type {
   ZitadelUnauthState,
   ZitadelAuthResult,
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelClientSession,
   ZitadelClientAuthResult,
 } from "@zitadel/sdk-core/middleware";

@@ -61,7 +61,7 @@ type Token struct {
 	// client of the token that created it. They are stored with the record
 	// and never sealed into a token.
 	Name       string `json:"-"`
-	SecretHash string `json:"-"`
+	SecretHash Hashed `json:"-"`
 	ClientID   string `json:"-"`
 	Scope      []string
 	CreatedAt  time.Time
@@ -111,7 +111,7 @@ func (t *Token) ValidatePersisted() error {
 			return ErrInvalidTokenIdentifiers()
 		}
 		// A PAT is its owner's, and is found only by the hash of its secret.
-		if t.UserID == "" || t.SecretHash == "" {
+		if t.UserID == "" || t.SecretHash.IsZero() {
 			return ErrInvalidTokenIdentifiers()
 		}
 	case TokenTypeProjectToken, TokenTypeProjectPreview:

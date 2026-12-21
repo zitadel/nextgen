@@ -14,8 +14,13 @@ locals {
     number = "937911952827"
     domain = "staging.zitadel.io"
   }
-  # zitadel-cloud-production (395620579970) holds nothing yet. It is added
-  # once previews run, with the control plane only.
+  # Production serves preview.zitadel.com, the address the docs, the skills
+  # and the SDK READMEs already point at.
+  production = {
+    id     = "zitadel-cloud-production"
+    number = "395620579970"
+    domain = "preview.zitadel.com"
+  }
 
   # GitHub's numeric ids for zitadel/nextgen and its owner. Names can be
   # registered again by someone else, ids cannot.
@@ -24,4 +29,7 @@ locals {
   github_infra_workflow    = "zitadel/nextgen/.github/workflows/infra.yml@refs/heads/main"
   github_infra_environment = "infra"
   github_staging_workflow  = "zitadel/nextgen/.github/workflows/cloud-staging.yml@refs/heads/main"
+
+  github_production_workflow    = "zitadel/nextgen/.github/workflows/cloud-production.yml@refs/heads/main"
+  github_production_environment = "production"
 }

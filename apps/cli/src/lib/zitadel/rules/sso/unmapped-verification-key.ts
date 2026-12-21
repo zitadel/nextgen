@@ -10,7 +10,7 @@ import { quote, readableProperties, standing, unreadable } from "@/lib/zitadel/r
  * verified.
  *
  * Reported once: A connection no schema lists and no flow offers is not in use, such as the file
- * auth-method sso disable keeps, so it is not judged. A key no schema defines is reported by
+ * connection remove keeps, so it is not judged. A key no schema defines is reported by
  * sso/orphaned-verification-key. A mapped name that is a typo of a verified key is reported by
  * sso/orphaned-mapping-target with a Did you mean naming that key, and the key then has no mapping
  * only because of the typo, so it is not reported again.

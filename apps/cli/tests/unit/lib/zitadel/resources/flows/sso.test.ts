@@ -106,7 +106,7 @@ const SHIPPED = aShippedLoginFlow({ useCase: "minimal" });
 const ENABLED = new SsoGenerator(aFlow(SHIPPED)).withProvider(GOOGLE, BOTH_METHODS).document;
 
 /**
- * A flow that only registers. `auth-method sso enable` edits every flow bound
+ * A flow that only registers. `connection add` edits every flow bound
  * to the schema, and this one has nowhere to send someone who wants to sign
  * in: the validator rejects a transition that re-purposes to a purpose the
  * flow lacks.
@@ -386,7 +386,7 @@ function beforePasswordOffered(): JsonObject {
 }
 
 /**
- * The previous CLI's flow with a step `sso enable` does not write, carrying
+ * The previous CLI's flow with a step `connection add` does not write, carrying
  * both a legacy outcome and an action named after the outcome it is renamed to.
  *
  * @param old - The legacy outcome.
@@ -461,17 +461,17 @@ const COLLISIONS: readonly Collision[] = [
     }),
     provider: GITHUB,
     message:
-      'steps.identifier: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.identifier: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
   {
-    name: "callback renamed onto an action on a step sso enable does not write",
+    name: "callback renamed onto an action on a step connection add does not write",
     flow: withCustomCollision("callback", "sso_authenticated"),
     provider: GITHUB,
     message:
       'steps.custom: transition "callback" is renamed to "sso_authenticated", which is an action on this step',
   },
   {
-    name: "identity_unknown renamed onto an action on a step sso enable does not write",
+    name: "identity_unknown renamed onto an action on a step connection add does not write",
     flow: withCustomCollision("identity_unknown", "sso_user_not_found"),
     provider: GITHUB,
     message:
@@ -498,7 +498,7 @@ const COLLISIONS: readonly Collision[] = [
     }),
     provider: GOOGLE,
     message:
-      'steps.identifier: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.identifier: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
   {
     name: "an action named after a generated outcome on a login entry named register-password",
@@ -520,7 +520,7 @@ const COLLISIONS: readonly Collision[] = [
     },
     provider: GOOGLE,
     message:
-      'steps.register-password: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.register-password: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
 ];
 
@@ -1573,13 +1573,13 @@ describe("SsoGenerator.withoutProvider", () => {
     expect(stepsIn(document).identifier?.sso_providers).toEqual(["github"]);
   });
 
-  it("keeps the routes sso enable added", () => {
+  it("keeps the routes connection add added", () => {
     const { document } = new SsoGenerator(aFlow(ENABLED)).withoutProvider("google");
 
     expect(routesIn(document).identifier).toEqual(routesIn(ENABLED).identifier);
   });
 
-  it("keeps the steps sso enable added", () => {
+  it("keeps the steps connection add added", () => {
     const { document } = new SsoGenerator(aFlow(ENABLED)).withoutProvider("google");
 
     expect(stepNamesIn(document)).toContain("sso-conflict");

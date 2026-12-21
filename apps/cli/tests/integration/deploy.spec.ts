@@ -106,7 +106,7 @@ const SOFT_WARNINGS: ReadonlyArray<[string, (app: ScaffoldedApp) => Promise<void
         c.claim_mapping = { ...c.claim_mapping, givenName: "given_name" };
       });
     },
-    '.zitadel/idps/google.json: claim_mapping reads "given_name", which a provider only returns for the "profile" scope, and oidc.scopes is "openid", "email". Add "profile" to oidc.scopes, or read another claim.',
+    '.zitadel/connections/google.json: claim_mapping reads "given_name", which a provider only returns for the "profile" scope, and oidc.scopes is "openid", "email". Add "profile" to oidc.scopes, or read another claim.',
   ],
   [
     "a claim whose type the property cannot hold",
@@ -118,7 +118,7 @@ const SOFT_WARNINGS: ReadonlyArray<[string, (app: ScaffoldedApp) => Promise<void
         c.claim_mapping = { ...c.claim_mapping, refreshedAt: "updated_at" };
       });
     },
-    '.zitadel/idps/google.json: claim_mapping reads "updated_at", a number claim, into "refreshedAt", which the schema types as string. Read a claim of a matching type, or change the type of "refreshedAt".',
+    '.zitadel/connections/google.json: claim_mapping reads "updated_at", a number claim, into "refreshedAt", which the schema types as string. Read a claim of a matching type, or change the type of "refreshedAt".',
   ],
   [
     "a verification that reads a claim which is not a boolean",
@@ -126,7 +126,7 @@ const SOFT_WARNINGS: ReadonlyArray<[string, (app: ScaffoldedApp) => Promise<void
       app.editConnection("google", (c) => {
         c.verified_claims = { email: "email" };
       }),
-    '.zitadel/idps/google.json: verified_claims reads "email" to verify "email", but that is a string claim, not one that says whether a value is verified, so it never verifies. Read the claim the provider sends for that (such as "email_verified").',
+    '.zitadel/connections/google.json: verified_claims reads "email" to verify "email", but that is a string claim, not one that says whether a value is verified, so it never verifies. Read the claim the provider sends for that (such as "email_verified").',
   ],
   [
     "a subject that is a claim the user can change",
@@ -134,7 +134,7 @@ const SOFT_WARNINGS: ReadonlyArray<[string, (app: ScaffoldedApp) => Promise<void
       app.editConnection("google", (c) => {
         c.subject_claim = "email";
       }),
-    '.zitadel/idps/google.json: subject_claim is "email", a profile claim the user can change, and identity keys on the subject, so a change would sign them in as a stranger. Use a claim that never changes: "sub", or a provider-specific one such as "oid".',
+    '.zitadel/connections/google.json: subject_claim is "email", a profile claim the user can change, and identity keys on the subject, so a change would sign them in as a stranger. Use a claim that never changes: "sub", or a provider-specific one such as "oid".',
   ],
 ];
 
@@ -570,7 +570,7 @@ describe("deploy", () => {
                   {
                     kind: "idp",
                     handle: "google",
-                    code: "idp.field_immutable",
+                    code: "conn.field_immutable",
                     message:
                       "identity provider connection: the field is fixed for the life of the connection",
                     details: { details: { fields: ["oidc.issuer"] } },
@@ -1173,9 +1173,9 @@ describe("deploy", () => {
       it("checks for a primary origin before syncing IdP connections", async () => {
         const app = await aSetUpApp();
         await app.removeOrigin(SETUP_ORIGIN.pattern);
-        await mkdir(join(app.path, ".zitadel/idps"), { recursive: true });
+        await mkdir(join(app.path, ".zitadel/connections"), { recursive: true });
         await app.writeProjectFile(
-          ".zitadel/idps/google.json",
+          ".zitadel/connections/google.json",
           `${JSON.stringify(
             {
               slug: "google",
@@ -1321,7 +1321,7 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_CREDENTIAL_MISSING",
           message:
-            ".zitadel/idps/google.json: client_secret names the variable GOOGLE_CLIENT_SECRET, which the project does not have",
+            ".zitadel/connections/google.json: client_secret names the variable GOOGLE_CLIENT_SECRET, which the project does not have",
           hint: "Publish it with the command below, then deploy again.",
           next_commands: [
             expectedPublicCliCommand(app.againAsRun("variable set GOOGLE_CLIENT_SECRET --secret")),
@@ -1329,7 +1329,7 @@ describe("deploy", () => {
           details: {
             variable: "GOOGLE_CLIENT_SECRET",
             field: "client_secret",
-            file: ".zitadel/idps/google.json",
+            file: ".zitadel/connections/google.json",
           },
         });
       });
@@ -1895,10 +1895,10 @@ describe("deploy", () => {
             command: "deploy",
             source: MOCK_SERVER_URL,
             code: "E_VALIDATION",
-            message: `Configuration validation failed (1 issue):\n  - .zitadel/idps/google.json: ${issue}`,
+            message: `Configuration validation failed (1 issue):\n  - .zitadel/connections/google.json: ${issue}`,
             hint: "Fix the files named above and rerun; no changes were made.",
             details: {
-              issues: [{ rule, path: ".zitadel/idps/google.json", message: issue }],
+              issues: [{ rule, path: ".zitadel/connections/google.json", message: issue }],
             },
           });
         });
@@ -1916,10 +1916,10 @@ describe("deploy", () => {
             command: "deploy",
             source: MOCK_SERVER_URL,
             code: "E_VALIDATION",
-            message: `Configuration validation failed (1 issue):\n  - .zitadel/idps/google.json: ${issue}`,
+            message: `Configuration validation failed (1 issue):\n  - .zitadel/connections/google.json: ${issue}`,
             hint: "Fix the files named above and rerun; no changes were made.",
             details: {
-              issues: [{ rule, path: ".zitadel/idps/google.json", message: issue }],
+              issues: [{ rule, path: ".zitadel/connections/google.json", message: issue }],
             },
           });
         });
@@ -2079,8 +2079,8 @@ describe("deploy", () => {
             ],
           },
           warnings: [
-            '.zitadel/idps/acme-sso.json: claim_mapping reads "email", which a provider only returns for the "email" scope, and oidc.scopes is "openid". Add "email" to oidc.scopes, or read another claim.',
-            '.zitadel/idps/acme-sso.json: verified_claims reads "email_verified", which a provider only returns for the "email" scope, and oidc.scopes is "openid". Add "email" to oidc.scopes, or read another claim.',
+            '.zitadel/connections/acme-sso.json: claim_mapping reads "email", which a provider only returns for the "email" scope, and oidc.scopes is "openid". Add "email" to oidc.scopes, or read another claim.',
+            '.zitadel/connections/acme-sso.json: verified_claims reads "email_verified", which a provider only returns for the "email" scope, and oidc.scopes is "openid". Add "email" to oidc.scopes, or read another claim.',
           ],
         });
       });

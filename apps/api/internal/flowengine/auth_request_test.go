@@ -45,7 +45,7 @@ func newAuthRequestWorld(t *testing.T) *authRequestWorld {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(authRequestAttempt, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(authRequestAttempt, "", nil)
 	w.authAttemptService.EXPECT().SubmitIdentifier(gomock.Any(), gomock.Any()).Return(authRequestUser, nil).AnyTimes()
 	w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).AnyTimes()
 	return &authRequestWorld{flowTestWorld: w, requests: requests, sm: flowengine.New(deps), def: loginDefinition()}

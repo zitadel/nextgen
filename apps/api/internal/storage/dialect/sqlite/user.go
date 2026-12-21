@@ -529,6 +529,13 @@ func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userI
 	return us.LockUser(ctx, projectID, userID)
 }
 
+// LockUserSignInMethods implements [service.UserStatements]. A transaction
+// already holds SQLite's one write lock from BEGIN IMMEDIATE, so there is
+// nothing further to take.
+func (us userStatements) LockUserSignInMethods(context.Context, string, string) error {
+	return nil
+}
+
 // LockUserForTeamCreate implements [service.UserStatements].
 func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
 	return us.LockUser(ctx, projectID, userID)
