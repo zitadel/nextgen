@@ -31,10 +31,18 @@
                     "type": "integer"
                 },
                 "targetCPU": {
-                    "type": "string"
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
                 },
                 "targetMemory": {
-                    "type": "string"
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
                 }
             }
         },

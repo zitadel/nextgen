@@ -721,7 +721,9 @@ autoscaling:
   labels: {}
   minReplicas: 3
   maxReplicas: 10
+  # @schema type:[null,integer,string]
   targetCPU: ""
+  # @schema type:[null,integer,string]
   targetMemory: ""
   # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.MetricSpec
   metrics: []
