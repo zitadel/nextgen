@@ -175,7 +175,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
   // A copy made from the whole URL, never the caller's `search`: SvelteKit
   // makes `search` throw on the request event's URL while it prerenders.
   const requested = new URL(requestUrl);
-  return assertLoginPath(loginPath).withNext(LocalPath.of(requested, requested)).on(requested);
+  return assertLoginPath(loginPath).withNext(LocalPath.at(requested)).on(requested);
 }
 
 /**

@@ -433,14 +433,13 @@ async function decideSignedIn(
   }
   if (verdict === "sign_in") {
     const { origin } = window.location;
-    const login = new URL(loginPath, origin);
-    if (guardPath(url) === guardPath(login.pathname) || chain?.guards.has(key)) {
+    if (guardPath(url) === guardPath(loginRoute.pathname) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
       );
     }
-    const next = LocalPath.of(new URL(navigation.href ?? url, origin), origin);
+    const next = LocalPath.at(navigation.href ?? url, origin);
     return {
       action: "redirect",
       to: loginRoute.withNext(next).toString(),
@@ -466,7 +465,8 @@ async function decideSignedOut(
   if (navigation.server ?? !onPage()) {
     return { action: "open" };
   }
-  const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/").toString();
+  const redirect = routerPath("redirectTo", options.redirectTo ?? "/");
+  const redirectTo = redirect.toString();
   const { origin } = window.location;
   const key = `signedOut:${redirectTo}`;
   if (
@@ -474,7 +474,7 @@ async function decideSignedOut(
       new URL(url, origin).searchParams,
       navigation.pageQuery ?? new URLSearchParams(),
     ) ||
-    guardPath(url) === guardPath(new URL(redirectTo, origin).pathname) ||
+    guardPath(url) === guardPath(redirect.pathname) ||
     chain?.guards.has(key)
   ) {
     return { action: "open" };

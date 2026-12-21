@@ -46,11 +46,17 @@ describe("LocalPath.of", () => {
   it("refuses a base that is not a URL", () => {
     expect(LocalPath.of("/dashboard", "not a url")).toBeUndefined();
   });
+});
 
+describe("LocalPath.at", () => {
   it("reads the path of a URL on the base's origin", () => {
-    expect(LocalPath.of(new URL("https://app.example.com/a?b=1#c"), PAGE)?.toString()).toBe(
+    expect(LocalPath.at(new URL("https://app.example.com/a?b=1#c"), PAGE)?.toString()).toBe(
       "/a?b=1#c",
     );
+  });
+
+  it("takes the origin of the address itself when it has no base", () => {
+    expect(LocalPath.at("https://app.example.com/a?b=1")?.toString()).toBe("/a?b=1");
   });
 
   it.each([
@@ -59,7 +65,15 @@ describe("LocalPath.of", () => {
     ["another scheme", "http://app.example.com/a"],
     ["a doubled slash", "https://app.example.com//evil.example"],
   ])("refuses a URL on %s", (_name, value) => {
-    expect(LocalPath.of(new URL(value), PAGE)).toBeUndefined();
+    expect(LocalPath.at(value, PAGE)).toBeUndefined();
+  });
+
+  it("refuses an address that is not a URL", () => {
+    expect(LocalPath.at("not a url")).toBeUndefined();
+  });
+
+  it("reads the pathname without its query and fragment", () => {
+    expect(LocalPath.parse("/login?a=1#b")?.pathname).toBe("/login");
   });
 });
 

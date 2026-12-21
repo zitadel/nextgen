@@ -85,22 +85,38 @@ export class LocalPath {
   }
 
   /**
-   * `target` as a path on `base`'s origin.
+   * `target`, a path from a link or an option, as a path on `base`'s origin.
    *
-   * A string must start with one `/`, so an absolute URL, `//host` and a relative path are refused.
-   * It is resolved against `base`, the address of the page or request it arrived on, the way a
-   * browser will read it: the dot segments collapse, and the result must keep the origin and still
-   * be a path. A `..` that stays inside the site, such as `/a/../dashboard`, is fine.
+   * It must start with one `/`, so an absolute URL, `//host` and a relative path are refused. It is
+   * resolved against `base`, the address of the page or request it arrived on, the way a browser
+   * will read it: the dot segments collapse, and the result must keep the origin and still be a
+   * path. A `..` that stays inside the site, such as `/a/../dashboard`, is fine.
    *
-   * @param target - A path from a link or an option, or the URL of a request or page.
+   * @param target - A path from a link or an option, such as a `next` query parameter.
    * @param base - The address of the page or request, such as `window.location.href`.
    * @returns The path with its query and fragment, or `undefined` when it is not local.
    */
-  static of(target: string | URL, base: string | URL): LocalPath | undefined {
-    if (typeof target === "string" && (!isSinglySlashed(target) || !URL.canParse(target, base))) {
+  static of(target: string, base: string | URL): LocalPath | undefined {
+    if (!isSinglySlashed(target) || !URL.canParse(target, base)) {
       return undefined;
     }
-    const url = typeof target === "string" ? new URL(target, base) : target;
+    return LocalPath.at(new URL(target, base));
+  }
+
+  /**
+   * The path of an address the program already holds, such as the URL of a request or a page.
+   *
+   * @param address - The address, absolute or relative to `base`.
+   * @param base - The origin it must be on. It defaults to the address itself, which is always on
+   * its own origin.
+   * @returns The path with its query and fragment, or `undefined` when the address is on another
+   * origin or its path starts with two slashes.
+   */
+  static at(address: string | URL, base: string | URL = address): LocalPath | undefined {
+    if (!URL.canParse(address, base)) {
+      return undefined;
+    }
+    const url = new URL(address, base);
     if (url.origin !== new URL(base).origin || url.pathname.startsWith("//")) {
       return undefined;
     }
@@ -154,6 +170,13 @@ export class LocalPath {
    */
   go(): void {
     window.location.href = this.on(window.location.href).href;
+  }
+
+  /**
+   * The path without its query and fragment, such as `/login`, for comparing two routes.
+   */
+  get pathname(): string {
+    return split(this.#path)[0];
   }
 
   /**
