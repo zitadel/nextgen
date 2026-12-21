@@ -27,6 +27,10 @@ interface Watchers {
   stop: (() => void) | null;
   gate: ReturnType<typeof sessionGate>;
   userId: string | null;
+  /**
+   * The user whose sign-out `zitadel-signout` announced while the store still shows them.
+   */
+  ended: string | null;
 }
 
 /**
@@ -105,7 +109,7 @@ export function watchSessionTransition(
 ): () => void {
   let watchers = watched.get(store);
   if (!watchers) {
-    watchers = { out: new Set(), in: new Set(), stop: null, gate: null, userId: null };
+    watchers = { out: new Set(), in: new Set(), stop: null, gate: null, userId: null, ended: null };
     watched.set(store, watchers);
   }
   const mine = watchers;
@@ -119,6 +123,7 @@ export function watchSessionTransition(
       if (mine.gate !== "signed-in") {
         return;
       }
+      mine.ended = mine.userId;
       mine.gate = "signed-out";
       mine.userId = null;
       callAll(mine.out, store.getSnapshot(), "onSignedOut");
@@ -131,6 +136,10 @@ export function watchSessionTransition(
       }
       const before = mine.gate;
       const userId = snapshot.session?.userId ?? null;
+      if (mine.ended !== null && gate === "signed-in" && userId === mine.ended) {
+        return;
+      }
+      mine.ended = null;
       const switched = before === "signed-in" && gate === "signed-in" && mine.userId !== userId;
       mine.gate = gate;
       mine.userId = userId;
@@ -150,6 +159,7 @@ export function watchSessionTransition(
       mine.stop = null;
       mine.gate = null;
       mine.userId = null;
+      mine.ended = null;
     };
   }
   return () => {
