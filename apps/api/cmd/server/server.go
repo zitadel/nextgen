@@ -851,8 +851,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 
-	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
+	// The Prometheus scrape endpoint, only for the Prometheus exporter.
+	if scrape := telemetry.ScrapeHandler(); scrape != nil {
+		mounts = append(mounts, mountMetrics(scrape))
+	}
+	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	if cfg.MCP.Enabled {
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
@@ -1673,6 +1677,20 @@ var mcpToolSets = sync.OnceValues(func() ([]string, error) {
 // whole middleware, for a handler that answers as the API does; observe is the
 // request ID, the access log and panic recovery, for one that does not.
 type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error
+
+// mountMetrics serves the Prometheus metrics at /metrics, as the original
+// Zitadel did, on the main address. It is mounted only when the metric
+// exporter is Prometheus, so a server with any other exporter answers 404
+// there. It sits outside the API's chain: a scraper carries no session, and
+// the access log would hold a line per scrape. It writes no request event:
+// nobody's audit trail needs a scrape. The request still gets the server span
+// every request gets.
+func mountMetrics(scrape http.Handler) muxMount {
+	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
+		mux.Handle("GET /metrics", scrape)
+		return nil
+	}
+}
 
 // mountMCP mounts the MCP endpoint at mcp.Path (ADR 092), under the API's
 // prefix and ahead of its catch-all there. The endpoint sits
