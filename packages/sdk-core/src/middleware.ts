@@ -221,7 +221,9 @@ export function assertLoginPath(loginPath: string, optionName = "loginPath"): vo
     [...loginPath].some((character) => {
       const codePoint = character.codePointAt(0) ?? 0;
       return codePoint <= 0x1f || codePoint === 0x7f;
-    })
+    }) ||
+    // Dot segments are resolved by the browser: `/.//evil.com` is read as `//evil.com`.
+    new URL(loginPath, "https://zitadel.invalid").pathname.startsWith("//")
   ) {
     throw new Error(
       `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +

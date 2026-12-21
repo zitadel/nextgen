@@ -2253,6 +2253,8 @@ describe("assertLoginPath", () => {
     "/\t/evil.com",
     "/\n/evil.com",
     "/login\u0000",
+    "/.//evil.com",
+    "/a/..//evil.com",
   ])("refuses %s", (loginPath) => {
     expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
   });

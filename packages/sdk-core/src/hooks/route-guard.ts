@@ -297,7 +297,17 @@ export function guardPath(url: string): string {
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is anything else.
  */
 function routerPath(name: "loginPath" | "redirectTo", value: string): string {
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+  if (
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\") ||
+    [...value].some((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint <= 0x1f || codePoint === 0x7f;
+    }) ||
+    // Dot segments are resolved by the browser: `/.//evil.com` is read as `//evil.com`.
+    new URL(value, "https://zitadel.invalid").pathname.startsWith("//")
+  ) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,

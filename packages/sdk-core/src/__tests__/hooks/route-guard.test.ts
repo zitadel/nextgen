@@ -329,16 +329,20 @@ describe("guardRoute() after a redirect of the same chain", () => {
 });
 
 describe("guardRoute() with a loginPath or redirectTo that is not a router path", () => {
-  it.each(["https://auth.example/login", "//auth.example/login", "/\\evil.example", "login"])(
-    "signedIn refuses loginPath %s",
-    async (loginPath) => {
-      await answeredWith(null);
+  it.each([
+    "https://auth.example/login",
+    "//auth.example/login",
+    "/\\evil.example",
+    "login",
+    "/\t/evil.example",
+    "/.//evil.example",
+  ])("signedIn refuses loginPath %s", async (loginPath) => {
+    await answeredWith(null);
 
-      await expect(
-        guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
-      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-    },
-  );
+    await expect(
+      guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
+    ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+  });
 
   it("signedOut refuses a redirectTo that is a full URL", async () => {
     await answeredWith(SIGNED_IN);
