@@ -84,7 +84,7 @@ The account hooks read the signed-in user's own data, for an account page or a s
 | `useMyIdentityLinks` | The identity provider accounts linked to the user. | `GET /projects/{project_id}/users/me/identity_links` |
 | `useMyConsents` | The consents the user has granted. | `GET /projects/{project_id}/users/me/consents` |
 | `useMyPasswordState` | Whether the user has a password, and when it was set. | `GET /projects/{project_id}/users/me/password` |
-| `useMyAccessTokens` | The user's personal access tokens. | `GET /platform/users/me/personal_access_tokens` |
+| `useMyAccessTokens` | The user's personal access tokens. It reads for a person of the platform project, and only when the server turns personal access tokens on. Otherwise the status is `error`. | `GET /platform/users/me/personal_access_tokens` |
 | `useMyTeams` | The teams the user belongs to. | `GET /projects/{project_id}/users/me/teams` |
 
 [Users](/docs/reference/api/users), [Sessions](/docs/reference/api/sessions) and [Projects](/docs/reference/api/projects) in the API reference describe each answer in full.
@@ -111,6 +111,30 @@ The account hooks have no `isRefreshing` field. A refresh keeps `status` and `da
 When nobody is signed in, the server answers `401`. The hook then reports `error`, and `data` is `null`, so the previous user's data never stays on the page. Use the session hook to tell a signed-out visitor from a failed read.
 
 A later SDK version may add statuses, so handle an unknown one with a default branch.
+
+### Account actions
+
+Some account hooks also return one-word actions that change the user's own data. Each action has the same name and meaning in every UI SDK. An action runs in the browser, sends the session cookie and the session's CSRF token, and reads again every hook of that kind on the page when it succeeds, so the data updates without a call to `refresh()`.
+
+| Hook | Action | What it does |
+| --- | --- | --- |
+| `useMyProfile` | `update(fields)` | Changes the given attributes of the user. An object merges, and `null` deletes an attribute. |
+| `useMySessions` | `signOut(id)` | Signs the user out of one session, such as another device. A session that is already gone counts as success. |
+| `useMyPasskeys` | `rename(id, name)` | Renames a passkey. |
+| `useMyPasskeys` | `remove(id, { authAttemptId? })` | Removes a passkey. The server ends the user's other sessions, so the session list reads again too. |
+| `useMyConsents`, `useMyAccessTokens` | `remove(id)` | Revokes one consent or one personal access token. Tokens exist only for a person of the platform project. |
+
+Removing a passkey needs `authAttemptId`, an auth attempt that your backend creates with a project secret that has `auth_attempt.write`, when the session signed in more than 15 minutes ago. Adding a passkey is not an action yet. `useMyIdentityLinks` has no action, because the API has no operation to unlink an account yet.
+
+A failed action throws a `ZitadelRuntimeError` and changes nothing. Its `code` is one of these:
+
+| Code | Meaning |
+| --- | --- |
+| `E_ZITADEL_NO_BROWSER` | The action ran on a server. |
+| `E_ZITADEL_ACTION_NO_PROJECT` | The action ran before `configureZitadel()`. |
+| `E_ZITADEL_ACTION_INVALID_ARGUMENT` | An id, a name or the fields were empty. Nothing was sent. |
+| `E_ZITADEL_ACTION_UNAUTHENTICATED` | Nobody is signed in. |
+| `E_ZITADEL_ACTION_FAILED` | The server refused the change or could not be reached. The `cause` says why. |
 
 ### When account hooks read again
 

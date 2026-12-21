@@ -5,7 +5,7 @@ import { configureZitadel } from "@zitadel/sdk-core/config";
 import { HttpResponse, http } from "msw";
 import { on, type Handle } from "remix/component";
 import { render } from "remix/component/test";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import {
   useMyProfile,
@@ -127,6 +127,92 @@ describe("useMyProfile()", () => {
     await expect
       .poll(() => [...$$("span")].map((span) => span.textContent))
       .toEqual(["error", "none"]);
+    cleanup();
+  });
+});
+
+describe("action hooks", () => {
+  it("useMyProfile returns update()", () => {
+    const seen: { hook?: ReturnType<typeof useMyProfile> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMyProfile(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    expect(typeof seen.hook?.update).toBe("function");
+    cleanup();
+  });
+
+  it("useMySessions returns signOut()", () => {
+    const seen: { hook?: ReturnType<typeof useMySessions> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMySessions(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    expect(typeof seen.hook?.signOut).toBe("function");
+    cleanup();
+  });
+
+  it("useMyPasskeys returns rename() and remove()", () => {
+    const seen: { hook?: ReturnType<typeof useMyPasskeys> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMyPasskeys(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    expect(typeof seen.hook?.rename).toBe("function");
+    expect(typeof seen.hook?.remove).toBe("function");
+    cleanup();
+  });
+
+  it("useMyConsents returns remove() next to refresh", () => {
+    const seen: { hook?: ReturnType<typeof useMyConsents> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMyConsents(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    expect(typeof seen.hook?.remove).toBe("function");
+    expect(typeof seen.hook?.refresh).toBe("function");
+    cleanup();
+  });
+
+  it("useMyAccessTokens returns remove()", () => {
+    const seen: { hook?: ReturnType<typeof useMyAccessTokens> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMyAccessTokens(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    expect(typeof seen.hook?.remove).toBe("function");
+    cleanup();
+  });
+
+  it("useMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
+      http.get("*/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
+    );
+    const seen: { hook?: ReturnType<typeof useMyConsents> } = {};
+    function Probe(handle: Handle) {
+      seen.hook = useMyConsents(handle);
+      return () => <span>probe</span>;
+    }
+    const { cleanup } = render(<Probe />);
+    await vi.waitFor(() => {
+      expect(seen.hook?.status).toBe("ready");
+    });
+    const before = reads;
+
+    await seen.hook?.remove("consent-1");
+
+    expect(reads).toBe(before + 1);
     cleanup();
   });
 });
