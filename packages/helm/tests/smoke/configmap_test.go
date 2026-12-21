@@ -41,11 +41,11 @@ func TestConfigMapMatrix(t *testing.T) {
 		{
 			name: "custom-config-content",
 			setValues: map[string]string{
-				"zitadel.config.instrumentation.log.level": "debug",
+				"zitadel.config.events.retention.window": "48h",
 			},
 			zitadel: &assert.ConfigMapAssertion{
 				Data: assert.Matching[map[string]string](
-					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("level: debug")),
+					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("window: 48h")),
 				),
 			},
 		},

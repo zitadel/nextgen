@@ -55,6 +55,19 @@ cannot see that Secret and would generate a new key on every render. With them,
 create the Secret yourself and set `zitadel.masterkeyRef.name`; its key holds
 the JWK, `{"kty":"oct","k":"<32 random bytes, base64url>"}`.
 
+## Platform settings and environment variables
+
+Settings that describe where and how the server runs come through environment
+variables, and settings about Zitadel itself go in the configuration file. The
+chart sets the log level and format, the listen address, the idle timeout and
+the database through `NEXTGEN_*` variables, and the server's own configuration
+keys work the same way. For telemetry, proxies and certificates, use the
+standard variables through `extraEnvVars`: `OTEL_EXPORTER_OTLP_ENDPOINT` and
+the other `OTEL_*` variables, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and
+`SSL_CERT_FILE`. To trust a private CA, mount it with `extraVolumes` and
+`extraVolumeMounts` and point `SSL_CERT_FILE` at it. A variable outranks the
+same key in the configuration file.
+
 ## Migrations and seeding
 
 A standalone install has no jobs: the server migrates and seeds when it starts.

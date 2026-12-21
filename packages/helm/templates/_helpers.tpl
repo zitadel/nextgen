@@ -296,21 +296,46 @@ hostname, else empty (the server's own default applies).
 {{- end }}
 
 {{/*
-Server configuration: the chart's settings, then zitadel.config on top.
-A setting left unset (null or empty) is not written, so the server's own
-default applies. Master keys come from files, never a generated key, so every
-replica and job unwraps with the same key.
+Platform settings, as environment variables: where the server runs and how it
+is operated. Master keys come from files, never a generated key, so every
+replica and job unwraps with the same key. A setting left unset is not
+written, so the server's own default applies.
+*/}}
+{{- define "zitadel.platformEnv" -}}
+- name: NEXTGEN_SERVER_DATA_DIR
+  value: {{ include "zitadel.dataDir" . | quote }}
+- name: NEXTGEN_SERVER_ADDRESS
+  value: {{ printf ":%d" (int .Values.containerPorts.http) | quote }}
+- name: NEXTGEN_SERVER_GENERATE_MASTER_KEY
+  value: "false"
+{{- with .Values.zitadel.idleTimeout }}
+- name: NEXTGEN_SERVER_IDLE_TIMEOUT
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.zitadel.logging.level }}
+- name: NEXTGEN_INSTRUMENTATION_LOG_LEVEL
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.zitadel.logging.format }}
+- name: NEXTGEN_INSTRUMENTATION_LOG_FORMAT
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Application settings, as the server's configuration file: the chart's
+settings, then zitadel.config on top. A setting left unset (null or empty) is
+not written, so the server's own default applies.
 */}}
 {{- define "zitadel.config" -}}
 {{- $z := .Values.zitadel -}}
-{{- $server := dict "address" (printf ":%d" (int .Values.containerPorts.http)) "data_dir" (include "zitadel.dataDir" .) "generate_master_key" false -}}
+{{- $server := dict -}}
 {{- with (include "zitadel.publicBase" .) }}{{ $_ := set $server "public_base" . }}{{ end -}}
 {{- if not (kindIs "invalid" $z.console.enabled) }}{{ $_ := set $server "console_enabled" $z.console.enabled }}{{ end -}}
 {{- with $z.console.path }}{{ $_ := set $server "console_path" . }}{{ end -}}
 {{- with $z.console.origins }}{{ $_ := set $server "console_origins" . }}{{ end -}}
 {{- if not (kindIs "invalid" $z.trustedProxyHops) }}{{ $_ := set $server "trusted_proxy_hops" $z.trustedProxyHops }}{{ end -}}
 {{- with $z.requestIdHeader }}{{ $_ := set $server "request_id_header" . }}{{ end -}}
-{{- with $z.idleTimeout }}{{ $_ := set $server "idle_timeout" . }}{{ end -}}
 {{- $config := dict "server" $server -}}
 {{- $platform := dict -}}
 {{- if not (kindIs "invalid" $z.platform.bootstrapProject) }}{{ $_ := set $platform "bootstrap_project" $z.platform.bootstrapProject }}{{ end -}}
@@ -333,9 +358,5 @@ replica and job unwraps with the same key.
 {{- with $z.session.defaultTtl }}{{ $_ := set $session "default_ttl" . }}{{ end -}}
 {{- with $z.session.maxTtl }}{{ $_ := set $session "max_ttl" . }}{{ end -}}
 {{- if $session }}{{ $_ := set $config "session" $session }}{{ end -}}
-{{- $log := dict -}}
-{{- with $z.logging.level }}{{ $_ := set $log "level" . }}{{ end -}}
-{{- with $z.logging.format }}{{ $_ := set $log "format" . }}{{ end -}}
-{{- if $log }}{{ $_ := set $config "instrumentation" (dict "log" $log) }}{{ end -}}
 {{- toYaml (mustMergeOverwrite $config (deepCopy $z.config)) }}
 {{- end }}

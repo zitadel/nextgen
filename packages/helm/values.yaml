@@ -39,7 +39,7 @@ zitadel:
   # a proxy that overwrites it.
   requestIdHeader: ""
   # How long an idle connection stays open, such as 60s. Keep it longer than
-  # the proxy's.
+  # the proxy's. Set through the environment, like logging below.
   idleTimeout: ""
 
   # Every setting below is written to the config file only when set; unset, the
@@ -86,6 +86,8 @@ zitadel:
     # Default and maximum session lifetime, such as 24h and 720h.
     defaultTtl: ""
     maxTtl: ""
+  # Platform settings: set through NEXTGEN_* environment variables, which
+  # outrank the configuration file.
   logging:
     # debug, info, warn or error (default info).
     level: ""
@@ -96,9 +98,9 @@ zitadel:
   # docs/operations/nextgen.example.yaml). It is merged over everything above.
   # The database connection is not set here: the chart passes it through the
   # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
-  # out of the ConfigMap. Telemetry is pushed over OTLP: set
-  # instrumentation.trace.exporter, instrumentation.metric.exporter and their
-  # endpoints here, or the standard OTEL_* variables through extraEnvVars.
+  # out of the ConfigMap. Telemetry, proxies and certificates are platform
+  # settings: use the standard variables through extraEnvVars (OTEL_*,
+  # HTTP_PROXY, HTTPS_PROXY, NO_PROXY, SSL_CERT_FILE).
   # instrumentation.metric.exporter.type "prometheus" is accepted, but the
   # server mounts no /metrics endpoint yet, so metrics.serviceMonitor has
   # nothing to scrape until it does.
@@ -202,7 +204,9 @@ shareProcessNamespace: false
 # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
 extraEnvVars: []
 # - name: OTEL_EXPORTER_OTLP_ENDPOINT
-#   value: "http://otel-collector:4317"
+#   value: "http://otel-collector:4318"
+# - name: OTEL_EXPORTER_OTLP_PROTOCOL
+#   value: "http/protobuf"
 # - name: SSL_CERT_FILE
 #   value: "/etc/ssl/custom/ca.crt"
 extraEnvVarsCM: ""

@@ -719,6 +719,46 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "platform-env",
+			setValues: map[string]string{
+				"zitadel.logging.level":  "debug",
+				"zitadel.logging.format": "json",
+				"zitadel.idleTimeout":    "90s",
+				"containerPorts.http":    "9090",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Env: assert.Matching[[]assert.EnvVarAssertion](gomega.And(
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_INSTRUMENTATION_LOG_LEVEL")),
+											gomega.HaveField("Value", gomega.Equal("debug")),
+										)),
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_INSTRUMENTATION_LOG_FORMAT")),
+											gomega.HaveField("Value", gomega.Equal("json")),
+										)),
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_SERVER_IDLE_TIMEOUT")),
+											gomega.HaveField("Value", gomega.Equal("90s")),
+										)),
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_SERVER_ADDRESS")),
+											gomega.HaveField("Value", gomega.Equal(":9090")),
+										)),
+									)),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "standalone-sqlite",
 			setValues: map[string]string{
 				"zitadel.database.host": "",

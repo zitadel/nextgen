@@ -166,8 +166,7 @@ spec:
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
-            - name: NEXTGEN_SERVER_DATA_DIR
-              value: {{ include "zitadel.dataDir" . | quote }}
+            {{- include "zitadel.platformEnv" . | nindent 12 }}
             {{- include "zitadel.dsnEnv" . | nindent 12 }}
             {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
             - name: PGPASSWORD
