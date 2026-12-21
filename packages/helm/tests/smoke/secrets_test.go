@@ -44,7 +44,7 @@ func TestMasterkeySecretMatrix(t *testing.T) {
 		{
 			name: "explicit-masterkey-value",
 			setValues: map[string]string{
-				"zitadel.masterkey": `{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`,
+				"zitadel.masterkey": `\{"kty":"oct"\,"k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"\}`,
 			},
 			masterkey: &assert.SecretAssertion{
 				Immutable: assert.SomePtr(true),

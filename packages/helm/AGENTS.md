@@ -15,6 +15,8 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
   `helm-docs --chart-search-root=.`.
 - Never hand-edit `tests/assert/zz_generated.go` or `tests/support/zz_generated.go`:
   run `go generate ./tests/...` from the package.
+- Set `appVersion` in `Chart.yaml` to the server release whose image the chart
+  installs: image tags are exact versions, with no floating major or minor.
 - Bump `version` in `Chart.yaml` with every change to the chart. The chart will
   be served from `oci://ghcr.io/zitadel/nextgen/charts/zitadel`; nothing
   publishes it yet.

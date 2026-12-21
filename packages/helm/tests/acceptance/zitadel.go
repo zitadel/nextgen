@@ -35,8 +35,7 @@ func init() {
 }
 
 const (
-	zitadelRelease   = "zitadel-test"
-	defaultMasterkey = `{"kty":"oct","k":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`
+	zitadelRelease = "zitadel-test"
 )
 
 // ZitadelOption configures Zitadel installation.
@@ -189,8 +188,6 @@ func InstallZitadel(t *testing.T, k *k8s.KubectlOptions, opts ...ZitadelOption) 
 
 	if cfg.masterkeySecretName != "" {
 		values["zitadel.masterkeyRef.name"] = cfg.masterkeySecretName
-	} else {
-		values["zitadel.masterkey"] = defaultMasterkey
 	}
 
 	if cfg.dbHost != "" {
