@@ -181,8 +181,16 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteMyIdentityLinkRes interface {
+	deleteMyIdentityLinkRes()
+}
+
 type DeleteMyPasskeyRes interface {
 	deleteMyPasskeyRes()
+}
+
+type DeleteMyPlatformIdentityLinkRes interface {
+	deleteMyPlatformIdentityLinkRes()
 }
 
 type DeleteMyPlatformPasskeyRes interface {

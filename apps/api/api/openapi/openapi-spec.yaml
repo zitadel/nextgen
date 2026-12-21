@@ -260,6 +260,8 @@ paths:
     $ref: endpoints/users/me/consents/by_id/methods.yaml
   /projects/{project_id}/users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
+  /projects/{project_id}/users/me/identity_links/{identity_link_id}:
+    $ref: endpoints/users/me/identity_links/by_id/methods.yaml
   /projects/{project_id}/users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /projects/{project_id}/users/me/passkeys/{passkey_id}:
@@ -479,6 +481,8 @@ paths:
     $ref: endpoints/platform/users/me/consents/by_id/methods.yaml
   /platform/users/me/identity_links:
     $ref: endpoints/platform/users/me/identity_links/methods.yaml
+  /platform/users/me/identity_links/{identity_link_id}:
+    $ref: endpoints/platform/users/me/identity_links/by_id/methods.yaml
   /platform/users/me/passkeys:
     $ref: endpoints/platform/users/me/passkeys/methods.yaml
   /platform/users/me/passkeys/{passkey_id}:

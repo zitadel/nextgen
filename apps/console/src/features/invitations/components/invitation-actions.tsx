@@ -7,13 +7,13 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RowMenu } from "@/components/resource-list";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
-import { createProjectInvitation } from "../api";
+import { createProjectInvitation } from "@/features/invitations/api";
 import {
   analyticsRole,
   type CreatedInvitation,
   type Invitation,
   type InvitationStatus,
-} from "../model";
+} from "@/features/invitations/model";
 
 /** The words of deleting an invitation, which differ by what is being deleted. */
 interface Removal {
