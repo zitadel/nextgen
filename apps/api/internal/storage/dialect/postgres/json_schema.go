@@ -38,6 +38,11 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 		return err
 	}
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
+		if schema.ID == "" && schema.ObjectType != nil {
+			if err := lockRevisionHandle(ctx, tx, "sch", schema.ProjectID, *schema.ObjectType); err != nil {
+				return err
+			}
+		}
 		var kind string
 		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, schema.RevisionID, schema.ID, schema.ObjectType, schema.Kind.String(), schema.Schema, mintedID).
 			Scan(&schema.ProjectID, &schema.RevisionID, &schema.ID, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema); err != nil {

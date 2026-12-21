@@ -3,6 +3,8 @@
 package stmttest
 
 import (
+	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -174,4 +176,93 @@ func TestBrandingStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 		// Another project's branding at the same instant is another history.
 		require.NoError(t, d.insertBrandingAt(t.Context(), otherProjectID, "brndrev_"+suffix+"_other", tiedAt))
 	})
+}
+
+// TestRevisionStatements_ConcurrentFirstPublishJoinsOneResource holds the
+// first publish of a handle open while a second one runs: the second must
+// join the first's resource, not mint one of its own.
+func TestRevisionStatements_ConcurrentFirstPublishJoinsOneResource(t *testing.T) {
+	type publish func(ctx context.Context, stmts service.AllStatements) (resourceID func() string, err error)
+	cases := map[string]func(projectID string) (first, second publish){
+		"flow definition": func(projectID string) (publish, publish) {
+			name := "concurrent-" + uniqueSuffix(t)
+			create := func() publish {
+				def := sampleFlowDefinition(projectID, "", name)
+				return func(ctx context.Context, stmts service.AllStatements) (func() string, error) {
+					return func() string { return def.ID }, stmts.CreateFlowDefinition(ctx, def)
+				}
+			}
+			return create(), create()
+		},
+		"schema": func(projectID string) (publish, publish) {
+			objectType := "concurrent-" + uniqueSuffix(t)
+			create := func() publish {
+				schema := &domain.JSONSchema{
+					ProjectID:  projectID,
+					ObjectType: &objectType,
+					Kind:       domain.JSONSchemaKindUserSchema,
+					Schema:     []byte(`{"type":"object"}`),
+				}
+				return func(ctx context.Context, stmts service.AllStatements) (func() string, error) {
+					return func() string { return schema.ID }, stmts.CreateJSONSchema(ctx, schema)
+				}
+			}
+			return create(), create()
+		},
+		"branding": func(projectID string) (publish, publish) {
+			create := func() publish {
+				entity := sampleBranding(projectID, "")
+				return func(ctx context.Context, stmts service.AllStatements) (func() string, error) {
+					return func() string { return entity.ID }, stmts.CreateBranding(ctx, entity)
+				}
+			}
+			return create(), create()
+		},
+	}
+	for name, kind := range cases {
+		t.Run(name, func(t *testing.T) {
+			forEachDialect(t, func(t *testing.T, d dialect) {
+				first, second := kind(ensureProject(t, d.stmts))
+
+				var once sync.Once
+				written := make(chan struct{})
+				commit := make(chan struct{})
+				release := sync.OnceFunc(func() { close(commit) })
+				t.Cleanup(release)
+				var firstID func() string
+				firstErr := make(chan error, 1)
+				go func() {
+					firstErr <- d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+						id, err := first(ctx, tx.Statements())
+						if err != nil {
+							return err
+						}
+						firstID = id
+						once.Do(func() { close(written) })
+						<-commit
+						return nil
+					})
+				}()
+				select {
+				case <-written:
+				case err := <-firstErr:
+					t.Fatalf("the first publish ended before it wrote: %v", err)
+				}
+
+				var secondID func() string
+				secondErr := make(chan error, 1)
+				go func() {
+					id, err := second(context.Background(), d.stmts)
+					secondID = id
+					secondErr <- err
+				}()
+				time.Sleep(200 * time.Millisecond)
+				release()
+				require.NoError(t, <-firstErr)
+				require.NoError(t, <-secondErr)
+
+				assert.Equal(t, firstID(), secondID())
+			})
+		})
+	}
 }

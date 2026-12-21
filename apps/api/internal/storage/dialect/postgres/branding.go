@@ -46,6 +46,11 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 		return err
 	}
 	return withTransaction(ctx, b.client, func(ctx context.Context, tx queryExecutor) error {
+		if entity.ID == "" {
+			if err := lockRevisionHandle(ctx, tx, "brnd", entity.ProjectID, ""); err != nil {
+				return err
+			}
+		}
 		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.RevisionID, entity.ID, definition, mintedID).
 			Scan(&entity.ID, &entity.CreatedAt); err != nil {
 			return wrapError(err)

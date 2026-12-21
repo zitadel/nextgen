@@ -73,6 +73,11 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	}
 	purposes := flowdefinition.PurposeStrings(entity)
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
+		if entity.ID == "" {
+			if err := lockRevisionHandle(ctx, tx, "flowdef", entity.ProjectID, entity.Name); err != nil {
+				return err
+			}
+		}
 		if err := tx.QueryRow(ctx, createFlowDefinitionStmt,
 			entity.ProjectID,
 			entity.RevisionID,
