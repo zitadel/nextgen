@@ -204,17 +204,6 @@ password
 {{- end }}
 
 {{/*
-TLS Secret name
-*/}}
-{{- define "zitadel.tlsSecretName" -}}
-{{- if .Values.tls.existingSecret }}
-{{- .Values.tls.existingSecret }}
-{{- else }}
-{{- printf "%s-tls" (include "zitadel.fullname" .) }}
-{{- end }}
-{{- end }}
-
-{{/*
 Liveness probe path
 */}}
 {{- define "zitadel.livenessProbePath" -}}

@@ -259,11 +259,6 @@ spec:
               mountPath: /etc/nextgen
               readOnly: true
             {{- include "zitadel.masterkeyVolumeMount" . | nindent 12 }}
-            {{- if .Values.tls.enabled }}
-            - name: tls
-              mountPath: /etc/tls
-              readOnly: true
-            {{- end }}
             {{- if .Values.zitadel.database.tls.caCertRef.name }}
             - name: db-ca-cert
               mountPath: /etc/zitadel/db-certs/ca.crt
@@ -293,11 +288,6 @@ spec:
           configMap:
             name: {{ include "zitadel.configmapName" . }}
         {{- include "zitadel.masterkeyVolume" . | nindent 8 }}
-        {{- if .Values.tls.enabled }}
-        - name: tls
-          secret:
-            secretName: {{ include "zitadel.tlsSecretName" . }}
-        {{- end }}
         {{- if .Values.zitadel.database.tls.caCertRef.name }}
         - name: db-ca-cert
           secret:
