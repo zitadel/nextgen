@@ -41,7 +41,7 @@ func TestConfigMapMatrix(t *testing.T) {
 		{
 			name: "custom-config-content",
 			setValues: map[string]string{
-				"zitadel.config.logging.level": "debug",
+				"zitadel.config.instrumentation.log.level": "debug",
 			},
 			zitadel: &assert.ConfigMapAssertion{
 				Data: assert.Matching[map[string]string](

@@ -41,6 +41,7 @@ spec:
         {{- end }}
       annotations:
         checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/db: {{ include (print $.Template.BasePath "/secret_db.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -160,6 +161,8 @@ spec:
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
+            - name: NEXTGEN_SERVER_DATA_DIR
+              value: {{ include "zitadel.dataDir" . | quote }}
             {{- if .Values.zitadel.database.host }}
             - name: NEXTGEN_DATABASE_POSTGRES
               valueFrom:

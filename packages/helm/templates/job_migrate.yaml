@@ -127,6 +127,8 @@ spec:
           terminationMessagePolicy: {{ . }}
           {{- end }}
           env:
+            - name: NEXTGEN_SERVER_DATA_DIR
+              value: {{ include "zitadel.dataDir" . | quote }}
             {{- if .Values.zitadel.database.host }}
             - name: NEXTGEN_DATABASE_POSTGRES
               valueFrom:

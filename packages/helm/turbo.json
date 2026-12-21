@@ -39,7 +39,7 @@
         "zitadel",
         ".",
         "--set",
-        "database.dsn=postgres://postgres@localhost:5432/zitadel"
+        "zitadel.database.host=localhost"
       ],
       "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**"]
     },
