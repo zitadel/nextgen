@@ -84,7 +84,7 @@ The account hooks read the signed-in user's own data, for an account page or a s
 | `useMyIdentityLinks` | The identity provider accounts linked to the user. | `GET /projects/{project_id}/users/me/identity_links` |
 | `useMyConsents` | The consents the user has granted. | `GET /projects/{project_id}/users/me/consents` |
 | `useMyPasswordState` | Whether the user has a password, and when it was set. | `GET /projects/{project_id}/users/me/password` |
-| `useMyAccessTokens` | The user's personal access tokens. | `GET /platform/users/me/personal_access_tokens` |
+| `useMyAccessTokens` | The user's personal access tokens. It reads for a person of the platform project, and only when the server turns personal access tokens on. Otherwise the status is `error`. | `GET /platform/users/me/personal_access_tokens` |
 | `useMyTeams` | The teams the user belongs to. | `GET /projects/{project_id}/users/me/teams` |
 
 [Users](/docs/reference/api/users), [Sessions](/docs/reference/api/sessions) and [Projects](/docs/reference/api/projects) in the API reference describe each answer in full.
