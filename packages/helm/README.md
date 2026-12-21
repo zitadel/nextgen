@@ -414,6 +414,7 @@ Kubernetes: `>= 1.30.0-0`
 | pod.priorityClassName | string | `""` |  |
 | pod.readinessGates | list | `[]` |  |
 | pod.resourceClaims | list | `[]` |  |
+| pod.resources | object | `{}` |  |
 | pod.runtimeClassName | string | `""` |  |
 | pod.schedulerName | string | `""` |  |
 | pod.schedulingGates | list | `[]` |  |
@@ -483,6 +484,12 @@ Kubernetes: `>= 1.30.0-0`
 | userFilesSecret.annotations | object | `{}` |  |
 | userFilesSecret.immutable | bool | `false` |  |
 | userFilesSecret.labels | object | `{}` |  |
+| vpa.annotations | object | `{}` |  |
+| vpa.enabled | bool | `false` |  |
+| vpa.labels | object | `{}` |  |
+| vpa.recommenders | list | `[]` |  |
+| vpa.resourcePolicy | object | `{}` |  |
+| vpa.updatePolicy | object | `{}` |  |
 | zitadel.config | object | `{}` |  |
 | zitadel.console.enabled | string | `nil` |  |
 | zitadel.console.origins | list | `[]` |  |

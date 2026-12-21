@@ -411,6 +411,10 @@ pod:
   readinessGates: []
   schedulingGates: []
   resourceClaims: []
+  # Resources for the whole pod (Kubernetes 1.34 and later). The container
+  # requests and limits below still apply.
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  resources: {}
 
   # @schema type:[null,integer,string]
   terminationGracePeriodSeconds: ""
@@ -723,6 +727,24 @@ autoscaling:
   metrics: []
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.autoscaling.v2.HorizontalPodAutoscalerBehavior
   behavior: {}
+
+## @section Vertical autoscaling
+
+# A VerticalPodAutoscaler for the server. Needs the VPA custom resource
+# definition in the cluster. Do not scale the same resource with autoscaling
+# (the HPA) at the same time.
+vpa:
+  enabled: false
+  annotations: {}
+  labels: {}
+  # How the autoscaler applies its advice: updateMode (quote "Off"; also Initial, Recreate
+  # or InPlaceOrRecreate), minReplicas and evictionRequirements.
+  updatePolicy: {}
+  # Per container: containerName, mode, minAllowed, maxAllowed,
+  # controlledResources and controlledValues.
+  resourcePolicy: {}
+  # Names of non-default recommenders.
+  recommenders: []
 
 ## @section Metrics
 

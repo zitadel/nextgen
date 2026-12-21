@@ -106,6 +106,10 @@ spec:
       {{- with .Values.pod.schedulerName }}
       schedulerName: {{ . | quote }}
       {{- end }}
+      {{- with .Values.pod.resources }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with (include "zitadel.podExtras" .) }}
       {{- . | nindent 6 }}
       {{- end }}

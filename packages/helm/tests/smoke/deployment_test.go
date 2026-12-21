@@ -894,6 +894,25 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "pod-level-resources",
+			setValues: map[string]string{
+				"pod.resources.requests.cpu": "500m",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Resources: assert.ResourceRequirementsAssertion{
+								Requests: assert.Matching[corev1.ResourceList](
+									gomega.HaveKey(corev1.ResourceCPU),
+								),
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "postgres-dsn-ref",
 			setValues: map[string]string{
 				"zitadel.database.host":        "",
