@@ -36905,7 +36905,8 @@
           "results",
           "incomplete_types",
           "more_projects",
-          "searched_project_ids"
+          "searched_project_ids",
+          "other_cell_project_ids"
         ],
         "properties": {
           "results": {
@@ -36918,7 +36919,7 @@
           "incomplete_types": {
             "type": "array",
             "uniqueItems": true,
-            "description": "The requested types whose matches are not all in `results`: there were\nmore than `limit_per_type`, the text was too short to search that type,\na project holds more matches of that type than one search reads, or\n`more_projects` is true. Empty when every requested type is complete.\n",
+            "description": "The requested types whose matches are not all in `results`: there were\nmore than `limit_per_type`, the text was too short to search that type,\na project holds more matches of that type than one search reads,\n`more_projects` is true, or `other_cell_project_ids` is not empty.\nEmpty when every requested type is complete.\n",
             "items": {
               "$ref": "#/components/schemas/search-result-type"
             }
@@ -36931,6 +36932,14 @@
             "type": "array",
             "uniqueItems": true,
             "description": "The projects this search read, newest first: the one `project_id`\nnames, the credential's own with a project secret, or the newest the\nperson can act on with a session. Empty when the person can read none.\nA project not listed here was not searched, so a match there is not in\n`results`.\n",
+            "items": {
+              "$ref": "#/components/schemas/project-id"
+            }
+          },
+          "other_cell_project_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "The projects, among the newest the person can act on, whose data lives\nin another cell of the deployment, newest first. This search did not\nread them, since only their cell holds their data: search each one by\nnaming it in `project_id`, which reaches its cell. Empty\nwhen the request names a project, uses a project secret, or the\ndeployment has no other cells.\n",
             "items": {
               "$ref": "#/components/schemas/project-id"
             }
