@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -155,9 +156,11 @@ func (h *IDPCallbackHandler) misdirected(w http.ResponseWriter, r *http.Request,
 		return true
 	}
 	project := domain.SSOStateProjectID(state)
-	if place, _ := domain.PlaceProject(project, h.cell); place != domain.ProjectElsewhere {
-		// Here, or nowhere: an unknown state is the processor's to refuse,
-		// with the one page every failed callback gets.
+	if place, _ := domain.PlaceProject(project, h.cell); place != domain.ProjectElsewhere || !plainProjectID(project) {
+		// Here, or nowhere: an unknown state, or one whose project is no id
+		// a server mints, is the processor's to refuse, with the one page
+		// every failed callback gets. The state is the browser's to write,
+		// so only an id of letters and digits is sent on.
 		return false
 	}
 	target := "../" + url.PathEscape(project) + "/" + url.PathEscape(r.PathValue(idpCallbackSlugWildcard)) + "/callback"
@@ -167,6 +170,22 @@ func (h *IDPCallbackHandler) misdirected(w http.ResponseWriter, r *http.Request,
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Location", target)
 	w.WriteHeader(http.StatusSeeOther)
+	return true
+}
+
+// plainProjectID reports whether id is proj_<cell>_<body> with a body of
+// letters and digits alone, as every minted id is: a state carrying
+// anything else is not sent on to a path built from it.
+func plainProjectID(id string) bool {
+	_, body, ok := strings.Cut(strings.TrimPrefix(id, string(domain.PrefixProject)+"_"), "_")
+	if !ok || body == "" {
+		return false
+	}
+	for _, r := range body {
+		if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') {
+			return false
+		}
+	}
 	return true
 }
 

@@ -428,7 +428,9 @@ These decisions replace the parts of §1 to §10 they contradict.
   its claim, records it in the registry with its holding team, and checks
   the team's limits there. A cell that receives a signed-in create
   without a residency while the team's default names another cell
-  answers `421 cell.misdirected` naming that cell.
+  answers `421 cell.misdirected` naming that cell, and the client sends
+  it again with `?residency=` naming it: the edge cannot read a team's
+  default, so only the cell learns it.
 - **Every server-to-server call runs from a cell to the platform.** With
   create on the cell, the platform calls no cell (§7's `/_cell/v1` is not
   built); only cells sign, and only the platform verifies.

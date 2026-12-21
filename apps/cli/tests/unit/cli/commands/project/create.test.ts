@@ -1020,7 +1020,7 @@ describe("project create", () => {
           body: {
             code: "cell.misdirected",
             message:
-              "The project is created in the cell eu1, its residency: send the request there.",
+              "The project belongs in the cell eu1, its residency. Send the request again with ?residency=eu1 to the deployment's address, which routes it to that cell.",
             details: { details: { served_by: "cell", cell_id: "eu1" } },
           },
         },

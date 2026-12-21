@@ -187,6 +187,25 @@ func TestJobStatements_SetPeriodic_NoClobberLiveLease(t *testing.T) {
 	})
 }
 
+// A shorter period takes effect at once: a schedule set again with one runs
+// within the new period, not at the run the old one planned. A longer one
+// leaves the planned run where it was.
+func TestJobStatements_SetPeriodic_ShorterPeriodMovesTheNextRun(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		name := uniqueJobName(t, "cell.unclaimed_deletion")
+		_, err := d.stmts.SetPeriodic(t.Context(), name, time.Hour, domain.PeriodicOpts{})
+		require.NoError(t, err)
+
+		shorter, err := d.stmts.SetPeriodic(t.Context(), name, 15*time.Second, domain.PeriodicOpts{})
+		require.NoError(t, err)
+		assert.WithinDuration(t, time.Now().Add(15*time.Second), shorter.RunAt, 5*time.Second)
+
+		longer, err := d.stmts.SetPeriodic(t.Context(), name, 2*time.Hour, domain.PeriodicOpts{})
+		require.NoError(t, err)
+		assert.WithinDuration(t, shorter.RunAt, longer.RunAt, time.Millisecond, "a longer period keeps the planned run")
+	})
+}
+
 func TestJobStatements_Take_SharedRunAtPrefersOlderSchedule(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		schedName := uniqueJobName(t, "sessions.gc")

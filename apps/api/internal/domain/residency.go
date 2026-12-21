@@ -48,10 +48,11 @@ func ErrProjectDefaultResidencyClosed(residency string, known []string) Error {
 // signs in can choose another. known are the residencies the platform
 // offers.
 func ErrProjectCellClosed(cellID string, known []string) Error {
-	msg := "The cell this request reached, " + cellID + ", takes no new projects."
+	msg := "The cell this request reached, " + cellID + ", takes no new projects. Send the request to the deployment's address, which creates it in a cell that does"
 	if len(known) > 0 {
-		msg += " Sign in and name one of " + strings.Join(known, ", ") + " as the residency."
+		msg += ", or sign in and name one of " + strings.Join(known, ", ") + " as the residency"
 	}
+	msg += "."
 	return ErrProjectResidencyUnknown().WithMessage(msg)
 }
 
@@ -63,16 +64,18 @@ func ErrProjectResidencyUnsupported() Error {
 }
 
 // ErrProjectResidencyAnonymous refuses a residency on a create without a
-// person: only a person who is signed in chooses one, and an anonymous
-// project is created in the cell nearest the client.
+// person's token: only a person who is signed in chooses one, and an
+// anonymous project is created in the cell nearest the client. A console
+// session does not authenticate a create (console ADR 0002), so it is
+// anonymous here too, and the message says so.
 func ErrProjectResidencyAnonymous() Error {
-	return newError(PrefixProject.ErrorCodePrefix("residency_anonymous"), "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in.", nil, nil)
+	return newError(PrefixProject.ErrorCodePrefix("residency_anonymous"), "A residency is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a console session does not count. Leave it out to create the project in the nearest cell, or send a token.", nil, nil)
 }
 
 // ErrResidencyOfAnotherCell is [ErrCellMisdirected] for a create whose
 // residency, named or the team's default, is cellID: that cell creates it.
 func ErrResidencyOfAnotherCell(cellID string) Error {
 	return ErrCellMisdirected().
-		WithMessage("The project is created in the cell " + cellID + ", its residency: send the request there.").
+		WithMessage("The project belongs in the cell " + cellID + ", its residency. Send the request again with ?residency=" + cellID + " to the deployment's address, which routes it to that cell.").
 		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
 }

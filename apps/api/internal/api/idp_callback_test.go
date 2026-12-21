@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -115,6 +116,13 @@ func TestIDPCallbackHandler_SendsACallbackToItsProjectsCell(t *testing.T) {
 		{
 			name:          "the path without a project processes this cell's project",
 			target:        api.IDPCallbackPath("google") + "?state=" + eu + ".rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true,
+		},
+		{
+			name:          "and leaves a state whose project is no minted id to the processor",
+			target:        api.IDPCallbackPath("google") + "?state=" + url.QueryEscape("proj_us1_X/../") + ".rand&code=c",
 			wantStatus:    http.StatusSeeOther,
 			wantLocation:  "https://app.example.com/login",
 			wantProcessed: true,

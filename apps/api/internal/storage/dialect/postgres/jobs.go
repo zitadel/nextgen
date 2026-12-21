@@ -40,7 +40,10 @@ const (
 		` (id, name, period, run_at, attempt)` +
 		` VALUES ($1, $2, $3::INTERVAL, $4, 0)` +
 		` ON CONFLICT (name) DO UPDATE SET` +
-		` period = EXCLUDED.period` +
+		` period = EXCLUDED.period,` +
+		// A shorter period takes effect now: the next run is never later
+		// than one new period away. A run already due keeps its place.
+		` run_at = LEAST(zitadel_nextgen.job_schedules.run_at, EXCLUDED.run_at)` +
 		` RETURNING ` + jobScheduleColumns
 
 	// Single-statement Take: reads DB clock, expires past-not_after pending/unleased
