@@ -42,13 +42,16 @@ type ProjectService interface {
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
 	// CreateOwned is Create for a person (ADR 094 §5, ADR 054 §7): the
-	// project is owned from the start by the personal team userID has in
-	// platformProjectID, attached as a claim attaches it and in the same
-	// transaction, so no project of theirs is ever unowned. The returned
-	// project's OwningTeamID names that team.
+	// project is owned from the start by teamID, a team of platformProjectID
+	// userID admins, or, when teamID is empty, by the personal team userID
+	// has there, attached as a claim attaches it (the single active
+	// owning-team grant) and in the same transaction, so no project of theirs
+	// is ever unowned. The returned project's OwningTeamID names that team.
 	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
-	// when the person has no active personal team there, and creates nothing.
-	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+	// when, without teamID, the person has no active personal team there;
+	// with it, domain.ErrTeamNotFound (TeamNotHoldableMessage) or domain.ErrTeamAdminRequired
+	// (PlatformAccess.TeamToHold). Either way it creates nothing.
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string) (*domain.Project, error)
 
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
@@ -172,7 +175,7 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID, teamID string) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
 	defer end(&err)
 
@@ -183,13 +186,16 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
-	// Without a platform project nobody has a personal team to own it.
+	// Without a platform project nobody has a team to own it.
 	if platformProjectID == "" || userID == "" {
+		if teamID != "" {
+			return nil, domain.ErrTeamNotFound().WithMessage(domain.TeamNotHoldableMessage)
+		}
 		return nil, domain.ErrClaimNoPersonalTeam()
 	}
 	access := NewPlatformAccess(platformProjectID)
 	return s.create(ctx, project, seedDefaults, func(ctx context.Context, stmts AllStatements, project *domain.Project) error {
-		team, err := access.HoldingTeamFor(ctx, stmts, userID)
+		team, err := access.TeamToHold(ctx, stmts, userID, teamID)
 		if err != nil {
 			return err
 		}

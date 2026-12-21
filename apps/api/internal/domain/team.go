@@ -68,10 +68,58 @@ func ErrTeamLastAdmin() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("last_admin"), "This user is the team's last active admin. Make another member the team's admin, then try again.", nil, nil)
 }
 
+// ErrTeamAdminRequired refuses having a team hold a project (a create or a
+// claim that names it, ADR 054 §7) for a caller who is an active member of
+// the team but not its admin: only a team's admins may add to what it holds
+// (ADR 099 §2). A caller who is no member of the team is answered
+// [ErrTeamNotFound] instead (TeamNotHoldableMessage), so nobody learns of a team they cannot see.
+func ErrTeamAdminRequired() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("admin_required"), "Only an admin of the team may have it hold a project. Ask one of its admins to make you an admin of it, or name another team.", nil, nil)
+}
+
+// TeamNotHoldableMessage is the message of [ErrTeamNotFound] for a team
+// named to hold a project that is not an active team of the platform the
+// caller sees (ADR 054 §7): missing, of another project, deactivated, or one
+// they neither belong to nor hold a role on, which all answer alike.
+const TeamNotHoldableMessage = "The platform has no active team of this id that you belong to. List yours with listMyPlatformTeams (GET /platform/users/me/teams)."
+
 // ErrTeamOwnsProject refuses to deactivate a team that still owns a project.
 // No API operation releases that ownership yet (recovery is zitadel/nextgen#1261).
 func ErrTeamOwnsProject() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("owns_project"), "the team still owns a project and cannot be deactivated while it does", nil, nil)
+}
+
+// HoldableTeam is a team of the platform a person is an active member of,
+// as a create or a claim that names a team to hold its project weighs it
+// (ADR 054 §7): only an active team is one, whether the person admins it,
+// and the cell its projects go to when the create names none.
+type HoldableTeam struct {
+	ID    string
+	Admin bool
+	// DefaultResidency is the team's default residency, empty for the
+	// platform's built-in cell.
+	DefaultResidency string
+}
+
+// ChooseTeamToHold is teamID among teams, the holdable teams of the person
+// who names it, when they admin it. A team that is not among them is
+// [ErrTeamNotFound] (TeamNotHoldableMessage) whatever the reason (missing, of another project,
+// deactivated, or not theirs), so the answer reveals no team the person
+// cannot see; one they belong to without admin is [ErrTeamAdminRequired].
+// The platform (when it records the team as holding the project) and a cell
+// (before it creates the project in the team's residency) decide with it,
+// so both answer alike.
+func ChooseTeamToHold(teams []HoldableTeam, teamID string) (HoldableTeam, error) {
+	for _, team := range teams {
+		if team.ID != teamID {
+			continue
+		}
+		if !team.Admin {
+			return HoldableTeam{}, ErrTeamAdminRequired()
+		}
+		return team, nil
+	}
+	return HoldableTeam{}, ErrTeamNotFound().WithMessage(TeamNotHoldableMessage)
 }
 
 // Team represents the object defined [here](https://github.com/zitadel/nextgen/blob/main/docs/design/api/resource-map.md#teams)

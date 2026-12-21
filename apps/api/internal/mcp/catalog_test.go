@@ -563,6 +563,7 @@ func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
 	resolved := defs[strings.TrimPrefix(body["$ref"].(string), defsRefPrefix)].(map[string]any)
 	properties := resolved["properties"].(map[string]any)
 	assert.ElementsMatch(t, slices.Collect(maps.Keys(spec.Properties)), slices.Collect(maps.Keys(properties)))
+	assert.Contains(t, properties, "team_id", "an agent names the team that owns the project (ADR 054 §7)")
 	assert.ElementsMatch(t, spec.Required, resolved["required"])
 	assert.Contains(t, schema["required"], bodyArgument)
 }

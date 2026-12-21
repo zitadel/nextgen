@@ -55,7 +55,7 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := us1.refuseElsewhere(tt.answer, tt.residency, tt.named)
+			err := us1.refuseElsewhere(tt.answer, tt.residency, tt.named, "")
 			switch {
 			case tt.wantCell != "":
 				require.ErrorIs(t, err, domain.ErrCellMisdirected())
@@ -71,6 +71,58 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 					named = "eu1, us1"
 				}
 				assert.Contains(t, de.Message, named, "the refusal names the residencies offered")
+			default:
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+// ADR 054 §7 on a cell: a create that names a team goes to that team's
+// default residency (the platform answers it already resolved, the built-in
+// cell for a team that names none), a named residency wins over it, and a
+// team the person may not have hold the project is refused as the platform
+// would refuse it, before the cell creates anything.
+func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
+	t.Parallel()
+	us1 := CellPlacement{Self: "us1"}
+	answer := &cell.Answer{
+		Principal: cell.Principal{
+			DefaultResidency: "eu1",
+			Teams: []cell.Team{
+				{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"},
+				{ID: "team_eu", Admin: true, DefaultResidency: "eu1"},
+				{ID: "team_member", DefaultResidency: "us1"},
+			},
+		},
+		Residencies: []string{"eu1", "us1"},
+	}
+	tests := []struct {
+		name      string
+		teamID    string
+		residency string
+		wantCell  string
+		wantErr   error
+	}{
+		{name: "the team's default, this cell, though the personal team's is another", teamID: "team_us_admins"},
+		{name: "the team's default, another cell", teamID: "team_eu", wantCell: "eu1"},
+		{name: "a named residency wins over the team's default", teamID: "team_eu", residency: "us1"},
+		{name: "a team the person belongs to without admin", teamID: "team_member", wantErr: domain.ErrTeamAdminRequired()},
+		{name: "a team the person cannot see", teamID: "team_other", wantErr: domain.ErrTeamNotFound()},
+		{name: "a team the person cannot see, with a residency", teamID: "team_other", residency: "us1", wantErr: domain.ErrTeamNotFound()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := us1.refuseElsewhere(answer, tt.residency, tt.residency != "", tt.teamID)
+			switch {
+			case tt.wantErr != nil:
+				assert.ErrorIs(t, err, tt.wantErr)
+			case tt.wantCell != "":
+				require.ErrorIs(t, err, domain.ErrCellMisdirected())
+				de, ok := err.(domain.Error)
+				require.True(t, ok)
+				assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: tt.wantCell}, de.Details)
 			default:
 				assert.NoError(t, err)
 			}

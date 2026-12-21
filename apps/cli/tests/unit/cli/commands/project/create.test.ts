@@ -457,6 +457,87 @@ function aDeploymentWithCells(
   return sent;
 }
 
+/** A shared team of the platform, such as a company's, that the person admins. */
+const COMPANY_TEAM = { id: "team_company", name: "Acme Corp" } as const;
+
+/** What a create that names a team was sent, and with which credential. */
+type TeamCreate = { team_id: unknown; authorization: string | null };
+
+/**
+ * Answers project creation as the server does for a person who names a team:
+ * the team owns the project, which the answer names, or `refusal` in place of
+ * the project. It looks up the platform's teams by name, and knows
+ * {@link COMPANY_TEAM} alone.
+ *
+ * @param server - The test's msw server.
+ * @param options - How the create is refused, if it is, and how the lookup of a name is.
+ * @returns The team each create was sent, and the names looked up.
+ */
+function aServerCreatingTeamsProjects(
+  server: SetupServer,
+  {
+    refusal,
+    lookup,
+  }: {
+    refusal?: { status: number; code: string };
+    lookup?: { status: number; code: string };
+  } = {},
+): { sent: TeamCreate[]; looked: unknown[] } {
+  aServerCreatingProjects(server);
+  const sent: TeamCreate[] = [];
+  const looked: unknown[] = [];
+  server.use(
+    http.post("*/api/v1/platform/teams/query", async ({ request }) => {
+      const body = (await request.json()) as { filter?: Array<{ value?: unknown }> };
+      const name = body.filter?.[0]?.value;
+      looked.push(name);
+      if (lookup !== undefined) {
+        return HttpResponse.json(
+          { code: lookup.code, message: "refused" },
+          { status: lookup.status },
+        );
+      }
+      return HttpResponse.json({
+        teams:
+          name === COMPANY_TEAM.name
+            ? [
+                {
+                  ...COMPANY_TEAM,
+                  status: "active",
+                  created_at: "2026-01-01T00:00:00.000Z",
+                  updated_at: "2026-01-01T00:00:00.000Z",
+                },
+              ]
+            : [],
+      });
+    }),
+    http.post("*/api/v1/projects", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push({ team_id: body.team_id, authorization: request.headers.get("authorization") });
+      if (refusal !== undefined) {
+        return HttpResponse.json(
+          { code: refusal.code, message: "refused" },
+          { status: refusal.status },
+        );
+      }
+      return HttpResponse.json(
+        {
+          id: "proj_new",
+          name: body.name,
+          project_secret: PROJECT_SECRET,
+          preview_secret: PREVIEW_SECRET,
+          origins: body.origins,
+          created_at: "2026-01-01T00:00:00.000Z",
+          claimed: true,
+          team_id: body.team_id ?? PERSONAL_TEAM,
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  return { sent, looked };
+}
+
 /**
  * The environment of a run nobody signed in for: an empty config directory
  * and no `ZITADEL_TOKEN`.
@@ -1705,6 +1786,131 @@ describe("project create", () => {
 
       await expect(stat(join(dir, "zitadel.json"))).rejects.toThrow();
     });
+  });
+
+  describe("--team", () => {
+    it("sends a team's id as it is, as the person, without looking it up", async ({
+      dir,
+      server,
+    }) => {
+      const { sent, looked } = aServerCreatingTeamsProjects(server);
+
+      await createOn(SERVER, dir, ["--team", COMPANY_TEAM.id], signedIn(dir));
+
+      expect({ sent, looked }).toEqual({
+        sent: [{ team_id: COMPANY_TEAM.id, authorization: `Bearer ${PERSON_TOKEN}` }],
+        looked: [],
+      });
+    });
+
+    it("looks a team's name up among the platform's teams and sends its id", async ({
+      dir,
+      server,
+    }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      await createOn(SERVER, dir, ["--team", COMPANY_TEAM.name], signedIn(dir));
+
+      expect(sent).toEqual([{ team_id: COMPANY_TEAM.id, authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("answers the team that owns the project", async ({ dir, server }) => {
+      aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--team", COMPANY_TEAM.name],
+        signedIn(dir),
+      );
+
+      expect(envelope.data.team_id).toBe(COMPANY_TEAM.id);
+    });
+
+    it("sends no team without --team", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      await createOn(SERVER, dir, [], signedIn(dir));
+
+      expect(sent).toEqual([{ team_id: undefined, authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("is refused with --anonymous, creating nothing", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--team", COMPANY_TEAM.id, "--anonymous"],
+        signedIn(dir),
+      );
+
+      expect({ status: envelope.status, sent }).toEqual({ status: "error", sent: [] });
+    });
+
+    it("is refused to a run nobody signed in for, creating nothing", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", COMPANY_TEAM.id], signedOut(dir));
+
+      expect({ code: envelope.code, sent }).toEqual({ code: "E_CREDENTIAL_MISSING", sent: [] });
+    });
+
+    it("refuses a name that names no team, creating nothing", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", "Nobody's"], signedIn(dir));
+
+      expect({ code: envelope.code, message: envelope.message, sent }).toEqual({
+        code: "E_NOT_FOUND",
+        message: `No team named "Nobody's" on ${SERVER}, so no project was created`,
+        sent: [],
+      });
+    });
+
+    it("tells a credential that may not look a name up to pass the id", async ({ dir, server }) => {
+      aServerCreatingTeamsProjects(server, { lookup: SCOPE_REFUSAL });
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--team", COMPANY_TEAM.name],
+        signedIn(dir),
+      );
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_AUTH",
+        message: `The team "${COMPANY_TEAM.name}" could not be looked up on ${SERVER}, so no project was created`,
+      });
+    });
+
+    it.for([
+      {
+        refusal: { status: 404, code: "team.team_not_found" },
+        code: "E_NOT_FOUND",
+        message: `${SERVER} has no active team ${COMPANY_TEAM.id} that you belong to, so no project was created`,
+      },
+      {
+        refusal: { status: 403, code: "team.admin_required" },
+        code: "E_AUTH",
+        message: `You are not an admin of the team ${COMPANY_TEAM.id}, so no project was created`,
+      },
+    ])(
+      "explains the server's $refusal.code",
+      async ({ refusal, code, message }, { dir, server }) => {
+        aServerCreatingTeamsProjects(server, { refusal });
+
+        const { envelope } = await createOn(
+          SERVER,
+          dir,
+          ["--team", COMPANY_TEAM.id],
+          signedIn(dir),
+        );
+
+        expect({ code: envelope.code, message: envelope.message }).toEqual({ code, message });
+      },
+    );
   });
 
   describe("an unclaimed project", () => {

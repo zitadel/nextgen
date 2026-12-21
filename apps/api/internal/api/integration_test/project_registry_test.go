@@ -45,7 +45,7 @@ func TestTheRegistryFollowsAProject(t *testing.T) {
 	platformID := harness.EnsurePlatformProject(t).ID
 	person := platformUser(t)
 	team := harness.CreatePersonalTeam(t, platformID, person)
-	owned, err := projects.CreateOwned(t.Context(), helpers.ProjectName(), nil, true, platformID, person)
+	owned, err := projects.CreateOwned(t.Context(), helpers.ProjectName(), nil, true, platformID, person, "")
 	require.NoError(t, err)
 	entry, err = stmts.GetProjectRegistryEntry(t.Context(), owned.ID)
 	require.NoError(t, err)

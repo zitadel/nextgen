@@ -188,10 +188,21 @@ func (a *LocalPlatformAuthority) answer(ctx context.Context, credential *platfor
 }
 
 // placement adds to answer where its person creates a project: their
-// personal team's default residency, or the built-in cell, and the cells a
-// create may name.
+// personal team's default residency, or the built-in cell; the teams a
+// create may name instead, with theirs; and the cells a create may name.
 func (a *LocalPlatformAuthority) placement(ctx context.Context, answer *cell.Answer) error {
 	stmts := a.pool.Statements()
+	teams, err := service.NewPlatformAccess(a.security.platformProjectID).HoldableTeams(ctx, stmts, answer.Principal.UserID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("the platform could not read the person's teams")
+	}
+	for _, team := range teams {
+		residency := team.DefaultResidency
+		if residency == "" {
+			residency = a.builtinCell
+		}
+		answer.Principal.Teams = append(answer.Principal.Teams, cell.Team{ID: team.ID, Admin: team.Admin, DefaultResidency: residency})
+	}
 	answer.Principal.DefaultResidency = a.builtinCell
 	team, err := stmts.GetPersonalTeamForUser(ctx, a.security.platformProjectID, answer.Principal.UserID)
 	switch {

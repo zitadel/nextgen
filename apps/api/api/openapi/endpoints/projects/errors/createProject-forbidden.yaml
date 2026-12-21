@@ -7,12 +7,14 @@ content:
         - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/claim-no_personal_team.yaml'
         - $ref: '../../../components/schemas/errors/claim-personal_team_not_active.yaml'
+        - $ref: '../../../components/schemas/errors/team-admin_required.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           claim.no_personal_team: '../../../components/schemas/errors/claim-no_personal_team.yaml'
           claim.personal_team_not_active: '../../../components/schemas/errors/claim-personal_team_not_active.yaml'
+          team.admin_required: '../../../components/schemas/errors/team-admin_required.yaml'
     examples:
       auth.scope_insufficient:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
@@ -20,3 +22,5 @@ content:
         $ref: '../../../components/examples/errors/claim-no_personal_team.yaml'
       claim.personal_team_not_active:
         $ref: '../../../components/examples/errors/claim-personal_team_not_active.yaml'
+      team.admin_required:
+        $ref: '../../../components/examples/errors/team-admin_required.yaml'

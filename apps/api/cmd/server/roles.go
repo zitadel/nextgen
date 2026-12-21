@@ -194,6 +194,15 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 	return client.CompleteClaim(ctx, req)
 }
 
+// CompleteClaimForTeam implements [service.PlatformClaimer].
+func (p *platformClaimer) CompleteClaimForTeam(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
+	client := p.client.Load()
+	if client == nil {
+		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
+	}
+	return client.CompleteClaimForTeam(ctx, req)
+}
+
 // Forward implements [api.PlatformForwarder]: the cell forwards a secret's
 // access requests through the same client (ADR 103 §5).
 func (p *platformClaimer) Forward(ctx context.Context, r *http.Request, body []byte, vouch string) (*http.Response, error) {

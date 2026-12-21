@@ -968,7 +968,9 @@ never the secret: keep it that way, and never read `.zitadel/secret` or the
 publishable key under the names the framework exposes to browser code. It
 refuses a folder that already holds a project. It creates the project as you,
 with `ZITADEL_TOKEN` else the `zitadel login` sign-in, so your personal team
-owns it at once (`data.team_id`). With neither, or with `--anonymous`, on a
+owns it at once (`data.team_id`); `--team <name or id>` hands it to a shared
+team you admin instead, such as the company's. When it is unclear which team
+should own the project, ask the person before you run it. With neither, or with `--anonymous`, on a
 local server that hosts the platform, it attaches the project to the local
 admin's team (`data.team_id`). Either way there is nothing to claim.
 
@@ -1423,7 +1425,19 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   and suggests the same command with that `--server`, or with `--anonymous`.
   Your personal team owns the project from the start, `data.team_id`
   names it, it is recorded in `.zitadel/secret`, and no `claim` is
-  suggested. The credential needs `project.write`: the sign-in's consent page
+  suggested.
+- `--team <name or id>` has a team of the platform own the project instead
+  of your personal team: one you are an admin of, such as your company's.
+  An id (`team_…`) is sent as it is; a name is looked up among the
+  platform's teams as you, which needs `team.read` (without it the run fails
+  with `E_AUTH` and asks for the id). A name that matches no team is
+  `E_NOT_FOUND`; a team you do not belong to, or that is deactivated, is
+  `E_NOT_FOUND` too, and one you belong to without being its admin `E_AUTH`;
+  nothing is created in each case. Without `--residency` the project goes to
+  that team's default cell; `--residency` wins over it. `--team` with
+  `--anonymous` is refused by the flag parser, and `--team` on a run nobody
+  signed in for fails with `E_CREDENTIAL_MISSING`, before anything is
+  created. The credential needs `project.write`: the sign-in's consent page
   ticks only reads, so a person ticks it there, or uses a personal access
   token that holds it. A credential the server refuses fails the run with
   `E_AUTH` before anything is created, each with its own message: one it does
@@ -1508,7 +1522,10 @@ with `E_CREDENTIAL_MISSING` and `next_commands` holding `login` when nobody is.
 The cell must be one the server lists, and a server without cells takes none
 (`E_VALIDATION`, nothing created). The project is created as that person and
 their team holds it at once, so `data.team_id` is set and there is nothing to
-claim.
+claim. Without `--residency`, the project goes to the default cell of the team
+that will own it (`--team`'s, else the personal team's); when that is not the
+cell the address reached, the run fails with `E_VALIDATION` and
+`next_commands` holds the same command with `--residency` naming it.
 For a project on the hosted cloud, `status` and `doctor` read the owning team
 from `.zitadel/secret` alone and ask the server nothing: the server does not
 name a project's team to its secret. A project claimed from another machine

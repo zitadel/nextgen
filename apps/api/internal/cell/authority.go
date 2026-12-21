@@ -79,6 +79,24 @@ type Principal struct {
 	// residency names, or the platform's built-in cell. Answered only for a
 	// question that names no project (ADR 103 §11).
 	DefaultResidency string `json:"default_residency,omitempty"`
+	// Teams are the active teams of the platform the principal is an active
+	// member of, which a signed-in create may name to hold its project (ADR
+	// 054 §7). Answered with DefaultResidency, so a cell creates the project
+	// in the named team's residency, or refuses the team as the platform
+	// would, before it creates anything.
+	Teams []Team `json:"teams,omitempty"`
+}
+
+// Team is a team of the platform a principal is an active member of, as a
+// create that names it weighs it.
+type Team struct {
+	ID string `json:"id"`
+	// Admin says whether the principal admins the team: only an admin may
+	// have it hold a project.
+	Admin bool `json:"admin"`
+	// DefaultResidency is the cell the team's new projects go to: its default
+	// residency, or the platform's built-in cell when it names none.
+	DefaultResidency string `json:"default_residency"`
 }
 
 // CeilingScopes is Principal.Ceiling of a token issued for a person: its
