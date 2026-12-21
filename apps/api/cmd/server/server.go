@@ -906,9 +906,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	serverErr := make(chan error, len(servers))
 	var serving sync.WaitGroup
 	for _, srv := range servers {
-		serving.Add(1)
-		go func() {
-			defer serving.Done()
+		serving.Go(func() {
 			slog.Info("server listening for requests", slog.String("address", srv.Addr), slog.Bool("tls", srv.TLSConfig != nil))
 			var err error
 			if srv.TLSConfig != nil {
@@ -921,7 +919,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				serverErr <- err
 			}
 			slog.Debug("stopped listening", slog.String("address", srv.Addr))
-		}()
+		})
 	}
 	go func() {
 		serving.Wait()
@@ -945,10 +943,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		for _, srv := range servers {
-			if err := srv.Shutdown(shutdownCtx); err != nil {
-				return fmt.Errorf("shutdown server: %w", err)
-			}
+		// Every listener starts draining at once, so one that is slow to
+		// drain does not leave the other accepting under the shared deadline.
+		shutdownErrs := make([]error, len(servers))
+		var draining sync.WaitGroup
+		for i, srv := range servers {
+			draining.Go(func() {
+				shutdownErrs[i] = srv.Shutdown(shutdownCtx)
+			})
+		}
+		draining.Wait()
+		if err := errors.Join(shutdownErrs...); err != nil {
+			return fmt.Errorf("shutdown server: %w", err)
 		}
 		slog.Info("server shut down")
 		return nil
