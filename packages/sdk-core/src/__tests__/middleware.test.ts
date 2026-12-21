@@ -2244,12 +2244,18 @@ describe("assertLoginPath", () => {
     expect(() => assertLoginPath(loginPath)).not.toThrow();
   });
 
-  it.each(["https://evil.com/phish", "//evil.com", "login", "", "/\\evil.com"])(
-    "refuses %s",
-    (loginPath) => {
-      expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
-    },
-  );
+  it.each([
+    "https://evil.com/phish",
+    "//evil.com",
+    "login",
+    "",
+    "/\\evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "/login\u0000",
+  ])("refuses %s", (loginPath) => {
+    expect(() => assertLoginPath(loginPath)).toThrow(/loginPath must be a relative path/);
+  });
 });
 
 describe("decideEnsureAuthenticated", () => {
@@ -2488,6 +2494,15 @@ describe("decideEnsureUnauthenticated", () => {
         { basePath: "/app/" },
       );
     }).toThrow("basePath must not end");
+  });
+
+  it("keeps a redirectTo on the request when the pageUrl is on another host", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { pageUrl: "https://other.example/login" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
   });
 
   it("compares a redirectTo with the origin of the request, not of the pageUrl", () => {

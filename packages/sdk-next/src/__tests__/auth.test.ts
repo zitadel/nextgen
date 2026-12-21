@@ -643,6 +643,26 @@ describe("ensureUnauthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("reads the basePath of the middleware", async () => {
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
+    mockHeadersMap.set("x-zitadel-auth-token", makeJweShapedToken());
+    mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/app");
+    mockHeadersMap.set("x-zitadel-ensure-base-path", "/app");
+    const { ensureUnauthenticated } = await importAuthModule();
+    expect(await thrown(() => ensureUnauthenticated(OPTIONS))).toMatchObject({
+      code: "E_ZITADEL_ENSURE_REDIRECT_LOOP",
+    });
+  });
+
   it("leaves a signed-out visitor on the page", async () => {
     mockHeadersMap.set("x-zitadel-request-url", "https://app.example.com/login");
     const { ensureUnauthenticated } = await importAuthModule();

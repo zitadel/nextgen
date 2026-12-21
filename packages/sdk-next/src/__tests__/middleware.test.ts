@@ -474,6 +474,16 @@ describe("the ensure headers", () => {
     expect(headers.get("x-zitadel-ensure-base-path")).toBe("/app");
   });
 
+  it("hands on a loginPath that is the basePath as the root", async () => {
+    const headers = await forwardedHeaders(
+      "http://localhost:3000/app/admin",
+      { projectId: "project", loginPath: "/app" },
+      { basePath: "/app" },
+    );
+
+    expect(headers.get("x-zitadel-ensure-login-path")).toBe("/");
+  });
+
   it("does not take a longer path for the basePath", async () => {
     const headers = await forwardedHeaders(
       "http://localhost:3000/application/admin",

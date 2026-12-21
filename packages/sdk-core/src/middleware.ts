@@ -198,7 +198,8 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  * Refuses a login path that could send the browser to another site.
  *
  * An absolute URL such as `https://evil.com/phish` or a protocol-relative one such as `//evil.com`
- * would redirect the browser to an external host, and a backslash can be read as a slash. The
+ * would redirect the browser to an external host, and a backslash can be read as a slash. A tab or a
+ * line break is dropped by the browser, so `/\t/evil.com` is read as `//evil.com`; every control character is refused too. The
  * middleware of every SDK checks its `loginPath` with this once, when it is created.
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
@@ -213,7 +214,15 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  * @internal
  */
 export function assertLoginPath(loginPath: string, optionName = "loginPath"): void {
-  if (!loginPath.startsWith("/") || loginPath.startsWith("//") || loginPath.includes("\\")) {
+  if (
+    !loginPath.startsWith("/") ||
+    loginPath.startsWith("//") ||
+    loginPath.includes("\\") ||
+    [...loginPath].some((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint <= 0x1f || codePoint === 0x7f;
+    })
+  ) {
     throw new Error(
       `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
         `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
@@ -2800,7 +2809,7 @@ export function decideEnsureUnauthenticated(
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
-  const target = new URL(redirectTo, requested);
+  const target = new URL(redirectTo, input.url);
   if (target.origin !== new URL(input.url).origin || target.pathname.startsWith("//")) {
     throw new Error(
       `[zitadel] redirectTo must stay on the origin of the request. Received: "${redirectTo}".`,
