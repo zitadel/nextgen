@@ -11,6 +11,10 @@
 > environments, so read "environment's active release" as "the project's
 > deployed release". §5 is replaced by ADR 057.
 > **Context:** How tenant-authored LiquidJS login templates ("branding") are stored, validated, delivered to the login component, and edited through the CLI. Completes the write path for the read-only `Branding` projection already defined in [`flow-api` components](../../apps/api/api/openapi/components/flows/branding.yaml) and consumed by `@zitadel/components`.
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) removes releases. Branding
+> is not resolved through a release: the newest revision is served.
 
 ## Introduction
 

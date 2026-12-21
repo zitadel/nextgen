@@ -7,6 +7,11 @@
 > **Related:** [ADR 035](035-configuration-environments.md),
 > [ADR 066](066-operation-policies.md),
 > [ADR 088](088-abuse-protection-per-operation.md)
+>
+> **Proposed (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) proposes to supersede this
+> ADR: with no release there is nothing to pin. Finishing a sign-in on the
+> configuration it started with is left for later (§6).
 
 ## Context
 

@@ -488,7 +488,8 @@ is entered again.
 
 ## Documentation impact
 
-Not done in this pull request, while the status is Proposed.
+Each ADR below carries a note in its header that points here, marked as
+proposed. Its text is otherwise unchanged until this ADR is accepted.
 
 | ADR | What changes |
 | --- | --- |
@@ -504,5 +505,5 @@ Not done in this pull request, while the status is Proposed.
 | [102](102-team-connections.md) §1, §5 | A team connection is a connection with a `team_id`. No connection is part of a release |
 | [069](069-variables-per-kind-frozen-per-deployment.md), [085](085-which-release-serves-a-request.md), [091](091-release-pinning.md) | Superseded |
 
-Also: the guides on `zitadel deploy`, `zitadel preview` and variable kinds,
-and the CLI skill.
+Not done yet: the guides on `zitadel deploy`, `zitadel preview` and variable
+kinds, and the CLI skill.

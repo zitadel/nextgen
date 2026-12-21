@@ -12,6 +12,11 @@
 > environment" as "in the deployed release". [ADR 057](057-login-customization-categories.md)
 > treats translations as their own setting, tracked in
 > [#1038](https://github.com/zitadel/nextgen/issues/1038).
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) removes releases and
+> deployments. A copy overlay takes effect when its branding revision is
+> saved.
 
 ## Context
 

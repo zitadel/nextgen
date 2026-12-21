@@ -10,6 +10,11 @@
 > pins `revision_id`. Amends [ADR 047 §2 and §5](047-dialect-id-generation.md#5-not-resource-pk-generation):
 > a schema's resource id is always dialect-minted; a declared `$id` stays a
 > document property.
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §3: no release pins a
+> revision. The `revision_id` is what a write names as the revision it
+> replaces.
 
 ## Context
 

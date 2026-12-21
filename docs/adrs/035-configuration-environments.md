@@ -5,6 +5,11 @@
 > **Context:** Multi-environment lifecycle for source-controlled configuration
 > **Amended by:** [ADR 068](068-project-is-the-data-boundary.md) (environments are removed; a deployment targets origins — see the [2026-10-08 amendment](#amendment-2026-10-08-environments-are-removed-a-deployment-targets-origins))
 > **Proposed amendment:** [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) (fixed `id` plus `revision_id` on every revisioned resource; a pointer pins `revision_id`)
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) removes releases and
+> deployments. A save is live, and the newest revision of each resource is
+> served.
 
 ## Status quo
 

@@ -22,6 +22,10 @@
 > **Deviates from** [ADR 047](047-dialect-id-generation.md) §Prefix registry:
 > neither `variable_sets` nor `deployment_variable_sets` has a minted PK; a
 > set is keyed by its content hash and a link by its deployment (§4).
+>
+> **Proposed (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) proposes to supersede this
+> ADR: a variable has one value per name, and nothing is frozen (§5).
 
 ## Context
 

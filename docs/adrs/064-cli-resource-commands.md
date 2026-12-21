@@ -22,6 +22,10 @@
 > reaches any field; the document, the field flags and `--set` merge key by
 > key; and a `${{ NAME }}` reference, a boolean, or a value the schema fixes is
 > not taken for a credential.
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §2: configuration resources
+> are not shipped through a release. `zitadel apply` publishes them.
 
 Reference documentation for the surface lives in
 [`docs/design/cli/resource-commands.md`](../design/cli/resource-commands.md).

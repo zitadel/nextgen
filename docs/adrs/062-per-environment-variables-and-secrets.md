@@ -26,6 +26,11 @@
 >
 > **Deviates from** [ADR 047](047-dialect-id-generation.md) §Prefix registry: a
 > variable has no minted PK (§6).
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §5: a variable has one value
+> per name and no kind, a changed value is served at once, and no deployment
+> checks the names. The save that names a missing variable is refused.
 
 ## Context
 

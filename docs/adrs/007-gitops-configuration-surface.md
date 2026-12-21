@@ -3,6 +3,11 @@
 > **Status:** Proposed (superseded in part by ADR 035)
 > **Date:** 2026-04-26
 > **Context:** Local Zitadel project configuration
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §2 brings `apply` back:
+> `zitadel apply` publishes the folder in one save, and `zitadel deploy` is
+> removed.
 
 > **Superseded in part.** ADR 035 (Environment Releases for Configuration Resources) replaces the per-resource `plan` / `apply` orchestration described here with atomic release construction (`POST /configuration-releases`) and a separate deployment step (`POST /environments/{env}/deployments`). `zitadel apply` becomes `zitadel deploy`; `zitadel plan` is removed. The higher-level premise — repo files describe configuration, secrets stay out of VCS — is unchanged. *(Both halves have shipped: the server's `releases` and `deployments`, with no environments since [ADR 068](068-project-is-the-data-boundary.md), and the CLI's `deploy`, which replaced `plan` and `apply` on 2026-10-25.)*
 

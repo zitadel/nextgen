@@ -28,6 +28,11 @@
 > [IdP design notes](../design/idp/README.md),
 > [#1013](https://github.com/zitadel/nextgen/issues/1013),
 > [#1430](https://github.com/zitadel/nextgen/issues/1430)
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §8 amends §1 and §5: every
+> connection takes effect at once, so a team connection is a connection that
+> names a Team with `team_id`.
 
 ## Context
 

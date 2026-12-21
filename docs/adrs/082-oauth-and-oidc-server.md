@@ -111,6 +111,11 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §8 amends §1 and §3: an
+> application is no longer declared or registered. The owner, the party and
+> where a client's secret comes from stay as fields.
 
 ## TL;DR
 

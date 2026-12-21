@@ -18,6 +18,11 @@
 >
 > **Builds on:** [ADR 035](035-configuration-environments.md) (releases,
 > deployments), [ADR 036](036-api-credential-planes.md) (credential planes)
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) §7: configuration no longer
+> varies by origin. A project serves one configuration to every origin, and a
+> preview is another project.
 
 ## Context
 

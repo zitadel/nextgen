@@ -13,6 +13,11 @@
 > paths enter the same authorization resolver; the operation stays
 > operator-plane because of what it manages, not which credential carried it.
 > **Context:** Which APIs are callable from a browser, with which credential, and where each credential lives
+>
+> **Proposed amendment (2026-12-21):**
+> [ADR 103](103-one-live-configuration-per-project.md) removes deployments. The
+> amendment of 2026-10-31 no longer applies: every caller is served the
+> project's live configuration, with or without an `Origin`.
 
 ## Context
 
