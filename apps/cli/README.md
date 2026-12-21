@@ -3430,8 +3430,9 @@ FLAGS
   -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>          Override the resolved server URL.
   -v, --verbose                 Verbose logging.
-      --anonymous               Create the project with no owner, to claim it later, instead of as you with
-                                ZITADEL_TOKEN or the sign-in login kept.
+      --anonymous               Create the project without your credential, instead of as you with ZITADEL_TOKEN or the
+                                sign-in login kept: it is claimed later or, on a local server, attached to the local
+                                admin's team.
       --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
                                 too.
       --debug                   Debug logging.
@@ -3472,7 +3473,7 @@ EXAMPLES
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
 
-  Create the project with no owner, to claim it later, even when you are signed in:
+  Create the project without your credential, even when you are signed in:
 
     $ zitadel project create --origin http://localhost:3000 --anonymous
 ```
