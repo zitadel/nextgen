@@ -44,10 +44,16 @@
                     "type": "integer"
                 },
                 "targetCPU": {
-                    "type": ["string", "integer"]
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
                 },
                 "targetMemory": {
-                    "type": ["string", "integer"]
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
                 }
             }
         },
@@ -917,24 +923,204 @@
         "zitadel": {
             "type": "object",
             "properties": {
-                "config": {
+                "masterkey": {
+                    "type": "string"
+                },
+                "masterkeyRef": {
                     "type": "object",
                     "properties": {
-                        "database": {
-                            "type": "object",
-                            "properties": {
-                                "postgres": {
-                                    "type": "string"
-                                }
+                        "name": {
+                            "type": "string"
+                        },
+                        "key": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "publicBase": {
+                    "type": "string"
+                },
+                "trustedProxyHops": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "requestIdHeader": {
+                    "type": "string"
+                },
+                "idleTimeout": {
+                    "type": "string"
+                },
+                "console": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "path": {
+                            "type": "string"
+                        },
+                        "origins": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
                             }
                         }
                     }
                 },
-                "masterkey": {
-                    "type": "string"
+                "consoleAnalytics": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
                 },
-                "masterkeyExistingSecret": {
-                    "type": "string"
+                "platform": {
+                    "type": "object",
+                    "properties": {
+                        "bootstrapProject": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "projectId": {
+                            "type": "string"
+                        },
+                        "operators": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "rootUserId": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "oauth": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "jwksMaxAge": {
+                            "type": "string"
+                        },
+                        "clientDocuments": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "clientDocumentHosts": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "consentSkip": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "firstPartyClients": {
+                            "type": "array"
+                        }
+                    }
+                },
+                "personalAccessTokens": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
+                },
+                "mcp": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
+                },
+                "session": {
+                    "type": "object",
+                    "properties": {
+                        "defaultTtl": {
+                            "type": "string"
+                        },
+                        "maxTtl": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "logging": {
+                    "type": "object",
+                    "properties": {
+                        "level": {
+                            "type": "string"
+                        },
+                        "format": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "config": {
+                    "type": "object"
+                },
+                "database": {
+                    "type": "object",
+                    "properties": {
+                        "host": {
+                            "type": "string"
+                        },
+                        "port": {
+                            "type": "integer"
+                        },
+                        "user": {
+                            "type": "string"
+                        },
+                        "passwordRef": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "key": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "database": {
+                            "type": "string"
+                        },
+                        "sslmode": {
+                            "type": "string"
+                        },
+                        "tls": {
+                            "type": "object"
+                        }
+                    }
                 }
             }
         }
