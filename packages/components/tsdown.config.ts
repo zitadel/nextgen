@@ -82,6 +82,8 @@ export default defineConfig([
       locales: "src/locales.ts",
       // Lit-free: the SDKs' session store and `signOut()` share it with the session elements.
       session: "src/state/domains/session/index.ts",
+      // Lit-free: the SDKs' account actions share the passkey ceremony with `zl-passkey`.
+      webauthn: "src/webauthn/index.ts",
       // Not a public subpath. As its own entry it stays a separate file that
       // the entries import ahead of the chunks that load `lit`; inlined, it
       // would land below the hoisted `import "lit"` and run too late (see

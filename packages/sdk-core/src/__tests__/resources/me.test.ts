@@ -12,6 +12,7 @@ import {
   pendingWriteOperations,
   selfReadOperations,
   selfStores,
+  selfWriteOperations,
 } from "../../resources/me.js";
 
 const selfOperations = operations.filter(
@@ -27,6 +28,7 @@ describe("self-scoped operations", () => {
       const covered: readonly string[] = [
         ...selfReadOperations,
         ...pendingWriteOperations,
+        ...selfWriteOperations,
         ...Object.keys(excludedOperations),
       ];
       expect(covered).toContain(id);
@@ -42,10 +44,13 @@ describe("self-scoped operations", () => {
     expect(entry?.method).toBe("GET");
   });
 
-  it.each(pendingWriteOperations.map((id) => [id]))("%s changes data", (id) => {
-    const entry = operations.find((op) => op.id === id);
-    expect(entry?.method).not.toBe("GET");
-  });
+  it.each([...pendingWriteOperations, ...selfWriteOperations].map((id) => [id]))(
+    "%s changes data",
+    (id) => {
+      const entry = operations.find((op) => op.id === id);
+      expect(entry?.method).not.toBe("GET");
+    },
+  );
 });
 
 /**

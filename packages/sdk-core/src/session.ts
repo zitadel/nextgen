@@ -53,6 +53,8 @@ export { ZitadelRuntimeError } from "./runtime-error.js";
 export {
   createResourceBinding,
   resourceStore,
+  type ZitadelActionsOf,
+  type ZitadelResourceActions,
   type ZitadelBindableStore,
   type ZitadelHookLifecycle,
   type ZitadelResourceBinding,
@@ -63,3 +65,11 @@ export {
   type ZitadelResourceSnapshots,
 } from "./hooks/resource-binding.js";
 export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/me.js";
+export type {
+  ZitadelAddPasskeyOptions,
+  ZitadelPasskeyActions,
+  ZitadelProfileActions,
+  ZitadelRemoveAction,
+  ZitadelRemovePasskeyOptions,
+  ZitadelSessionActions,
+} from "./resources/actions.js";

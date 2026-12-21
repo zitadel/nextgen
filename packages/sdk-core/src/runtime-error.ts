@@ -10,7 +10,7 @@
  *
  * - `E_ZITADEL_CONFIG`: the runtime configuration is missing or invalid.
  * - `E_ZITADEL_HOOK_OUTSIDE_COMPONENT`: a hook ran where its framework cannot clean up after it.
- * - `E_ZITADEL_NO_BROWSER`: `signIn` or `signOut` ran on a server, where there is no page to act on.
+ * - `E_ZITADEL_NO_BROWSER`: `signIn`, `signOut` or an account action ran on a server, where there is no page to act on.
  * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to, or a route guard was given a `loginPath` or `redirectTo` that is not a router path.
  * - `E_ZITADEL_SIGN_OUT_NO_PROJECT`: `signOut` ran before `configureZitadel()`.
  * - `E_ZITADEL_SIGN_OUT_FAILED`: the session could not be revoked, so the user is still signed in.
@@ -18,6 +18,11 @@
  * - `E_ZITADEL_GUARD_HASH_ROUTING`: a route guard that returns the visitor to a path ran in an app with hash routing.
  * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
  * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
+ * - `E_ZITADEL_ACTION_NO_PROJECT`: an account action, such as `remove()` of `useMyConsents()`, ran before `configureZitadel()`.
+ * - `E_ZITADEL_ACTION_INVALID_ARGUMENT`: an account action got an empty id, name or field set, and sent nothing.
+ * - `E_ZITADEL_ACTION_UNAUTHENTICATED`: an account action ran while nobody is signed in.
+ * - `E_ZITADEL_ACTION_FAILED`: the server refused an account action or could not be reached, so nothing changed; the `cause` says why.
+ * - `E_ZITADEL_PASSKEY_CEREMONY_FAILED`: `add()` of `useMyPasskeys()` could not create the passkey, because the browser lacks passkey support, returned nothing or the user dismissed it.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

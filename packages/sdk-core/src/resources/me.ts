@@ -58,18 +58,26 @@ export const selfReadOperations = [
 ] as const;
 
 /**
- * The self-scoped operations that change data. They need a write helper before they can be exposed,
- * so the test lists them here until then.
+ * The self-scoped operations that change data and are exposed as an action of a hook. The `revoke`
+ * operation that ends another session is `revokeSession`, which is not self-scoped by its path.
  */
-export const pendingWriteOperations = [
+export const selfWriteOperations = [
   "updateMyUser",
   "updateMyPasskey",
   "deleteMyPasskey",
+  "revokeMyConsent",
+  "revokeMyPersonalAccessToken",
+  "createMyPasskeyRegistration",
+  "completeMyPasskeyRegistration",
+] as const;
+
+/**
+ * The self-scoped operations that change data and no hook exposes yet, each with the reason.
+ */
+export const pendingWriteOperations = [
   "revokeMySession",
   "revokeMyConsents",
-  "revokeMyConsent",
   "createMyPersonalAccessToken",
-  "revokeMyPersonalAccessToken",
 ] as const;
 
 /**
@@ -316,6 +324,33 @@ function followSessionStore(): void {
 }
 
 /**
+ * The live stores of every self-scoped read, by operation name and options key: what an action
+ * reads again after it changes the data of that kind.
+ */
+const liveStores = new Map<string, Map<string, AnyAccountStore>>();
+
+/**
+ * Reads again every live store of the given self-scoped reads, whatever options each was built
+ * with, and waits for all of them. It never rejects, because a store's refresh does not.
+ *
+ * @param operations - The names of the reads whose stores to read again.
+ * @returns Once every store has its new answer.
+ *
+ * @internal
+ */
+export async function refreshSelfStores(
+  operations: readonly (typeof selfReadOperations)[number][],
+): Promise<void> {
+  const pending: Promise<unknown>[] = [];
+  for (const operation of operations) {
+    for (const store of liveStores.get(operation)?.values() ?? []) {
+      pending.push(store.refresh());
+    }
+  }
+  await Promise.all(pending);
+}
+
+/**
  * The function that returns the shared store of one account read for a set of options.
  *
  * @typeParam P - The options of the read.
@@ -346,6 +381,7 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  */
 function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<K>> {
   const stores = new Map<string, ZitadelStore<ZitadelResourceSnapshot<Data<K>>>>();
+  liveStores.set(op, stores as unknown as Map<string, AnyAccountStore>);
   const server = loadingStore<ZitadelResourceSnapshot<Data<K>>>(loading);
   return (options) => {
     if (!onPage()) {
