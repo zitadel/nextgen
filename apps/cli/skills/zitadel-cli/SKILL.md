@@ -1331,7 +1331,10 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first, which starts from a flow.
-A sign-in follows the policy of the release it started under. A token refresh and a session
+A sign-in follows the policy of the release it started under. A session answers an
+authorization request without a sign-in only when its checks meet the policy of the
+release that serves the request; otherwise the user gets the sign-in step, a
+`prompt=none` request gets `login_required`, and the server does not end the session. A token refresh and a session
 read do not evaluate `authentication` yet, and no enrollment evaluates
 `factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for

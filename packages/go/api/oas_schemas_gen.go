@@ -28446,6 +28446,8 @@ type CreateFlowRequest struct {
 	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
 	//    names, when it names one;
 	//  - the user last signed in within the request's `max_age`;
+	//  - the checks of the session meet the `authentication` policy of the release that serves the
+	//    request, when the release has one;
 	//  - the client holds a secret, or its answer goes to an `https` address that is not a loopback one;
 	//  - the client needs no consent, or the user already gave it for every scope the request asks.
 	//
