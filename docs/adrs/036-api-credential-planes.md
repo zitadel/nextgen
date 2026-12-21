@@ -13,11 +13,6 @@
 > paths enter the same authorization resolver; the operation stays
 > operator-plane because of what it manages, not which credential carried it.
 > **Context:** Which APIs are callable from a browser, with which credential, and where each credential lives
->
-> **Proposed amendment (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) removes deployments. The
-> amendment of 2026-10-31 no longer applies: every caller is served the
-> project's live configuration, with or without an `Origin`.
 
 ## Context
 
@@ -384,3 +379,11 @@ Personal access tokens are added as a bridge, on four conditions:
 
 This brings in operator PATs, which the operator row and
 [Out of scope](#out-of-scope) put later, as that bridge.
+
+## Amendment (2026-12-21, proposed): every caller is served the live configuration
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md), which
+removes deployments. The amendments of 2026-10-31 on callers with no origin
+and on a deployment freezing its origins no longer apply: every caller is
+served the project's live configuration, with or without an `Origin`. The
+origin check itself does not change.

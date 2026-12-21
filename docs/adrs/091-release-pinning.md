@@ -7,11 +7,6 @@
 > **Related:** [ADR 035](035-configuration-environments.md),
 > [ADR 066](066-operation-policies.md),
 > [ADR 088](088-abuse-protection-per-operation.md)
->
-> **Proposed (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) proposes to supersede this
-> ADR: with no release there is nothing to pin. Finishing a sign-in on the
-> configuration it started with is left for later (§6).
 
 ## Context
 
@@ -188,3 +183,9 @@ deployment answers a pin while it is on the pin list of the newest deployment.
   record which release served each sign-in.
 - Pinning by content. Pinning a hash of the release's content instead of its
   ID would let the same app build work across projects.
+
+## Amendment (2026-12-21, proposed): superseded by ADR 103
+
+[ADR 103](103-one-live-configuration-per-project.md) proposes to supersede
+this ADR. With no release there is nothing to pin. Finishing a sign-in on the
+configuration it started with is left for later (§6).

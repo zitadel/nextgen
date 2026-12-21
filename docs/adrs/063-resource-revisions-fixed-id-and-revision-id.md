@@ -10,11 +10,6 @@
 > pins `revision_id`. Amends [ADR 047 §2 and §5](047-dialect-id-generation.md#5-not-resource-pk-generation):
 > a schema's resource id is always dialect-minted; a declared `$id` stays a
 > document property.
->
-> **Proposed amendment (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) §3: no release pins a
-> revision. The `revision_id` is what a write names as the revision it
-> replaces.
 
 ## Context
 
@@ -260,3 +255,10 @@ that call returns not found. The client reads the row through
     needed
 
   The first migration ticket decides.
+
+## Amendment (2026-12-21, proposed): the `revision_id` is the lock, and no release pins it
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §3. With no
+release, nothing pins a revision. A write names the `revision_id` it replaces,
+and is refused when the newest revision is another one. The rule needs a
+`revision_id` on every kind of configuration resource.

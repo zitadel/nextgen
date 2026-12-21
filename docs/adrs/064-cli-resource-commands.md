@@ -22,10 +22,6 @@
 > reaches any field; the document, the field flags and `--set` merge key by
 > key; and a `${{ NAME }}` reference, a boolean, or a value the schema fixes is
 > not taken for a credential.
->
-> **Proposed amendment (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) §2: configuration resources
-> are not shipped through a release. `zitadel apply` publishes them.
 
 Reference documentation for the surface lives in
 [`docs/design/cli/resource-commands.md`](../design/cli/resource-commands.md).
@@ -474,3 +470,10 @@ Recorded here because §14 makes them the API's problem, not the CLI's:
 - Conventions must be adopted, not re-invented: a new resource that wants its
   own pagination, flag spelling, or error shape is a signal the API is wrong,
   not the CLI.
+
+## Amendment (2026-12-21, proposed): configuration resources are not shipped through a release
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §2. `zitadel
+apply` publishes configuration resources, and each kind keeps its publish
+call. The reason this ADR gives for `list` and `get` only, that a release is
+the one writer, no longer holds.

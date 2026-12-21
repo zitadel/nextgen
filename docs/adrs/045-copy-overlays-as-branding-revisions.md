@@ -12,11 +12,6 @@
 > environment" as "in the deployed release". [ADR 057](057-login-customization-categories.md)
 > treats translations as their own setting, tracked in
 > [#1038](https://github.com/zitadel/nextgen/issues/1038).
->
-> **Proposed amendment (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) removes releases and
-> deployments. A copy overlay takes effect when its branding revision is
-> saved.
 
 ## Context
 
@@ -86,3 +81,9 @@ Implementation is deliberately fenced behind the templates-track milestone:
 this ADR seeks direction alignment only, and no code should be built ahead
 of acceptance (the built-ahead-of-alignment pattern is how parallel work has
 rotted before). The interim per-SDK wiring keeps delivering value until then.
+
+## Amendment (2026-12-21, proposed): a copy overlay takes effect when it is saved
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md), which
+removes releases and deployments. A copy overlay is served from the newest
+branding revision.

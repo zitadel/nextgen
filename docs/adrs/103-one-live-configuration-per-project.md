@@ -488,8 +488,8 @@ is entered again.
 
 ## Documentation impact
 
-Each ADR below carries a note in its header that points here, marked as
-proposed. Its text is otherwise unchanged until this ADR is accepted.
+Each ADR below ends with an amendment section that points here, marked as
+proposed. The rest of its text is unchanged.
 
 | ADR | What changes |
 | --- | --- |

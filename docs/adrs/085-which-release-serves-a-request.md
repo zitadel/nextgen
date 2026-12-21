@@ -8,10 +8,6 @@
 > [ADR 068](068-project-is-the-data-boundary.md) (a request resolves its release
 > from its `Origin`).
 > **Implemented by:** #2469, #2552, #2553, #2554, #2555.
->
-> **Proposed (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) proposes to supersede this
-> ADR: every request is served the project's live configuration (§1).
 
 ## Context
 
@@ -184,3 +180,9 @@ An origin the project does not admit is refused as the flow refuses it.
 
 `createAuthAttempt` authenticates with the project secret, so only a backend
 calls it, and it keeps following the newest primary deployment.
+
+## Amendment (2026-12-21, proposed): superseded by ADR 103
+
+[ADR 103](103-one-live-configuration-per-project.md) §1 proposes to supersede
+this ADR. With no release and no deployment, every request is served the
+project's live configuration.

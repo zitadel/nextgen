@@ -111,11 +111,6 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
->
-> **Proposed amendment (2026-12-21):**
-> [ADR 103](103-one-live-configuration-per-project.md) §8 amends §1 and §3: an
-> application is no longer declared or registered. The owner, the party and
-> where a client's secret comes from stay as fields.
 
 ## TL;DR
 
@@ -1231,3 +1226,10 @@ should end grants obtained with it, as Microsoft does, which needs the grant
 to record how its session authenticated; and whether a password set by an
 administrator keeps ending grants in every project, which waits for the
 same policy work as the consent's lifetime.
+
+## Amendment (2026-12-21, proposed): applications are no longer declared or registered
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §8, which
+amends §1 and §3. Every application is written through the API and takes
+effect at once, so the two kinds are one. The owner of an application, the
+party of a client and where a client's secret comes from stay as fields.
