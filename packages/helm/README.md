@@ -15,16 +15,41 @@ Learn more about Zitadel by checking out the [source repository on GitHub](https
 This chart deploys the Zitadel single-binary server. It includes:
 
 - A Deployment running the Zitadel server
-- An init Job (database schema migration)
-- A setup Job (application bootstrap)
+- A migrate Job (database schema migration)
+- A seed Job (platform project, bootstrap users and platform admins)
 - Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
 
 ## Install the Chart
 
 ```bash
 helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
-  --set zitadel.database.host=my-postgres.default.svc
+  --set zitadel.database.host=my-postgres.default.svc \
+  --set zitadel.publicBase=https://id.example.com
 ```
+
+## Master key
+
+The server wraps every project's keys with a master key. The chart mounts it as
+a file from a Secret, because the server cannot read it from an environment
+variable. Without `zitadel.masterkey` or `zitadel.masterkeyRef`, the chart
+generates an AES-256 key on first install and keeps it in an immutable Secret
+that `helm upgrade` and `helm uninstall` leave alone. Back that Secret up: lose
+the key and everything encrypted under it is unrecoverable.
+
+Tools that render the chart without a cluster (Argo CD, `helm template`)
+cannot see that Secret and would generate a new key on every render. With them,
+create the Secret yourself and set `zitadel.masterkeyRef.name`; its key holds
+the JWK, `{"kty":"oct","k":"<32 random bytes, base64url>"}`.
+
+## Migrations and seeding
+
+Before each install and upgrade, a `migrate` job applies the database
+migrations and a `seed` job creates the platform project, bootstrap users and
+platform admins (set `zitadel.platform.bootstrapProject`). The servers then
+start with `--require-schema` and never write at startup. Set
+`migrateJob.enabled=false` and `seedJob.enabled=false` to let each server do
+both when it starts instead; the migrations take a database lock, so replicas
+that start together are safe.
 
 ## Configuring PostgreSQL
 
@@ -120,8 +145,8 @@ all the required keys, or they can reference separate secrets.
 
 ## Uninstalling the Chart
 
-The Zitadel chart uses Helm hooks for the init/setup jobs and masterkey secret.
-These are not garbage collected by `helm uninstall`. To remove them:
+The Zitadel chart uses Helm hooks for the migrate and seed jobs and masterkey secret.
+These are not garbage collected by `helm uninstall`. To remove them, which also deletes the master key Secret, so back it up first:
 
 ```bash
 helm uninstall my-zitadel
@@ -144,6 +169,7 @@ Kubernetes: `>= 1.30.0-0`
 | autoscaling.annotations | object | `{}` |  |
 | autoscaling.behavior | object | `{}` |  |
 | autoscaling.enabled | bool | `false` |  |
+| autoscaling.labels | object | `{}` |  |
 | autoscaling.maxReplicas | int | `10` |  |
 | autoscaling.metrics | list | `[]` |  |
 | autoscaling.minReplicas | int | `3` |  |
@@ -152,6 +178,7 @@ Kubernetes: `>= 1.30.0-0`
 | command | list | `[]` |  |
 | commonAnnotations | object | `{}` |  |
 | commonLabels | object | `{}` |  |
+| containerPorts.http | int | `8080` |  |
 | containerSecurityContext.allowPrivilegeEscalation | bool | `false` |  |
 | containerSecurityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | containerSecurityContext.enabled | bool | `true` |  |
@@ -164,20 +191,6 @@ Kubernetes: `>= 1.30.0-0`
 | customLivenessProbe | object | `{}` |  |
 | customReadinessProbe | object | `{}` |  |
 | customStartupProbe | object | `{}` |  |
-| zitadel.database.host | string | `""` | PostgreSQL hostname (required) |
-| zitadel.database.port | int | `5432` | PostgreSQL port |
-| zitadel.database.user | string | `"postgres"` | Database user |
-| zitadel.database.password | string | `""` | Database password (inline) |
-| zitadel.database.passwordRef.name | string | `""` | Existing Secret name for the password |
-| zitadel.database.passwordRef.key | string | `"password"` | Key within the password Secret |
-| zitadel.database.database | string | `"zitadel"` | Database name |
-| zitadel.database.sslmode | string | `"disable"` | PostgreSQL SSL mode |
-| zitadel.database.tls.caCertRef.name | string | `""` | Secret name for CA certificate |
-| zitadel.database.tls.caCertRef.key | string | `"ca.crt"` | Key within the CA cert Secret |
-| zitadel.database.tls.clientCertRef.name | string | `""` | Secret name for client certificate |
-| zitadel.database.tls.clientCertRef.key | string | `"tls.crt"` | Key within the client cert Secret |
-| zitadel.database.tls.clientKeyRef.name | string | `""` | Secret name for client key |
-| zitadel.database.tls.clientKeyRef.key | string | `"tls.key"` | Key within the client key Secret |
 | diagnosticMode.args[0] | string | `"infinity"` |  |
 | diagnosticMode.command[0] | string | `"sleep"` |  |
 | diagnosticMode.enabled | bool | `false` |  |
@@ -202,12 +215,15 @@ Kubernetes: `>= 1.30.0-0`
 | gateway.httpRoute.rules | list | `[]` |  |
 | gateway.httpRoute.timeouts | object | `{}` |  |
 | hostAliases | list | `[]` |  |
+| hostIPC | bool | `false` |  |
 | hostNetwork | bool | `false` |  |
+| hostPID | bool | `false` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"ghcr.io/zitadel/nextgen"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
 | ingress.annotations | object | `{}` |  |
+| ingress.defaultBackend | object | `{}` |  |
 | ingress.enabled | bool | `false` |  |
 | ingress.extraHosts | list | `[]` |  |
 | ingress.extraPaths | list | `[]` |  |
@@ -221,18 +237,6 @@ Kubernetes: `>= 1.30.0-0`
 | ingress.tls | bool | `false` |  |
 | ingress.tlsSecretName | string | `""` |  |
 | initContainers | list | `[]` |  |
-| initJob.activeDeadlineSeconds | int | `300` |  |
-| initJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
-| initJob.annotations."helm.sh/hook-delete-policy" | string | `"before-hook-creation"` |  |
-| initJob.annotations."helm.sh/hook-weight" | string | `"1"` |  |
-| initJob.backoffLimit | int | `5` |  |
-| initJob.enabled | bool | `true` |  |
-| initJob.initContainers | list | `[]` |  |
-| initJob.podAnnotations | object | `{}` |  |
-| initJob.podLabels | object | `{}` |  |
-| initJob.resources | object | `{}` |  |
-| initJob.sidecars | list | `[]` |  |
-| initJob.ttlSecondsAfterFinished | string | `""` |  |
 | lifecycleHooks | object | `{}` |  |
 | livenessProbe.enabled | bool | `true` |  |
 | livenessProbe.failureThreshold | int | `3` |  |
@@ -241,6 +245,12 @@ Kubernetes: `>= 1.30.0-0`
 | livenessProbe.successThreshold | int | `1` |  |
 | livenessProbe.timeoutSeconds | int | `5` |  |
 | metrics.enabled | bool | `false` |  |
+| metrics.serviceMonitor.annotations | object | `{}` |  |
+| metrics.serviceMonitor.attachMetadata | object | `{}` |  |
+| metrics.serviceMonitor.authorization | object | `{}` |  |
+| metrics.serviceMonitor.basicAuth | object | `{}` |  |
+| metrics.serviceMonitor.bearerTokenSecret | object | `{}` |  |
+| metrics.serviceMonitor.bodySizeLimit | string | `""` |  |
 | metrics.serviceMonitor.enabled | bool | `false` |  |
 | metrics.serviceMonitor.honorLabels | bool | `false` |  |
 | metrics.serviceMonitor.honorTimestamps | bool | `true` |  |
@@ -249,6 +259,7 @@ Kubernetes: `>= 1.30.0-0`
 | metrics.serviceMonitor.labels | object | `{}` |  |
 | metrics.serviceMonitor.metricRelabelings | list | `[]` |  |
 | metrics.serviceMonitor.namespace | string | `""` |  |
+| metrics.serviceMonitor.namespaceSelector | object | `{}` |  |
 | metrics.serviceMonitor.path | string | `""` |  |
 | metrics.serviceMonitor.podTargetLabels | list | `[]` |  |
 | metrics.serviceMonitor.port | string | `""` |  |
@@ -260,15 +271,31 @@ Kubernetes: `>= 1.30.0-0`
 | metrics.serviceMonitor.targetLabels | list | `[]` |  |
 | metrics.serviceMonitor.targetLimit | string | `""` |  |
 | metrics.serviceMonitor.tlsConfig | object | `{}` |  |
+| migrateJob.activeDeadlineSeconds | int | `300` |  |
+| migrateJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
+| migrateJob.annotations."helm.sh/hook-delete-policy" | string | `"before-hook-creation"` |  |
+| migrateJob.annotations."helm.sh/hook-weight" | string | `"1"` |  |
+| migrateJob.backoffLimit | int | `5` |  |
+| migrateJob.enabled | bool | `true` |  |
+| migrateJob.initContainers | list | `[]` |  |
+| migrateJob.podAnnotations | object | `{}` |  |
+| migrateJob.podLabels | object | `{}` |  |
+| migrateJob.resources | object | `{}` |  |
+| migrateJob.sidecars | list | `[]` |  |
+| migrateJob.ttlSecondsAfterFinished | string | `""` |  |
 | minReadySeconds | int | `0` |  |
 | nameOverride | string | `""` |  |
 | networkPolicy.allowExternal | bool | `true` |  |
 | networkPolicy.allowExternalEgress | bool | `true` |  |
+| networkPolicy.annotations | object | `{}` |  |
 | networkPolicy.enabled | bool | `false` |  |
 | networkPolicy.extraEgress | list | `[]` |  |
 | networkPolicy.extraIngress | list | `[]` |  |
+| networkPolicy.labels | object | `{}` |  |
 | nodeSelector | object | `{}` |  |
+| pdb.annotations | object | `{}` |  |
 | pdb.create | bool | `false` |  |
+| pdb.labels | object | `{}` |  |
 | pdb.maxUnavailable | string | `""` |  |
 | pdb.minAvailable | string | `""` |  |
 | pdb.unhealthyPodEvictionPolicy | string | `""` |  |
@@ -283,6 +310,7 @@ Kubernetes: `>= 1.30.0-0`
 | podSecurityContext.supplementalGroups | list | `[]` |  |
 | podSecurityContext.sysctls | list | `[]` |  |
 | priorityClassName | string | `""` |  |
+| progressDeadlineSeconds | string | `""` |  |
 | readinessProbe.enabled | bool | `true` |  |
 | readinessProbe.failureThreshold | int | `3` |  |
 | readinessProbe.initialDelaySeconds | int | `0` |  |
@@ -294,11 +322,25 @@ Kubernetes: `>= 1.30.0-0`
 | revisionHistoryLimit | int | `10` |  |
 | runtimeClassName | string | `""` |  |
 | schedulerName | string | `""` |  |
+| seedJob.activeDeadlineSeconds | int | `300` |  |
+| seedJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
+| seedJob.annotations."helm.sh/hook-delete-policy" | string | `"before-hook-creation"` |  |
+| seedJob.annotations."helm.sh/hook-weight" | string | `"2"` |  |
+| seedJob.backoffLimit | int | `5` |  |
+| seedJob.enabled | bool | `true` |  |
+| seedJob.initContainers | list | `[]` |  |
+| seedJob.podAnnotations | object | `{}` |  |
+| seedJob.podLabels | object | `{}` |  |
+| seedJob.resources | object | `{}` |  |
+| seedJob.sidecars | list | `[]` |  |
+| seedJob.ttlSecondsAfterFinished | string | `""` |  |
 | service.allocateLoadBalancerNodePorts | string | `""` |  |
 | service.annotations | object | `{}` |  |
+| service.appProtocol | string | `""` |  |
 | service.clusterIP | string | `""` |  |
 | service.externalTrafficPolicy | string | `""` |  |
 | service.extraPorts | list | `[]` |  |
+| service.healthCheckNodePort | string | `""` |  |
 | service.internalTrafficPolicy | string | `""` |  |
 | service.ipFamilies | list | `[]` |  |
 | service.ipFamilyPolicy | string | `""` |  |
@@ -310,24 +352,14 @@ Kubernetes: `>= 1.30.0-0`
 | service.ports.http | int | `8080` |  |
 | service.publishNotReadyAddresses | bool | `false` |  |
 | service.sessionAffinity | string | `"None"` |  |
+| service.trafficDistribution | string | `""` |  |
 | service.type | string | `"ClusterIP"` |  |
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.automountServiceAccountToken | bool | `false` |  |
 | serviceAccount.create | bool | `true` |  |
+| serviceAccount.imagePullSecrets | list | `[]` |  |
 | serviceAccount.labels | object | `{}` |  |
 | serviceAccount.name | string | `""` |  |
-| setupJob.activeDeadlineSeconds | int | `300` |  |
-| setupJob.annotations."helm.sh/hook" | string | `"pre-install,pre-upgrade"` |  |
-| setupJob.annotations."helm.sh/hook-delete-policy" | string | `"before-hook-creation"` |  |
-| setupJob.annotations."helm.sh/hook-weight" | string | `"2"` |  |
-| setupJob.backoffLimit | int | `5` |  |
-| setupJob.enabled | bool | `true` |  |
-| setupJob.initContainers | list | `[]` |  |
-| setupJob.podAnnotations | object | `{}` |  |
-| setupJob.podLabels | object | `{}` |  |
-| setupJob.resources | object | `{}` |  |
-| setupJob.sidecars | list | `[]` |  |
-| setupJob.ttlSecondsAfterFinished | string | `""` |  |
 | shareProcessNamespace | bool | `false` |  |
 | sidecars | list | `[]` |  |
 | startupProbe.enabled | bool | `true` |  |
@@ -337,6 +369,7 @@ Kubernetes: `>= 1.30.0-0`
 | startupProbe.successThreshold | int | `1` |  |
 | startupProbe.timeoutSeconds | int | `5` |  |
 | terminationGracePeriodSeconds | string | `""` |  |
+| terminationMessagePolicy | string | `""` |  |
 | tls.additionalDnsNames | list | `[]` |  |
 | tls.autoGenerated | bool | `false` |  |
 | tls.enabled | bool | `false` |  |
@@ -344,21 +377,63 @@ Kubernetes: `>= 1.30.0-0`
 | tolerations | list | `[]` |  |
 | topologySpreadConstraints | list | `[]` |  |
 | updateStrategy.type | string | `"RollingUpdate"` |  |
-| zitadel.config | object | `{}` | Additional application config rendered into nextgen.yaml ConfigMap |
-| zitadel.masterkey | string | `""` | Masterkey for symmetric encryption (32 bytes, auto-generated if empty) |
-| zitadel.masterkeyRef.name | string | `""` | Existing Secret name for the masterkey |
-| zitadel.masterkeyRef.key | string | `"masterkey"` | Key within the masterkey Secret |
+| zitadel.config | object | `{}` |  |
+| zitadel.console.enabled | string | `nil` |  |
+| zitadel.console.origins | list | `[]` |  |
+| zitadel.console.path | string | `""` |  |
+| zitadel.consoleAnalytics.enabled | string | `nil` |  |
+| zitadel.database.database | string | `"zitadel"` |  |
+| zitadel.database.host | string | `""` |  |
+| zitadel.database.password | string | `""` |  |
+| zitadel.database.passwordRef.key | string | `"password"` |  |
+| zitadel.database.passwordRef.name | string | `""` |  |
+| zitadel.database.port | int | `5432` |  |
+| zitadel.database.sslmode | string | `"disable"` |  |
+| zitadel.database.tls.caCertRef.key | string | `"ca.crt"` |  |
+| zitadel.database.tls.caCertRef.name | string | `""` |  |
+| zitadel.database.tls.clientCertRef.key | string | `"tls.crt"` |  |
+| zitadel.database.tls.clientCertRef.name | string | `""` |  |
+| zitadel.database.tls.clientKeyRef.key | string | `"tls.key"` |  |
+| zitadel.database.tls.clientKeyRef.name | string | `""` |  |
+| zitadel.database.user | string | `"postgres"` |  |
+| zitadel.idleTimeout | string | `""` |  |
+| zitadel.logging.format | string | `""` |  |
+| zitadel.logging.level | string | `""` |  |
+| zitadel.masterkey | string | `""` |  |
+| zitadel.masterkeyRef.key | string | `"masterkey"` |  |
+| zitadel.masterkeyRef.name | string | `""` |  |
+| zitadel.mcp.enabled | string | `nil` |  |
+| zitadel.oauth.clientDocumentHosts | list | `[]` |  |
+| zitadel.oauth.clientDocuments | string | `nil` |  |
+| zitadel.oauth.consentSkip | string | `nil` |  |
+| zitadel.oauth.enabled | string | `nil` |  |
+| zitadel.oauth.firstPartyClients | list | `[]` |  |
+| zitadel.oauth.jwksMaxAge | string | `""` |  |
+| zitadel.personalAccessTokens.enabled | string | `nil` |  |
+| zitadel.platform.bootstrapProject | string | `nil` |  |
+| zitadel.platform.operators | list | `[]` |  |
+| zitadel.platform.projectId | string | `""` |  |
+| zitadel.platform.rootUserId | string | `""` |  |
+| zitadel.publicBase | string | `""` |  |
+| zitadel.requestIdHeader | string | `""` |  |
+| zitadel.session.defaultTtl | string | `""` |  |
+| zitadel.session.maxTtl | string | `""` |  |
+| zitadel.trustedProxyHops | string | `nil` |  |
 
 ## Contributing
 
-### Validate Helm Charts
+### Validate the chart
+
+From the repository root:
 
 ```bash
-make check
+turbo run lint --filter=helm
 ```
 
 ### Test the chart
 
+The smoke and acceptance tests start a K3s cluster and need Docker:
+
 ```bash
-make test
+turbo run test:smoke test:acceptance --filter=helm
 ```

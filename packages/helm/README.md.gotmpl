@@ -15,21 +15,139 @@ Learn more about Zitadel by checking out the [source repository on GitHub](https
 This chart deploys the Zitadel single-binary server. It includes:
 
 - A Deployment running the Zitadel server
-- An init Job (database schema migration)
-- A setup Job (application bootstrap)
+- A migrate Job (database schema migration)
+- A seed Job (platform project, bootstrap users and platform admins)
 - Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
 
 ## Install the Chart
 
 ```bash
 helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
-  --set database.dsn="host=postgres port=5432 user=postgres dbname=zitadel sslmode=disable"
+  --set zitadel.database.host=my-postgres.default.svc \
+  --set zitadel.publicBase=https://id.example.com
 ```
+
+## Master key
+
+The server wraps every project's keys with a master key. The chart mounts it as
+a file from a Secret, because the server cannot read it from an environment
+variable. Without `zitadel.masterkey` or `zitadel.masterkeyRef`, the chart
+generates an AES-256 key on first install and keeps it in an immutable Secret
+that `helm upgrade` and `helm uninstall` leave alone. Back that Secret up: lose
+the key and everything encrypted under it is unrecoverable.
+
+Tools that render the chart without a cluster (Argo CD, `helm template`)
+cannot see that Secret and would generate a new key on every render. With them,
+create the Secret yourself and set `zitadel.masterkeyRef.name`; its key holds
+the JWK, `{"kty":"oct","k":"<32 random bytes, base64url>"}`.
+
+## Migrations and seeding
+
+Before each install and upgrade, a `migrate` job applies the database
+migrations and a `seed` job creates the platform project, bootstrap users and
+platform admins (set `zitadel.platform.bootstrapProject`). The servers then
+start with `--require-schema` and never write at startup. Set
+`migrateJob.enabled=false` and `seedJob.enabled=false` to let each server do
+both when it starts instead; the migrations take a database lock, so replicas
+that start together are safe.
+
+## Configuring PostgreSQL
+
+Zitadel requires a PostgreSQL database. The chart assembles the connection
+string internally from discrete fields under `zitadel.database`. You only need
+to provide the host and optionally a password or TLS certificates depending on
+your setup.
+
+### Basic connection (trust authentication)
+
+If your PostgreSQL instance allows trust authentication, set only the host.
+The chart defaults to user `postgres`, port `5432`, database `zitadel`, and
+`sslmode=disable`.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+```
+
+### Password authentication
+
+To connect with a password, set it directly in your values file. The chart
+stores the password in a Kubernetes Secret and injects it via the `PGPASSWORD`
+environment variable so it never appears in the connection string.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    password: my-secret-password
+```
+
+If you prefer to manage the password in a separate Kubernetes Secret that
+already exists in the cluster, reference it with `passwordRef` instead. The
+chart will read the password from the key you specify (defaulting to
+`password`).
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    passwordRef:
+      name: my-pg-credentials
+      key: password
+```
+
+### TLS with server verification
+
+When your PostgreSQL server uses TLS, set `sslmode` to `verify-ca` or
+`verify-full` and point `caCertRef` at a Kubernetes Secret that holds the CA
+certificate. The chart mounts the certificate and sets the `PGSSLROOTCERT`
+environment variable automatically.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    password: my-secret-password
+    sslmode: verify-ca
+    tls:
+      caCertRef:
+        name: pg-ca-cert
+        key: ca.crt
+```
+
+### Mutual TLS (client certificate authentication)
+
+For mutual TLS, add `clientCertRef` and `clientKeyRef` alongside the CA
+certificate. PostgreSQL will verify the client certificate against its
+configured CA, and the client certificate's Common Name must match the
+database user. No password is needed when using certificate authentication.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    sslmode: verify-full
+    tls:
+      caCertRef:
+        name: pg-certs
+        key: ca.crt
+      clientCertRef:
+        name: pg-certs
+        key: tls.crt
+      clientKeyRef:
+        name: pg-certs
+        key: tls.key
+```
+
+All three references can point to the same Kubernetes Secret if it contains
+all the required keys, or they can reference separate secrets.
+
 
 ## Uninstalling the Chart
 
-The Zitadel chart uses Helm hooks for the init/setup jobs and masterkey secret.
-These are not garbage collected by `helm uninstall`. To remove them:
+The Zitadel chart uses Helm hooks for the migrate and seed jobs and masterkey secret.
+These are not garbage collected by `helm uninstall`. To remove them, which also deletes the master key Secret, so back it up first:
 
 ```bash
 helm uninstall my-zitadel
@@ -43,14 +161,18 @@ kubectl delete job,secret,configmap,serviceaccount \
 
 ## Contributing
 
-### Validate Helm Charts
+### Validate the chart
+
+From the repository root:
 
 ```bash
-make check
+turbo run lint --filter=helm
 ```
 
 ### Test the chart
 
+The smoke and acceptance tests start a K3s cluster and need Docker:
+
 ```bash
-make test
+turbo run test:smoke test:acceptance --filter=helm
 ```
