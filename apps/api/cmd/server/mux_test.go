@@ -18,12 +18,14 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/sdk/resource"
 
 	"github.com/zitadel/nextgen/internal/api"
 	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
@@ -289,6 +291,27 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	stray := get(t, mounted, mcp.Path+"/x")
 	assert.Equal(t, http.StatusNotFound, stray.Code)
 	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
+}
+
+func TestBuildHTTPMuxServesPrometheusMetricsOnlyWhenMounted(t *testing.T) {
+	provider, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypePrometheus}, nil, resource.Empty())
+	require.NoError(t, err)
+	counter, err := provider.Meter("test").Int64Counter("mux.requests")
+	require.NoError(t, err)
+	counter.Add(t.Context(), 2)
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, mountMetrics(scrape))
+	require.NoError(t, err)
+	unmounted := newTestMux(t, uiConfig(false))
+
+	rec := get(t, mounted, "/metrics")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "mux_requests_total 2")
+	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the scrape answers, not the API")
+
+	assert.Equal(t, "root", get(t, unmounted, "/metrics").Header().Get("X-Test-Handler"), "without the Prometheus exporter /metrics is not the server's")
+	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/metrics").Header().Get("X-Test-Handler"))
 }
 
 // With something signing tokens for it, the MCP endpoint names its metadata in

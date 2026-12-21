@@ -189,6 +189,7 @@ export const EVENT_TYPES = [
   "auth.check.succeeded",
   "auth.consent.granted",
   "auth.factor.passkey.enrolled",
+  "auth.factor.passkey.enrollment_refused",
   "auth.factor.passkey.removed",
   "auth.factor.passkey.renamed",
   "auth.factor.password.set",

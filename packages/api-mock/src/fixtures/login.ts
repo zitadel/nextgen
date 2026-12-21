@@ -157,16 +157,19 @@ export function registerStep(input: StepFixtureInput): CreateFlow201 {
         name: "given_name",
         type: "text",
         text_key: "register.field.givenName",
+        autocomplete: "given-name",
       },
       {
         name: "family_name",
         type: "text",
         text_key: "register.field.familyName",
+        autocomplete: "family-name",
       },
       {
         name: "date_of_birth",
         type: "date",
         text_key: "register.field.dateOfBirth",
+        autocomplete: "bday",
       },
       {
         // Optional on purpose: the registration e2e/journey flows submit without
