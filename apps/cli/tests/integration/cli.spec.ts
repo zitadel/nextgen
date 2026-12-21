@@ -19,7 +19,7 @@ import { asTerminal, offTerminal } from "@tests/fixtures/terminal";
 const platform = usePlatformMock();
 const execFileAsync = promisify(execFile);
 
-/** `"auth-method sso enable --flag"` and `"auth-method:sso:enable"` name the same id. */
+/** `"connection add --flag"` and `"connection:add"` name the same id. */
 function commandIdFromArgs(args: string): string | undefined {
   const words: string[] = [];
   for (const token of args.trim().split(/\s+/)) {

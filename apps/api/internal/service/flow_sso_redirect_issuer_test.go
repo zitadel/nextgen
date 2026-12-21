@@ -81,10 +81,10 @@ func ssoIssuer(t *testing.T, document []byte, attempts *fakeAuthAttempts, keys s
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	if document != nil {
-		connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-			Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: document}, nil)
+		connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+			Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: document}, nil)
 	} else {
-		connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
+		connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
 			Return(nil, domain.ErrIDPConnectionNotFound())
 	}
 	if keys == nil {
@@ -106,7 +106,7 @@ func ssoRuntime(t *testing.T, ctx context.Context) context.Context {
 	return service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
 		Deployment: &domain.Deployment{ID: "dep_1"},
 		Release: &domain.Release{Pointers: []domain.ReleasePointer{
-			{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1"},
+			{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
 		}},
 	})
 }
@@ -134,7 +134,7 @@ func TestFlowSSORedirectIssuer_Issue(t *testing.T) {
 			ProjectID:            "proj-1",
 			AttemptID:            "attempt-1",
 			ProviderSlug:         "google",
-			ConnectionRevisionID: "idprev_1",
+			ConnectionRevisionID: "connrev_1",
 			RedirectURI:          ssoIssueInput.RedirectURI,
 			ReturnTarget:         ssoIssueInput.ReturnTarget,
 			PKCEEncrypter:        crypter,

@@ -116,7 +116,7 @@ func (c *codes) RedeemCode(_ context.Context, input service.RedeemCodeInput) (se
 	if c.err != nil {
 		return service.IssuedTokens{}, c.err
 	}
-	return service.IssuedTokens{AccessToken: c.token, ExpiresIn: c.expiresIn, RefreshToken: c.refresh, Scopes: c.scopes}, nil
+	return service.IssuedTokens{AccessToken: domain.NewSecret(c.token), ExpiresIn: c.expiresIn, RefreshToken: domain.NewSecret(c.refresh), Scopes: c.scopes}, nil
 }
 
 // tokenForm is a valid code exchange, with set applied; an empty value

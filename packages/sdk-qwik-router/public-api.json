@@ -19,6 +19,10 @@
         "createZitadelOnRequest",
         "getApi",
         "getAuth",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "getZitadelConfig"
       ]
     },
@@ -36,7 +40,11 @@
       "extras": [
         "ZitadelQwikCookieOptions",
         "ZitadelQwikCookieValue",
-        "ZitadelQwikRequestEvent"
+        "ZitadelQwikRequestEvent",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions"
       ]
     },
     "./client": {

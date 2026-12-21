@@ -9,7 +9,13 @@
  *
  * @module
  */
-export { handleZitadelRequest, createZitadelRequestMiddleware, getAuth } from "./middleware.js";
+export {
+  handleZitadelRequest,
+  createZitadelRequestMiddleware,
+  ensureAuthenticated,
+  ensureUnauthenticated,
+  getAuth,
+} from "./middleware.js";
 export { getMe } from "./me.js";
 export type { ZitadelMe } from "@zitadel/sdk-core/me";
 export type {
@@ -24,4 +30,6 @@ export type {
   ZitadelAuthState,
   ZitadelUnauthState,
   ZitadelClientAuthResult,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
 } from "./types.js";

@@ -13,6 +13,7 @@
  * the contract's 401, as the server answers a session it will not hold a user to.
  */
 import type { GetMySession200 } from "@zitadel/api/generated/model";
+import { HttpResponse } from "msw";
 
 /**
  * The session a test seeds: its `project_id`, which a reader holds the session to, plus whatever
@@ -75,4 +76,85 @@ export function clearSession(): void {
  */
 export function currentSession(): GetMySession200 | null {
   return current;
+}
+
+/**
+ * The seeded session and its user, when the session is live and names a user. A session with no
+ * user is anonymous, so the person-scoped endpoints answer it as a signed-out browser.
+ *
+ * @returns The session with its `user_id`, or `null`.
+ */
+export function signedInUser(): { session: GetMySession200; userId: string } | null {
+  const session = current;
+  if (session?.state !== "active" || !session.user_id) {
+    return null;
+  }
+  return { session, userId: session.user_id };
+}
+
+/**
+ * The CSRF token of a seeded session. The server derives it from the session cookie; in process
+ * there is no cookie, so it derives from the session id, which each seed makes unique, so a token
+ * from an earlier sign-in is refused.
+ *
+ * @param session - The live seeded session.
+ * @returns The token the CSRF read hands out and a cookie write must carry.
+ */
+export function csrfTokenOf(session: GetMySession200): string {
+  return `csrf_${session.session_id}`;
+}
+
+/**
+ * The contract's 401 for a request without a live session. A session the server would not hold a
+ * user to reads like no session at all, so both get the same answer.
+ *
+ * @returns The 401 error envelope.
+ */
+export function noSession(): Response {
+  return HttpResponse.json(
+    { code: "auth.unauthorized", message: "no session cookie" },
+    { status: 401, headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
+/**
+ * The refusal a cookie write answers when its request lacks the session's CSRF token.
+ *
+ * @returns The 403 error envelope.
+ */
+export function csrfRefusal(): Response {
+  return HttpResponse.json(
+    {
+      code: "auth.csrf_invalid",
+      message: "The request failed cross-site request forgery validation.",
+    },
+    { status: 403 },
+  );
+}
+
+/**
+ * The refusal the server answers a request on a live session with: a malformed path project is a
+ * 400, a session of another project than the path names a 403.
+ *
+ * @param projectId - The project the request's path names.
+ * @param session - The live seeded session.
+ * @returns The refusal, or `undefined` when the request may read or end the session.
+ */
+export function refuseForProject(
+  projectId: string,
+  session: GetMySession200,
+): Response | undefined {
+  if (!/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+    return HttpResponse.json(
+      { code: "req.invalid", message: "project_id is not a valid project id." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (projectId !== session.project_id) {
+    return HttpResponse.json(
+      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return undefined;
 }

@@ -1,24 +1,33 @@
 import { ZitadelLogin } from "@zitadel/sdk-react";
 
-import { consentTexts } from "@/features/sign-in/consent-texts";
-
 import {
   NoProjectYet,
   STANDALONE_BODY,
   StandaloneMessage,
   StandaloneScreen,
 } from "@/components/standalone-screen";
+import { ZitadelLogo } from "@/components/zitadel-logo";
 import { InlineCode } from "@/components/ui/inline-code";
+import { consentTexts } from "@/features/sign-in/consent-texts";
+import { signInTexts } from "@/features/sign-in/sign-in-texts";
 import { useConsoleProject } from "@/features/sign-in/use-console-project";
 import { withBasePath } from "@/lib/base-path";
 import { useTheme } from "@/theme";
 
+// Hides the widget's "Secured with Zitadel" mark, and the footer it sits in,
+// which would otherwise keep its gap under the card.
+const NO_TRUSTMARK = "[&::part(attribution)]:hidden [&::part(page-shell-footer)]:hidden";
+
 /**
  * The console's sign-in screen (Console ADR 0003), for `/login` and the hosted
- * cloud's `/signup`: the embedded `<zitadel-login>` widget, opened on the flow
- * purpose the route names, under a title and a line that say what the
- * console is. The widget is the project's own login, in its branding, so
- * without them the screen reads as an app's sign-in to that app's users.
+ * cloud's `/signup`: the Zitadel logo over the embedded `<zitadel-login>`
+ * widget, opened on the flow purpose the route names. The card's own heading
+ * is the screen's: it follows the visitor from sign-in to sign-up and back,
+ * which a title of the screen's could not. The widget's "Secured with
+ * Zitadel" mark is hidden, since the logo already says whose sign-in this is.
+ *
+ * A sign-in that answers something else (an app's authorization request)
+ * passes a `message`, shown in the logo's place over the widget as it comes.
  *
  * The widget gets a per-element `project` **handle** built from the
  * runtime-discovered project id (Console ADR 0004 §3), not discrete
@@ -43,15 +52,12 @@ import { useTheme } from "@/theme";
  */
 export function SignInScreen({
   purpose,
-  title,
-  description,
+  message,
   next,
 }: {
   purpose: "login" | "register";
-  /** The screen's `h1`: what the visitor signs in to. */
-  title: string;
-  /** Under it: who the console is for, and that an app's users sign in elsewhere. */
-  description: string;
+  /** In the logo's place: what this sign-in is for, as the screen's `h1` and a line under it. */
+  message?: { title: string; description: string };
   next?: string;
 }) {
   const { resolved: theme } = useTheme();
@@ -63,10 +69,16 @@ export function SignInScreen({
   const project = useConsoleProject();
 
   return (
-    <StandaloneScreen>
-      <StandaloneMessage title={title} level={1}>
-        <p className={STANDALONE_BODY}>{description}</p>
-      </StandaloneMessage>
+    <StandaloneScreen className={message ? undefined : "gap-6 px-6"}>
+      {message ? (
+        <StandaloneMessage title={message.title} level={1}>
+          <p className={STANDALONE_BODY}>{message.description}</p>
+        </StandaloneMessage>
+      ) : (
+        <span role="img" aria-label="Zitadel" className="text-foreground">
+          <ZitadelLogo className="h-auto w-[78px]" />
+        </span>
+      )}
       {project ? (
         <ZitadelLogin
           project={project}
@@ -74,7 +86,8 @@ export function SignInScreen({
           theme={theme}
           postSignInUrl={postSignInUrl}
           forcePostSignInUrl
-          locales={consentTexts}
+          locales={message ? consentTexts : signInTexts}
+          className={message ? undefined : NO_TRUSTMARK}
         />
       ) : (
         <NoProjectSetupHint />

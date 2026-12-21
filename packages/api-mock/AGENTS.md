@@ -26,7 +26,7 @@ which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
 - Credential fields are keyed by the schema pointer `x-auth-methods#password`
   (`PASSWORD_FIELD`), never `"password"`, which the server refuses with
   `req.invalid`.
-- The steps `zitadel auth-method sso enable` adds (`register-sso`,
+- The steps `zitadel connection add` adds (`register-sso`,
   `sso-conflict`) follow
   [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
   which the CLI's `applySsoToFlow` test keeps in step with the generator.
@@ -111,8 +111,24 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.
 - It is the one seam every framework's session read tests through, so a new SDK that gains
-  `getSession` or a session hook (ADR 090 keeps them off the standard surface for now) needs no
+  a session hook (ADR 090 keeps them off the standard surface for now) needs no
   new mock support.
+- The self handlers (`src/self-handlers.ts`) serve the seeded person's own records: `GET` of
+  `users/me`, `users/me/schema`, `password`, `sessions`, `passkeys`, `identity_links`, `consents` and `teams`,
+  and `PATCH users/me`, `PATCH` and `DELETE` of `users/me/passkeys/{id}`, `DELETE users/me/consents/{id}`, and
+  `DELETE sessions/{id}` with a session cookie. A signed-out mock or a session with no `user_id` answers `401`.
+- Add the self handlers through `withSelfHandlers`, in Node and test setups only: they import the spec's zod
+  validators, whose `new Function` probe a strict CSP reports as an eval, so `setupMockHandlers` (loaded in
+  the browser) must not import them.
+- A write carries the session's `X-Zitadel-CSRF` token (`403 auth.csrf_invalid` without it), and the mutation
+  shows in the next read: a profile merge (`null` deletes, the identifier may not go), a passkey rename, a passkey
+  delete (the last passkey is `409`, and a removal ends the other sessions), a consent revoke, and another session's
+  revoke. Revoking the seeded session clears it.
+- Each seed gives one person two passkeys, one consent, one identity link, one team, and one other session.
+  The record follows the seeded session: `applySession(...)` replaces it, `clearSession()` and `reset()` drop it.
+- The personal access token routes take the session cookie as well as a bearer; a cookie write carries the CSRF token.
+- Not mirrored: the 15-minute sign-in window, auth attempts (`auth_attempt_id` always refuses), the root account, and
+  the rule that a token's person is homed in the platform project.
 
 ## Branding
 

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"net/url"
 	"time"
@@ -20,10 +19,10 @@ type ClaimService interface {
 	// Init mints a single-use challenge for an unclaimed project. secretHash
 	// is the hex SHA-256 of the presented project-secret bearer, computed by
 	// the handler; it is stored so Status can verify proof of possession.
-	Init(ctx context.Context, projectID, secretHash string) (*ClaimInitResult, error)
+	Init(ctx context.Context, projectID string, secretHash domain.Hashed) (*ClaimInitResult, error)
 	// Status reports the challenge state. challengeID is the plaintext token
 	// from Init; secretHash must match the initiating secret's hash.
-	Status(ctx context.Context, projectID, challengeID, secretHash string) (*ClaimStatusResult, error)
+	Status(ctx context.Context, projectID, challengeID string, secretHash domain.Hashed) (*ClaimStatusResult, error)
 	// Complete spends the challenge and attaches the project to the
 	// personal team of input's person. In `all` it does both in one
 	// transaction; on a cell (WithPlatformClaims) the platform records the
@@ -160,7 +159,7 @@ func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string, opts 
 	return s
 }
 
-func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (_ *ClaimInitResult, err error) {
+func (s *claimService) Init(ctx context.Context, projectID string, secretHash domain.Hashed) (_ *ClaimInitResult, err error) {
 	ctx, end := startSpan(ctx, "ClaimService.Init")
 	defer end(&err)
 
@@ -220,7 +219,7 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 	}, nil
 }
 
-func (s *claimService) Status(ctx context.Context, projectID, challengeID, secretHash string) (_ *ClaimStatusResult, err error) {
+func (s *claimService) Status(ctx context.Context, projectID, challengeID string, secretHash domain.Hashed) (_ *ClaimStatusResult, err error) {
 	ctx, end := startSpan(ctx, "ClaimService.Status")
 	defer end(&err)
 
@@ -236,7 +235,7 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID, secre
 	// initiating secret learns nothing about the challenge, not even expiry.
 	// Constant-time comparison as defense in depth; both sides are SHA-256
 	// hex digests, so equal length is the normal case.
-	if subtle.ConstantTimeCompare([]byte(challenge.InitiatingSecretHash), []byte(secretHash)) == 0 {
+	if !challenge.InitiatingSecretHash.Equal(secretHash) {
 		return nil, domain.ErrProjectPermissionDenied()
 	}
 	audit.JoinCorrelation(ctx, challenge.CorrelationID)

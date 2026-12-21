@@ -50,11 +50,11 @@ test("a platform admin reaches every management screen without an error", async 
     await expectNoErrorBoundary(page);
   }
 
-  // A refused connection read hides the Identity providers tab instead of
+  // A refused connection read hides the Connections tab instead of
   // erroring, so the walk above cannot see it: the tab itself is the proof
   // that the connection query answered on the cookie.
-  await page.goto("/ui/console/authentication?tab=identity-providers");
-  await expect(page.getByRole("tab", { name: "Identity providers", selected: true })).toBeVisible();
+  await page.goto("/ui/console/authentication?tab=connections");
+  await expect(page.getByRole("tab", { name: "Connections", selected: true })).toBeVisible();
   await expectNoErrorBoundary(page);
 
   // The branding preview starts its flow in the selected customer project,
@@ -105,7 +105,7 @@ test("a platform admin reaches every management screen without an error", async 
   await expectNoErrorBoundary(page);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("link", { name: "Project settings" })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/project/general\\?project=${zitadel.handle.projectId}$`),

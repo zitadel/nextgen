@@ -12,3 +12,9 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 - Keep `@zitadel/sdk-react` a runtime `dependency` (not a peer) that builds first.
 - Change `src/components.ts` and `public-api.json` with any widget name change in `sdk-react`;
   `sdk-core`'s contract spec fails on a missing name.
+
+## Internal headers
+
+- **Check the proxy's header list before adding an `x-zitadel-*` header.** The proxy sets and overrides
+  some toward the server (`x-zitadel-login-path`), and `server-sdk-contract` expects a forged value to be
+  overridden, not refused; the guards' own headers have their own names and are refused from clients.

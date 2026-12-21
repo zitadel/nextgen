@@ -15,6 +15,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
@@ -313,8 +314,10 @@ func TestFlowSSOIdentityResolver_LoadParked_DeadAttemptRestarts(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		attempt    *domain.AuthAttempt
+		readErr    error
 		resolvedID string
 	}{
+		"deleted":              {readErr: domain.ErrAuthAttemptNotFound()},
 		"bound and handed off": {attempt: handedOffAttempt(boundAttempt())},
 		"bound and expired":    {attempt: expiredAttempt(boundAttempt())},
 		"parked and expired":   {attempt: expiredAttempt(parkedAttempt(parkedResult()))},
@@ -325,7 +328,7 @@ func TestFlowSSOIdentityResolver_LoadParked_DeadAttemptRestarts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newSSOResolverFixture(t)
-			f.expectAttempt(tc.attempt)
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(tc.attempt, tc.readErr)
 			f.expectNoRevisionOrLinkRead()
 
 			in := loadInput()
@@ -580,6 +583,10 @@ func TestFlowSSOIdentityResolver_LoadCollected_NothingToCollectIsNil(t *testing.
 func TestFlowSSOIdentityResolver_LoadCollected_CannotCreateRestarts(t *testing.T) {
 	t.Parallel()
 	for name, expect := range map[string]func(*ssoResolverFixture){
+		"deleted attempt": func(f *ssoResolverFixture) {
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(nil, domain.ErrAuthAttemptNotFound())
+			f.expectNoRevisionOrLinkRead()
+		},
 		// A failed ceremony left nothing to create from.
 		"error row": func(f *ssoResolverFixture) {
 			f.expectAttempt(parkedAttempt(&domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled}))
@@ -646,18 +653,22 @@ func TestFlowSSOIdentityResolver_BindLinked_StaleRowAbortsBeforeWrites(t *testin
 // Nothing is written, and the deleted row rolls back with the transaction.
 func TestFlowSSOIdentityResolver_BindLinked_RefusesAttempt(t *testing.T) {
 	t.Parallel()
-	for name, attempt := range map[string]*domain.AuthAttempt{
-		"another user bound": parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-a"}),
+	for name, tc := range map[string]struct {
+		attempt *domain.AuthAttempt
+		readErr error
+	}{
+		"deleted":            {readErr: domain.ErrAuthAttemptNotFound()},
+		"another user bound": {attempt: parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-a"})},
 		// The attempt expired between the load and the bind.
-		"expired":    expiredAttempt(parkedAttempt(parkedResult())),
-		"handed off": handedOffAttempt(parkedAttempt(parkedResult())),
+		"expired":    {attempt: expiredAttempt(parkedAttempt(parkedResult()))},
+		"handed off": {attempt: handedOffAttempt(parkedAttempt(parkedResult()))},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newSSOResolverFixture(t)
 			f.inTransaction(t)
 			f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil)
-			f.expectAttempt(attempt)
+			f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), ssoProjectID, ssoAttemptID).Return(tc.attempt, tc.readErr)
 			f.expectNoFactorWrites()
 
 			err := f.resolver.BindLinked(t.Context(), bindInput())
@@ -832,7 +843,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID},
 			}, written, "the sso factor carries the link id the insert minted")
 			if password != "" {
-				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: "hash-s3cret"}, stored)
+				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: domaintest.Hashed(t, "hash-s3cret")}, stored)
 			}
 		})
 	}
@@ -1009,7 +1020,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_EmitsIdentityLinkCreated(t *testin
 	ev := f.event(domain.EventTypeIDPIdentityLinkCreated)
 	require.NotNil(t, ev)
 	assert.Equal(t, domain.EventCategoryEntity, ev.Category)
-	assert.Equal(t, "idp_identity_link", *ev.EntityType)
+	assert.Equal(t, "identity_link", *ev.EntityType)
 	assert.Equal(t, "idplink-new", *ev.EntityID)
 	assert.JSONEq(t, `{"connection_id":"idp-1","user_id":"user_new"}`, string(ev.Payload))
 	assert.NotContains(t, string(ev.Payload), "sub-1")

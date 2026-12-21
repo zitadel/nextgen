@@ -1,0 +1,51 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Remix components.
+---
+
+`useSession(handle)` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where a plain check of the session is not enough.
+
+## Usage
+
+```tsx
+import type { Handle } from "remix/component";
+import { useSession } from "@zitadel/sdk-remix/components";
+
+export function Account(handle: Handle) {
+  const session = useSession(handle);
+  return () => {
+    if (session.status === "loading") {
+      return <span></span>;
+    }
+    if (session.status === "error") {
+      return <span role="alert">Session unavailable</span>;
+    }
+    if (session.status === "authenticated") {
+      return <a href="/profile">{session.session?.display ?? session.session?.identifier ?? "Account"}</a>;
+    }
+    return <a href="/login">Sign in</a>;
+  };
+}
+```
+
+The result is a plain object. Read its fields in the render function, as `session.status`, so each render reads the latest value. Do not destructure it, because that reads the value once. `refresh` is also on the result, as `session.refresh()`.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once in your client entry, the code that runs in the browser on every page. Call it next to the `@zitadel/sdk-remix/components` import, before any component reads the session:
+
+```ts
+import { configureZitadel } from "@zitadel/sdk-remix/components";
+
+configureZitadel({ projectId: "<project id>", proxyPath: "/__nextgen" });
+```
+
+Without this call, the hook reports `session.no_project`. See [wire the SDK into your app](/docs/sdks/remix#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and in a component while it hydrates, every hook reports `loading` and reads nothing, so the first client render matches the server markup. To check the session in a server action or loader, use `getAuth(context)` after the SDK middleware runs. Enforce access on the server as well.

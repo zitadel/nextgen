@@ -90,7 +90,7 @@ consumer-agent contract is the CLI's
 - **SDK widget re-exports**: every meta-framework SDK re-exports its UI SDK's
   widgets and types from `./components`; never remove or "deduplicate" them
   ([why](docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk),
-  [rule](packages/AGENTS.md)).
+  [rule](packages/AGENTS.md)). `sdk-astro` and `sdk-remix` have no UI SDK: Astro has no wrapper, and Remix has its own in `src/widgets.tsx`.
 - **SDK reviews**: check every finding on every SDK, with one shared test
   ([checklist](packages/AGENTS.md#reviewing-a-change-to-an-sdk)).
 - **Wire casing**: fields, enum values and parameters are `snake_case`;

@@ -4,8 +4,8 @@ import { setupServer } from "msw/node";
 import { test as base } from "vitest";
 
 import type { ZitadelClient } from "@/lib/backend";
-import { testClient } from "../helpers/api-answers";
-import { nextPort } from "../helpers/ports";
+import { testClient } from "@tests/helpers/api-answers";
+import { nextPort } from "@tests/helpers/ports";
 
 /** Starts an HTTP server on a free port, answers with `handler`, and returns its base URL. */
 export type Serve = (handler: RequestListener, host?: string) => Promise<string>;

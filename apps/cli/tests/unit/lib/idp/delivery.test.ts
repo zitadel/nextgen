@@ -16,7 +16,7 @@ import { aSuggest } from "@tests/helpers/suggestions";
 /**
  * Where the connections in these tests are written.
  */
-const ACME_FILE = ".zitadel/idps/acme-sso.json";
+const ACME_FILE = ".zitadel/connections/acme-sso.json";
 
 /**
  * A connection reading both credentials from the variables its slug derives.
@@ -27,7 +27,7 @@ const ACME = Connection.of({ path: ACME_FILE, body: anAcmeSsoConnection() });
  * A connection holding its client id as a value and referencing its secret.
  */
 const GOOGLE = Connection.of({
-  path: ".zitadel/idps/google.json",
+  path: ".zitadel/connections/google.json",
   body: aGoogleConnection(),
 });
 
@@ -166,7 +166,7 @@ describe("CredentialDelivery.publish", () => {
     expect(published.clientId).toBeUndefined();
     expect(publisher.mock.calls.map((call) => call[0])).toEqual([secretVariable("google")]);
     expect(warnings.take()).toEqual([
-      expect.stringContaining(".zitadel/idps/google.json holds its client id directly"),
+      expect.stringContaining(".zitadel/connections/google.json holds its client id directly"),
     ]);
   });
 

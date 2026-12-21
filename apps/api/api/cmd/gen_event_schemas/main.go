@@ -98,10 +98,11 @@ var payloadByEventType = map[string]string{
 	"application.updated":               "application-payload.yaml",
 	"application.client_secret.rotated": "application-payload.yaml",
 
-	"idp.created": "idp-payload.yaml",
-	"idp.updated": "idp-payload.yaml",
+	"connection.created": "connection-payload.yaml",
+	"connection.updated": "connection-payload.yaml",
 
-	"idp.identity_link.created": "idp-identity-link-created-payload.yaml",
+	"connection.identity_link.created": "connection-identity-link-created-payload.yaml",
+	"connection.identity_link.deleted": "connection-identity-link-deleted-payload.yaml",
 
 	"deployment.created": "deployment-created-payload.yaml",
 
@@ -121,8 +122,11 @@ var payloadByEventType = map[string]string{
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
-	"auth.factor.password.set":     "auth-factor-payload.yaml",
-	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
+	"auth.factor.password.set":               "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrolled":           "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrollment_refused": "auth-factor-passkey-enrollment-refused-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -195,13 +199,13 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
-		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
-		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"Those events carry the session's `session_id` and no `entity_id`, and the `reason` `passkey_removed` when a removed passkey ended the session. Setting a person's password " +
+		"or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
 		"app names it in `client_id`, with the `reason` `app_disconnected`."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
-	"session.deleted": {description: "A session ended before it expired: it was revoked, or its user was deleted. " +
+	"session.deleted": {description: "A session ended before it expired: it was revoked, through the API or by the removal of a passkey of its user, or its user was deleted. " +
 		"The payload's `reason` says which."},
 	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
 		"The actor type is system."},
@@ -277,12 +281,15 @@ var webhookByEventType = map[string]webhookDoc{
 		"the clients the first request created. The payload holds those clients, the application's newest revision " +
 		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
-	"idp.created": {description: "An identity provider (IdP) connection was created."},
-	"idp.updated": {description: "An IdP connection was revised. The payload holds the new " +
+	"connection.created": {description: "A connection was created."},
+	"connection.updated": {description: "A connection was revised. The payload holds the new " +
 		"revision and the fields that changed."},
 
-	"idp.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
+	"connection.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
+
+	"connection.identity_link.deleted": {description: "A person unlinked a provider account from their user. " +
+		"The payload names the connection and the user, never the provider's subject."},
 
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
 		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
@@ -310,6 +317,10 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
+	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
+	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
+	"auth.factor.passkey.enrollment_refused": {description: "An auth attempt refused to enroll a passkey for a " +
+		"user, because the user did not complete the checks the enrollment takes in that attempt. No passkey was stored."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +

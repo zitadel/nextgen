@@ -108,12 +108,19 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	if err != nil {
 		return nil, err
 	}
+	offerPasskeyRegistration, err := r.offersPasskeyRegistration(ctx, state, step)
+	if err != nil {
+		return nil, err
+	}
 	// Surface only user-selectable actions declared on the step.
 	// Implicit outcomes (e.g. user_not_found) live in step.Transitions
 	// but are engine-emitted routing keys, not buttons for the client.
 	actions := make([]StepAction, 0, len(step.Actions)+1)
 	for _, a := range step.Actions {
 		if a.Kind == domain.FlowActionKindPasskey && !offerPasskey {
+			continue
+		}
+		if a.Kind == domain.FlowActionKindPasskeyRegister && !offerPasskeyRegistration {
 			continue
 		}
 		textKey := a.TextKey

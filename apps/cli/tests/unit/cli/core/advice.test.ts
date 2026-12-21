@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { WORDINGS, type Advice, wordedError } from "@/cli/core/advice";
 import { SERVER } from "@/constants";
-import { UnavailableError, responseFailure } from "@/lib/backend";
+import { BackendError, UnavailableError, responseFailure } from "@/lib/backend";
 import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";
 import { ZitadelError, type ZitadelLibError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
@@ -62,7 +62,7 @@ function filledOf(error: ZitadelLibError): Readonly<{ hint?: string; next?: unkn
 }
 
 describe("backend", () => {
-  const NETWORK_URL = "http://localhost:8080/idps";
+  const NETWORK_URL = "http://localhost:8080/connections";
 
   describe("the CLI's advice on a backend failure", () => {
     describe("when the request got no usable response", () => {
@@ -83,6 +83,20 @@ describe("backend", () => {
         });
 
         expect(wordedError(err, "/work")).toMatchObject({ code: "E_NETWORK", hint });
+      });
+    });
+
+    describe("when a credential would cross the network unencrypted", () => {
+      it("names the server and the two ways on", () => {
+        const err = new BackendError(
+          "A credential is not sent to http://zitadel:8080 over plain HTTP",
+          { refused: "backend-insecure-transport", details: { server: "http://zitadel:8080" } },
+        );
+
+        expect(wordedError(err, "/work")).toMatchObject({
+          code: "E_VALIDATION",
+          hint: "A credential sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+        });
       });
     });
 
@@ -115,14 +129,19 @@ describe("backend", () => {
     describe("when the envelope blames fields", () => {
       const immutable = (body: unknown) => {
         return wordedError(
-          responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
+          responseFailure(
+            400,
+            "http://localhost:8140/connections?project_id=p",
+            body,
+            "Bad Request",
+          ),
           "/work",
         );
       };
 
       it("names them, as the server nests them", () => {
         const error = immutable({
-          code: "idp.field_immutable",
+          code: "conn.field_immutable",
           message:
             "identity provider connection: the field is fixed for the life of the connection",
           details: { details: { fields: ["oidc.issuer"] } },
@@ -132,14 +151,17 @@ describe("backend", () => {
       });
 
       it("reads them without the extra wrapper too", () => {
-        const error = immutable({ code: "idp.field_immutable", details: { fields: ["protocol"] } });
+        const error = immutable({
+          code: "conn.field_immutable",
+          details: { fields: ["protocol"] },
+        });
 
         expect(error).toMatchObject({ hint: "The server rejected this field: protocol." });
       });
 
       it("says fields, plural, when there is more than one", () => {
         const error = immutable({
-          code: "idp.field_immutable",
+          code: "conn.field_immutable",
           details: { details: { fields: ["protocol", "subject_claim"] } },
         });
 
@@ -158,14 +180,19 @@ describe("backend", () => {
     describe("when the envelope reports endpoints missing", () => {
       const partial = (body: unknown) => {
         return wordedError(
-          responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
+          responseFailure(
+            400,
+            "http://localhost:8140/connections?project_id=p",
+            body,
+            "Bad Request",
+          ),
           "/work",
         );
       };
 
       it("names them, in the server's order, as the server nests them", () => {
         const error = partial({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           message: "identity provider connection: the endpoints are partially set",
           details: { details: { missing: ["jwks_uri", "userinfo_endpoint"] } },
         });
@@ -177,7 +204,7 @@ describe("backend", () => {
 
       it("says endpoint, singular, when one is missing", () => {
         const error = partial({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           details: { missing: ["token_endpoint"] },
         });
 
@@ -261,7 +288,7 @@ describe("backend", () => {
           details: {
             resources: [
               {
-                code: "idp.field_immutable",
+                code: "conn.field_immutable",
                 kind: "idp",
                 handle: "zitadel-cloud",
                 message:
@@ -284,7 +311,7 @@ describe("backend", () => {
           details: {
             resources: [
               {
-                code: "idp.endpoints_partial",
+                code: "conn.endpoints_partial",
                 kind: "idp",
                 handle: "acme-sso",
                 message: "identity provider connection: the endpoints are partially set",
@@ -436,38 +463,38 @@ describe("errno", () => {
 describe("idp", () => {
   const rows = [
     {
-      reason: "idp-setting-invalid",
+      reason: "connection-setting-invalid",
       error: new IdpError("--slug: is too long", {
         code: "E_VALIDATION",
-        reason: "idp-setting-invalid",
+        reason: "connection-setting-invalid",
         details: { flag: "--slug" },
       }),
       hint: "Fix {flag} and run the command again.",
     },
     {
-      reason: "idp-setting-needs-custom",
+      reason: "connection-setting-needs-oidc",
       error: new IdpError("--issuer only applies to a custom connection", {
         code: "E_VALIDATION",
-        reason: "idp-setting-needs-custom",
-        details: { flags: ["--issuer"], provider: "--provider" },
+        reason: "connection-setting-needs-oidc",
+        details: { flags: ["--issuer"], provider: "<provider>" },
       }),
-      hint: "Add {provider} custom, or remove it.",
+      hint: "It only applies to connection add oidc; remove it.",
     },
     {
-      reason: "idp-provider-unknown",
+      reason: "connection-provider-unknown",
       error: new IdpError("Unknown provider okta", {
         code: "E_VALIDATION",
-        reason: "idp-provider-unknown",
-        details: { known: ["google", "custom"] },
+        reason: "connection-provider-unknown",
+        details: { known: ["google", "oidc"] },
       }),
       hint: "Use one of {known}.",
     },
     {
-      reason: "idp-custom-incomplete",
+      reason: "connection-oidc-incomplete",
       error: new IdpError("A custom connection needs --slug", {
         code: "E_VALIDATION",
-        reason: "idp-custom-incomplete",
-        details: { missing: ["--slug"], example: "--provider custom ..." },
+        reason: "connection-oidc-incomplete",
+        details: { missing: ["--slug"], example: "oidc ..." },
       }),
       hint: "Describe the connection, e.g. {example}",
     },
@@ -491,11 +518,13 @@ describe("idp", () => {
     it("says them when more than one flag is given", () => {
       const error = new IdpError("--issuer, --scopes only applies to a custom connection", {
         code: "E_VALIDATION",
-        reason: "idp-settings-need-custom",
-        details: { flags: ["--issuer", "--scopes"], provider: "--provider" },
+        reason: "connection-settings-need-oidc",
+        details: { flags: ["--issuer", "--scopes"], provider: "<provider>" },
       });
 
-      expect(adviceOf(error)).toMatchObject({ hint: "Add {provider} custom, or remove them." });
+      expect(adviceOf(error)).toMatchObject({
+        hint: "They only apply to connection add oidc; remove them.",
+      });
     });
   });
 });
@@ -936,6 +965,21 @@ describe("sign-in", () => {
     },
   ];
 
+  describe("when a sign-in would cross the network unencrypted", () => {
+    it("names the server and the two ways on", () => {
+      const err = new SignInError("A sign-in is not sent to http://zitadel:8080 over plain HTTP", {
+        code: "E_VALIDATION",
+        reason: "sign-in-insecure-transport",
+        details: { server: "http://zitadel:8080" },
+      });
+
+      expect(wordedError(err, "/work")).toMatchObject({
+        code: "E_VALIDATION",
+        hint: "A sign-in sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080, and its tokens used. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+      });
+    });
+  });
+
   describe("the CLI's advice on each sign-in reason", () => {
     it.each(rows)("words the $reason reason with its hint", ({ error, hint }) => {
       expect(adviceOf(error).hint).toBe(hint);
@@ -1024,7 +1068,7 @@ describe("zitadel", () => {
     {
       reason: "connection-exists",
       error: new ConfigError("connection exists", { reason: "connection-exists" }),
-      hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+      hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and add the provider again to reuse it.",
     },
     {
       reason: "directory-in-the-way",
@@ -1128,7 +1172,7 @@ describe("zitadel", () => {
           connections: ["github"],
         },
       }),
-      hint: "user offers: github, apple. Connections under .zitadel/idps/: github.",
+      hint: "user offers: github, apple. Connections under .zitadel/connections/: github.",
     },
     {
       reason: "not-oidc-connection",
@@ -1211,10 +1255,10 @@ describe("zitadel", () => {
     {
       reason: "slug-taken-by-file",
       error: new ConflictError(
-        ".zitadel/idps/github.json already exists and is not the github connection",
+        ".zitadel/connections/github.json already exists and is not the github connection",
         {
           reason: "slug-taken-by-file",
-          details: { file: ".zitadel/idps/github.json", slug: "github", catalog: false },
+          details: { file: ".zitadel/connections/github.json", slug: "github", catalog: false },
         },
       ),
       hint: "Rename or remove that file, or choose another slug, then run the command again.",
@@ -1230,7 +1274,7 @@ describe("zitadel", () => {
         reason: "sso-action-collision",
         details: { step: "select", action: "sso" },
       }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run auth-method sso enable again.',
+      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
     },
     {
       reason: "sso-lossy-rename",
@@ -1238,7 +1282,7 @@ describe("zitadel", () => {
         reason: "sso-lossy-rename",
         details: { step: "select", transition: "next" },
       }),
-      hint: 'Remove purpose and action from the transition "next" on step "select", then run auth-method sso enable again.',
+      hint: 'Remove purpose and action from the transition "next" on step "select", then run connection add again.',
     },
     {
       reason: "sso-rename-to-action",
@@ -1246,7 +1290,7 @@ describe("zitadel", () => {
         reason: "sso-rename-to-action",
         details: { step: "select", action: "sso" },
       }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run auth-method sso enable again.',
+      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
     },
     {
       reason: "uneditable-region",
@@ -1261,7 +1305,7 @@ describe("zitadel", () => {
     {
       reason: "broken-files",
       error: new BrokenFilesError([
-        { path: ".zitadel/idps/github.json", problem: "missing protocol" },
+        { path: ".zitadel/connections/github.json", problem: "missing protocol" },
       ]),
       hint: "Fix the files named above, then run the command again; nothing was changed.",
     },
