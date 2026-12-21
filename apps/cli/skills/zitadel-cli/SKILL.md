@@ -182,15 +182,16 @@ connected to it always reads the ones that match the server.
   only to a server `--server`, the process environment or `zitadel project
   use` names, never to one only a file in the folder names: there the run
   uses the sign-in kept for that server, and fails with
-  `E_CREDENTIAL_MISSING` when there is none. A local server's sign-in is the same
-  whether the run names it `localhost`, `127.0.0.1` or `[::1]` on the same
-  port. No credential (a personal access token, a sign-in or a project
+  `E_CREDENTIAL_MISSING` when there is none. A local server this project started is
+  reached, and its sign-in found, at the address it was recorded at,
+  whether the run names it `localhost`, `127.0.0.1` or `[::1]`; any other
+  server's sign-in is the one kept for the address as named. No credential (a personal access token, a sign-in or a project
   secret) is sent over plain `http://` to a server that is not on this
   machine: the run fails with `E_VALIDATION` and `reason:
   "backend-insecure-transport"`. Name the server with `https://`; only on a
   network the person trusts (a container network, a VPN) does
-  `ZITADEL_ALLOW_INSECURE_HTTP=1` let it through, and you never set it on
-  your own. The project is the one `--project` names, else the
+  `ZITADEL_ALLOW_INSECURE_HTTP=1`, set in the shell (a `.env` file cannot
+  set it), let it through, and you never set it on your own. The project is the one `--project` names, else the
   folder's, else the one `zitadel project use` chose; where none is named the
   run fails with `E_VALIDATION`, and it never falls back to the platform:
   the platform is no project, and its own users, teams and sessions are the

@@ -5,7 +5,7 @@ import type { SetupServer } from "msw/node";
 import { describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
+import { rejectionOf, thrownBy } from "@tests/helpers/thrown-value";
 
 import { createZitadelClient, responseFailure } from "@/lib/backend";
 import {
@@ -97,25 +97,16 @@ describe("createZitadelClient", () => {
 });
 
 describe("createZitadelClient over plain HTTP", () => {
-  /**
-   * A client for `baseUrl` with `token`, or what refused to make one.
-   *
-   * @param baseUrl - The server.
-   * @param token - The credential, if any.
-   * @returns The client, or the error.
-   */
-  function clientFor(baseUrl: string, token?: string): unknown {
-    try {
-      return createZitadelClient({ baseUrl, signal, ...(token === undefined ? {} : { token }) });
-    } catch (error) {
-      return error;
-    }
-  }
-
   it("refuses to send a credential to a server off this machine", () => {
     vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
 
-    const refusal = clientFor("http://zitadel.example:8080", "zpat_secret");
+    const refusal = thrownBy(() => {
+      return createZitadelClient({
+        baseUrl: "http://zitadel.example:8080",
+        token: "zpat_secret",
+        signal,
+      });
+    });
 
     expect(refusal).toBeInstanceOf(BackendError);
     expect(refusal).toMatchObject({
@@ -133,13 +124,25 @@ describe("createZitadelClient over plain HTTP", () => {
   ])("makes the client for %s", (_case, baseUrl, token) => {
     vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
 
-    expect(clientFor(baseUrl, token)).not.toBeInstanceOf(Error);
+    const client = createZitadelClient({
+      baseUrl,
+      signal,
+      ...(token === undefined ? {} : { token }),
+    });
+
+    expect(connectionOf(client).baseUrl).toBe(baseUrl);
   });
 
   it("sends it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", () => {
     vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "1");
 
-    expect(clientFor("http://zitadel:8080", "zpat_secret")).not.toBeInstanceOf(Error);
+    const client = createZitadelClient({
+      baseUrl: "http://zitadel:8080",
+      token: "zpat_secret",
+      signal,
+    });
+
+    expect(connectionOf(client).token).toBe("zpat_secret");
   });
 });
 

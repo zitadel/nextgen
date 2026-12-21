@@ -370,6 +370,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       env: this.env,
       signal: this.signal,
       dryRun: this.meta.dryRun,
+      address: await LocalRuntime.addressFor(this.folder.rootDir, server),
     });
   }
 

@@ -370,7 +370,8 @@ export abstract class EnvironmentCommand extends BaseCommand {
     }
     const serverSource = environment.values.ZITADEL_URL?.source ?? this.defaultServerSource;
     const named = environment.values.ZITADEL_URL?.value ?? this.defaultServer;
-    const token = await this.personToken(named, serverSource);
+    const address = await LocalRuntime.addressFor(this.cwd, named);
+    const token = await this.personToken(named, serverSource, address);
     if (token === undefined) {
       if (projectFlag === undefined && !chosen) {
         return undefined;
@@ -390,7 +391,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
     // The run is about the server it acts on as you, the cloud included,
     // which the environment may not have named.
     this.meta.source ||= named;
-    const server = await LocalRuntime.addressFor(this.cwd, named);
+    const server = address;
     const projectId = target;
     this.ui.ranAgainst(projectId, server);
 
@@ -420,14 +421,20 @@ export abstract class EnvironmentCommand extends BaseCommand {
    *
    * @param server - The server, as the environment names it.
    * @param source - Where the server came from; undefined when nothing named it.
+   * @param address - Where the request goes, when not `server` as named; the sign-in is the one kept there.
    * @returns The token, or undefined when there is neither.
    * @throws {ZitadelError} When `ZITADEL_TOKEN` was held back and nobody signed in there.
    */
-  protected async personToken(server: string, source?: string): Promise<string | undefined> {
+  protected async personToken(
+    server: string,
+    source?: string,
+    address?: string,
+  ): Promise<string | undefined> {
     const found = await personTokenAt(server, source, {
       env: this.env,
       signal: this.signal,
       dryRun: this.meta.dryRun,
+      ...(address === undefined ? {} : { address }),
     });
     return found?.token;
   }

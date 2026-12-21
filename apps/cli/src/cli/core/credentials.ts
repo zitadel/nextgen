@@ -101,20 +101,26 @@ export interface PersonToken {
  *
  * @param server - The server, as the environment names it.
  * @param source - Where the server came from; undefined when nothing named it.
- * @param run - The run's environment, abort signal and whether it is a dry run.
+ * @param run - The run's environment, abort signal and whether it is a dry
+ *   run, and `address`: where the request goes, when that is not `server` as
+ *   named. `LocalRuntime.addressFor` answers a local server this project
+ *   started at the address it was recorded at, whichever spelling
+ *   (`localhost`, `127.0.0.1`, `[::1]`) named it, and the sign-in is the one
+ *   kept for that address. `ZITADEL_TOKEN`'s rule still goes by `server` and
+ *   `source`.
  * @returns The token, or undefined when there is neither.
  * @throws {ZitadelError} When `ZITADEL_TOKEN` was held back and nobody signed in there.
  */
 export async function personTokenAt(
   server: string,
   source: string | undefined,
-  run: { env: NodeJS.ProcessEnv; signal: AbortSignal; dryRun?: boolean },
+  run: { env: NodeJS.ProcessEnv; signal: AbortSignal; dryRun?: boolean; address?: string },
 ): Promise<PersonToken | undefined> {
   const given = givenPersonToken(run.env, source);
   if (given.token !== undefined) {
     return { token: given.token, via: "ZITADEL_TOKEN" };
   }
-  const signIn = SignIn.findAt(server, { env: run.env, signal: run.signal });
+  const signIn = SignIn.findAt(run.address ?? server, { env: run.env, signal: run.signal });
   const token =
     signIn === undefined
       ? undefined

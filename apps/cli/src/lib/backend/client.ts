@@ -194,7 +194,10 @@ function onThisMachine(host: string): boolean {
  * with it. A loopback address never leaves the computer, so a local server
  * keeps working over HTTP; a request with no credential sends nothing to
  * read; `ZITADEL_ALLOW_INSECURE_HTTP=1` lets it through on a network the
- * person trusts.
+ * person trusts. The variable is read from the process environment alone,
+ * as `ZITADEL_TOKEN` is, never from a project's `.env` files: a file in the
+ * folder can name any server, and must not be able to downgrade how a
+ * credential travels to it too.
  *
  * @param baseUrl - The server the client is pointed at.
  * @param token - The credential the client sends, if any.

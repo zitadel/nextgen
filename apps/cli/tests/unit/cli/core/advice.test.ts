@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { WORDINGS, type Advice, wordedError } from "@/cli/core/advice";
 import { SERVER } from "@/constants";
-import { UnavailableError, responseFailure } from "@/lib/backend";
+import { BackendError, UnavailableError, responseFailure } from "@/lib/backend";
 import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";
 import { ZitadelError, type ZitadelLibError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
@@ -83,6 +83,20 @@ describe("backend", () => {
         });
 
         expect(wordedError(err, "/work")).toMatchObject({ code: "E_NETWORK", hint });
+      });
+    });
+
+    describe("when a credential would cross the network unencrypted", () => {
+      it("names the server and the two ways on", () => {
+        const err = new BackendError(
+          "A credential is not sent to http://zitadel:8080 over plain HTTP",
+          { refused: "backend-insecure-transport", details: { server: "http://zitadel:8080" } },
+        );
+
+        expect(wordedError(err, "/work")).toMatchObject({
+          code: "E_VALIDATION",
+          hint: "A credential sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 in the shell that runs the CLI: a .env file in the folder cannot set it.",
+        });
       });
     });
 
