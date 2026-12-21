@@ -9020,48 +9020,16 @@
       "declarations": [
         {
           "kind": "function",
-          "name": "safeReturnPath",
-          "return": {
-            "type": {
-              "text": "string | undefined"
-            }
-          },
-          "parameters": [
-            {
-              "name": "value",
-              "type": {
-                "text": "string | null | undefined"
-              }
-            },
-            {
-              "name": "base",
-              "type": {
-                "text": "string"
-              }
-            }
-          ],
-          "description": "`value` as a path on `base`'s origin to send the browser to after sign-in,\nor `undefined` when it is anything else.\n\nThe value comes from the page URL, so whoever wrote the link chose it, and\none that left this origin would make the login page an open redirect: a\nlink to the real sign-in page that ends on another site. So it has to be a\npath: one `/` not followed by another, since `//evil.example` names another\nhost, and no `\\` or control character anywhere, since browsers read `\\` as\n`/` and drop tabs and newlines, which turn `/\\evil.example` and\n`/<tab>/evil.example` into `//evil.example`. What passes is resolved against\n`base`, must keep its origin, and must still be a path once `.` and `..`\nsegments collapse, which turns `/.//evil.example` into `//evil.example`."
-        },
-        {
-          "kind": "function",
           "name": "returnPathFromLocation",
           "return": {
             "type": {
               "text": "string | undefined"
             }
           },
-          "description": "The path the page's `next` query parameter names, when it is a safe one to\nreturn to (safeReturnPath)."
+          "description": "The path the page's `next` query parameter names, when it is a local one\n(LocalPath.next): the path the server SDK's middleware sent the\nbrowser from, to return to after sign-in."
         }
       ],
       "exports": [
-        {
-          "kind": "js",
-          "name": "safeReturnPath",
-          "declaration": {
-            "name": "safeReturnPath",
-            "module": "src/orchestrator/return-path.ts"
-          }
-        },
         {
           "kind": "js",
           "name": "returnPathFromLocation",
