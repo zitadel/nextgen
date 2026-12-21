@@ -49,6 +49,7 @@ import { applyBranding } from "./branding.js";
 import { JWK, verifyHandoffToken } from "./crypto.js";
 import { defaultDevBranding } from "./default-dev-branding.js";
 import { setupMockHandlers } from "./handlers.js";
+import { withSelfHandlers } from "./self-handlers.js";
 import { buildOpenIdConfiguration } from "./openid-configuration.js";
 import { completeClaimChallenge, setupPlatformHandlers } from "./platform-handlers.js";
 import { errorBody } from "./validation.js";
@@ -561,7 +562,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
  * from this list, so a handler set mounted anywhere else goes unchecked.
  */
 export function mountedHandlers(options: { iss: string }): RequestHandler[] {
-  return [...setupMockHandlers({ iss: options.iss }).handlers, ...setupPlatformHandlers()];
+  return [
+    ...withSelfHandlers(setupMockHandlers({ iss: options.iss })).handlers,
+    ...setupPlatformHandlers(),
+  ];
 }
 
 /**

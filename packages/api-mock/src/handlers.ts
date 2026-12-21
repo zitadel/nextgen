@@ -73,7 +73,6 @@ import {
   noSession,
   refuseForProject,
 } from "./session.js";
-import { createSelfHandlers } from "./self-handlers.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 import { consentGrantAccepted } from "./consent-scope.js";
 
@@ -363,8 +362,6 @@ export function setupMockHandlers(
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
-  // The signed-in person's own resources, `/users/me/...`, seeded with the session.
-  const self = createSelfHandlers();
   // Which emails this mock has already seen arrive through a provider. The
   // engine keys links on the provider's subject; see SsoIdentityStore for why
   // the mock keys on email.
@@ -438,7 +435,6 @@ export function setupMockHandlers(
     authRequests.clear();
     answering = null;
     clearSession();
-    self.reset();
     clearTerminalResume();
   }
 
@@ -1031,7 +1027,6 @@ export function setupMockHandlers(
       clearSession();
       return new HttpResponse(null, { status: 204 });
     }),
-    ...self.handlers,
   ];
 
   return {

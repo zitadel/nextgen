@@ -117,6 +117,9 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
   `users/me`, `users/me/schema`, `password`, `sessions`, `passkeys`, `identity_links`, `consents` and `teams`,
   and `PATCH users/me`, `PATCH` and `DELETE` of `users/me/passkeys/{id}`, `DELETE users/me/consents/{id}`, and
   `DELETE sessions/{id}` with a session cookie. A signed-out mock or a session with no `user_id` answers `401`.
+- Add the self handlers through `withSelfHandlers`, in Node and test setups only: they import the spec's zod
+  validators, whose `new Function` probe a strict CSP reports as an eval, so `setupMockHandlers` (loaded in
+  the browser) must not import them.
 - A write carries the session's `X-Zitadel-CSRF` token (`403 auth.csrf_invalid` without it), and the mutation
   shows in the next read: a profile merge (`null` deletes, the identifier may not go), a passkey rename, a passkey
   delete (the last passkey is `409`, and a removal ends the other sessions), a consent revoke, and another session's

@@ -50,6 +50,7 @@ import {
 import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
 import type { z } from "zod";
 
+import type { MockHandle } from "./handlers.js";
 import {
   errorBody,
   isObject,
@@ -712,4 +713,16 @@ export function createSelfHandlers(): SelfHandlers {
       store = undefined;
     },
   };
+}
+
+/**
+ * The mock with the signed-in person's own resources added, for a test or a server that runs in
+ * Node. The handlers read the spec's zod validators, whose `new Function` probe a strict CSP
+ * reports as an eval, so they stay out of `setupMockHandlers`, which the browser bundles load.
+ *
+ * @param handle - The mock `setupMockHandlers` returned.
+ * @returns The mock whose handlers also answer `users/me`.
+ */
+export function withSelfHandlers(handle: MockHandle): MockHandle {
+  return { ...handle, handlers: [...handle.handlers, ...createSelfHandlers().handlers] };
 }
