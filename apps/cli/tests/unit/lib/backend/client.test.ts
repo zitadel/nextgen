@@ -133,6 +133,19 @@ describe("createZitadelClient over plain HTTP", () => {
     expect(connectionOf(client).baseUrl).toBe(baseUrl);
   });
 
+  it.each(["http:", "http:/", "http://"])(
+    "refuses an address %j that starts as plain HTTP but is no URL, rather than let it through",
+    (baseUrl) => {
+      vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "");
+
+      const refusal = thrownBy(() => {
+        return createZitadelClient({ baseUrl, token: "zpat_secret", signal });
+      });
+
+      expect(refusal).toMatchObject({ reason: "backend-insecure-transport" });
+    },
+  );
+
   it("sends it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", () => {
     vi.stubEnv("ZITADEL_ALLOW_INSECURE_HTTP", "1");
 

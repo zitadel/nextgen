@@ -103,6 +103,36 @@ describe("personTokenAt", () => {
     expect(found).toBeUndefined();
   });
 
+  it("gives the sign-in kept under the spelling the server was named by, when none is kept where the request goes", async () => {
+    const configHome = await mkdtemp(join(tmpdir(), "person-token-"));
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+    await new SignInStore(signInsPath(configDir)).write("http://localhost:9941", aSignIn());
+
+    const found = await personTokenAt("http://localhost:9941", "--server", {
+      env: { XDG_CONFIG_HOME: configHome },
+      signal: new AbortController().signal,
+      address: "http://127.0.0.1:9941",
+    });
+
+    expect(found).toEqual({ token: "person_1", via: "sign-in" });
+  });
+
+  it("prefers the sign-in kept where the request goes to the one kept under the named spelling", async () => {
+    const configHome = await mkdtemp(join(tmpdir(), "person-token-"));
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+    const store = new SignInStore(signInsPath(configDir));
+    await store.write("http://localhost:9941", aSignIn({ access_token: "person_named" }));
+    await store.write("http://127.0.0.1:9941", aSignIn({ access_token: "person_address" }));
+
+    const found = await personTokenAt("http://localhost:9941", "--server", {
+      env: { XDG_CONFIG_HOME: configHome },
+      signal: new AbortController().signal,
+      address: "http://127.0.0.1:9941",
+    });
+
+    expect(found).toEqual({ token: "person_address", via: "sign-in" });
+  });
+
   it("gives nothing when ZITADEL_TOKEN is unset and nobody signed in", async () => {
     await expect(tokenFor(NO_CONFIG, ".env.development.local")).resolves.toBeUndefined();
   });

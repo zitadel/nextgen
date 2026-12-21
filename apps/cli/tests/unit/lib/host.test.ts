@@ -15,12 +15,22 @@ describe("isLoopbackHost", () => {
     expect(isLoopbackHost(host)).toBe(true);
   });
 
-  it.for(["example.com", "10.0.0.1", "0.0.0.0", "*", "", "1270.0.0.1", "localhost.example.com"])(
-    "rejects %s",
-    (host) => {
-      expect(isLoopbackHost(host)).toBe(false);
-    },
-  );
+  it.for([
+    "example.com",
+    "10.0.0.1",
+    "0.0.0.0",
+    "*",
+    "",
+    "1270.0.0.1",
+    "localhost.example.com",
+    // Rarer spellings of this machine, refused on purpose as the server does:
+    // an absolute name a resolver may look up in DNS, and an IPv4-mapped
+    // address as a URL's hostname spells it.
+    "localhost.",
+    "[::ffff:7f00:1]",
+  ])("rejects %s", (host) => {
+    expect(isLoopbackHost(host)).toBe(false);
+  });
 });
 
 describe("sameLocalServer", () => {

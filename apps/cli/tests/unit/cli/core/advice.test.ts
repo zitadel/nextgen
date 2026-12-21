@@ -95,7 +95,7 @@ describe("backend", () => {
 
         expect(wordedError(err, "/work")).toMatchObject({
           code: "E_VALIDATION",
-          hint: "A credential sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 in the shell that runs the CLI: a .env file in the folder cannot set it.",
+          hint: "A credential sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
         });
       });
     });
@@ -964,6 +964,21 @@ describe("sign-in", () => {
       next: undefined,
     },
   ];
+
+  describe("when a sign-in would cross the network unencrypted", () => {
+    it("names the server and the two ways on", () => {
+      const err = new SignInError("A sign-in is not sent to http://zitadel:8080 over plain HTTP", {
+        code: "E_VALIDATION",
+        reason: "sign-in-insecure-transport",
+        details: { server: "http://zitadel:8080" },
+      });
+
+      expect(wordedError(err, "/work")).toMatchObject({
+        code: "E_VALIDATION",
+        hint: "A sign-in sent over plain HTTP can be read by anyone on the network between you and http://zitadel:8080, and its tokens used. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+      });
+    });
+  });
 
   describe("the CLI's advice on each sign-in reason", () => {
     it.each(rows)("words the $reason reason with its hint", ({ error, hint }) => {
