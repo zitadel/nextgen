@@ -89,8 +89,9 @@ patch:
     validated against the schema before commit. Concurrent writes are
     last-write-wins.
 
-    To move the user, send `schema` with the `id` of a registered schema, as
-    `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+    To move the user, send `schema` with the `revision_id` of a registered
+    schema revision, as `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+    (`GET /schemas/{schema_id}/revisions`) lists it.
 
     To ask whether a patch would succeed, send it with `"dry_run": true`. It takes
     the same permission and answers the same status and `details` as the real

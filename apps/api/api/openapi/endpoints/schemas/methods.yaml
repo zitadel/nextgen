@@ -8,16 +8,21 @@ post:
 
     The request is either a user schema (`kind: user-schema`) or a schema URL
     (`kind: schema-url`) that the server resolves. The response is the stored
-    schema, as `getSchema` (`GET /schemas/{schema_id}`) returns it; its `id` is
-    what `createUser` (`POST /users`) takes as `schema`.
+    schema, as `getSchema` (`GET /schemas/{schema_id}`) returns it; its
+    `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
+
+    Revisions of one schema share its `objectType`. Publishing a document
+    under an existing `objectType` adds a revision to that schema: it keeps the
+    schema's `id` and gets a new `revision_id`. A document without an
+    `objectType` is a schema with one revision.
 
     The optional `$id` is the JSON Schema document URI that identifies the
-    schema in later requests. It is a stable identity for GitOps, not a
-    free-form resource key. When `$id` is omitted, the server generates a
-    `sch_*` URL. When provided, `$id` must be unique within the project and
-    should ideally be a valid URI pointing at where the schema can be accessed.
-    A `$id` that already exists in the project is refused; pick another or
-    omit it.
+    document in later requests. It is a stable identity for GitOps, not a
+    free-form resource key, and never the schema's `id`. When `$id` is
+    omitted, the server generates one. When provided, it should ideally be a
+    valid URI pointing at where the schema can be accessed. A `$id` that
+    another schema of the project carries is refused; pick another or omit
+    it.
   tags:
     - Schemas
   parameters:
@@ -92,11 +97,12 @@ get:
   x-zitadel-availability: both
   summary: List schemas
   description: |
-    Lists the schemas of a project, newest first, paginated with a cursor.
-    Filter by `object_type` or `kind`, and choose which revisions to return
-    with `revisions`.
+    Lists the schemas of a project, each once at its newest revision, newest
+    first, paginated with a cursor. Filter by `object_type` or `kind`.
+    `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the
+    revisions of one.
 
-    A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+    A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
   tags:
     - Schemas
   parameters:
@@ -111,16 +117,13 @@ get:
         maxLength: 256
     - name: revisions
       in: query
+      deprecated: true
       description: |
-        Which revisions to return. Schemas are immutable and versioned by URL,
-        so editing one creates a new revision that shares its `objectType`.
+        Deprecated: list the revisions of one schema with `listSchemaRevisions`
+        (`GET /schemas/{schema_id}/revisions`) instead.
 
-        `all` (the default) returns every revision: the full history an export,
-        an audit or a GitOps diff needs. `latest` returns the newest revision of
-        each `objectType`, which is one entry per schema.
-
-        A schema stored without an `objectType` is a revision of nothing, and
-        is returned by both.
+        `latest` returns each schema once, at its newest revision. `all`, the
+        default while this parameter remains, returns every revision.
 
         A `page_token` is bound to the mode it was issued in and is rejected by
         the other.

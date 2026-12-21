@@ -1,5 +1,7 @@
 type: object
-description: A page of the project's branding revisions, newest first.
+description: |
+  A page holding the project's branding at its newest revision. A project has
+  at most one branding.
 required:
   - branding
 properties:

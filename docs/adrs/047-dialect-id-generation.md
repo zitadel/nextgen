@@ -9,8 +9,9 @@
 > completes the open checklist item in [ADR 028](028-storage-v2-statements-and-dialects.md)
 > **Amended by:** [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) (§2 and §5: a schema's resource id is always dialect-minted; a declared `$id` stays a document property),
 > [ADR 065](065-background-jobs.md) (§2: `job` and `sched` prefixes),
-> [ADR 048's amendment of 2026-11-27](048-wide-events-internal-audit-primitive.md) and
-> [ADR 076's](076-error-pages-and-unmatched-routes.md) (§5: `corr_*`, and `req_*` on a proxy's request ID too)
+> [ADR 048's amendment of 2026-11-27](048-wide-events-internal-audit-primitive.md),
+> [ADR 076's](076-error-pages-and-unmatched-routes.md) (§5: `corr_*`, and `req_*` on a proxy's request ID too), and
+> [the amendment of 2026-12-21](#amendment-2026-12-21-connection-and-revision-prefixes) (§2: connection and revision prefixes)
 
 ## Context
 
@@ -98,6 +99,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 > Amended by [ADR 037](037-token-lifecycle.md) (2026-12-01): registers the `refresh` prefix for refresh grant rows (not an HTTP resource).
 >
 > Amended by [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent) (2026-12-02): registers the `consent` prefix for a person's consents, which the me operations name.
+>
+> Amended 2026-12-21 ([below](#amendment-2026-12-21-connection-and-revision-prefixes)): the IdP connection rows read `conn`, `connrev` and `connlink`, and `flowdefrev`, `schrev` and `brndrev` are registered.
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.
@@ -159,3 +162,24 @@ registration store — ADR 056 folds the ceremony into auth-attempt checks.)
   `NewManagedID` without dialect `wrapError`; fold into
   [ADR 030](030-error-model-mapping-and-reporting.md) storage-error work (no
   new public codes).
+
+## Amendment 2026-12-21: connection and revision prefixes
+
+The §2 table is read with these changes:
+
+| Resource | Prefix |
+|---|---|
+| connection | `conn` (not `idp`) |
+| connection revision | `connrev` (not `idprev`) |
+| connection identity link (`idp_identity_links`, storage-only) | `connlink` (not `idplink`) |
+| flow definition revision | `flowdefrev` |
+| JSON schema revision | `schrev` |
+| branding revision | `brndrev` |
+
+- The connection prefixes are the ones the code mints.
+- The three revision prefixes come from [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md):
+  `flowdef`, `sch` and `brnd` name the resource, and each revision gets the
+  revision prefix.
+- A revision carried from before ADR 063 keeps its id, and with it the
+  resource prefix. Prefixes stay opaque: nothing branches on one to tell a
+  resource id from a revision id.

@@ -4,9 +4,9 @@ get:
   x-zitadel-availability: platform
   summary: Get a schema by ID on the platform
   description: |
-    Returns a schema by ID. A schema ID identifies one immutable revision, so
-    this returns exactly that revision. To find the current revision of an
-    object type, call `listSchemas` (`GET /schemas`) with `revisions=latest`.
+    Returns a schema by ID at its newest revision. `listSchemaRevisions`
+    (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and
+    `getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.
 
     Schema IDs are unique within a project, not across projects (the seeded
     default schema carries the same `$id` in every project). A console
@@ -28,7 +28,7 @@ get:
     - $ref: ../../../../components/parameters/team-id.yaml
   responses:
     '200':
-      description: The schema.
+      description: The schema at its newest revision.
       content:
         application/json:
           schema:

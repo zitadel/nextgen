@@ -6,7 +6,7 @@ properties:
   created_at:
     type: string
     format: date-time
-    description: The time when the schema was created.
+    description: The time when this revision was published.
   in_use:
     type: boolean
     description: |

@@ -71,7 +71,8 @@ tags:
   - name: Schemas
     description: |
       Schemas define the typed shape of user data and of other configurable
-      resources. These operations create, list and read schemas.
+      resources. These operations create, list and read schemas and their
+      revisions.
   - name: Branding
     description: |
       Branding sets how the login looks: its layout, asset URLs and Liquid
@@ -310,10 +311,18 @@ paths:
     $ref: endpoints/schemas/methods.yaml
   /projects/{project_id}/schemas/{schema_id}:
     $ref: endpoints/schemas/by_id/methods.yaml
+  /projects/{project_id}/schemas/{schema_id}/revisions:
+    $ref: endpoints/schemas/by_id/revisions/methods.yaml
+  /projects/{project_id}/schemas/revisions/{revision_id}:
+    $ref: endpoints/schemas/revisions/by_id/methods.yaml
   /projects/{project_id}/flow_definitions:
     $ref: endpoints/flow_definitions/methods.yaml
   /projects/{project_id}/flow_definitions/{flow_definition_id}:
     $ref: endpoints/flow_definitions/by_id/methods.yaml
+  /projects/{project_id}/flow_definitions/{flow_definition_id}/revisions:
+    $ref: endpoints/flow_definitions/by_id/revisions/methods.yaml
+  /projects/{project_id}/flow_definitions/revisions/{revision_id}:
+    $ref: endpoints/flow_definitions/revisions/by_id/methods.yaml
   /projects/{project_id}/teams:
     $ref: endpoints/teams/methods.yaml
   /projects/{project_id}/teams/query:
@@ -330,6 +339,10 @@ paths:
     $ref: endpoints/branding/methods.yaml
   /projects/{project_id}/branding/{branding_id}:
     $ref: endpoints/branding/by_id/methods.yaml
+  /projects/{project_id}/branding/{branding_id}/revisions:
+    $ref: endpoints/branding/by_id/revisions/methods.yaml
+  /projects/{project_id}/branding/revisions/{revision_id}:
+    $ref: endpoints/branding/revisions/by_id/methods.yaml
   /projects/{project_id}/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
   /projects/{project_id}/connections:
@@ -499,10 +512,18 @@ paths:
     $ref: endpoints/platform/schemas/methods.yaml
   /platform/schemas/{schema_id}:
     $ref: endpoints/platform/schemas/by_id/methods.yaml
+  /platform/schemas/{schema_id}/revisions:
+    $ref: endpoints/platform/schemas/by_id/revisions/methods.yaml
+  /platform/schemas/revisions/{revision_id}:
+    $ref: endpoints/platform/schemas/revisions/by_id/methods.yaml
   /platform/flow_definitions:
     $ref: endpoints/platform/flow_definitions/methods.yaml
   /platform/flow_definitions/{flow_definition_id}:
     $ref: endpoints/platform/flow_definitions/by_id/methods.yaml
+  /platform/flow_definitions/{flow_definition_id}/revisions:
+    $ref: endpoints/platform/flow_definitions/by_id/revisions/methods.yaml
+  /platform/flow_definitions/revisions/{revision_id}:
+    $ref: endpoints/platform/flow_definitions/revisions/by_id/methods.yaml
   /platform/teams:
     $ref: endpoints/platform/teams/methods.yaml
   /platform/teams/query:
@@ -517,6 +538,10 @@ paths:
     $ref: endpoints/platform/branding/methods.yaml
   /platform/branding/{branding_id}:
     $ref: endpoints/platform/branding/by_id/methods.yaml
+  /platform/branding/{branding_id}/revisions:
+    $ref: endpoints/platform/branding/by_id/revisions/methods.yaml
+  /platform/branding/revisions/{revision_id}:
+    $ref: endpoints/platform/branding/revisions/by_id/methods.yaml
   /platform/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/platform/oauth_settings/by_id/methods.yaml
   /platform/connections:

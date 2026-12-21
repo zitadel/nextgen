@@ -23,8 +23,9 @@ properties:
   schema:
     type: string
     description: |
-      The ID of the schema that defines the content of `attributes`.
-      `getSchema` (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.
+      The schema revision that defines the content of `attributes`, by its
+      `revision_id`. `getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns it, and
+      `publishSchema` (`POST /schemas`) creates one.
   attributes:
     $ref: ../../components/schemas/user-attributes.yaml
   metadata:

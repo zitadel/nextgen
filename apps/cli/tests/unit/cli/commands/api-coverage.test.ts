@@ -158,6 +158,13 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listPolicyRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
   getPolicyRevision: "reads one revision by revision id; same shape question as above",
   getConnectionRevision: "reads one revision by revision id; same shape question as above",
+  listSchemaRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
+  getSchemaRevision: "reads one revision by revision id; same shape question as above",
+  listFlowDefinitionRevisions:
+    "sub-resource listing; same grammar question as `listConnectionRevisions`",
+  getFlowDefinitionRevision: "reads one revision by revision id; same shape question as above",
+  listBrandingRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
+  getBrandingRevision: "reads one revision by revision id; same shape question as above",
   evaluatePolicy:
     "a dry run `policy test` sends per case from commands/policy/test.ts; no registry verb evaluates",
 

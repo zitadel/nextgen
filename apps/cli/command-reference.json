@@ -460,7 +460,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "description": "(required) The schema revision that defines the content of `attributes`: the `revision_id` that `publishSchema` (`POST…",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
@@ -734,7 +734,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)…",
+          "description": "The schema revision the user follows after this patch: the `revision_id` that `publishSchema` (`POST…",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },
@@ -5708,7 +5708,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "description": "(required) The schema revision that defines the content of `attributes`: the `revision_id` that `publishSchema` (`POST…",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
@@ -5918,7 +5918,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)…",
+          "description": "The schema revision the user follows after this patch: the `revision_id` that `publishSchema` (`POST…",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },

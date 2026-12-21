@@ -1,7 +1,8 @@
 # ADR 063: Resource Revisions: Fixed Id and Revision Id
 
-> **Status:** Proposed  
+> **Status:** Accepted  
 > **Date:** 2026-09-16  
+> **Accepted:** 2026-12-21  
 > **Context:** Review of the connection API (#1217); [ADR 035](035-configuration-environments.md#releases) Releases  
 > **Builds on:** [ADR 047](047-dialect-id-generation.md) (dialect-minted prefixed ids)
 >
@@ -25,7 +26,7 @@ differently:
 | schema           | one revision           | `objectType`                   | none     |
 | flow definition  | one revision           | `name`                         | none     |
 | branding         | one revision           | the project (handle `default`) | none     |
-| idp connection   | the connection         | `slug`                         | `id`     |
+| connection       | the connection         | `slug`                         | `id`     |
 
 - A schema's `id` is a server-minted `sch_*` value, or the `$id` URI the
   document declared at creation.
@@ -65,8 +66,15 @@ Every revisioned resource carries two ids:
 
 Both ids, when newly allocated, are prefix plus opaque id per ADR 047. Each
 kind registers two prefixes, one for the resource and one for the revision. A
-connection, for example, carries `idp_01KWH3B72K7M7F0N9WD3P2E4YM` as `id` and
-`idprev_01KWH3B72K7M7F0N9WD3P2E4YN` as `revision_id`.
+connection, for example, carries `conn_01KWH3B72K7M7F0N9WD3P2E4YM` as `id` and
+`connrev_01KWH3B72K7M7F0N9WD3P2E4YN` as `revision_id`.
+
+| Kind            | `id` prefix | `revision_id` prefix |
+|-----------------|-------------|----------------------|
+| connection      | `conn`      | `connrev`            |
+| flow definition | `flowdef`   | `flowdefrev`         |
+| schema          | `sch`       | `schrev`             |
+| branding        | `brnd`      | `brndrev`            |
 
 ### 2. A revision is immutable
 
@@ -190,17 +198,36 @@ kind migrates, its pointers carry no `id`:
 - **Branding.** `id` becomes fixed per project and each publish allocates a
   `revision_id`.
 
-The existing prefix of each kind names the resource, as `idp_` does for
-connections, and each migration registers a revision prefix. If existing rows
-are carried over, they keep their current id as their `revision_id`. A value
-that a release, a user record or a flow step holds is still found through
-`GET /<kind>/revisions/{revision_id}`. Those holders look the value up with
+The existing prefix of each kind names the resource, as `conn_` does for
+connections, and each migration registers a revision prefix. Existing rows are
+carried over (see Existing rows below): they keep their current id as their
+`revision_id`. A value that a release, a user record or a flow step holds is
+still found through `GET /<kind>/revisions/{revision_id}`. Those holders look the value up with
 get-by-id today, and the migration ticket changes their lookups to that
 route. Before the migration a
 client that stored `sch_01A` reads it with `GET /schemas/sch_01A`. After it,
 `sch_01A` is a `revision_id`, and get-by-id matches the `id` column only, so
 that call returns not found. The client reads the row through
 `GET /schemas/revisions/sch_01A` instead.
+
+### Existing rows
+
+The migrations carry existing schemas, flow definitions and branding:
+
+- Each row keeps its id as its `revision_id`, so what releases, users and
+  flow steps hold still resolves through `GET /<kind>/revisions/{revision_id}`.
+- The fixed `id` of a resource is the id of its oldest revision: the row with
+  the smallest `created_at` among those that share the project and the
+  handle. A schema row without an `objectType` is a resource of its own, with
+  its id as its `id`.
+- Nothing is minted in SQL, and no Go step runs after the migration, so ADR
+  047 needs no exception for backfills.
+- A carried revision id keeps the resource prefix, so a `sch_`, `flowdef_` or
+  `brnd_` value may be either kind of id. Ids are opaque: nothing branches on
+  the prefix.
+- Grants and search entries recorded on the oldest revision's id keep
+  matching the resource. One recorded on a later revision's id matches
+  nothing.
 
 ## Consequences
 
@@ -220,38 +247,12 @@ that call returns not found. The client reads the row through
   read.
 - For schemas, flow definitions and branding, get-by-id is the per-revision
   read today, because their `id` names a revision. Once `id` is fixed, each
-  migration ticket adds the two revision routes for its kind. Connections
-  have neither route; a follow-up to #1217 adds them.
-- If existing rows are carried over, ids of schemas, flow definitions and
-  branding that a client stored before the migration stop working with
+  migration ticket adds the two revision routes for its kind.
+- Ids of schemas, flow definitions and branding that a client stored before
+  the migration, other than each resource's oldest, stop working with
   get-by-id, as described under Migration. The console and the CLI sync read
   such ids with get-by-id today, and each migration ticket changes those calls
   to `GET /<kind>/revisions/{revision_id}`. Other clients make the same change
   themselves.
 - The ADR 035 example table and its pointer prose are read through this ADR.
   ADR 035 itself changes only by the amendment notes that point here.
-
-## Open questions
-
-- **Existing rows.** Whether the migrations carry existing schemas, flow
-  definitions and branding at all is open. The project is in alpha, and #957
-  and #932 edited migrations in place on that basis. If they are dropped,
-  nothing below applies. If they are carried, each row's id is copied into
-  `revision_id`, and the resource needs a fixed `id`, one new value shared by
-  all of its rows. Carried revision ids then keep the resource prefix, so a
-  `sch_` value no longer says whether it is a resource id or a revision id,
-  and the third option below makes the oldest row's id equal its own
-  `revision_id`. Re-prefixing carried revision ids avoids that but rewrites
-  what releases, users and flow steps hold. Migrations are SQL files, and ADR
-  047 allows minting only through the dialect generator in Go, so the
-  migration cannot create the fixed `id`. Three options:
-  - mint it in SQL with the dialect's UUID function, which needs an ADR 047
-    exception for backfills and gives those ids a UUID body where other ids
-    of the kind have a ULID body on Postgres and SQLite; ids are opaque to
-    clients, so this is a consistency cost, not a breakage
-  - run a Go step after the SQL migration that allocates it through the
-    generator
-  - reuse the oldest revision's id as the fixed `id`, so no new value is
-    needed
-
-  The first migration ticket decides.

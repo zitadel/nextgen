@@ -1,10 +1,21 @@
 type: object
-required: [id, project_id, flow_definition, created_at, updated_at]
+required: [id, revision_id, project_id, flow_definition, created_at, updated_at]
 properties:
   id:
     type: string
-    description: The ID of the flow definition.
-    example: fd_123abc456def
+    description: |
+      The flow definition's ID, generated when the flow definition is first
+      published and shared by every revision of it.
+    example: flowdef_01KWH8Q5NZT7F0N9WD3P2E4YM6
+  revision_id:
+    type: string
+    description: |
+      The ID of the revision this entry holds, the value a release pins for
+      `kind: flow_definition`. `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`) and
+      `listFlowDefinitions` (`GET /flow_definitions`) return the newest revision;
+      `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns the
+      requested one.
+    example: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4YN
   project_id:
     type: string
     description: The ID of the project this flow definition belongs to.
@@ -29,5 +40,7 @@ properties:
   updated_at:
     type: string
     format: date-time
-    description: When the flow definition was last updated.
+    description: |
+      When this revision was published. On the newest revision, that is when
+      the flow definition was last revised.
     example: '2020-01-28T14:25:39.123456Z'

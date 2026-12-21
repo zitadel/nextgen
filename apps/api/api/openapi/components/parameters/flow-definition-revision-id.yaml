@@ -1,0 +1,9 @@
+name: revision_id
+in: path
+required: true
+description: |
+  The revision ID: the `revision_id` that `publishFlowDefinition` (`POST /flow_definitions`) returns, that
+  `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) lists, or that a release pins.
+schema:
+  type: string
+example: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4YN

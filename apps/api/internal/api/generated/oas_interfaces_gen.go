@@ -409,6 +409,10 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetBrandingRevisionRes interface {
+	getBrandingRevisionRes()
+}
+
 type GetConnectionRes interface {
 	getConnectionRes()
 }
@@ -431,6 +435,10 @@ type GetEventRes interface {
 
 type GetFlowDefinitionRes interface {
 	getFlowDefinitionRes()
+}
+
+type GetFlowDefinitionRevisionRes interface {
+	getFlowDefinitionRevisionRes()
 }
 
 type GetFlowStepRes interface {
@@ -505,6 +513,10 @@ type GetPlatformBrandingRes interface {
 	getPlatformBrandingRes()
 }
 
+type GetPlatformBrandingRevisionRes interface {
+	getPlatformBrandingRevisionRes()
+}
+
 type GetPlatformConnectionRes interface {
 	getPlatformConnectionRes()
 }
@@ -527,6 +539,10 @@ type GetPlatformEventRes interface {
 
 type GetPlatformFlowDefinitionRes interface {
 	getPlatformFlowDefinitionRes()
+}
+
+type GetPlatformFlowDefinitionRevisionRes interface {
+	getPlatformFlowDefinitionRevisionRes()
 }
 
 type GetPlatformFlowStepRes interface {
@@ -555,6 +571,10 @@ type GetPlatformRes interface {
 
 type GetPlatformSchemaRes interface {
 	getPlatformSchemaRes()
+}
+
+type GetPlatformSchemaRevisionRes interface {
+	getPlatformSchemaRevisionRes()
 }
 
 type GetPlatformSessionRes interface {
@@ -617,6 +637,10 @@ type GetSchemaRes interface {
 	getSchemaRes()
 }
 
+type GetSchemaRevisionRes interface {
+	getSchemaRevisionRes()
+}
+
 type GetSessionRes interface {
 	getSessionRes()
 }
@@ -657,6 +681,10 @@ type ListBrandingRes interface {
 	listBrandingRes()
 }
 
+type ListBrandingRevisionsRes interface {
+	listBrandingRevisionsRes()
+}
+
 type ListConnectionRevisionsRes interface {
 	listConnectionRevisionsRes()
 }
@@ -671,6 +699,10 @@ type ListDeploymentsRes interface {
 
 type ListEventsRes interface {
 	listEventsRes()
+}
+
+type ListFlowDefinitionRevisionsRes interface {
+	listFlowDefinitionRevisionsRes()
 }
 
 type ListFlowDefinitionsRes interface {
@@ -737,6 +769,10 @@ type ListPlatformBrandingRes interface {
 	listPlatformBrandingRes()
 }
 
+type ListPlatformBrandingRevisionsRes interface {
+	listPlatformBrandingRevisionsRes()
+}
+
 type ListPlatformConnectionRevisionsRes interface {
 	listPlatformConnectionRevisionsRes()
 }
@@ -751,6 +787,10 @@ type ListPlatformDeploymentsRes interface {
 
 type ListPlatformEventsRes interface {
 	listPlatformEventsRes()
+}
+
+type ListPlatformFlowDefinitionRevisionsRes interface {
+	listPlatformFlowDefinitionRevisionsRes()
 }
 
 type ListPlatformFlowDefinitionsRes interface {
@@ -771,6 +811,10 @@ type ListPlatformPreviewsRes interface {
 
 type ListPlatformReleasesRes interface {
 	listPlatformReleasesRes()
+}
+
+type ListPlatformSchemaRevisionsRes interface {
+	listPlatformSchemaRevisionsRes()
 }
 
 type ListPlatformSchemasRes interface {
@@ -811,6 +855,10 @@ type ListProjectPreviewsRes interface {
 
 type ListReleasesRes interface {
 	listReleasesRes()
+}
+
+type ListSchemaRevisionsRes interface {
+	listSchemaRevisionsRes()
 }
 
 type ListSchemasRes interface {

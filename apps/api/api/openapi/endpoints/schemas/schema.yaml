@@ -4,14 +4,15 @@ description: |
   JSON Schema document.
 
   `schema` is the customer-authored document, served verbatim: its author
-  defines its keys and contents. The rest of the object (`id` and `metadata`)
-  is the server-owned envelope. Keeping the two apart means the
+  defines its keys and contents. The rest of the object (`id`, `revision_id`
+  and `metadata`) is the server-owned envelope. Keeping the two apart means the
   document may declare any property (including `id` or `metadata`) without
   colliding with the envelope, and the resource `id` stays distinguishable
   from the document's own `$id`.
 type: object
 required:
   - id
+  - revision_id
   - schema
   - metadata
 properties:
@@ -19,9 +20,20 @@ properties:
     readOnly: true
     type: string
     description: |
-      The schema's ID: the server-generated `sch_*` identifier, or the
-      customer-supplied `$id` URI when the document declared one at creation.
+      The schema's ID, generated when the schema is first published and shared
+      by every revision of it. A document's `$id` stays a property of the
+      document.
     example: sch_01H455VB4213EF62K49QF6M73F
+  revision_id:
+    readOnly: true
+    type: string
+    description: |
+      The ID of the revision this entry holds: the value a release pins for
+      `kind: schema` and a user's `schema` names. It may be a URL.
+      `getSchema` (`GET /schemas/{schema_id}`) and `listSchemas` (`GET /schemas`) return
+      the newest revision; `getSchemaRevision` (`GET /schemas/revisions/{revision_id}`)
+      returns the requested one.
+    example: schrev_01H455VB4213EF62K49QF6M73G
   schema:
     $ref: schema-document.yaml
   metadata:

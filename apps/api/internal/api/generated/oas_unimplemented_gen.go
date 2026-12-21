@@ -890,7 +890,7 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 // `publishFlowDefinition` (`POST /flow_definitions`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -1022,8 +1022,8 @@ func (UnimplementedHandler) CreatePlatformTeamMembership(ctx context.Context, re
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 // `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 // another user already holds is refused with `409`; send a different value.
 //
@@ -1133,7 +1133,7 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 // `publishFlowDefinition` (`POST /flow_definitions`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -1286,8 +1286,8 @@ func (UnimplementedHandler) CreateTeamMembership(ctx context.Context, req *Creat
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 // `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 // another user already holds is refused with `409`; send a different value.
 //
@@ -2014,11 +2014,24 @@ func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAt
 
 // GetBranding implements getBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 //
 // GET /projects/{project_id}/branding/{branding_id}
 func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingParams) (r GetBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetBrandingRevision implements getBrandingRevision operation.
+//
+// Returns one revision of a project's branding, including its stored configuration, by its
+// `revision_id`, the value a release pins for `kind: branding`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/branding/revisions/{revision_id}
+func (UnimplementedHandler) GetBrandingRevision(ctx context.Context, params GetBrandingRevisionParams) (r GetBrandingRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2094,11 +2107,25 @@ func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams)
 
 // GetFlowDefinition implements getFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+// revision.
 //
 // GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (r GetFlowDefinitionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetFlowDefinitionRevision implements getFlowDefinitionRevision operation.
+//
+// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+// `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/flow_definitions/revisions/{revision_id}
+func (UnimplementedHandler) GetFlowDefinitionRevision(ctx context.Context, params GetFlowDefinitionRevisionParams) (r GetFlowDefinitionRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2415,14 +2442,30 @@ func (UnimplementedHandler) GetPlatformAuthAttempt(ctx context.Context, params G
 
 // GetPlatformBranding implements getPlatformBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 //
 // The platform's own `getBranding`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding/{branding_id}
 func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (r GetPlatformBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformBrandingRevision implements getPlatformBrandingRevision operation.
+//
+// Returns one revision of a project's branding, including its stored configuration, by its
+// `revision_id`, the value a release pins for `kind: branding`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getBrandingRevision`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/branding/revisions/{revision_id}
+func (UnimplementedHandler) GetPlatformBrandingRevision(ctx context.Context, params GetPlatformBrandingRevisionParams) (r GetPlatformBrandingRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2513,14 +2556,31 @@ func (UnimplementedHandler) GetPlatformEvent(ctx context.Context, params GetPlat
 
 // GetPlatformFlowDefinition implements getPlatformFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+// revision.
 //
 // The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions/{flow_definition_id}
 func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (r GetPlatformFlowDefinitionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformFlowDefinitionRevision implements getPlatformFlowDefinitionRevision operation.
+//
+// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+// `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getFlowDefinitionRevision`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/flow_definitions/revisions/{revision_id}
+func (UnimplementedHandler) GetPlatformFlowDefinitionRevision(ctx context.Context, params GetPlatformFlowDefinitionRevisionParams) (r GetPlatformFlowDefinitionRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2637,9 +2697,9 @@ func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPl
 
 // GetPlatformSchema implements getPlatformSchema operation.
 //
-// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-// `revisions=latest`.
+// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+// (`GET /schemas/revisions/{revision_id}`) returns one.
 //
 // Schema IDs are unique within a project, not across projects (the seeded default schema carries the
 // same `$id` in every project). A console session that manages more than one project names the project
@@ -2651,6 +2711,21 @@ func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPl
 //
 // GET /platform/schemas/{schema_id}
 func (UnimplementedHandler) GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (r GetPlatformSchemaRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformSchemaRevision implements getPlatformSchemaRevision operation.
+//
+// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+// and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getSchemaRevision`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/schemas/revisions/{revision_id}
+func (UnimplementedHandler) GetPlatformSchemaRevision(ctx context.Context, params GetPlatformSchemaRevisionParams) (r GetPlatformSchemaRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2904,9 +2979,9 @@ func (UnimplementedHandler) GetRoleAssignment(ctx context.Context, params GetRol
 
 // GetSchema implements getSchema operation.
 //
-// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-// `revisions=latest`.
+// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+// (`GET /schemas/revisions/{revision_id}`) returns one.
 //
 // Schema IDs are unique within a project, not across projects (the seeded default schema carries the
 // same `$id` in every project). A console session that manages more than one project names the project
@@ -2915,6 +2990,18 @@ func (UnimplementedHandler) GetRoleAssignment(ctx context.Context, params GetRol
 //
 // GET /projects/{project_id}/schemas/{schema_id}
 func (UnimplementedHandler) GetSchema(ctx context.Context, params GetSchemaParams) (r GetSchemaRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetSchemaRevision implements getSchemaRevision operation.
+//
+// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+// and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/schemas/revisions/{revision_id}
+func (UnimplementedHandler) GetSchemaRevision(ctx context.Context, params GetSchemaRevisionParams) (r GetSchemaRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2987,17 +3074,30 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 
 // ListBranding implements listBranding operation.
 //
-// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-// first page is the newest revision.
+// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 //
-// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-// `page_token` to read the next page.
-//
-// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-// that a release pins for `kind: branding`.
+// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+// revision. Its `revision_id` is what a release pins for `kind: branding`.
 //
 // GET /projects/{project_id}/branding
 func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandingParams) (r ListBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListBrandingRevisions implements listBrandingRevisions operation.
+//
+// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+// configurations. The order is fixed, so there is no `sorting`.
+//
+// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+// `kind: branding`; read one's configuration with `getBrandingRevision`
+// (`GET /branding/revisions/{revision_id}`).
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/branding/{branding_id}/revisions
+func (UnimplementedHandler) ListBrandingRevisions(ctx context.Context, params ListBrandingRevisionsParams) (r ListBrandingRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3090,14 +3190,31 @@ func (UnimplementedHandler) ListEvents(ctx context.Context, params ListEventsPar
 	return r, ht.ErrNotImplemented
 }
 
+// ListFlowDefinitionRevisions implements listFlowDefinitionRevisions operation.
+//
+// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+// fixed, so there is no `sorting`.
+//
+// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+// value a release pins for `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/flow_definitions/{flow_definition_id}/revisions
+func (UnimplementedHandler) ListFlowDefinitionRevisions(ctx context.Context, params ListFlowDefinitionRevisionsParams) (r ListFlowDefinitionRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListFlowDefinitions implements listFlowDefinitions operation.
 //
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
+// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+// definition.
 //
 // GET /projects/{project_id}/flow_definitions
 func (UnimplementedHandler) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (r ListFlowDefinitionsRes, _ error) {
@@ -3366,20 +3483,36 @@ func (UnimplementedHandler) ListPlatformAdmins(ctx context.Context) (r ListPlatf
 
 // ListPlatformBranding implements listPlatformBranding operation.
 //
-// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-// first page is the newest revision.
+// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 //
-// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-// `page_token` to read the next page.
-//
-// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-// that a release pins for `kind: branding`.
+// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+// revision. Its `revision_id` is what a release pins for `kind: branding`.
 //
 // The platform's own `listBranding`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding
 func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (r ListPlatformBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPlatformBrandingRevisions implements listPlatformBrandingRevisions operation.
+//
+// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+// configurations. The order is fixed, so there is no `sorting`.
+//
+// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+// `kind: branding`; read one's configuration with `getBrandingRevision`
+// (`GET /branding/revisions/{revision_id}`).
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listBrandingRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/branding/{branding_id}/revisions
+func (UnimplementedHandler) ListPlatformBrandingRevisions(ctx context.Context, params ListPlatformBrandingRevisionsParams) (r ListPlatformBrandingRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3484,14 +3617,34 @@ func (UnimplementedHandler) ListPlatformEvents(ctx context.Context, params ListP
 	return r, ht.ErrNotImplemented
 }
 
+// ListPlatformFlowDefinitionRevisions implements listPlatformFlowDefinitionRevisions operation.
+//
+// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+// fixed, so there is no `sorting`.
+//
+// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+// value a release pins for `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listFlowDefinitionRevisions`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/flow_definitions/{flow_definition_id}/revisions
+func (UnimplementedHandler) ListPlatformFlowDefinitionRevisions(ctx context.Context, params ListPlatformFlowDefinitionRevisionsParams) (r ListPlatformFlowDefinitionRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPlatformFlowDefinitions implements listPlatformFlowDefinitions operation.
 //
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
+// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+// definition.
 //
 // The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -3576,12 +3729,31 @@ func (UnimplementedHandler) ListPlatformReleases(ctx context.Context, params Lis
 	return r, ht.ErrNotImplemented
 }
 
+// ListPlatformSchemaRevisions implements listPlatformSchemaRevisions operation.
+//
+// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+// there is no `sorting`.
+//
+// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+// a release pins for `kind: schema` and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listSchemaRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/schemas/{schema_id}/revisions
+func (UnimplementedHandler) ListPlatformSchemaRevisions(ctx context.Context, params ListPlatformSchemaRevisionsParams) (r ListPlatformSchemaRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPlatformSchemas implements listPlatformSchemas operation.
 //
-// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-// `kind`, and choose which revisions to return with `revisions`.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
-// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
 // The platform's own `listSchemas`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -3758,12 +3930,28 @@ func (UnimplementedHandler) ListReleases(ctx context.Context, params ListRelease
 	return r, ht.ErrNotImplemented
 }
 
+// ListSchemaRevisions implements listSchemaRevisions operation.
+//
+// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+// there is no `sorting`.
+//
+// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+// a release pins for `kind: schema` and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/schemas/{schema_id}/revisions
+func (UnimplementedHandler) ListSchemaRevisions(ctx context.Context, params ListSchemaRevisionsParams) (r ListSchemaRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListSchemas implements listSchemas operation.
 //
-// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-// `kind`, and choose which revisions to return with `revisions`.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
-// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
 // GET /projects/{project_id}/schemas
 func (UnimplementedHandler) ListSchemas(ctx context.Context, params ListSchemasParams) (r ListSchemasRes, _ error) {
@@ -3880,7 +4068,8 @@ func (UnimplementedHandler) PublishApplication(ctx context.Context, req *CreateA
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
 //
-// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 //
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -3947,12 +4136,11 @@ func (UnimplementedHandler) PublishConnection(ctx context.Context, req *PublishC
 // journey, such as registration, login or password reset. The body follows the flow definition schema,
 // which includes the flow's purpose, audience and steps.
 //
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
+// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+// definition's `id` and gets a new `revision_id`, the value a release pins for
+// `kind: flow_definition`. `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
@@ -4006,7 +4194,8 @@ func (UnimplementedHandler) PublishPlatformApplication(ctx context.Context, req 
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
 //
-// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 //
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -4079,12 +4268,11 @@ func (UnimplementedHandler) PublishPlatformConnection(ctx context.Context, req *
 // journey, such as registration, login or password reset. The body follows the flow definition schema,
 // which includes the flow's purpose, audience and steps.
 //
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
+// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+// definition's `id` and gets a new `revision_id`, the value a release pins for
+// `kind: flow_definition`. `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 //
 // The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -4133,13 +4321,17 @@ func (UnimplementedHandler) PublishPlatformPolicy(ctx context.Context, req Publi
 //
 // The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 // the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-// project is refused; pick another or omit it.
+// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+// without an `objectType` is a schema with one revision.
+//
+// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+// pick another or omit it.
 //
 // The platform's own `publishSchema`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -4183,13 +4375,17 @@ func (UnimplementedHandler) PublishPolicy(ctx context.Context, req PublishPolicy
 //
 // The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 // the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-// project is refused; pick another or omit it.
+// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+// without an `objectType` is a schema with one revision.
+//
+// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+// pick another or omit it.
 //
 // POST /projects/{project_id}/schemas
 func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchemaReq, params PublishSchemaParams) (r PublishSchemaRes, _ error) {
@@ -5546,8 +5742,9 @@ func (UnimplementedHandler) UpdatePlatformTeam(ctx context.Context, req *UpdateT
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -5613,8 +5810,9 @@ func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamReque
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no

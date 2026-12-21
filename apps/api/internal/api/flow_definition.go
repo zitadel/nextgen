@@ -204,8 +204,10 @@ func flowDefinitionResponse(flowDefinition *domain.FlowDefinition) *api.FlowDefi
 	steps := mapDomainStepsToAPI(flowDefinition.Steps)
 
 	return &api.FlowDefinitionResponse{
-		ID:        flowDefinition.ID,
-		ProjectID: flowDefinition.ProjectID,
+		ID: flowDefinition.ID,
+		// A stored row is one revision with its own id, so the id is the revision's too.
+		RevisionID: flowDefinition.ID,
+		ProjectID:  flowDefinition.ProjectID,
 		FlowDefinition: api.FlowDefinition{
 			Name:       flowDefinition.Name,
 			Steps:      steps,

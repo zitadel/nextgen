@@ -39,6 +39,14 @@ properties:
       revision ID. The same handle therefore names the same resource in every
       release.
     example: human-user
+  id:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: |
+      The ID of the resource `revision_id` is a revision of, shared by every
+      revision of it. Absent on pointers that do not record it.
+    example: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
   revision_id:
     type: string
     minLength: 1
@@ -46,7 +54,5 @@ properties:
     description: |
       The revision of that resource this release pins.
 
-      Not constrained to a prefixed ID. For `kind: schema` this is the schema's
-      `$id`, a URL whenever the document supplied one and otherwise a
-      generated `sch_*` value.
-    example: https://example.com/schemas/default-human-user.json
+      Not constrained to a prefixed ID: a schema revision's ID may be a URL.
+    example: schrev_01KWHF2XY6RN7F0N9WD3P2E4YN

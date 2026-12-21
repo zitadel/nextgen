@@ -10,7 +10,7 @@ post:
     A release is a snapshot of the project's configuration: it pins one
     revision of each resource it includes, and it is not tied to an origin.
     Take each `revision_id` from the operation that created the revision, for
-    example the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.
+    example the `revision_id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.
 
     Each revision must exist in the project and is recorded under the handle
     it declares. The release must be complete and consistent:

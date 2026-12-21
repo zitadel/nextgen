@@ -1,5 +1,5 @@
 type: object
-description: List of flow definitions, newest by creation time first.
+description: A page of flow definitions, each at its newest revision, newest first.
 required:
   - flow_definitions
 properties:

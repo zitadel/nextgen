@@ -21,9 +21,9 @@ properties:
     type: string
     minLength: 1
     description: |
-      The ID of the schema that defines the content of `attributes`: the `id`
-      that `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A default schema is
-      provided.
+      The schema revision that defines the content of `attributes`: the
+      `revision_id` that `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A
+      default schema is provided.
   attributes:
     type: object
     additionalProperties: true

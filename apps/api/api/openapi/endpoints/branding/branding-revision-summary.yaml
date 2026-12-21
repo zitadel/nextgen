@@ -1,15 +1,22 @@
 title: BrandingRevisionSummary
 description: |
-  A branding revision without its configuration: the shape `GET /branding`
-  returns. Read the configuration with `GET /branding/{branding_id}`.
+  A branding revision without its configuration. Read the configuration with
+  `getBrandingRevision` (`GET /branding/revisions/{revision_id}`).
 type: object
 required:
   - id
+  - revision_id
   - created_at
 properties:
   id:
     type: string
-    description: The unique identifier of this branding revision.
+    description: The branding's ID, shared by every revision of it.
+    example: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+  revision_id:
+    type: string
+    description: |
+      The ID of this revision, the value a release pins for `kind: branding`.
+    example: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM6
   created_at:
     type: string
     format: date-time

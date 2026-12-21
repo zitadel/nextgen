@@ -692,6 +692,7 @@ function csrfRefusalFor(request: Request, csrf: string | undefined): Response | 
 function flowResponse(r: FlowDefinitionRecord): GetFlowDefinition200 {
   return {
     id: r.id,
+    revision_id: r.id,
     project_id: r.projectId,
     flow_definition: {
       audience: {},
@@ -3914,6 +3915,7 @@ export function setupPlatformHandlers() {
       });
       const responseBody: PublishSchema201 = {
         id,
+        revision_id: id,
         schema: schemaBody,
         metadata: { created_at: createdAt },
       };
@@ -3956,6 +3958,7 @@ export function setupPlatformHandlers() {
       const responseBody: ListSchemas200 = {
         schemas: page.map((r) => ({
           id: r.id,
+          revision_id: r.id,
           schema: r.body,
           metadata: { created_at: r.createdAt, ...inUse },
         })),
@@ -3982,6 +3985,7 @@ export function setupPlatformHandlers() {
       }
       const responseBody: GetSchema200 = {
         id: record.id,
+        revision_id: record.id,
         schema: record.body,
         metadata: { created_at: record.createdAt },
       };

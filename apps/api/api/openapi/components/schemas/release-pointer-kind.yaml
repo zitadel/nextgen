@@ -4,8 +4,7 @@ description: |
   The kind of resource a release pointer pins.
 
   The kind is explicit, not inferred from `revision_id`, because a revision ID
-  does not always identify its kind: a schema's is its `$id`, which may be any
-  URL.
+  does not always identify its kind: a schema revision's may be any URL.
 
   `flow_definition` rather than `flow`: a release pins the definitions served
   at `/flow_definitions`, not the runtime flows at `/flows`.

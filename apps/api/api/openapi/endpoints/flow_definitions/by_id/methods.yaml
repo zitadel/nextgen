@@ -4,8 +4,10 @@ get:
   x-zitadel-availability: both
   summary: Get a flow definition by ID
   description: |
-    Returns one flow definition revision. Pass the `id` that
+    Returns a flow definition at its newest revision. Pass the `id` that
     `publishFlowDefinition` (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+    `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+    revision.
   tags:
     - Flow Definitions
   security:
@@ -17,7 +19,7 @@ get:
     - $ref: ../../../components/parameters/flow-definition-id.yaml
   responses:
     '200':
-      description: The flow definition.
+      description: The flow definition at its newest revision.
       content:
         application/json:
           schema:

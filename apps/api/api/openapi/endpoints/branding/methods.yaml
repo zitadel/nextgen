@@ -8,8 +8,9 @@ post:
     Every edit publishes a new revision. Flow responses carry the branding
     revision the request's release pins.
 
-    The `id` of the new revision is the revision ID a release pins for
-    `kind: branding`.
+    A project has one branding. Its `id` is generated on the first publish and
+    every revision shares it; each publish gets a new `revision_id`, the
+    revision ID a release pins for `kind: branding`.
 
     The `liquid_template` is validated lexically on save (size, encoding,
     banned patterns such as `<script>` tags, inline event handlers, and the
@@ -61,16 +62,15 @@ get:
   operationId: listBranding
   x-zitadel-cli: branding list
   x-zitadel-availability: both
-  summary: List branding revisions
+  summary: List branding
   description: |
-    Lists a project's branding revisions, newest first, paginated with a cursor.
-    The first entry of the first page is the newest revision.
+    Lists the project's branding at its newest revision: one entry, or none
+    before the first publish.
 
-    Every publish adds a revision, so the list grows without bound. Pass
-    `next_page_token` back as `page_token` to read the next page.
-
-    The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-    that a release pins for `kind: branding`.
+    The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+    `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the
+    second lists every revision. Its `revision_id` is what a release pins for
+    `kind: branding`.
   tags:
     - Branding
   parameters:
@@ -89,21 +89,13 @@ get:
           schema:
             $ref: list-branding-response.yaml
           examples:
-            firstPage:
-              summary: A page with more results behind it
-              value:
-                branding:
-                  - id: brnd_01KX3RG8A7F0N9WD3P2E4YM5C1
-                    created_at: '2026-07-14T09:11:00Z'
-                  - id: brnd_01KX2ZJ4B8C7F0N9WD3P2E4YM5
-                    created_at: '2026-07-02T15:40:00Z'
-                next_page_token: v1.dGhpcyBpcyBvcGFxdWU.SflKxwRJSMeKKF2QT4fw
-            lastPage:
-              summary: The last page
+            published:
+              summary: A project that has published its branding
               value:
                 branding:
                   - id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
-                    created_at: '2026-06-20T08:00:00Z'
+                    revision_id: brndrev_01KX3RG8A7F0N9WD3P2E4YM5C1
+                    created_at: '2026-07-14T09:11:00Z'
     '400':
       $ref: ../../components/responses/bad-request-response.yaml
     '401':

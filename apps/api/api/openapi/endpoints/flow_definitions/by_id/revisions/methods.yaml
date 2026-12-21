@@ -1,0 +1,49 @@
+get:
+  operationId: listFlowDefinitionRevisions
+  x-zitadel-availability: both
+  summary: List the revisions of a flow definition
+  description: |
+    Lists every revision of one flow definition, newest first, paginated with a
+    cursor. The order is fixed, so there is no `sorting`.
+
+    Every revision shares the flow definition's `id` and `name`; each has its
+    own `revision_id`, the value a release pins for `kind: flow_definition`.
+
+    The lookup is scoped to the project in `project_id`.
+  tags:
+    - Flow Definitions
+  security:
+    - oauth2:
+        - flow_definition.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/flow-definition-id.yaml
+    - $ref: ../../../../components/parameters/limit.yaml
+    - $ref: ../../../../components/parameters/page-token.yaml
+  responses:
+    '200':
+      description: A page of the flow definition's revisions.
+      content:
+        application/json:
+          schema:
+            $ref: list-flow-definition-revisions-response.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/listFlowDefinitionRevisions-forbidden.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
