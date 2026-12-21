@@ -43,6 +43,9 @@ const codeRefused = "auth.unauthenticated"
 type errorBody struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details are the refusal's details, for a refusal that has some the
+	// cell passes on (a claim's 409 names the team that holds the project).
+	Details json.RawMessage `json:"details,omitempty"`
 }
 
 // Handler serves POST /_cp/v1/authorize with authority's answers.
@@ -103,6 +106,8 @@ type Client struct {
 	now func() time.Time
 	// cache keeps answers; nil asks the platform every time.
 	cache *answerCache
+	// state is the platform's last answer about the cell itself.
+	state cellState
 }
 
 // Option configures a [Client].

@@ -217,6 +217,14 @@ type CreatePlatformUserPasskeyRegistrationParams struct {
 	UserID UserID
 }
 
+// CreateProjectParams is parameters of createProject operation.
+type CreateProjectParams struct {
+	// The cell to create the project in, one that `listResidencies` (`GET /platform/residencies`) lists.
+	// Only a person who is signed in names one; without it their team's default residency is used. A
+	// project keeps its residency: it never moves to another cell.
+	Residency OptResidencyID `json:",omitempty,omitzero"`
+}
+
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which

@@ -171,6 +171,7 @@ const (
 	ListProjectMembersOperation                      OperationName = "ListProjectMembers"
 	ListProjectPreviewsOperation                     OperationName = "ListProjectPreviews"
 	ListReleasesOperation                            OperationName = "ListReleases"
+	ListResidenciesOperation                         OperationName = "ListResidencies"
 	ListSchemasOperation                             OperationName = "ListSchemas"
 	ListUserIdentityLinksOperation                   OperationName = "ListUserIdentityLinks"
 	ListUserPasskeysOperation                        OperationName = "ListUserPasskeys"

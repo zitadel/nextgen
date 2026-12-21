@@ -15711,6 +15711,7 @@ func (*BadRequestResponse) listPoliciesRes()                    {}
 func (*BadRequestResponse) listPolicyRevisionsRes()             {}
 func (*BadRequestResponse) listProjectPreviewsRes()             {}
 func (*BadRequestResponse) listReleasesRes()                    {}
+func (*BadRequestResponse) listResidenciesRes()                 {}
 func (*BadRequestResponse) listSchemasRes()                     {}
 func (*BadRequestResponse) listUserIdentityLinksRes()           {}
 func (*BadRequestResponse) listUserPasskeysRes()                {}
@@ -33757,13 +33758,15 @@ func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
 // CreateProjectBadRequest represents sum type.
 type CreateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  CreateProjectBadRequestType
-	EvtInvalid            EvtInvalid
-	SchInvalidRequest     SchInvalidRequest
-	OriginInvalid         OriginInvalid
-	OriginPrimaryNotExact OriginPrimaryNotExact
-	ProjNameInvalid       ProjNameInvalid
-	ReqInvalid            ReqInvalid
+	Type                     CreateProjectBadRequestType
+	EvtInvalid               EvtInvalid
+	SchInvalidRequest        SchInvalidRequest
+	OriginInvalid            OriginInvalid
+	OriginPrimaryNotExact    OriginPrimaryNotExact
+	ProjNameInvalid          ProjNameInvalid
+	ProjResidencyAnonymous   ProjResidencyAnonymous
+	ProjResidencyUnsupported ProjResidencyUnsupported
+	ReqInvalid               ReqInvalid
 }
 
 // CreateProjectBadRequestType is oneOf type of CreateProjectBadRequest.
@@ -33771,12 +33774,14 @@ type CreateProjectBadRequestType string
 
 // Possible values for CreateProjectBadRequestType.
 const (
-	EvtInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "evt.invalid"
-	SchInvalidRequestCreateProjectBadRequest     CreateProjectBadRequestType = "sch.invalid_request"
-	OriginInvalidCreateProjectBadRequest         CreateProjectBadRequestType = "origin.invalid"
-	OriginPrimaryNotExactCreateProjectBadRequest CreateProjectBadRequestType = "origin.primary_not_exact"
-	ProjNameInvalidCreateProjectBadRequest       CreateProjectBadRequestType = "proj.name_invalid"
-	ReqInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "req.invalid"
+	EvtInvalidCreateProjectBadRequest               CreateProjectBadRequestType = "evt.invalid"
+	SchInvalidRequestCreateProjectBadRequest        CreateProjectBadRequestType = "sch.invalid_request"
+	OriginInvalidCreateProjectBadRequest            CreateProjectBadRequestType = "origin.invalid"
+	OriginPrimaryNotExactCreateProjectBadRequest    CreateProjectBadRequestType = "origin.primary_not_exact"
+	ProjNameInvalidCreateProjectBadRequest          CreateProjectBadRequestType = "proj.name_invalid"
+	ProjResidencyAnonymousCreateProjectBadRequest   CreateProjectBadRequestType = "proj.residency_anonymous"
+	ProjResidencyUnsupportedCreateProjectBadRequest CreateProjectBadRequestType = "proj.residency_unsupported"
+	ReqInvalidCreateProjectBadRequest               CreateProjectBadRequestType = "req.invalid"
 )
 
 // IsEvtInvalid reports whether CreateProjectBadRequest is EvtInvalid.
@@ -33802,6 +33807,16 @@ func (s CreateProjectBadRequest) IsOriginPrimaryNotExact() bool {
 // IsProjNameInvalid reports whether CreateProjectBadRequest is ProjNameInvalid.
 func (s CreateProjectBadRequest) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectBadRequest
+}
+
+// IsProjResidencyAnonymous reports whether CreateProjectBadRequest is ProjResidencyAnonymous.
+func (s CreateProjectBadRequest) IsProjResidencyAnonymous() bool {
+	return s.Type == ProjResidencyAnonymousCreateProjectBadRequest
+}
+
+// IsProjResidencyUnsupported reports whether CreateProjectBadRequest is ProjResidencyUnsupported.
+func (s CreateProjectBadRequest) IsProjResidencyUnsupported() bool {
+	return s.Type == ProjResidencyUnsupportedCreateProjectBadRequest
 }
 
 // IsReqInvalid reports whether CreateProjectBadRequest is ReqInvalid.
@@ -33911,6 +33926,48 @@ func (s CreateProjectBadRequest) GetProjNameInvalid() (v ProjNameInvalid, ok boo
 func NewProjNameInvalidCreateProjectBadRequest(v ProjNameInvalid) CreateProjectBadRequest {
 	var s CreateProjectBadRequest
 	s.SetProjNameInvalid(v)
+	return s
+}
+
+// SetProjResidencyAnonymous sets CreateProjectBadRequest to ProjResidencyAnonymous.
+func (s *CreateProjectBadRequest) SetProjResidencyAnonymous(v ProjResidencyAnonymous) {
+	s.Type = ProjResidencyAnonymousCreateProjectBadRequest
+	s.ProjResidencyAnonymous = v
+}
+
+// GetProjResidencyAnonymous returns ProjResidencyAnonymous and true boolean if CreateProjectBadRequest is ProjResidencyAnonymous.
+func (s CreateProjectBadRequest) GetProjResidencyAnonymous() (v ProjResidencyAnonymous, ok bool) {
+	if !s.IsProjResidencyAnonymous() {
+		return v, false
+	}
+	return s.ProjResidencyAnonymous, true
+}
+
+// NewProjResidencyAnonymousCreateProjectBadRequest returns new CreateProjectBadRequest from ProjResidencyAnonymous.
+func NewProjResidencyAnonymousCreateProjectBadRequest(v ProjResidencyAnonymous) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjResidencyAnonymous(v)
+	return s
+}
+
+// SetProjResidencyUnsupported sets CreateProjectBadRequest to ProjResidencyUnsupported.
+func (s *CreateProjectBadRequest) SetProjResidencyUnsupported(v ProjResidencyUnsupported) {
+	s.Type = ProjResidencyUnsupportedCreateProjectBadRequest
+	s.ProjResidencyUnsupported = v
+}
+
+// GetProjResidencyUnsupported returns ProjResidencyUnsupported and true boolean if CreateProjectBadRequest is ProjResidencyUnsupported.
+func (s CreateProjectBadRequest) GetProjResidencyUnsupported() (v ProjResidencyUnsupported, ok bool) {
+	if !s.IsProjResidencyUnsupported() {
+		return v, false
+	}
+	return s.ProjResidencyUnsupported, true
+}
+
+// NewProjResidencyUnsupportedCreateProjectBadRequest returns new CreateProjectBadRequest from ProjResidencyUnsupported.
+func NewProjResidencyUnsupportedCreateProjectBadRequest(v ProjResidencyUnsupported) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjResidencyUnsupported(v)
 	return s
 }
 
@@ -34112,6 +34169,7 @@ type CreateProjectConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type               CreateProjectConflictType
 	OriginKindConflict OriginKindConflict
+	ProjAlreadyClaimed ProjAlreadyClaimed
 }
 
 // CreateProjectConflictType is oneOf type of CreateProjectConflict.
@@ -34120,11 +34178,17 @@ type CreateProjectConflictType string
 // Possible values for CreateProjectConflictType.
 const (
 	OriginKindConflictCreateProjectConflict CreateProjectConflictType = "origin.kind_conflict"
+	ProjAlreadyClaimedCreateProjectConflict CreateProjectConflictType = "proj.already_claimed"
 )
 
 // IsOriginKindConflict reports whether CreateProjectConflict is OriginKindConflict.
 func (s CreateProjectConflict) IsOriginKindConflict() bool {
 	return s.Type == OriginKindConflictCreateProjectConflict
+}
+
+// IsProjAlreadyClaimed reports whether CreateProjectConflict is ProjAlreadyClaimed.
+func (s CreateProjectConflict) IsProjAlreadyClaimed() bool {
+	return s.Type == ProjAlreadyClaimedCreateProjectConflict
 }
 
 // SetOriginKindConflict sets CreateProjectConflict to OriginKindConflict.
@@ -34145,6 +34209,27 @@ func (s CreateProjectConflict) GetOriginKindConflict() (v OriginKindConflict, ok
 func NewOriginKindConflictCreateProjectConflict(v OriginKindConflict) CreateProjectConflict {
 	var s CreateProjectConflict
 	s.SetOriginKindConflict(v)
+	return s
+}
+
+// SetProjAlreadyClaimed sets CreateProjectConflict to ProjAlreadyClaimed.
+func (s *CreateProjectConflict) SetProjAlreadyClaimed(v ProjAlreadyClaimed) {
+	s.Type = ProjAlreadyClaimedCreateProjectConflict
+	s.ProjAlreadyClaimed = v
+}
+
+// GetProjAlreadyClaimed returns ProjAlreadyClaimed and true boolean if CreateProjectConflict is ProjAlreadyClaimed.
+func (s CreateProjectConflict) GetProjAlreadyClaimed() (v ProjAlreadyClaimed, ok bool) {
+	if !s.IsProjAlreadyClaimed() {
+		return v, false
+	}
+	return s.ProjAlreadyClaimed, true
+}
+
+// NewProjAlreadyClaimedCreateProjectConflict returns new CreateProjectConflict from ProjAlreadyClaimed.
+func NewProjAlreadyClaimedCreateProjectConflict(v ProjAlreadyClaimed) CreateProjectConflict {
+	var s CreateProjectConflict
+	s.SetProjAlreadyClaimed(v)
 	return s
 }
 
@@ -34492,6 +34577,11 @@ type CreateProjectResponse struct {
 	// The team that owns the project: the personal team of the person whose token created it. Absent when
 	// the request carried no credential, since such a project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
+	// Whether a team holds the project: `true` when `team_id` names it. `false` for a project created
+	// without a credential, and for a person's project whose claim the platform refused or could not be
+	// reached for; claim it with `createProjectClaim` (`POST /projects/{project_id}/claim/init`) and its
+	// project secret.
+	Claimed bool `json:"claimed"`
 }
 
 // GetID returns the value of ID.
@@ -34529,6 +34619,11 @@ func (s *CreateProjectResponse) GetTeamID() OptTeamID {
 	return s.TeamID
 }
 
+// GetClaimed returns the value of Claimed.
+func (s *CreateProjectResponse) GetClaimed() bool {
+	return s.Claimed
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -34562,6 +34657,11 @@ func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 // SetTeamID sets the value of TeamID.
 func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 	s.TeamID = val
+}
+
+// SetClaimed sets the value of Claimed.
+func (s *CreateProjectResponse) SetClaimed(val bool) {
+	s.Claimed = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
@@ -59226,6 +59326,7 @@ func (*InternalServerErrorResponse) listPolicyRevisionsRes()                    
 func (*InternalServerErrorResponse) listProjectMembersRes()                      {}
 func (*InternalServerErrorResponse) listProjectPreviewsRes()                     {}
 func (*InternalServerErrorResponse) listReleasesRes()                            {}
+func (*InternalServerErrorResponse) listResidenciesRes()                         {}
 func (*InternalServerErrorResponse) listSchemasRes()                             {}
 func (*InternalServerErrorResponse) listUserIdentityLinksRes()                   {}
 func (*InternalServerErrorResponse) listUserPasskeysRes()                        {}
@@ -68619,6 +68720,68 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 func (*ListReleasesResponse) listPlatformReleasesRes() {}
 func (*ListReleasesResponse) listReleasesRes()         {}
 
+// Ref: #
+type ListResidenciesResponse struct {
+	// The residencies, ordered by `id`. Empty on a server without cells, which keeps every project where
+	// it runs.
+	Residencies []Residency `json:"residencies"`
+}
+
+// GetResidencies returns the value of Residencies.
+func (s *ListResidenciesResponse) GetResidencies() []Residency {
+	return s.Residencies
+}
+
+// SetResidencies sets the value of Residencies.
+func (s *ListResidenciesResponse) SetResidencies(val []Residency) {
+	s.Residencies = val
+}
+
+func (*ListResidenciesResponse) listResidenciesRes() {}
+
+// ListResidenciesServiceUnavailable represents sum type.
+type ListResidenciesServiceUnavailable struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ListResidenciesServiceUnavailableType
+	Unavailable Unavailable
+}
+
+// ListResidenciesServiceUnavailableType is oneOf type of ListResidenciesServiceUnavailable.
+type ListResidenciesServiceUnavailableType string
+
+// Possible values for ListResidenciesServiceUnavailableType.
+const (
+	UnavailableListResidenciesServiceUnavailable ListResidenciesServiceUnavailableType = "unavailable"
+)
+
+// IsUnavailable reports whether ListResidenciesServiceUnavailable is Unavailable.
+func (s ListResidenciesServiceUnavailable) IsUnavailable() bool {
+	return s.Type == UnavailableListResidenciesServiceUnavailable
+}
+
+// SetUnavailable sets ListResidenciesServiceUnavailable to Unavailable.
+func (s *ListResidenciesServiceUnavailable) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListResidenciesServiceUnavailable
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListResidenciesServiceUnavailable is Unavailable.
+func (s ListResidenciesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListResidenciesServiceUnavailable returns new ListResidenciesServiceUnavailable from Unavailable.
+func NewUnavailableListResidenciesServiceUnavailable(v Unavailable) ListResidenciesServiceUnavailable {
+	var s ListResidenciesServiceUnavailable
+	s.SetUnavailable(v)
+	return s
+}
+
+func (*ListResidenciesServiceUnavailable) listResidenciesRes() {}
+
 // ListSchemasForbidden represents sum type.
 type ListSchemasForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69973,6 +70136,7 @@ func (*MisdirectedRequestResponse) listPolicyRevisionsRes()                     
 func (*MisdirectedRequestResponse) listProjectMembersRes()                      {}
 func (*MisdirectedRequestResponse) listProjectPreviewsRes()                     {}
 func (*MisdirectedRequestResponse) listReleasesRes()                            {}
+func (*MisdirectedRequestResponse) listResidenciesRes()                         {}
 func (*MisdirectedRequestResponse) listSchemasRes()                             {}
 func (*MisdirectedRequestResponse) listUserIdentityLinksRes()                   {}
 func (*MisdirectedRequestResponse) listUserPasskeysRes()                        {}
@@ -70522,6 +70686,7 @@ func (*NotImplementedResponse) listPolicyRevisionsRes()                     {}
 func (*NotImplementedResponse) listProjectMembersRes()                      {}
 func (*NotImplementedResponse) listProjectPreviewsRes()                     {}
 func (*NotImplementedResponse) listReleasesRes()                            {}
+func (*NotImplementedResponse) listResidenciesRes()                         {}
 func (*NotImplementedResponse) listSchemasRes()                             {}
 func (*NotImplementedResponse) listUserIdentityLinksRes()                   {}
 func (*NotImplementedResponse) listUserPasskeysRes()                        {}
@@ -86498,6 +86663,74 @@ func (o OptNilRequestAPIEventActorType) Or(d RequestAPIEventActorType) RequestAP
 	return d
 }
 
+// NewOptNilResidencyID returns new OptNilResidencyID with value set to v.
+func NewOptNilResidencyID(v ResidencyID) OptNilResidencyID {
+	return OptNilResidencyID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilResidencyID is optional nullable ResidencyID.
+type OptNilResidencyID struct {
+	Value ResidencyID
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilResidencyID was set.
+func (o OptNilResidencyID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilResidencyID) Reset() {
+	var v ResidencyID
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilResidencyID) SetTo(v ResidencyID) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilResidencyID) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilResidencyID) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ResidencyID
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilResidencyID) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilResidencyID) Get() (v ResidencyID, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilResidencyID) Or(d ResidencyID) ResidencyID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilRoleAssignmentCreatedEventActorType returns new OptNilRoleAssignmentCreatedEventActorType with value set to v.
 func NewOptNilRoleAssignmentCreatedEventActorType(v RoleAssignmentCreatedEventActorType) OptNilRoleAssignmentCreatedEventActorType {
 	return OptNilRoleAssignmentCreatedEventActorType{
@@ -90060,6 +90293,52 @@ func (o OptPreviewTTL) Or(d PreviewTTL) PreviewTTL {
 	return d
 }
 
+// NewOptProjAlreadyClaimedDetails returns new OptProjAlreadyClaimedDetails with value set to v.
+func NewOptProjAlreadyClaimedDetails(v ProjAlreadyClaimedDetails) OptProjAlreadyClaimedDetails {
+	return OptProjAlreadyClaimedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjAlreadyClaimedDetails is optional ProjAlreadyClaimedDetails.
+type OptProjAlreadyClaimedDetails struct {
+	Value ProjAlreadyClaimedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjAlreadyClaimedDetails was set.
+func (o OptProjAlreadyClaimedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjAlreadyClaimedDetails) Reset() {
+	var v ProjAlreadyClaimedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjAlreadyClaimedDetails) SetTo(v ProjAlreadyClaimedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjAlreadyClaimedDetails) Get() (v ProjAlreadyClaimedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjAlreadyClaimedDetails) Or(d ProjAlreadyClaimedDetails) ProjAlreadyClaimedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjClaimExpiredDetails returns new OptProjClaimExpiredDetails with value set to v.
 func NewOptProjClaimExpiredDetails(v ProjClaimExpiredDetails) OptProjClaimExpiredDetails {
 	return OptProjClaimExpiredDetails{
@@ -90560,6 +90839,98 @@ func (o OptProjPreviewNotLiveDetails) Get() (v ProjPreviewNotLiveDetails, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjPreviewNotLiveDetails) Or(d ProjPreviewNotLiveDetails) ProjPreviewNotLiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjResidencyAnonymousDetails returns new OptProjResidencyAnonymousDetails with value set to v.
+func NewOptProjResidencyAnonymousDetails(v ProjResidencyAnonymousDetails) OptProjResidencyAnonymousDetails {
+	return OptProjResidencyAnonymousDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjResidencyAnonymousDetails is optional ProjResidencyAnonymousDetails.
+type OptProjResidencyAnonymousDetails struct {
+	Value ProjResidencyAnonymousDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjResidencyAnonymousDetails was set.
+func (o OptProjResidencyAnonymousDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjResidencyAnonymousDetails) Reset() {
+	var v ProjResidencyAnonymousDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjResidencyAnonymousDetails) SetTo(v ProjResidencyAnonymousDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjResidencyAnonymousDetails) Get() (v ProjResidencyAnonymousDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjResidencyAnonymousDetails) Or(d ProjResidencyAnonymousDetails) ProjResidencyAnonymousDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjResidencyUnsupportedDetails returns new OptProjResidencyUnsupportedDetails with value set to v.
+func NewOptProjResidencyUnsupportedDetails(v ProjResidencyUnsupportedDetails) OptProjResidencyUnsupportedDetails {
+	return OptProjResidencyUnsupportedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjResidencyUnsupportedDetails is optional ProjResidencyUnsupportedDetails.
+type OptProjResidencyUnsupportedDetails struct {
+	Value ProjResidencyUnsupportedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjResidencyUnsupportedDetails was set.
+func (o OptProjResidencyUnsupportedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjResidencyUnsupportedDetails) Reset() {
+	var v ProjResidencyUnsupportedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjResidencyUnsupportedDetails) SetTo(v ProjResidencyUnsupportedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjResidencyUnsupportedDetails) Get() (v ProjResidencyUnsupportedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjResidencyUnsupportedDetails) Or(d ProjResidencyUnsupportedDetails) ProjResidencyUnsupportedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -91940,6 +92311,52 @@ func (o OptRequestAPIEventDelegationType) Get() (v RequestAPIEventDelegationType
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRequestAPIEventDelegationType) Or(d RequestAPIEventDelegationType) RequestAPIEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptResidencyID returns new OptResidencyID with value set to v.
+func NewOptResidencyID(v ResidencyID) OptResidencyID {
+	return OptResidencyID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptResidencyID is optional ResidencyID.
+type OptResidencyID struct {
+	Value ResidencyID
+	Set   bool
+}
+
+// IsSet returns true if OptResidencyID was set.
+func (o OptResidencyID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptResidencyID) Reset() {
+	var v ResidencyID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptResidencyID) SetTo(v ResidencyID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptResidencyID) Get() (v ResidencyID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptResidencyID) Or(d ResidencyID) ResidencyID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -103321,6 +103738,59 @@ type PreviewTTL ogenx.ISODuration
 
 // Merged schema.
 // Ref: #
+type ProjAlreadyClaimed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjAlreadyClaimedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjAlreadyClaimed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjAlreadyClaimed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjAlreadyClaimed) GetDetails() OptProjAlreadyClaimedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjAlreadyClaimed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjAlreadyClaimed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjAlreadyClaimed) SetDetails(val OptProjAlreadyClaimedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjAlreadyClaimedDetails map[string]jx.Raw
+
+func (s *ProjAlreadyClaimedDetails) init() ProjAlreadyClaimedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjClaimExpired struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -103898,6 +104368,112 @@ func (s *ProjPreviewNotLive) SetDetails(val OptProjPreviewNotLiveDetails) {
 type ProjPreviewNotLiveDetails map[string]jx.Raw
 
 func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjResidencyAnonymous struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjResidencyAnonymousDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjResidencyAnonymous) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjResidencyAnonymous) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjResidencyAnonymous) GetDetails() OptProjResidencyAnonymousDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjResidencyAnonymous) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjResidencyAnonymous) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjResidencyAnonymous) SetDetails(val OptProjResidencyAnonymousDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjResidencyAnonymousDetails map[string]jx.Raw
+
+func (s *ProjResidencyAnonymousDetails) init() ProjResidencyAnonymousDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjResidencyUnsupported struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjResidencyUnsupportedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjResidencyUnsupported) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjResidencyUnsupported) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjResidencyUnsupported) GetDetails() OptProjResidencyUnsupportedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjResidencyUnsupported) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjResidencyUnsupported) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjResidencyUnsupported) SetDetails(val OptProjResidencyUnsupportedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjResidencyUnsupportedDetails map[string]jx.Raw
+
+func (s *ProjResidencyUnsupportedDetails) init() ProjResidencyUnsupportedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -114741,6 +115317,51 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// A cell a project can be created in, named by its id ([ADR 103] §11).
+//
+// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// Ref: #
+type Residency struct {
+	ID ResidencyID `json:"id"`
+	// Where the cell keeps its projects' data, such as `eu` or `us`.
+	Jurisdiction string `json:"jurisdiction"`
+	// Whether this is the platform's built-in cell: where a person's project goes when their team names no
+	// default residency.
+	Default bool `json:"default"`
+}
+
+// GetID returns the value of ID.
+func (s *Residency) GetID() ResidencyID {
+	return s.ID
+}
+
+// GetJurisdiction returns the value of Jurisdiction.
+func (s *Residency) GetJurisdiction() string {
+	return s.Jurisdiction
+}
+
+// GetDefault returns the value of Default.
+func (s *Residency) GetDefault() bool {
+	return s.Default
+}
+
+// SetID sets the value of ID.
+func (s *Residency) SetID(val ResidencyID) {
+	s.ID = val
+}
+
+// SetJurisdiction sets the value of Jurisdiction.
+func (s *Residency) SetJurisdiction(val string) {
+	s.Jurisdiction = val
+}
+
+// SetDefault sets the value of Default.
+func (s *Residency) SetDefault(val bool) {
+	s.Default = val
+}
+
+type ResidencyID string
 
 // RevokeDelegationBadRequest represents sum type.
 type RevokeDelegationBadRequest struct {
@@ -129784,6 +130405,9 @@ func (s *TeamOwnsProjectDetails) init() TeamOwnsProjectDetails {
 // Ref: #
 type TeamPayload struct {
 	Name OptString `json:"name"`
+	// On `team.updated`, the team's new default residency, when it changed: the cell a project the team
+	// comes to hold on create goes to. Empty when it was cleared.
+	DefaultResidency OptString `json:"default_residency"`
 }
 
 // GetName returns the value of Name.
@@ -129791,9 +130415,19 @@ func (s *TeamPayload) GetName() OptString {
 	return s.Name
 }
 
+// GetDefaultResidency returns the value of DefaultResidency.
+func (s *TeamPayload) GetDefaultResidency() OptString {
+	return s.DefaultResidency
+}
+
 // SetName sets the value of Name.
 func (s *TeamPayload) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetDefaultResidency sets the value of DefaultResidency.
+func (s *TeamPayload) SetDefaultResidency(val OptString) {
+	s.DefaultResidency = val
 }
 
 // Merged schema.
@@ -129946,6 +130580,9 @@ type TeamResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	// The time when the team was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
+	// The cell a project the team comes to hold on create goes to when the create names no residency.
+	// Absent for the platform's built-in cell, and on every team of a project other than the platform's.
+	DefaultResidency OptResidencyID `json:"default_residency"`
 }
 
 // GetID returns the value of ID.
@@ -129973,6 +130610,11 @@ func (s *TeamResponse) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
 }
 
+// GetDefaultResidency returns the value of DefaultResidency.
+func (s *TeamResponse) GetDefaultResidency() OptResidencyID {
+	return s.DefaultResidency
+}
+
 // SetID sets the value of ID.
 func (s *TeamResponse) SetID(val string) {
 	s.ID = val
@@ -129996,6 +130638,11 @@ func (s *TeamResponse) SetCreatedAt(val time.Time) {
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
+}
+
+// SetDefaultResidency sets the value of DefaultResidency.
+func (s *TeamResponse) SetDefaultResidency(val OptResidencyID) {
+	s.DefaultResidency = val
 }
 
 func (*TeamResponse) createPlatformTeamRes() {}
@@ -132411,10 +133058,11 @@ func (*UpdateProjectNotFound) updateProjectRes()  {}
 // UpdateTeamBadRequest represents sum type.
 type UpdateTeamBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type            UpdateTeamBadRequestType
-	EvtInvalid      EvtInvalid
-	ReqInvalid      ReqInvalid
-	TeamNameInvalid TeamNameInvalid
+	Type                     UpdateTeamBadRequestType
+	EvtInvalid               EvtInvalid
+	ProjResidencyUnsupported ProjResidencyUnsupported
+	ReqInvalid               ReqInvalid
+	TeamNameInvalid          TeamNameInvalid
 }
 
 // UpdateTeamBadRequestType is oneOf type of UpdateTeamBadRequest.
@@ -132422,13 +133070,19 @@ type UpdateTeamBadRequestType string
 
 // Possible values for UpdateTeamBadRequestType.
 const (
-	EvtInvalidUpdateTeamBadRequest      UpdateTeamBadRequestType = "evt.invalid"
-	ReqInvalidUpdateTeamBadRequest      UpdateTeamBadRequestType = "req.invalid"
-	TeamNameInvalidUpdateTeamBadRequest UpdateTeamBadRequestType = "team.name_invalid"
+	EvtInvalidUpdateTeamBadRequest               UpdateTeamBadRequestType = "evt.invalid"
+	ProjResidencyUnsupportedUpdateTeamBadRequest UpdateTeamBadRequestType = "proj.residency_unsupported"
+	ReqInvalidUpdateTeamBadRequest               UpdateTeamBadRequestType = "req.invalid"
+	TeamNameInvalidUpdateTeamBadRequest          UpdateTeamBadRequestType = "team.name_invalid"
 )
 
 // IsEvtInvalid reports whether UpdateTeamBadRequest is EvtInvalid.
 func (s UpdateTeamBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidUpdateTeamBadRequest }
+
+// IsProjResidencyUnsupported reports whether UpdateTeamBadRequest is ProjResidencyUnsupported.
+func (s UpdateTeamBadRequest) IsProjResidencyUnsupported() bool {
+	return s.Type == ProjResidencyUnsupportedUpdateTeamBadRequest
+}
 
 // IsReqInvalid reports whether UpdateTeamBadRequest is ReqInvalid.
 func (s UpdateTeamBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidUpdateTeamBadRequest }
@@ -132456,6 +133110,27 @@ func (s UpdateTeamBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidUpdateTeamBadRequest(v EvtInvalid) UpdateTeamBadRequest {
 	var s UpdateTeamBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetProjResidencyUnsupported sets UpdateTeamBadRequest to ProjResidencyUnsupported.
+func (s *UpdateTeamBadRequest) SetProjResidencyUnsupported(v ProjResidencyUnsupported) {
+	s.Type = ProjResidencyUnsupportedUpdateTeamBadRequest
+	s.ProjResidencyUnsupported = v
+}
+
+// GetProjResidencyUnsupported returns ProjResidencyUnsupported and true boolean if UpdateTeamBadRequest is ProjResidencyUnsupported.
+func (s UpdateTeamBadRequest) GetProjResidencyUnsupported() (v ProjResidencyUnsupported, ok bool) {
+	if !s.IsProjResidencyUnsupported() {
+		return v, false
+	}
+	return s.ProjResidencyUnsupported, true
+}
+
+// NewProjResidencyUnsupportedUpdateTeamBadRequest returns new UpdateTeamBadRequest from ProjResidencyUnsupported.
+func NewProjResidencyUnsupportedUpdateTeamBadRequest(v ProjResidencyUnsupported) UpdateTeamBadRequest {
+	var s UpdateTeamBadRequest
+	s.SetProjResidencyUnsupported(v)
 	return s
 }
 
@@ -132752,6 +133427,10 @@ func (*UpdateTeamNotFound) updateTeamRes()         {}
 type UpdateTeamRequest struct {
 	// The new name of the team. Must be unique within the project, ignoring case.
 	Name OptString `json:"name"`
+	// The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's
+	// built-in cell. Only a team of the platform project has one (`400 proj.residency_unsupported`), and
+	// an unknown cell is `400 proj.residency_unknown`.
+	DefaultResidency OptNilResidencyID `json:"default_residency"`
 }
 
 // GetName returns the value of Name.
@@ -132759,9 +133438,19 @@ func (s *UpdateTeamRequest) GetName() OptString {
 	return s.Name
 }
 
+// GetDefaultResidency returns the value of DefaultResidency.
+func (s *UpdateTeamRequest) GetDefaultResidency() OptNilResidencyID {
+	return s.DefaultResidency
+}
+
 // SetName sets the value of Name.
 func (s *UpdateTeamRequest) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetDefaultResidency sets the value of DefaultResidency.
+func (s *UpdateTeamRequest) SetDefaultResidency(val OptNilResidencyID) {
+	s.DefaultResidency = val
 }
 
 // UpdateUserBadRequest represents sum type.

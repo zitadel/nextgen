@@ -158,7 +158,7 @@ func TestProjectSecretIsRevocable(t *testing.T) {
 
 	created, err := client.CreateProject(t.Context(), &api.CreateProjectRequest{
 		Name: helpers.ProjectName(),
-	})
+	}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	require.IsType(t, &api.CreateProjectResponse{}, created, helpers.MustMarshal(t, created))
 	project := created.(*api.CreateProjectResponse)

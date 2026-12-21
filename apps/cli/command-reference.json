@@ -1207,6 +1207,12 @@
           "helpGroup": "OPTIONAL FIELD"
         },
         {
+          "name": "default-residency",
+          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",
@@ -6396,6 +6402,12 @@
         {
           "name": "name",
           "description": "The new name of the team.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "default-residency",
+          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },

@@ -280,6 +280,44 @@ func TestTeamStatements_UpdateTeam(t *testing.T) {
 	})
 }
 
+// ADR 103 §11: a team keeps the cell a project it comes to hold on create
+// goes to, set, read back with the team, and cleared.
+func TestTeamStatements_SetTeamDefaultResidency(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		teamID := uniqueTeamID(t)
+		team := newTestTeam(projectID, teamID)
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+		assert.Empty(t, team.DefaultResidency, "a new team names none: the built-in cell")
+
+		set := &domain.Team{ProjectID: projectID, ID: teamID, DefaultResidency: "us1"}
+		require.NoError(t, d.stmts.SetTeamDefaultResidency(t.Context(), set))
+		assert.Equal(t, "us1", set.DefaultResidency)
+		assert.Equal(t, team.Name, set.Name, "the whole team is read back")
+		assert.Equal(t, domain.TeamStatusActive, set.Status)
+
+		stored, err := d.stmts.GetTeamByID(t.Context(), projectID, teamID)
+		require.NoError(t, err)
+		assert.Equal(t, "us1", stored.DefaultResidency)
+
+		renamed := &domain.Team{ProjectID: projectID, ID: teamID, Name: "renamed " + teamID}
+		require.NoError(t, d.stmts.UpdateTeam(t.Context(), renamed))
+		assert.Equal(t, "us1", renamed.DefaultResidency, "a rename keeps the residency")
+
+		cleared := &domain.Team{ProjectID: projectID, ID: teamID}
+		require.NoError(t, d.stmts.SetTeamDefaultResidency(t.Context(), cleared))
+		assert.Empty(t, cleared.DefaultResidency)
+		stored, err = d.stmts.GetTeamByID(t.Context(), projectID, teamID)
+		require.NoError(t, err)
+		assert.Empty(t, stored.DefaultResidency)
+
+		_, err = d.stmts.DeactivateTeam(t.Context(), projectID, teamID)
+		require.NoError(t, err)
+		err = d.stmts.SetTeamDefaultResidency(t.Context(), &domain.Team{ProjectID: projectID, ID: teamID, DefaultResidency: "us1"})
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "only an active team is changed")
+	})
+}
+
 func TestTeamStatements_Deactivate(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)

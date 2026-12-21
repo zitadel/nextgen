@@ -41,7 +41,10 @@ type operationCoverage struct {
 var apiCoverage = map[string]operationCoverage{
 	"createProject": {
 		sends: []string{"name", "seed_defaults"},
-		skips: map[string]string{"origins": "zitadel_project_origin manages the origins"},
+		skips: map[string]string{
+			"origins":    "zitadel_project_origin manages the origins",
+			"?residency": "a cell of a deployment with cells takes it from a person; the provider creates where it is pointed",
+		},
 	},
 	"updateProject": {
 		sends: []string{
@@ -103,8 +106,11 @@ var apiCoverage = map[string]operationCoverage{
 		},
 	},
 	"createTeam": {sends: []string{"name"}},
-	"updateTeam": {sends: []string{"name"}},
-	"getTeam":    {},
+	"updateTeam": {
+		sends: []string{"name"},
+		skips: map[string]string{"default_residency": "only a team of the platform keeps one; the provider manages a project's teams"},
+	},
+	"getTeam": {},
 	"queryTeams": {
 		sends: []string{"filter", "filter.field", "filter.operation", "filter.value"},
 		skips: map[string]string{

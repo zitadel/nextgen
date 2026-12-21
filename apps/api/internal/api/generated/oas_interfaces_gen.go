@@ -833,6 +833,10 @@ type ListReleasesRes interface {
 	listReleasesRes()
 }
 
+type ListResidenciesRes interface {
+	listResidenciesRes()
+}
+
 type ListSchemasRes interface {
 	listSchemasRes()
 }

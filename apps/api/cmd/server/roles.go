@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	slogctx "github.com/veqryn/slog-context"
@@ -148,6 +149,56 @@ func startCell(ctx context.Context, cellID, platformURL string, keys *service.Ce
 		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setOutbox)
 	}
 	return client, nil
+}
+
+// platformClaimer completes claims on the platform through the cell's
+// client, which exists only once the cell has joined, after the services are
+// built (ADR 103 §11).
+type platformClaimer struct {
+	client atomic.Pointer[cphttp.Client]
+}
+
+var _ service.PlatformClaimer = (*platformClaimer)(nil)
+
+func (p *platformClaimer) set(client *cphttp.Client) { p.client.Store(client) }
+
+// CompleteClaim implements [service.PlatformClaimer].
+func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
+	client := p.client.Load()
+	if client == nil {
+		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
+	}
+	return client.CompleteClaim(ctx, req)
+}
+
+// TakesNewProjects implements [api.CellGate]: before the cell joined, it
+// takes every project, as it does when the platform cannot say.
+func (p *platformClaimer) TakesNewProjects(ctx context.Context) (bool, []string, error) {
+	client := p.client.Load()
+	if client == nil {
+		return true, nil, nil
+	}
+	return client.TakesNewProjects(ctx)
+}
+
+// ForgetProject implements [service.PlatformClaimer].
+func (p *platformClaimer) ForgetProject(projectID string) {
+	if client := p.client.Load(); client != nil {
+		client.ForgetProject(projectID)
+	}
+}
+
+// cellPlacement is where a server of cfg's role creates projects (ADR 103
+// §11): an `all` server keeps every one where it runs; a cell, the
+// platform's built-in one included, creates those of its own residency.
+func cellPlacement(cfg Config, gate api.CellGate) api.CellPlacement {
+	switch cfg.Role {
+	case RolePlatform:
+		return api.CellPlacement{Self: cfg.Cell.ID, Builtin: cfg.Cell.ID, Gate: gate}
+	case RoleCell:
+		return api.CellPlacement{Self: cfg.Cell.ID, Gate: gate}
+	}
+	return api.CellPlacement{}
 }
 
 // observeWith is the request ID, the access log and panic recovery: the

@@ -112,7 +112,7 @@ func TestCreateProject_StampsActorSlot(t *testing.T) {
 	ctx := audit.WithActorSlot(t.Context())
 	ctx = middleware.WithRequestIDContext(ctx, "req_create")
 
-	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"})
+	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	got, ok := res.(*api.CreateProjectResponse)
 	require.True(t, ok)
@@ -153,7 +153,7 @@ func TestCreateProject_APersonsTokenOwnsIt(t *testing.T) {
 		Limited:       true,
 	})
 
-	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"})
+	res, err := h.CreateProject(ctx, &api.CreateProjectRequest{Name: "Acme"}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	got, ok := res.(*api.CreateProjectResponse)
 	require.True(t, ok)

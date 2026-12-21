@@ -132,6 +132,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"ListPlatformAdmins":  {classPlatformAdmin, "only a platform admin lists the platform admins (ADR 098 §3)"},
 	"CreatePlatformAdmin": {classPlatformAdmin, "only a platform admin, from their own console session signed in within 15 minutes, makes another (ADR 098 §3)"},
 	"DeletePlatformAdmin": {classPlatformAdmin, "only a platform admin, from their own console session signed in within 15 minutes, ends one (ADR 098 §3)"},
+	"ListResidencies":     {classPublic, "lists the cells a project can be created in, before anyone signs in (ADR 103 §11)"},
 	"ListCells":           {classPlatformAdmin, "only a platform admin lists the cells (ADR 103 §7, the class of ADR 098 §3)"},
 	"CreateCell":          {classPlatformAdmin, "only a platform admin, from their own console session signed in within 15 minutes, adds a cell (ADR 103 §7, the class of ADR 098 §3)"},
 

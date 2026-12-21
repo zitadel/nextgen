@@ -1,0 +1,13 @@
+type: object
+title: ListResidenciesResponse
+additionalProperties: false
+required:
+  - residencies
+properties:
+  residencies:
+    type: array
+    description: |
+      The residencies, ordered by `id`. Empty on a server without cells,
+      which keeps every project where it runs.
+    items:
+      $ref: residency.yaml

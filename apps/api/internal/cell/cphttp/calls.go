@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/cell"
@@ -31,6 +32,9 @@ type CellCalls interface {
 	DeleteProject(ctx context.Context, cellID string, deletion cell.ProjectDeletion) error
 	// StoreEvents stores request.api events of platform people.
 	StoreEvents(ctx context.Context, cellID string, events []cell.Event) error
+	// CellState is the calling cell's state and the cells new projects are
+	// created in.
+	CellState(ctx context.Context, cellID string) (*cell.CellStateResponse, error)
 }
 
 // placedAuthorizeHandler is /_cp/v1/authorize on the platform: it answers
@@ -159,6 +163,22 @@ func (h deletionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeNoContent(w)
 }
 
+type cellStateHandler struct{ cells CellCalls }
+
+func (h cellStateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	caller, _ := CallingCell(r.Context())
+	var empty struct{}
+	if !decode(w, r, &empty) {
+		return
+	}
+	state, err := h.cells.CellState(r.Context(), caller)
+	if err != nil {
+		writeCallError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
 type eventsHandler struct{ cells CellCalls }
 
 func (h eventsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -196,12 +216,22 @@ func writeCallError(w http.ResponseWriter, err error) {
 	case domain.ErrRequestInvalid().Code:
 		writeFault(w, err)
 	case domain.ErrProjectAlreadyClaimed().Code:
-		writeError(w, http.StatusConflict, e.Code, e.Message)
+		writeRefusal(w, http.StatusConflict, e)
 	case domain.ErrTeamNotFound().Code, domain.ErrProjectNotFound().Code:
 		writeError(w, http.StatusNotFound, e.Code, e.Message)
 	default:
-		writeError(w, http.StatusForbidden, e.Code, e.Message)
+		writeRefusal(w, http.StatusForbidden, e)
 	}
+}
+
+// writeRefusal answers e with status, its details included, which the cell
+// passes on to its caller (claimRefusal).
+func writeRefusal(w http.ResponseWriter, status int, e domain.Error) {
+	body := errorBody{Code: e.Code, Message: e.Message}
+	if e.Details != nil {
+		body.Details, _ = json.Marshal(e.Details)
+	}
+	writeJSON(w, status, body)
 }
 
 func writeNoContent(w http.ResponseWriter) {
@@ -216,6 +246,7 @@ type CallError struct {
 	Status  int
 	Code    string
 	Message string
+	Details json.RawMessage
 }
 
 func (e *CallError) Error() string {
@@ -246,7 +277,7 @@ func (c *Client) call(ctx context.Context, timeout time.Duration, path string, v
 		if status == http.StatusUnauthorized && e.Code == codeRefused {
 			return fmt.Errorf("%w (%s)", cell.ErrRefused, e.Message)
 		}
-		return &CallError{Status: status, Code: e.Code, Message: e.Message}
+		return &CallError{Status: status, Code: e.Code, Message: e.Message, Details: e.Details}
 	}
 	return unavailable(fmt.Errorf("the platform answered %d", status))
 }
@@ -256,13 +287,42 @@ func (c *Client) call(ctx context.Context, timeout time.Duration, path string, v
 const callTimeout = 10 * time.Second
 
 // CompleteClaim asks the platform to record the claim of req's project for
-// the person req's credential stands for (ADR 103 §11).
+// the person req's credential stands for (ADR 103 §11). A refused credential
+// is cell.ErrRefused; the platform's refusal of the claim is the domain
+// error it answered with (claimRefusal); a platform that does not answer is
+// domain.ErrPlatformUnavailable.
 func (c *Client) CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
 	var done cell.ClaimCompleteResponse
 	if err := c.call(ctx, callTimeout, cell.PathClaimComplete, req, &done); err != nil {
+		if refused, ok := errors.AsType[*CallError](err); ok {
+			return nil, claimRefusal(refused)
+		}
 		return nil, err
 	}
 	return &done, nil
+}
+
+// claimRefusal is the domain error of the platform's refusal of a claim, as
+// the cell answers it: the codes the platform refuses a claim of the
+// person's personal team with (CellCallService.CompleteClaim). Any other is
+// a server fault: the cell sent what the platform could not take (a cell
+// names no team, which alone refuses with team.not_found or
+// platform.permission_denied).
+func claimRefusal(e *CallError) error {
+	switch e.Code {
+	case domain.ErrProjectAlreadyClaimed().Code:
+		var details domain.ClaimConflictDetails
+		_ = json.Unmarshal(e.Details, &details)
+		// The cell's own dashboard URL replaces the platform's.
+		return domain.ErrProjectAlreadyClaimed().WithDetails(domain.ClaimConflictDetails{TeamID: details.TeamID})
+	case domain.ErrClaimNoPersonalTeam().Code:
+		return domain.ErrClaimNoPersonalTeam()
+	case domain.ErrPersonalTeamNotActive("").Code:
+		var details domain.PersonalTeamNotActiveDetails
+		_ = json.Unmarshal(e.Details, &details)
+		return domain.ErrPersonalTeamNotActive(details.MembershipStatus)
+	}
+	return domain.ErrInternal(e).WithMessage("the platform refused the claim")
 }
 
 // SendSummary sends a project's summary.
@@ -282,4 +342,42 @@ func (c *Client) SendEvents(ctx context.Context, events []cell.Event) error {
 
 func projectPath(pattern, projectID string) string {
 	return strings.Replace(pattern, "{project_id}", projectID, 1)
+}
+
+// cellStateFor is how long a cell keeps the platform's answer about its own
+// state: a cell set draining stops taking new projects within it.
+const cellStateFor = 10 * time.Second
+
+// cellState is the platform's last answer about the cell itself.
+type cellState struct {
+	mu     sync.Mutex
+	answer *cell.CellStateResponse
+	at     time.Time
+}
+
+// TakesNewProjects reports whether the platform still has the cell take new
+// projects (ADR 103 §11): it is active. residencies are the cells the
+// platform creates new projects in. The answer is kept [cellStateFor]; when
+// the platform cannot answer, the last answer stands, however old, and a
+// cell that never got one takes projects, as an outage of the platform
+// stops no create of a project nobody holds yet: takes is then true, and err
+// the platform's failure, for the caller to log. A platform that refuses the
+// cell's assertion (a retired cell) is a no.
+func (c *Client) TakesNewProjects(ctx context.Context) (takes bool, residencies []string, err error) {
+	c.state.mu.Lock()
+	defer c.state.mu.Unlock()
+	now := c.now()
+	if c.state.answer == nil || now.Sub(c.state.at) >= cellStateFor {
+		var answer cell.CellStateResponse
+		err := c.call(ctx, c.timeout, cell.PathCellState, struct{}{}, &answer)
+		switch refused, isCallError := errors.AsType[*CallError](err); {
+		case err == nil:
+			c.state.answer, c.state.at = &answer, now
+		case isCallError && refused.Status == http.StatusUnauthorized && refused.Code == cell.ErrCodeAssertionRefused:
+			return false, nil, nil
+		case c.state.answer == nil:
+			return true, nil, err
+		}
+	}
+	return c.state.answer.State == cell.CellActive, c.state.answer.Residencies, nil
 }

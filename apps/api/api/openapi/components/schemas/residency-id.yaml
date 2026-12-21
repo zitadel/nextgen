@@ -1,0 +1,7 @@
+type: string
+description: |
+  A residency: the id of the cell a project's data is kept in, such as
+  `eu1` or `us1`. `listResidencies` lists the ones a project can be created in.
+pattern: '^[a-z][a-z0-9]{1,15}$'
+x-zitadel-pattern-message: 'must be a cell ID: 2 to 16 lowercase letters or digits, starting with a letter'
+example: eu1

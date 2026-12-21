@@ -5,10 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/origin-kind_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/proj-already_claimed.yaml'
       discriminator:
         propertyName: code
         mapping:
           origin.kind_conflict: '../../../components/schemas/errors/origin-kind_conflict.yaml'
+          proj.already_claimed: '../../../components/schemas/errors/proj-already_claimed.yaml'
     examples:
       origin.kind_conflict:
         $ref: '../../../components/examples/errors/origin-kind_conflict.yaml'
+      proj.already_claimed:
+        $ref: '../../../components/examples/errors/proj-already_claimed.yaml'

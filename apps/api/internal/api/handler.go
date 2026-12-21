@@ -50,6 +50,9 @@ type Handler struct {
 	// one. Empty means the deployment has none, so claim/complete rejects every
 	// session.
 	platformProjectID string
+	// placement says where this server creates projects (see
+	// WithCellPlacement); the zero value keeps every project here.
+	placement CellPlacement
 	// root is the deployment's root account (see WithRootAccount); the zero
 	// value is none.
 	root domain.RootAccount

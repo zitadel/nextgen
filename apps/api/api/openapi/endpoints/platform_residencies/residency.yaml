@@ -1,0 +1,22 @@
+type: object
+title: Residency
+description: |
+  A cell a project can be created in, named by its id
+  ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §11).
+additionalProperties: false
+required:
+  - id
+  - jurisdiction
+  - default
+properties:
+  id:
+    $ref: ../../components/schemas/residency-id.yaml
+  jurisdiction:
+    type: string
+    description: Where the cell keeps its projects' data, such as `eu` or `us`.
+    example: eu
+  default:
+    type: boolean
+    description: |
+      Whether this is the platform's built-in cell: where a person's project
+      goes when their team names no default residency.

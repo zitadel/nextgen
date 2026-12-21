@@ -3324,6 +3324,55 @@
         }
       }
     },
+    "/platform/residencies": {
+      "get": {
+        "operationId": "listResidencies",
+        "x-zitadel-availability": "platform",
+        "summary": "List the residencies",
+        "description": "Lists the residencies a project can be created in: the deployment's\nactive cells, each with its id and jurisdiction, ordered by id\n([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §11).\n\nA person who is signed in names one as `residency` on `createProject`\n(`POST /projects`), or keeps one as their team's `default_residency`.\nThe residency marked `default` is the platform's built-in cell, where a\nproject goes when neither names one. A server without cells lists none.\n\nThe request needs no credential, so the console and the CLI can offer\nthe choice before anyone has signed in.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The residencies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-residencies-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/listResidencies-service-unavailable"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/platform/teams/{team_id}/memberships/{user_id}/role": {
       "get": {
         "operationId": "getPlatformTeamRole",
@@ -4681,7 +4730,7 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nIn a deployment with cells, the project is created in a cell and claimed\non the platform. A person names the cell with `residency`, or their\npersonal team's default residency is used, or the platform's built-in\ncell when it names none. A cell that is not that one answers\n`421 cell.misdirected` naming the right cell. A residency that names no\ncell a project can be created in is `400 proj.residency_unknown`, and one\non a server without cells is `400 proj.residency_unsupported`. When the\nplatform refuses the person's credential, the project is not kept and the\nanswer is `401`. When the platform refuses the claim for another reason,\nor cannot be reached, the project is kept unclaimed and `claimed` is\n`false`: claim it later with its project secret.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project. Such a create names no residency\n(`400 proj.residency_anonymous`): it is created in the cell it reaches,\nthe nearest one.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
@@ -4691,6 +4740,11 @@
             "oauth2": [
               "project.write"
             ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/residency-query"
           }
         ],
         "requestBody": {
@@ -29971,6 +30025,13 @@
         ],
         "example": "active"
       },
+      "residency-id": {
+        "type": "string",
+        "description": "A residency: the id of the cell a project's data is kept in, such as\n`eu1` or `us1`. `listResidencies` lists the ones a project can be created in.\n",
+        "pattern": "^[a-z][a-z0-9]{1,15}$",
+        "x-zitadel-pattern-message": "must be a cell ID: 2 to 16 lowercase letters or digits, starting with a letter",
+        "example": "eu1"
+      },
       "team-response": {
         "type": "object",
         "description": "Details of a team.",
@@ -30002,6 +30063,10 @@
             "type": "string",
             "format": "date-time",
             "description": "The time when the team was last updated."
+          },
+          "default_residency": {
+            "$ref": "#/components/schemas/residency-id",
+            "description": "The cell a project the team comes to hold on create goes to when the\ncreate names no residency. Absent for the platform's built-in cell,\nand on every team of a project other than the platform's.\n"
           }
         }
       },
@@ -32500,6 +32565,48 @@
             ]
           }
         ]
+      },
+      "residency": {
+        "type": "object",
+        "title": "Residency",
+        "description": "A cell a project can be created in, named by its id\n([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §11).\n",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "jurisdiction",
+          "default"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/residency-id"
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "Where the cell keeps its projects' data, such as `eu` or `us`.",
+            "example": "eu"
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Whether this is the platform's built-in cell: where a person's project\ngoes when their team names no default residency.\n"
+          }
+        }
+      },
+      "list-residencies-response": {
+        "type": "object",
+        "title": "ListResidenciesResponse",
+        "additionalProperties": false,
+        "required": [
+          "residencies"
+        ],
+        "properties": {
+          "residencies": {
+            "type": "array",
+            "description": "The residencies, ordered by `id`. Empty on a server without cells,\nwhich keeps every project where it runs.\n",
+            "items": {
+              "$ref": "#/components/schemas/residency"
+            }
+          }
+        }
       },
       "team-role": {
         "title": "TeamRole",
@@ -35332,7 +35439,8 @@
           "project_secret",
           "preview_secret",
           "origins",
-          "created_at"
+          "created_at",
+          "claimed"
         ],
         "properties": {
           "id": {
@@ -35366,6 +35474,10 @@
           "team_id": {
             "$ref": "#/components/schemas/team-id",
             "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+          },
+          "claimed": {
+            "type": "boolean",
+            "description": "Whether a team holds the project: `true` when `team_id` names it.\n`false` for a project created without a credential, and for a\nperson's project whose claim the platform refused or could not be\nreached for; claim it with `createProjectClaim`\n(`POST /projects/{project_id}/claim/init`) and its project secret.\n"
           }
         }
       },
@@ -35449,6 +35561,46 @@
           }
         ]
       },
+      "proj-residency_anonymous": {
+        "description": "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in.\n\nError code: proj.residency_anonymous\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.residency_anonymous"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-residency_unsupported": {
+        "description": "This server keeps every project where it runs and takes no residency.\n\nError code: proj.residency_unsupported\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.residency_unsupported"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "claim-no_personal_team": {
         "description": "The user has no active personal team in the platform project.\n\nError code: claim.no_personal_team\n",
         "allOf": [
@@ -35501,6 +35653,26 @@
               "code": {
                 "type": "string",
                 "const": "origin.kind_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-already_claimed": {
+        "description": "The project is already claimed by a team\n\nError code: proj.already_claimed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.already_claimed"
               }
             },
             "required": [
@@ -35963,26 +36135,6 @@
               "code": {
                 "type": "string",
                 "const": "claim_challenge.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "proj-already_claimed": {
-        "description": "The project is already claimed by a team\n\nError code: proj.already_claimed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.already_claimed"
               }
             },
             "required": [
@@ -37912,6 +38064,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "default_residency": {
+            "description": "The team's new default residency: a cell `listResidencies` lists, or\n`null` for the platform's built-in cell. Only a team of the platform\nproject has one (`400 proj.residency_unsupported`), and an unknown cell\nis `400 proj.residency_unknown`.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/residency-id"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -45535,6 +45698,10 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "default_residency": {
+            "type": "string",
+            "description": "On `team.updated`, the team's new default residency, when it changed:\nthe cell a project the team comes to hold on create goes to. Empty when\nit was cleared.\n"
           }
         }
       },
@@ -47872,6 +48039,20 @@
           "message": "The project name is invalid. Expected a non-empty string."
         }
       },
+      "proj-residency_anonymous": {
+        "summary": "proj.residency_anonymous",
+        "value": {
+          "code": "proj.residency_anonymous",
+          "message": "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in."
+        }
+      },
+      "proj-residency_unsupported": {
+        "summary": "proj.residency_unsupported",
+        "value": {
+          "code": "proj.residency_unsupported",
+          "message": "This server keeps every project where it runs and takes no residency."
+        }
+      },
       "claim-no_personal_team": {
         "summary": "claim.no_personal_team",
         "value": {
@@ -47891,6 +48072,13 @@
         "value": {
           "code": "origin.kind_conflict",
           "message": "origin: the pattern is already stored with a different kind"
+        }
+      },
+      "proj-already_claimed": {
+        "summary": "proj.already_claimed",
+        "value": {
+          "code": "proj.already_claimed",
+          "message": "the project is already claimed by a team"
         }
       },
       "proj-permission_denied": {
@@ -52520,6 +52708,31 @@
           }
         }
       },
+      "listResidencies-service-unavailable": {
+        "description": "Service Unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
       "getPlatformTeamRole-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -54667,6 +54880,12 @@
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-residency_anonymous"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-residency_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -54678,6 +54897,8 @@
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "origin.primary_not_exact": "#/components/schemas/origin-primary_not_exact",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.residency_anonymous": "#/components/schemas/proj-residency_anonymous",
+                  "proj.residency_unsupported": "#/components/schemas/proj-residency_unsupported",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -54697,6 +54918,12 @@
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
+              },
+              "proj.residency_anonymous": {
+                "$ref": "#/components/examples/proj-residency_anonymous"
+              },
+              "proj.residency_unsupported": {
+                "$ref": "#/components/examples/proj-residency_unsupported"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -54752,18 +54979,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/origin-kind_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-already_claimed"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "origin.kind_conflict": "#/components/schemas/origin-kind_conflict"
+                  "origin.kind_conflict": "#/components/schemas/origin-kind_conflict",
+                  "proj.already_claimed": "#/components/schemas/proj-already_claimed"
                 }
               }
             },
             "examples": {
               "origin.kind_conflict": {
                 "$ref": "#/components/examples/origin-kind_conflict"
+              },
+              "proj.already_claimed": {
+                "$ref": "#/components/examples/proj-already_claimed"
               }
             }
           }
@@ -57633,6 +57867,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-residency_unsupported"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -57643,6 +57880,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "proj.residency_unsupported": "#/components/schemas/proj-residency_unsupported",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "team.name_invalid": "#/components/schemas/team-name_invalid"
                 }
@@ -57651,6 +57889,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "proj.residency_unsupported": {
+                "$ref": "#/components/examples/proj-residency_unsupported"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -63087,6 +63328,16 @@
           "type": "string",
           "example": "01HXYZ123ABC"
         }
+      },
+      "residency-query": {
+        "name": "residency",
+        "in": "query",
+        "required": false,
+        "description": "The cell to create the project in, one that `listResidencies`\n(`GET /platform/residencies`) lists. Only a person who is signed in names\none; without it their team's default residency is used. A project keeps\nits residency: it never moves to another cell.\n",
+        "schema": {
+          "$ref": "#/components/schemas/residency-id"
+        },
+        "example": "eu1"
       },
       "challenge-id-query": {
         "name": "challenge_id",
