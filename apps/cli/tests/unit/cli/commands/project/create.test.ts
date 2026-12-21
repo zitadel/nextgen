@@ -194,6 +194,7 @@ async function createOn(
       code?: string;
       message?: string;
       hint?: string;
+      next_commands?: string[];
       details?: Record<string, unknown>;
       data: { project_id: string; team_id?: string; files: string[]; next_commands: string[] };
       warnings?: string[];
@@ -922,7 +923,10 @@ describe("project create", () => {
         message: `Your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
       });
       expect(envelope.hint).toContain("project.write on the consent page");
-      expect(JSON.stringify(envelope)).toContain("--anonymous");
+      expect(envelope.next_commands).toEqual([
+        expectedPublicCliCommand(`login --server ${SERVER} --cwd ${dir}`),
+        expect.stringContaining("--anonymous"),
+      ]);
     });
 
     it("says the sign-in ended, and offers --anonymous, rather than create nothing silently", async ({
@@ -944,7 +948,10 @@ describe("project create", () => {
         code: "E_AUTH",
         message: `Your sign-in at ${SERVER} ended, so no project was created`,
       });
-      expect(JSON.stringify(envelope)).toContain("--anonymous");
+      expect(envelope.next_commands).toEqual([
+        expectedPublicCliCommand(`login --server ${SERVER} --cwd ${dir}`),
+        expect.stringContaining("--anonymous"),
+      ]);
       expect(authorizations).toEqual([]);
     });
   });

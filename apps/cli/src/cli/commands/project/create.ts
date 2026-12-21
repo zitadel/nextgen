@@ -80,7 +80,7 @@ const SIGN_IN_SCOPE_REFUSAL = {
   message: "Your sign-in does not hold the project.write scope, so {server} created no project",
   hint: "Run `zitadel login` in a terminal again and tick project.write on the consent page, or pass --anonymous to create the project with no owner and claim it later. A personal access token cannot hold a scope the sign-in that creates it lacks.",
   details: { server: "{server}", scope: "project.write" },
-  next: [{ id: "login" }, "{retry}"],
+  next: ["{login}", "{retry}"],
 } as const satisfies Refusal;
 
 /** How a create is refused whose sign-in ended before it could be sent. */
@@ -89,7 +89,7 @@ const SIGN_IN_ENDED_REFUSAL = {
   message: "Your sign-in at {server} ended, so no project was created",
   hint: "The project is created as you with your sign-in. Run `zitadel login` in a terminal again, or pass --anonymous to create the project with no owner and claim it later.",
   details: { server: "{server}" },
-  next: [{ id: "login" }, "{retry}"],
+  next: ["{login}", "{retry}"],
 } as const satisfies Refusal;
 
 /** How a create is refused whose person has no personal team yet. */
@@ -261,7 +261,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const owner = await this.ownerToken(flags.anonymous).catch(async (error: unknown) => {
       if (error instanceof SignInError && error.reason === "sign-in-ended") {
         const retry = await this.again("project:create", { with: { anonymous: true } });
-        throw refusalError(SIGN_IN_ENDED_REFUSAL, { server }, { retry });
+        const login = { id: "login", flags: { server } } as const;
+        throw refusalError(SIGN_IN_ENDED_REFUSAL, { server }, { login, retry });
       }
       throw error;
     });
@@ -424,7 +425,11 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       case "auth.scope_insufficient":
         return owner.via === "ZITADEL_TOKEN"
           ? refusalError(OWNER_SCOPE_REFUSAL, { server }, { retry })
-          : refusalError(SIGN_IN_SCOPE_REFUSAL, { server }, { retry });
+          : refusalError(
+              SIGN_IN_SCOPE_REFUSAL,
+              { server },
+              { login: { id: "login", flags: { server } }, retry },
+            );
       case "claim.no_personal_team":
         return refusalError(OWNER_WITHOUT_TEAM_REFUSAL, { server, credential }, { retry });
       default:
