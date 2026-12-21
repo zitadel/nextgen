@@ -1404,6 +1404,9 @@
                         "host": {
                             "type": "string"
                         },
+                        "password": {
+                            "type": "string"
+                        },
                         "passwordRef": {
                             "type": "object",
                             "properties": {
@@ -1462,7 +1465,8 @@
                         "user": {
                             "type": "string"
                         }
-                    }
+                    },
+                    "additionalProperties": false
                 },
                 "events": {
                     "type": "object",

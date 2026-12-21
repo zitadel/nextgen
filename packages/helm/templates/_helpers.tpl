@@ -301,6 +301,10 @@ hostname, else empty (the server's own default applies).
 {{- .Values.zitadel.publicBase }}
 {{- else if and .Values.ingress.enabled .Values.ingress.hostname }}
 {{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) (tpl .Values.ingress.hostname .) }}
+{{- else if and .Values.httpRoute.enabled .Values.httpRoute.hostnames }}
+{{- printf "https://%s" (first .Values.httpRoute.hostnames) }}
+{{- else if and .Values.route.enabled .Values.route.host }}
+{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.route.tls))) .Values.route.host }}
 {{- end }}
 {{- end }}
 

@@ -3,12 +3,107 @@ package smoke_test_test
 import (
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
 	"github.com/onsi/gomega"
 
 	"github.com/zitadel/nextgen/packages/helm/tests/assert"
 	setup "github.com/zitadel/nextgen/packages/helm/tests/smoke/support"
 	"github.com/zitadel/nextgen/packages/helm/tests/support"
 )
+
+func TestConfigMapRefusals(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name      string
+		setValues map[string]string
+		message   string
+	}{
+		{
+			name: "password-with-dsn-ref",
+			setValues: map[string]string{
+				"zitadel.database.password":    "pw",
+				"zitadel.database.dsnRef.name": "dsn",
+			},
+			message: "zitadel.database.password has no effect with zitadel.database.dsnRef",
+		},
+		{
+			name: "client-cert-without-key",
+			setValues: map[string]string{
+				"zitadel.database.host":                   "db",
+				"zitadel.database.tls.clientCertRef.name": "certs",
+			},
+			message: "a client certificate needs its key",
+		},
+		{
+			name: "misspelled-database-key",
+			setValues: map[string]string{
+				"zitadel.database.hots": "db",
+			},
+			message: "additional properties",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := helm.RenderTemplateE(
+				t,
+				&helm.Options{SetValues: tc.setValues},
+				setup.ChartPath(t),
+				"refusal",
+				[]string{"templates/configmap.yaml"},
+			)
+
+			gomega.NewWithT(t).Expect(err).To(gomega.MatchError(gomega.ContainSubstring(tc.message)))
+		})
+	}
+}
+
+func TestConfigMapPublicBase(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name      string
+		setValues map[string]string
+		want      string
+	}{
+		{
+			name: "from-http-route",
+			setValues: map[string]string{
+				"httpRoute.enabled":      "true",
+				"httpRoute.hostnames[0]": "id.example.com",
+			},
+			want: "public_base: https://id.example.com",
+		},
+		{
+			name: "from-route-with-tls",
+			setValues: map[string]string{
+				"route.enabled":         "true",
+				"route.host":            "id.example.com",
+				"route.tls.termination": "edge",
+			},
+			want: "public_base: https://id.example.com",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			out := helm.RenderTemplate(
+				t,
+				&helm.Options{SetValues: tc.setValues},
+				setup.ChartPath(t),
+				"publicbase",
+				[]string{"templates/configmap.yaml"},
+			)
+
+			gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(tc.want))
+		})
+	}
+}
 
 func TestConfigMapMatrix(t *testing.T) {
 	t.Parallel()

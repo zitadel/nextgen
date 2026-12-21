@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.2.1](https://img.shields.io/badge/Version-0.2.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -190,8 +190,8 @@ These are not garbage collected by `helm uninstall`. To remove them, which also 
 
 ```bash
 helm uninstall my-zitadel
-kubectl delete job,secret,configmap,serviceaccount \
-  --selector app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
+kubectl delete job,secret,configmap,serviceaccount -n <namespace> \
+  --selector app.kubernetes.io/instance=my-zitadel,app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
 ```
 
 ## Requirements
@@ -523,6 +523,7 @@ Kubernetes: `>= 1.30.0-0`
 | zitadel.database.dsnRef.key | string | `"dsn"` |  |
 | zitadel.database.dsnRef.name | string | `""` |  |
 | zitadel.database.host | string | `""` |  |
+| zitadel.database.password | string | `""` |  |
 | zitadel.database.passwordRef.key | string | `"password"` |  |
 | zitadel.database.passwordRef.name | string | `""` |  |
 | zitadel.database.port | int | `5432` |  |

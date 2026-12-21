@@ -191,8 +191,8 @@ These are not garbage collected by `helm uninstall`. To remove them, which also 
 
 ```bash
 helm uninstall my-zitadel
-kubectl delete job,secret,configmap,serviceaccount \
-  --selector app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
+kubectl delete job,secret,configmap,serviceaccount -n <namespace> \
+  --selector app.kubernetes.io/instance=my-zitadel,app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
 ```
 
 {{ template "chart.requirementsSection" . }}

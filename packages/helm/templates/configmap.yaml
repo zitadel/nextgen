@@ -7,6 +7,12 @@
 {{- if and .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name }}
 {{- fail "set zitadel.database.host or zitadel.database.dsnRef, not both" }}
 {{- end }}
+{{- if and .Values.zitadel.database.password .Values.zitadel.database.dsnRef.name }}
+{{- fail "zitadel.database.password has no effect with zitadel.database.dsnRef: put the password in the connection string Secret" }}
+{{- end }}
+{{- if ne (empty .Values.zitadel.database.tls.clientCertRef.name) (empty .Values.zitadel.database.tls.clientKeyRef.name) }}
+{{- fail "set zitadel.database.tls.clientCertRef and zitadel.database.tls.clientKeyRef together: a client certificate needs its key" }}
+{{- end }}
 {{- if and (include "zitadel.standalone" .) (or (gt (int .Values.deployment.replicas) 1) .Values.autoscaling.enabled) }}
 {{- fail "without an external database the server keeps a SQLite file and runs one replica: set zitadel.database.host or zitadel.database.dsnRef to scale out" }}
 {{- end }}
