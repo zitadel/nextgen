@@ -1391,19 +1391,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * @returns Whether the browser was sent to `target`.
    */
   private navigateTo(target: string): boolean {
-    let url: URL | undefined;
+    let allowed = false;
     try {
-      url = new URL(target, document.baseURI);
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
     } catch {
-      url = undefined;
+      allowed = false;
     }
-    if (url?.protocol !== "http:" && url?.protocol !== "https:") {
+    if (!allowed) {
       emit(this, "zitadel-flow-error", {
         message: "Refused to navigate: the target URL must use http or https.",
       });
       return false;
     }
-    window.location.assign(url.href);
+    window.location.assign(target);
     return true;
   }
 

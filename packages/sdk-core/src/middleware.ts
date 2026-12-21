@@ -12,7 +12,7 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
-import { isLocalPath } from "@zitadel/api/runtime/redirect";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -147,13 +147,6 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
 }
 
 /**
- * The name of the query parameter that carries the path of a signed-out request to the login page.
- *
- * The `<zitadel-login>` widget reads it and returns there after sign-in.
- */
-const RETURN_PATH_PARAM = "next";
-
-/**
  * Builds the address that a signed-out request for a protected route is redirected to.
  *
  * The result is the login path with the requested path and query string in the `next` parameter, so
@@ -182,17 +175,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
   // A copy made from the whole URL, never the caller's `search`: SvelteKit
   // makes `search` throw on the request event's URL while it prerenders.
   const requested = new URL(requestUrl);
-  const query = requested.search
-    .slice(1)
-    .split("&")
-    .filter((pair) => !new URLSearchParams(pair).has(RETURN_PATH_PARAM))
-    .join("&");
-  const loginUrl = new URL(loginPath, requested);
-  loginUrl.searchParams.set(
-    RETURN_PATH_PARAM,
-    query === "" ? requested.pathname : `${requested.pathname}?${query}`,
-  );
-  return loginUrl;
+  return assertLoginPath(loginPath).withNext(LocalPath.of(requested, requested)).on(requested);
 }
 
 /**
@@ -205,6 +188,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param optionName - The name of the option that holds the path, for the error message.
+ * @returns The path, as a `LocalPath`.
  * @throws When the path is not a relative path that starts with a single `/`.
  *
  * @example
@@ -214,14 +198,16 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  *
  * @internal
  */
-export function assertLoginPath(loginPath: string, optionName = "loginPath"): void {
-  if (!isLocalPath(loginPath)) {
+export function assertLoginPath(loginPath: string, optionName = "loginPath"): LocalPath {
+  const path = LocalPath.parse(loginPath);
+  if (path === undefined) {
     throw new Error(
       `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
         `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
         `would allow open-redirect attacks.`,
     );
   }
+  return path;
 }
 
 /**
@@ -2748,11 +2734,6 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const login = loginRedirectUrl(loginPath, requested);
-  if (login.pathname.startsWith("//")) {
-    throw new Error(
-      `[zitadel] loginPath must stay on the origin of the request. Received: "${loginPath}".`,
-    );
-  }
   const requestedPage =
     requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
       ? requested.pathname.slice(basePath.length) || "/"

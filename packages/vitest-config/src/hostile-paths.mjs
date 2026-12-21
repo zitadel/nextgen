@@ -42,7 +42,7 @@ export const LOCAL_PATHS = [
   ["a trailing slash", "/login/", "/login/"],
   ["a query and a fragment", "/admin/users?tab=roles#top", "/admin/users?tab=roles#top"],
   ["an encoded slash pair", "/%2F%2Fevil.example", "/%2F%2Fevil.example"],
-  ["a URL in the query", "/login?next=//evil.example", "/login?next=//evil.example"],
+  ["a URL in the query", "/login?return=//evil.example", "/login?return=//evil.example"],
   ["a URL in the fragment", "/dashboard#//evil.example", "/dashboard#//evil.example"],
 ];
 

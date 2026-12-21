@@ -2228,13 +2228,13 @@ describe("resolveSession", () => {
 });
 
 describe("the middleware module's imports", () => {
-  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+  it("takes nothing from @zitadel/api but its dependency-free base-url and localpath modules", () => {
     const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
     const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
       return match[1];
     });
 
-    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url", "@zitadel/api/runtime/localpath"]);
   });
 
   it("does not import the config module, which loads the generated API client", () => {

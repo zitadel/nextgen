@@ -1,7 +1,6 @@
-import { isLocalPath } from "@zitadel/api/runtime/redirect";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
 
 import { ZitadelRuntimeError } from "../runtime-error.js";
-import { sameOriginPath } from "../sign-in.js";
 import { type ZitadelSessionSnapshot, sessionStore } from "./session-store.js";
 import { onPage } from "./store.js";
 
@@ -298,14 +297,15 @@ export function guardPath(url: string): string {
  * @returns The value.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is anything else.
  */
-function routerPath(name: "loginPath" | "redirectTo", value: string): string {
-  if (!isLocalPath(value)) {
+function routerPath(name: "loginPath" | "redirectTo", value: string): LocalPath {
+  const path = LocalPath.parse(value);
+  if (path === undefined) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
     );
   }
-  return value;
+  return path;
 }
 
 /**
@@ -421,7 +421,8 @@ async function decideSignedIn(
       "signedIn() does not support hash routing, because the sign-in component returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
     );
   }
-  const loginPath = routerPath("loginPath", options.loginPath ?? "/login");
+  const loginRoute = routerPath("loginPath", options.loginPath ?? "/login");
+  const loginPath = loginRoute.toString();
   const key = `signedIn:${loginPath}`;
   const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
     return rereadsHeldAnswer("signedIn", status, chain?.signedOut ?? false);
@@ -439,17 +440,10 @@ async function decideSignedIn(
         `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
       );
     }
-    const page = new URL(navigation.href ?? url, origin);
-    if (page.searchParams.has("next")) {
-      page.searchParams.delete("next");
-    }
-    const next = sameOriginPath(page, origin);
-    if (next !== undefined) {
-      login.searchParams.set("next", next);
-    }
+    const next = LocalPath.of(new URL(navigation.href ?? url, origin), origin);
     return {
       action: "redirect",
-      to: `${login.pathname}${login.search}${login.hash}`,
+      to: loginRoute.withNext(next).toString(),
       chain: extend(navigation, key, true),
     };
   }
@@ -472,7 +466,7 @@ async function decideSignedOut(
   if (navigation.server ?? !onPage()) {
     return { action: "open" };
   }
-  const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/");
+  const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/").toString();
   const { origin } = window.location;
   const key = `signedOut:${redirectTo}`;
   if (

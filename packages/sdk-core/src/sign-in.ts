@@ -1,4 +1,4 @@
-import { resolveLocalPath } from "@zitadel/api/runtime/redirect";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -43,36 +43,6 @@ export interface ZitadelSignInOptions {
 }
 
 /**
- * A URL as a path with its query and fragment, when it is on `origin`.
- *
- * A path that starts with two slashes is refused, because a browser reads it as another host.
- * `<zitadel-login>` checks `next` again when it reads it.
- *
- * @param url - The URL to read.
- * @param origin - The origin of the app, such as `document.location.origin`.
- * @returns The path, query and fragment, or `undefined` when the URL is on another origin.
- *
- * @example
- * ```ts
- * sameOriginPath(new URL("/reports?tab=open", "https://app.example.com"), "https://app.example.com");
- * // "/reports?tab=open"
- * ```
- *
- * @internal
- */
-export function sameOriginPath(url: URL, origin: string): string | undefined {
-  const path = `${url.pathname}${url.search}${url.hash}`;
-  return url.origin === origin && !path.startsWith("//") ? path : undefined;
-}
-
-/**
- * `value` as a path on `page`'s origin, or `undefined` when it is anything else.
- */
-function pathOn(value: string, page: string): string | undefined {
-  return resolveLocalPath(value, page);
-}
-
-/**
  * The error for an option that is not a path on the app's origin.
  */
 function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRuntimeError {
@@ -114,19 +84,18 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const page = window.location.href;
-  const loginPath = pathOn(options.loginPath || DEFAULT_LOGIN_PATH, page);
-  if (loginPath === undefined) {
+  const login = LocalPath.of(options.loginPath || DEFAULT_LOGIN_PATH, page);
+  if (login === undefined) {
     throw refused("loginPath", "/login");
   }
 
-  const url = new URL(loginPath, page);
+  let next: LocalPath | undefined;
   if (options.redirectTo) {
-    const path = pathOn(options.redirectTo, page);
-    if (path === undefined) {
+    next = LocalPath.of(options.redirectTo, page);
+    if (next === undefined) {
       throw refused("redirectTo", "/reports");
     }
-    url.searchParams.set("next", path);
   }
 
-  window.location.href = url.href;
+  login.withNext(next).go();
 }
