@@ -72,8 +72,6 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
 const NOT_CALLED: Readonly<Record<string, string>> = {
   deleteMyPasskey: "the end user's own passkey, on their own session cookie",
   updateMyPasskey: "the end user's own passkey, renamed on their own session cookie",
-  createMyPasskeyRegistration: "the end user's own passkey, added on their own session cookie",
-  completeMyPasskeyRegistration: "the end user's own passkey, added on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   queryProjects:
