@@ -64,6 +64,7 @@ import {
   clearSession,
   csrfRefusal,
   csrfTokenOf,
+  currentSession,
   noSession,
   refuseForProject,
   signedInUser,
@@ -677,11 +678,24 @@ export function createSelfHandlers(): SelfHandlers {
       return listed(ListMyTeamsResponse, "teams", teams, query.data);
     }),
 
-    // A session cookie may end its own session, or another one of the person's. A request with a
-    // bearer, or the `me` path, belongs to the platform handlers, so this one falls through.
+    // A session cookie may end its own session, or another one of the person's. The `me` path, and
+    // a bearer with no session seeded, belong to the platform handlers, so this one falls through.
+    // A bearer next to a session cookie is a browser sending the project's publishable key, which
+    // carries no session scope, and the server answers it `403`.
     http.delete("*/projects/:project_id/sessions/:session_id", ({ params, request }) => {
-      if (params.session_id === "me" || (request.headers.get("authorization") ?? "") !== "") {
+      if (params.session_id === "me") {
         return undefined;
+      }
+      if ((request.headers.get("authorization") ?? "") !== "") {
+        return currentSession() === null
+          ? undefined
+          : HttpResponse.json(
+              {
+                code: "sess.permission_denied",
+                message: "session: requires a session scope bound to the project",
+              },
+              { status: 403, headers: PRIVATE },
+            );
       }
       const access = writeAccess(request, String(params.project_id));
       if (!access.ok) {

@@ -6072,6 +6072,19 @@ describe("api-mock self-scoped user endpoints", () => {
     expect(after.sessions).toHaveLength(1);
   });
 
+  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 sess.permission_denied", async () => {
+    signIn();
+    const session = currentSession();
+    const res = await fetch(`${API}/projects/${PROJECT}/sessions/${session?.session_id}`, {
+      method: "DELETE",
+      headers: { ...csrf(), authorization: "Bearer pk_probe" },
+    });
+    expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
+      status: 403,
+      code: "sess.permission_denied",
+    });
+  });
+
   test("DELETE sessions/{id} answers an unknown session 404 and a missing CSRF token 403", async () => {
     signIn();
     const unknown = await fetch(
