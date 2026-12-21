@@ -34,7 +34,7 @@ import { fetchTeamUsers, type TeamUserRelation, type TeamUsersPage } from "@/fea
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import { UserIdCell, UserIdentityCell } from "@/features/users/components/user-cells";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { type LifecycleOwner, type TeamUserRow, toTeamUserRow } from "../model";
+import { type LifecycleOwner, type TeamUserRow, toTeamUserRow } from "@/features/teams/model";
 import { AddMemberDialog } from "./add-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 

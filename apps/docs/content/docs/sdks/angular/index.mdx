@@ -213,6 +213,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`injectMyAccessTokens`](/docs/sdks/angular/hooks/inject-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`injectMyTeams`](/docs/sdks/angular/hooks/inject-my-teams) reads the teams the signed-in user belongs to.
 
+`injectMyProfile`, `injectMySessions`, `injectMyPasskeys`, `injectMyConsents` and `injectMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
+
 ## Services
 
 `ZitadelSessionService` and `ZitadelUserService` are the same read as injectable services, for resolvers and your own services. Both are provided in root, so you register nothing. Each has the signals `status`, `error` and `isRefreshing`, the signal `session` or `user`, and the methods `refresh()` and `settled()`.
@@ -252,7 +254,7 @@ If your app renders on the server, `signedIn()` needs Angular's server routing. 
 
 A guard decides what the router shows. Your API must still authorize each request.
 
-`signedIn()` needs path routing. With `withHashLocation()` it throws, because the sign-in widget cannot return to a page named in the URL fragment.
+Use path routing; hash routing is not supported. With `withHashLocation()`, `signedIn()` throws.
 
 ## How requests reach Zitadel
 

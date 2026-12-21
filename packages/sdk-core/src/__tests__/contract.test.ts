@@ -10,16 +10,18 @@ import { beforeAll, describe, expect, it } from "vitest";
 const PACKAGES_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 
 /**
- * The directories of the thirteen SDKs the guards below iterate over.
+ * The directories of the fifteen SDKs the guards below iterate over.
  */
 const EXPECTED_SDK_DIRS = [
   "sdk-angular",
+  "sdk-astro",
   "sdk-core",
   "sdk-next",
   "sdk-nuxt",
   "sdk-qwik",
   "sdk-qwik-router",
   "sdk-react",
+  "sdk-remix",
   "sdk-solid",
   "sdk-solid-start",
   "sdk-svelte",
@@ -71,10 +73,12 @@ describe("widget loading ↔ SDK packages", () => {
   const sdkDirs = readdirSync(packagesDir).filter((dir) => dir.startsWith("sdk-"));
   const WIDGET_SDKS = [
     "sdk-angular",
+    "sdk-astro",
     "sdk-next",
     "sdk-nuxt",
     "sdk-qwik",
     "sdk-react",
+    "sdk-remix",
     "sdk-solid",
     "sdk-svelte",
     "sdk-tanstack-start",
@@ -219,8 +223,8 @@ describe("SDK READMEs ↔ opening structure", () => {
     return { title, sections };
   };
 
-  it("covers all twelve framework SDKs", () => {
-    expect(readmeDirs).toHaveLength(12);
+  it("covers all fourteen framework SDKs", () => {
+    expect(readmeDirs).toHaveLength(14);
   });
 
   // The TypeScript floor is stated once, in packages/AGENTS.md; every README links it
@@ -334,6 +338,8 @@ describe("client SDK entries ↔ @zitadel/components", () => {
     ["sdk-next", "sdk-next/src/client.ts"],
     ["sdk-nuxt", "sdk-nuxt/src/index.ts"],
     ["sdk-tanstack-start", "sdk-tanstack-start/src/components.tsx"],
+    ["sdk-astro", "sdk-astro/src/components.ts"],
+    ["sdk-remix", "sdk-remix/src/components.ts"],
   ];
 
   it.each(ENTRIES)("%s registers the elements and re-exports no element class", (_sdk, path) => {
@@ -440,12 +446,14 @@ describe("edge project declarations", () => {
     const configs = [
       "components",
       "sdk-angular",
+      "sdk-astro",
       "sdk-core",
       "sdk-next",
       "sdk-nuxt",
       "sdk-qwik",
       "sdk-qwik-router",
       "sdk-react",
+      "sdk-remix",
       "sdk-solid",
       "sdk-solid-start",
       "sdk-svelte",
@@ -495,6 +503,7 @@ const EARLY_EVENT_SPECS = [
   "sdk-angular/src/__tests__/lib/components.test.ts",
   "sdk-svelte/src/__tests__/index.test.ts",
   "sdk-solid/src/__tests__/index.hydrate.test.tsx",
+  "sdk-remix/src/__tests__/widgets.hydrate.test.tsx",
 ] as const;
 
 /**
@@ -532,6 +541,8 @@ describe("a flow that finishes before the callbacks attach", () => {
         !dir.startsWith("sdk-") ||
         // sdk-core depends on the components for the session and renders no widget.
         dir === "sdk-core" ||
+        // sdk-astro registers the elements and has no wrapper, so it has no callbacks to attach.
+        dir === "sdk-astro" ||
         !existsSync(`${packagesDir}${dir}/package.json`)
       ) {
         return false;
@@ -570,6 +581,8 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/middleware.test.ts",
         "sdk-nuxt/src/__tests__/server/middleware.test.ts",
         "sdk-sveltekit/src/__tests__/handle.test.ts",
+        "sdk-astro/src/__tests__/middleware.test.ts",
+        "sdk-remix/src/__tests__/middleware.test.ts",
         "sdk-solid-start/src/__tests__/middleware.test.ts",
         "sdk-qwik-router/src/__tests__/request-handler.test.ts",
         "sdk-tanstack-start/src/__tests__/middleware.test.ts",
@@ -578,6 +591,8 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/middleware.edge.test.ts",
         "sdk-nuxt/src/__tests__/server/middleware.edge.test.ts",
         "sdk-sveltekit/src/__tests__/handle.edge.test.ts",
+        "sdk-astro/src/__tests__/middleware.edge.test.ts",
+        "sdk-remix/src/__tests__/middleware.edge.test.ts",
         "sdk-solid-start/src/__tests__/middleware.edge.test.ts",
         "sdk-qwik-router/src/__tests__/request-handler.edge.test.ts",
         "sdk-tanstack-start/src/__tests__/middleware.edge.test.ts",
@@ -586,6 +601,8 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-next/src/__tests__/client.test.ts",
         "sdk-nuxt/src/__tests__/client.test.ts",
         "sdk-sveltekit/src/__tests__/client.test.ts",
+        "sdk-astro/src/__tests__/client.test.ts",
+        "sdk-remix/src/__tests__/client.test.ts",
         "sdk-qwik-router/src/__tests__/client.test.ts",
         "sdk-solid-start/src/__tests__/client.test.ts",
         "sdk-tanstack-start/src/__tests__/client.test.ts",
@@ -600,6 +617,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-solid/src/__tests__/index.edge.test.tsx",
         "sdk-qwik/src/__tests__/index.edge.test.tsx",
         "sdk-next/src/__tests__/client.edge.test.ts",
+        "sdk-remix/src/__tests__/widgets.edge.test.tsx",
       ],
       // `@zitadel/sdk-next/client` renders no widget: Next renders through the
       // React SDK's components, which sdk-react's own edge spec covers.
@@ -610,6 +628,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.edge.test.ts",
         "sdk-solid/src/__tests__/index.edge.test.tsx",
         "sdk-qwik/src/__tests__/index.edge.test.tsx",
+        "sdk-remix/src/__tests__/widgets.edge.test.tsx",
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
@@ -618,6 +637,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       // Angular's component tag already is the element that carries the standard
       // attributes, so its wrapper forwards none and runs neither of the two
@@ -628,6 +648,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       "describeSessionComponents(": [
         "sdk-react/src/__tests__/index.test.tsx",
@@ -636,6 +657,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.test.ts",
         "sdk-solid/src/__tests__/index.test.tsx",
         "sdk-qwik/src/__tests__/index.test.tsx",
+        "sdk-remix/src/__tests__/widgets.test.tsx",
       ],
       "describeSessionComponentsServerRender(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
@@ -644,6 +666,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+        "sdk-remix/src/__tests__/widgets.ssr.test.tsx",
       ],
       "describeSharedConfigHelpers(": [
         "sdk-react/src/__tests__/index.test.tsx",
@@ -659,6 +682,7 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-svelte/src/__tests__/index.test.ts",
         "sdk-solid/src/__tests__/index.test.tsx",
         "sdk-qwik/src/__tests__/index.test.tsx",
+        "sdk-remix/src/__tests__/widgets.test.tsx",
       ],
     },
   };
@@ -1031,7 +1055,7 @@ describe("published SDK packages ↔ their contents", () => {
 /**
  * The cases every server SDK writes out in its own middleware test.
  *
- * Each block below sits in the middleware test of all six server SDKs, and the text must be the
+ * Each block below sits in the middleware test of all eight server SDKs, and the text must be the
  * same in every one. A copy that drifts means one SDK checks something its siblings do not.
  */
 describe("server SDK middleware tests ↔ the blocks they share", () => {
@@ -1039,6 +1063,8 @@ describe("server SDK middleware tests ↔ the blocks they share", () => {
     "sdk-next/src/__tests__/middleware.test.ts",
     "sdk-nuxt/src/__tests__/server/middleware.test.ts",
     "sdk-sveltekit/src/__tests__/handle.test.ts",
+    "sdk-astro/src/__tests__/middleware.test.ts",
+    "sdk-remix/src/__tests__/middleware.test.ts",
     "sdk-qwik-router/src/__tests__/request-handler.test.ts",
     "sdk-solid-start/src/__tests__/middleware.test.ts",
     "sdk-tanstack-start/src/__tests__/middleware.test.ts",
@@ -1107,8 +1133,8 @@ describe("server SDK sources ↔ the default backend URL", () => {
     });
   };
 
-  it("finds the six server SDKs", () => {
-    expect(serverSdks).toHaveLength(6);
+  it("finds the eight server SDKs", () => {
+    expect(serverSdks).toHaveLength(8);
   });
 
   it.each(serverSdks)("%s falls back to http://localhost:8080 and no other address", (dir) => {

@@ -26,6 +26,7 @@ import { test as base } from "vitest";
 
 import { clearBranding } from "./branding.js";
 import { setupMockHandlers, type MockHandle } from "./handlers.js";
+import { withSelfHandlers } from "./self-handlers.js";
 import { clearPasskey } from "./passkey.js";
 import { clearTerminalResume } from "./resumed-flow.js";
 import { clearSession } from "./session.js";
@@ -119,7 +120,7 @@ export const test = base.extend<MockFixtures & MockFileFixtures>({
   ],
   mock: [
     async ({ worker }, use) => {
-      const handle = setupMockHandlers();
+      const handle = withSelfHandlers(setupMockHandlers());
       clearOverlays();
       worker.resetHandlers(...handle.handlers);
       await use(handle);

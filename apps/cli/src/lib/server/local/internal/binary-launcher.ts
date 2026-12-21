@@ -11,7 +11,7 @@ import { execa } from "execa";
 import pWaitFor from "p-wait-for";
 
 import { errorMessage } from "@/lib/errors";
-import { LocalServerError } from "../local-server-error";
+import { LocalServerError } from "@/lib/server/local/local-server-error";
 import { isErrno } from "@/lib/errno";
 import { File, Folder } from "@/lib/folder";
 import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
