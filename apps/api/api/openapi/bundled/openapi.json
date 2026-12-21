@@ -5084,7 +5084,7 @@
             }
           },
           "403": {
-            "description": "The session user has no active personal team in the platform project,\nthe project developers sign in to when they claim. So there is no team\nto attach the claimed project to. Two codes carry this.\n`claim.no_personal_team` means no membership at all. It clears itself,\nbecause the next sign-in provisions a team.\n`claim.personal_team_not_active` means the membership exists but is not\nactive, so provisioning will not clear it. What will depends on\n`membership_status` in the details. The details object is otherwise\nuntyped, so the values to expect are listed here.\n\n  * `removed` — the membership was withdrawn, by deactivating either the\n    team or the user. A user deactivation cascades to that user's\n    memberships without touching their teams, so the team may well still\n    be active: what unblocks the claim is restoring the user's access,\n    not necessarily the team.\n  * `inactive` — the membership is suspended.\n  * `pending` — an invitation the user has not accepted yet.\n\n`auth.csrf_invalid` is the third code: the request came from another\nsite, or did not carry the session's `X-Zitadel-CSRF` token (see the\n`sessionCookie` scheme). It is refused before the claim is looked at.\nSend the token with the request.\n",
+            "description": "The session user has no active personal team in the platform project,\nthe project developers sign in to when they claim. So there is no team\nto attach the claimed project to. Two codes carry this.\n`claim.no_personal_team` means no membership at all. It clears itself,\nbecause the next sign-in provisions a team.\n`claim.personal_team_not_active` means the membership exists but is not\nactive, so provisioning will not clear it. What will depends on\n`membership_status` in the details. The details object is otherwise\nuntyped, so the values to expect are listed here.\n\n  * `removed` — the membership was withdrawn, by deactivating either the\n    team or the user. A user deactivation cascades to that user's\n    memberships without touching their teams, so the team may well still\n    be active: what unblocks the claim is restoring the user's access,\n    not necessarily the team.\n  * `inactive` — the membership is suspended.\n  * `pending` — an invitation the user has not accepted yet.\n\n`auth.csrf_invalid` is the third code: the request came from another\nsite, or did not carry the session's `X-Zitadel-CSRF` token (see the\n`sessionCookie` scheme). It is refused before the claim is looked at.\nSend the token with the request.\n\n`auth.project_mismatch` is the fourth: the session cookie was sealed by\nanother project than the path names, neither this one nor the\nplatform project, so it is refused before it is read (ADR 103 §5).\nSign in to the platform project.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -5097,6 +5097,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/auth-csrf_invalid"
+                    },
+                    {
+                      "$ref": "#/components/schemas/auth-project_mismatch"
                     }
                   ],
                   "discriminator": {
@@ -5104,7 +5107,8 @@
                     "mapping": {
                       "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
                       "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
-                      "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid"
+                      "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                      "auth.project_mismatch": "#/components/schemas/auth-project_mismatch"
                     }
                   }
                 }

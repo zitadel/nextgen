@@ -10,7 +10,6 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/nextgen/internal/crypto"
-	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
 const (
@@ -155,7 +154,7 @@ func (k *EncryptionKey) Crypter(kek crypto.Crypter) (crypto.Crypter, error) {
 	}
 	switch k.Algorithm {
 	case jose.A256GCM:
-		return op.NewAES256GCMCrypto(key, k.ID), nil
+		return NewProjectCrypter(key, k.ID, k.ProjectID), nil
 	default:
 		return nil, ErrSupportedEncryptionAlgorithm(k.Algorithm)
 	}

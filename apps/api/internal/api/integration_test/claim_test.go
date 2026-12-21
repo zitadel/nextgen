@@ -77,14 +77,26 @@ func platformSessionCookie(t *testing.T, userID string) *http.Cookie {
 // ownSessionUser signs a new user into a home project of the test's own,
 // instead of the shared platform project, so the user, its team, the session
 // and its token go when the project is deleted at the end of the test
-// (internal/AGENTS.md). A session reaches other projects through grants alone,
-// so which project it is homed in does not change what these tests pin.
+// (internal/AGENTS.md). Such a session acts on its home project only: on any
+// other project's path it is refused before it is read (ADR 103 §5), so a
+// test of grants on another project signs in with platformSessionUser.
 func ownSessionUser(t *testing.T) (home *domain.Project, userID string, cookie *http.Cookie) {
 	t.Helper()
 	home, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	userID, _ = harness.CreateUserOwnedByTeam(t, home.ID)
 	return home, userID, sessionCookieIn(t, home, userID)
+}
+
+// platformSessionUser signs a new person of the platform project in, the only
+// principals a grant on another project names (ADR 053 §2), and deletes them
+// and their personal team when the test ends: the platform project outlives
+// the test (internal/AGENTS.md).
+func platformSessionUser(t *testing.T) (userID string, cookie *http.Cookie) {
+	t.Helper()
+	userID = harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
+	cleanupPlatformUserAndTeam(t, userID)
+	return userID, platformSessionCookie(t, userID)
 }
 
 // sessionCookieIn signs the user into project through the harness's

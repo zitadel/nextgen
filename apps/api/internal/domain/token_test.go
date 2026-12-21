@@ -129,7 +129,7 @@ func TestParseAndValidateToken(t *testing.T) {
 	t.Parallel()
 
 	const kid = "enc_key_01JAAAAAAAAAAAAAAAAAAAAAAA"
-	crypter := op.NewAES256GCMCrypto([32]byte{1}, kid)
+	crypter := domain.NewProjectCrypter([32]byte{1}, kid, "proj_1")
 
 	t.Run("decrypts a token sealed by a stored key", func(t *testing.T) {
 		t.Parallel()
@@ -144,6 +144,40 @@ func TestParseAndValidateToken(t *testing.T) {
 			})
 		require.NoError(t, err)
 		require.Equal(t, "proj_1", got.ProjectID)
+	})
+
+	t.Run("refuses a token that names no project for a project of a cell", func(t *testing.T) {
+		t.Parallel()
+		// Sealed by the same key, without the header: what a token sealed
+		// before ADR 103 looked like. Only such a release's projects, whose
+		// ids name no cell, hold one.
+		headerless := op.NewAES256GCMCrypto([32]byte{1}, kid)
+		sealed, err := (&domain.Token{ProjectID: "proj_eu1_01JAAAAAAAAAAAAAAAAAAAAAAA", Type: domain.TokenTypeProjectToken}).JWE(headerless)
+		require.NoError(t, err)
+		_, err = domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return headerless, nil })
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	})
+
+	t.Run("reads a token that names no project for a project created before cells", func(t *testing.T) {
+		t.Parallel()
+		const legacy = "proj_01JAAAAAAAAAAAAAAAAAAAAAAA"
+		headerless := op.NewAES256GCMCrypto([32]byte{1}, kid)
+		sealed, err := (&domain.Token{ProjectID: legacy, Type: domain.TokenTypeProjectToken}).JWE(headerless)
+		require.NoError(t, err)
+		got, err := domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return headerless, nil })
+		require.NoError(t, err)
+		require.Equal(t, legacy, got.ProjectID)
+	})
+
+	t.Run("refuses a token whose header names another project than its payload", func(t *testing.T) {
+		t.Parallel()
+		sealed, err := (&domain.Token{ProjectID: "proj_2", Type: domain.TokenTypeProjectToken}).JWE(crypter)
+		require.NoError(t, err)
+		_, err = domain.ParseAndValidateToken(t.Context(), sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return crypter, nil })
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
 	})
 
 	for _, tc := range storedKeyHeaderRefusals {

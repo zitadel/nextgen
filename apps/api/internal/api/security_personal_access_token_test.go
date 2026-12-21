@@ -255,7 +255,7 @@ func TestAProjectSecretIsShownNoPersonalAccessTokenOperation(t *testing.T) {
 	// person's own read: the request is answered as one that sent no bearer.
 	tokens := mocks.NewMockTokenService(gomock.NewController(t)) // no call expected: never introspected
 	for operation := range personalAccessTokenOperations {
-		_, err := NewSecurityHandler(tokens).HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "a.five.part.encrypted.secret"})
+		_, err := NewSecurityHandler(tokens).HandleOAuth2(t.Context(), operation, api.OAuth2{Token: sealedFixture("proj_1")})
 		require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
 	}
 }
