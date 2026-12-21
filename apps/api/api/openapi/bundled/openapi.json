@@ -16324,6 +16324,9 @@
             "$ref": "#/components/responses/deleteUserPasskey-not-found",
             "description": "No user, or no passkey of the user, was found for the provided IDs."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17344,6 +17347,9 @@
           "409": {
             "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17511,6 +17517,9 @@
             "$ref": "#/components/responses/deleteMyPasskey-conflict",
             "description": "`att.unmet_authentication_requirements`: the passkey is the user's only\none, or the attempt that `auth_attempt_id` names does not prove the\nremoval.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17585,6 +17594,9 @@
           },
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17675,6 +17687,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17756,6 +17771,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -28034,6 +28052,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.factor.passkey.enrollment_refused": {
+      "post": {
+        "operationId": "authFactorPasskeyEnrollmentRefused",
+        "summary": "auth.factor.passkey.enrollment_refused",
+        "description": "An auth attempt refused to enroll a passkey for a user, because the user\ndid not complete the checks the enrollment takes in that attempt. No\npasskey was stored.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
               }
             }
           }
@@ -43450,6 +43497,54 @@
           }
         ]
       },
+      "auth-factor-passkey-enrollment-refused-payload": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedPayload",
+        "type": "object",
+        "description": "Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey\nwas to be enrolled for is the event's entity.\n",
+        "required": [
+          "auth_attempt_id",
+          "reason"
+        ],
+        "properties": {
+          "auth_attempt_id": {
+            "type": "string",
+            "description": "The auth attempt that refused the enrollment."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
+            "enum": [
+              "no_check",
+              "no_user_verified_passkey"
+            ]
+          }
+        }
+      },
+      "auth-factor-passkey-enrollment_refused-event": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedEvent",
+        "description": "An event of type auth.factor.passkey.enrollment_refused, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.enrollment_refused"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment-refused-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-passkey-removed-event": {
         "title": "AuthFactorPasskeyRemovedEvent",
         "description": "An event of type auth.factor.passkey.removed, with the shared event fields and its own payload.\n",
@@ -46217,6 +46312,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
           },
           {
@@ -46424,6 +46522,7 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.passkey.enrollment_refused": "#/components/schemas/auth-factor-passkey-enrollment_refused-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
             "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",

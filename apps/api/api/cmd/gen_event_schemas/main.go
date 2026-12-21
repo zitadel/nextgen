@@ -122,10 +122,11 @@ var payloadByEventType = map[string]string{
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
-	"auth.factor.password.set":     "auth-factor-payload.yaml",
-	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
-	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
-	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
+	"auth.factor.password.set":               "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrolled":           "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrollment_refused": "auth-factor-passkey-enrollment-refused-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -318,6 +319,8 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
 	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
 	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
+	"auth.factor.passkey.enrollment_refused": {description: "An auth attempt refused to enroll a passkey for a " +
+		"user, because the user did not complete the checks the enrollment takes in that attempt. No passkey was stored."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +

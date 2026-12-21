@@ -749,6 +749,7 @@ func holdsSessionToProject(operation api.OperationName) bool {
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
 	api.CreatePlatformAdminOperation:           true,
+	api.CreateCellOperation:                    true,
 	api.DeletePlatformAdminOperation:           true,
 	api.GetMySessionOperation:                  true,
 	api.GetMySessionCsrfTokenOperation:         true,
@@ -774,7 +775,6 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.LookupInvitationOperation:              true,
 	api.AcceptInvitationOperation:              true,
 	api.RejectInvitationOperation:              true,
-	api.CreateCellOperation:                    true,
 }
 
 // userBoundSessionOperations require a session with UserID. Anonymous
@@ -785,6 +785,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListPlatformAdminsOperation:            true,
 	api.CreatePlatformAdminOperation:           true,
 	api.DeletePlatformAdminOperation:           true,
+	api.ListCellsOperation:                     true,
+	api.CreateCellOperation:                    true,
 	api.CreateRoleAssignmentOperation:          true,
 	api.GetRoleAssignmentOperation:             true,
 	api.DeleteRoleAssignmentOperation:          true,
@@ -816,8 +818,6 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.LookupInvitationOperation:              true,
 	api.AcceptInvitationOperation:              true,
 	api.RejectInvitationOperation:              true,
-	api.ListCellsOperation:                     true,
-	api.CreateCellOperation:                    true,
 	api.SearchProjectOperation:                 true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).

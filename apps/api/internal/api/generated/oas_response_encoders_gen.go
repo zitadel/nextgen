@@ -1249,6 +1249,18 @@ func encodeCompleteMyPlatformPasskeyRegistrationResponse(response CompleteMyPlat
 
 		return nil
 
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *CompleteMyPasskeyRegistrationTooManyRequests:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(429)
@@ -3468,6 +3480,18 @@ func encodeCreateMyPlatformPasskeyRegistrationResponse(response CreateMyPlatform
 	case *CreateMyPasskeyRegistrationConflict:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(409)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -7727,6 +7751,18 @@ func encodeDeleteMyPlatformIdentityLinkResponse(response DeleteMyPlatformIdentit
 
 		return nil
 
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
 	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
@@ -7852,6 +7888,18 @@ func encodeDeleteMyPlatformPasskeyResponse(response DeleteMyPlatformPasskeyRes, 
 	case *DeleteMyPasskeyConflict:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(409)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -8558,6 +8606,18 @@ func encodeDeletePlatformUserPasskeyResponse(response DeletePlatformUserPasskeyR
 	case *DeleteUserPasskeyNotFound:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
 
 		e := new(jx.Encoder)
 		response.Encode(e)
@@ -36356,6 +36416,18 @@ func encodeUpdateMyPlatformPasskeyResponse(response UpdateMyPlatformPasskeyRes, 
 	case *UpdateMyPasskeyNotFound:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(404)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *MisdirectedRequestResponse:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(421)
 
 		e := new(jx.Encoder)
 		response.Encode(e)

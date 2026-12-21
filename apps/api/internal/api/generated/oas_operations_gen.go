@@ -258,6 +258,7 @@ const (
 	AuthCheckSucceededOperation                      OperationName = "AuthCheckSucceeded"
 	AuthConsentGrantedOperation                      OperationName = "AuthConsentGranted"
 	AuthFactorPasskeyEnrolledOperation               OperationName = "AuthFactorPasskeyEnrolled"
+	AuthFactorPasskeyEnrollmentRefusedOperation      OperationName = "AuthFactorPasskeyEnrollmentRefused"
 	AuthFactorPasskeyRemovedOperation                OperationName = "AuthFactorPasskeyRemoved"
 	AuthFactorPasskeyRenamedOperation                OperationName = "AuthFactorPasskeyRenamed"
 	AuthFactorPasswordSetOperation                   OperationName = "AuthFactorPasswordSet"
