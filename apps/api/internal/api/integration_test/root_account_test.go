@@ -130,13 +130,13 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		path   string
 		body   string
 	}{
-		{"it does not delete itself", http.MethodDelete, "/users/me", ""},
-		{"it does not change its own password", http.MethodPut, "/users/me/password", `{"new_password":"a long enough password 1!"}`},
-		{"it does not begin a passkey registration", http.MethodPost, "/users/me/passkeys/registrations", ""},
-		{"it does not finish a passkey registration", http.MethodPost, "/users/me/passkeys/registrations/att_root", `{"attestation":{}}`},
-		{"it does not rename its passkeys", http.MethodPatch, "/users/me/passkeys/upk_root", `{"name":"renamed"}`},
-		{"it does not remove its passkeys", http.MethodDelete, "/users/me/passkeys/upk_root", ""},
-		{"it does not remove its linked accounts", http.MethodDelete, "/users/me/identity_links/idplink_root", ""},
+		{"it does not delete itself", http.MethodDelete, "/platform/users/me", ""},
+		{"it does not change its own password", http.MethodPut, "/platform/users/me/password", `{"new_password":"a long enough password 1!"}`},
+		{"it does not begin a passkey registration", http.MethodPost, "/platform/users/me/passkeys/registrations", ""},
+		{"it does not finish a passkey registration", http.MethodPost, "/platform/users/me/passkeys/registrations/att_root", `{"attestation":{}}`},
+		{"it does not rename its passkeys", http.MethodPatch, "/platform/users/me/passkeys/upk_root", `{"name":"renamed"}`},
+		{"it does not remove its passkeys", http.MethodDelete, "/platform/users/me/passkeys/upk_root", ""},
+		{"it does not remove its linked accounts", http.MethodDelete, "/platform/users/me/identity_links/idplink_root", ""},
 	}
 	for _, route := range selfRoutes {
 		t.Run(route.name, func(t *testing.T) {
