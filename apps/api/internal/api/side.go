@@ -7,6 +7,7 @@ import (
 	"github.com/ogen-go/ogen/uri"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -70,11 +71,8 @@ func SideOfPath(path string) Side {
 		if id == domain.PlatformProjectID {
 			return SidePlatform
 		}
-		below := strings.TrimPrefix(rest, "/projects/"+id)
-		for _, access := range projectAccessPaths {
-			if hasSegmentPrefix(below, access) {
-				return SidePlatform
-			}
+		if isProjectAccessPath(strings.TrimPrefix(rest, "/projects/"+id)) {
+			return SidePlatform
 		}
 		return SideCell
 	}
@@ -91,6 +89,104 @@ func SideOfPath(path string) Side {
 	return SideAny
 }
 
+// SideOfRequest is the side that serves r: its path's (SideOfPath), except
+// that a search naming a project (/platform/search?project_id=…) is served
+// by that project's cell, which holds what it searches (ADR 103 §8), and a
+// secret of a cell's project on the platform's paths it uses is its cell's
+// (cellSecretOnPlatformPath). A search naming no project, or the platform
+// project, is the platform's.
+func SideOfRequest(r *http.Request) Side {
+	path := r.URL.EscapedPath()
+	if _, ok := searchedProject(r, path, client.PathPrefix); ok {
+		return SideCell
+	}
+	if _, ok := searchedProject(r, path, ""); ok {
+		return SideCell
+	}
+	side := SideOfPath(path)
+	if side == SidePlatform && r.Header.Get(cell.VouchHeader) == "" {
+		if _, ok := cellSecretOnPlatformPath(r, path); ok {
+			return SideCell
+		}
+	}
+	return side
+}
+
+// cellSecretOnPlatformPath is the project of the secret r carries as its
+// bearer, when r, at path, is one of the platform's requests a secret of a
+// cell's project makes: the project's access (role assignments, members,
+// invitations), or the list of the secret's own project (/projects/query).
+// Only the secret's cell can open it, so its cell takes the request: it
+// serves the list itself and forwards the access, which the platform keeps,
+// with its word for the secret (ADR 103 §5, [cell.Vouch]). A request the
+// cell forwarded carries that word, and is the platform's again.
+//
+// The protected header is read without decrypting anything, only to route,
+// as the router does: whoever opens the secret holds it to its header.
+func cellSecretOnPlatformPath(r *http.Request, path string) (string, bool) {
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || strings.Count(raw, ".") != 4 {
+		return "", false
+	}
+	header, err := domain.DecodeJWEHeader(raw)
+	if err != nil {
+		return "", false
+	}
+	if _, ok := domain.ProjectCell(header.Project); !ok {
+		return "", false
+	}
+	if normalized, ok := uri.NormalizeEscapedPath(path); ok {
+		path = normalized
+	}
+	rest := path
+	if after, ok := strings.CutPrefix(path, client.PathPrefix); ok && (after == "" || after[0] == '/') {
+		rest = after
+	}
+	if rest == "/projects/query" {
+		return header.Project, true
+	}
+	// A secret of another project than the path's is the cell's to refuse
+	// (403 auth.project_mismatch), as any server refuses it.
+	id, ok := httputil.ProjectOfPath(rest, "")
+	if !ok || !isProjectAccessPath(strings.TrimPrefix(rest, "/projects/"+id)) {
+		return "", false
+	}
+	if _, ok := domain.ProjectCell(id); !ok {
+		return "", false
+	}
+	return header.Project, true
+}
+
+// isProjectAccessPath reports whether below, a path below a project's own,
+// is one of its access paths (projectAccessPaths).
+func isProjectAccessPath(below string) bool {
+	for _, access := range projectAccessPaths {
+		if hasSegmentPrefix(below, access) {
+			return true
+		}
+	}
+	return false
+}
+
+// searchPath is the search's path below the API's prefix.
+const searchPath = "/platform/search"
+
+// searchedProject is the project a search names, when r, at path under
+// prefix, is a search that names one other than the platform project.
+func searchedProject(r *http.Request, path, prefix string) (string, bool) {
+	if normalized, ok := uri.NormalizeEscapedPath(path); ok {
+		path = normalized
+	}
+	if rest, ok := strings.CutPrefix(path, prefix); !ok || strings.TrimSuffix(rest, "/") != searchPath {
+		return "", false
+	}
+	id := r.URL.Query().Get("project_id")
+	if !domain.PrefixProject.Matches(id) || id == domain.PlatformProjectID {
+		return "", false
+	}
+	return id, true
+}
+
 // hasSegmentPrefix reports whether path is prefix or below it.
 func hasSegmentPrefix(path, prefix string) bool {
 	rest, ok := strings.CutPrefix(path, prefix)
@@ -100,7 +196,8 @@ func hasSegmentPrefix(path, prefix string) bool {
 // ServeSide serves next only the requests of side serves (or [SideAny]):
 // sideOf says whose a request is. A request of the other side is answered
 // 421 cell.misdirected, saying who serves it, before anything else reads it
-// (ADR 103 §8): the edge routes it, and a server never relays. refused takes
+// (ADR 103 §8): the edge routes it. Only a cell relays, and only a secret of
+// its own project to the platform (cellSecretOnPlatformPath). refused takes
 // the refusal through the middleware a request needs to be logged
 // (request ID, access log, panic recovery). With serves [SideAny] it is next.
 func ServeSide(serves Side, sideOf func(*http.Request) Side, refused func(http.Handler) http.Handler, next http.Handler) http.Handler {

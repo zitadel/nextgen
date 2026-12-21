@@ -90,6 +90,25 @@ func TestVerify(t *testing.T) {
 		assert.ErrorIs(t, err, assertion.ErrRefused, "a replayed jti is refused")
 	})
 
+	t.Run("a vouch is the one the assertion signs", func(t *testing.T) {
+		t.Parallel()
+		v, _ := setup()
+		sign := func(vouch string) string {
+			s, err := assertion.SignVouched(key, "us1", http.MethodGet, target, nil, vouch, now)
+			require.NoError(t, err)
+			return s
+		}
+		_, err := v.VerifyVouched(t.Context(), sign("eyJh"), http.MethodGet, target, nil, "eyJi")
+		assert.ErrorIs(t, err, assertion.ErrRefused, "another vouch")
+		_, err = v.VerifyVouched(t.Context(), sign(""), http.MethodGet, target, nil, "eyJh")
+		assert.ErrorIs(t, err, assertion.ErrRefused, "a vouch the assertion does not sign")
+		_, err = v.Verify(t.Context(), sign("eyJh"), http.MethodGet, target, nil)
+		assert.ErrorIs(t, err, assertion.ErrRefused, "a signed vouch the request lost")
+		verified, err := v.VerifyVouched(t.Context(), sign("eyJh"), http.MethodGet, target, nil, "eyJh")
+		require.NoError(t, err)
+		assert.Equal(t, "us1", verified.CellID)
+	})
+
 	refusals := []struct {
 		name   string
 		sign   func(t *testing.T) string

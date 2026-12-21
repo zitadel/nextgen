@@ -191284,13 +191284,22 @@ func (s *SearchResponse) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("other_cell_project_ids")
+		e.ArrStart()
+		for _, elem := range s.OtherCellProjectIds {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfSearchResponse = [4]string{
+var jsonFieldsNameOfSearchResponse = [5]string{
 	0: "results",
 	1: "incomplete_types",
 	2: "more_projects",
 	3: "searched_project_ids",
+	4: "other_cell_project_ids",
 }
 
 // Decode decodes SearchResponse from json.
@@ -191368,6 +191377,24 @@ func (s *SearchResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"searched_project_ids\"")
 			}
+		case "other_cell_project_ids":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.OtherCellProjectIds = make([]ProjectID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProjectID
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.OtherCellProjectIds = append(s.OtherCellProjectIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"other_cell_project_ids\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -191378,7 +191405,7 @@ func (s *SearchResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

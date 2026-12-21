@@ -63,7 +63,7 @@ func sideOf(cfg ServerConfig) func(*http.Request) api.Side {
 		if path == consoleRuntimePath || (consolePath != "" && (path == consolePath || strings.HasPrefix(path, consolePath+"/"))) {
 			return api.SidePlatform
 		}
-		return api.SideOfPath(path)
+		return api.SideOfRequest(r)
 	}
 }
 
@@ -191,6 +191,16 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
 	}
 	return client.CompleteClaim(ctx, req)
+}
+
+// Forward implements [api.PlatformForwarder]: the cell forwards a secret's
+// access requests through the same client (ADR 103 §5).
+func (p *platformClaimer) Forward(ctx context.Context, r *http.Request, body []byte, vouch string) (*http.Response, error) {
+	client := p.client.Load()
+	if client == nil {
+		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
+	}
+	return client.Forward(ctx, r, body, vouch)
 }
 
 // TakesNewProjects implements [api.CellGate]: before the cell joined, it

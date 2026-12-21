@@ -122630,7 +122630,8 @@ type SearchResponse struct {
 	Results []SearchResult `json:"results"`
 	// The requested types whose matches are not all in `results`: there were more than `limit_per_type`,
 	// the text was too short to search that type, a project holds more matches of that type than one
-	// search reads, or `more_projects` is true. Empty when every requested type is complete.
+	// search reads, `more_projects` is true, or `other_cell_project_ids` is not empty. Empty when every
+	// requested type is complete.
 	IncompleteTypes []SearchResultType `json:"incomplete_types"`
 	// True when a session searched without `project_id` and the person can act on more projects than one
 	// search reads: the results come from the newest 10 of them. Search another by naming it in
@@ -122640,6 +122641,11 @@ type SearchResponse struct {
 	// project secret, or the newest the person can act on with a session. Empty when the person can read
 	// none. A project not listed here was not searched, so a match there is not in `results`.
 	SearchedProjectIds []ProjectID `json:"searched_project_ids"`
+	// The projects, among the newest the person can act on, whose data lives in another cell of the
+	// deployment, newest first. This search did not read them, since only their cell holds their data:
+	// search each one by naming it in `project_id`, which reaches its cell. Empty when the request names a
+	// project, uses a project secret, or the deployment has no other cells.
+	OtherCellProjectIds []ProjectID `json:"other_cell_project_ids"`
 }
 
 // GetResults returns the value of Results.
@@ -122662,6 +122668,11 @@ func (s *SearchResponse) GetSearchedProjectIds() []ProjectID {
 	return s.SearchedProjectIds
 }
 
+// GetOtherCellProjectIds returns the value of OtherCellProjectIds.
+func (s *SearchResponse) GetOtherCellProjectIds() []ProjectID {
+	return s.OtherCellProjectIds
+}
+
 // SetResults sets the value of Results.
 func (s *SearchResponse) SetResults(val []SearchResult) {
 	s.Results = val
@@ -122680,6 +122691,11 @@ func (s *SearchResponse) SetMoreProjects(val bool) {
 // SetSearchedProjectIds sets the value of SearchedProjectIds.
 func (s *SearchResponse) SetSearchedProjectIds(val []ProjectID) {
 	s.SearchedProjectIds = val
+}
+
+// SetOtherCellProjectIds sets the value of OtherCellProjectIds.
+func (s *SearchResponse) SetOtherCellProjectIds(val []ProjectID) {
+	s.OtherCellProjectIds = val
 }
 
 func (*SearchResponse) searchRes() {}

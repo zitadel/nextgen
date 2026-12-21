@@ -158,9 +158,12 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return s.handleAccessToken(ctx, operationName, t)
 	}
 
-	var payload *domain.Token
+	var (
+		payload   *domain.Token
+		vouchedBy string
+	)
 	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.secret != nil {
-		payload = verified.secret
+		payload, vouchedBy = verified.secret, verified.vouchedBy
 	} else {
 		var err error
 		payload, err = s.tokenService.IntrospectToken(ctx, t.Token)
@@ -188,6 +191,10 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	}
 	if secretHashOperations[operationName] {
 		scope.SecretHash = domain.HashOf(t.Token)
+	}
+	if vouchedBy != "" {
+		// The secret's own role on its project is a row of its cell's.
+		scope.Grants = vouchedSecretGrants(payload.ProjectID)
 	}
 
 	ctx = WithScopeContext(ctx, scope)
@@ -470,6 +477,9 @@ type verifiedBearer struct {
 	// platform is the platform's answer about the bearer, when a
 	// [cell.PlatformAuthority] was asked.
 	platform *platformAuthorization
+	// vouchedBy is the cell whose word secret is (WithCellVouches): the
+	// platform could not open the secret, its cell did.
+	vouchedBy string
 }
 
 func withVerifiedBearer(ctx context.Context, v *verifiedBearer) context.Context {

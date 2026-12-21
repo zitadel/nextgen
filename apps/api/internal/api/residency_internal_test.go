@@ -100,3 +100,18 @@ func TestListResidenciesWithoutAPlatform(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &api.ListResidenciesResponse{Residencies: []api.Residency{}}, res)
 }
+
+// A search across projects reads only the projects of the server's own cell:
+// another cell's are named for the caller to search at their own paths.
+// A server without cells holds every project it lists.
+func TestOfAnotherCell(t *testing.T) {
+	t.Parallel()
+	platform := &Handler{placement: CellPlacement{Self: "eu1", Builtin: "eu1"}}
+	assert.False(t, platform.ofAnotherCell("proj_eu1_01KAAAAAAAAAAAAAAAAAAAAAAA"), "the built-in cell's project")
+	assert.True(t, platform.ofAnotherCell("proj_us1_01KAAAAAAAAAAAAAAAAAAAAAAA"), "another cell's project")
+	assert.False(t, platform.ofAnotherCell(domain.PlatformProjectID), "the platform project")
+	assert.False(t, platform.ofAnotherCell("proj_01KAAAAAAAAAAAAAAAAAAAAAAA"), "a project from before cells")
+
+	all := &Handler{}
+	assert.False(t, all.ofAnotherCell("proj_us1_01KAAAAAAAAAAAAAAAAAAAAAAA"), "a server without cells")
+}

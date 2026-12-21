@@ -24,6 +24,31 @@ const (
 // AssertionHeader carries the sender's signed assertion on every call.
 const AssertionHeader = "X-Zitadel-Cell-Assertion"
 
+// VouchHeader carries a cell's [Vouch] on an API request it forwards to the
+// platform: base64url (no padding) of the vouch's JSON. The request's
+// assertion signs its SHA-256, so it is the cell's word (ADR 103 §5).
+const VouchHeader = "X-Zitadel-Cell-Vouch"
+
+// Vouch is a cell's word, on a request it forwards to the platform, about
+// the secret the request carries: a secret of a project on the cell, which
+// only the cell can open (its keys never leave it). The cell opened it and
+// says what it holds; the platform serves the request as from that secret,
+// on that project's access paths only (role assignments, members,
+// invitations).
+type Vouch struct {
+	// CredentialSHA256 is domain.HashSecret of the bearer the request
+	// carries: the vouch is for that credential and no other.
+	CredentialSHA256 string `json:"credential_sha256"`
+	// ProjectID is the secret's project, which the request's path names.
+	ProjectID string `json:"project_id"`
+	// TokenID, Scopes and ExpiresAt are the secret's, for the platform's
+	// scope check and the event's actor.
+	TokenID   string     `json:"token_id,omitempty"`
+	TokenType string     `json:"token_type"`
+	Scopes    []string   `json:"scopes,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
 // CellState is where a cell is in its life.
 type CellState string
 

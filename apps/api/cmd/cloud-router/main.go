@@ -7,9 +7,27 @@
 // and answers each request as Vercel would:
 //
 //   - the first redirect whose source matches answers 308 (permanent) or 307;
-//   - else the first rewrite whose source (and host, if it names one)
-//     matches sends the request, path and query unchanged, to its service;
+//   - else the first rewrite whose source, methods and has conditions all
+//     match sends the request, path and query unchanged, to its service,
+//     or answers the status its destination names ({"status": 404});
 //   - every response gets the headers of each header rule that matches.
+//
+// A rewrite's has conditions are Vercel's, each {type, key, value}: host (the
+// host the client asked for, value required), header and query (key
+// present, or its first value matching value, an anchored regular
+// expression). One is the router's own: bearer_project (value required)
+// matches a request whose bearer is a sealed token (a JWE) whose protected
+// header names, in zitadel_project, a project matching value: a project's
+// secret, sent to the cell that can open it (ADR 103 §5). The header is read
+// without decrypting anything, only to route; the cell checks the secret.
+// methods, from Vercel's routes, limits a rewrite to those
+// methods. Before a request goes to a service, the request headers
+// dropRequestHeaders names are removed, an entry ending in * naming every
+// header that starts with it, except those keepRequestHeaders names.
+//
+// The same binary routes a deployment with cells by deploy/cells/router.json
+// (ADR 103 §8, §11): the platform, its built-in cell and the remote cells as
+// services, sorted by those rules.
 //
 // A rewrite to a service the deployment does not run is skipped, so
 // go.zitadel.com's falls through as it does for any other host. Sources are
@@ -39,6 +57,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +69,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -181,10 +201,12 @@ type config struct {
 		Permanent   bool   `json:"permanent"`
 	} `json:"redirects"`
 	Rewrites []struct {
-		Source string      `json:"source"`
-		Has    []condition `json:"has"`
-		// Destination is {"service": name} for a service rewrite; any
-		// other destination is no route of this router's.
+		Source  string      `json:"source"`
+		Has     []condition `json:"has"`
+		Methods []string    `json:"methods"`
+		// Destination is {"service": name} for a service rewrite or
+		// {"status": code} for an answer of the router's own; any other
+		// destination is no route of this router's.
 		Destination json.RawMessage `json:"destination"`
 	} `json:"rewrites"`
 	Headers []struct {
@@ -194,11 +216,31 @@ type config struct {
 			Value string `json:"value"`
 		} `json:"headers"`
 	} `json:"headers"`
+	DropRequestHeaders []string `json:"dropRequestHeaders"`
+	KeepRequestHeaders []string `json:"keepRequestHeaders"`
 }
 
 type condition struct {
 	Type  string `json:"type"`
+	Key   string `json:"key"`
 	Value string `json:"value"`
+}
+
+// destination is a rewrite's destination: a service, or a status.
+type destination struct {
+	Service string `json:"service"`
+	Status  int    `json:"status"`
+}
+
+func parseDestination(source string, raw json.RawMessage) (destination, error) {
+	var dest destination
+	if err := json.Unmarshal(raw, &dest); err != nil || (dest.Service == "") == (dest.Status == 0) {
+		return dest, fmt.Errorf(`rewrite %s: a destination is {"service": name} or {"status": code}`, source)
+	}
+	if dest.Status != 0 && (dest.Status < 400 || dest.Status > 599) {
+		return dest, fmt.Errorf("rewrite %s: status %d is not an error status", source, dest.Status)
+	}
+	return dest, nil
 }
 
 type redirect struct {
@@ -211,8 +253,18 @@ type redirect struct {
 type rewrite struct {
 	raw     string
 	source  *regexp.Regexp
-	host    string // empty for any host
-	service string
+	methods []string // empty for any method
+	has     []match
+	service string // empty when status answers
+	status  int
+}
+
+// match is one has condition of a rewrite.
+type match struct {
+	kind  string // host, header, query or bearer_project
+	key   string
+	value *regexp.Regexp // nil: the key need only be present; unused for host
+	host  string         // the host a host condition names, lowercase
 }
 
 type headerRule struct {
@@ -226,6 +278,52 @@ type Router struct {
 	rewrites  []rewrite
 	headers   []headerRule
 	proxies   map[string]http.Handler
+	drop      headerFilter
+}
+
+// headerFilter is which request headers never reach a service: the dropped
+// names, lowercase, each a prefix when it ends in *, minus the kept ones.
+type headerFilter struct {
+	drop []string
+	keep map[string]bool
+}
+
+func newHeaderFilter(drop, keep []string) (headerFilter, error) {
+	f := headerFilter{keep: map[string]bool{}}
+	for _, name := range drop {
+		if strings.TrimSuffix(name, "*") == "" || strings.Contains(strings.TrimSuffix(name, "*"), "*") {
+			return f, fmt.Errorf("dropRequestHeaders: %q is not a header name or a prefix ending in *", name)
+		}
+		f.drop = append(f.drop, strings.ToLower(name))
+	}
+	for _, name := range keep {
+		if name == "" || strings.Contains(name, "*") {
+			return f, fmt.Errorf("keepRequestHeaders: %q is not a header name", name)
+		}
+		f.keep[strings.ToLower(name)] = true
+	}
+	return f, nil
+}
+
+func (f headerFilter) drops(name string) bool {
+	name = strings.ToLower(name)
+	if f.keep[name] {
+		return false
+	}
+	for _, d := range f.drop {
+		if prefix, ok := strings.CutSuffix(d, "*"); ok && strings.HasPrefix(name, prefix) || d == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (f headerFilter) apply(h http.Header) {
+	for name := range h {
+		if f.drops(name) {
+			delete(h, name)
+		}
+	}
 }
 
 func load(path, services string) (*Router, error) {
@@ -269,7 +367,11 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 	if err := json.Unmarshal(data, &c); err != nil {
 		return nil, fmt.Errorf("vercel.json: %w", err)
 	}
-	r := &Router{proxies: map[string]http.Handler{}}
+	drop, err := newHeaderFilter(c.DropRequestHeaders, c.KeepRequestHeaders)
+	if err != nil {
+		return nil, err
+	}
+	r := &Router{proxies: map[string]http.Handler{}, drop: drop}
 	for _, h := range c.Headers {
 		re, err := compile(h.Source)
 		if err != nil {
@@ -293,25 +395,30 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 		r.redirects = append(r.redirects, redirect{raw: d.Source, source: re, destination: d.Destination, status: status})
 	}
 	for _, w := range c.Rewrites {
-		var dest struct {
-			Service string `json:"service"`
+		dest, err := parseDestination(w.Source, w.Destination)
+		if err != nil {
+			return nil, err
 		}
-		if err := json.Unmarshal(w.Destination, &dest); err != nil || dest.Service == "" {
-			return nil, fmt.Errorf("rewrite %s: only service destinations are supported", w.Source)
-		}
-		if _, ok := upstreams[dest.Service]; !ok {
+		if _, ok := upstreams[dest.Service]; dest.Service != "" && !ok {
 			continue
 		}
 		re, err := compile(w.Source)
 		if err != nil {
 			return nil, err
 		}
-		rule := rewrite{raw: w.Source, source: re, service: dest.Service}
-		for _, cond := range w.Has {
-			if cond.Type != "host" || rule.host != "" {
-				return nil, fmt.Errorf("rewrite %s: only one host condition is supported", w.Source)
+		rule := rewrite{raw: w.Source, source: re, service: dest.Service, status: dest.Status}
+		for _, m := range w.Methods {
+			if m == "" {
+				return nil, fmt.Errorf("rewrite %s: a method is empty", w.Source)
 			}
-			rule.host = strings.ToLower(cond.Value)
+			rule.methods = append(rule.methods, strings.ToUpper(m))
+		}
+		for _, cond := range w.Has {
+			m, err := newMatch(cond)
+			if err != nil {
+				return nil, fmt.Errorf("rewrite %s: %w", w.Source, err)
+			}
+			rule.has = append(rule.has, m)
 		}
 		r.rewrites = append(r.rewrites, rule)
 	}
@@ -319,6 +426,89 @@ func newRouter(data []byte, upstreams map[string]*url.URL) (*Router, error) {
 		r.proxies[name] = r.proxy(u)
 	}
 	return r, nil
+}
+
+// newMatch reads one has condition: host takes a value, header and query a
+// key and, optionally, a value that must match the whole of the key's first
+// value.
+func newMatch(cond condition) (match, error) {
+	m := match{kind: cond.Type, key: cond.Key}
+	switch cond.Type {
+	case "host":
+		if cond.Value == "" || cond.Key != "" {
+			return m, errors.New("a host condition takes a value and no key")
+		}
+		m.host = strings.ToLower(cond.Value)
+		return m, nil
+	case "bearer_project":
+		if cond.Value == "" || cond.Key != "" {
+			return m, errors.New("a bearer_project condition takes a value and no key")
+		}
+		re, err := regexp.Compile("^(?:" + cond.Value + ")$")
+		if err != nil {
+			return m, fmt.Errorf("the bearer_project condition: %w", err)
+		}
+		m.value = re
+		return m, nil
+	case "header", "query":
+		if cond.Key == "" {
+			return m, fmt.Errorf("a %s condition takes a key", cond.Type)
+		}
+		if cond.Value != "" {
+			re, err := regexp.Compile("^(?:" + cond.Value + ")$")
+			if err != nil {
+				return m, fmt.Errorf("the %s condition on %s: %w", cond.Type, cond.Key, err)
+			}
+			m.value = re
+		}
+		return m, nil
+	}
+	return m, fmt.Errorf("condition type %q is not supported: host, header, query or bearer_project", cond.Type)
+}
+
+func (m match) matches(req *http.Request, host string) bool {
+	var values []string
+	switch m.kind {
+	case "host":
+		return m.host == host
+	case "bearer_project":
+		project, ok := bearerProject(req)
+		return ok && m.value.MatchString(project)
+	case "header":
+		values = req.Header.Values(m.key)
+	case "query":
+		values = req.URL.Query()[m.key]
+	}
+	if len(values) == 0 {
+		return false
+	}
+	return m.value == nil || m.value.MatchString(values[0])
+}
+
+func (rule rewrite) matches(req *http.Request, host, path string) bool {
+	if len(rule.methods) > 0 && !slices.Contains(rule.methods, req.Method) {
+		return false
+	}
+	for _, m := range rule.has {
+		if !m.matches(req, host) {
+			return false
+		}
+	}
+	return rule.source.MatchString(path)
+}
+
+// route is the first rewrite that matches req, nil for none.
+func (r *Router) route(req *http.Request) *rewrite {
+	host := strings.ToLower(req.Host)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	for i := range r.rewrites {
+		if r.rewrites[i].matches(req, host, req.URL.Path) {
+			return &r.rewrites[i]
+		}
+	}
+	return nil
 }
 
 func (r *Router) serviceNames() []string {
@@ -339,6 +529,9 @@ func (r *Router) proxy(target *url.URL) http.Handler {
 		Transport: otelhttp.NewTransport(http.DefaultTransport),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
+			// A header a service trusts comes from the router or another
+			// server, never from the client (ADR 103 §8).
+			r.drop.apply(pr.Out.Header)
 			// The service sees the host the browser asked for, as on
 			// Vercel, and the proxy in front of this router stays the
 			// first hop of X-Forwarded-For and the scheme's source.
@@ -383,19 +576,16 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 	}
-	host := strings.ToLower(req.Host)
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	for _, rule := range r.rewrites {
-		if rule.host != "" && rule.host != host {
-			continue
-		}
-		if rule.source.MatchString(path) {
-			name(span, req, rule.raw, rule.service)
-			r.proxies[rule.service].ServeHTTP(w, req)
+	if rule := r.route(req); rule != nil {
+		if rule.status != 0 {
+			name(span, req, rule.raw, "refused")
+			r.setHeaders(w.Header(), path)
+			http.Error(w, http.StatusText(rule.status), rule.status)
 			return
 		}
+		name(span, req, rule.raw, rule.service)
+		r.proxies[rule.service].ServeHTTP(w, req)
+		return
 	}
 	name(span, req, "", "none")
 	r.setHeaders(w.Header(), path)
@@ -513,4 +703,26 @@ func param(s string) (string, int, error) {
 
 func isWord(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// bearerProject is the project a request's bearer names, when the bearer is
+// a sealed token: a compact JWE (five parts) whose protected header names
+// it in zitadel_project. Nothing is decrypted or verified.
+func bearerProject(req *http.Request) (string, bool) {
+	raw, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
+	if !ok || strings.Count(raw, ".") != 4 {
+		return "", false
+	}
+	encoded, _, _ := strings.Cut(raw, ".")
+	decoded, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", false
+	}
+	var header struct {
+		Project string `json:"zitadel_project"`
+	}
+	if json.Unmarshal(decoded, &header) != nil || header.Project == "" {
+		return "", false
+	}
+	return header.Project, true
 }
