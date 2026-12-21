@@ -124,6 +124,31 @@ Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still 
 
 Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
+## Protecting routes
+
+`signedIn()` and `signedOut()` are route guards. Use them as the `loader` of a route in React Router.
+
+```tsx
+import { signedIn, signedOut } from "@zitadel/sdk-react";
+import { createBrowserRouter } from "react-router";
+
+export const router = createBrowserRouter([
+  { path: "login", Component: LoginPage, loader: signedOut({ redirectTo: "/profile" }) },
+  { path: "profile", Component: ProfilePage, loader: signedIn() },
+]);
+```
+
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
+- If the redirect leads back to the guarded page, `signedOut()` opens it, and `signedIn()` reports that the sign-in route is behind the guard. Keep the sign-in route outside the routes that `signedIn()` guards.
+
+The session is read in the browser, so `signedIn()` throws on a server. In React Router's framework mode a `loader` runs on the server, so use `clientLoader` there, and set `clientLoader.hydrate = true` when the route also has a server `loader`, because React Router skips a `clientLoader` while it hydrates otherwise.
+
+A guard decides what the router shows. Your API must still authorize each request.
+
+Use path routing; hash routing is not supported.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component on the page. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.
@@ -134,6 +159,23 @@ import { useUser } from '@zitadel/sdk-react';
 export function Greeting() {
   const { status, user } = useUser();
   return status === 'authenticated' ? <p>Hello, {user?.display ?? user?.identifier}</p> : null;
+}
+```
+
+## Changing the signed-in user's account
+
+The `useMy*` hooks read the signed-in user's own data, and each one also returns the actions that change it. An action is a method beside `refresh` on the hook's result: `update(fields)` on `useMyProfile()`, `signOut(id)` on `useMySessions()`, `rename(id, name)` and `remove(id)` on `useMyPasskeys()`, `remove(id)` on `useMyConsents()`, and `remove(id)` on `useMyAccessTokens()`. A successful action reads the data again, so every component on the page that uses the hook shows the change. The actions run in the browser only, after `configureZitadel()` has run.
+
+`remove(id, { authAttemptId? })` takes an optional auth attempt that your backend creates. Adding a passkey is not an action yet.
+
+An action that fails throws an error with one of these error codes: `E_ZITADEL_ACTION_NO_PROJECT` when `configureZitadel()` has not run, `E_ZITADEL_ACTION_INVALID_ARGUMENT` when an argument is missing or wrong, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, `E_ZITADEL_ACTION_FAILED` when the server refuses the change or cannot be reached.
+
+```tsx
+import { useMyConsents } from '@zitadel/sdk-react';
+
+export function RevokeConsent({ consentId }: { consentId: string }) {
+  const { remove } = useMyConsents();
+  return <button onClick={() => void remove(consentId)}>Revoke</button>;
 }
 ```
 

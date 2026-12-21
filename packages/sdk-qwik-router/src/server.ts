@@ -14,7 +14,12 @@
  * @module
  */
 
-export { createZitadelOnRequest, getAuth } from "./request-handler.js";
+export {
+  createZitadelOnRequest,
+  ensureAuthenticated,
+  ensureUnauthenticated,
+  getAuth,
+} from "./request-handler.js";
 export { getMe } from "./me.js";
 export type { ZitadelMe } from "@zitadel/sdk-core/me";
 export type {
@@ -24,6 +29,8 @@ export type {
 } from "./request-handler.js";
 export type {
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelAuthResult,
   ZitadelAuthSession,
   ZitadelAuthState,

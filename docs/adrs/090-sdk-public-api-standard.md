@@ -21,13 +21,14 @@ There are two families.
    `sdk-angular`) have one entry, `.`, of kind `ui`. `sdk-angular` adds `./router`
    (kind `other`) for the code that needs its optional `@angular/router` peer.
 2. **Meta-framework SDKs** (`sdk-next`, `sdk-tanstack-start`, `sdk-nuxt`,
-   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`) have a `./server`
-   entry (kind `server`), a `./client` entry (kind `client`) and a
-   `./components` entry (kind `widgets`) that re-exports the widgets of the
-   matching UI SDK (see "Widgets come through the framework SDK"). The widget
+   `sdk-sveltekit`, `sdk-qwik-router`, `sdk-solid-start`, `sdk-astro`,
+   `sdk-remix`) have a `./server` entry (kind `server`), a `./client` entry
+   (kind `client`) and a `./components` entry (kind `widgets`) that
+   re-exports the widgets of the matching UI SDK (see "Widgets come through
+   the framework SDK"). The widget
    entry has the same name, `./components`, in all six: an SDK never names it
    after its renderer (`./react`). Any other entry has kind `other` and states
-   every name it exports. The handler sits on `./server` in five of them;
+   every name it exports. The handler sits on `./server` in six of them;
    `sdk-next` declares `zitadelMiddleware` and `createProxy` on a separate
    `./middleware` entry (kind `other`) and keeps its auth reader on `./server`.
 
@@ -66,13 +67,15 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-solid-start` | `createZitadelMiddleware` | SolidStart registers middleware through `createMiddleware`; this factory returns the configuration object it takes. |
 | `sdk-nuxt` | `createZitadelMiddleware` | Nuxt calls these server middleware; this factory returns the h3 event handler such a file exports. |
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
+| `sdk-astro` | `createZitadelMiddleware` | Astro calls this layer middleware: it is the `onRequest` export of `src/middleware.ts`, composed with `sequence()`. A factory, so `create`. |
+| `sdk-remix` | `createZitadelMiddleware` | Remix 3 runs the middleware that the router's `middleware` list holds, and this factory returns one. A factory, so `create`. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
 framework's event or context, which is synchronous. `sdk-next` differs in
 signature only: `getAuth()` reads the request from Next.js's async context,
 takes no request and is `async`.
 
-In five SDKs the handler is exported from `./server`. `sdk-next` exports
+In six SDKs the handler is exported from `./server`. `sdk-next` exports
 `zitadelMiddleware` and `createProxy` from `./middleware`, as its
 `public-api.json` declares.
 
@@ -120,6 +123,20 @@ The reasons, so that nobody removes the re-export as redundant:
   ones do, and still declare the UI SDK as a direct dependency of the app,
   because the Svelte and Solid Vite plugins and Qwik's optimizer find the
   libraries they compile in the app's own `package.json`.
+
+`sdk-astro` and `sdk-remix` are the two SDKs with no UI SDK to re-export from. Astro has no
+component lifecycle that a hook could attach to, so the SDK has no `use*` hook,
+no widget wrapper and no `ZitadelSignedIn` or `ZitadelSignedOut`, and its
+`./components` entry has kind `other`. That entry imports `@zitadel/components`
+itself, so the `<zitadel-*>` elements register in the browser, and re-exports
+`sessionStore`, `userStore`, `signIn`, `signOut`, `configureZitadel`,
+`businessLocales` and the widget types by name. The stores are the ones the
+hooks of every other SDK bind to, one per page, so two scripts or islands that
+read them share one read. The server reads are `getAuth` and `getMe`.
+
+`sdk-remix` implements the widget components itself and its `./components` entry
+has kind `widgets`. Its hooks take the component handle as their first argument
+(`useSession(handle)`) and keep the names of the other UI SDKs.
 
 Rules that follow:
 
@@ -268,7 +285,7 @@ a framework may send content that is not shown to the browser. The
 meta-framework SDKs re-export them on `./components`; TanStack Start needs no
 client-only wrapper for them, because they render no custom element.
 
-Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
+Every hook takes no arguments, except the Remix hooks, which take the component handle: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
 `status` is `loading`, `authenticated`, `unauthenticated` or `error`. `loading` is unknown, not signed out:
@@ -344,9 +361,15 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
+## Route guards
+
+Angular, Vue and React export the route guards `signedIn()` and `signedOut()` and their options types `ZitadelSignedInOptions` and `ZitadelSignedOutOptions`. All three decide in `guardRoute()` in `@zitadel/sdk-core/session`, which answers `open` or `redirect` and keeps a guard from redirecting twice in one chain of redirects. Each adapter only says which redirects led to a navigation (Angular's navigation id, Vue's `redirectedFrom`, and in React the last redirect of the current history entry, because a loader is told nothing) and turns the answer into what its router expects. The Vue and React guards take the minimal shape of the router's argument, so neither SDK has a router peer. The six full-stack SDKs protect routes with `protectedRoutes` in their server middleware, and guards need path routing.
+
+The eight full-stack SDKs (Next.js, Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router, Astro and Remix) also export `ensureAuthenticated()` and `ensureUnauthenticated()` beside `getAuth`, and the options types `ZitadelEnsureAuthenticatedOptions` and `ZitadelEnsureUnauthenticatedOptions`. Both decide in `decideEnsureAuthenticated()` and `decideEnsureUnauthenticated()` in `@zitadel/sdk-core/middleware`, which answer `open`, `redirect` or `unavailable`: a signed-out visitor goes to `loginPath` with `next`, a session that could not be judged is never redirected (it answers `503`, and Next.js throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN` because a page cannot set a status), and a signed-in visitor leaves a sign-in page for `redirectTo` unless a sign-in is pending. Each wrapper only stops the request the way its framework does. Astro cannot throw a redirect, so its functions return `{ redirect: Response }` instead. The browser-only SDKs keep their guards and gates.
+
 ## Reading the signed-in person's own data
 
-Every UI SDK has one hook per self read, `useMy<Resource>` (`injectMy<Resource>` in Angular), such as `useMyProfile` and `useMySessions`, each one call of `bindResource(hook, kind, options)`. The stores behind them stay inside `sdk-core`: an export can be added later without a breaking change, and a removal cannot. The data keeps the generated types. On the server, every meta-framework SDK has one `getMe()` beside `getAuth`, like Clerk's `currentUser()`: it resolves to `null` when nobody is signed in, and otherwise to one signed-in client with a method per self read, named after the hook without `useMy` (`me.profile()`, `me.sessions()`). It never exposes the raw API client.
+Every UI SDK has one hook per self read, `useMy<Resource>` (`injectMy<Resource>` in Angular), such as `useMyProfile` and `useMySessions`, each one call of `bindResource(hook, kind, options)`. The stores behind them stay inside `sdk-core`: an export can be added later without a breaking change, and a removal cannot. The data keeps the generated types. On the server, every meta-framework SDK has one `getMe()` beside `getAuth`, like Clerk's `currentUser()`: it resolves to `null` when nobody is signed in, and otherwise to one signed-in client with a method per self read, named after the hook without `useMy` (`me.profile()`, `me.sessions()`). It never exposes the raw API client. A hook that has a write returns it beside `refresh`, as a one-word action: `update(fields)` on the profile, `signOut(id)` on the sessions, `rename(id, name)` and `remove(id)` on the passkeys, and `remove(id)` on the consents and the access tokens. Each action lives once in `sdk-core`, sends the CSRF token the session cookie needs, reads again every live store of its kind when it succeeds, and throws a `ZitadelRuntimeError` with an `E_ZITADEL_ACTION_*` code; a framework only exposes it. A hook gets an action only when the API has the operation, so the identity links have none.
 
 ## Adding a resource
 

@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 
-import { LocalServerError } from "../local-server-error";
+import { LocalServerError } from "@/lib/server/local/local-server-error";
 import { isErrno } from "@/lib/errno";
 import { File, Folder } from "@/lib/folder";
 import { type Clock, SystemClock } from "@/lib/clock";
