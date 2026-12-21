@@ -2,4 +2,6 @@
 "@zitadel/cli": minor
 ---
 
-`zitadel project create` now creates the project as you, as every other command that acts as you does: with `ZITADEL_TOKEN`, else with your `zitadel login` sign-in. Your personal team owns the project at once, so nothing is left to claim; the credential needs the `project.write` scope. Pass `--anonymous` to create the project with no owner and claim it later, as before. When the server refuses the credential (not accepted, no `project.write`, no personal team yet, or a personal team that is not active), the run says which and offers the same command with `--anonymous`.
+[`zitadel project create`](https://preview.zitadel.com/docs/reference/cli/project/create) now creates the project as you, with `ZITADEL_TOKEN` or your `zitadel login` sign-in, so your personal team owns it at once and nothing is left to claim.
+
+**Breaking:** a script that ran `project create` with `ZITADEL_TOKEN` set, or on a machine with a `zitadel login` sign-in, used to create the project with no owner. Now that credential is sent and needs the `project.write` scope: without it, or when the server refuses it, the run fails with `E_AUTH` and creates nothing. Pass `--anonymous` to keep the old behavior, creating the project with no owner to claim later.

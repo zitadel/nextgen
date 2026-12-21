@@ -3830,7 +3830,7 @@
         },
         {
           "name": "anonymous",
-          "description": "Create the project with no owner, to claim it later, instead of as you with ZITADEL_TOKEN or the sign-in login kept.",
+          "description": "Create the project without your credential, instead of as you with ZITADEL_TOKEN or the sign-in login kept: it is claimed later or, on a local server, attached to the local admin's team.",
           "type": "boolean"
         },
         {
@@ -3854,7 +3854,7 @@
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",
-          "description": "Create the project with no owner, to claim it later, even when you are signed in:"
+          "description": "Create the project without your credential, even when you are signed in:"
         }
       ]
     },
