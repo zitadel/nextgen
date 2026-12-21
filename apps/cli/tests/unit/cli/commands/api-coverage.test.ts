@@ -47,6 +47,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
   readyz: "readiness probe, not a resource",
+  residencies:
+    "the cells a project can be created in, which the console reads (listResidencies in NOT_CALLED)",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
@@ -77,6 +79,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   completeMyPasskeyRegistration: "the end user's own passkey, added on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
+  listResidencies:
+    "the cells a project can be created in; the console reads them to offer a residency",
   queryProjects:
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
