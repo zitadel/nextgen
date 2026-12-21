@@ -26,7 +26,6 @@ import type {
   CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
-  GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
 import { http, HttpResponse, type JsonBodyType, type RequestHandler } from "msw";
@@ -66,7 +65,15 @@ import {
 } from "./flow-machine.js";
 import { SsoIdentityStore } from "./lib/sso-identities.js";
 import { AuthnStore, type PasskeyProof } from "./lib/authn/index.js";
-import { clearSession, currentSession } from "./session.js";
+import {
+  clearSession,
+  csrfRefusal,
+  csrfTokenOf,
+  currentSession,
+  noSession,
+  refuseForProject,
+} from "./session.js";
+import { createSelfHandlers } from "./self-handlers.js";
 import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 import { consentGrantAccepted } from "./consent-scope.js";
 
@@ -356,6 +363,8 @@ export function setupMockHandlers(
   // Typed emails and the provider's return ask the same store, so an account
   // is one whichever way the visitor arrives.
   const authn = new AuthnStore(options.accounts);
+  // The signed-in person's own resources, `/users/me/...`, seeded with the session.
+  const self = createSelfHandlers();
   // Which emails this mock has already seen arrive through a provider. The
   // engine keys links on the provider's subject; see SsoIdentityStore for why
   // the mock keys on email.
@@ -429,6 +438,7 @@ export function setupMockHandlers(
     authRequests.clear();
     answering = null;
     clearSession();
+    self.reset();
     clearTerminalResume();
   }
 
@@ -1012,13 +1022,7 @@ export function setupMockHandlers(
         return noSession();
       }
       if (request.headers.get("x-zitadel-csrf") !== csrfTokenOf(session)) {
-        return HttpResponse.json(
-          {
-            code: "auth.csrf_invalid",
-            message: "The request failed cross-site request forgery validation.",
-          },
-          { status: 403 },
-        );
+        return csrfRefusal();
       }
       const refused = refuseForProject(String(params.project_id), session);
       if (refused) {
@@ -1027,6 +1031,7 @@ export function setupMockHandlers(
       clearSession();
       return new HttpResponse(null, { status: 204 });
     }),
+    ...self.handlers,
   ];
 
   return {
@@ -1063,53 +1068,4 @@ export function setupMockHandlers(
       exchangeFails = true;
     },
   };
-}
-
-/**
- * The contract's 401 for a request without a live session. A session the server would not hold a
- * user to reads like no session at all, so both get the same answer.
- *
- * @returns The 401 error envelope.
- */
-function noSession(): Response {
-  return HttpResponse.json(
-    { code: "auth.unauthorized", message: "no session cookie" },
-    { status: 401, headers: { "Cache-Control": "private, no-store" } },
-  );
-}
-
-/**
- * The CSRF token of a seeded session. The server derives it from the session cookie; in process
- * there is no cookie, so it derives from the session id, which each seed makes unique, so a token
- * from an earlier sign-in is refused.
- *
- * @param session - The live seeded session.
- * @returns The token the CSRF read hands out and a sign-out must carry.
- */
-function csrfTokenOf(session: GetMySession200): string {
-  return `csrf_${session.session_id}`;
-}
-
-/**
- * The refusal the server answers a request on a live session with: a malformed path project is a
- * 400, a session of another project than the path names a 403.
- *
- * @param projectId - The project the request's path names.
- * @param session - The live seeded session.
- * @returns The refusal, or `undefined` when the request may read or end the session.
- */
-function refuseForProject(projectId: string, session: GetMySession200): Response | undefined {
-  if (!/^[a-zA-Z0-9_-]+$/.test(projectId)) {
-    return HttpResponse.json(
-      { code: "req.invalid", message: "project_id is not a valid project id." },
-      { status: 400, headers: { "Cache-Control": "private, no-store" } },
-    );
-  }
-  if (projectId !== session.project_id) {
-    return HttpResponse.json(
-      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-      { status: 403, headers: { "Cache-Control": "private, no-store" } },
-    );
-  }
-  return undefined;
 }

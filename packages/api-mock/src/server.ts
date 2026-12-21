@@ -50,7 +50,8 @@ import { JWK, verifyHandoffToken } from "./crypto.js";
 import { defaultDevBranding } from "./default-dev-branding.js";
 import { setupMockHandlers } from "./handlers.js";
 import { buildOpenIdConfiguration } from "./openid-configuration.js";
-import { completeClaimChallenge, errorBody, setupPlatformHandlers } from "./platform-handlers.js";
+import { completeClaimChallenge, setupPlatformHandlers } from "./platform-handlers.js";
+import { errorBody } from "./validation.js";
 
 const SESSION_TTL_SECONDS = 3600;
 
