@@ -1,4 +1,4 @@
-import type { BillingRequest, Caller, Team } from "../ports";
+import type { BillingRequest, Caller, Team } from "@/ports";
 
 /**
  * Stripe's API calls for onboarding (root ADR 084 §3), built from our records

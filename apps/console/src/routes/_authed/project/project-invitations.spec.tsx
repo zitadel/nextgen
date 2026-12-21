@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { trackEvent } from "@/addon/analytics";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
-import { createAppRouter } from "../../../router";
+import { createAppRouter } from "@/router";
 import { projectOf, scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`

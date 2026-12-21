@@ -6,7 +6,11 @@ import { MONO_VALUE } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-import { type ApplicationClient, clientTypeLabel, grantTypeLabel } from "../model";
+import {
+  type ApplicationClient,
+  clientTypeLabel,
+  grantTypeLabel,
+} from "@/features/applications/model";
 
 /**
  * An application's OAuth clients: an accordion row per client, named by its

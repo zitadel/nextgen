@@ -11,7 +11,7 @@
  * - `E_ZITADEL_CONFIG`: the runtime configuration is missing or invalid.
  * - `E_ZITADEL_HOOK_OUTSIDE_COMPONENT`: a hook ran where its framework cannot clean up after it.
  * - `E_ZITADEL_NO_BROWSER`: `signIn` or `signOut` ran on a server, where there is no page to act on.
- * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to.
+ * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to, or a route guard was given a `loginPath` or `redirectTo` that is not a router path.
  * - `E_ZITADEL_SIGN_OUT_NO_PROJECT`: `signOut` ran before `configureZitadel()`.
  * - `E_ZITADEL_SIGN_OUT_FAILED`: the session could not be revoked, so the user is still signed in.
  * - `E_ZITADEL_GUARD_SERVER_RENDER`: a route guard that reads the session in the browser ran during server rendering.
