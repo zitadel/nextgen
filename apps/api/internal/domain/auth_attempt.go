@@ -385,7 +385,7 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 // and neither is an external sign-in that matched the user by a unique
 // attribute without a link. Listing a user's passkeys
 // ([AuthAttempt.PreparePasskeyChallenge]) asks this; enrolling one on an
-// existing user ([AuthAttempt.requireProvenUserForEnrollment]) asks the same
+// existing user ([AuthAttempt.PasskeyEnrollmentRefusal]) asks the same
 // of the checks completed in the attempt itself.
 //
 // The binding of such a collision records only the user factor today, but the
@@ -420,7 +420,10 @@ func (a *AuthAttempt) hasCompletedCheck() bool {
 // the attempt's own in-flight ceremony (a re-issued challenge); any other
 // handle must be replaced by a fresh mint, so a caller-chosen id never
 // becomes a user id. An empty handle signals the caller to mint a fresh one.
-func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string) (userID string, provisional bool, err error) {
+//
+// userHasPasskey tells whether the attempt's user already has a passkey; it is
+// read only for a pinned user.
+func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string, userHasPasskey bool) (userID string, provisional bool, err error) {
 	if err := a.PrepareChallenge(AuthCheckTypePasskeyRegistration); err != nil {
 		return "", false, err
 	}
@@ -429,7 +432,7 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 		if requestedUserID != "" && requestedUserID != userCheck.UserID {
 			return "", false, ErrAuthAttemptInvalidRequest().WithMessage("The registration user must match the authenticated user.")
 		}
-		if err := a.requireProvenUserForEnrollment(); err != nil {
+		if err := a.requireProvenUserForEnrollment(userHasPasskey); err != nil {
 			return "", false, err
 		}
 		return userCheck.UserID, false, nil
@@ -437,23 +440,44 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 	return requestedUserID, true, nil
 }
 
-// requireProvenUserForEnrollment refuses to enrol a passkey on an existing
-// user the attempt has only identified. An identifier names an account
-// without proving anything, and the enrolled passkey would itself count as
-// the credential that completes the sign-in: whoever typed someone's login
-// name could add their own passkey to that account and be signed in as its
-// owner. So a non-provisional enrollment takes a completed check, as
-// [AuthAttempt.hasCompletedCheck] counts them, or an internal attempt, whose
-// management caller vouched for the target user.
+// Reasons a passkey enrollment for an existing user is refused, as the
+// details of [ErrAuthAttemptUnmetAuthenticationRequirements] and the payload
+// of [EventTypeAuthFactorPasskeyEnrollmentRefused] carry them.
+const (
+	// PasskeyEnrollmentRefusedNoCheck: the attempt has no credential the
+	// user verified in it.
+	PasskeyEnrollmentRefusedNoCheck = "no_check"
+	// PasskeyEnrollmentRefusedNoUserVerifiedPasskey: the user has a passkey,
+	// and the attempt has no passkey check with user verification.
+	PasskeyEnrollmentRefusedNoUserVerifiedPasskey = "no_user_verified_passkey"
+)
+
+// PasskeyEnrollmentRefusal is the reason a passkey enrollment for the
+// attempt's existing user is refused, one of the PasskeyEnrollmentRefused*
+// values, or "" when it is allowed.
 //
-// The check must be completed in the attempt itself: one the attempt
-// inherited from its session does not count (ADR 097 §4.3, rule 1), as
-// whoever holds a signed-in browser would otherwise add a passkey without
-// proving anything.
-func (a *AuthAttempt) requireProvenUserForEnrollment() error {
+// An identifier names an account without proving anything, and the enrolled
+// passkey would itself count as the credential that completes the sign-in:
+// whoever typed someone's login name could add their own passkey to that
+// account and be signed in as its owner. So a non-provisional enrollment takes
+// a credential verified in the attempt (password, passkey, or an external
+// sign-in linked to the user), or an internal attempt, whose management caller
+// vouched for the target user.
+//
+// A credential the attempt inherited from its session does not count (ADR
+// 097 §4.3, rule 1): whoever holds a signed-in browser would otherwise add a
+// passkey without proving anything.
+//
+// A user who has a passkey adds another only after a passkey check with user
+// verification in the attempt (ADR 097 §4.3, rule 1): a password alone, or a
+// passkey that did not verify the user, is not enough. The rule for any
+// credential is checked first, so a refusal names no passkey of a user the
+// attempt has not proven.
+func (a *AuthAttempt) PasskeyEnrollmentRefusal(userHasPasskey bool) string {
 	if a.Internal {
-		return nil
+		return ""
 	}
+	proven := false
 	for _, check := range a.Checks {
 		factor, ok := check.(AuthFactor)
 		if !ok || !factor.Type().IsCredential() || !a.verifiedInAttempt(factor) {
@@ -462,9 +486,37 @@ func (a *AuthAttempt) requireProvenUserForEnrollment() error {
 		if sso, isSSO := factor.(*AuthFactorSSO); isSSO && sso.LinkID == "" {
 			continue
 		}
-		return nil
+		proven = true
+		break
 	}
-	return ErrAuthAttemptUnmetAuthenticationRequirements().WithMessage("A passkey can be added to an existing user only after the user completed a check in the same auth attempt.")
+	if !proven {
+		return PasskeyEnrollmentRefusedNoCheck
+	}
+	if !userHasPasskey {
+		return ""
+	}
+	passkey, ok := CheckAs[*AuthFactorPasskey](a, AuthCheckTypePasskey)
+	if ok && passkey.UserVerified && a.verifiedInAttempt(passkey) {
+		return ""
+	}
+	return PasskeyEnrollmentRefusedNoUserVerifiedPasskey
+}
+
+// requireProvenUserForEnrollment returns the error of
+// [AuthAttempt.PasskeyEnrollmentRefusal], with its reason as the details.
+func (a *AuthAttempt) requireProvenUserForEnrollment(userHasPasskey bool) error {
+	switch reason := a.PasskeyEnrollmentRefusal(userHasPasskey); reason {
+	case "":
+		return nil
+	case PasskeyEnrollmentRefusedNoCheck:
+		return ErrAuthAttemptUnmetAuthenticationRequirements().
+			WithMessage("A passkey can be added to an existing user only after the user completed a check in the same auth attempt.").
+			WithDetails(map[string]any{"reason": reason})
+	default:
+		return ErrAuthAttemptUnmetAuthenticationRequirements().
+			WithMessage("A passkey can be added to a user who has one only after a passkey check with user verification in the same auth attempt.").
+			WithDetails(map[string]any{"reason": reason})
+	}
 }
 
 // verifiedInAttempt reports whether the factor was verified in the attempt
@@ -609,7 +661,10 @@ func (a *AuthAttempt) PreparePasskeyVerification(challengeID string) (AuthChalle
 // create a second user on an attempt that meanwhile authenticated user A —
 // overwriting the user check A→H while A's other factors survive, so the
 // handoff would mint a session for H carrying factors verified against A.
-func (a *AuthAttempt) PreparePasskeyRegistrationVerification(challengeID string) (*AuthChallengePasskeyRegistration, error) {
+//
+// userHasPasskey tells whether the challenge's user already has a passkey; it
+// is read only for a ceremony that is not provisional.
+func (a *AuthAttempt) PreparePasskeyRegistrationVerification(challengeID string, userHasPasskey bool) (*AuthChallengePasskeyRegistration, error) {
 	challenge, err := a.PrepareVerification(challengeID, AuthCheckTypePasskeyRegistration)
 	if err != nil {
 		return nil, err
@@ -629,7 +684,7 @@ func (a *AuthAttempt) PreparePasskeyRegistrationVerification(challengeID string)
 		return nil, ErrAuthAttemptStaleChallenge()
 	}
 	if !registrationChallenge.Provisional {
-		if err := a.requireProvenUserForEnrollment(); err != nil {
+		if err := a.requireProvenUserForEnrollment(userHasPasskey); err != nil {
 			return nil, err
 		}
 	}

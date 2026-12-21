@@ -1066,6 +1066,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "verbose",
   ],
   "project:create": [
+    "anonymous",
     "color",
     "cwd",
     "debug",
