@@ -18,8 +18,12 @@ export const DISPATCHED_EVENTS = [
   "zitadel-flow-input",
   "zitadel-flow-redirect",
   "zitadel-flow-step",
+  "zitadel-profile-update",
   "zitadel-session-error",
   "zitadel-signout",
 ] as const;
 
+/**
+ * One name in DISPATCHED_EVENTS.
+ */
 export type DispatchedEvent = (typeof DISPATCHED_EVENTS)[number];

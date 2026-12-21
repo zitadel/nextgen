@@ -55,12 +55,16 @@ import "@zitadel/components";
     [attr.url]="project()?.url ?? null"
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.post-sign-out-url]="postSignOutUrl() || null"
+    [attr.lang]="lang() ?? null"
+    [locales]="locales()"
     [attr.heading]="heading()"
     [attr.logout-label]="logoutLabel()"
     [attr.variant]="variant() ?? null"
     [attr.theme]="theme() ?? null"
     [attr.suppress-header]="suppressHeader() ? '' : null"
-  ></zitadel-session>`,
+    (zitadel-signout)="forwardSignout($event)"
+    (zitadel-session-error)="forwardSessionError($event)"
+  ><ng-content></ng-content></zitadel-session>`,
 })
 export class ZitadelSession {
   /**
@@ -146,6 +150,30 @@ export class ZitadelSession {
    * ```
    */
   readonly logoutLabel = input<string>();
+  /**
+   * The BCP 47 language the card texts are shown in.
+   *
+   * Unset omits the `lang` attribute, so the widget uses the browser language. It is written as an
+   * attribute, so server-rendered markup carries it.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-session lang="de" />
+   * ```
+   */
+  readonly lang = input<string>();
+  /**
+   * Copy overrides merged over the built-in dictionaries, keyed by primary language subtag.
+   *
+   * It is bound as a DOM property, so it is not part of server markup and the widget shows the
+   * built-in copy until the browser upgrades it. Unset keeps the built-in copy.
+   *
+   * @example
+   * ```ts
+   * locales = { en: { "signed-in.logout": "Leave" } };
+   * ```
+   */
+  readonly locales = input<Record<string, Partial<Record<string, string>>>>();
   /**
    * The surface variant of the widget.
    *

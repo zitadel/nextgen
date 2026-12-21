@@ -92,6 +92,7 @@ import "@zitadel/components";
     [attr.purpose]="purpose()"
     [attr.flow-name]="flowName()"
     [attr.post-sign-in-url]="postSignInUrl() || null"
+    [attr.login-hint]="loginHint() || null"
     [attr.force-post-sign-in-url]="forcePostSignInUrl() ? '' : null"
     [attr.resume-flow-id]="resumeFlowId() || null"
     [attr.variant]="variant() ?? null"
@@ -192,6 +193,20 @@ export class ZitadelLogin {
    * ```
    */
   readonly postSignInUrl = input<string>();
+  /**
+   * The login name the identifier field starts with on the first step, such as the address the
+   * visitor signed in with before.
+   *
+   * It fills the identifier field and never replaces what the visitor has typed. A `login_hint`
+   * query parameter of the page wins over it. Nothing is submitted: the visitor still continues.
+   * It is written as the `login-hint` attribute.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-login loginHint="alice@acme.com" />
+   * ```
+   */
+  readonly loginHint = input<string>();
   /**
    * Whether the widget always navigates to {@link ZitadelLogin.postSignInUrl}, even when
    * the page's `next` query parameter names a path.

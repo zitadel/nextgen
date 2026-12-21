@@ -54,7 +54,10 @@ Install the components with `@zitadel/api`, which provides `configureZitadel`:
 - `<zitadel-login>`
 - `<zitadel-session>`, the signed-in session card with sign-out
 - `<zitadel-logout>`
+- `<zitadel-my-profile>`, the signed-in user's [account page](/docs/sdks/my-profile)
 - atoms such as fields, buttons, alerts, icons, pills, and page shells
+
+`<zitadel-logout>` shows a "Manage account" link in its menu when `profile-url` is set to the account page. `<zitadel-session>` takes its heading and sign-out label from `lang` and `locales`, and an explicit `heading` or `logout-label` still wins. `<zitadel-login>` takes `login-hint` to pre-fill the identifier field on the first step, and it never submits by itself. The URL parameter `login_hint` wins over the attribute, and a value the server already filled in wins over both.
 
 ### The login
 

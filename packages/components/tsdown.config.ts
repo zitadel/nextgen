@@ -51,6 +51,7 @@ const THIRD_PARTY = [
   "dompurify",
   "lucide",
   /^lucide\//,
+  "bowser",
   "nanostores",
 ] as const;
 

@@ -16,6 +16,7 @@ import { businessLocales as componentsBusinessLocales } from "@zitadel/component
 import {
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   type ZitadelWidgetTag,
   type ZitadelWidgetName,
@@ -26,17 +27,39 @@ import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
 import { businessLocales, configureZitadel } from "../lib/index";
-import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../lib/types";
+import AccountSlotHarness from "./lib/AccountSlotHarness.svelte";
+import SlotHarness from "./lib/SlotHarness.svelte";
+import type {
+  ZitadelMyProfileProps,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
+  ZitadelMySessionsProps,
+  ZitadelMyDetailsProps,
+  ZitadelLoginProps,
+  ZitadelLogoutProps,
+  ZitadelSessionProps,
+} from "../lib/types";
 import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
 import ZitadelSession from "../lib/ZitadelSession.svelte";
+import ZitadelMyProfile from "../lib/ZitadelMyProfile.svelte";
+import ZitadelMyPassword from "../lib/ZitadelMyPassword.svelte";
+import ZitadelMyAccounts from "../lib/ZitadelMyAccounts.svelte";
+import ZitadelMyApps from "../lib/ZitadelMyApps.svelte";
+import ZitadelMyPasskeys from "../lib/ZitadelMyPasskeys.svelte";
+import ZitadelMyDeletion from "../lib/ZitadelMyDeletion.svelte";
+import ZitadelMySessions from "../lib/ZitadelMySessions.svelte";
+import ZitadelMyDetails from "../lib/ZitadelMyDetails.svelte";
 
 import {
   type Attributes,
   cssProperties,
   describeStandardAttributes,
 } from "@zitadel/client-sdk-contract/standard-attributes";
-import type { ComponentProps } from "svelte";
+import type { Component, ComponentProps } from "svelte";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "../lib/index";
 
@@ -126,6 +149,7 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelLogin>;
 
     expectTypeOf<keyof ZitadelLoginProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelLoginProps>();
     expectTypeOf<ZitadelLoginProps>().toExtend<Accepted>();
   });
 
@@ -133,13 +157,75 @@ describe("the exported props types describe what the components accept", () => {
     type Accepted = ComponentProps<typeof ZitadelLogout>;
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelLogoutProps>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyProfile>;
+
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyProfileProps>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyDetails>;
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyDetailsProps>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMySessionsProps is accepted by ZitadelMySessions", () => {
+    type Accepted = ComponentProps<typeof ZitadelMySessions>;
+
+    expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMySessionsProps>();
+    expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyPasswordProps is accepted by ZitadelMyPassword", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyPassword>;
+
+    expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyPasswordProps>();
+    expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyAccountsProps is accepted by ZitadelMyAccounts", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyAccounts>;
+
+    expectTypeOf<keyof ZitadelMyAccountsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyAccountsProps>();
+    expectTypeOf<ZitadelMyAccountsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyAppsProps is accepted by ZitadelMyApps", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyApps>;
+
+    expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyAppsProps>();
+    expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyPasskeysProps is accepted by ZitadelMyPasskeys", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyPasskeys>;
+
+    expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyPasskeysProps>();
+    expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyDeletionProps is accepted by ZitadelMyDeletion", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyDeletion>;
+
+    expectTypeOf<keyof ZitadelMyDeletionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelMyDeletionProps>();
+    expectTypeOf<ZitadelMyDeletionProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
     type Accepted = ComponentProps<typeof ZitadelSession>;
 
     expectTypeOf<keyof ZitadelSessionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<keyof Accepted>().toExtend<keyof ZitadelSessionProps>();
     expectTypeOf<ZitadelSessionProps>().toExtend<Accepted>();
   });
 });
@@ -235,6 +321,12 @@ describe("ZitadelLogin", () => {
 });
 
 describe("ZitadelLogout", () => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(SlotHarness, { props: { project } });
+
+    expect(container.querySelector(`${widgetTags.logout} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", () => {
     const { container } = render(ZitadelLogout, { props: { project } });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
@@ -307,7 +399,52 @@ describe("ZitadelLogout", () => {
   });
 });
 
+describe.each([
+  ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+  ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+  ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
+  ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+  ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+  ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s", (_name, Widget, tag) => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(AccountSlotHarness, {
+      props: { project, Widget: Widget as Component<ZitadelMyProfileProps> },
+    });
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    (eventName, handlerProp) => {
+      const output = document.createElement("output");
+      const detail = { probe: eventName };
+      const { container } = render(Widget as Component<ZitadelMyProfileProps>, {
+        props: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
+    },
+  );
+});
+
 describe("ZitadelSession", () => {
+  it("passes its children to the slots of the element", () => {
+    const { container } = render(SlotHarness, { props: { project } });
+
+    expect(container.querySelector(`${widgetTags.session} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", () => {
     const { container } = render(ZitadelSession, { props: { project } });
     const el = container.querySelector<ZitadelSessionElement>(widgetTags.session);
@@ -474,10 +611,76 @@ describe("businessLocales", () => {
   });
 });
 
+describe("lang reaches the element and leaves it when unset", () => {
+  it.each([
+    [
+      "ZitadelLogout",
+      () => render(ZitadelLogout, { props: { project, lang: "de" } }),
+      widgetTags.logout,
+    ],
+    [
+      "ZitadelSession",
+      () => render(ZitadelSession, { props: { project, lang: "de" } }),
+      widgetTags.session,
+    ],
+    [
+      "ZitadelMyProfile",
+      () => render(ZitadelMyProfile, { props: { project, lang: "de" } }),
+      widgetTags.myProfile,
+    ],
+    [
+      "ZitadelMyDetails",
+      () => render(ZitadelMyDetails, { props: { project, lang: "de" } }),
+      widgetTags.myDetails,
+    ],
+    [
+      "ZitadelMySessions",
+      () => render(ZitadelMySessions, { props: { project, lang: "de" } }),
+      widgetTags.mySessions,
+    ],
+    [
+      "ZitadelMyPassword",
+      () => render(ZitadelMyPassword, { props: { project, lang: "de" } }),
+      widgetTags.myPassword,
+    ],
+    [
+      "ZitadelMyAccounts",
+      () => render(ZitadelMyAccounts, { props: { project, lang: "de" } }),
+      widgetTags.myAccounts,
+    ],
+    [
+      "ZitadelMyApps",
+      () => render(ZitadelMyApps, { props: { project, lang: "de" } }),
+      widgetTags.myApps,
+    ],
+    [
+      "ZitadelMyPasskeys",
+      () => render(ZitadelMyPasskeys, { props: { project, lang: "de" } }),
+      widgetTags.myPasskeys,
+    ],
+    [
+      "ZitadelMyDeletion",
+      () => render(ZitadelMyDeletion, { props: { project, lang: "de" } }),
+      widgetTags.myDeletion,
+    ],
+  ] as const)(
+    "%s forwards lang and removes the attribute when lang is unset",
+    async (_name, mount, tag) => {
+      const { container, rerender } = mount();
+      const el = widgetIn(container, tag);
+      expect(el.lang).toBe("de");
+
+      await rerender({ lang: undefined });
+
+      expect(el.hasAttribute("lang")).toBe(false);
+    },
+  );
+});
+
 describe("unset props keep the element's defaults", () => {
   it.each([
-    ["heading", "Signed in as"],
-    ["logoutLabel", "Sign out"],
+    ["heading", ""],
+    ["logoutLabel", ""],
     ["variant", "widget"],
     ["theme", ""],
     ["suppressHeader", false],
@@ -508,8 +711,8 @@ describe("unset props keep the element's defaults", () => {
 
 describe("props that become unset restore the element's defaults", () => {
   it.each([
-    ["heading", "Custom", "Signed in as"],
-    ["logoutLabel", "Leave", "Sign out"],
+    ["heading", "Custom", ""],
+    ["logoutLabel", "Leave", ""],
     ["variant", "page", "widget"],
     ["theme", "light", ""],
     ["suppressHeader", true, false],
@@ -587,6 +790,14 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
+  myProfile: ZitadelMyProfileProps;
+  mySessions: ZitadelMySessionsProps;
+  myPassword: ZitadelMyPasswordProps;
+  myAccounts: ZitadelMyAccountsProps;
+  myApps: ZitadelMyAppsProps;
+  myPasskeys: ZitadelMyPasskeysProps;
+  myDeletion: ZitadelMyDeletionProps;
+  myDetails: ZitadelMyDetailsProps;
 };
 
 const staleOnRemoval: readonly string[] = ["title"];
@@ -607,6 +818,14 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: () => render(ZitadelLogin, { props }),
     logout: () => render(ZitadelLogout, { props }),
     session: () => render(ZitadelSession, { props }),
+    myProfile: () => render(ZitadelMyProfile, { props }),
+    mySessions: () => render(ZitadelMySessions, { props }),
+    myPassword: () => render(ZitadelMyPassword, { props }),
+    myAccounts: () => render(ZitadelMyAccounts, { props }),
+    myApps: () => render(ZitadelMyApps, { props }),
+    myPasskeys: () => render(ZitadelMyPasskeys, { props }),
+    myDeletion: () => render(ZitadelMyDeletion, { props }),
+    myDetails: () => render(ZitadelMyDetails, { props }),
   }[widget]();
   return {
     container,

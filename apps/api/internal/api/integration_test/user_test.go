@@ -2170,7 +2170,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		}))
 		link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
 
-		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(user.ID)})
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{ProjectID: api.ProjectID(fixture.project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
 		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks

@@ -11,9 +11,12 @@ export type RenderAttributes = (
   props: Readonly<Record<string, unknown>>,
 ) => Promise<Record<string, string>>;
 
+/**
+ * One row of the server-rendered markup contract: the props a widget gets, and the markup each SDK draws for them.
+ */
 type ServerRenderCase = {
   readonly title: string;
-  readonly widget: "login" | "session" | "logout";
+  readonly widget: ZitadelWidgetName;
   readonly props: Readonly<Record<string, unknown>>;
   readonly present: Readonly<Record<string, string>>;
   readonly absent: readonly string[];
@@ -21,12 +24,165 @@ type ServerRenderCase = {
   readonly gaps?: readonly Sdk[];
 };
 
+/**
+ * The project handle that the handle rows use in place of a project ID.
+ */
 const SERVER_RENDER_HANDLE = {
   projectId: "proj-handle",
   proxyPath: "/__handle",
   url: "https://auth.example.com",
 };
 
+/**
+ * The account widgets, each of which gets the same generated rows.
+ */
+const MY_WIDGET_NAMES: readonly ZitadelWidgetName[] = [
+  "myProfile",
+  "myDetails",
+  "mySessions",
+  "myPassword",
+  "myAccounts",
+  "myApps",
+  "myPasskeys",
+  "myDeletion",
+];
+
+/**
+ * The rows every account widget shares: the same project, display and sign-in checks that the
+ * session and logout widgets have, written once for each `my*` widget.
+ */
+function myWidgetCases(widget: ZitadelWidgetName): readonly ServerRenderCase[] {
+  return [
+    {
+      title: `puts the discrete project props into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", proxyPath: "/px" },
+      present: { "project-id": "p1", "proxy-path": "/px" },
+      absent: ["url"],
+    },
+    {
+      title: `puts the project handle into the ${widget} markup`,
+      widget,
+      props: { project: SERVER_RENDER_HANDLE },
+      present: {
+        "project-id": "proj-handle",
+        "proxy-path": "/__handle",
+        url: "https://auth.example.com",
+      },
+      absent: ["publishable-key"],
+    },
+    {
+      title: `lets the project handle win over conflicting discrete props in the ${widget} markup`,
+      widget,
+      props: { project: SERVER_RENDER_HANDLE, projectId: "proj-other", proxyPath: "/__other" },
+      present: { "project-id": "proj-handle", "proxy-path": "/__handle" },
+      absent: [],
+    },
+    {
+      title: `writes nothing for no config in the ${widget} markup`,
+      widget,
+      props: {},
+      present: {},
+      absent: ["project-id", "proxy-path", "url", "lang", "sign-in-url"],
+    },
+    {
+      title: `puts a keyed project handle into the ${widget} markup`,
+      widget,
+      props: {
+        project: { ...SERVER_RENDER_HANDLE, publishableKey: "pk_test_123" },
+        projectId: "proj-other",
+      },
+      present: {
+        "project-id": "proj-handle",
+        "proxy-path": "/__handle",
+        url: "https://auth.example.com",
+        "publishable-key": "pk_test_123",
+      },
+      absent: [],
+    },
+    {
+      title: `normalizes an empty proxy path to the site root in the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", proxyPath: "" },
+      present: { "proxy-path": "/" },
+      absent: [],
+    },
+    {
+      title: `puts the variant into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", variant: "page" },
+      present: { variant: "page" },
+      absent: [],
+    },
+    {
+      title: `puts the theme into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", theme: "dark" },
+      present: { theme: "dark" },
+      absent: [],
+    },
+    {
+      title: `leaves an unset theme and variant out of the ${widget} markup`,
+      widget,
+      props: { projectId: "p1" },
+      present: {},
+      absent: ["theme", "variant", "suppress-header"],
+    },
+    {
+      title: `puts a true suppress-header option into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", suppressHeader: true },
+      present: { "suppress-header": "" },
+      absent: [],
+    },
+    {
+      title: `leaves a false suppress-header option out of the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", suppressHeader: false },
+      present: {},
+      absent: ["suppress-header"],
+    },
+    {
+      title: `puts the sign-in address into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", signInUrl: "https://app.example.com/sign-in" },
+      present: { "sign-in-url": "https://app.example.com/sign-in" },
+      absent: [],
+    },
+    {
+      title: `leaves an unset sign-in address out of the ${widget} markup`,
+      widget,
+      props: { projectId: "p1" },
+      present: {},
+      absent: ["sign-in-url"],
+    },
+    {
+      title: `leaves an empty sign-in address out of the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", signInUrl: "" },
+      present: {},
+      absent: ["sign-in-url"],
+    },
+    {
+      title: `puts the language into the ${widget} markup`,
+      widget,
+      props: { projectId: "p1", lang: "de" },
+      present: { lang: "de" },
+      absent: [],
+    },
+    {
+      title: `leaves an unset language out of the ${widget} markup`,
+      widget,
+      props: { projectId: "p1" },
+      present: {},
+      absent: ["lang"],
+    },
+  ];
+}
+
+/**
+ * Every row of the server-rendered markup contract, run against each SDK.
+ */
 const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
   {
     title: "puts the discrete project props into the login markup",
@@ -420,6 +576,7 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     present: {},
     absent: ["post-sign-out-url"],
   },
+  ...MY_WIDGET_NAMES.flatMap((widget) => myWidgetCases(widget)),
 ];
 
 /**

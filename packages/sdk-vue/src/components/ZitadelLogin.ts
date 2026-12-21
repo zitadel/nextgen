@@ -100,6 +100,19 @@ const Base = defineComponent({
      */
     postSignInUrl: { type: String, default: undefined },
     /**
+     * The login name the identifier field starts with on the first step, such as the address the
+     * visitor signed in with before.
+     *
+     * It fills the identifier field and never replaces what the visitor has typed. A `login_hint`
+     * query parameter of the page wins over it. Nothing is submitted: the visitor still continues.
+     *
+     * @example
+     * ```html
+     * <ZitadelLogin :project="project" login-hint="alice@acme.com" />
+     * ```
+     */
+    loginHint: { type: String, default: undefined },
+    /**
      * Whether to navigate to {@link ZitadelLoginProps.postSignInUrl} even when the `next` query parameter names a
      * path.
      *
@@ -310,6 +323,7 @@ const Base = defineComponent({
         proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
         purpose: props.purpose,
         "post-sign-in-url": props.postSignInUrl || undefined,
+        "login-hint": props.loginHint || undefined,
         "force-post-sign-in-url": props.forcePostSignInUrl ? "" : undefined,
         "resume-flow-id": props.resumeFlowId || undefined,
         // Same raw-unwrap rationale as `project`: hand the widget the plain

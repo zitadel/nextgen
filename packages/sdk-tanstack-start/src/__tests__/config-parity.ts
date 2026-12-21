@@ -32,6 +32,7 @@ export const loginConfig: Required<ZitadelLoginConfig> = {
   resumeFlowId: "flow_parity",
   locales: { en: { "identifier.title": "Parity" } },
   lang: "de",
+  loginHint: "parity@example.com",
 };
 
 /**
@@ -47,6 +48,8 @@ export const sessionConfig: Required<ZitadelSessionConfig> = {
   variant: "page",
   theme: "dark",
   suppressHeader: true,
+  locales: { en: { "signed-in.logout": "Parity leave" } },
+  lang: "de",
 };
 
 /**
@@ -58,6 +61,9 @@ export const logoutConfig: Required<ZitadelLogoutConfig> = {
   proxyPath: "/__parity",
   postSignOutUrl: "/parity-after-sign-out",
   theme: "dark",
+  profileUrl: "https://app.example.com/account",
+  locales: { en: { "logout.profile": "Parity account" } },
+  lang: "de",
 };
 
 /**

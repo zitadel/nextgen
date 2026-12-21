@@ -11,6 +11,12 @@
  */
 let counter = 0;
 
+/**
+ * Makes an ID that no earlier call in the page has made.
+ *
+ * @param prefix - The text the ID starts with.
+ * @returns The ID, which is the prefix followed by a counter.
+ */
 export function nextUid(prefix: string): string {
   counter += 1;
   return `${prefix}-${counter}`;

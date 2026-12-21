@@ -50,6 +50,11 @@ export class ZlSelect extends FormAtom {
   static override styles = [baseHostStyles, ...surfaceStyles(sharedStyles, selectStyles)];
 
   @property() accessor label = "";
+
+  /**
+   * The `autocomplete` token of the native select, so a browser knows what the field holds.
+   */
+  @property() accessor autocomplete: string | undefined = undefined;
   @property() accessor value = "";
   @property() accessor placeholder = "Select…";
   /**
@@ -167,6 +172,7 @@ export class ZlSelect extends FormAtom {
             id=${`${this.baseId}-native`}
             data-testid=${ifDefined(this.nativeTestId("select", "native"))}
             aria-labelledby=${this.label ? labelId : nothing}
+            autocomplete=${ifDefined(this.autocomplete)}
             aria-label=${ifDefined(this.label ? undefined : this.ariaLabelText)}
             aria-invalid=${this.invalid || showError ? "true" : "false"}
             aria-describedby=${showError ? errorId : nothing}
@@ -340,6 +346,9 @@ export class ZlSelect extends FormAtom {
   }
 }
 
+/**
+ * The manifest of `<zl--select>`: its attributes, parts, slots and events.
+ */
 export const zlSelectManifest: AtomManifest = {
   tag: "zl-select",
   attrs: [
@@ -348,6 +357,7 @@ export const zlSelectManifest: AtomManifest = {
     "value",
     "placeholder",
     "options",
+    "autocomplete",
     "required",
     "error",
     "invalid",

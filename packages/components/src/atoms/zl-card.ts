@@ -67,6 +67,9 @@ export class ZlCard extends LitElement {
   };
 }
 
+/**
+ * The manifest of `<zl--card>`: its attributes, parts, slots and events.
+ */
 export const zlCardManifest: AtomManifest = {
   tag: "zl-card",
   attrs: ["compact"],

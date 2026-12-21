@@ -36,7 +36,7 @@ change needs a changeset, and the whole train versions together.
   nothing re-exports into it. `sdk-remix` has no UI SDK either: its widget components are its own,
   and its hooks take the component `handle` as their first argument.
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
-  three widgets so they mount in the browser only.
+  components so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,
   and out of `./server` and `./client`, which load on edge runtimes.
 - **Change `./components` in the same change** that adds or removes a widget name

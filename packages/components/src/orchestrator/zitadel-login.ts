@@ -37,6 +37,7 @@ import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { localDateTimeToRfc3339, rfc3339ToLocalDateTime } from "../internal/date-time.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
@@ -161,6 +162,12 @@ const FLOW_QUERY_PARAM = "flow";
  * answers.
  */
 const AUTH_REQUEST_QUERY_PARAM = "auth_request";
+
+/**
+ * The query parameter a link pre-fills the identifier field with: the login name the visitor
+ * signed in with before.
+ */
+const LOGIN_HINT_QUERY_PARAM = "login_hint";
 
 /**
  * The handle of the authorization request this page was opened for, or `""`.
@@ -403,6 +410,15 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   @property({ type: Boolean, attribute: "force-post-sign-in-url" })
   accessor forcePostSignInUrl = false;
+
+  /**
+   * The login name the identifier field starts with on the first step, such as the address the
+   * visitor signed in with before. It fills the field the server marks as the identifier, and it
+   * never replaces what the visitor has typed. A `login_hint` query parameter of the page wins over
+   * it, and nothing is submitted: the visitor still continues the step. A value the server sends
+   * for the field wins over both.
+   */
+  @property({ type: String, attribute: "login-hint" }) accessor loginHint = "";
 
   /**
    * Existing flow handle to resume rather than start a new flow. When set,
@@ -1282,8 +1298,21 @@ export class ZitadelLogin extends ZitadelSurface {
       console.warn("[zitadel-login] branding payload has issues:", issues);
     }
     // Defaults seed every declared field; existing entries (typed input,
-    // carry-over from prior steps) win on conflict.
-    this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
+    // carry-over from prior steps) win on conflict. The login hint seeds the
+    // identifier field of the first step only, where the server sent no value
+    // for it and does not lock it.
+    const identifier = (wire.step.fields ?? []).find((field) =>
+      (field.autocomplete ?? "").toLowerCase().split(/\s+/).includes("username"),
+    );
+    const hint =
+      leaving === undefined
+        ? new URLSearchParams(window.location.search).get(LOGIN_HINT_QUERY_PARAM) || this.loginHint
+        : "";
+    const hinted =
+      identifier !== undefined && !identifier.value && !identifier.read_only && hint !== ""
+        ? { [identifier.name]: hint }
+        : {};
+    this.formValues = { ...collectInitialValues(wire.step), ...hinted, ...this.formValues };
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the
@@ -2395,28 +2424,6 @@ function errorMessage(error: unknown): string {
     : error instanceof Error
       ? error.message
       : "Unexpected error contacting the Flow API.";
-}
-
-/**
- * What a `date_time` field submits: `datetime-local` yields local time with no
- * offset (`2026-11-03T12:00`), which the server's `date-time` format refuses.
- * An empty or unparsable value goes as it is, for the server to judge.
- */
-function localDateTimeToRfc3339(value: string): string {
-  const parsed = new Date(value);
-  return value === "" || Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
-}
-
-/**
- * What a `date_time` field shows for a value the server prefills: an RFC 3339
- * timestamp is no valid `datetime-local` value, so the browser would blank it
- * and the next submit would clear it. Anything else goes as it is.
- */
-function rfc3339ToLocalDateTime(value: string): string {
-  const parsed = new Date(value);
-  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || Number.isNaN(parsed.getTime())) return value;
-  const shifted = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000);
-  return shifted.toISOString().slice(0, -1);
 }
 
 /**

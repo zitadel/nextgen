@@ -102,6 +102,7 @@ catalog:
   "@vitest/coverage-v8": ^4.1.12
   ajv: ^8.20.0
   botid: ^1.5.12
+  bowser: ^2.15.1
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   cmdk: ^1.1.1

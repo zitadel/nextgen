@@ -20,6 +20,14 @@ import { ROUTED, RoutedRoot } from "./lib/hooks/routed-harness.component";
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
+import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
+import { ZitadelMyPassword } from "../lib/zitadel-my-password.component";
+import { ZitadelMyAccounts } from "../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../lib/zitadel-my-apps.component";
+import { ZitadelMyPasskeys } from "../lib/zitadel-my-passkeys.component";
+import { ZitadelMyDeletion } from "../lib/zitadel-my-deletion.component";
+import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 import { ZitadelSignedIn } from "../lib/zitadel-signed-in.directive";
 import { ZitadelSignedOut } from "../lib/zitadel-signed-out.directive";
 
@@ -46,6 +54,17 @@ export async function renderServer(
       ServiceHarness,
       ServiceSwitchHarness,
       UserBindHarness,
+      ZitadelMyProfile,
+      ZitadelMyPassword,
+      ZitadelMyAccounts,
+      ZitadelMyApps,
+      ZitadelMyPasskeys,
+      ZitadelMyDeletion,
+      ZitadelMyDetails,
+      ZitadelMySessions,
+      ZitadelLogin,
+      ZitadelLogout,
+      ZitadelSession,
       ZitadelLogin,
       ZitadelLogout,
       ZitadelSession,

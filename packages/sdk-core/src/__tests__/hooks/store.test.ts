@@ -141,6 +141,19 @@ describe("createStore()", () => {
     expect(store.getSnapshot()).toEqual({ status: "ready", value: "alice" });
   });
 
+  test("reads again when the page publishes a profile update", async ({ store, reads, events }) => {
+    const unsubscribe = store.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await store.settled();
+
+    events.dispatchEvent(new Event("zitadel-profile-update"));
+    await started(reads, 2);
+    unsubscribe();
+
+    expect(reads).toHaveLength(2);
+  });
+
   test("reads again on its next subscriber once released", async ({ releasable, reads }) => {
     const first = releasable.subscribe(() => {});
     await started(reads, 1);

@@ -22,16 +22,29 @@ import type { Branding, BrandingThemeSide } from "./branding.js";
 
 const VALID_LAYOUTS = new Set<string>(Object.values(CreateFlow201BrandingLayout));
 
+/**
+ * What checking a branding payload gives back: the branding that may be used, and the issues found in it.
+ */
 export type BrandingValidationResult = {
   branding: Branding | undefined;
   issues: readonly string[];
 };
 
+/**
+ * What a branding check needs to know about the page that paints the branding.
+ */
 export type BrandingValidationContext = {
   /** Origin of the document that will paint the branding payload. */
   renderingOrigin?: string;
 };
 
+/**
+ * Checks a branding payload, and drops the parts that cannot be used.
+ *
+ * @param input - The branding payload from the server.
+ * @param context - What the check knows about the rendering page.
+ * @returns The branding that may be used, and the issues found.
+ */
 export function validateBranding(
   input: Branding | undefined,
   context: BrandingValidationContext = {},

@@ -27,7 +27,7 @@ import { pathToFileURL } from "node:url";
  */
 const BARE_STATIC_IMPORT = /(?:^|\n)\s*(?:import|export)\b[^;'"]*from\s*["'](?![./])/;
 const BARE_SIDE_EFFECT_IMPORT = /(?:^|\n)\s*import\s*["'](?![./])/;
-const BARE_DYNAMIC_IMPORT = /\bimport\s*\(\s*["'](?![./])/;
+const BARE_DYNAMIC_IMPORT = /\bimport\s*\(\s*["'`](?![./])/;
 
 export function findArtifactViolations(source) {
   const violations = [];

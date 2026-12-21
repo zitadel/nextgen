@@ -18,11 +18,17 @@ type ConsumesField = {
   readonly required?: boolean;
 };
 
+/**
+ * The action an atom consumes from its surrounding form.
+ */
 type ConsumesAction = {
   readonly kind: string;
   readonly required?: boolean;
 };
 
+/**
+ * What an atom declares about itself: its tag, what it consumes, and the attributes, parts, slots and events it exposes.
+ */
 export type AtomManifest = {
   readonly tag: `zl-${string}`;
   readonly consumes?: {

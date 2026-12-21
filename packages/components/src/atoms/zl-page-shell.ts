@@ -68,6 +68,9 @@ export class ZlPageShell extends LitElement {
   };
 }
 
+/**
+ * The manifest of `<zl--page-shell>`: its attributes, parts, slots and events.
+ */
 export const zlPageShellManifest: AtomManifest = {
   tag: "zl-page-shell",
   attrs: [],

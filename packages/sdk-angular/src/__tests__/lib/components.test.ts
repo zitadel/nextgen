@@ -26,10 +26,12 @@ import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   widgetNames,
+  type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
@@ -39,6 +41,14 @@ import { businessLocales, configureZitadel } from "../../public-api";
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
 import { ZitadelLogout } from "../../lib/zitadel-logout.component";
 import { ZitadelSession } from "../../lib/zitadel-session.component";
+import { ZitadelMyProfile } from "../../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../../lib/zitadel-my-details.component";
+import { ZitadelMySessions } from "../../lib/zitadel-my-sessions.component";
+import { ZitadelMyPassword } from "../../lib/zitadel-my-password.component";
+import { ZitadelMyAccounts } from "../../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../../lib/zitadel-my-apps.component";
+import { ZitadelMyPasskeys } from "../../lib/zitadel-my-passkeys.component";
+import { ZitadelMyDeletion } from "../../lib/zitadel-my-deletion.component";
 
 import { describeServerRenderCases } from "@zitadel/client-sdk-contract/server-render";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
@@ -285,6 +295,18 @@ describe("ZitadelLogin", () => {
 });
 
 describe("ZitadelLogout", () => {
+  it("passes its children to the slots of the element", async () => {
+    const { container } = await render(
+      `<zitadel-auth-logout [project]="project"><a slot="actions" href="/help">Help</a></zitadel-auth-logout>`,
+      {
+        imports: [ZitadelLogout],
+        componentProperties: { project },
+      },
+    );
+
+    expect(container.querySelector(`${widgetTags.logout} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", async () => {
     const { container } = await render(ZitadelLogout, {
       inputs: { project },
@@ -359,7 +381,78 @@ describe("ZitadelLogout", () => {
   });
 });
 
+describe.each([
+  ["zitadel-auth-my-profile", ZitadelMyProfile, widgetTags.myProfile],
+  ["zitadel-auth-my-details", ZitadelMyDetails, widgetTags.myDetails],
+  ["zitadel-auth-my-sessions", ZitadelMySessions, widgetTags.mySessions],
+  ["zitadel-auth-my-password", ZitadelMyPassword, widgetTags.myPassword],
+  ["zitadel-auth-my-accounts", ZitadelMyAccounts, widgetTags.myAccounts],
+  ["zitadel-auth-my-apps", ZitadelMyApps, widgetTags.myApps],
+  ["zitadel-auth-my-passkeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+  ["zitadel-auth-my-deletion", ZitadelMyDeletion, widgetTags.myDeletion],
+] as const)("%s", (selector, Widget, tag) => {
+  it("passes its children to the slots of the element", async () => {
+    const { container } = await render(
+      `<${selector} [project]="project"><a slot="actions" href="/help">Help</a></${selector}>`,
+      {
+        imports: [Widget],
+        componentProperties: { project },
+      },
+    );
+
+    expect(container.querySelector(`${tag} > [slot="actions"]`)).not.toBeNull();
+  });
+
+  it.each(Object.entries(ZITADEL_MY_EVENT_HANDLERS))(
+    "runs its callback when %s fires",
+    async (eventName, handlerProp) => {
+      const output = document.createElement("output");
+      const detail = { probe: eventName };
+      const { container } = await render(Widget as typeof ZitadelMyProfile, {
+        inputs: {
+          project,
+          [handlerProp]: (received: unknown) => {
+            output.textContent = JSON.stringify(received);
+          },
+        },
+      });
+      document.body.append(output);
+      container.querySelector(tag)?.dispatchEvent(new CustomEvent(eventName, { detail }));
+      expect(output.textContent).toBe(JSON.stringify(detail));
+      output.remove();
+    },
+  );
+});
+
+describe("ZitadelMyProfile nesting", () => {
+  it("takes a section nested inside the Angular host as its tab", async () => {
+    const { container } = await render(
+      `<zitadel-auth-my-profile [project]="project"><zitadel-auth-my-details></zitadel-auth-my-details></zitadel-auth-my-profile>`,
+      {
+        imports: [ZitadelMyProfile, ZitadelMyDetails],
+        componentProperties: { project },
+      },
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('zitadel-my-profile > [slot="details"]')).not.toBeNull();
+    });
+  });
+});
+
 describe("ZitadelSession", () => {
+  it("passes its children to the slots of the element", async () => {
+    const { container } = await render(
+      `<zitadel-auth-session [project]="project"><a slot="actions" href="/help">Help</a></zitadel-auth-session>`,
+      {
+        imports: [ZitadelSession],
+        componentProperties: { project },
+      },
+    );
+
+    expect(container.querySelector(`${widgetTags.session} > [slot="actions"]`)).not.toBeNull();
+  });
+
   it("binds the project handle as a property", async () => {
     const { container } = await render(ZitadelSession, {
       inputs: { project },
@@ -546,8 +639,8 @@ describe("businessLocales", () => {
 
 describe("unset props keep the element's defaults", () => {
   it.each([
-    ["heading", "Signed in as"],
-    ["logoutLabel", "Sign out"],
+    ["heading", ""],
+    ["logoutLabel", ""],
     ["variant", "widget"],
     ["theme", ""],
     ["suppressHeader", false],
@@ -580,8 +673,8 @@ describe("unset props keep the element's defaults", () => {
 
 describe("props that become unset restore the element's defaults", () => {
   it.each([
-    ["heading", "Custom", "Signed in as"],
-    ["logoutLabel", "Leave", "Sign out"],
+    ["heading", "Custom", ""],
+    ["logoutLabel", "Leave", ""],
     ["variant", "page", "widget"],
     ["theme", "light", ""],
     ["suppressHeader", true, false],
@@ -679,13 +772,16 @@ function attributesOf(html: string, tag: string): Record<string, string> {
  * @returns The attributes of the widget's element in the server markup.
  */
 async function renderAttributes(
-  widget: "login" | "session" | "logout",
+  widget: ZitadelWidgetName,
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
   const bound = Object.keys(props)
     .map((name) => `[${name}]="${name}"`)
     .join(" ");
-  const html = await commands.renderServer(`<zitadel-auth-${widget} ${bound} />`, props);
+  const html = await commands.renderServer(
+    `<${widgetTags[widget].replace("zitadel-", "zitadel-auth-")} ${bound} />`,
+    props,
+  );
   return attributesOf(html, widgetTags[widget]);
 }
 
@@ -698,18 +794,44 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
+    myAccounts: ZITADEL_MY_EVENT_HANDLERS,
+    myApps: ZITADEL_MY_EVENT_HANDLERS,
+    myPasskeys: ZITADEL_MY_EVENT_HANDLERS,
+    myDeletion: ZITADEL_MY_EVENT_HANDLERS,
+    mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
   const selectors = {
     login: "zitadel-auth-login",
     logout: "zitadel-auth-logout",
     session: "zitadel-auth-session",
+    myProfile: "zitadel-auth-my-profile",
+    myPassword: "zitadel-auth-my-password",
+    myAccounts: "zitadel-auth-my-accounts",
+    myApps: "zitadel-auth-my-apps",
+    myPasskeys: "zitadel-auth-my-passkeys",
+    myDeletion: "zitadel-auth-my-deletion",
+    myDetails: "zitadel-auth-my-details",
+    mySessions: "zitadel-auth-my-sessions",
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPasskeys" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDeletion" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
+        ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
+      ];
       const bound = [...properties, ...callbacks];
       const html = await commands.renderServer(
         `<${selectors[widget]} ${bound.map((name) => `[${name}]="${name}"`).join(" ")} />`,

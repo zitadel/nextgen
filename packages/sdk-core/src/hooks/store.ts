@@ -3,6 +3,9 @@ import { onMount } from "nanostores";
 
 import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 
+/** The event the page fires after it saves a profile change, so the account stores read again. */
+const ZITADEL_PROFILE_UPDATE_EVENT = "zitadel-profile-update";
+
 /**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
  *
@@ -319,8 +322,10 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       }
     };
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, onConfigured);
+    source.events.addEventListener(ZITADEL_PROFILE_UPDATE_EVENT, signal);
     return () => {
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, onConfigured);
+      source.events.removeEventListener(ZITADEL_PROFILE_UPDATE_EVENT, signal);
     };
   });
   if (definition.mounted) {
