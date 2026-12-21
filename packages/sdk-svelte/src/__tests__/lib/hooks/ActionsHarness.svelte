@@ -17,7 +17,6 @@
 <ul>
   <li data-profile-update>{typeof profile.update}</li>
   <li data-sessions-sign-out>{typeof sessions.signOut}</li>
-  <li data-passkeys-add>{typeof passkeys.add}</li>
   <li data-passkeys-rename>{typeof passkeys.rename}</li>
   <li data-passkeys-remove>{typeof passkeys.remove}</li>
   <li data-consents-refresh>{typeof consents.refresh}</li>

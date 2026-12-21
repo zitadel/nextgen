@@ -95,15 +95,14 @@ export function injectMySessions(options?: ZitadelResourceOptions["mySessions"])
  *
  * @param options - Optional parameters of the read.
  * @returns The read's `status`, `data` and `error` as signals, and `refresh`. It also returns the
- * actions `add(options)`, `rename(id, name)` and `remove(id, options?)`. Each successful action
- * reads the passkeys again, so every component that uses the hook shows the change. `add()` needs
- * an `authAttemptId` that your backend creates.
+ * actions `rename(id, name)` and `remove(id, options?)`. Each successful action
+ * reads the passkeys again, so every component that uses the hook shows the change.
  *
  * @example
  * ```ts
  * readonly passkeys = injectMyPasskeys();
  *
- * await this.passkeys.add({ authAttemptId: attempt.id, name: "Work laptop" });
+ * await this.passkeys.rename(passkey.id, "Work laptop");
  * ```
  */
 export function injectMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {

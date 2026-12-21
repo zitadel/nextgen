@@ -120,12 +120,11 @@ Some account hooks also return one-word actions that change the user's own data.
 | --- | --- | --- |
 | `useMyProfile` | `update(fields)` | Changes the given attributes of the user. An object merges, and `null` deletes an attribute. |
 | `useMySessions` | `signOut(id)` | Signs the user out of one session, such as another device. A session that is already gone counts as success. |
-| `useMyPasskeys` | `add({ authAttemptId, username?, displayName?, name? })` | Adds a passkey. It runs the browser's passkey ceremony. |
 | `useMyPasskeys` | `rename(id, name)` | Renames a passkey. |
 | `useMyPasskeys` | `remove(id, { authAttemptId? })` | Removes a passkey. The server ends the user's other sessions, so the session list reads again too. |
 | `useMyConsents`, `useMyAccessTokens` | `remove(id)` | Revokes one consent or one personal access token. |
 
-Adding a passkey needs an auth attempt that proves the user is present. Your backend creates it with a project secret that has `auth_attempt.write`, because a browser cannot. Removing a passkey needs `authAttemptId` when the session signed in more than 15 minutes ago. `useMyIdentityLinks` has no action, because the API has no operation to unlink an account yet.
+Removing a passkey needs `authAttemptId`, an auth attempt that your backend creates with a project secret that has `auth_attempt.write`, when the session signed in more than 15 minutes ago. Adding a passkey is not an action yet. `useMyIdentityLinks` has no action, because the API has no operation to unlink an account yet.
 
 A failed action throws a `ZitadelRuntimeError` and changes nothing. Its `code` is one of these:
 
@@ -136,7 +135,6 @@ A failed action throws a `ZitadelRuntimeError` and changes nothing. Its `code` i
 | `E_ZITADEL_ACTION_INVALID_ARGUMENT` | An id, a name or the fields were empty. Nothing was sent. |
 | `E_ZITADEL_ACTION_UNAUTHENTICATED` | Nobody is signed in. |
 | `E_ZITADEL_ACTION_FAILED` | The server refused the change or could not be reached. The `cause` says why. |
-| `E_ZITADEL_PASSKEY_CEREMONY_FAILED` | The browser has no passkey support, returned nothing, or the user dismissed it. |
 
 ### When account hooks read again
 

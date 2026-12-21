@@ -109,12 +109,10 @@ describe("self-scoped action hooks", () => {
     expect(typeof result.refresh).toBe("function");
   });
 
-  it("injectMyPasskeys returns add(), rename() and remove()", () => {
+  it("injectMyPasskeys returns rename() and remove()", () => {
     const result = TestBed.runInInjectionContext(() => {
       return injectMyPasskeys();
     });
-
-    expect(typeof result.add).toBe("function");
     expect(typeof result.rename).toBe("function");
     expect(typeof result.remove).toBe("function");
   });

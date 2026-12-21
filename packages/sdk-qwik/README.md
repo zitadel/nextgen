@@ -190,7 +190,7 @@ The `useMy<Resource>()` hooks also return actions that change the signed-in user
 
 - `useMyProfile()` returns `update(fields)`, which changes the user's attributes. Only the given keys change, and `null` deletes one.
 - `useMySessions()` returns `signOut(id)`, which ends one of the user's sessions. Ending the session of the page signs the page out.
-- `useMyPasskeys()` returns `add(options)`, `rename(id, name)` and `remove(id, options?)`.
+- `useMyPasskeys()` returns `rename(id, name)` and `remove(id, options?)`.
 - `useMyConsents()` returns `remove(id)`, which revokes one consent.
 - `useMyAccessTokens()` returns `remove(id)`, which deletes one personal access token.
 
@@ -200,9 +200,8 @@ The actions run in the browser only. A failed action throws a `ZitadelRuntimeErr
 - `E_ZITADEL_ACTION_INVALID_ARGUMENT`: a required argument, such as an `id` or a `name`, is empty.
 - `E_ZITADEL_ACTION_UNAUTHENTICATED`: nobody is signed in.
 - `E_ZITADEL_ACTION_FAILED`: the server refused the change or could not be reached. The `cause` says why.
-- `E_ZITADEL_PASSKEY_CEREMONY_FAILED`: the browser has no passkey support, returns no credential, or the user dismisses the prompt.
 
-Adding a passkey needs an auth attempt. Your backend creates it with a project secret that has `auth_attempt.write`, because a browser cannot, and the user must complete a recent check in it. Pass its id as `add({ authAttemptId, username?, displayName?, name? })`. Removing a passkey takes `remove(id, { authAttemptId? })`. Without an auth attempt, the session must have signed in within the last 15 minutes.
+Removing a passkey takes `remove(id, { authAttemptId? })`. Without an auth attempt that your backend creates with a project secret that has `auth_attempt.write`, the session must have signed in within the last 15 minutes. Adding a passkey is not an action yet.
 
 In Qwik each action is a QRL, so call it inside an event handler such as `onClick$`.
 

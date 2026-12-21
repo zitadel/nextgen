@@ -129,12 +129,10 @@ describe("self-scoped resource hooks with actions", () => {
     host.remove();
   });
 
-  it("useMyPasskeys returns add(), rename() and remove()", () => {
+  it("useMyPasskeys returns rename() and remove()", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ActionsHarness, { target: host, props: {} });
-
-    expect(text(host, "[data-passkeys-add]")).toBe("function");
     expect(text(host, "[data-passkeys-rename]")).toBe("function");
     expect(text(host, "[data-passkeys-remove]")).toBe("function");
     unmount(app);

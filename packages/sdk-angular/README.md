@@ -231,13 +231,13 @@ The `injectMy<Resource>` functions read the signed-in user's own data, such as `
 
 - `injectMyProfile()` returns `update(fields)`.
 - `injectMySessions()` returns `signOut(id)`.
-- `injectMyPasskeys()` returns `add(options)`, `rename(id, name)` and `remove(id, options?)`.
+- `injectMyPasskeys()` returns `rename(id, name)` and `remove(id, options?)`.
 - `injectMyConsents()` returns `remove(id)`.
 - `injectMyAccessTokens()` returns `remove(id)`.
 
-Passkey `add({ authAttemptId, username?, displayName?, name? })` needs an `authAttemptId` that your backend creates with a project secret, because a browser cannot. `remove(id, { authAttemptId? })` needs one too, unless the user signed in within the last 15 minutes.
+Passkey `remove(id, { authAttemptId? })` needs an `authAttemptId` that your backend creates with a project secret, unless the user signed in within the last 15 minutes. Adding a passkey is not an action yet.
 
-An action that fails throws an error whose `code` is one of these. `E_ZITADEL_ACTION_NO_PROJECT` means no project is configured. `E_ZITADEL_ACTION_INVALID_ARGUMENT` means an argument is empty. `E_ZITADEL_ACTION_UNAUTHENTICATED` means nobody is signed in. `E_ZITADEL_ACTION_FAILED` means the server refused the action, and the error's `cause` says why. `E_ZITADEL_PASSKEY_CEREMONY_FAILED` means the browser has no passkey support, or the user dismissed the prompt.
+An action that fails throws an error whose `code` is one of these. `E_ZITADEL_ACTION_NO_PROJECT` means no project is configured. `E_ZITADEL_ACTION_INVALID_ARGUMENT` means an argument is empty. `E_ZITADEL_ACTION_UNAUTHENTICATED` means nobody is signed in. `E_ZITADEL_ACTION_FAILED` means the server refused the action, and the error's `cause` says why.
 
 ## Injectable services
 

@@ -71,7 +71,7 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  *
  * @param options - Optional parameters of the read.
  * @returns The read's `status`, `data` and `error` as reactive getters, and `refresh`. It also
- * returns the actions `add`, `rename` and `remove`. A successful action reads the data again.
+ * returns the actions `rename` and `remove`. A successful action reads the data again.
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return bindResource("useMyPasskeys", "myPasskeys", options);

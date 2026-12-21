@@ -170,6 +170,47 @@ describe("account actions", () => {
   });
 
   onPage(
+    "signOut() of the page's own session runs the page's sign-out",
+    async ({ server, requests }) => {
+      configureZitadel(PROJECT);
+      server.use(
+        http.delete(`${BASE}/sessions/sess-1`, () => new HttpResponse(null, { status: 204 })),
+        http.get(`${BASE}/sessions/me`, () => HttpResponse.json({}, { status: 401 })),
+        http.delete(`${BASE}/sessions/me`, () => new HttpResponse(null, { status: 204 })),
+      );
+
+      await resourceStore("mySessions").actions?.signOut("sess-1");
+
+      const own = requests.filter((request) => {
+        return (
+          request.method === "DELETE" && new URL(request.url).pathname.endsWith("/sessions/me")
+        );
+      });
+      expect(own).toHaveLength(1);
+    },
+  );
+
+  onPage(
+    "signOut() of another session leaves the page's session alone",
+    async ({ server, requests }) => {
+      configureZitadel(PROJECT);
+      server.use(
+        http.delete(`${BASE}/sessions/sess-2`, () => new HttpResponse(null, { status: 204 })),
+        http.get(`${BASE}/sessions/me`, () => HttpResponse.json({})),
+      );
+
+      await resourceStore("mySessions").actions?.signOut("sess-2");
+
+      const own = requests.filter((request) => {
+        return (
+          request.method === "DELETE" && new URL(request.url).pathname.endsWith("/sessions/me")
+        );
+      });
+      expect(own).toHaveLength(0);
+    },
+  );
+
+  onPage(
     "update() on the profile sends only the given attributes",
     async ({ server, requests }) => {
       configureZitadel(PROJECT);
@@ -254,36 +295,4 @@ describe("account actions", () => {
       stop();
     },
   );
-
-  onPage(
-    "throws E_ZITADEL_PASSKEY_CEREMONY_FAILED when the browser has no passkey support",
-    async () => {
-      configureZitadel(PROJECT);
-
-      await expect(
-        resourceStore("myPasskeys").actions?.add({ authAttemptId: "att-1" }),
-      ).rejects.toMatchObject({
-        code: "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-      });
-    },
-  );
-
-  onPage("add() refuses a blank name before any request", async ({ requests }) => {
-    configureZitadel(PROJECT);
-
-    await expect(
-      resourceStore("myPasskeys").actions?.add({ authAttemptId: "att-1", name: " " }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_ACTION_INVALID_ARGUMENT" });
-    expect(requests).toHaveLength(0);
-  });
-
-  onPage("add() refuses an empty authAttemptId", async () => {
-    configureZitadel(PROJECT);
-
-    await expect(
-      resourceStore("myPasskeys").actions?.add({ authAttemptId: "" }),
-    ).rejects.toMatchObject({
-      code: "E_ZITADEL_ACTION_INVALID_ARGUMENT",
-    });
-  });
 });

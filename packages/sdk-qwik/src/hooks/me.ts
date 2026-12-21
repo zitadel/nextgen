@@ -88,7 +88,7 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the actions `add`, `rename` and `remove`. A successful action reads the data again.
+ * @returns The read's `status`, `data` and `error` as fields of a Qwik store, and `refresh`. It also returns the actions `rename` and `remove`. A successful action reads the data again.
  *
  * @example
  * ```tsx

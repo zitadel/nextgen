@@ -106,7 +106,7 @@ export interface ZitadelResourceActions {
    */
   mySessions: ZitadelSessionActions;
   /**
-   * `add()`, `rename(id, name)` and `remove(id)` on `useMyPasskeys()`.
+   * `rename(id, name)` and `remove(id)` on `useMyPasskeys()`.
    */
   myPasskeys: ZitadelPasskeyActions;
   /**

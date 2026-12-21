@@ -5,42 +5,13 @@ import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "
 import { sessionStore } from "../hooks/session-store.js";
 import { onPage } from "../hooks/store.js";
 import { ZitadelRuntimeError } from "../runtime-error.js";
+import { signOut } from "../sign-out.js";
 import { refreshSelfStores, SELF_READ_INIT } from "./me.js";
-import { createPasskeyCredential, serializePasskeyCredential } from "./passkey-ceremony.js";
 
 /**
  * The header the session-bound CSRF token travels in. Every write of a signed-in user carries it.
  */
 const CSRF_HEADER = "X-Zitadel-CSRF";
-
-/**
- * The options of `add()` on a passkey list.
- *
- * @example
- * ```ts
- * const options: ZitadelAddPasskeyOptions = { authAttemptId: attempt.id, name: "Work laptop" };
- * ```
- */
-export interface ZitadelAddPasskeyOptions {
-  /**
-   * The auth attempt that proves the user may add a passkey. Your backend creates it with a
-   * project secret that has `auth_attempt.write`, because a browser cannot. The user must have
-   * completed a recent check in it, and one attempt adds one passkey.
-   */
-  authAttemptId: string;
-  /**
-   * The label the browser shows in its credential picker. When unset, a neutral default is used.
-   */
-  username?: string;
-  /**
-   * The display name the browser shows. When unset, it is the `username`.
-   */
-  displayName?: string;
-  /**
-   * The name the passkey has in the list. When unset, the server derives one from the credential.
-   */
-  name?: string;
-}
 
 /**
  * The options of `remove()` on a passkey list.
@@ -63,34 +34,16 @@ export interface ZitadelRemovePasskeyOptions {
  */
 export interface ZitadelPasskeyActions {
   /**
-   * Adds a passkey to the signed-in user's account: it asks the server for the options, runs the
-   * browser's passkey ceremony and sends the browser's answer back.
-   *
-   * @param options - The auth attempt and optional labels.
-   * @returns The passkey that was added.
-   * @throws `ZitadelRuntimeError` with `E_ZITADEL_NO_BROWSER` on a server,
-   * `E_ZITADEL_ACTION_NO_PROJECT` before `configureZitadel()`,
-   * `E_ZITADEL_ACTION_INVALID_ARGUMENT` for an empty `authAttemptId` or a blank `name`,
-   * `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the browser has no passkey support, returns nothing or
-   * the user dismisses it, `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, or
-   * `E_ZITADEL_ACTION_FAILED` when the server refuses (the `cause` says why).
-   *
-   * @example
-   * ```ts
-   * const passkey = await passkeys.add({ authAttemptId: attempt.id });
-   * ```
-   */
-  add(
-    options: ZitadelAddPasskeyOptions,
-  ): Promise<Awaited<ReturnType<ZitadelApi["completeMyPasskeyRegistration"]>>>;
-  /**
    * Renames one of the signed-in user's passkeys.
    *
    * @param id - The passkey's id, from the list.
    * @param name - The new name.
    * @returns The renamed passkey.
-   * @throws `ZitadelRuntimeError`, with the codes of `add()` that apply and
-   * `E_ZITADEL_ACTION_INVALID_ARGUMENT` for an empty `id` or `name`.
+   * @throws `ZitadelRuntimeError`, with `E_ZITADEL_NO_BROWSER` on a server,
+   * `E_ZITADEL_ACTION_NO_PROJECT` before `configureZitadel()`,
+   * `E_ZITADEL_ACTION_INVALID_ARGUMENT` for an empty `id` or `name`,
+   * `E_ZITADEL_ACTION_UNAUTHENTICATED` when nobody is signed in, or
+   * `E_ZITADEL_ACTION_FAILED` when the server refuses (the `cause` says why).
    *
    * @example
    * ```ts
@@ -291,45 +244,6 @@ function needText(name: string, value: string): void {
 }
 
 /**
- * Refuses a browser that cannot run a passkey ceremony, before anything is sent.
- *
- * @throws `ZitadelRuntimeError` with `E_ZITADEL_PASSKEY_CEREMONY_FAILED`.
- */
-function needPasskeySupport(): void {
-  if (typeof PublicKeyCredential === "undefined") {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-      "This browser does not support passkeys.",
-    );
-  }
-}
-
-/**
- * Runs the browser's passkey ceremony for the options the server gave.
- *
- * @param options - The server's creation options.
- * @returns The new credential.
- * @throws `ZitadelRuntimeError` with `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the browser stops the
- * ceremony or returns nothing.
- */
-async function createCredential(options: Record<string, unknown>): Promise<PublicKeyCredential> {
-  const credential = await createPasskeyCredential(options).catch((cause: unknown) => {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-      "The passkey was not created. The browser stopped the ceremony.",
-      { cause },
-    );
-  });
-  if (!credential) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-      "The passkey was not created. The browser returned no credential.",
-    );
-  }
-  return credential;
-}
-
-/**
  * Builds the actions of `useMyPasskeys()`.
  *
  * @returns The actions.
@@ -338,36 +252,6 @@ async function createCredential(options: Record<string, unknown>): Promise<Publi
  */
 export function passkeyActions(): ZitadelPasskeyActions {
   return {
-    add: async (options) => {
-      needText("authAttemptId", options?.authAttemptId);
-      if (options.name !== undefined) {
-        needText("name", options.name);
-      }
-      needBrowser();
-      needPasskeySupport();
-      return write(["listMyPasskeys"], async ({ api, projectId, init }) => {
-        const registration = await api.createMyPasskeyRegistration(
-          projectId,
-          {
-            auth_attempt_id: options.authAttemptId,
-            ...(options.username === undefined ? {} : { username: options.username }),
-            ...(options.displayName === undefined ? {} : { display_name: options.displayName }),
-          },
-          init,
-        );
-        const credential = await createCredential(registration.options as Record<string, unknown>);
-        return api.completeMyPasskeyRegistration(
-          projectId,
-          registration.registration_id,
-          {
-            auth_attempt_id: options.authAttemptId,
-            attestation: { ...serializePasskeyCredential(credential) },
-            ...(options.name === undefined ? {} : { name: options.name }),
-          },
-          init,
-        );
-      });
-    },
     rename: async (id, name) => {
       needText("id", id);
       needText("name", name);
@@ -401,7 +285,7 @@ export function sessionActions(): ZitadelSessionActions {
   return {
     signOut: async (id) => {
       needText("id", id);
-      await write(["listMySessions"], async ({ api, projectId, init }) => {
+      const own = await write(["listMySessions"], async ({ api, projectId, init }) => {
         try {
           await api.revokeSession(projectId, id, init);
         } catch (error) {
@@ -409,11 +293,27 @@ export function sessionActions(): ZitadelSessionActions {
             throw error;
           }
         }
+        return endedOwnSession(api, projectId);
       });
-      // Ending this page's own session signs the page out, so the session store reads again.
-      await sessionStore().refresh();
+      // Ending this page's own session signs the page out: the event and the other tabs hear of it.
+      await (own ? signOut() : sessionStore().refresh());
     },
   };
+}
+
+/**
+ * Tells whether the session of this browser is gone, which is so when the server no longer knows
+ * who is calling.
+ *
+ * @param api - The API client.
+ * @param projectId - The configured project.
+ * @returns `true` when the browser's own session has ended.
+ */
+function endedOwnSession(api: ZitadelApi, projectId: string): Promise<boolean> {
+  return api.getMySession(projectId, SELF_READ_INIT).then(
+    () => false,
+    (error: unknown) => error instanceof HttpUnauthorizedError,
+  );
 }
 
 /**

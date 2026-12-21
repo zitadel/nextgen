@@ -158,10 +158,8 @@ describe("self-scoped resource hooks with actions", () => {
     expect(text(host, "[data-consents-remove]")).toBe("function");
   });
 
-  it("useMyPasskeys returns add(), rename() and remove()", async () => {
+  it("useMyPasskeys returns rename() and remove()", async () => {
     const host = await mountActions();
-
-    await expect.poll(() => text(host, "[data-passkeys-add]")).toBe("function");
     expect(text(host, "[data-passkeys-rename]")).toBe("function");
     expect(text(host, "[data-passkeys-remove]")).toBe("function");
   });

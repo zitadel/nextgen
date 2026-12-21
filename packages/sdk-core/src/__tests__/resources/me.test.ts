@@ -39,8 +39,6 @@ describe("self-scoped operations", () => {
     ["updateMyUser"],
     ["updateMyPasskey"],
     ["deleteMyPasskey"],
-    ["createMyPasskeyRegistration"],
-    ["completeMyPasskeyRegistration"],
     ["revokeMyConsent"],
     ["revokeMyPersonalAccessToken"],
     ["revokeSession"],

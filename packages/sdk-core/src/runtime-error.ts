@@ -22,7 +22,6 @@
  * - `E_ZITADEL_ACTION_INVALID_ARGUMENT`: an account action got an empty id, name or field set, and sent nothing.
  * - `E_ZITADEL_ACTION_UNAUTHENTICATED`: an account action ran while nobody is signed in.
  * - `E_ZITADEL_ACTION_FAILED`: the server refused an account action or could not be reached, so nothing changed; the `cause` says why.
- * - `E_ZITADEL_PASSKEY_CEREMONY_FAILED`: `add()` of `useMyPasskeys()` could not create the passkey, because the browser lacks passkey support, returned nothing or the user dismissed it.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *

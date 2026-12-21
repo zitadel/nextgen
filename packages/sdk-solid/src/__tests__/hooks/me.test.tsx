@@ -139,7 +139,7 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMyPasskeys returns add(), rename() and remove()", ({ worker }) => {
+  it("useMyPasskeys returns rename() and remove()", ({ worker }) => {
     worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
     const seen: { hook?: ReturnType<typeof useMyPasskeys> } = {};
     function Probe() {
@@ -147,7 +147,6 @@ describe("action hooks", () => {
       return <span>probe</span>;
     }
     const { unmount } = render(<Probe />);
-    expect(typeof seen.hook?.add).toBe("function");
     expect(typeof seen.hook?.rename).toBe("function");
     expect(typeof seen.hook?.remove).toBe("function");
     unmount();
@@ -167,7 +166,11 @@ describe("action hooks", () => {
   });
 
   it("useMyAccessTokens returns remove()", ({ worker }) => {
-    worker.use(http.get("*/platform/users/me/personal_access_tokens", () => HttpResponse.json({ personal_access_tokens: [] })));
+    worker.use(
+      http.get("*/platform/users/me/personal_access_tokens", () =>
+        HttpResponse.json({ personal_access_tokens: [] }),
+      ),
+    );
     const seen: { hook?: ReturnType<typeof useMyAccessTokens> } = {};
     function Probe() {
       seen.hook = useMyAccessTokens();

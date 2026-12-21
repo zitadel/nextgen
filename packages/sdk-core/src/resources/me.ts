@@ -67,8 +67,6 @@ export const selfWriteOperations = [
   "deleteMyPasskey",
   "revokeMyConsent",
   "revokeMyPersonalAccessToken",
-  "createMyPasskeyRegistration",
-  "completeMyPasskeyRegistration",
 ] as const;
 
 /**
@@ -78,6 +76,8 @@ export const pendingWriteOperations = [
   "revokeMySession",
   "revokeMyConsents",
   "createMyPersonalAccessToken",
+  "createMyPasskeyRegistration",
+  "completeMyPasskeyRegistration",
 ] as const;
 
 /**

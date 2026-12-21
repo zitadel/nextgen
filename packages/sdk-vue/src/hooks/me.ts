@@ -85,15 +85,14 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  *
  * @param options - Optional parameters of the read.
  * @returns The read's `status`, `data` and `error` as refs, and `refresh`. It also returns the
- * actions `add(options)`, `rename(id, name)` and `remove(id, options?)`. Each successful action
- * reads the passkeys again, so every component that uses the hook shows the change. `add()` needs
- * an `authAttemptId` that your backend creates.
+ * actions `rename(id, name)` and `remove(id, options?)`. Each successful action
+ * reads the passkeys again, so every component that uses the hook shows the change.
  *
  * @example
  * ```ts
- * const { data, add, rename, remove } = useMyPasskeys();
+ * const { data, rename, remove } = useMyPasskeys();
  *
- * await add({ authAttemptId: attempt.id, name: "Work laptop" });
+ * await rename(passkey.id, "Work laptop");
  * ```
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {

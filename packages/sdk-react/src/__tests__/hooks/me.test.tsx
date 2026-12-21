@@ -129,10 +129,9 @@ describe("action hooks", () => {
     unmount();
   });
 
-  it("useMyPasskeys returns add(), rename() and remove()", ({ worker }) => {
+  it("useMyPasskeys returns rename() and remove()", ({ worker }) => {
     worker.use(http.get("*/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })));
     const { result, unmount } = renderHook(() => useMyPasskeys());
-    expect(typeof result.current.add).toBe("function");
     expect(typeof result.current.rename).toBe("function");
     expect(typeof result.current.remove).toBe("function");
     unmount();

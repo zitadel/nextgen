@@ -66,7 +66,6 @@ export {
 } from "./hooks/resource-binding.js";
 export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/me.js";
 export type {
-  ZitadelAddPasskeyOptions,
   ZitadelPasskeyActions,
   ZitadelProfileActions,
   ZitadelRemoveAction,

@@ -114,11 +114,9 @@ describe("self-scoped action hooks", () => {
     scope.stop();
   });
 
-  it("useMyPasskeys returns add(), rename() and remove()", () => {
+  it("useMyPasskeys returns rename() and remove()", () => {
     const scope = effectScope();
     const result = scope.run(() => useMyPasskeys());
-
-    expect(typeof result?.add).toBe("function");
     expect(typeof result?.rename).toBe("function");
     expect(typeof result?.remove).toBe("function");
     scope.stop();
