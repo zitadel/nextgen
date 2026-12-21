@@ -341,16 +341,13 @@ describe("guardRoute() with a loginPath or redirectTo that is not a router path"
     },
   );
 
-  it.each(DOT_SEGMENT_PATHS)(
-    "signedIn refuses a loginPath with %s",
-    async (_name, loginPath) => {
-      await answeredWith(null);
+  it.each(DOT_SEGMENT_PATHS)("signedIn refuses a loginPath with %s", async (_name, loginPath) => {
+    await answeredWith(null);
 
-      await expect(
-        guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
-      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-    },
-  );
+    await expect(
+      guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
+    ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+  });
 
   it.each(HOSTILE_PATHS)(
     "signedOut refuses the shared hostile redirectTo for %s",
