@@ -106,8 +106,9 @@ func TestPersonalAccessTokenCreate_NeedsASignInThatHolds(t *testing.T) {
 					return fn(ctx, statementer)
 				})
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			locked := stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(nil)
 			if tt.session != nil || tt.sessionErr != nil {
-				stmts.EXPECT().GetSessionByID(gomock.Any(), platform, sessionID).Return(tt.session, tt.sessionErr)
+				stmts.EXPECT().GetSessionByID(gomock.Any(), platform, sessionID).Return(tt.session, tt.sessionErr).After(locked.Call)
 			}
 			if tt.password != nil || tt.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(tt.password, tt.passwordErr)
@@ -140,4 +141,36 @@ func TestPersonalAccessTokenCreate_NeedsASignInThatHolds(t *testing.T) {
 			assert.ErrorIs(t, err, errStored)
 		})
 	}
+}
+
+// The person's lock is the transaction's first statement: a token whose lock
+// cannot be taken reads no sign-in and stores nothing, so a password set or a
+// passkey removal that runs beside it cannot miss the token.
+func TestPersonalAccessTokenCreate_LocksThePersonFirst(t *testing.T) {
+	t.Parallel()
+	const platform, owner = "proj_platform", "usr_owner"
+	errLock := errors.New("the lock was not taken")
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		})
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(errLock)
+
+	svc := service.NewPersonalAccessTokenService(pool, platform, func() ([]string, error) { return []string{"user.read"}, nil })
+	_, token, err := svc.Create(context.Background(), service.CreatePersonalAccessTokenInput{
+		ProjectID: platform,
+		UserID:    owner,
+		Name:      "CI",
+		Scopes:    []string{"user.read"},
+		ExpiresAt: time.Now().Add(time.Hour),
+		SessionID: "sess_1",
+	})
+
+	require.ErrorIs(t, err, errLock)
+	assert.Empty(t, token)
 }

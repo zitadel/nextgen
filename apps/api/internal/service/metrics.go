@@ -33,11 +33,11 @@ func credentialResult(err error) metrics.CredentialResult {
 // refusal comes first: the verification never ran, so it is neither an error
 // of the hash nor anything about the password. The history check sees the
 // crypto error as is, a sign-in the domain error wrapping it.
-func passwordResult(updated string, err error) metrics.PasswordResult {
+func passwordResult(updated domain.Hashed, err error) metrics.PasswordResult {
 	switch {
 	case errors.Is(err, crypto.ErrHashingBusy), errors.Is(err, domain.ErrUserPasswordHashingBusy()):
 		return metrics.PasswordBusy
-	case updated != "" || errors.Is(err, crypto.ErrRehashFailed):
+	case !updated.IsZero() || errors.Is(err, crypto.ErrRehashFailed):
 		return metrics.PasswordUpdated
 	case err == nil:
 		return metrics.PasswordMatch

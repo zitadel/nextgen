@@ -64,14 +64,19 @@ delete:
     Revokes a session by deleting it, immediately and for good. A later
     `getSession` (`GET /sessions/{session_id}`) for it answers `404`.
 
-    It requires the `session.delete` scope, and is allowed to the session's own
-    user, to an admin of its project and to the deployment's platform admins.
-    End-user sign-out with the session cookie is `DELETE /sessions/me`
-    (`sessionCookie` scheme).
+    It takes the `session.delete` scope or a session cookie, and is allowed to
+    the session's own user, to an admin of its project and to the deployment's
+    platform admins. A person signs out another of their devices with the cookie
+    of the one they are on. A request on the cookie carries the `X-Zitadel-CSRF`
+    header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns.
+    Revoking the cookie's own session by its id also clears the cookie, as
+    `revokeMySession` (`DELETE /sessions/me`) does; a cookie that revokes another
+    session gets no `Set-Cookie`.
 
-    Idempotent: revoking a session that does not exist, or was already revoked,
-    still returns `204`. After revocation, any tokens derived from the session are
-    invalidated.
+    A session that does not exist or was already revoked answers `404`
+    `sess.not_found` on a session cookie or a person's token. A project secret
+    gets `204` for it, so it can repeat a revoke safely. After revocation, any
+    tokens derived from the session are invalidated.
   tags:
     - Sessions
   parameters:
@@ -80,9 +85,19 @@ delete:
   security:
     - oauth2:
         - session.delete
+    - sessionCookie: []
   responses:
     '204':
-      description: The session was revoked. Also returned when the session was already absent.
+      description: The session was revoked. A project secret also gets this for a session that is already absent.
+      headers:
+        Set-Cookie:
+          required: false
+          description: |
+            Present only when the cookie revoked its own session: the session
+            cookie, cleared (`Max-Age=0`).
+          schema:
+            type: string
+            example: __Host-zitadel_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.

@@ -33,6 +33,9 @@ var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
 func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	stmts := r.db.Statements()
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load parked sso identity: read attempt: %w", err)
 	}
@@ -137,6 +140,9 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 
 func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	attempt, err := r.db.Statements().GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load collected sso identity: read attempt: %w", err)
 	}
@@ -224,6 +230,9 @@ func (r *FlowSSOIdentityResolver) BindLinked(ctx context.Context, in flowengine.
 // ErrSSOStateInvalid when the row was settled or replaced, before any write.
 func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSOBindInput) error {
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return fmt.Errorf("bind sso identity: read attempt: %w", err)
 	}
@@ -363,7 +372,7 @@ func (a *ssoLinkAction) Apply(ctx context.Context, stmts AllStatements) error {
 		Type:       domain.EventTypeIDPIdentityLinkCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  link.ProjectID,
-		EntityType: "idp_identity_link",
+		EntityType: "identity_link",
 		EntityID:   link.ID,
 		UserID:     link.UserID,
 		Payload:    domain.IDPIdentityLinkCreatedPayload{ConnectionID: link.ConnectionID, UserID: link.UserID},
@@ -411,9 +420,10 @@ func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID
 	return user.ID, nil
 }
 
-// UserHasPasskey reads one passkey row of the user. A passkey ceremony on a
-// step with this user bound lists the same rows as allowCredentials, so the
-// answer tells the visitor nothing that choosing the action would not.
+// UserHasPasskey reads one passkey row of the user, for
+// [flowengine.Runtime]'s offersPasskey. The answer shows the visitor whether
+// the user bound by their external sign-in has a passkey; see there why that
+// is accepted.
 func (r *FlowSSOIdentityResolver) UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error) {
 	opts := &database.ListOptions[domain.UserPasskeyField]{
 		Filter: database.And(

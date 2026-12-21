@@ -1,11 +1,15 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
@@ -235,6 +239,45 @@ func webAuthNConfig(rpID string, origins ...url.URL) (*webauthn.WebAuthn, error)
 	return webauthn.New(c)
 }
 
+// ErrPasskeyOtherUser is returned by [VerifyPasskeyChallenge] when a
+// discoverable assertion names a user other than the one the attempt has
+// identified. Callers reject it like any other invalid assertion.
+var ErrPasskeyOtherUser = errors.New("passkey belongs to a different user")
+
+// ErrPasskeyUserHandleInvalid is returned by [VerifyPasskeyChallenge] when a
+// discoverable assertion's user handle cannot name any user: it is empty, not
+// valid UTF-8, or holds a NUL byte. Callers reject it like any other invalid
+// assertion.
+var ErrPasskeyUserHandleInvalid = errors.New("passkey user handle names no user")
+
+// isPlausibleUserHandle reports whether a user handle can be a user ID the
+// store holds, so a lookup by it can only find or miss that user.
+func isPlausibleUserHandle(handle []byte) bool {
+	return len(handle) > 0 && utf8.Valid(handle) && !bytes.Contains(handle, []byte{0})
+}
+
+// IsIdentified reports whether the challenge was issued for one user and lists
+// that user's passkeys as allowCredentials. A challenge without a user is
+// discoverable: the authenticator names the user in its assertion.
+func (c *PasskeyChallenge) IsIdentified() bool {
+	return len(c.UserID) > 0
+}
+
+// VerifyPasskeyChallenge validates an assertion against the challenge.
+//
+// The challenge decides how: an identified challenge ([PasskeyChallenge.IsIdentified])
+// validates against passkeys, the passkeys of userID. A discoverable challenge
+// resolves the user from the assertion's user handle and loads that user's
+// passkeys through passkey. When userID is set on a discoverable challenge —
+// the attempt identified a user but the challenge lists no credentials, see
+// [AuthAttempt.PreparePasskeyChallenge] — only a passkey of userID is
+// accepted; any other user's passkey fails with [ErrPasskeyOtherUser] before
+// its passkeys are loaded.
+//
+// A failure of passkey is a server fault, not a rejected assertion: it is
+// returned as a [Error] (a server fault as is, anything else as
+// [ErrInternal]) so the caller can tell it from a proof that did not verify,
+// which is never a [Error].
 func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID string, passkeys []*UserPasskey, passkey func(userID string) ([]*UserPasskey, error)) (*PasskeyVerification, error) {
 	w, err := webAuthNConfig(challenge.RPID, challenge.RPOrigins...)
 	if err != nil {
@@ -246,7 +289,7 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 	}
 	var credential *webauthn.Credential
 	var user webauthn.User
-	if userID != "" {
+	if challenge.IsIdentified() {
 		credential, err = w.ValidateLogin(&webAuthNUser{
 			userID:      userID,
 			username:    "",
@@ -254,9 +297,23 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 			creds:       PasskeysToCredentials(passkeys),
 		}, sessionDataFromChallenge(challenge), parsedResponse)
 	} else {
+		// go-webauthn reports a handler error as a rejected assertion; keep the
+		// lookup's own error to hand it on as the server fault it is.
+		var lookupErr error
 		disc := webauthn.DiscoverableUserHandler(func(rawID, userHandle []byte) (user webauthn.User, err error) {
+			if userID != "" && string(userHandle) != userID {
+				return nil, ErrPasskeyOtherUser
+			}
+			// The handle comes from the client before any signature check. One
+			// that cannot be a stored user ID would only fail the lookup in the
+			// database (Postgres refuses NUL and invalid UTF-8 in text), and that
+			// failure must not read as a server fault: it is a rejected proof.
+			if !isPlausibleUserHandle(userHandle) {
+				return nil, ErrPasskeyUserHandleInvalid
+			}
 			passkeys, err := passkey(string(userHandle))
 			if err != nil {
+				lookupErr = err
 				return nil, err
 			}
 			return &webAuthNUser{
@@ -267,6 +324,16 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 			}, nil
 		})
 		user, credential, err = w.ValidatePasskeyLogin(disc, sessionDataFromChallenge(challenge), parsedResponse)
+		if lookupErr != nil {
+			// Only a server fault keeps its own code (unavailable stays
+			// retryable). Any other answer of the lookup, a not-found for a
+			// user handle the caller chose, say, must not reach the caller as
+			// such: it would tell existing user IDs from unknown ones.
+			if domainErr, ok := errors.AsType[Error](lookupErr); ok && IsServerFault(domainErr) {
+				return nil, domainErr
+			}
+			return nil, ErrInternal(lookupErr)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -305,11 +372,14 @@ type PasskeyRegistrationChallenge struct {
 	// Extensions are the extension inputs sent to the client; see
 	// [PasskeyChallenge.Extensions].
 	Extensions protocol.AuthenticationExtensions
+	// UserVerification is the WebAuthn UserVerificationRequirement the
+	// ceremony asks for; empty is preferred. Verification enforces required.
+	UserVerification string
 }
 
 // CreatePasskeyRegistrationChallenge calls webauthn.BeginRegistration and maps
 // the returned SessionData to a PasskeyRegistrationChallenge.
-func CreatePasskeyRegistrationChallenge(userID, username, displayName string, existing []*UserPasskey, rpID string, origins []url.URL) (*PasskeyRegistrationChallenge, error) {
+func CreatePasskeyRegistrationChallenge(userID, username, displayName string, existing []*UserPasskey, verification string, rpID string, origins []url.URL) (*PasskeyRegistrationChallenge, error) {
 	w, err := webAuthNConfig(rpID, origins...)
 	if err != nil {
 		return nil, err
@@ -339,6 +409,8 @@ func CreatePasskeyRegistrationChallenge(userID, username, displayName string, ex
 		Expires:     sessionData.Expires,
 		CredParams:  sessionData.CredParams,
 		Extensions:  creation.Response.Extensions,
+
+		UserVerification: verification,
 	}, nil
 }
 
@@ -393,6 +465,32 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 	}, nil
 }
 
+// NormalizePasskeyName is the rule of a passkey rename: the name without its
+// surrounding spaces. As at registration, its length has no limit. A blank name,
+// which includes one of only format characters, or one with a control character
+// or a bidirectional control, is refused. Other format characters are allowed:
+// emoji sequences and some scripts need them, such as the zero-width joiner.
+//
+// @param name the name as the caller sent it.
+// @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
+// holds a control character or a bidirectional control.
+func NormalizePasskeyName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	visible := func(r rune) bool {
+		return !unicode.IsSpace(r) && !unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	}
+	control := func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	}
+	if !utf8.ValidString(trimmed) || strings.ContainsFunc(trimmed, control) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not contain control characters.")
+	}
+	if !strings.ContainsFunc(trimmed, visible) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not be blank.")
+	}
+	return trimmed, nil
+}
+
 // Fallback passkey names, used when registration carries no caller-supplied
 // name. WebAuthn reports no human-readable label for the authenticator, so the
 // fallback describes the credential itself.
@@ -433,7 +531,18 @@ func registrationSessionData(c *PasskeyRegistrationChallenge) webauthn.SessionDa
 		Expires:        c.Expires,
 		CredParams:     c.CredParams,
 		Extensions:     c.Extensions.Session(),
+
+		UserVerification: registrationUserVerification(c),
 	}
+}
+
+// registrationUserVerification is the requirement a registration ceremony
+// asks for: preferred unless the challenge stores another.
+func registrationUserVerification(c *PasskeyRegistrationChallenge) protocol.UserVerificationRequirement {
+	if c.UserVerification == "" {
+		return protocol.VerificationPreferred
+	}
+	return protocol.UserVerificationRequirement(c.UserVerification)
 }
 
 // EncodePasskeyCredentialID returns the storage form for WebAuthn credential IDs.
@@ -519,7 +628,7 @@ func BuildPasskeyCreationOptions(c *AuthChallengePasskeyRegistration) ([]byte, e
 		Attestation:           protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			ResidentKey:      protocol.ResidentKeyRequirementRequired,
-			UserVerification: protocol.VerificationPreferred,
+			UserVerification: registrationUserVerification(c.PasskeyRegistrationChallenge),
 		},
 		Extensions: c.Extensions,
 	}

@@ -95,22 +95,23 @@ server, so the middleware does not run, and nothing else redirects: the
 `ZitadelSession` card shows no one signed in and stays on the page, and it goes
 to its `postSignOutUrl` only after its sign-out button is pressed.
 
+`ensureAuthenticated(getRequestEvent()!)` is the guard for a page or server function: it returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays. A plain API route (`src/routes/x.ts`) is not covered: SolidStart's server (h3) turns any thrown non-`Error` value into a `500`, so a thrown redirect or `503` is never sent. In an API route, read `getAuth` and answer with a returned `Response` yourself.
+
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side
-navigation too, and its `redirect` sends the visitor to `/login` before the
-route renders:
+navigation too, and `ensureAuthenticated` stops the request before the route
+renders:
 
 ```tsx
 // src/routes/profile.tsx
-import { createAsync, query, redirect, type RouteDefinition } from '@solidjs/router';
+import { createAsync, query, type RouteDefinition } from '@solidjs/router';
 import { getRequestEvent } from 'solid-js/web';
-import { getAuth } from '@zitadel/sdk-solid-start/server';
+import { ensureAuthenticated } from '@zitadel/sdk-solid-start/server';
 
 const requireSession = query(async () => {
   'use server';
-  const auth = getAuth(getRequestEvent()!);
-  if (!auth.isAuthenticated) throw redirect('/login');
-  return auth.session.userId;
+  const { session } = ensureAuthenticated(getRequestEvent()!);
+  return session.userId;
 }, 'session');
 
 export const route = {
@@ -267,7 +268,7 @@ import { clientOnly } from '@solidjs/start';
 const AccountMenu = clientOnly(() => import('./AccountMenu'));
 ```
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components or `signOut()`, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by `signOut()` or the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, when another tab of the site signs in or out with the components or `signOut()`, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and it shows a sign-out by `signOut()` or the stock components at once.
 
 ```tsx
 import { useSession } from '@zitadel/sdk-solid-start/components';
@@ -301,7 +302,7 @@ The project and proxy path come from `configureZitadel()`, and the proxy path fa
 
 On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
-Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and with the stock session and logout components, so it shows their sign-out without another read. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
 
@@ -319,7 +320,7 @@ await signOut({ redirectTo: "/" });
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, tells the other tabs of the site as `ZitadelLogout` does, and then navigates to `redirectTo` when you pass one. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` read the session again. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. A user who is already signed out counts as success. If the session cannot be revoked, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched.
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 
 ## Showing content by session
 

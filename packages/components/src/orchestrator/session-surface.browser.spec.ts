@@ -1,6 +1,8 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applySession } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
@@ -17,15 +19,7 @@ import type { ZitadelSession } from "./zitadel-session.js";
 
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
-const sessionBody = {
-  session_id: "sess_1",
-  project_id: "session-surface-test",
-  state: "active",
-  user_id: "user_1",
-  email: "alice@acme.com",
-  factors: [],
-  assurance_levels: [],
-};
+const SESSION_PROJECT = "session-surface-test";
 
 /** Perceived lightness of a `rgb(r, g, b)` string, 0 (black) – 255 (white). */
 function luminance(color: string): number {
@@ -37,43 +31,15 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function installSessionFetchStub(): { restore: () => void } {
-  const fetchStub = vi.fn(
-    async (): Promise<Response> =>
-      new Response(JSON.stringify(sessionBody), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-  );
-  const original = globalThis.fetch;
-  globalThis.fetch = fetchStub as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
-
 describe("<zitadel-session> surface (chromium)", () => {
   let host: HTMLDivElement;
-  let stub: ReturnType<typeof installSessionFetchStub> | undefined;
   let project: ZitadelProject;
 
   beforeEach(() => {
     _resetConfigForTesting();
     project = configureZitadel({
       proxyPath: "/__nextgen",
-      projectId: "session-surface-test",
+      projectId: SESSION_PROJECT,
       url: "http://localhost:4000",
     });
     host = document.createElement("div");
@@ -83,18 +49,27 @@ describe("<zitadel-session> surface (chromium)", () => {
 
   afterEach(() => {
     host.remove();
-    stub?.restore();
   });
 
   async function mount(configure?: (el: ZitadelSession) => void): Promise<ZitadelSession> {
-    stub = installSessionFetchStub();
+    applySession({ project_id: SESSION_PROJECT, user_id: "user_1" });
     const element = document.createElement("zitadel-session") as ZitadelSession;
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-page-shell") ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     // Let the identity fetch and follow-up render settle before asserting.
-    await waitFor(() => element.shadowRoot?.querySelector(".identity"));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector(".identity")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     await new Promise((resolve) => setTimeout(resolve, 50));
     return element;
   }

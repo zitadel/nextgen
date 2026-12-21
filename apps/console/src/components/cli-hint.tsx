@@ -85,8 +85,23 @@ export const CLI_DEPLOY_HINT = "Edit locally and deploy via CLI.";
 /**
  * A CLI command set inline in a sentence, as in an empty state. `leading-4` is
  * restated: a font size merges the chip's own line height away, and the chip
- * then takes the sentence's and stands taller than its line.
+ * then takes the sentence's and stands taller than its line. A flag stays in
+ * one piece: a line may otherwise end after either of its leading hyphens.
  */
 export function CliCommand({ children }: { children: string }) {
-  return <InlineCode className="text-[10px] leading-4">{children}</InlineCode>;
+  return (
+    <InlineCode className="text-[10px] leading-4">
+      <span>
+        {children.split(/(--[\w-]+)/).map((part) =>
+          part.startsWith("--") ? (
+            <span key={part} className="whitespace-nowrap">
+              {part}
+            </span>
+          ) : (
+            part
+          ),
+        )}
+      </span>
+    </InlineCode>
+  );
 }

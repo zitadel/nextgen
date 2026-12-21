@@ -122,7 +122,7 @@
     `tests/unit/cli/core/refusal-wording.test.ts` weighs every refusal.
 - No `flags/`, `args/` or `rules/` directory, and no helper module beside a
   command, with one exception: a command that runs as a wizard.
-  - A wizard command (`auth-method sso enable`) keeps one class per step under its own
+  - A wizard command (`connection add`) keeps one class per step under its own
     `steps/`, built on `WizardStep` (`src/lib/wizard`), named for what it does
     (`publish-credentials`, `make-initial-commit`). Beside `index.ts` it may have one `shared.ts`,
     for the types the steps are wired with and for what two or more steps use; whatever one step

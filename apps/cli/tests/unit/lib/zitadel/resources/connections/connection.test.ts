@@ -19,7 +19,7 @@ import { thrownBy } from "@tests/helpers/thrown-value";
 /**
  * The directory connections sit in.
  */
-const IDPS = ".zitadel/idps";
+const IDPS = ".zitadel/connections";
 
 /**
  * The file the default `acme` connection is read from.
@@ -250,11 +250,7 @@ describe("Connection.read", () => {
 describe("Connection.toWireBody", () => {
   it("sends the connection without its $schema pointer", () => {
     const acme = Connection.of(
-      aFile(
-        "connections",
-        "acme.json",
-        anOidcConnection({ $schema: "../meta/idp-connection.json" }),
-      ),
+      aFile("connections", "acme.json", anOidcConnection({ $schema: "../meta/connection.json" })),
     );
 
     const body = acme.toWireBody(new MemoryStore());

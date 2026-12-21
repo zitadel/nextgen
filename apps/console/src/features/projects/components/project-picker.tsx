@@ -16,8 +16,8 @@ import {
 import type { LoadMoreState } from "@/hooks/use-load-more";
 import type { NavIcon } from "@/nav";
 
-import { type ProjectRead, primaryHost } from "../model";
-import { useSelectProjectTarget } from "../project-scope";
+import { type ProjectRead, primaryHost } from "@/features/projects/model";
+import { useSelectProjectTarget } from "@/features/projects/project-scope";
 import { NewProjectSheet } from "./new-project-sheet";
 
 /**

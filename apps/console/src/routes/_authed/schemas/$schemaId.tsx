@@ -130,7 +130,7 @@ function SchemaDetail() {
                   <DetailRow key={method.key} align="center" label={method.label}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {/* Raw slugs: resolving them to connection names needs
-                            `idp.read`, which this screen does not assume. A
+                            `connection.read`, which this screen does not assume. A
                             slug with no connection reads the same — the
                             Authentication screen is where that is flagged. */}
                       {method.providers.map((slug) => (

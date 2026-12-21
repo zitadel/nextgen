@@ -5,7 +5,8 @@
   ],
   "name": "@zitadel/sdk-angular",
   "entryPoints": [
-    "src/public-api.ts"
+    "src/public-api.ts",
+    "src/router/public-api.ts"
   ],
   "tsconfig": "tsconfig.lib.json",
   "readme": "docs/cover.md",
