@@ -15,13 +15,15 @@ import (
 	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // mustInitClaim starts a claim on the project and returns the 201 body.
@@ -151,7 +153,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   platform.ID,
 		UserID:      userID,
-		EncodedHash: encodedHash,
+		EncodedHash: domaintest.Hashed(t, encodedHash),
 	}))
 
 	// Real password login over the flow REST API (password_flow_test shape).
@@ -315,7 +317,7 @@ func TestClaimExpiredChallenge(t *testing.T) {
 
 	plain := "ch_" + helpers.RandString(16)
 	challenge, err := domain.NewClaimChallenge(domain.HashClaimChallengeToken(plain), project.ID,
-		domain.HashSecret(secret), time.Now().Add(-time.Minute))
+		domain.HashOf(secret), time.Now().Add(-time.Minute))
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateChallenge(t.Context(), challenge))
 

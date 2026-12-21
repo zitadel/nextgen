@@ -9,16 +9,16 @@ required:
   - client_id
   - grantor
   - issuer
-  - idp_id
+  - connection_id
 properties:
   reason:
     type: string
     enum:
       - admin_revoked
-      - idp_revised
+      - connection_revised
     description: |
       `admin_revoked` when an administrator ended it (`revokeDelegation`).
-      `idp_revised` when a new revision of the identity provider connection with an
+      `connection_revised` when a new revision of the identity provider connection with an
       `id_jag` block it was granted on was published.
   client_id:
     type: string
@@ -29,6 +29,6 @@ properties:
   issuer:
     type: string
     description: The issuer of the identity assertion it was given on.
-  idp_id:
+  connection_id:
     type: string
     description: The identity provider connection with an `id_jag` block whose issuer signed the assertion.

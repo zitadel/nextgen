@@ -1,5 +1,5 @@
 /**
- * The endpoint rule the server applies to an `oidc` block (`idp.endpoints_partial`).
+ * The endpoint rule the server applies to an `oidc` block (`conn.endpoints_partial`).
  *
  * A connection either names no endpoint, and the engine reads them all from the
  * issuer's discovery document, or names every one it needs: the authorization,

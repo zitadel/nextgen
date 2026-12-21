@@ -114,7 +114,7 @@ else, such as a customer's backend or a SaaS product's tenants.
 | login component (`<zitadel-login>`) | widget, orchestrator |
 | local runtime | local server, local Zitadel, backend |
 | authentication attempt | auth attempt |
-| identity provider; IdP after first use | IDP |
+| connection, for the resource; identity provider (IdP after first use) for the service at the other end | IDP |
 | for example | e.g. |
 | console | Console, management console |
 | project | tenant |

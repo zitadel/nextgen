@@ -9,9 +9,10 @@ import { teamStatusLabel } from "@/features/teams/status";
 import { formatDate } from "@/lib/date";
 
 /**
- * A team: a list of its own in the sidebar, as a project's Settings is (D40),
+ * A team: a list of its own in the sidebar, as Project settings is (D40),
  * under a heading that leads back to Teams (Console ADR 0005 §2). Its pages
- * are the routes beneath this one: Overview (the rename) and Users.
+ * are the routes beneath this one: Users, where a team lands, and Team
+ * settings (the rename).
  *
  * This layout reads the team and draws its header on every page, so moving
  * between them keeps the header and reads only the page's own data.

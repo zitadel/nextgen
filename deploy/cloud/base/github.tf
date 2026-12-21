@@ -24,8 +24,9 @@ resource "google_iam_workload_identity_pool_provider" "nextgen" {
     # "apply" only for infra.yml on main inside the infra environment,
     # "plan" for infra.yml on main outside it, "none" for everything else.
     "attribute.infra" = "assertion.workflow_ref == '${local.github_infra_workflow}' ? (has(assertion.environment) && assertion.environment == '${local.github_infra_environment}' ? 'apply' : 'plan') : 'none'"
-    # "staging" only for cloud-staging.yml on main.
-    "attribute.deploy" = "assertion.workflow_ref == '${local.github_staging_workflow}' ? 'staging' : 'none'"
+    # "staging" only for cloud-staging.yml on main; "production" only for
+    # cloud-production.yml on main inside the production environment.
+    "attribute.deploy" = "assertion.workflow_ref == '${local.github_staging_workflow}' ? 'staging' : (assertion.workflow_ref == '${local.github_production_workflow}' && has(assertion.environment) && assertion.environment == '${local.github_production_environment}' ? 'production' : 'none')"
   }
 
   oidc {

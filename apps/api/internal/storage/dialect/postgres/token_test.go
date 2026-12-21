@@ -169,7 +169,7 @@ func TestTokenStatements_PersonalAccessToken(t *testing.T) {
 		Scope:     nil,
 		ExpiresAt: nil,
 		// A PAT is persisted only with its secret's hash (ADR 095 §4).
-		SecretHash: domain.HashSecret("secret"),
+		SecretHash: domain.HashOf("secret"),
 	}
 	require.NoError(t, testPool.CreateToken(t.Context(), tok))
 	requireGeneratedTokenID(t, tok.TokenID)

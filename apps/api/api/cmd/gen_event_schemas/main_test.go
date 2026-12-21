@@ -24,7 +24,7 @@ func TestPayloadMapCoversDomainEventTypes(t *testing.T) {
 	eventTypes, err := extractEventTypes(domainEventPath)
 	require.NoError(t, err)
 
-	require.Len(t, eventTypes, 67, "domain EventType constant count changed; update payloadByEventType")
+	require.Len(t, eventTypes, 71, "domain EventType constant count changed; update payloadByEventType")
 	require.NoError(t, validateMappings(eventTypes, payloadsDir))
 }
 
@@ -204,10 +204,10 @@ func TestWebhookYAML(t *testing.T) {
 func TestWebhookOperationID(t *testing.T) {
 	t.Parallel()
 	for et, want := range map[string]string{
-		"user.created":              "userCreated",
-		"request.api":               "requestApi",
-		"auth.attempt.handed_off":   "authAttemptHandedOff",
-		"idp.identity_link.created": "idpIdentityLinkCreated",
+		"user.created":                     "userCreated",
+		"request.api":                      "requestApi",
+		"auth.attempt.handed_off":          "authAttemptHandedOff",
+		"connection.identity_link.created": "connectionIdentityLinkCreated",
 	} {
 		assert.Equal(t, want, webhookOperationID(et), et)
 	}

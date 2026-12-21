@@ -88,9 +88,8 @@ Logout and the signed-in session card need no project prop either:
   `refresh()`. It reads in the browser only: on a server and during hydration it
   is `loading`, which is unknown, not signed out, and its `error` status means
   no answer yet, so never redirect to sign-in on `error` and keep no auth state
-  of your own. A sign-out in place updates every component by itself: the stock
-  session and logout components fire their sign-out event after the server
-  cleared the session, and the hook reads again on it. It does not read again on
+  of your own. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on
   the flow-complete event, which fires before the sign-in is exchanged for the
   session cookie; an app that completes a sign-in in place and exchanges the
   handoff itself calls `refresh` once its exchange is done. It reads the project
@@ -191,7 +190,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin :project="project" theme="light" @flowComplete="track" />
 ```
 
-The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates.
+The `zitadel-flow-complete` and `zitadel-flow-redirect` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates.
 
 ## Read these, don't guess
 
@@ -211,6 +210,9 @@ evolve.
 
 ## Gotchas
 
+- **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-vue`, as the route's `beforeEnter`. In any other
+  app, do not write a guard of your own for this. Use path routing; hash routing is not supported.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.

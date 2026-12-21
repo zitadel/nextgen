@@ -16,19 +16,23 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./server": {
       "types": "./dist/server.d.ts",
-      "import": "./dist/server.js"
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
     },
     "./components": {
       "types": "./dist/components.d.ts",
-      "import": "./dist/components.js"
+      "import": "./dist/components.js",
+      "default": "./dist/components.js"
     }
   },
   "files": [
@@ -54,11 +58,13 @@
     "ufo": "catalog:"
   },
   "peerDependencies": {
+    "@tanstack/react-router": ">=1.170.7",
     "@tanstack/react-start": ">=1.168.10",
     "react": ">=18",
     "react-dom": ">=18"
   },
   "devDependencies": {
+    "@tanstack/react-router": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

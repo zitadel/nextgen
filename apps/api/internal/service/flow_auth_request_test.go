@@ -472,7 +472,7 @@ func TestFlowAuthRequests_RequestThatCannotBeAnswered(t *testing.T) {
 				t.Parallel()
 				w := newFlowAuthRequestWorld(t)
 				answered := storedFlowAuthRequest()
-				answered.CodeHash = domain.HashSecret("the-code")
+				answered.CodeHash = domain.HashOf("the-code")
 				answered.Scopes = []string{"user.read"}
 				w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(answered, nil)
 				require.ErrorIs(t, call(w.sut, t), domain.ErrFlowAuthRequestInvalid())

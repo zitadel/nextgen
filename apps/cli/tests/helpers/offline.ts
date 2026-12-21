@@ -10,7 +10,7 @@ import { afterAll, afterEach } from "vitest";
  * on localhost itself; nothing else is needed, so nothing else is allowed.
  *
  * Refusing the connection is not enough on its own. The CLI carries on past a
- * server it cannot reach — `auth-method sso enable` reports the publish as
+ * server it cannot reach — `connection add` reports the publish as
  * failed and exits 0 — so a test that leaked to the real platform still passed:
  * slowly, and not at all once a request stalled past the timeout. So every
  * refusal is also recorded, and the test fails after it ends, whatever the

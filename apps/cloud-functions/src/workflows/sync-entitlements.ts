@@ -1,5 +1,5 @@
-import type { Plan } from "../contract";
-import { currentSystems } from "../systems";
+import type { Plan } from "@/contract";
+import { currentSystems } from "@/systems";
 import { withOutcome } from "./outcome";
 
 /**
