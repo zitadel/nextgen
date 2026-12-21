@@ -230,9 +230,10 @@ type ParamValue<V> = NonNullable<V> extends readonly (infer E)[] ? E : NonNullab
 
 /**
  * A `GET` list's filter: a query parameter, which carries a value as it is and
- * so filters only by `equals`, and whose `values` are of the type it takes; or a range, sent as one parameter per operation, which only
- * `range()` makes. A parameter that takes a list widens with each repeat, so
- * it says so, and one that takes a single value cannot.
+ * so filters only by `equals`, and whose `values` are of the type it takes; or
+ * a range, sent as one parameter per operation, which only `range()` makes. A
+ * parameter that takes a list widens with each repeat, so it says so, and one
+ * that takes a single value cannot.
  */
 type GetFilter<B> =
   | {
@@ -1010,7 +1011,7 @@ const PROJECT_RESOURCES = {
     singular: "schema",
     idField: "id",
     idArg: "schema",
-    idDescription: "schema id or object type (newest revision)",
+    idDescription: "schema id or object type (newest revision), or revision id",
     columns: ["id", "schema.objectType", "schema.kind", "metadata.created_at"],
     heading: "schema.objectType",
     detail: ["id", "revision_id", "schema.objectType", "schema.kind", "metadata.created_at"],

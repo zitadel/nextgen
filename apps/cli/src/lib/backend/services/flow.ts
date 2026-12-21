@@ -83,9 +83,7 @@ export class FlowService extends ApiService {
   }
 
   /**
-   * Read one flow definition at its newest revision. An id is opaque, so there
-   * is no shape to test for: the id is fetched first, and a 404 reads as "that
-   * was a flow name", which the list resolves.
+   * Read one flow definition at its newest revision, by id or, on a 404, by name.
    *
    * @param reference - A flow definition id, or a flow name.
    * @returns The flow definition at its newest revision.

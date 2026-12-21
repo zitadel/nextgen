@@ -33,15 +33,23 @@ SET schema_id = COALESCE((
 ), s.url);
 
 -- Branding had no unique timestamp per project, so two of its revisions may
--- share an instant. Each later one by id, the one reads already took as the
--- newer, moves on by a microsecond per place so the index below can hold.
+-- share an instant. In (created_at, id) order, the order reads already used,
+-- each row lands at least a microsecond after the one before it, so the
+-- index below can hold.
 UPDATE zitadel_nextgen.branding b
-SET created_at = b.created_at + (t.place - 1) * INTERVAL '1 microsecond'
+SET created_at = t.spaced
 FROM (
-    SELECT project_id, id, row_number() OVER (PARTITION BY project_id, created_at ORDER BY id) AS place
-    FROM zitadel_nextgen.branding
+    SELECT project_id, id,
+        MAX(created_at - place * INTERVAL '1 microsecond') OVER (
+            PARTITION BY project_id ORDER BY created_at, id ROWS UNBOUNDED PRECEDING
+        ) + place * INTERVAL '1 microsecond' AS spaced
+    FROM (
+        SELECT project_id, id, created_at,
+            row_number() OVER (PARTITION BY project_id ORDER BY created_at, id) AS place
+        FROM zitadel_nextgen.branding
+    ) ranked
 ) t
-WHERE t.project_id = b.project_id AND t.id = b.id AND t.place > 1;
+WHERE t.project_id = b.project_id AND t.id = b.id AND t.spaced <> b.created_at;
 
 UPDATE zitadel_nextgen.branding b
 SET branding_id = (

@@ -2279,6 +2279,10 @@ describe("a schema or flow is addressable by name as well as by id", () => {
         `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
         () => new HttpResponse(null, { status: 404 }),
       ),
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/revisions/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
       http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
@@ -2303,6 +2307,10 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     server.use(
       http.get(
         `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/revisions/:id`,
         () => new HttpResponse(null, { status: 404 }),
       ),
       http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, () =>

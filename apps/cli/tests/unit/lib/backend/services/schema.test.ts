@@ -77,11 +77,27 @@ describe("SchemaService.get", () => {
     ).toEqual([["sch_1", {}]]);
   });
 
+  it("reads a revision id through the revision route", async ({ server, client }) => {
+    const uri = "https://zitadel.com/schemas/v1/default-human-user.json";
+    answering(server, "getSchema", refusal(404, "schema.not_found"));
+    const read = answering(server, "getSchemaRevision", { id: "sch_1", revision_id: uri });
+
+    const schema = await new SchemaService(client, "proj_1").get(uri);
+
+    expect(schema).toEqual({ id: "sch_1", revision_id: uri });
+    expect(
+      read.map(({ params }) => {
+        return params.revision_id;
+      }),
+    ).toEqual([uri]);
+  });
+
   it("resolves an object type to its current revision through the list", async ({
     server,
     client,
   }) => {
     answering(server, "getSchema", refusal(404, "schema.not_found"));
+    answering(server, "getSchemaRevision", refusal(404, "schema.not_found"));
     const listed = answeringPages(server, "listSchemas", { schemas: [{ id: "sch_2" }] });
 
     const schema = await new SchemaService(client, "proj_1").get("human-user");
@@ -99,6 +115,7 @@ describe("SchemaService.get", () => {
     client,
   }) => {
     answering(server, "getSchema", refusal(404, "schema.not_found"));
+    answering(server, "getSchemaRevision", refusal(404, "schema.not_found"));
     answeringPages(server, "listSchemas", { schemas: [] });
 
     const error = await rejectionOf(() => new SchemaService(client, "proj_1").get("typo"));

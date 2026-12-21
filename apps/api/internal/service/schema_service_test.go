@@ -99,11 +99,9 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			pool.EXPECT().
 				Transaction(gomock.Any(), gomock.Any()).
 				Return(database.NewUniqueError("json_schemas", "", errors.New("duplicate key")))
-			// Read once before the insert, for the `$id` an older revision
-			// holds, and once after it fails.
 			statements.EXPECT().
 				GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
-				Return(tc.found, tc.findErr).Times(2)
+				Return(tc.found, tc.findErr)
 
 			_, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
 				ProjectID: "proj_a",
@@ -122,19 +120,26 @@ func TestSchemaService_CreateSchemaReusesOwnID(t *testing.T) {
 	const schemaID = conflictSchemaBase + "/conflict-user.json"
 	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
 	require.NoError(t, err)
-	svc, statements, pool := newMockedSchemaServiceWithPool(t, validator)
+	pool, statements := mockedBuildPool(t)
 	statements.EXPECT().
 		GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
 		Return(&domain.JSONSchema{ID: "sch_1", RevisionID: schemaID, ObjectType: new("conflict-user")}, nil)
-	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).Return(nil)
+	var inserted *domain.JSONSchema
+	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, schema *domain.JSONSchema) error {
+			copied := *schema
+			inserted = &copied
+			return errors.New("stop after the insert")
+		})
 
-	created, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
+	_, _ = service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), service.CreateSchemaInput{
 		ProjectID: "proj_a",
 		Schema:    conflictSchemaDocument(schemaID),
 	})
-	require.NoError(t, err)
-	assert.Empty(t, created.RevisionID, "the statement mints the revision id")
-	assert.Contains(t, string(created.Schema), schemaID)
+
+	require.NotNil(t, inserted)
+	assert.Empty(t, inserted.RevisionID, "the statement mints the revision id")
+	assert.Contains(t, string(inserted.Schema), schemaID)
 }
 
 // A schema the meta-schema refuses is answered with the property path and the

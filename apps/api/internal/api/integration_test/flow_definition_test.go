@@ -682,7 +682,7 @@ func TestFlowDefinitionRevisions(t *testing.T) {
 	t.Run("an unknown revision is not found", func(t *testing.T) {
 		res, err := client.GetFlowDefinitionRevision(t.Context(), api.GetFlowDefinitionRevisionParams{ProjectID: projectID, RevisionID: "flowdefrev_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetFlowDefinitionRevisionNotFound{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.FlowdefNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 
 	t.Run("the list answers each flow definition once", func(t *testing.T) {
@@ -729,7 +729,7 @@ func TestFlowDefinitionRevisions(t *testing.T) {
 	t.Run("the revisions of an unknown flow definition are not found", func(t *testing.T) {
 		res, err := client.ListFlowDefinitionRevisions(t.Context(), api.ListFlowDefinitionRevisionsParams{ProjectID: projectID, FlowDefinitionID: "flowdef_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListFlowDefinitionRevisionsNotFound{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.FlowdefNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 }
 

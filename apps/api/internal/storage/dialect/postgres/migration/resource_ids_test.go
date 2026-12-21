@@ -11,8 +11,8 @@ import (
 
 // Rows stored before 000083 take the id of the oldest row of their handle as
 // their resource id, a schema without an object type is its own resource,
-// branding revisions of one instant are moved apart, search answers with the
-// resource, and the server still running beside the migration keeps writing
+// branding revisions of one instant are moved apart without meeting the next,
+// search answers with the resource, and the server still running beside the migration keeps writing
 // rows that get their resource id the same way.
 func TestResourceIDsBackfill(t *testing.T) {
 	ctx := t.Context()
@@ -54,7 +54,8 @@ func TestResourceIDsBackfill(t *testing.T) {
 		       ('p', 's_new', 'human', 'user-schema', '2026-01-02', '{"title":"Human"}'),
 		       ('p', 's_ref', NULL, 'unknown', '2026-01-02', '{}')`)
 	exec(`INSERT INTO zitadel_nextgen.branding (project_id, id, definition, created_at)
-		VALUES ('p', 'b_1', '{}', '2026-01-01Z'), ('p', 'b_2', '{}', '2026-01-01Z'), ('p', 'b_3', '{}', '2026-01-02Z')`)
+		VALUES ('p', 'b_1', '{}', '2026-01-01Z'), ('p', 'b_2', '{}', '2026-01-01Z'),
+		       ('p', 'b_3', '{}', '2026-01-01 00:00:00.000001Z'), ('p', 'b_5', '{}', '2026-01-02Z')`)
 	exec(`INSERT INTO zitadel_nextgen.search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
 		VALUES ('p', 'flow_definition', 'sign-in', 'sign-in', 'f_new', true, 'sign-in'),
 		       ('p', 'schema', 'human', 'human', 's_new', true, 'Human')`)
@@ -66,9 +67,12 @@ func TestResourceIDsBackfill(t *testing.T) {
 		pairs(`SELECT id || '|' || flow_definition_id FROM zitadel_nextgen.flow_definitions WHERE project_id = 'p'`))
 	assert.ElementsMatch(t, []string{"s_old|s_old", "s_new|s_old", "s_ref|s_ref"},
 		pairs(`SELECT url || '|' || schema_id FROM zitadel_nextgen.json_schemas WHERE project_id = 'p'`))
-	assert.Equal(t, []string{"b_1|b_1", "b_2|b_1", "b_3|b_1"},
+	assert.Equal(t, []string{"b_1|b_1", "b_2|b_1", "b_3|b_1", "b_5|b_1"},
 		pairs(`SELECT id || '|' || branding_id FROM zitadel_nextgen.branding WHERE project_id = 'p' ORDER BY created_at`))
-	assert.Equal(t, []string{"b_1|2026-01-01 00:00:00", "b_2|2026-01-01 00:00:00.000001", "b_3|2026-01-02 00:00:00"},
+	assert.Equal(t, []string{
+		"b_1|2026-01-01 00:00:00", "b_2|2026-01-01 00:00:00.000001",
+		"b_3|2026-01-01 00:00:00.000002", "b_5|2026-01-02 00:00:00",
+	},
 		pairs(`SELECT id || '|' || (created_at AT TIME ZONE 'UTC')::text FROM zitadel_nextgen.branding WHERE project_id = 'p' ORDER BY created_at`))
 	assert.ElementsMatch(t, []string{"flow_definition|f_old", "schema|s_old"},
 		pairs(`SELECT resource_kind || '|' || resource_id FROM zitadel_nextgen.search_entries WHERE project_id = 'p'`))

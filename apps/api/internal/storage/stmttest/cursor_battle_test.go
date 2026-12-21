@@ -97,6 +97,7 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("flow_definitions", func(t *testing.T) { battleFlowDefinitions(t, d) })
 		t.Run("json_schemas", func(t *testing.T) { battleJSONSchemas(t, d) })
 		t.Run("json_schemas_latest", func(t *testing.T) { battleJSONSchemasLatest(t, d) })
+		t.Run("flow_definitions_latest", func(t *testing.T) { battleFlowDefinitionsLatest(t, d) })
 		t.Run("encryption_keys", func(t *testing.T) { battleEncryptionKeys(t, d) })
 		t.Run("team_memberships", func(t *testing.T) { battleTeamMemberships(t, d) })
 		t.Run("user_teams", func(t *testing.T) { battleUserTeams(t, d) })
@@ -700,6 +701,40 @@ func battleFlowDefinitions(t *testing.T, d dialect) {
 		}, func(def *domain.FlowDefinition) string { return def.RevisionID })
 		assertDrainMatch(t, want, got)
 	})
+}
+
+// battleFlowDefinitionsLatest is battleJSONSchemasLatest for flow definitions:
+// every flow has a superseded revision a drain must never return.
+func battleFlowDefinitionsLatest(t *testing.T, d dialect) {
+	t.Helper()
+	projectID := ensureProject(t, d.stmts)
+	suffix := uniqueSuffix(t)
+	want := make([]string, 0, 5)
+	for i := range 5 {
+		name := "battle-latest-" + suffix + "-" + string(rune('a'+i))
+		var latest string
+		for range 2 {
+			def := sampleFlowDefinition(projectID, "", name)
+			require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
+			revisionID := def.RevisionID
+			t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, revisionID) })
+			latest = revisionID
+		}
+		want = append(want, latest)
+	}
+	filter := database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID)
+	orderAsc := database.OrderBy[domain.FlowDefinitionField]{
+		Columns: []database.Column[domain.FlowDefinitionField]{
+			database.Col(domain.FlowDefinitionFieldCreatedAt),
+			database.Col(domain.FlowDefinitionFieldRevisionID),
+		},
+		Direction: database.OrderAsc,
+	}
+	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.FlowDefinitionField]) (*database.ListResult[*domain.FlowDefinition], error) {
+		return d.stmts.ListFlowDefinitions(unfilteredListCtx(t), &database.ListOptions[domain.FlowDefinitionField]{
+			Filter: filter, Pagination: page,
+		}, service.FlowDefinitionQueryOptions{LatestRevision: true})
+	}, func(def *domain.FlowDefinition) string { return def.RevisionID }, 2)
 }
 
 func battleJSONSchemas(t *testing.T, d dialect) {

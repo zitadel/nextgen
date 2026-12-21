@@ -3014,11 +3014,11 @@
     {
       "id": "schema get",
       "group": "Sign-in",
-      "description": "Get one schema by schema id or object type (newest revision).",
+      "description": "Get one schema by schema id or object type (newest revision), or revision id.",
       "args": [
         {
           "name": "schema",
-          "description": "schema id or object type (newest revision)",
+          "description": "schema id or object type (newest revision), or revision id",
           "required": true
         }
       ],

@@ -11,10 +11,8 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 )
 
-// createJSONSchemaStmt appends a revision. Without a given schema id ($3) it
-// joins the schema of the newest revision of the same object type, else takes
-// the minted one ($7). A NULL object type matches no row, so such a schema
-// starts a schema of its own.
+// createJSONSchemaStmt appends a revision to the given schema ($3), else to the
+// newest one of its object type, else to a new one ($7).
 const createJSONSchemaStmt = `INSERT INTO zitadel_nextgen.json_schemas (project_id, url, schema_id, object_type, kind, payload)` +
 	` VALUES ($1, $2, COALESCE(NULLIF($3, ''), (SELECT o.schema_id FROM zitadel_nextgen.json_schemas o` +
 	` WHERE o.project_id = $1 AND o.object_type = $4 ORDER BY o.created_at DESC LIMIT 1), $7), $4, $5, $6)` +

@@ -99,30 +99,21 @@ export class SchemaService extends ApiService {
   }
 
   /**
-   * Read one schema at its newest revision. An id is opaque, so there is no
-   * shape to test for: the id is fetched first, and a 404 reads as "that was
-   * an object type", which the list resolves. The API has no
-   * fetch-by-object-type route yet.
+   * Read one schema: by id at its newest revision, else by revision id, else
+   * by object type at its newest revision. Each miss is a 404.
    *
-   * @param reference - A schema id, or an object type.
-   * @returns The schema at its newest revision.
-   * @throws NotFoundError when neither names a schema.
+   * @param reference - A schema id, a revision id (a URL among them), or an object type.
+   * @returns The schema at the revision the reference names.
+   * @throws NotFoundError when none of them names a schema.
    */
   async get(reference: string): Promise<SchemaRecord> {
-    try {
-      // Scoped like every other call of this service: a schema id is unique
-      // within a project and not across them — the seeded default schema
-      // carries the same `$id` in every project — so a credential that can see
-      // more than one resolves it ambiguously without the project named.
-      return await this.client.getSchema(this.projectId, reference);
-    } catch (error) {
-      // A 404 exactly, because this reads the failure as a statement about the
-      // reference rather than about the schema: nothing holds that id, so the
-      // reference must have been an object type. A schema the server says is
-      // gone is not an object type, and the not-found class covers both.
-      if (!(error instanceof NotFoundError) || error.status !== 404) {
-        throw error;
-      }
+    const byId = await missingOn404(() => this.client.getSchema(this.projectId, reference));
+    if (byId !== undefined) {
+      return byId;
+    }
+    const byRevision = await missingOn404(() => this.getRevision(reference));
+    if (byRevision !== undefined) {
+      return byRevision;
     }
     const first = await this.page({
       object_type: reference,
@@ -155,5 +146,22 @@ export class SchemaService extends ApiService {
    */
   async create(input: SchemaInput): Promise<CreatedSchema> {
     return this.client.publishSchema(this.projectId, input);
+  }
+}
+
+/**
+ * The answer of a read, or nothing when the server answers 404.
+ *
+ * @param read - The read.
+ * @returns What it answered, or `undefined` on a 404.
+ */
+async function missingOn404<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof NotFoundError && error.status === 404) {
+      return undefined;
+    }
+    throw error;
   }
 }

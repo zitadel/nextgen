@@ -86,8 +86,6 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	if err != nil {
 		return nil, err
 	}
-	s.releaseOwnID(ctx, model)
-
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return s.createSchema(ctx, tx.Statements(), model)
 	})
@@ -104,17 +102,13 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	return model, nil
 }
 
-// releaseOwnID lets a revision declare the `$id` an older revision of the same
-// schema is stored under: the `$id` stays in the document and the revision
-// gets an id of its own. A `$id` another schema holds stays taken, and the
-// insert reports it.
-func (s *SchemaService) releaseOwnID(ctx context.Context, model *domain.JSONSchema) {
+// releaseOwnID gives a revision an id of its own when an older revision of the
+// same schema holds its `$id`; a failed read leaves the `$id` to the insert.
+func releaseOwnID(ctx context.Context, stmts AllStatements, model *domain.JSONSchema) {
 	if model.RevisionID == "" || model.ObjectType == nil {
 		return
 	}
-	// Any failed read leaves the `$id` to the insert, which refuses it when
-	// taken.
-	holder, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, model.ProjectID, model.RevisionID)
+	holder, err := stmts.GetJSONSchemaRevision(ctx, model.ProjectID, model.RevisionID)
 	if err != nil {
 		return
 	}
@@ -152,6 +146,7 @@ func (s *SchemaService) prepareSchema(input CreateSchemaInput) (*domain.JSONSche
 // Callers that open their own transaction (CreateSchema, ReleaseService.Build)
 // share this write path.
 func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, model *domain.JSONSchema) error {
+	releaseOwnID(ctx, stmts, model)
 	if err := stmts.CreateJSONSchema(ctx, model); err != nil {
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
 			// Which of the two unique constraints fired is settled after the

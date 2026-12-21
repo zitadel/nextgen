@@ -12,8 +12,8 @@ import (
 
 // Rows stored before 000070 take the id of the oldest row of their handle as
 // their resource id, a schema without an object type is its own resource,
-// branding revisions of one instant are moved apart, and search answers with
-// the resource.
+// branding revisions of one instant are moved apart without meeting the next,
+// and search answers with the resource.
 func TestResourceIDsBackfill(t *testing.T) {
 	ctx := context.Background()
 	dsn := FileURI(filepath.ToSlash(filepath.Join(t.TempDir(), "backfill.db")))
@@ -56,7 +56,7 @@ func TestResourceIDsBackfill(t *testing.T) {
 		       ('p', 's_new', 'human', 'user-schema', 2, '{"title":"Human"}'),
 		       ('p', 's_ref', NULL, 'unknown', 2, '{}')`)
 	exec(`INSERT INTO branding (project_id, id, definition, created_at)
-		VALUES ('p', 'b_1', '{}', 10), ('p', 'b_2', '{}', 10), ('p', 'b_3', '{}', 20)`)
+		VALUES ('p', 'b_1', '{}', 10), ('p', 'b_2', '{}', 10), ('p', 'b_3', '{}', 11), ('p', 'b_5', '{}', 20)`)
 	exec(`INSERT INTO search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
 		VALUES ('p', 'flow_definition', 'sign-in', 'sign-in', 'f_new', 1, 'sign-in'),
 		       ('p', 'schema', 'human', 'human', 's_new', 1, 'Human')`)
@@ -68,7 +68,7 @@ func TestResourceIDsBackfill(t *testing.T) {
 		pairs(`SELECT id || '|' || flow_definition_id FROM flow_definitions WHERE project_id = 'p'`))
 	assert.ElementsMatch(t, []string{"s_old|s_old", "s_new|s_old", "s_ref|s_ref"},
 		pairs(`SELECT url || '|' || schema_id FROM json_schemas WHERE project_id = 'p'`))
-	assert.Equal(t, []string{"b_1|b_1|10", "b_2|b_1|11", "b_3|b_1|20"},
+	assert.Equal(t, []string{"b_1|b_1|10", "b_2|b_1|11", "b_3|b_1|12", "b_5|b_1|20"},
 		pairs(`SELECT id || '|' || branding_id || '|' || created_at FROM branding WHERE project_id = 'p' ORDER BY created_at`))
 	assert.ElementsMatch(t, []string{"flow_definition|f_old", "schema|s_old"},
 		pairs(`SELECT resource_kind || '|' || resource_id FROM search_entries WHERE project_id = 'p'`))

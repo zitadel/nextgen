@@ -150,12 +150,8 @@ func schemaObjectType(schema *domain.JSONSchema, err error) (string, error) {
 	return *schema.ObjectType, nil
 }
 
-// sameUserSchema reports whether a user's schema revision and a flow's schema
-// revision are revisions of one user schema. A user keeps the revision it was
-// created under (users.schema_url) while a flow runs against the revision it
-// resolved, so comparing the revision ids would treat each existing user as a
-// user of another schema once the schema changes (#1507: users on older
-// revisions keep signing in). Equal ids need no read.
+// sameUserSchema reports whether two schema revisions belong to one schema, so
+// a user on an older revision still matches a flow on a newer one.
 func sameUserSchema(ctx context.Context, stmts userSchemaReader, projectID, userSchemaID, flowSchemaID string) (bool, error) {
 	if userSchemaID == flowSchemaID {
 		return true, nil

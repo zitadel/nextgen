@@ -194,7 +194,7 @@ func TestSchemaRevisionRoutes(t *testing.T) {
 	t.Run("an unknown revision is not found", func(t *testing.T) {
 		res, err := client.GetSchemaRevision(t.Context(), api.GetSchemaRevisionParams{ProjectID: projectID, RevisionID: "schrev_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetSchemaRevisionNotFound{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.SchNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 
 	t.Run("the list answers each schema once, a page at a time", func(t *testing.T) {
@@ -242,23 +242,36 @@ func TestSchemaRevisionRoutes(t *testing.T) {
 	})
 
 	t.Run("the revisions say whether a user is on them", func(t *testing.T) {
+		businessV2 := publish(t, "business v2", business)
+		email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  project.ID,
+			SchemaURL:  businessV1.RevisionID,
+			ID:         "user_" + helpers.RandString(8),
+			Attributes: domain.CreateAttributes{*email},
+		}))
+
 		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{
 			ProjectID: projectID,
-			SchemaID:  consumerV1.ID,
+			SchemaID:  businessV1.ID,
 			Expand:    []api.SchemaExpand{api.SchemaExpandInUse},
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListSchemaRevisionsResponse{}, res, helpers.MustMarshal(t, res))
-		revisions := res.(*api.ListSchemaRevisionsResponse).Revisions
-		require.Len(t, revisions, 2)
-		for _, revision := range revisions {
-			assert.Equal(t, api.NewOptBool(false), revision.Metadata.InUse)
+		inUse := map[string]api.OptBool{}
+		for _, revision := range res.(*api.ListSchemaRevisionsResponse).Revisions {
+			inUse[revision.RevisionID] = revision.Metadata.InUse
 		}
+		assert.Equal(t, map[string]api.OptBool{
+			businessV1.RevisionID: api.NewOptBool(true),
+			businessV2.RevisionID: api.NewOptBool(false),
+		}, inUse)
 	})
 
 	t.Run("the revisions of an unknown schema are not found", func(t *testing.T) {
 		res, err := client.ListSchemaRevisions(t.Context(), api.ListSchemaRevisionsParams{ProjectID: projectID, SchemaID: "sch_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemaRevisionsNotFound{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.SchNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 }

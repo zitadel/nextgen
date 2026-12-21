@@ -122,7 +122,7 @@ func ensureJSONSchema(ctx context.Context, pool service.StatementPool, projectID
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  schema.ProjectID,
 			EntityType: "json_schema",
-			EntityID:   schema.RevisionID,
+			EntityID:   schema.ID,
 			Payload:    domain.SchemaCreatedPayloadSnapshot(schema),
 		})
 	})

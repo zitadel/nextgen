@@ -23,14 +23,22 @@ SET schema_id = COALESCE((
     LIMIT 1
 ), url);
 
--- Each later revision by id of one instant moves on by a nanosecond per place.
+-- In (created_at, id) order, each branding row lands at least a nanosecond
+-- after the one before it.
 UPDATE branding
-SET created_at = branding.created_at + t.place - 1
+SET created_at = t.spaced
 FROM (
-    SELECT project_id, id, row_number() OVER (PARTITION BY project_id, created_at ORDER BY id) AS place
-    FROM branding
+    SELECT project_id, id,
+        MAX(created_at - place) OVER (
+            PARTITION BY project_id ORDER BY created_at, id ROWS UNBOUNDED PRECEDING
+        ) + place AS spaced
+    FROM (
+        SELECT project_id, id, created_at,
+            row_number() OVER (PARTITION BY project_id ORDER BY created_at, id) AS place
+        FROM branding
+    ) AS ranked
 ) AS t
-WHERE t.project_id = branding.project_id AND t.id = branding.id AND t.place > 1;
+WHERE t.project_id = branding.project_id AND t.id = branding.id AND t.spaced <> branding.created_at;
 
 UPDATE branding
 SET branding_id = (

@@ -525,7 +525,8 @@ A schema, a flow definition and the branding each keep one `id` across their
 revisions, and every revision has a `revision_id` of its own. `schema list`,
 `flow-definition list` and `branding list` show each once, at its newest
 revision; `get` takes the `id` (or the object type, or the flow name) and shows
-the newest revision. A release pins revisions by `revision_id`. Treat both as
+the newest revision. `schema get` also takes a `revision_id`, a schema URL
+among them, and shows that revision. A release pins revisions by `revision_id`. Treat both as
 opaque: never read meaning into an id's prefix.
 
 To find what happened to one user's account, whoever did it: `event list

@@ -202,7 +202,7 @@ state it per field:
 filters: [
   { field: "status",     operations: USER_OPERATIONS },             // POST /query
   { field: "object_type", operations: ["equals"] },                 // GET parameter
-  { field: "revisions",  operations: ["equals"], values: Object.values(ListSchemasRevisions) },
+  { field: "kind",       operations: ["equals"], values: Object.values(ListSchemasKind) },
   { field: "category",   operations: ["equals"], combine: "or" },   // repeats widen
   {
     field: "created_at",                                            // one field,

@@ -1182,9 +1182,8 @@ function compareNewestFirst(
 }
 
 /**
- * The id a schema revision's schema keeps across revisions: the id of the
- * oldest revision of its `objectType`, as the server carries existing rows. A
- * revision without an `objectType` is a schema of its own.
+ * A schema's id: its oldest revision's, per `objectType`. A revision without
+ * an `objectType` is a schema of its own.
  */
 function schemaResourceId(revision: SchemaRecord): string {
   if (revision.objectType === undefined) {
@@ -1234,11 +1233,8 @@ function schemaResponse(r: SchemaRecord): GetSchema200 {
 }
 
 /**
- * The list keeps the newest revision of each `objectType`. Takes the
- * list already sorted newest-first, so the first record of an `objectType` is
- * the one to keep. A record without an `objectType` is a revision of nothing
- * and is kept rather than grouped — matching the server's anti-join, which
- * cannot correlate a NULL either.
+ * The first record of each `objectType` in a newest-first list. A record
+ * without an `objectType` is kept: it is a schema of its own.
  */
 function latestSchemaRevisions(newestFirst: SchemaRecord[]): SchemaRecord[] {
   const seen = new Set<string>();
@@ -1264,9 +1260,7 @@ function flowServesPurpose(body: Record<string, unknown>, purpose: string): bool
 }
 
 /**
- * The list keeps the newest revision of each flow `name`. Takes the
- * list already sorted newest-first, so the first record of a name is the one
- * to keep — matching the server's anti-join on `(project_id, name)`.
+ * The first record of each flow `name` in a newest-first list.
  */
 function latestFlowRevisions(newestFirst: FlowDefinitionRecord[]): FlowDefinitionRecord[] {
   const seen = new Set<string>();
@@ -3993,10 +3987,8 @@ export function setupPlatformHandlers() {
         .filter((r) => r.projectId === pathProject(params))
         .filter((r) => !query.data.object_type || r.objectType === query.data.object_type)
         .sort(compareNewestFirst);
-      // Each schema once, at its newest revision. Narrowing by object_type
-      // before selecting the newest is equivalent, while narrowing by kind is
-      // not: a newer revision of another kind still supersedes an older one,
-      // and the schema drops out of a kind-filtered result entirely.
+      // Each schema once, at its newest revision; kind filters after, as a
+      // newer revision of another kind still supersedes an older one.
       const current = latestSchemaRevisions(matching);
       const records = current.filter(
         (r) => !query.data.kind || schemaKind(r.body) === query.data.kind,
@@ -4121,10 +4113,8 @@ export function setupPlatformHandlers() {
         .filter((record) => record.projectId === pathProject(params))
         .filter((record) => !query.data.name || record.body.name === query.data.name)
         .sort(compareNewestFirst);
-      // Each flow definition once, at its newest revision. Narrowing by name
-      // before selecting the newest is equivalent. The purpose predicate is
-      // not: a flow whose newest revision lacks the purpose drops out rather
-      // than falling back to an older matching revision, so it filters after.
+      // Each flow definition once, at its newest revision; purpose filters
+      // after, so a flow whose newest revision lacks it drops out.
       const current = latestFlowRevisions(matching);
       const records = current.filter(
         (r) => !query.data.purpose || flowServesPurpose(r.body, query.data.purpose),
