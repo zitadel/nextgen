@@ -40,8 +40,9 @@ project configuration from `@zitadel/sdk-core/config`.
 A store is one shared browser read, like `sessionStore`: a `create<Name>Store()` factory in
 `src/hooks/<name>-store.ts`, and the page's one store built from it, kept for the life of the page.
 
-- **Build every store on `createStore()` in `src/hooks/store.ts`,** the session and each account read;
-  a kind supplies only its read and snapshot shapes, never an engine of its own.
+- **Build every account read on `createStore()` in `src/hooks/store.ts`,** which wraps the one `Store` of
+  `@zitadel/components/session`; never write another read engine. The session store is the exception:
+  it holds no answer and no read of its own, only the shape of the page session's.
 - **Account stores are the exception:** `src/resources/me.ts` keeps one internal store per kind and
   options, keyed by the sorted options; they take options, are never exported, read again when the session
   store's user changes, and are released through `mounted` (nanostores' `onMount`) once unused.
@@ -57,6 +58,20 @@ A store is one shared browser read, like `sessionStore`: a `create<Name>Store()`
 - **Arrange an SDK test's answer with `applySession(...)` and `refresh()`,** never by resetting the
   store, and give each test file one configured project, since `configureZitadel()` is write-once.
 
+## Adding an action
+
+An action is a write that a `useMy<Resource>` hook returns beside `refresh`, such as `remove(id)`.
+
+- **Define it once in `src/resources/actions.ts`,** as a function of `passkeyActions()` or its siblings, and
+  list it in `ZitadelResourceActions` and the `ACTIONS` table of `src/hooks/resource-binding.ts`; a
+  framework only spreads `binding.actions` and never adds logic.
+- **Run every write through `write()`:** it refuses a server and a missing project, sends the session's
+  CSRF token, turns a failure into a `ZitadelRuntimeError` and reads again the stores that the write changes.
+- **Name what a write changes** in the list you pass to `write()`, so a hook of another kind that shows the
+  same data, such as the sessions after a passkey is removed, reads again too.
+- **Document each new code on `ZitadelRuntimeError`,** and add the operation to the operation-table test in
+  `me.test.ts`.
+
 Known limits of every resource hook, from
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):
 
@@ -64,8 +79,8 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- The session store reads again on `zitadel-signout`, `zitadel-session-changed`, and `zitadel-configured` while
-  it holds `session.no_project`, and account stores follow it. It never reads on `zitadel-flow-complete`.
+- The session store is a view of `Session` from `@zitadel/components/session`, and account stores follow it.
+  Nothing listens to `zitadel-signout`, and nothing reads on `zitadel-flow-complete`.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.
 - A sign-out through the middleware's sign-out route reaches no other tab; only the components and `signOut()` announce one.
 

@@ -10,7 +10,7 @@ import {
   type ListSchemasParams,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
-  QueryIdpsBodyFilterItemOperation,
+  QueryConnectionsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
   type QueryUsers200,
@@ -1670,13 +1670,15 @@ describe("nested bodies", () => {
     },
   };
 
-  /** Capture the connection `POST /idps` receives. */
-  const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
-    const seen: { idp?: Record<string, unknown> }[] = [];
+  /** Capture the connection `POST /connections` receives. */
+  const capturingConnections = (
+    server: SetupServer,
+  ): { connection?: Record<string, unknown> }[] => {
+    const seen: { connection?: Record<string, unknown> }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/idps`, async ({ request }) => {
-        seen.push((await request.json()) as { idp?: Record<string, unknown> });
-        return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
+      http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
+        seen.push((await request.json()) as { connection?: Record<string, unknown> });
+        return HttpResponse.json({ id: "conn_1", slug: "acme-sso" }, { status: 201 });
       }),
     );
     return seen;
@@ -1687,12 +1689,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("takes the connection document inline, its client_secret a reference", async ({
@@ -1700,12 +1702,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
-    const res = await run(cwd, ["idp", "create", "--data", JSON.stringify(connection)]);
+    const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("refuses a literal client secret on the command line, pointing at a reference", async ({
@@ -1716,7 +1718,7 @@ describe("nested bodies", () => {
       arg === "${{ ACME_SSO_CLIENT_SECRET }}" ? "hunter2" : arg,
     );
 
-    const res = await run(cwd, ["idp", "create", ...literal]);
+    const res = await run(cwd, ["connection", "create", ...literal]);
 
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; hint: string };
@@ -1729,10 +1731,10 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       ...CONNECTION_FLAGS,
       "--set",
@@ -1749,7 +1751,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       "--slug",
       "a",
@@ -1764,7 +1766,7 @@ describe("nested bodies", () => {
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; details: { missing: string[] } };
     expect(json.message).toBe(
-      "idp create is missing required fields: --oidc-issuer, --oidc-client-secret",
+      "connection create is missing required fields: --oidc-issuer, --oidc-client-secret",
     );
     expect(json.details.missing).toEqual(["oidc.issuer", "oidc.client_secret"]);
   });
@@ -1772,7 +1774,13 @@ describe("nested bodies", () => {
   it("refuses a --set path the connection does not have", async ({ dir: cwd }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--set", "oidc.isuer=x"]);
+    const res = await run(cwd, [
+      "connection",
+      "create",
+      ...CONNECTION_FLAGS,
+      "--set",
+      "oidc.isuer=x",
+    ]);
 
     expect(res.exitCode).toBe(3);
     expect((parseJson(res.stdout) as { message: string }).message).toContain(
@@ -1876,12 +1884,13 @@ describe("nested bodies", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--dry-run"]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS, "--dry-run"]);
 
     expect(res.exitCode).toBe(0);
     expect(res.stdout).not.toContain("«redacted»");
     expect(
-      (parseJson(res.stdout) as { data: { body: { idp: Record<string, unknown> } } }).data.body.idp,
+      (parseJson(res.stdout) as { data: { body: { connection: Record<string, unknown> } } }).data
+        .body.connection,
     ).toMatchObject({ oidc: { client_secret: "${{ ACME_SSO_CLIENT_SECRET }}" } });
   });
 });
@@ -2507,7 +2516,7 @@ describe("the query resources' filters", () => {
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
     ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
-    ["idp", QueryIdpsBodyFilterItemOperation],
+    ["connection", QueryConnectionsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2953,7 +2962,7 @@ describe("the paged resources' lists", () => {
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
     ["role-assignment", pagedFunctions.queryRoleAssignments],
-    ["idp", pagedFunctions.queryIdps],
+    ["connection", pagedFunctions.queryConnections],
     ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],

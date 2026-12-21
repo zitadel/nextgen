@@ -150,7 +150,7 @@ export class ZitadelConfig {
   readonly flows: Flows;
 
   /**
-   * The identity-provider connections under `.zitadel/idps/`, in path order.
+   * The identity-provider connections under `.zitadel/connections/`, in path order.
    */
   readonly connections: Connections;
 
@@ -482,7 +482,7 @@ export class ZitadelConfig {
       flow_definitions: this.flows.all.map((flow) => {
         return flow.toWireBody(store);
       }),
-      idps: this.connections.all.map((connection) => {
+      connections: this.connections.all.map((connection) => {
         return connection.toWireBody(store);
       }),
       ...policies,

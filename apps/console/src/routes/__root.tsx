@@ -8,7 +8,7 @@ import { addonPagePath } from "@/addon/page-path";
 import { Toaster } from "@/components/ui/sonner";
 import { withBasePath } from "@/lib/base-path";
 
-import "../styles.css";
+import "@/styles.css";
 
 /**
  * Minimal root: global styles, the outlet, the toaster, the build's add-on

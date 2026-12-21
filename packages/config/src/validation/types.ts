@@ -44,6 +44,6 @@ export type ProjectTree = {
    * whose schema is unknown still gets the rules that need no schema.
    */
   readonly flows: ReadonlyMap<string, { readonly body: object; readonly schemaPath?: string }>;
-  /** Every connection under `.zitadel/idps/`. */
+  /** Every connection under `.zitadel/connections/`. */
   readonly connections: ReadonlyMap<string, object>;
 };

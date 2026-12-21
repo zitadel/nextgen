@@ -3,11 +3,12 @@
  * for Nuxt: this file is the glue between its cases and this SDK's handler.
  */
 
-import { createServer } from "node:http";
+import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Socket } from "node:net";
 import type { EventHandler, H3Event, H3EventContext } from "h3";
 
-import { createApp, toWebHandler } from "h3";
+import { createApp, createEvent, toWebHandler } from "h3";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
@@ -15,7 +16,12 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
-import { createZitadelMiddleware, getAuth } from "../../runtime/server/middleware";
+import {
+  createZitadelMiddleware,
+  ensureAuthenticated,
+  ensureUnauthenticated,
+  getAuth,
+} from "../../runtime/server/middleware";
 import { setRuntimeConfig } from "../stubs/nuxt-imports";
 
 // Each case starts from an app that sets no runtime config.
@@ -78,6 +84,37 @@ async function readAuth(context: unknown): Promise<ZitadelAuthResult> {
 function expectHandlerType(): void {
   expectTypeOf(createZitadelMiddleware({ url: "http://localhost:4000" })).toExtend<EventHandler>();
   expectTypeOf<H3EventContext["zitadelAuth"]>().toEqualTypeOf<ZitadelAuthResult | undefined>();
+}
+
+const SIGNED_IN: ZitadelAuthResult = {
+  isAuthenticated: true,
+  session: {
+    userId: "user-1",
+    identifier: "ada@example.com",
+    identifierProperty: "email",
+    display: "Ada",
+    token: "token",
+  },
+};
+const SIGNED_OUT: ZitadelAuthResult = { isAuthenticated: false, session: null };
+
+function requestEvent(path: string, auth: ZitadelAuthResult, undecided = false): H3Event {
+  const req = new IncomingMessage(new Socket());
+  req.url = path;
+  req.headers = { host: "app.example.com" };
+  const event = createEvent(req, new ServerResponse(req));
+  event.context.zitadelAuth = auth;
+  event.context.zitadelUndecided = undecided;
+  return event;
+}
+
+function thrown(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 describeServerMiddleware({
@@ -402,5 +439,132 @@ describe("a login redirect", () => {
     expect(served.headers.get("location")).toBe(
       "http://localhost:3000/login?next=%2Fadmin%2Fusers%3Ftab%3Dopen",
     );
+  });
+});
+
+describe("ensureAuthenticated", () => {
+  it("returns the state of a signed-in visitor", () => {
+    expect(ensureAuthenticated(requestEvent("/reports", SIGNED_IN))).toEqual(SIGNED_IN);
+  });
+
+  it("redirects a signed-out visitor to the login page with next", () => {
+    const event = requestEvent("/reports?tab=open", SIGNED_OUT);
+    thrown(() => {
+      return ensureAuthenticated(event);
+    });
+    expect(event.node.res.getHeader("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
+  });
+
+  it("defaults to the loginPath of the middleware", () => {
+    const event = requestEvent("/reports", SIGNED_OUT);
+    event.context.zitadelLoginPath = "/sign-in";
+    thrown(() => {
+      return ensureAuthenticated(event);
+    });
+    expect(event.node.res.getHeader("location")).toBe("/sign-in?next=%2Freports");
+  });
+
+  it("puts the pageUrl option in next instead of the request URL", () => {
+    const event = requestEvent("/_serverFn/abc", SIGNED_OUT);
+    thrown(() => {
+      return ensureAuthenticated(event, { pageUrl: "/reports?tab=open" });
+    });
+    expect(event.node.res.getHeader("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
+  });
+
+  it("ignores the basePath option when it looks for the sign-in page", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/app/login", SIGNED_OUT), { basePath: "/app" });
+      }),
+    ).toMatchObject({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" });
+  });
+
+  it("does not take a longer path for the basePath", () => {
+    const event = requestEvent("/application/login", SIGNED_OUT);
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(event, { basePath: "/app" });
+      }),
+    ).toMatchObject({ statusCode: 303 });
+    expect(event.node.res.getHeader("location")).toBe("/login?next=%2Fapplication%2Flogin");
+  });
+
+  it("refuses a pageUrl that is not an http or https URL for a signed-in visitor", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_IN), {
+          pageUrl: "javascript:alert(1)",
+        });
+      }),
+    ).toMatchObject({ message: expect.stringContaining("pageUrl must be") });
+  });
+
+  it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
+    const event = requestEvent("/reports", SIGNED_OUT);
+    thrown(() => {
+      return ensureAuthenticated(event, { loginPath: "/登录" });
+    });
+    expect(event.node.res.getHeader("location")).toBe("/%E7%99%BB%E5%BD%95?next=%2Freports");
+  });
+
+  it("puts a pageUrl with non-Latin characters in next", () => {
+    const event = requestEvent("/_serverFn/abc", SIGNED_OUT);
+    thrown(() => {
+      return ensureAuthenticated(event, { pageUrl: "/报告?标签=打开" });
+    });
+    expect(event.node.res.getHeader("location")).toBe(
+      "/login?next=%2F%25E6%258A%25A5%25E5%2591%258A%3F%25E6%25A0%2587%25E7%25AD%25BE%3D%25E6%2589%2593%25E5%25BC%2580",
+    );
+  });
+
+  it("refuses a pageUrl that is not an http or https URL", () => {
+    expect(() => {
+      return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "javascript:alert(1)",
+      });
+    }).toThrow("pageUrl must be");
+  });
+
+  it("uses only the path and query of the pageUrl option", () => {
+    const event = requestEvent("/_serverFn/abc", SIGNED_OUT);
+    thrown(() => {
+      return ensureAuthenticated(event, { pageUrl: "https://other.example/reports?tab=open" });
+    });
+    expect(event.node.res.getHeader("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
+  });
+
+  it("does not redirect when the session could not be judged", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, true));
+      }),
+    ).toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe("ensureUnauthenticated", () => {
+  it("sends a signed-in visitor to redirectTo", () => {
+    const event = requestEvent("/login", SIGNED_IN);
+    thrown(() => {
+      ensureUnauthenticated(event, { redirectTo: "/home" });
+    });
+    expect(event.node.res.getHeader("location")).toBe("/home");
+  });
+
+  it("leaves a signed-out visitor on the page", () => {
+    expect(
+      thrown(() => {
+        ensureUnauthenticated(requestEvent("/login", SIGNED_OUT));
+      }),
+    ).toBeUndefined();
+  });
+
+  it("stays when the pageUrl option carries a pending sign-in", () => {
+    expect(
+      thrown(() => {
+        ensureUnauthenticated(requestEvent("/login", SIGNED_IN), { pageUrl: "/login?flow=abc" });
+      }),
+    ).toBeUndefined();
   });
 });

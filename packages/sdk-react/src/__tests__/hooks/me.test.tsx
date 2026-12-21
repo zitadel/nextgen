@@ -1,20 +1,20 @@
 import { it } from "@zitadel/api-mock/vitest-browser";
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import type { GetMyUser200 } from "@zitadel/api/generated/model";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { HttpResponse, http } from "msw";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import {
+  useMyAccessTokens,
+  useMyConsents,
+  useMyPasskeys,
   useMyProfile,
+  useMySessions,
   useMyUserSchema,
   useMySessionDetails,
-  useMySessions,
-  useMyPasskeys,
   useMyIdentityLinks,
-  useMyConsents,
   useMyPasswordState,
-  useMyAccessTokens,
   useMyTeams,
 } from "../../index";
 
@@ -110,6 +110,64 @@ describe("useMyProfile()", () => {
 
     expect(await findByText("error")).toBeTruthy();
     expect(queryByText("ada-lovelace")).toBeNull();
+    unmount();
+  });
+});
+
+describe("action hooks", () => {
+  it("useMyProfile returns update()", () => {
+    const { result, unmount } = renderHook(() => useMyProfile());
+    expect(typeof result.current.update).toBe("function");
+    unmount();
+  });
+
+  it("useMySessions returns signOut()", () => {
+    const { result, unmount } = renderHook(() => useMySessions());
+    expect(typeof result.current.signOut).toBe("function");
+    unmount();
+  });
+
+  it("useMyPasskeys returns rename() and remove()", () => {
+    const { result, unmount } = renderHook(() => useMyPasskeys());
+    expect(typeof result.current.rename).toBe("function");
+    expect(typeof result.current.remove).toBe("function");
+    unmount();
+  });
+
+  it("useMyConsents returns remove() next to refresh", () => {
+    const { result, unmount } = renderHook(() => useMyConsents());
+    expect(typeof result.current.remove).toBe("function");
+    expect(typeof result.current.refresh).toBe("function");
+    unmount();
+  });
+
+  it("useMyAccessTokens returns remove()", () => {
+    const { result, unmount } = renderHook(() => useMyAccessTokens());
+    expect(typeof result.current.remove).toBe("function");
+    unmount();
+  });
+
+  it("useMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
+      http.get("*/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
+    );
+    const { result, unmount } = renderHook(() => useMyConsents());
+    await vi.waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+    const before = reads;
+
+    await act(async () => {
+      await result.current.remove("consent-1");
+    });
+
+    expect(reads).toBe(before + 1);
     unmount();
   });
 });

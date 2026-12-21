@@ -1242,10 +1242,27 @@ result for the user.
    `acr` value that an authorization request asked for and does not read it
    (`RequestedACR` in `internal/domain/flow_state.go`). `assurance_levels` in
    the session is always empty (`internal/api/session.go`).
-7. **No way for a user to change a method.** The API has no operation that
-   removes a passkey, and `setUserPassword` requires `user.write`. A user can
-   only add a passkey today, through an attempt. The storage layer can delete a
-   passkey (`DeleteUserPasskey`), but nothing calls it.
+7. **A user can remove a passkey, partly as §4.6 says.** A signed-in user
+   removes one of their passkeys with `deleteMyPasskey` (`DELETE
+   /projects/{project_id}/users/me/passkeys/{passkey_id}`,
+   `DeletePasskeyUserAction` in `internal/service/user_passkey_delete.go`), and
+   the removal ends their other sessions and deletes their auth attempts, so a
+   sign-in verified before it cannot be finished after it. The proof is a check
+   of another passkey in an attempt the request names, or, when it names none, a
+   sign-in within the last 15 minutes (`requireRecentSignIn`), which rule 1 of
+   §4.6 does not allow for. `deleteMyPasskey` refuses to remove the only passkey
+   (`409 att.unmet_authentication_requirements`), with or without `mfa_enabled`,
+   so today a user with one passkey and another method cannot remove that
+   passkey, also not after verifying with it
+   ([Open question 1](#open-questions)). `deleteUserPasskey` lets an
+   administrator remove it. `setUserPassword` still requires `user.write`. A
+   user adds a passkey with `createMyPasskeyRegistration` and
+   `completeMyPasskeyRegistration`, which need a check made in the attempt they
+   name. An enrollment inside an attempt itself still accepts a copied check of
+   any age, so a passkey enrolled by the holder of a stolen session can be the
+   proof for a removal. A sign-in whose
+   passkey verification runs at the same moment as the removal of that passkey
+   can also still finish.
 8. **A caller with `user.write` can enroll a passkey for a user.**
    `createUserPasskeyRegistration` and `completeUserPasskeyRegistration` require
    only `user.write`, so the caller completes the registration without the

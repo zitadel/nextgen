@@ -4,6 +4,17 @@ import {
   type ZitadelUserSnapshot,
 } from "./session-store.js";
 import { userStore } from "./user-store.js";
+import {
+  accessTokenActions,
+  consentActions,
+  passkeyActions,
+  profileActions,
+  sessionActions,
+  type ZitadelPasskeyActions,
+  type ZitadelProfileActions,
+  type ZitadelRemoveAction,
+  type ZitadelSessionActions,
+} from "../resources/actions.js";
 import { selfStores } from "../resources/me.js";
 
 /**
@@ -24,7 +35,12 @@ type SelfOptions<F extends (...args: never[]) => unknown> = Parameters<F>[0];
  * @typeParam S - The snapshot of the resource.
  * @internal
  */
-export interface ZitadelBindableStore<S> {
+export interface ZitadelBindableStore<S, A extends object = object> {
+  /**
+   * The actions that change what the store reads, or none. Each one refreshes the stores of its
+   * kind when it succeeds.
+   */
+  readonly actions?: A;
   /**
    * Returns the current snapshot. It returns the same object until the snapshot changes.
    */
@@ -74,7 +90,41 @@ export interface ZitadelResourceRefresh<S> {
  *
  * @typeParam S - The snapshot of the resource, such as {@link ZitadelSessionSnapshot}.
  */
-export type ZitadelResourceResult<S> = S & ZitadelResourceRefresh<S>;
+export type ZitadelResourceResult<S, A extends object = object> = S & ZitadelResourceRefresh<S> & A;
+
+/**
+ * The actions of each resource that has any, by resource name: the one-word writes a hook returns
+ * beside `refresh`. A resource that is not here has none.
+ */
+export interface ZitadelResourceActions {
+  /**
+   * `update(fields)` on `useMyProfile()`.
+   */
+  myProfile: ZitadelProfileActions;
+  /**
+   * `signOut(id)` on `useMySessions()`.
+   */
+  mySessions: ZitadelSessionActions;
+  /**
+   * `rename(id, name)` and `remove(id)` on `useMyPasskeys()`.
+   */
+  myPasskeys: ZitadelPasskeyActions;
+  /**
+   * `remove(id)` on `useMyConsents()`.
+   */
+  myConsents: ZitadelRemoveAction;
+  /**
+   * `remove(id)` on `useMyAccessTokens()`.
+   */
+  myAccessTokens: ZitadelRemoveAction;
+}
+
+/**
+ * The actions a resource's hook returns beside `refresh`, or nothing for a resource with none.
+ */
+export type ZitadelActionsOf<K extends string> = K extends keyof ZitadelResourceActions
+  ? ZitadelResourceActions[K]
+  : object;
 
 /**
  * The resources a hook can bind, by name, and the snapshot of each.
@@ -234,6 +284,24 @@ const STORES: {
 };
 
 /**
+ * The actions of each resource that has any. The actions hold no state: each one finds the live
+ * stores of its kind when it runs.
+ */
+const ACTIONS = {
+  myProfile: profileActions(),
+  mySessions: sessionActions(),
+  myPasskeys: passkeyActions(),
+  myConsents: consentActions(),
+  myAccessTokens: accessTokenActions(),
+} satisfies { [K in keyof ZitadelResourceActions]: ZitadelResourceActions[K] };
+
+/**
+ * The store that carries its actions, by the store it wraps, so a store keeps one identity across
+ * calls and a binding that memoizes on it does not reconnect on every render.
+ */
+const withActions = new WeakMap<object, object>();
+
+/**
  * Returns the store of a resource. Every hook binds its store through this table, so a new resource
  * is one entry here and one hook per framework.
  *
@@ -246,8 +314,25 @@ const STORES: {
 export function resourceStore<K extends ZitadelResourceKind>(
   kind: K,
   options?: ZitadelResourceOptions[K],
-): ZitadelBindableStore<ZitadelResourceSnapshots[K]> {
-  return STORES[kind](options);
+): ZitadelBindableStore<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>> {
+  const store = STORES[kind](options) as ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
+  const actions = ACTIONS[kind as keyof typeof ACTIONS] as ZitadelActionsOf<K> | undefined;
+  if (!actions) {
+    return store as ZitadelBindableStore<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>>;
+  }
+  const known = withActions.get(store);
+  if (known) {
+    return known as ZitadelBindableStore<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>>;
+  }
+  const bound: ZitadelBindableStore<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>> = {
+    getSnapshot: () => store.getSnapshot(),
+    getServerSnapshot: () => store.getServerSnapshot(),
+    subscribe: (listener) => store.subscribe(listener),
+    refresh: () => store.refresh(),
+    actions,
+  };
+  withActions.set(store, bound);
+  return bound;
 }
 
 /**
@@ -287,7 +372,11 @@ export interface ZitadelHookLifecycle {
  * @typeParam S - The snapshot of the resource.
  * @internal
  */
-export interface ZitadelResourceBinding<S extends object> {
+export interface ZitadelResourceBinding<S extends object, A extends object = object> {
+  /**
+   * The actions of the resource, or an empty object.
+   */
+  readonly actions: A;
   /**
    * The snapshot a server renders and a hydration starts from.
    */
@@ -334,7 +423,7 @@ export interface ZitadelResourceBinding<S extends object> {
    * @param snapshot - The snapshot to show.
    * @returns The snapshot with `refresh`.
    */
-  result(snapshot: S): ZitadelResourceResult<S>;
+  result(snapshot: S): ZitadelResourceResult<S, A>;
   /**
    * Reads the resource again and resolves with the newest snapshot.
    *
@@ -350,9 +439,10 @@ export interface ZitadelResourceBinding<S extends object> {
  * @returns The binding.
  * @internal
  */
-export function createResourceBinding<S extends object>(
-  store: ZitadelBindableStore<S>,
-): ZitadelResourceBinding<S> {
+export function createResourceBinding<S extends object, A extends object = object>(
+  store: ZitadelBindableStore<S, A>,
+): ZitadelResourceBinding<S, A> {
+  const actions = (store.actions ?? {}) as A;
   const initial = store.getServerSnapshot();
   const snapshot = (): S => store.getSnapshot();
   const refresh = (): Promise<S> => store.refresh();
@@ -362,6 +452,7 @@ export function createResourceBinding<S extends object>(
     });
   };
   return {
+    actions,
     initial,
     fields: Object.keys(initial) as (keyof S)[],
     snapshot,
@@ -396,7 +487,7 @@ export function createResourceBinding<S extends object>(
       lifecycle.onDispose(stop);
     },
     result: (current) => {
-      return { ...current, refresh };
+      return { ...current, refresh, ...actions };
     },
     refresh,
   };

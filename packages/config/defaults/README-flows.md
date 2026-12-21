@@ -110,11 +110,11 @@ Each needs a transition with the action's name:
 ```
 
 A step offers social sign-in through `sso_providers`, which
-`zitadel auth-method sso enable` writes.
+`zitadel connection add` writes.
 
 The schema must enable the method as well: run
-`zitadel auth-method password|passkey enable`. Before
-`zitadel auth-method password|passkey disable`, remove the method from
+`zitadel sign-in password|passkey enable`. Before
+`zitadel sign-in password|passkey disable`, remove the method from
 the flow: the steps that collect `x-auth-methods#password` (removing only
 the field leaves a step that signs nobody in), or the passkey actions.
 Retarget every transition that targets a removed step, or remove it
@@ -148,12 +148,17 @@ at it:
 }
 ```
 
+A user who already has a passkey adds another only after a passkey check
+with user verification in the same sign-in. After the password, the server
+hides `passkey_register` from that user. To let them add one, point the
+`passkey` action at a step that offers `passkey_register`.
+
 For sign-up, add a second step without the `passkey` action, because a new
 user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
 both steps.
 
-In a flow from `--preset password-passkey`, `zitadel auth-method sso enable`
+In a flow from `--preset password-passkey`, `zitadel connection add`
 sends provider sign-ins to the passkey steps:
 
 | The user | Step and outcome | Goes to |
@@ -244,7 +249,7 @@ error instead (`error.user_not_found`, `error.user_already_exists`); the
 warns about a removed one and still deploys, except on a step that
 offers a provider that creates users: there a provider's sign-in raises
 `user_already_exists` too, so `deploy` requires it (and
-`sso_user_not_found`), and `auth-method sso enable` points it at the
+`sso_user_not_found`), and `connection add` points it at the
 step that resolves the collision. To serve only one purpose, list only
 it in `purposes`.
 

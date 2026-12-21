@@ -24,7 +24,7 @@ import authMethodMetaSchema from "../meta-schemas/auth-method.json" with { type:
 import authMethodsMetaSchema from "../meta-schemas/auth-methods.json" with { type: "json" };
 import brandingMetaSchema from "../meta-schemas/branding.json" with { type: "json" };
 import flowDefinitionMetaSchema from "../meta-schemas/flow-definition.json" with { type: "json" };
-import idpConnectionMetaSchema from "../meta-schemas/idp-connection.json" with { type: "json" };
+import idpConnectionMetaSchema from "../meta-schemas/connection.json" with { type: "json" };
 import oauthSettingsMetaSchema from "../meta-schemas/oauth-settings.json" with { type: "json" };
 import policyMetaSchema from "../meta-schemas/policy.json" with { type: "json" };
 import policyTestMetaSchema from "../meta-schemas/policy-test.json" with { type: "json" };
@@ -90,7 +90,7 @@ export function metaSchemaFiles(): ReadonlyArray<MetaSchemaFile> {
     { name: "auth-methods.json", body: authMethodsMetaSchema as object },
     { name: "auth-method.json", body: authMethodMetaSchema as object },
     { name: "sso-auth-method.json", body: ssoAuthMethodMetaSchema as object },
-    { name: "idp-connection.json", body: idpConnectionMetaSchema as object },
+    { name: "connection.json", body: idpConnectionMetaSchema as object },
     { name: "branding.json", body: brandingMetaSchema as object },
     { name: "application.json", body: applicationMetaSchema as object },
     { name: "oauth-settings.json", body: oauthSettingsMetaSchema as object },

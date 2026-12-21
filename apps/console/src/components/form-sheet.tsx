@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type FormEvent, Fragment, type ReactNode, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, type RefObject, useState } from "react";
 
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { returnFocusTo } from "@/lib/return-focus";
 
 /** A section of a drawer form: its fields 16px apart. */
 export const SHEET_SECTION = "flex flex-col gap-4";
@@ -39,11 +40,14 @@ export function FormSheet({
   trigger,
   open: openProp,
   onOpenChange,
+  returnFocus,
   children,
 }: {
   trigger?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Takes focus on close, for a caller with no `trigger`: the button of the menu that opened it. */
+  returnFocus?: RefObject<HTMLElement | null>;
   children: (close: () => void) => ReactNode;
 }) {
   const [openState, setOpenState] = useState(false);
@@ -59,7 +63,12 @@ export function FormSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-      <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-130">
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 p-0 sm:max-w-130"
+        onCloseAutoFocus={returnFocusTo(returnFocus)}
+      >
         <Fragment key={opening.count}>{children(() => setOpen(false))}</Fragment>
       </SheetContent>
     </Sheet>

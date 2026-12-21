@@ -371,3 +371,20 @@ func TestConsentStatements_EndUserGrants(t *testing.T) {
 		assert.Zero(t, grants)
 	})
 }
+
+// The stored clients of a list are the ones an application of the project
+// holds, each with its application's newest document.
+func TestConsentStatements_ListStoredClients(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		clientID := "shop-" + uniqueSuffix(t)
+		application := createApplication(t, d.stmts, projectID, "shop-"+uniqueSuffix(t), &domain.ApplicationClient{Slug: "web", ClientID: clientID})
+
+		got, err := d.stmts.ListStoredClients(t.Context(), projectID, []string{clientID, "client_not_stored"})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, clientID, got[0].ClientID)
+		assert.Equal(t, "web", got[0].Slug)
+		assert.JSONEq(t, string(application.Document), string(got[0].Document))
+	})
+}
