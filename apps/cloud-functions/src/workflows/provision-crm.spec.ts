@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MOCK_PERSON } from "../mock";
-import { onboardingSystems } from "../systems";
+import { MOCK_PERSON } from "@/mock";
+import { onboardingSystems } from "@/systems";
 import { provisionCrm } from "./provision-crm";
 
 afterEach(() => vi.restoreAllMocks());

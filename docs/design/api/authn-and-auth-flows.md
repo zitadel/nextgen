@@ -413,7 +413,7 @@ sequenceDiagram
 
 ### Path 4 — Claude for the platform: ID-JAG on the platform issuer
 
-The platform project has an identity provider connection with an `id_jag` block and no `protocol` (`publishIdp`), which trusts a Claude organization's issuer for Cross App Access for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
+The platform project has an identity provider connection with an `id_jag` block and no `protocol` (`publishConnection`), which trusts a Claude organization's issuer for Cross App Access for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
 
 ```mermaid
 sequenceDiagram
@@ -436,9 +436,9 @@ sequenceDiagram
 ```
 
 - The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before the user is looked up or anything is written, so a replay fails even when the grant fails later. The assertion, the client, the target and the scopes are checked before it.
-- Two connections of the project with the same issuer, or a disabled one, trust nobody; a new connection with a taken issuer is refused (`idp.issuer_taken`), and `id_jag.issuer` is immutable. `aud_tenant`, when the assertion names one, must be the connection's `id`.
+- Two connections of the project with the same issuer, or a disabled one, trust nobody; a new connection with a taken issuer is refused (`conn.issuer_taken`), and `id_jag.issuer` is immutable. `aud_tenant`, when the assertion names one, must be the connection's `id`.
 - Requested scopes are narrowed to the read scopes (`api.AssertionScopes`), and to the assertion's `scope` when it names one; `invalid_scope` only when none is left.
-- The grant locks the connection (`FOR SHARE`) and re-reads its newest revision in the transaction that records the delegation. A new revision locks it `FOR UPDATE` and revokes its delegations (`idp_revised`), so a concurrent revision either waits or sees the delegation and revokes it.
+- The grant locks the connection (`FOR SHARE`) and re-reads its newest revision in the transaction that records the delegation. A new revision locks it `FOR UPDATE` and revokes its delegations (`connection_revised`), so a concurrent revision either waits or sees the delegation and revokes it.
 - `api.AssertionScopes` are the person scopes ending in `.read`, without those that read a secret. No refresh token; lifetime `domain.AccessTokenTTL`.
 
 ## See also

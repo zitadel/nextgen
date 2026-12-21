@@ -279,3 +279,50 @@ func TestIDPIdentityLinkStatements_ListUnlinkedUserIsEmpty(t *testing.T) {
 		assert.Empty(t, got.NextCursor)
 	})
 }
+
+// The list names each link by the display name of its connection's newest
+// revision, so a person sees the provider rather than its ID.
+func TestIDPIdentityLinkStatements_ListNamesTheConnection(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		connection := createIDPConnection(t, d.stmts, f.projectID, "google-"+uniqueSuffix(t),
+			[]byte(`{"display_name":"Google","protocol":"oidc","issuer":"https://accounts.example.com","subject_claim":"sub"}`))
+		link := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: connection.ID, Subject: "subject-named", UserID: f.userID}
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), link))
+
+		got, err := d.stmts.ListIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
+			),
+		})
+		require.NoError(t, err)
+		require.Len(t, got.Items, 1)
+		assert.Equal(t, link.ID, got.Items[0].ID)
+		assert.Equal(t, "Google", got.Items[0].ConnectionName)
+	})
+}
+
+// A removal deletes only the user's own link, and a second removal of the same
+// link finds no row.
+func TestIDPIdentityLinkStatements_DeleteIsOwnerScopedAndNoRowFound(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		f := newIDPIdentityLinkFixture(t, d.stmts)
+		link := f.link("subject-1")
+		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), link))
+
+		stranger := createLinkUser(t, d.stmts, f.projectID, f.schemaURL, "stranger")
+		err := d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, stranger, link.ID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+
+		_, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
+		require.NoError(t, err, "a stranger's delete must not remove the link")
+
+		require.NoError(t, d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, f.userID, link.ID))
+		_, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+
+		err = d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, f.userID, link.ID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}

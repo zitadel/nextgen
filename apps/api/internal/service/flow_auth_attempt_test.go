@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // fakeAuthAttempts captures the AuthAttemptService calls FlowAuthAttempts
@@ -66,6 +67,12 @@ func (f *fakeAuthAttempts) CheckRequirements(_ context.Context, attempt *domain.
 	f.refusing = refusing
 	attempt.RequirementsUnmet = f.requirementsUnmet
 	return nil
+}
+
+// ListCompletingMethods fails: a flow lists no completing methods, so it
+// must not pay for their reads.
+func (f *fakeAuthAttempts) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("flows list no completing methods")
 }
 
 func (f *fakeAuthAttempts) IssueChallenge(_ context.Context, in service.IssueChallengeInput) (*domain.AuthAttempt, error) {
@@ -138,14 +145,63 @@ func TestFlowAuthAttempts_Start_ReturnsAttemptID(t *testing.T) {
 	}
 	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
 
-	id, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
+	id, userID, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
 		ProjectID: "proj-1",
 		FlowID:    "flow-1",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "att-1", id)
+	assert.Empty(t, userID, "an attempt without a session carries no user")
 	assert.Equal(t, "proj-1", fake.createIn.ProjectID)
 	assert.Equal(t, "flow-1", fake.createIn.FlowID)
+}
+
+// An attempt for a signed-in session starts with the session's checks. Start
+// reports the session's user to the flow only when the flow's definition
+// signs in users like them: active, and of its schema (ADR 058 §5).
+func TestFlowAuthAttempts_Start_ReportsTheSessionUserOfTheFlowSchema(t *testing.T) {
+	const schemaURL = "https://example.com/schemas/human/v1"
+	sessionAttempt := func() *domain.AuthAttempt {
+		return &domain.AuthAttempt{ProjectID: "proj-1", ID: "att-1", SessionID: new("ses-1"), Checks: []domain.AuthCheck{
+			&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{},
+		}}
+	}
+	for name, tc := range map[string]struct {
+		schemaURL string
+		// user is what the active-user read returns; nil for none.
+		user *domain.User
+		want string
+	}{
+		"a user of the flow's schema":                 {schemaURL: schemaURL, user: &domain.User{ID: "user-1", SchemaURL: schemaURL}, want: "user-1"},
+		"a user of another schema":                    {schemaURL: schemaURL, user: &domain.User{ID: "user-1", SchemaURL: "https://example.com/schemas/employee/v1"}},
+		"a user who is no longer active":              {schemaURL: schemaURL},
+		"a flow that names no schema asks for no one": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			if tc.schemaURL != "" {
+				if tc.user != nil {
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(tc.user, nil)
+					stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj-1", schemaURL).Return([]string{schemaURL}, nil)
+				} else {
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
+				}
+			}
+			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{createAttempt: sessionAttempt()}, service.NewPool(pool), nil, nil)
+
+			attemptID, userID, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
+				ProjectID:     "proj-1",
+				SessionID:     new("ses-1"),
+				UserSchemaURL: tc.schemaURL,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "att-1", attemptID)
+			assert.Equal(t, tc.want, userID)
+		})
+	}
 }
 
 // attemptDB answers one read of the attempt att-1 in project proj.
@@ -165,25 +221,79 @@ func TestFlowAuthAttempts_Usable(t *testing.T) {
 		name    string
 		attempt *domain.AuthAttempt
 		readErr error
+		wantErr error
 		usable  bool
 	}{
 		{name: "live", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", CreatedAt: time.Now(), TimeToLive: new(time.Hour)}, usable: true},
 		{name: "expired", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute)}},
 		{name: "handed off", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", HandoffToken: &domain.HandoffToken{}}},
-		{name: "read fails", readErr: readFailed},
+		{name: "deleted", readErr: domain.ErrAuthAttemptNotFound()},
+		{name: "read fails", readErr: readFailed, wantErr: readFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, tc.attempt, tc.readErr), nil, nil)
 
 			usable, err := flowAttempts.Usable(t.Context(), "proj", "att-1")
-			if tc.readErr != nil {
-				require.ErrorIs(t, err, tc.readErr)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.usable, usable)
 		})
 	}
+}
+
+// The enrollment waits for a passkey check only for a proven user who has a
+// passkey and no passkey check with user verification in the attempt. The
+// passkeys of a user the attempt only identified are not read.
+func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
+	now := time.Now()
+	verified := func(factor domain.AuthFactor) domain.AuthCheck {
+		factor.SetLastVerifiedAt(now)
+		return factor
+	}
+	user := &domain.AuthFactorUser{UserID: "user-1"}
+	existing := []*domain.UserPasskey{{ProjectID: "proj", UserID: "user-1", CredentialID: "ZXhpc3Rpbmc"}}
+	for _, tc := range []struct {
+		name     string
+		checks   []domain.AuthCheck
+		passkeys []*domain.UserPasskey
+		readsKey bool
+		want     bool
+	}{
+		{name: "no user"},
+		{name: "identified only", checks: []domain.AuthCheck{user}},
+		{name: "password, user with a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, passkeys: existing, readsKey: true, want: true},
+		{name: "password, user without a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, readsKey: true},
+		{name: "user verified passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true})}, passkeys: existing, readsKey: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", Checks: tc.checks}, nil)
+			if tc.readsKey {
+				expectListUserPasskeys(stmts, tc.passkeys)
+			}
+			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, service.NewPool(pool), nil, nil)
+
+			needsCheck, err := flowAttempts.PasskeyEnrollmentNeedsPasskeyCheck(t.Context(), "proj", "att-1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, needsCheck)
+		})
+	}
+}
+
+// An attempt deleted under a running flow, by a passkey removal or a password
+// change, restarts the flow when a step that offers passkey_register renders.
+func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck_DeletedAttemptRestarts(t *testing.T) {
+	flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, nil, domain.ErrAuthAttemptNotFound()), nil, nil)
+
+	_, err := flowAttempts.PasskeyEnrollmentNeedsPasskeyCheck(t.Context(), "proj", "att-1")
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
 }
 
 func TestFlowAuthAttempts_SubmitIdentifier_HappyPath(t *testing.T) {
@@ -504,17 +614,20 @@ func TestFlowAuthAttempts_UnsupportedChallenge(t *testing.T) {
 // attempt the authentication policy denies is not completed.
 func TestFlowAuthAttempts_Completed(t *testing.T) {
 	for name, tc := range map[string]struct {
+		readErr           error
+		wantErr           error
 		requirementsUnmet bool
 		want              bool
 	}{
 		"a verified password":                   {want: true},
 		"a verified password the policy denies": {requirementsUnmet: true},
+		"a deleted attempt":                     {readErr: domain.ErrAuthAttemptNotFound(), wantErr: domain.ErrFlowRestartRequired()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj-1", "att-1").
-				Return(&domain.AuthAttempt{Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil)
+				Return(&domain.AuthAttempt{Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, tc.readErr)
 			pool := servicemocks.NewMockPool(ctrl)
 			pool.EXPECT().Statements().Return(stmts)
 			fake := &fakeAuthAttempts{requirementsUnmet: tc.requirementsUnmet}
@@ -522,6 +635,10 @@ func TestFlowAuthAttempts_Completed(t *testing.T) {
 
 			got, err := flowAttempts.Completed(t.Context(), "proj-1", "att-1")
 
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 			assert.False(t, fake.refusing, "a read of the state records no denial")
@@ -577,4 +694,12 @@ func TestFlowAuthAttempts_Handoff_PropagatesServiceError(t *testing.T) {
 		AttemptID: "att-1",
 	})
 	require.EqualError(t, err, "boom")
+}
+
+func (f *fakeAuthAttempts) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("not used by FlowAuthAttempts")
+}
+
+func (f *fakeAuthAttempts) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("not used by FlowAuthAttempts")
 }

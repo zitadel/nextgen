@@ -1,5 +1,5 @@
 import { getAuth } from "@zitadel/sdk-next/server";
-import { DEMO_PROJECT_ID } from "../../project";
+import { DEMO_PROJECT_ID } from "@/project";
 import { LogoutWidget } from "./widget";
 import { SessionDetails } from "./session-details";
 import { UserBadge } from "./user-badge";

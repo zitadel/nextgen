@@ -4,12 +4,12 @@ import { Readable } from "node:stream";
 
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
-import { DEFAULT_SCHEMA, schemaIdOf, writeProject } from "@tests/helpers/auth-method";
+import { DEFAULT_SCHEMA, schemaIdOf, writeProject } from "@tests/helpers/sign-in-methods";
 import { aLoginFlow, authMethods, aUserSchema, type DocumentsByName } from "@tests/helpers/config";
 
 /**
  * Projects on disk for the unit tests that run a command against local files:
- * the `auth-method` commands and what they read. The specs' counterpart is
+ * the `sign-in` and `connection` commands and what they read. The specs' counterpart is
  * `ScaffoldedApp` in `project.ts`, which runs `project create` instead.
  */
 
@@ -84,7 +84,7 @@ export async function makeProject(dir: string, files: ProjectFiles = {}): Promis
 }
 
 /**
- * The scaffolded schema, cut to what `auth-method sso enable` reads: an email
+ * The scaffolded schema, cut to what `connection add` reads: an email
  * identifier, signing in with a password or a passkey.
  */
 export const defaultSchema: JsonObject = aUserSchema({
@@ -103,7 +103,7 @@ export function loginFlow(schemaName: string): JsonObject {
 }
 
 /**
- * Writes a Project as `zitadel project create` leaves it, minus what `auth-method sso
+ * Writes a Project as `zitadel project create` leaves it, minus what `connection add
  * enable` ignores: linked, with each schema's login flow beside it and the
  * README that ships with the schemas. Every schema gets a flow because the
  * provider is offered by a flow, so a project without one is not a project the

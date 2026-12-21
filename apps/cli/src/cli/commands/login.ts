@@ -26,7 +26,7 @@ const DEFAULT_TIMEOUT_SECONDS = 300;
  */
 export default class Login extends Telemetered(PersonChangeCommand) {
   static override description =
-    "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.";
+    "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.";
   static override group = CommandGroups.usersAndAccess;
   static override groupOrder = 10;
 

@@ -30,7 +30,7 @@ func TestNewSSOState(t *testing.T) {
 	crypter := &crypto.InverseCrypter{}
 
 	t.Run("mints every secret, leaves the id for storage and hashes the state into StateHash", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 		require.NotNil(t, sso)
 		check := sso.Check
@@ -45,7 +45,7 @@ func TestNewSSOState(t *testing.T) {
 
 		require.NotNil(t, check.Pending)
 		assert.Equal(t, "google", check.Pending.ProviderSlug)
-		assert.Equal(t, "idprev_1", check.Pending.ConnectionRevisionID)
+		assert.Equal(t, "connrev_1", check.Pending.ConnectionRevisionID)
 		assert.Equal(t, "https://auth.example.com/__nextgen/idp/google/callback", check.Pending.RedirectURI)
 		assert.Equal(t, "/after-login", check.Pending.ReturnTarget)
 		assert.Same(t, check.Pending, check.Payload())
@@ -67,17 +67,17 @@ func TestNewSSOState(t *testing.T) {
 	})
 
 	t.Run("an empty project id is refused", func(t *testing.T) {
-		_, err := domain.NewSSOState("", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		_, err := domain.NewSSOState("", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		assert.Error(t, err)
 	})
 
 	t.Run("a separator in the project id is refused", func(t *testing.T) {
-		_, err := domain.NewSSOState("proj.1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		_, err := domain.NewSSOState("proj.1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
 
 	t.Run("the hash covers the project prefix", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 		// A captured state rewritten to another project must resolve nothing:
 		// the lookup hash of the rewritten string differs from the stored one.
@@ -86,7 +86,7 @@ func TestNewSSOState(t *testing.T) {
 	})
 
 	t.Run("the verifier is stored encrypted and round-trips", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 
 		stored := sso.Check.Pending.EncryptedPKCEVerifier
@@ -95,15 +95,15 @@ func TestNewSSOState(t *testing.T) {
 
 		decrypted, err := sso.Check.Pending.DecryptPKCEVerifier(crypter)
 		require.NoError(t, err)
-		assert.Equal(t, sso.PKCEVerifier, decrypted)
+		assert.Equal(t, sso.PKCEVerifier, decrypted.Reveal())
 
 		// What the submit step sends to the provider is derived from the
 		// plaintext the constructor handed back, never from the record.
-		assert.Equal(t, domain.PKCEChallenge(sso.PKCEVerifier), domain.PKCEChallenge(decrypted))
+		assert.Equal(t, domain.PKCEChallenge(sso.PKCEVerifier), domain.PKCEChallenge(decrypted.Reveal()))
 	})
 
 	t.Run("the binding nonce is stored only as its hash", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 
 		stored := sso.Check.Pending.BindingNonceHash
@@ -117,7 +117,7 @@ func TestNewSSOState(t *testing.T) {
 	})
 
 	t.Run("the oidc nonce is stored as issued", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 		// The callback hands this value to the id_token verifier, so a hash
 		// would be of no use to it.
@@ -126,9 +126,9 @@ func TestNewSSOState(t *testing.T) {
 	})
 
 	t.Run("two calls share no secret", func(t *testing.T) {
-		first, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		first, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
-		second, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+		second, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 		require.NoError(t, err)
 
 		assert.NotEqual(t, first.State, second.State)
@@ -142,7 +142,7 @@ func TestNewSSOState(t *testing.T) {
 	})
 
 	t.Run("no encrypter means no pkce", func(t *testing.T) {
-		sso, err := domain.NewSSOState("proj_1", "github", "idprev_2", "", "", nil)
+		sso, err := domain.NewSSOState("proj_1", "github", "connrev_2", "", "", nil)
 		require.NoError(t, err)
 		assert.Empty(t, sso.PKCEVerifier)
 		assert.Empty(t, sso.Check.Pending.EncryptedPKCEVerifier)
@@ -205,7 +205,7 @@ func TestSSOStatePayload_DecryptPKCEVerifierResolvesTheWritingKey(t *testing.T) 
 	issuing := keyedCrypter{keyID: "key-1"}
 	rotated := keyedCrypter{keyID: "key-2"}
 
-	sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", issuing)
+	sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", issuing)
 	require.NoError(t, err)
 
 	// The active key rotated while the ceremony was in flight.
@@ -226,7 +226,7 @@ func TestSSOStatePayload_DecryptPKCEVerifierResolvesTheWritingKey(t *testing.T) 
 	})
 	verifier, err := sso.Check.Pending.DecryptPKCEVerifier(byWritingKey)
 	require.NoError(t, err)
-	assert.Equal(t, sso.PKCEVerifier, verifier)
+	assert.Equal(t, sso.PKCEVerifier, verifier.Reveal())
 }
 
 // TestPKCEChallenge pins the S256 transformation against the worked example in
@@ -242,7 +242,7 @@ func TestPKCEChallenge(t *testing.T) {
 func TestSSOState_LogValueOmitsSecrets(t *testing.T) {
 	t.Parallel()
 	crypter := &crypto.InverseCrypter{}
-	sso, err := domain.NewSSOState("proj_1", "google", "idprev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
+	sso, err := domain.NewSSOState("proj_1", "google", "connrev_1", "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", crypter)
 	require.NoError(t, err)
 	check := sso.Check
 	// The storage layer would have stamped these two.
@@ -250,7 +250,7 @@ func TestSSOState_LogValueOmitsSecrets(t *testing.T) {
 	check.AuthAttemptID = "att_1"
 	check.Result = &domain.SSOCallbackResult{
 		Subject:              "sub-1",
-		ConnectionRevisionID: "idprev_1",
+		ConnectionRevisionID: "connrev_1",
 		Claims:               map[string]any{"email": "alice@example.com"},
 	}
 
@@ -321,7 +321,7 @@ func TestSSOCallbackCheck_IsNotFactorOrChallenge(t *testing.T) {
 
 func TestAuthFactorSSO_TypeClassPayload(t *testing.T) {
 	t.Parallel()
-	factor := &domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1"}
+	factor := &domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1"}
 
 	assert.Equal(t, "SSO", domain.AuthCheckTypeSSO.String())
 	assert.Equal(t, domain.AuthCheckTypeSSO, factor.Type())

@@ -38,12 +38,16 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 
 - **Projects** (`/projects`): the one entry outside a project, and the only one
   until a project is selected.
-- **Teams** (`/teams`, `/teams/$teamId`, with Overview and Members tabs).
+- **Overview** (`/`).
 - **Users** (`/users`, `/users/$userId`).
+- **Teams** (`/teams`, and `/teams/$teamId` with a list of its own: Users and
+  Team settings).
+- **Applications** (`/applications`).
 - **User schemas** (`/schemas`, `/schemas/$schemaId`).
+- **Authentication** (`/authentication`).
 - **Login flows** (`/flow-definitions`, `/flow-definitions/$definitionId`).
 - **Branding** (`/branding`).
-- **Authentication** (`/authentication`).
+- **Deployments** (`/deployments`).
 - **Events** (`/events`, `/events/$eventId`): the project's events.
 - **Project settings** (`/project`).
 - **Projects** (`/projects`), the root's home, and beside it the platform
