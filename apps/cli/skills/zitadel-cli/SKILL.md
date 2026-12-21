@@ -1404,7 +1404,10 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   `E_AUTH` before anything is created, each with its own message: one it does
   not accept, one without `project.write`, an owner with no personal team yet
   (their next sign-in makes one), or an owner whose personal team is not
-  active. Each offers the same command with `--anonymous`.
+  active; a sign-in that ended is refused the same way. Each offers the same
+  command with `--anonymous`. A sign-in without `project.write` is fixed by
+  running `zitadel login` again and ticking it, not with a personal access
+  token, which cannot hold a scope its sign-in lacks.
 - `--anonymous`, or a run with neither `ZITADEL_TOKEN` nor a sign-in, creates
   the project with no owner, to claim later: use it when the project is for
   someone else to claim. On a local server that `zitadel start` started in

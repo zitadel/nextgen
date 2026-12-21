@@ -919,9 +919,33 @@ describe("project create", () => {
       expect(envelope).toMatchObject({
         status: "error",
         code: "E_AUTH",
-        message: `your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
+        message: `Your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
+      });
+      expect(envelope.hint).toContain("project.write on the consent page");
+      expect(JSON.stringify(envelope)).toContain("--anonymous");
+    });
+
+    it("says the sign-in ended, and offers --anonymous, rather than create nothing silently", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: other }) ?? other;
+      await new SignInStore(signInsPath(configDir)).write(
+        SERVER,
+        aSignIn({ access_token_expires_at: "2020-01-01T00:00:00.000Z", refresh_token: undefined }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_AUTH",
+        message: `Your sign-in at ${SERVER} ended, so no project was created`,
       });
       expect(JSON.stringify(envelope)).toContain("--anonymous");
+      expect(authorizations).toEqual([]);
     });
   });
 

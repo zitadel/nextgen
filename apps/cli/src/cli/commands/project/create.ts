@@ -30,6 +30,7 @@ import { Spelling } from "@/lib/suggestion";
 import { relatedFlags } from "@/lib/suggestion/relations";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { FileExistsError } from "@/lib/zitadel";
+import { SignInError } from "@/lib/sign-in";
 import { CommandGroups } from "@/cli/commands/groups";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { type Admitted, BaseCommand, type CommandResult, nonBlankString } from "@/cli/core";
@@ -67,10 +68,28 @@ const OWNER_TOKEN_REJECTED_REFUSAL = {
 /** How a create is refused whose person's token lacks the scope that creates a project. */
 const OWNER_SCOPE_REFUSAL = {
   code: "E_AUTH",
-  message: "{credential} does not hold the project.write scope, so {server} created no project",
-  hint: "Pass --anonymous to create the project with no owner and claim it later, or set ZITADEL_TOKEN to a personal access token that holds project.write, as `zitadel personal-access-token create --name <name> --scope project.write` creates.",
-  details: { server: "{server}", credential: "{credential}", scope: "project.write" },
+  message: "ZITADEL_TOKEN does not hold the project.write scope, so {server} created no project",
+  hint: "Set ZITADEL_TOKEN to a personal access token that holds project.write, as `zitadel personal-access-token create --name <name> --scope project.write` creates, or pass --anonymous to create the project with no owner and claim it later.",
+  details: { server: "{server}", scope: "project.write" },
   next: ["{retry}"],
+} as const satisfies Refusal;
+
+/** How a create is refused whose sign-in lacks the scope that creates a project. */
+const SIGN_IN_SCOPE_REFUSAL = {
+  code: "E_AUTH",
+  message: "Your sign-in does not hold the project.write scope, so {server} created no project",
+  hint: "Run `zitadel login` in a terminal again and tick project.write on the consent page, or pass --anonymous to create the project with no owner and claim it later. A personal access token cannot hold a scope the sign-in that creates it lacks.",
+  details: { server: "{server}", scope: "project.write" },
+  next: [{ id: "login" }, "{retry}"],
+} as const satisfies Refusal;
+
+/** How a create is refused whose sign-in ended before it could be sent. */
+const SIGN_IN_ENDED_REFUSAL = {
+  code: "E_AUTH",
+  message: "Your sign-in at {server} ended, so no project was created",
+  hint: "The project is created as you with your sign-in. Run `zitadel login` in a terminal again, or pass --anonymous to create the project with no owner and claim it later.",
+  details: { server: "{server}" },
+  next: [{ id: "login" }, "{retry}"],
 } as const satisfies Refusal;
 
 /** How a create is refused whose person has no personal team yet. */
@@ -239,7 +258,13 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const project = Project.at(this.folder);
     const server = this.meta.source ?? "";
     await this.refuseLinked(project);
-    const owner = await this.ownerToken(flags.anonymous);
+    const owner = await this.ownerToken(flags.anonymous).catch(async (error: unknown) => {
+      if (error instanceof SignInError && error.reason === "sign-in-ended") {
+        const retry = await this.again("project:create", { with: { anonymous: true } });
+        throw refusalError(SIGN_IN_ENDED_REFUSAL, { server }, { retry });
+      }
+      throw error;
+    });
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
 
@@ -397,7 +422,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     }
     switch (code) {
       case "auth.scope_insufficient":
-        return refusalError(OWNER_SCOPE_REFUSAL, { server, credential }, { retry });
+        return owner.via === "ZITADEL_TOKEN"
+          ? refusalError(OWNER_SCOPE_REFUSAL, { server }, { retry })
+          : refusalError(SIGN_IN_SCOPE_REFUSAL, { server }, { retry });
       case "claim.no_personal_team":
         return refusalError(OWNER_WITHOUT_TEAM_REFUSAL, { server, credential }, { retry });
       default:
