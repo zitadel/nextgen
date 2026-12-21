@@ -15,6 +15,7 @@ oneOf:
   - $ref: types/auth-factor-passkey-enrolled-event.yaml
   - $ref: types/auth-factor-passkey-removed-event.yaml
   - $ref: types/auth-factor-passkey-renamed-event.yaml
+  - $ref: types/auth-factor-password-failed-event.yaml
   - $ref: types/auth-factor-password-set-event.yaml
   - $ref: types/auth-request-created-event.yaml
   - $ref: types/auth-request-exchange-failed-event.yaml
@@ -88,6 +89,7 @@ discriminator:
     auth.factor.passkey.enrolled: types/auth-factor-passkey-enrolled-event.yaml
     auth.factor.passkey.removed: types/auth-factor-passkey-removed-event.yaml
     auth.factor.passkey.renamed: types/auth-factor-passkey-renamed-event.yaml
+    auth.factor.password.failed: types/auth-factor-password-failed-event.yaml
     auth.factor.password.set: types/auth-factor-password-set-event.yaml
     auth.request.created: types/auth-request-created-event.yaml
     auth.request.exchange.failed: types/auth-request-exchange-failed-event.yaml

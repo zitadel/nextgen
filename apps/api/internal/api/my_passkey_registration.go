@@ -72,7 +72,7 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Co
 	finished, err := h.authAttemptService.FinishMyPasskeyEnrollment(ctx, service.FinishMyPasskeyEnrollmentInput{
 		Self:           self,
 		AuthAttemptID:  string(req.AuthAttemptID),
-		RegistrationID: params.RegistrationID,
+		RegistrationID: string(params.RegistrationID),
 		Attestation:    attestation,
 		Name:           name,
 	})

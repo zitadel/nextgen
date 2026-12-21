@@ -37,14 +37,14 @@ type CompleteMyPasskeyRegistrationParams struct {
 	ProjectID ProjectID
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 // CompleteMyPlatformPasskeyRegistrationParams is parameters of completeMyPlatformPasskeyRegistration operation.
 type CompleteMyPlatformPasskeyRegistrationParams struct {
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 // CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
@@ -54,7 +54,7 @@ type CompletePlatformUserPasskeyRegistrationParams struct {
 	UserID UserID
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
@@ -74,7 +74,7 @@ type CompleteUserPasskeyRegistrationParams struct {
 	UserID UserID
 	// The `registration_id` that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returns.
-	RegistrationID string
+	RegistrationID AttemptID
 }
 
 // CreateAuthAttemptParams is parameters of createAuthAttempt operation.
@@ -355,6 +355,13 @@ type DeleteMyPlatformPasskeyParams struct {
 	// The auth attempt on this session that proves the removal with a check of another passkey, with user
 	// verification.
 	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+// DeleteMyUserParams is parameters of deleteMyUser operation.
+type DeleteMyUserParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
@@ -2084,10 +2091,27 @@ type UpdateMyPasskeyParams struct {
 	ProjectID ProjectID
 }
 
+// UpdateMyPasswordParams is parameters of updateMyPassword operation.
+type UpdateMyPasswordParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
+	// send it automatically.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
 // UpdateMyPlatformPasskeyParams is parameters of updateMyPlatformPasskey operation.
 type UpdateMyPlatformPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
 	PasskeyID PasskeyID
+}
+
+// UpdateMyPlatformPasswordParams is parameters of updateMyPlatformPassword operation.
+type UpdateMyPlatformPasswordParams struct {
+	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
+	// send it automatically.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 // UpdateMyUserParams is parameters of updateMyUser operation.

@@ -124,7 +124,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 				Attestation:   attestation,
 				Name:          api.NewOptString("Work laptop"),
 			},
-			api.CompleteMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), RegistrationID: begun.RegistrationID})
+			api.CompleteMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), RegistrationID: api.AttemptID(begun.RegistrationID)})
 		require.NoError(t, err)
 		return resp
 	}

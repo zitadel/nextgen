@@ -57,6 +57,10 @@ type AuthFactorPasskeyRenamedRes interface {
 	authFactorPasskeyRenamedRes()
 }
 
+type AuthFactorPasswordFailedRes interface {
+	authFactorPasswordFailedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }
@@ -303,6 +307,14 @@ type DeleteMyPlatformIdentityLinkRes interface {
 
 type DeleteMyPlatformPasskeyRes interface {
 	deleteMyPlatformPasskeyRes()
+}
+
+type DeleteMyPlatformUserRes interface {
+	deleteMyPlatformUserRes()
+}
+
+type DeleteMyUserRes interface {
+	deleteMyUserRes()
 }
 
 type DeletePlatformAdminRes interface {
@@ -1165,8 +1177,16 @@ type UpdateMyPasskeyRes interface {
 	updateMyPasskeyRes()
 }
 
+type UpdateMyPasswordRes interface {
+	updateMyPasswordRes()
+}
+
 type UpdateMyPlatformPasskeyRes interface {
 	updateMyPlatformPasskeyRes()
+}
+
+type UpdateMyPlatformPasswordRes interface {
+	updateMyPlatformPasswordRes()
 }
 
 type UpdateMyPlatformUserRes interface {

@@ -1151,6 +1151,11 @@ func battleIDPIdentityLinks(t *testing.T, d dialect) {
 			Filter: filter, Pagination: page,
 		})
 	}, func(link *domain.IDPIdentityLink) string { return link.ID }, 2)
+	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+		return d.stmts.ListNamedIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: filter, Pagination: page,
+		})
+	}, func(link *domain.IDPIdentityLink) string { return link.ID }, 2)
 }
 
 // battlePolicies drains a project's policies in the service's order, first

@@ -77,7 +77,6 @@ var submitFlowStepCodes = []string{
 	"conn.scopes_missing_openid",
 	"internal",
 	"not_implemented",
-	"proj.last_owner",
 	"proj.origin_not_allowed",
 	"proj.preview_not_live",
 	"rel.not_deployed",

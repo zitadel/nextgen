@@ -4,6 +4,7 @@ package stmttest
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"testing"
 	"time"
@@ -161,6 +162,48 @@ func TestConsentStatements_ListUserConsents(t *testing.T) {
 		consents, err = d.stmts.ListUserConsents(t.Context(), projectID, "user_unknown")
 		require.NoError(t, err)
 		assert.Empty(t, consents)
+	})
+}
+
+// A stored client is named by the newest revision of its application, and
+// only a client of the asked project is answered.
+func TestConsentStatements_ListStoredClients(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, _ := ensureUserTestProject(t, d.stmts)
+		clientID := "client-" + uniqueSuffix(t)
+		slug := "shop-" + uniqueSuffix(t)
+		api := &domain.ApplicationClient{Slug: "api", ClientID: clientID}
+		application := createApplication(t, d.stmts, projectID, slug, api)
+
+		clients, err := d.stmts.ListStoredClients(t.Context(), projectID, []string{clientID, "client-unknown"})
+		require.NoError(t, err)
+		require.Len(t, clients, 1, "a client no application holds is absent")
+		assert.Equal(t, clientID, clients[0].ClientID)
+		assert.Equal(t, "api", clients[0].Slug)
+		document, err := domain.ParseApplicationDocument(clients[0].Document)
+		require.NoError(t, err)
+		assert.Equal(t, "Shop", document.Name)
+
+		renamed, err := json.Marshal(map[string]any{
+			"slug":    slug,
+			"name":    "Shop Renamed",
+			"clients": []map[string]any{{"slug": "api", "type": "web", "client_id": clientID}},
+		})
+		require.NoError(t, err)
+		application.Document = renamed
+		require.NoError(t, d.stmts.ReviseApplication(t.Context(), application, nil))
+
+		clients, err = d.stmts.ListStoredClients(t.Context(), projectID, []string{clientID})
+		require.NoError(t, err)
+		require.Len(t, clients, 1)
+		document, err = domain.ParseApplicationDocument(clients[0].Document)
+		require.NoError(t, err)
+		assert.Equal(t, "Shop Renamed", document.Name, "the newest revision names the client")
+
+		otherProject, _ := ensureUserTestProject(t, d.stmts)
+		clients, err = d.stmts.ListStoredClients(t.Context(), otherProject, []string{clientID})
+		require.NoError(t, err)
+		assert.Empty(t, clients, "another project's application does not name the client")
 	})
 }
 
@@ -369,22 +412,5 @@ func TestConsentStatements_EndUserGrants(t *testing.T) {
 		grants, err = d.stmts.EndUserGrants(t.Context(), projectID, consentUser)
 		require.NoError(t, err, "a person with nothing left is no error")
 		assert.Zero(t, grants)
-	})
-}
-
-// The stored clients of a list are the ones an application of the project
-// holds, each with its application's newest document.
-func TestConsentStatements_ListStoredClients(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID := ensureProject(t, d.stmts)
-		clientID := "shop-" + uniqueSuffix(t)
-		application := createApplication(t, d.stmts, projectID, "shop-"+uniqueSuffix(t), &domain.ApplicationClient{Slug: "web", ClientID: clientID})
-
-		got, err := d.stmts.ListStoredClients(t.Context(), projectID, []string{clientID, "client_not_stored"})
-		require.NoError(t, err)
-		require.Len(t, got, 1)
-		assert.Equal(t, clientID, got[0].ClientID)
-		assert.Equal(t, "web", got[0].Slug)
-		assert.JSONEq(t, string(application.Document), string(got[0].Document))
 	})
 }

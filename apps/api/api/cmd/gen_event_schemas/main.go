@@ -122,6 +122,7 @@ var payloadByEventType = map[string]string{
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
 	"auth.factor.password.set":     "auth-factor-payload.yaml",
+	"auth.factor.password.failed":  "auth-factor-payload.yaml",
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
 	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
 	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
@@ -191,7 +192,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
 		"Those events carry the session's `session_id` and no `entity_id`, and the `reason` `passkey_removed` when a removed passkey ended the session. Setting a person's password " +
-		"or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"or unlinking one of their provider accounts or removing a passkey ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
 		"app names it in `client_id`, with the `reason` `app_disconnected`."},
 
@@ -307,6 +308,7 @@ var webhookByEventType = map[string]webhookDoc{
 		"or an unaccepted one was deleted by its replacement."},
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
+	"auth.factor.password.failed":  {description: "A user's current password was wrong when they tried to change it. The password is never recorded."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
 	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
 	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},

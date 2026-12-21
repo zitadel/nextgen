@@ -43,7 +43,7 @@ func ensureUserSchema(t *testing.T, projectID string) {
 	require.NoError(t, err)
 }
 
-func newRegistrationCreateUserAction(t *testing.T, projectID, userID, email string) service.UserAction {
+func newRegistrationCreateUserAction(t *testing.T, projectID, userID, email string) *service.CreateUserAction {
 	t.Helper()
 	pool := integrationPoolOrFail(t)
 	return service.NewCreateUserAction(service.CreateUserInput{

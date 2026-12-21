@@ -84,6 +84,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeAuthzDelegationCreated:         "internal/service",
 	domain.EventTypeAuthzDelegationRevoked:         "internal/service",
 	domain.EventTypeAuthFactorPasswordSet:          "internal/service",
+	domain.EventTypeAuthFactorPasswordFailed:       "internal/service",
 	domain.EventTypeAuthFactorPasskeyEnrolled:      "internal/service",
 	domain.EventTypeRequestAPI:                     "internal/audit",
 }

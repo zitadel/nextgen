@@ -382,7 +382,10 @@ func TestFlowAuthAttempts_VerifyPasskeyRegistration_SpendsTheSignupProof(t *test
 
 	actions, err := createUser(t.Context(), "user_minted")
 	require.NoError(t, err)
-	assert.Len(t, actions, 1)
+	require.Len(t, actions, 1)
+	action, ok := actions[0].(*service.CreateUserAction)
+	require.True(t, ok, "expected a create-user action")
+	assert.Equal(t, "user_minted", action.ID)
 	assert.Equal(t, []string{"proof-1"}, protection.consumed)
 	assert.Same(t, state, protection.state, "the proof is bound to the flow it was issued for")
 }
@@ -393,7 +396,7 @@ func TestFlowAuthAttempts_VerifyPasskeyRegistration_RefusedProofBuildsNoUser(t *
 
 	actions, err := createUser(t.Context(), "user_minted")
 	require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
-	assert.Empty(t, actions)
+	assert.Nil(t, actions)
 }
 
 func TestFlowAuthAttempts_VerifyPasskeyRegistration_NeedsItsFlow(t *testing.T) {

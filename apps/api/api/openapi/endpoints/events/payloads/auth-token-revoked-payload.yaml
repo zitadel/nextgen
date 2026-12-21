@@ -12,16 +12,18 @@ properties:
     type: string
     enum:
       - password_set
+      - identity_unlinked
       - passkey_removed
       - apps_disconnected
       - app_disconnected
       - admin_revoked
       - client_revoked
       - user_deleted
-      - identity_unlinked
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
-      personal access tokens. `passkey_removed`: a passkey of the person was
+      personal access tokens. `identity_unlinked`: the person unlinked a
+      provider account (`deleteMyIdentityLink`), which ended their personal
+      access tokens. `passkey_removed`: a passkey of the person was
       removed (`deleteMyPasskey` or `deleteUserPasskey`), which ended their
       personal access tokens and their sessions, all but the one that made a
       `deleteMyPasskey` request.

@@ -76,6 +76,9 @@ export default defineConfig({
         test: {
           name: "node",
           globals: true,
+          // The first middleware case loads the whole handler cold, which can
+          // outrun the default per-test budget on a busy runner.
+          testTimeout: 60_000,
           include: ["src/**/*.test.{ts,tsx}"],
           exclude: [edgeSpecs, ...domSpecs],
         },

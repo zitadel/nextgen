@@ -81,6 +81,15 @@ func (s idpIdentityLinkStatements) GetIDPIdentityLink(ctx context.Context, filte
 
 // ListIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
 func (s idpIdentityLinkStatements) ListIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkQuery, scanIDPIdentityLink, filter)
+}
+
+// ListNamedIDPIdentityLinks implements [service.IDPIdentityLinkStatements].
+func (s idpIdentityLinkStatements) ListNamedIDPIdentityLinks(ctx context.Context, filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+	return s.listIDPIdentityLinks(ctx, idpIdentityLinkNamedQuery, scanNamedIDPIdentityLink, filter)
+}
+
+func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, query string, scan func(*sql.Rows) (*domain.IDPIdentityLink, error), filter *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
 	links, nextCursor, err := pagination.Page(filter.Pagination, idpidentitylink.Schema, func(limit uint32) ([]*domain.IDPIdentityLink, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler

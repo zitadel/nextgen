@@ -123,4 +123,26 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		status, body = reservedBearerCall(t, h, decodePAT(t, body).Token, http.MethodGet, "/platform/users/me", "")
 		assert.Equal(t, http.StatusOK, status, body)
 	})
+
+	selfRoutes := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{"it does not delete itself", http.MethodDelete, "/platform/users/me", ""},
+		{"it does not change its own password", http.MethodPut, "/platform/users/me/password", `{"new_password":"a long enough password 1!"}`},
+		{"it does not begin a passkey registration", http.MethodPost, "/platform/users/me/passkeys/registrations", ""},
+		{"it does not finish a passkey registration", http.MethodPost, "/platform/users/me/passkeys/registrations/att_root", `{"attestation":{}}`},
+		{"it does not rename its passkeys", http.MethodPatch, "/platform/users/me/passkeys/upk_root", `{"name":"renamed"}`},
+		{"it does not remove its passkeys", http.MethodDelete, "/platform/users/me/passkeys/upk_root", ""},
+		{"it does not remove its linked accounts", http.MethodDelete, "/platform/users/me/identity_links/idplink_root", ""},
+	}
+	for _, route := range selfRoutes {
+		t.Run(route.name, func(t *testing.T) {
+			t.Parallel()
+			status, body := reservedCall(t, h, root, route.method, route.path, route.body)
+			rootProtected(t, status, body)
+		})
+	}
 }

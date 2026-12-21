@@ -492,3 +492,15 @@ func TestUserPasskeyToAPI_CarriesLastUsedAt(t *testing.T) {
 		assert.False(t, got.LastUsedAt.IsSet())
 	})
 }
+
+func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.ChangeMyPasswordInput) error {
+	return errors.New("unexpected ChangeMyPassword")
+}
+
+func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.RecentSignInInput) error {
+	return errors.New("unexpected RequireRecentSignIn")
+}
+
+func (s *stubQueryUsersService) DeleteMyUser(context.Context, service.DeleteMyUserInput) error {
+	return errors.New("unexpected DeleteMyUser")
+}

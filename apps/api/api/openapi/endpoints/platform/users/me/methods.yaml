@@ -155,3 +155,66 @@ patch:
           schema:
             $ref: ../../../../components/error-details.yaml
   x-zitadel-platform-of: updateMyUser
+delete:
+  operationId: deleteMyPlatformUser
+  x-zitadel-availability: platform
+  x-zitadel-self: true
+  x-zitadel-destructive: true
+  summary: Delete my account on the platform
+  description: |
+    Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`)
+    does. Their sessions end, their credentials, memberships and grants go,
+    and it cannot be undone. The response clears the session cookie.
+
+    The session must have signed in within the last 15 minutes, and since the
+    user's current password was set. Otherwise the request answers
+    `403 user.sign_in_required`: sign in again and retry.
+
+    The only owner of a project cannot delete themselves: the request answers
+    `409 proj.last_owner` and changes nothing. Make someone else an owner
+    first.
+
+    With `project_id`, the user is deleted only when the session belongs to
+    that project. The request carries the `X-Zitadel-CSRF` header that
+    `GET /sessions/me/csrf` returns.
+
+    The root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.
+
+    The platform's own `deleteMyUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
+  tags:
+    - Platform accounts
+  security:
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The user was deleted and the cookie cleared.
+      headers:
+        Set-Cookie:
+          $ref: ../../../../components/headers/set-cookie-session-token.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid session.
+    '403':
+      $ref: ../../../users/me/errors/deleteMyUser-forbidden.yaml
+      description: |
+        `user.sign_in_required`: sign in again. Otherwise the session belongs
+        to a different project than `project_id`, or the CSRF token is missing.
+    '409':
+      $ref: ../../../users/me/errors/deleteMyUser-conflict.yaml
+      description: The user is the only owner of a project.
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../../users/me/errors/deleteMyUser-bad-request.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+  x-zitadel-platform-of: deleteMyUser

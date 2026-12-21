@@ -62,13 +62,13 @@ type ConfirmInput = Readonly<{
  * attached, the window in which it can still be claimed, and the words every
  * command uses to nudge the person toward it.
  */
-export class Claim {
+export const Claim = {
   /**
    * Where a new project goes when this one can no longer be claimed: a
    * directory the reader names, never the run's own, where `project create` would skip as
    * already initialized.
    */
-  static readonly FRESH_DIRECTORY = "<new-directory>";
+  FRESH_DIRECTORY: "<new-directory>",
 
   /**
    * Mirrors domain.ClaimWindow (internal/domain/claim.go): the server refuses
@@ -77,10 +77,7 @@ export class Claim {
    * here shows as a wrong printed deadline, the enforcement stays
    * server-side.
    */
-  static readonly WINDOW_DAYS = 14;
-
-  /** The window in milliseconds. */
-  private static readonly WINDOW_MS = Claim.WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  WINDOW_DAYS: 14,
 
   /**
    * Decides the attachment state of a project from the local record alone.
@@ -88,15 +85,15 @@ export class Claim {
    * @param input - The project's secret, and the server it lives on.
    * @returns The state.
    */
-  static state(input: ClaimInput): ClaimState {
+  state(input: ClaimInput): ClaimState {
     return Claim.classify(input);
-  }
+  },
 
   /**
    * How long a best-effort claim read waits for the server before it keeps the
    * local answer, so `status` and `doctor` stay quick on a slow network.
    */
-  static readonly CONFIRM_TIMEOUT_MS = 1500;
+  CONFIRM_TIMEOUT_MS: 1500,
 
   /**
    * Decides the attachment state of a project, asking the server when the
@@ -118,7 +115,7 @@ export class Claim {
    * @returns The state, confirmed with the server when it answered.
    * @throws {Error} Only when the run was cancelled.
    */
-  static async confirmed(input: ConfirmInput): Promise<ClaimState> {
+  async confirmed(input: ConfirmInput): Promise<ClaimState> {
     const local = Claim.classify(input);
     if (
       local.kind !== "detached" ||
@@ -154,7 +151,7 @@ export class Claim {
       }
       return local;
     }
-  }
+  },
 
   /**
    * Whether the local record says a team owns this project.
@@ -170,11 +167,11 @@ export class Claim {
    * @param secret - The record, or the part of it that exists.
    * @returns Whether the record names a team.
    */
-  static isAttached(
+  isAttached(
     secret: Pick<ProjectSecretData, "claimed_at" | "team_id">,
   ): secret is { claimed_at?: string; team_id: string } {
     return Boolean(secret.team_id);
-  }
+  },
 
   /**
    * The date after which the platform refuses to claim, from the project's
@@ -186,10 +183,10 @@ export class Claim {
    * @param now - The stand-in for an unknown or unparsable creation time.
    * @returns The deadline.
    */
-  static deadline(createdAt: string | undefined, now = Date.now()): Date {
+  deadline(createdAt: string | undefined, now = Date.now()): Date {
     const base = createdAt === undefined ? now : Date.parse(createdAt);
-    return new Date((Number.isNaN(base) ? now : base) + Claim.WINDOW_MS);
-  }
+    return new Date((Number.isNaN(base) ? now : base) + Claim.WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  },
 
   /**
    * The one claim nudge for `next_actions`, shared by `project create` and `status`
@@ -202,9 +199,9 @@ export class Claim {
    * @param deadline - When the claim window closes, if it is known.
    * @returns The nudge.
    */
-  static nudge(claim: SuggestedCommand, deadline: Date | undefined): string {
+  nudge(claim: SuggestedCommand, deadline: Date | undefined): string {
     return `${Claim.sentence(deadline)} Run ${claim}.`;
-  }
+  },
 
   /**
    * The same nudge for the human box, with the command on its own styled line.
@@ -213,12 +210,12 @@ export class Claim {
    * @param deadline - When the claim window closes, if it is known.
    * @returns The box action.
    */
-  static boxNudge(claim: SuggestedCommand, deadline: Date | undefined): BoxAction {
+  boxNudge(claim: SuggestedCommand, deadline: Date | undefined): BoxAction {
     return {
       text: Claim.sentence(deadline),
       command: claim,
     };
-  }
+  },
 
   /**
    * The nudge's counterpart for a closed claim window. Deliberately framed as
@@ -234,7 +231,7 @@ export class Claim {
    * @param create - The `project create` command aimed at {@link Claim.FRESH_DIRECTORY}.
    * @returns The nudge.
    */
-  static windowClosedNudge(claim: SuggestedCommand, create: SuggestedCommand): string {
+  windowClosedNudge(claim: SuggestedCommand, create: SuggestedCommand): string {
     return (
       `The local record says this project's ${Claim.WINDOW_DAYS}-day claim window has ` +
       `closed. Run ${claim} to reconcile: a project ` +
@@ -242,7 +239,7 @@ export class Claim {
       `longer be claimed. ${create} in a fresh directory ` +
       "gets you a new project you can claim."
     );
-  }
+  },
 
   /**
    * Time and zone included, not just the date: the server closes the window
@@ -252,7 +249,7 @@ export class Claim {
    * @param deadline - When the window closes.
    * @returns The deadline as the person's locale prints it.
    */
-  private static formatDeadline(deadline: Date): string {
+  formatDeadline(deadline: Date): string {
     return deadline.toLocaleString(undefined, {
       year: "numeric",
       month: "short",
@@ -261,7 +258,7 @@ export class Claim {
       minute: "2-digit",
       timeZoneName: "short",
     });
-  }
+  },
 
   /**
    * The one claim sentence. Names the claim window because the server enforces
@@ -272,13 +269,13 @@ export class Claim {
    * @param deadline - When the claim window closes, if it is known.
    * @returns The sentence.
    */
-  private static sentence(deadline?: Date): string {
+  sentence(deadline?: Date): string {
     const when =
       deadline === undefined
         ? `within ${Claim.WINDOW_DAYS} days of creation`
         : `before ${Claim.formatDeadline(deadline)}`;
     return `Claim your project ${when} to make it permanent and start collaborating with your team. Until then, your project is temporary and its data may be lost.`;
-  }
+  },
 
   /**
    * Decides the attachment state from local state alone.
@@ -308,7 +305,7 @@ export class Claim {
    * @param input - The project's secret, and the server it lives on.
    * @returns The state.
    */
-  private static classify(input: ClaimInput): ClaimState {
+  classify(input: ClaimInput): ClaimState {
     if (!ZitadelRuntime.fromUrl(input.server).isCloud()) {
       return { kind: "not-applicable" };
     }
@@ -332,5 +329,5 @@ export class Claim {
       claimable: deadline.getTime() > Date.now(),
       deadline: deadline.toISOString(),
     };
-  }
-}
+  },
+};
