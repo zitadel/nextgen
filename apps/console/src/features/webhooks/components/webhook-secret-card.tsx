@@ -5,8 +5,8 @@ import { CARD_ACTION_BUTTON, DetailSection } from "@/components/detail-page";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/date";
 
-import { rotateWebhookSecret } from "../api";
-import { rotationInProgress, type Webhook } from "../model";
+import { rotateWebhookSecret } from "@/features/webhooks/api";
+import { rotationInProgress, type Webhook } from "@/features/webhooks/model";
 import { VERIFY_GUIDE_URL } from "./webhook-secret-dialog";
 
 /** What a rotation does to the secret in use, in the confirmation and on the card. */

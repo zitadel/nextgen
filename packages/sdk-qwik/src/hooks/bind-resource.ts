@@ -2,6 +2,7 @@ import {
   $,
   type NoSerialize,
   noSerialize,
+  type QRL,
   type Signal,
   useSignal,
   useStore,
@@ -19,6 +20,8 @@ import {
   type ZitadelResourceResult,
   type ZitadelResourceSnapshots,
 } from "@zitadel/sdk-core/session";
+
+import type { ZitadelQrlResource, ZitadelResourceActionQrls } from "./types.js";
 
 /**
  * The event Qwik sets while a component renders. Qwik's hooks work only then: `useSignal()` and the
@@ -90,19 +93,47 @@ function attachConnection<K extends ZitadelResourceKind>(
 }
 
 /**
+ * Builds one QRL for each action of a resource, so a component can pass each action to a handler.
+ *
+ * The QRL of an action captures only the kind, the options and the action's name, and looks the
+ * action up in the store of its kind when it runs. A resource with no actions gets an empty object.
+ *
+ * @param kind - Which resource's actions to wrap, such as `myConsents`.
+ * @param options - The options of the read, for a resource that takes them.
+ * @returns The QRL of each action, by name.
+ */
+function actionQrls<K extends ZitadelResourceKind>(
+  kind: K,
+  options: ZitadelResourceOptions[K] | undefined,
+): ZitadelResourceActionQrls<K> {
+  const names = Object.keys(resourceStore(kind, options).actions ?? {});
+  const qrls: Record<string, QRL<(...args: unknown[]) => unknown>> = {};
+  for (const name of names) {
+    qrls[name] = $((...args: unknown[]) => {
+      const actions = resourceStore(kind, options).actions as
+        | Record<string, (...params: unknown[]) => unknown>
+        | undefined;
+      return actions?.[name]?.(...args);
+    });
+  }
+  // The keys are the actions of the kind, which the mapped type names one by one.
+  return qrls as unknown as ZitadelResourceActionQrls<K>;
+}
+
+/**
  * Binds a resource, named by kind, to the framework's reactivity. Every hook of this SDK is one call
  * of it, so a new resource needs no binding code of its own.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`, in the form this framework reads.
+ * @returns The resource's fields, `refresh`, and a QRL for each action of the resource.
  */
 export function useBindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
-): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
+): ZitadelQrlResource<K> {
   requireHookContext(hook, insideComponent());
   const binding = createResourceBinding(resourceStore(kind, options));
   // The binding's disconnect, kept out of serialization so only the browser holds it.
@@ -110,8 +141,10 @@ export function useBindResource<K extends ZitadelResourceKind>(
   const refresh = $(() => {
     return createResourceBinding(resourceStore(kind, options)).refresh();
   });
-  const state = useStore<ZitadelResourceResult<ZitadelResourceSnapshots[K]>>(
-    { ...binding.result(binding.first({ mounted: false })), refresh },
+  const actions = actionQrls(kind, options);
+  // The QRLs replace the store's own actions, which are plain functions that a Qwik store cannot serialize.
+  const state = useStore<ZitadelQrlResource<K>>(
+    { ...binding.first({ mounted: false }), refresh, ...actions },
     { deep: false },
   );
   // The subscription starts in the browser only, so the server render stays `loading` and reads nothing.

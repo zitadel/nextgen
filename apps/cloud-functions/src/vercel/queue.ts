@@ -1,7 +1,7 @@
 import { send } from "@vercel/queue";
 
-import { recordingWakeQueue } from "../mock";
-import type { WakeQueue } from "../ports";
+import { recordingWakeQueue } from "@/mock";
+import type { WakeQueue } from "@/ports";
 
 /**
  * The topic of the wake-ups. Its consumer is the route repo-root vercel.json

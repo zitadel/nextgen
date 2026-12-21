@@ -7,6 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import {
+  type ZitadelActionsOf,
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
@@ -25,7 +26,10 @@ import { type BoundResource, boundResource, SharedResources } from "./shared-res
  * The resources whose store comes from the injector. Every other resource has the page's store.
  */
 const INJECTED_STORES: {
-  [K in ZitadelResourceKind]?: () => ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
+  [K in ZitadelResourceKind]?: () => ZitadelBindableStore<
+    ZitadelResourceSnapshots[K],
+    ZitadelActionsOf<K>
+  >;
 } = {
   session: () => {
     return inject(ZITADEL_SESSION_STORE);
@@ -61,9 +65,11 @@ function inInjectionContext(): boolean {
  * the injector is destroyed.
  *
  * @param store - The store to bind, such as `sessionStore()`.
- * @returns The snapshot's fields as signals, and `refresh`.
+ * @returns The snapshot's fields as signals, `refresh`, and the actions of the store.
  */
-function bindStore<S extends object>(store: ZitadelBindableStore<S>): BoundResource<S> {
+function bindStore<S extends object, A extends object>(
+  store: ZitadelBindableStore<S, A>,
+): BoundResource<S, A> {
   const injector = inject(Injector);
   if (injector instanceof EnvironmentInjector) {
     return inject(SharedResources).bind(store, injector);
@@ -83,7 +89,7 @@ function bindStore<S extends object>(store: ZitadelBindableStore<S>): BoundResou
   binding.attach(lifecycle, (snapshot) => {
     state.set(snapshot);
   });
-  return boundResource(state, binding.fields, binding.refresh);
+  return boundResource(state, binding.fields, binding.refresh, binding.actions);
 }
 
 /**
@@ -93,13 +99,13 @@ function bindStore<S extends object>(store: ZitadelBindableStore<S>): BoundResou
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`, in the form this framework reads.
+ * @returns The resource's fields, `refresh` and its actions, in the form this framework reads.
  */
 export function bindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
-): BoundResource<ZitadelResourceSnapshots[K]> {
+): BoundResource<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>> {
   requireHookContext(hook, inInjectionContext());
   const injected = INJECTED_STORES[kind];
   return bindStore(injected ? injected() : resourceStore(kind, options));

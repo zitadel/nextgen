@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useSubmit } from "@/hooks/use-submit";
 import { formatDateTime } from "@/lib/date";
 
-import { lastError, type Webhook, webhookState } from "../model";
+import { lastError, type Webhook, webhookState } from "@/features/webhooks/model";
 import { WebhookStatusBadge } from "./webhook-status-badge";
 
 /** What each state means for the events, under the status. */

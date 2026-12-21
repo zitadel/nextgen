@@ -3,9 +3,9 @@ import { type ReactNode, useState } from "react";
 import { FormSheet, FormSheetForm } from "@/components/form-sheet";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 
-import { createWebhook } from "../api";
-import { EMPTY_DRAFT, isComplete, type WebhookDraft } from "../model";
-import { useWebhookSave } from "../use-webhook-save";
+import { createWebhook } from "@/features/webhooks/api";
+import { EMPTY_DRAFT, isComplete, type WebhookDraft } from "@/features/webhooks/model";
+import { useWebhookSave } from "@/features/webhooks/use-webhook-save";
 import { WebhookFields } from "./webhook-fields";
 
 /**

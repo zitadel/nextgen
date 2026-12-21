@@ -25,7 +25,11 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { EVENT_TYPE_GROUPS } from "@/features/events/model";
 
-import { describeEventTypes, type WebhookDraft, type WebhookRefusal } from "../model";
+import {
+  describeEventTypes,
+  type WebhookDraft,
+  type WebhookRefusal,
+} from "@/features/webhooks/model";
 
 /**
  * A webhook's three fields, for the Add drawer and the webhook's own page:
