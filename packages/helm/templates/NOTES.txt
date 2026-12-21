@@ -1,7 +1,7 @@
 Thank you for installing {{ .Chart.Name }}.
 {{- if include "zitadel.standalone" . }}
 
-No database is configured, so Zitadel runs standalone on a SQLite file{{ if .Values.persistence.enabled }} on a persistent volume{{ else }} that is lost when the pod restarts{{ end }}.
+No database is configured, so Zitadel runs standalone on a SQLite file on a persistent volume.
 It runs one replica. To scale out, set zitadel.database.host or zitadel.database.dsnRef to use PostgreSQL.
 {{- end }}
 

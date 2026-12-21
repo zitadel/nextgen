@@ -141,18 +141,11 @@ zitadel:
 
 ## @section Persistence
 
-# The SQLite data directory of a standalone install (no external database).
-# Ignored when zitadel.database.host or zitadel.database.dsnRef is set.
-# Disabled, the data lives in an emptyDir and is lost when the pod restarts.
+# The volume for the SQLite file of a standalone install (no external
+# database). Ignored when zitadel.database.host or zitadel.database.dsnRef is set.
 persistence:
-  enabled: true
   size: 1Gi
   storageClass: ""
-  accessModes:
-    - ReadWriteOnce
-  # Use an existing PersistentVolumeClaim instead of creating one.
-  existingClaim: ""
-  annotations: {}
 
 ## @section TLS
 

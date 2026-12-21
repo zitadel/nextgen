@@ -220,12 +220,8 @@ Volume for the data directory: the SQLite file lives here.
 */}}
 {{- define "zitadel.dataVolume" -}}
 - name: data
-  {{- if .Values.persistence.enabled }}
   persistentVolumeClaim:
-    claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "zitadel.fullname" .)) }}
-  {{- else }}
-  emptyDir: {}
-  {{- end }}
+    claimName: {{ include "zitadel.fullname" . }}-data
 {{- end }}
 
 {{/*

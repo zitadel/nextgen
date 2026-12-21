@@ -757,27 +757,6 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "standalone-without-persistence",
-			setValues: map[string]string{
-				"zitadel.database.host": "",
-				"persistence.enabled":   "false",
-			},
-			zitadel: &assert.DeploymentAssertion{
-				Spec: assert.DeploymentSpecAssertion{
-					Template: assert.PodTemplateSpecAssertion{
-						Spec: assert.PodSpecAssertion{
-							Volumes: assert.Matching[[]assert.VolumeAssertion](
-								gomega.ContainElement(gomega.And(
-									gomega.HaveField("Name", gomega.Equal("data")),
-									gomega.HaveField("EmptyDir", gomega.Not(gomega.BeNil())),
-								)),
-							),
-						},
-					},
-				},
-			},
-		},
-		{
 			name: "postgres-dsn-ref",
 			setValues: map[string]string{
 				"zitadel.database.host":        "",
