@@ -57,7 +57,11 @@ function pageEnds(listener: () => void): () => void {
   if (!project?.projectId) {
     return () => {};
   }
-  return Session.of(project).onEnded(listener);
+  const session: Partial<Pick<Session, "onEnded">> = Session.of(project);
+  if (typeof session.onEnded !== "function") {
+    return () => {};
+  }
+  return session.onEnded(listener);
 }
 
 /**
