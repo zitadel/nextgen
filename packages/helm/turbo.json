@@ -62,13 +62,13 @@
     "test": { "extends": false },
     "test:smoke": {
       "command": ["go", "test", "-count=1", "-timeout", "30m", "./tests/smoke/..."],
-      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum"],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env"],
       "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG"],
       "passThroughEnv": ["TEST_IMAGE_PULL_SECRET_SERVER", "TEST_IMAGE_PULL_SECRET_USERNAME", "TEST_IMAGE_PULL_SECRET_PASSWORD"]
     },
     "test:acceptance": {
       "command": ["go", "test", "-count=1", "-timeout", "30m", "./tests/acceptance/..."],
-      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum"],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env"],
       "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG"],
       "passThroughEnv": ["TEST_IMAGE_PULL_SECRET_SERVER", "TEST_IMAGE_PULL_SECRET_USERNAME", "TEST_IMAGE_PULL_SECRET_PASSWORD"]
     }
