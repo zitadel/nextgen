@@ -67,6 +67,7 @@ type AllStatements interface {
 	ResourceScopeStatements
 	SearchEntryStatements
 	AuthzAssignmentStatements
+	PlatformAccessStatements
 	AuthzMembershipEdgeStatements
 	AuthzCatalogStatements
 	AuthzResolverStatements
@@ -178,13 +179,16 @@ type ProjectRegistryStatements interface {
 	GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error)
 	// UpdateProjectRegistrySummary sets the name and origins of the project's
 	// entry, as of updatedAt. A project without an entry is left without one.
-	UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []string, updatedAt time.Time) error
+	UpdateProjectRegistrySummary(ctx context.Context, projectID, name string, origins []domain.Origin, updatedAt time.Time) error
 	// ClaimProjectRegistryEntry records that teamID holds the project since
 	// claimedAt. A project without an entry is left without one.
 	ClaimProjectRegistryEntry(ctx context.Context, projectID, teamID string, claimedAt time.Time) error
 	// DeleteProjectRegistryEntry removes the project's entry. deleted is false
 	// when it had none.
 	DeleteProjectRegistryEntry(ctx context.Context, projectID string) (deleted bool, err error)
+	// ListProjectRegistry pages every entry, ordered and filtered as opts
+	// says: the projects a platform admin can act on (ADR 075 §6).
+	ListProjectRegistry(ctx context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -255,12 +259,10 @@ type CryptoKeyStatements interface {
 // }
 
 // ProjectQueryOptions selects what a project read loads besides the project's
-// own row.
-type ProjectQueryOptions struct {
-	// OwningTeam reads the team that owns the project (ADR 054 §2) into
-	// Project.OwningTeamID.
-	OwningTeam bool
-}
+// own row. It selects nothing today: the team that holds a project is the
+// platform's and is read through the platform's access store (ADR 103 §2),
+// never with the project.
+type ProjectQueryOptions struct{}
 
 // JSONSchemaQueryOptions carries query modes for ListJSONSchemas that are not
 // column predicates. Column predicates stay in Filter / ListOptions.
@@ -1327,6 +1329,11 @@ type ResourceScopeStatements interface {
 // Create/Revoke are the write path; Get/List support admin and check-time lookup.
 type AuthzAssignmentStatements interface {
 	Statements
+	// CreateAuthzAssignment writes an assignment of a project's own
+	// principals, or of the platform's on the platform project. It refuses a
+	// user or team of the platform project on any other project with
+	// authz.ErrPlatformGrantOutsidePlatformAccess: that is the platform's
+	// access, written through [PlatformAccessStatements.CreatePlatformGrant].
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
 	GetAuthzAssignment(ctx context.Context, projectID, id string) (*domain.AuthzAssignment, error)
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
@@ -1341,17 +1348,39 @@ type AuthzAssignmentStatements interface {
 	// grants sit on the projects it was granted on: it answers what adding a
 	// member to a team would confer (ADR 094 §7).
 	ListActiveAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
-	// ListManagedGrants lists unrevoked collaboration grants (user/team
-	// viewer|editor|admin) with cursor pagination. Setup and owning-team
-	// rows are excluded in SQL. projectID is required and always ANDed
-	// into the SELECT so a caller cannot list across projects.
-	ListManagedGrants(ctx context.Context, projectID string, opts *database.ListOptions[domain.AuthzAssignmentField]) (*database.ListResult[*domain.AuthzAssignment], error)
 	RevokeAuthzAssignment(ctx context.Context, projectID, id string) error
 	// RevokeAuthzAssignmentsByPrincipal revokes every unrevoked assignment the
 	// principal holds and returns the revoked rows, in no particular order.
 	// Keyed on the principal alone: a platform user's grants sit on the
 	// projects they were granted on, not on the user's own (ADR 053).
 	RevokeAuthzAssignmentsByPrincipal(ctx context.Context, principalType domain.AuthzPrincipalType, principalID string) ([]*domain.AuthzAssignment, error)
+}
+
+// PlatformAccessStatements are the platform's side of a project's access
+// (ADR 103 §2, §4): the roles platform users and teams hold on customer
+// projects, the team that holds each project, a project's members, the rule
+// that a holding team keeps an admin, and the projects a person can act on.
+// A cell holds none of it. In `all` they read and write the server's own
+// tables, the same rows the resolver reads; the seam is that only the
+// platform's access store in the service (platform_access.go) calls them,
+// which TestOnlyThePlatformAccessStoreCallsItsStatements holds, and that
+// CreateAuthzAssignment refuses a platform user or team on a customer
+// project (authz.ErrPlatformGrantOutsidePlatformAccess).
+type PlatformAccessStatements interface {
+	Statements
+	// CreatePlatformGrant writes a role a platform user or team holds on a
+	// customer project, or the team that holds one (domain.NewClaimTeamAssignment).
+	// On a server without a platform project it writes a role of any
+	// principal the role assignment API accepts.
+	CreatePlatformGrant(ctx context.Context, assignment *domain.AuthzAssignment) error
+	// RevokePlatformGrant revokes one such role; NoRowFoundError when it is
+	// absent or revoked already.
+	RevokePlatformGrant(ctx context.Context, projectID, id string) error
+	// ListManagedGrants lists unrevoked collaboration grants (user/team
+	// viewer|editor|admin) with cursor pagination. Setup and owning-team
+	// rows are excluded in SQL. projectID is required and always ANDed
+	// into the SELECT so a caller cannot list across projects.
+	ListManagedGrants(ctx context.Context, projectID string, opts *database.ListOptions[domain.AuthzAssignmentField]) (*database.ListResult[*domain.AuthzAssignment], error)
 	// ListProjectMembers returns a page of the people, by user id, who hold a
 	// role at least as strong as minRelation ("" for any) on the project: as
 	// active members of the owning team, which holds admin, as active members
@@ -1380,8 +1409,9 @@ type AuthzAssignmentStatements interface {
 	// for a claim is not the team's own project. Expiry is not consulted, the
 	// authz_assignments CHECK forbids expires_at on (project, team) rows (ADR 054 §2).
 	HasActiveOwningTeamGrant(ctx context.Context, teamID string) (bool, error)
-	// ListAuthorizedProjects pages the projects the user can act on, by the
-	// three routes ADR 053 §6 puts in the authorized set:
+	// ListMyProjects pages the registry entries (ADR 103 §1) of the projects
+	// the user can act on, by the routes ADR 053 §6 puts in the authorized
+	// set:
 	//
 	//  1. the user holds an active project-level grant directly;
 	//  2. a team the user has a membership edge in inside homeProjectID holds
@@ -1392,11 +1422,13 @@ type AuthzAssignmentStatements interface {
 	//     the tupleset team, so nothing names the user on the project at all.
 	//
 	// Every route is evaluated on the active system catalog, mirroring
-	// CheckAuthz. opts.Filter narrows the set (a name search) and is ANDed
-	// with that predicate in the same statement, so paging walks only the
-	// matches (ADR 053 §6). opts.Pagination.OrderBy carries the sort columns;
-	// a cursor issued for a different OrderBy is rejected.
-	ListAuthorizedProjects(ctx context.Context, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
+	// CheckAuthz. It reads the registry and the platform's grants, never the
+	// projects table, which a cell holds. opts.Filter narrows the set (a name
+	// search) and is ANDed with that predicate in the same statement, so
+	// paging walks only the matches (ADR 053 §6). opts.Pagination.OrderBy
+	// carries the sort columns; a cursor issued for a different OrderBy is
+	// rejected. A project without a registry entry is not listed.
+	ListMyProjects(ctx context.Context, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error)
 }
 
 // AuthzMembershipEdgeStatements persists the authz projection of set membership.

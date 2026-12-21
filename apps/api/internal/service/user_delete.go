@@ -78,14 +78,11 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	if err := stmts.ReleasePersonalTeam(ctx, o.ProjectID, o.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to release the user's personal team")
 	}
-	revoked, err := stmts.RevokeAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")
-	}
-	for _, asgn := range revoked {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, asgn, domain.NewRoleAssignmentDeletedPayload(asgn)); err != nil {
-			return err
-		}
+	// A platform user's roles on customer projects are the platform's: the
+	// access store revokes them and records it in the platform's events. The
+	// user's home names the platform for its own users only.
+	if err := NewPlatformAccess(o.ProjectID).RevokeEveryRoleOf(ctx, stmts, o.UserID); err != nil {
+		return err
 	}
 	if err := emitUserAccessCascade(ctx, stmts, access, o.ProjectID, o.UserID); err != nil {
 		return err

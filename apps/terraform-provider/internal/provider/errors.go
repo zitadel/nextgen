@@ -98,7 +98,7 @@ func responseError(res any) error {
 // successResponse returns the response of an API call as its success type T,
 // or the error the call failed with. It takes a call's results directly:
 //
-//	project, err := successResponse[*api.ProjectDetailResponse](client.GetProject(ctx, params))
+//	project, err := successResponse[*api.ProjectResponse](client.GetProject(ctx, params))
 func successResponse[T any](res any, err error) (T, error) {
 	var zero T
 	if err != nil {

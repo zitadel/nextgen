@@ -18768,7 +18768,11 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 
 // handleGetPlatformRequest handles getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins and password hashing method.
+//
+// The team that holds the project is not part of it: which people and teams of the platform may act on
+// a project is the platform's, read with `listProjectMembers` (`GET /projects/{project_id}/members`)
+// or `listMyProjects` (`GET /platform/users/me/projects`).
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -23999,7 +24003,11 @@ func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool
 
 // handleGetProjectRequest handles getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins and password hashing method.
+//
+// The team that holds the project is not part of it: which people and teams of the platform may act on
+// a project is the platform's, read with `listProjectMembers` (`GET /projects/{project_id}/members`)
+// or `listMyProjects` (`GET /platform/users/me/projects`).
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -30066,6 +30074,10 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 //
 // The platform is never listed: it is no project a person acts on, and its own operations live under
 // `/platform`.
+//
+// The list is the platform's: each project as the registry of projects records it, with the team that
+// holds it. A project's password hashing method is not in it; `getProject`
+// (`GET /projects/{project_id}`) reads it.
 //
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.

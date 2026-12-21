@@ -24,8 +24,8 @@ func coverFixture(t *testing.T, targetRole, callerRole string) *gateFixture {
 	f.handler.platformProjectID = contractTarget
 	f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
 	mock := f.stmts.MockAllStatements.EXPECT()
-	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
-		Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
+	mock.ListMyProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
+		Return(&database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_elsewhere"}}}, nil).AnyTimes()
 	holds := func(role, wanted string) bool {
 		return slices.Contains(domain.ProjectRolesAtLeast(wanted), role)
 	}
@@ -69,8 +69,8 @@ func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
 					// here a platform project that mints one.
 					f.handler.platformProjectID = p.scope.ProjectID
 					f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: p.scope.ProjectID}
-					f.stmts.MockAllStatements.EXPECT().ListAuthorizedProjects(gomock.Any(), p.scope.ProjectID, "user_target", gomock.Any()).
-						Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
+					f.stmts.MockAllStatements.EXPECT().ListMyProjects(gomock.Any(), p.scope.ProjectID, "user_target", gomock.Any()).
+						Return(&database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_elsewhere"}}}, nil).AnyTimes()
 				}
 				err := callOperation(t, f.handler, op, buildArgs(t, row, call), p.scope, nil)
 				assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalTargetHoldsMore)
@@ -362,15 +362,15 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 func TestCoverWalkIsChunkedAndStopsEarly(t *testing.T) {
 	t.Parallel()
 	caller := ScopeContext{ProjectID: contractTarget, PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_caller", PlatformProjectID: contractTarget}
-	var listed []*domain.Project
+	var listed []*domain.ProjectRegistryEntry
 	for i := range 35 {
-		listed = append(listed, &domain.Project{ID: fmt.Sprintf("proj_%02d", i)})
+		listed = append(listed, &domain.ProjectRegistryEntry{ProjectID: fmt.Sprintf("proj_%02d", i)})
 	}
 	f := newGateFixture(t, true)
 	f.handler.platformProjectID = contractTarget
 	mock := f.stmts.MockAllStatements.EXPECT()
-	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
-		Return(&database.ListResult[*domain.Project]{Items: listed}, nil)
+	mock.ListMyProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
+		Return(&database.ListResult[*domain.ProjectRegistryEntry]{Items: listed}, nil)
 	var asked [][]string
 	var targetAsked int
 	mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), gomock.Any()).

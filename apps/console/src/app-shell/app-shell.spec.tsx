@@ -120,7 +120,6 @@ function actsOnPlatform() {
         origins: [],
         created_at: "2026-01-01T00:00:00Z",
         updated_at: "2026-01-01T00:00:00Z",
-        owning_team_id: null,
       }),
     ),
   );
@@ -173,7 +172,6 @@ beforeEach(() => {
         origins: [],
         created_at: "2026-01-01T00:00:00Z",
         updated_at: "2026-01-01T00:00:00Z",
-        owning_team_id: null,
       }),
     ),
     http.get(DEPLOYMENTS, () => HttpResponse.json({ deployments: [] })),
@@ -1626,7 +1624,6 @@ describe("project pill", () => {
           origins: [],
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
-          owning_team_id: null,
         }),
       ),
     );
@@ -1654,7 +1651,6 @@ describe("project pill", () => {
           origins: [],
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
-          owning_team_id: null,
         }),
       ),
     );

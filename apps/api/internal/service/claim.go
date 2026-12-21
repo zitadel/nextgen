@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -67,6 +66,9 @@ type ClaimWindowResult struct {
 
 type claimService struct {
 	v2Pool *DB
+	// access is the platform's access store, which records the team that
+	// holds a claimed project (ADR 103 §4).
+	access PlatformAccess
 	// consoleBaseURL is origin plus console path without a trailing slash,
 	// e.g. "https://host/ui/console"; claim and dashboard URLs hang off it.
 	consoleBaseURL    string
@@ -93,77 +95,7 @@ type claimStatements interface {
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
-	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
-	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
-	ClaimProjectRegistryEntry(ctx context.Context, projectID, teamID string, claimedAt time.Time) error
 	InsertEvent(ctx context.Context, event *domain.Event) error
-}
-
-// noPersonalTeamErr splits the resolver's single not-found into the two states
-// behind it. GetPersonalTeamForUser collapses them because the claim is refused
-// either way, but a caller has to tell them apart: "you hold no membership at
-// all" resolves itself, since the next sign-in provisions one (#527), while a
-// membership that exists but is not active will not be provisioned around.
-//
-// What clears the second depends on the status, which is why it travels with
-// the error rather than being summarised in it: `removed` follows a team or
-// user deactivation and needs someone to restore the user's access (a user
-// deactivation cascades without touching their teams, so the team itself may
-// still be active), while `pending` is an invitation the user can still accept.
-//
-// This refines a verdict already reached; it does not revisit it. The two reads
-// take separate snapshots under read-committed, so provisioning or a
-// reactivation committing in between can show an *active* membership here even
-// though the resolver just refused the claim. Reporting "not active: active"
-// would be self-contradictory, so an active membership falls back to the
-// original verdict: the refusal is then transient and the next attempt sees the
-// team. (The same fallback covers an active membership on a deactivated team,
-// which DeactivateTeam's cascade to removed should already prevent.)
-func (s *claimService) noPersonalTeamErr(ctx context.Context, stmts claimStatements, userID string) error {
-	return personalTeamRefusal(ctx, stmts, s.platformProjectID, userID)
-}
-
-// personalTeamRefusal is the refusal for a person GetPersonalTeamForUser
-// found no personal team for in platformProjectID, told apart as
-// noPersonalTeamErr says. Creating a project for a person refuses the same
-// way a claim does, since it attaches the project to the same team.
-func personalTeamRefusal(ctx context.Context, stmts interface {
-	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
-}, platformProjectID, userID string) error {
-	membership, err := stmts.GetPersonalTeamMembership(ctx, platformProjectID, userID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrClaimNoPersonalTeam()
-		}
-		return err
-	}
-	if membership.Status == domain.MembershipStatusActive {
-		return domain.ErrClaimNoPersonalTeam()
-	}
-	return domain.ErrPersonalTeamNotActive(membership.Status.String())
-}
-
-// requirePersonalTeamAdmin refuses attaching a project to the team
-// GetPersonalTeamForUser resolved unless userID is its admin (ADR 099 §2).
-// The owner keeps admin on their personal team unless a platform admin takes
-// it, and then the team's projects are its admins', not theirs to add to.
-func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
-	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
-}, platformProjectID, teamID, userID string) error {
-	held, err := stmts.ListAuthzAssignments(ctx, platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
-		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
-	}) {
-		return nil
-	}
-	return domain.ErrClaimNoPersonalTeam().WithMessage(
-		"The user is not the admin of their first team in the platform project, which would hold the project. Ask one of its admins to make them an admin of it.")
 }
 
 // NewClaimService builds the claim service. platformProjectID is the project
@@ -171,6 +103,7 @@ func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
 func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string) ClaimService {
 	return &claimService{
 		v2Pool:            v2Pool,
+		access:            NewPlatformAccess(platformProjectID),
 		consoleBaseURL:    consoleBaseURL,
 		platformProjectID: platformProjectID,
 	}
@@ -181,7 +114,7 @@ func (s *claimService) Init(ctx context.Context, projectID string, secretHash do
 	defer end(&err)
 
 	var stmts claimStatements = s.v2Pool.Statements()
-	project, grant, err := claimedProjectState(ctx, stmts, projectID)
+	project, grant, err := s.claimedProjectState(ctx, stmts, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +194,7 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID string
 	// completed with its owning team — the poller's goal state is reached
 	// either way — rather than a false expiry or closed-window verdict once
 	// this challenge lapses or day 14 passes.
-	project, grant, err := claimedProjectState(ctx, stmts, projectID)
+	project, grant, err := s.claimedProjectState(ctx, stmts, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +252,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// most one active owning-team row per project (ADR 054 §2), so the
 		// losing insert conflicts and Complete's caller-side handler below
 		// turns it into the same 409.
-		project, grant, err := claimedProjectState(ctx, stmts, projectID)
+		project, grant, err := s.claimedProjectState(ctx, stmts, projectID)
 		if err != nil {
 			return err
 		}
@@ -335,14 +268,8 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		if challenge.Status == domain.ClaimChallengeStatusPending && time.Now().After(challenge.ExpiresAt) {
 			return domain.ErrProjectClaimExpired()
 		}
-		team, err := stmts.GetPersonalTeamForUser(ctx, s.platformProjectID, userID)
+		team, err := s.access.HoldingTeamFor(ctx, tx.Statements(), userID)
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return s.noPersonalTeamErr(ctx, stmts, userID)
-			}
-			return err
-		}
-		if err := requirePersonalTeamAdmin(ctx, stmts, s.platformProjectID, team.ID, userID); err != nil {
 			return err
 		}
 		// Single-use guard: the pending→completed UPDATE serializes concurrent
@@ -353,31 +280,16 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			}
 			return err
 		}
-		asgn := domain.NewClaimTeamAssignment(projectID, team.ID)
-		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
+		// The platform records the team as holding the project (ADR 103 §4):
+		// the grant, the registry's holding team and role_assignment.created
+		// in its events. claimed_by_user_id provenance (ADR 046 §1) lives on
+		// that event: the grantor columns are reserved for delegations by a
+		// schema CHECK.
+		asgn, err := s.access.Hold(ctx, tx.Statements(), projectID, team.ID, &userID)
+		if err != nil {
 			return err
 		}
-		// The registry of projects records the team that holds the project
-		// now (ADR 103 §1), in the transaction that grants it.
-		if err := stmts.ClaimProjectRegistryEntry(ctx, projectID, team.ID, asgn.CreatedAt); err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to record the claim in the registry of projects")
-		}
-		// claimed_by_user_id provenance (ADR 046 §1) lives on the audit event:
-		// the grantor columns are reserved for delegations by a schema CHECK.
 		actorType := domain.EventActorTypeHuman
-		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeRoleAssignmentCreated,
-			Category:   domain.EventCategoryAdmin,
-			ProjectID:  asgn.ProjectID,
-			EntityType: "authz_assignment",
-			EntityID:   asgn.ID,
-			UserID:     asgn.PrincipalUserID(),
-			ActorID:    &userID,
-			ActorType:  &actorType,
-			Payload:    domain.NewRoleAssignmentCreatedPayload(asgn),
-		}); err != nil {
-			return err
-		}
 		teamID := team.ID
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeClaimCompleted,
@@ -402,7 +314,7 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// claim race (authz_assignments_one_owning_team): the winner's grant
 		// committed first. Re-read it for the 409's owning-team details.
 		if _, ok := errors.AsType[*database.UniqueError](err); ok {
-			if _, grant, terr := claimedProjectState(ctx, s.v2Pool.Statements(), projectID); terr == nil && grant != nil {
+			if _, grant, terr := s.claimedProjectState(ctx, s.v2Pool.Statements(), projectID); terr == nil && grant != nil {
 				return nil, s.alreadyClaimedErr(projectID, grant.PrincipalID)
 			}
 		}
@@ -462,7 +374,7 @@ func (s *claimService) Window(ctx context.Context, projectID, challengeID string
 // projectIsClaimed (event_claim.go) is deliberately not reused: events
 // visibility treats a missing project as unclaimed, while claim needs the 404
 // and the team id for the 409 details.
-func claimedProjectState(ctx context.Context, stmts claimedProjectStatements, projectID string) (*domain.Project, *domain.AuthzAssignment, error) {
+func (s *claimService) claimedProjectState(ctx context.Context, stmts claimedProjectStatements, projectID string) (*domain.Project, *domain.AuthzAssignment, error) {
 	project, err := stmts.GetProjectByID(ctx, projectID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -470,7 +382,7 @@ func claimedProjectState(ctx context.Context, stmts claimedProjectStatements, pr
 		}
 		return nil, nil, domain.ErrInternal(err).WithMessage("failed to load project for claim")
 	}
-	grant, err := stmts.GetActiveOwningTeamGrant(ctx, projectID)
+	grant, err := s.access.HoldingTeam(ctx, stmts, projectID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return project, nil, nil

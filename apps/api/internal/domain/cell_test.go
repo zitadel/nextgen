@@ -117,11 +117,22 @@ func TestNewProjectRegistryEntry(t *testing.T) {
 		ProjectID: "proj_eu1_01KWH1P4MYS7F0N9WD3P2E4YM5",
 		CellID:    "eu1",
 		Name:      "Acme",
-		Origins:   []string{"https://acme.test"},
+		Origins:   []domain.Origin{{Pattern: "https://acme.test", Kind: domain.OriginKindPrimary}},
 		CreatedAt: now,
 		UpdatedAt: now,
 	}, entry)
 
 	_, err = domain.NewProjectRegistryEntry(&domain.Project{ID: "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"})
 	require.Error(t, err, "an id with no cell has no entry")
+}
+
+func TestRegistryOriginsZipsPatternsAndKinds(t *testing.T) {
+	t.Parallel()
+	origins := []domain.Origin{
+		{Pattern: "https://acme.test", Kind: domain.OriginKindPrimary},
+		{Pattern: "https://*.preview.acme.test", Kind: domain.OriginKindPreview},
+	}
+	assert.Equal(t, origins, domain.RegistryOrigins(domain.OriginPatterns(origins), domain.OriginKinds(origins)))
+	assert.Equal(t, []domain.Origin{{Pattern: "https://acme.test", Kind: domain.OriginKindPrimary}},
+		domain.RegistryOrigins([]string{"https://acme.test"}, nil), "an entry stored without kinds reads its origins as primary")
 }

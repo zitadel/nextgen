@@ -95,8 +95,9 @@ type ProjectRegistryEntry struct {
 	// does: a project created before sign-in, until it is claimed.
 	HoldingTeamID string
 	Name          string
-	// Origins are the project's origin patterns.
-	Origins   []string
+	// Origins are the project's origins, each a pattern and its kind, in
+	// the project's order.
+	Origins   []Origin
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// ClaimedAt is when a team came to hold the project, nil while none does.
@@ -114,7 +115,7 @@ func NewProjectRegistryEntry(project *Project) (*ProjectRegistryEntry, error) {
 		ProjectID: project.ID,
 		CellID:    cellID,
 		Name:      project.Name,
-		Origins:   OriginPatterns(project.Origins),
+		Origins:   RegistryOrigins(OriginPatterns(project.Origins), OriginKinds(project.Origins)),
 		CreatedAt: project.CreatedAt,
 		UpdatedAt: project.UpdatedAt,
 	}, nil
@@ -127,6 +128,31 @@ func OriginPatterns(origins []Origin) []string {
 		patterns[i] = origin.Pattern
 	}
 	return patterns
+}
+
+// OriginKinds are the kinds of origins, in their order: what the registry
+// stores beside [OriginPatterns].
+func OriginKinds(origins []Origin) []string {
+	kinds := make([]string, len(origins))
+	for i, origin := range origins {
+		kinds[i] = string(origin.Kind)
+	}
+	return kinds
+}
+
+// RegistryOrigins zips a registry entry's stored patterns and kinds back
+// into origins. A pattern without a kind, stored before kinds were, is a
+// primary origin.
+func RegistryOrigins(patterns, kinds []string) []Origin {
+	origins := make([]Origin, len(patterns))
+	for i, pattern := range patterns {
+		kind := OriginKindPrimary
+		if i < len(kinds) && kinds[i] != "" {
+			kind = OriginKind(kinds[i])
+		}
+		origins[i] = Origin{Pattern: pattern, Kind: kind}
+	}
+	return origins
 }
 
 // LegacyProjectID reports whether id is a project id a release before cells

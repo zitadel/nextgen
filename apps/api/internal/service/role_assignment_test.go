@@ -42,7 +42,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectActiveUserPrincipal(s, userID)
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, a *domain.AuthzAssignment) error {
 						a.ID = "asgn_test01"
 						a.CreatedAt = time.Now()
@@ -76,7 +76,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectActiveTeamPrincipal(s, teamID)
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, a *domain.AuthzAssignment) error {
 						a.ID = "asgn_test02"
 						a.CreatedAt = time.Now()
@@ -156,7 +156,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectActiveUserPrincipal(s, userID)
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).
 					Return(database.NewUniqueError("authz_assignments", "authz_assignments_unique_active", nil))
 			},
 			wantErr: domain.ErrRoleAssignmentAlreadyExists(),
@@ -281,7 +281,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 				ID:        userID,
 				Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
 			}, nil)
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *domain.AuthzAssignment) error {
 					assert.Equal(t, domain.AuthzPrincipalTypeUser, a.PrincipalType)
 					assert.Equal(t, userID, a.PrincipalID)
@@ -313,7 +313,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 				ID:        userID,
 				Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
 			}, nil)
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).
 				Return(database.NewUniqueError("authz_assignments", "authz_assignments_unique_active", nil))
 		})
 		got, err := svc.Create(t.Context(), service.CreateRoleAssignmentInput{
@@ -455,7 +455,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 						Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
 					}, nil
 				})
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *domain.AuthzAssignment) error {
 					assert.Equal(t, userID, a.PrincipalID)
 					a.ID = "asgn_designated"
@@ -507,7 +507,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 						Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
 					}, nil
 				})
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *domain.AuthzAssignment) error {
 					assert.Equal(t, userID, a.PrincipalID)
 					a.ID = "asgn_shared"
@@ -536,7 +536,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 				Name:      "Acme AI Admins",
 				Status:    domain.TeamStatusActive,
 			}, nil)
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, a *domain.AuthzAssignment) error {
 					assert.Equal(t, domain.AuthzPrincipalTypeTeam, a.PrincipalType)
 					assert.Equal(t, teamID, a.PrincipalID)
@@ -621,7 +621,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			expectActiveUserPrincipal(s, userID)
 			expectClaimedProject(s, "proj_customer")
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).
 				Return(database.NewUniqueError("authz_assignments", "authz_assignments_unique_active", nil))
 		})
 		got, err := svc.Create(t.Context(), service.CreateRoleAssignmentInput{
@@ -644,7 +644,8 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		t.Run("unclaimed project cannot assign a role to a foreign principal by "+name, func(t *testing.T) {
 			t.Parallel()
 			svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetProject(gomock.Any(), "proj_customer", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_customer"}, nil)
+				s.EXPECT().GetProjectByID(gomock.Any(), "proj_customer").Return(&domain.Project{ID: "proj_customer"}, nil)
+				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_customer").Return(nil, database.NewNoRowFoundError(nil))
 			})
 			input.ProjectID = "proj_customer"
 			input.Relation = "viewer"
@@ -665,7 +666,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 				ProjectID: "proj_other", ID: userID, Metadata: domain.UserMetadata{Status: domain.UserStatusActive},
 			}, nil)
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).Return(nil)
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).Return(nil)
 			s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 		})
 		got, err := svc.Create(t.Context(), service.CreateRoleAssignmentInput{
@@ -688,7 +689,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 				ProjectID: "proj_customer", ID: userID, Metadata: domain.UserMetadata{Status: domain.UserStatusActive},
 			}, nil)
-			s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).Return(nil)
+			s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).Return(nil)
 			s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 		})
 		got, err := svc.Create(t.Context(), service.CreateRoleAssignmentInput{
@@ -932,7 +933,8 @@ func testManagedGrant(id, principalID string) *domain.AuthzAssignment {
 // expectClaimedProject answers projectIsClaimed with yes: the project exists
 // and has an active owning team.
 func expectClaimedProject(s *servicemocks.MockAllStatements, projectID string) {
-	s.EXPECT().GetProject(gomock.Any(), projectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: projectID, OwningTeamID: "team_owner"}, nil)
+	s.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil)
+	s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), projectID).Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_owner"}, nil)
 }
 
 func expectActiveUserPrincipal(s *servicemocks.MockAllStatements, userID string) {

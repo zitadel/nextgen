@@ -17,7 +17,7 @@ import (
 )
 
 // seedListedProjects creates n bare projects, each deleted when the test
-// ends, and grants each holder its role on all of them: a user listed on that
+// ends and each in the registry of projects, and grants each holder its role on all of them: a user listed on that
 // many projects, as a customer account owning many is.
 func seedListedProjects(t *testing.T, n int, holders map[string]string) []string {
 	t.Helper()
@@ -29,11 +29,19 @@ func seedListedProjects(t *testing.T, n int, holders map[string]string) []string
 	t.Cleanup(func() {
 		for _, id := range ids {
 			_, _ = stmts.DeleteProjectByID(context.Background(), id)
+			_, _ = stmts.DeleteProjectRegistryEntry(context.Background(), id)
 		}
 	})
 	// One writer: the Spanner emulator runs one transaction at a time.
 	for _, id := range ids {
-		require.NoError(t, stmts.CreateProject(t.Context(), &domain.Project{ID: id, Name: "cover " + id, Origins: []domain.Origin{}}))
+		project := &domain.Project{ID: id, Name: "cover " + id, Origins: []domain.Origin{}}
+		require.NoError(t, stmts.CreateProject(t.Context(), project))
+		// The platform lists a target's projects from its registry (ADR 103
+		// §2), which the project service writes with each project.
+		require.NoError(t, stmts.PutProjectRegistryEntry(t.Context(), &domain.ProjectRegistryEntry{
+			ProjectID: id, CellID: domain.DefaultCellID, Name: project.Name,
+			Origins: []domain.Origin{}, CreatedAt: project.CreatedAt, UpdatedAt: project.UpdatedAt,
+		}))
 		for userID, role := range holders {
 			grant := &domain.AuthzAssignment{
 				ProjectID: id, CatalogID: domain.SystemCatalogID,
@@ -41,7 +49,7 @@ func seedListedProjects(t *testing.T, n int, holders map[string]string) []string
 				ObjectType: "project", Relation: role,
 			}
 			grant.ApplyScope(domain.NewProjectAssignmentScope())
-			require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), grant))
+			require.NoError(t, stmts.CreatePlatformGrant(t.Context(), grant))
 		}
 	}
 	return ids

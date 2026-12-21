@@ -31647,7 +31647,7 @@ func decodeGetPlatformResponse(resp *http.Response) (res GetPlatformRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ProjectDetailResponse
+			var response ProjectResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40269,7 +40269,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ProjectDetailResponse
+			var response ProjectResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -82257,7 +82257,7 @@ func decodeUpdatePlatformResponse(resp *http.Response) (res UpdatePlatformRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ProjectDetailResponse
+			var response ProjectResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -83338,7 +83338,7 @@ func decodeUpdateProjectResponse(resp *http.Response) (res UpdateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ProjectDetailResponse
+			var response ProjectResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

@@ -225,15 +225,15 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		require.IsType(t, &api.AddOriginResponse{}, added, helpers.MustMarshal(t, added))
 		project, err := session.GetProject(t.Context(), api.GetProjectParams{ProjectID: ownedID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ProjectDetailResponse{}, project, helpers.MustMarshal(t, project))
-		require.Contains(t, project.(*api.ProjectDetailResponse).Origins, origin)
+		require.IsType(t, &api.ProjectResponse{}, project, helpers.MustMarshal(t, project))
+		require.Contains(t, project.(*api.ProjectResponse).Origins, origin)
 
 		removed, err := session.RemoveProjectOrigin(t.Context(), &api.RemoveProjectOriginReq{Pattern: origin.Pattern}, api.RemoveProjectOriginParams{ProjectID: ownedID})
 		require.NoError(t, err)
 		require.IsType(t, &api.RemoveProjectOriginNoContent{}, removed, helpers.MustMarshal(t, removed))
 		project, err = session.GetProject(t.Context(), api.GetProjectParams{ProjectID: ownedID})
 		require.NoError(t, err)
-		require.NotContains(t, project.(*api.ProjectDetailResponse).Origins, origin)
+		require.NotContains(t, project.(*api.ProjectResponse).Origins, origin)
 
 		written, err := secret.SetVariables(t.Context(), api.UpdateVariablesRequest{
 			"SESSION_PLAIN": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("shown")),

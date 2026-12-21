@@ -80,7 +80,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 	if err := h.requireProjectAccess(ctx, projectID, projectAccess, opRead); err != nil {
 		return nil, err
 	}
-	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{OwningTeam: true})
+	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
 	if err != nil {
 		// The guard already found the project for this caller (its own project
 		// for a secret, a granted one for a session), so this only fires if the
@@ -91,7 +91,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return projectResponse(project), nil
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -116,7 +116,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return projectResponse(project), nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the
@@ -195,7 +195,7 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 		// /platform, and is never listed (ADR 101).
 		ExcludeProjectID: domain.ReservedPlatformProjectID(h.platformProjectID),
 	}
-	var listed *service.ListProjectsResponse
+	var listed *service.ListMyProjectsResponse
 	if operator {
 		listed, err = h.projectService.ListEveryProject(ctx, req)
 	} else {
@@ -211,9 +211,9 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 		return nil, err
 	}
 
-	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
-	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(project))
+	projects := make([]api.MyProject, 0, len(listed.Projects))
+	for _, entry := range listed.Projects {
+		projects = append(projects, myProjectResponse(entry))
 	}
 	resp := api.ListMyProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -378,9 +378,9 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 	return svcReq
 }
 
-// projectResponse is the project body every item in queryProjects and
-// listMyProjects answers with. getProject and updateProject answer with
-// projectDetailResponse, which carries the same fields.
+// projectResponse is the project body getProject, updateProject and every
+// item of queryProjects answer with: the project as its cell holds it, with
+// no team, which is the platform's (ADR 103 §2).
 func projectResponse(project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
 		ID:           project.ID,
@@ -392,22 +392,20 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 	}
 }
 
-// projectDetailResponse is projectResponse plus the owning team, which only the
-// single-project reads carry: a listing would need one owning-team read per
-// row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
-func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
-	resp := &api.ProjectDetailResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+// myProjectResponse is a project as listMyProjects answers it: its entry in
+// the registry of projects, with the team that holds it (ADR 103 §4).
+func myProjectResponse(entry *domain.ProjectRegistryEntry) api.MyProject {
+	resp := api.MyProject{
+		ID:        entry.ProjectID,
+		Name:      entry.Name,
+		Origins:   domainOriginsToAPI(entry.Origins),
+		CreatedAt: entry.CreatedAt,
+		UpdatedAt: entry.UpdatedAt,
 	}
-	if project.OwningTeamID != "" {
-		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
+	if entry.HoldingTeamID != "" {
+		resp.TeamID = api.NewNilTeamID(api.TeamID(entry.HoldingTeamID))
 	} else {
-		resp.OwningTeamID.SetToNull()
+		resp.TeamID.SetToNull()
 	}
 	return resp
 }

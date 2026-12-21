@@ -280,7 +280,7 @@ func targetHolds(ctx context.Context, r *resolver.Resolver, stmts service.AllSta
 // statement of at most coverLimit+1: more than coverLimit is all the check
 // needs to know of a longer list.
 func authorizedProjectIDs(ctx context.Context, stmts service.AllStatements, homeProjectID, userID string) ([]string, error) {
-	page, err := stmts.ListAuthorizedProjects(ctx, homeProjectID, userID, &database.ListOptions[domain.ProjectField]{
+	page, err := service.NewPlatformAccess(homeProjectID).MyProjects(ctx, stmts, homeProjectID, userID, &database.ListOptions[domain.ProjectField]{
 		Pagination: database.Page[domain.ProjectField]{
 			Limit: coverLimit + 1,
 			OrderBy: database.OrderBy[domain.ProjectField]{
@@ -294,7 +294,7 @@ func authorizedProjectIDs(ctx context.Context, stmts service.AllStatements, home
 	}
 	ids := make([]string, 0, len(page.Items))
 	for _, project := range page.Items {
-		ids = append(ids, project.ID)
+		ids = append(ids, project.ProjectID)
 	}
 	return ids, nil
 }

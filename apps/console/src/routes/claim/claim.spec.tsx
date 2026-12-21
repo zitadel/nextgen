@@ -159,7 +159,6 @@ describe("claim page", () => {
           origins: [],
           created_at: "2026-08-24T10:00:00Z",
           updated_at: "2026-08-24T10:00:00Z",
-          owning_team_id: "team_personal",
         }),
       ),
       http.get("*/api/v1/projects/:project_id/deployments", () =>

@@ -228,9 +228,8 @@ function pathProject(
 
 /**
  * Server-side record for a project: the server-only secrets and `updatedAt`
- * on top of the spec's project fields. It does not hold `owning_team_id`,
- * which `GetProject200` requires: the handlers derive that from the claims at
- * the boundary, where they project this record to the right wire shape.
+ * on top of the spec's project fields. The team that holds a project is the
+ * platform's (the claims), never the project's: `getProject` does not name it.
  */
 type ProjectRecord = {
   id: string;
@@ -2898,9 +2897,6 @@ export function setupPlatformHandlers() {
         origins: project.origins,
         created_at: project.createdAt,
         updated_at: project.updatedAt,
-        // The claim's team owns the project, as the server's owning-team
-        // assignment does; null until the project is claimed.
-        owning_team_id: store.claims.get(project.id)?.teamId ?? null,
       };
       const out = parseOut(GetProjectResponse, responseBody);
       if (!out.ok) {
