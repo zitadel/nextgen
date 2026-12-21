@@ -11,14 +11,14 @@ import {
 } from "@/features/authentication/components/sign-in-methods";
 import { formatDate } from "@/lib/date";
 
-import { revokeAllConnectedApps, revokeConnectedApp } from "../api";
+import { revokeAllConnectedApps, revokeConnectedApp } from "@/features/consents/api";
 import {
   type Consent,
   type ConnectedApp as App,
   type PersonalAccessToken,
   clientLabel,
   connectedApps,
-} from "../model";
+} from "@/features/consents/model";
 
 /**
  * The apps and agents the person allowed to act for them, one row per client:

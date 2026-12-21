@@ -13456,7 +13456,7 @@ func (s IdentityLinkID) Validate() error {
 		MaxLengthSet:  false,
 		Email:         false,
 		Hostname:      false,
-		Regex:         regexMap["^idplink_[a-zA-Z0-9_-]+$"],
+		Regex:         regexMap["^connlink_[a-zA-Z0-9_-]+$"],
 		MinNumeric:    0,
 		MinNumericSet: false,
 		MaxNumeric:    0,

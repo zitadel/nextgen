@@ -104,6 +104,14 @@ type PatchMyUserInput struct {
 	IdentifierChange func(ctx context.Context) error
 }
 
+// UnlinkMyIdentityInput is a user removing a provider account from their own
+// user.
+type UnlinkMyIdentityInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self   domain.Self
+	LinkID string
+}
+
 // DeleteMyPasskeyInput is a user removing one of their own passkeys.
 type DeleteMyPasskeyInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -128,14 +136,6 @@ type RenameMyPasskeyInput struct {
 	Self      domain.Self
 	PasskeyID string
 	Name      string
-}
-
-// UnlinkMyIdentityInput is a user removing a provider account from their own
-// user.
-type UnlinkMyIdentityInput struct {
-	// Self is the caller, from their verified session (domain.SelfFromSession).
-	Self   domain.Self
-	LinkID string
 }
 
 // RecentSignInInput names the caller, whose session is the one they ask with.
@@ -1071,7 +1071,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	ctx, end := startSpan(ctx, "UserService.ListIdentityLinks")
 	defer end(&err)
 
-	result, err := s.v2Pool.Statements().ListNamedIDPIdentityLinks(
+	result, err := s.v2Pool.Statements().ListIDPIdentityLinks(
 		ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
 			Filter: database.And(
 				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), input.ProjectID),

@@ -111,21 +111,16 @@ describe("errorSites", () => {
     expect(errorSites(document)).toEqual([{ code: "d.same", statuses }]);
   });
 
-  it(
-    "finds each code the bundled spec answers with, under its statuses",
-    {
-      timeout: 30_000,
-    },
-    async () => {
-      expect(errorSites(await loadSpec())).toEqual(
-        expect.arrayContaining([
-          { code: "proj.not_found", statuses: [404] },
-          { code: "conn.endpoints_partial", statuses: [400, 500] },
-        ]),
-      );
-    },
-    30_000,
-  );
+  it("finds each code the bundled spec answers with, under its statuses", {
+    timeout: 30_000,
+  }, async () => {
+    expect(errorSites(await loadSpec())).toEqual(
+      expect.arrayContaining([
+        { code: "proj.not_found", statuses: [404] },
+        { code: "conn.endpoints_partial", statuses: [400, 500] },
+      ]),
+    );
+  });
 });
 
 describe("errorsSource", () => {

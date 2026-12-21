@@ -245,6 +245,10 @@ func (s *stubQueryUsersService) PatchMyUser(context.Context, service.PatchMyUser
 	return nil, errors.New("unexpected PatchMyUser")
 }
 
+func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
+	return errors.New("unexpected UnlinkMyIdentity")
+}
+
 func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
 	return errors.New("unexpected DeleteMyPasskey")
 }
@@ -340,6 +344,10 @@ func requireReleasedUnder(t *testing.T, resolutions []*service.RuntimeResolution
 type identityLinksUserService struct {
 	stubQueryUsersService
 	resolutions []*service.RuntimeResolution
+}
+
+func (s *identityLinksUserService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
+	return errors.New("unexpected UnlinkMyIdentity")
 }
 
 func (s *identityLinksUserService) ListIdentityLinks(ctx context.Context, _ service.ListIdentityLinksInput) ([]*domain.IDPIdentityLink, string, error) {
@@ -487,10 +495,6 @@ func TestUserPasskeyToAPI_CarriesLastUsedAt(t *testing.T) {
 
 func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.ChangeMyPasswordInput) error {
 	return errors.New("unexpected ChangeMyPassword")
-}
-
-func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
-	return errors.New("unexpected UnlinkMyIdentity")
 }
 
 func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.RecentSignInInput) error {

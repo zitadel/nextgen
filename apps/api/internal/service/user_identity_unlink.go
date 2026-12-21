@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -51,9 +50,8 @@ func (o *UnlinkIdentityUserAction) EndPersonalAccessTokensIn(projectID string) {
 
 func (o *UnlinkIdentityUserAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. Removing a passkey or a linked account does not
-// sign any device out. This is accepted, because you can end a lost device's
-// sessions on the Sessions screen.
+// Apply implements [UserAction]. The caller ends the person's other sessions and
+// their sign-ins in progress in the same transaction, as a passkey removal does.
 func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatements) error {
 	if err := stmts.LockUserSignInMethods(ctx, o.ProjectID, o.UserID); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
@@ -72,20 +70,19 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		}
 		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
 	}
-	// A link of a provider the schema turns off is no way in, so removing it
-	// takes none away.
-	if o.methods.SSOAll || slices.Contains(o.methods.SSOConnectionIDs, link.ConnectionID) {
-		left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
-			projectID:    o.ProjectID,
-			userID:       o.UserID,
-			PinnedSignIn: o.methods,
-		}, removedSignInMethod{linkID: link.ID})
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to unlink the account")
-		}
-		if !left {
-			return domain.ErrUserLastSignInMethod()
-		}
+	// Every link counts as a way in, whatever the schema says of its provider:
+	// a login step can offer a provider the schema does not list, so a link to
+	// it may be the only way in left. Refusing here is the safe side.
+	left, err := hasAnotherWayIn(ctx, stmts, signInMethods{
+		projectID:    o.ProjectID,
+		userID:       o.UserID,
+		PinnedSignIn: o.methods,
+	}, removedSignInMethod{linkID: link.ID})
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to unlink the account")
+	}
+	if !left {
+		return domain.ErrUserLastSignInMethod()
 	}
 	if err := stmts.DeleteIDPIdentityLink(ctx, o.ProjectID, o.UserID, link.ID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
@@ -102,7 +99,7 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		Type:       domain.EventTypeIDPIdentityLinkDeleted,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.ProjectID,
-		EntityType: "idp_identity_link",
+		EntityType: "identity_link",
 		EntityID:   link.ID,
 		UserID:     o.UserID,
 		SessionID:  optionalString(o.SessionID),

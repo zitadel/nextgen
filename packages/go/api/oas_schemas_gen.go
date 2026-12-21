@@ -13690,9 +13690,10 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens,
-// except that a session ended by a passkey removal names `passkey_removed`. When setting a person's
-// password or removing a passkey ended their personal access tokens, one event stands for all of them
-// and says so. When a refresh grant ended because someone revoked it, `reason` says who.
+// except that a session ended by a passkey removal names `passkey_removed`, and one ended by an
+// identity unlink names `identity_unlinked`. When setting a person's password or removing a passkey
+// ended their personal access tokens, one event stands for all of them and says so. When a refresh
+// grant ended because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
@@ -13704,8 +13705,9 @@ type AuthTokenRevokedPayload struct {
 	// (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`: an administrator
 	// disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the client revoked
 	// its refresh token at the revocation endpoint (RFC 7009), which ended its grant. `user_deleted`: the
-	// user was deleted, which ended their sessions, refresh grants and personal access tokens. Absent for
-	// a token that ended otherwise.
+	// user was deleted, which ended their sessions, refresh grants and personal access tokens.
+	// `identity_unlinked`: the person unlinked a provider account, which ended their personal access
+	// tokens for the project that issues them. Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13752,8 +13754,9 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // (`revokeMyConsent`), whose `client_id` the event names. `admin_revoked`: an administrator
 // disconnected every app of the person (`revokeUserConsents`). `client_revoked`: the client revoked
 // its refresh token at the revocation endpoint (RFC 7009), which ended its grant. `user_deleted`: the
-// user was deleted, which ended their sessions, refresh grants and personal access tokens. Absent for
-// a token that ended otherwise.
+// user was deleted, which ended their sessions, refresh grants and personal access tokens.
+// `identity_unlinked`: the person unlinked a provider account, which ended their personal access
+// tokens for the project that issues them. Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (

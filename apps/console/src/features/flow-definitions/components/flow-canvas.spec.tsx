@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import type { FlowDefinition } from "../model";
+import type { FlowDefinition } from "@/features/flow-definitions/model";
 import { FlowCanvas } from "./flow-canvas";
 
 const DEFINITION: FlowDefinition = {
