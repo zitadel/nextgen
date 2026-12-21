@@ -2,7 +2,11 @@ import type { CSSProperties, ReactNode, Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { CANVAS_CARD_WIDTH, type CanvasCard, type SketchRow } from "../canvas";
+import {
+  CANVAS_CARD_WIDTH,
+  type CanvasCard,
+  type SketchRow,
+} from "@/features/flow-definitions/canvas";
 
 /**
  * A step's screen as a static sketch in the project's branding: `style`

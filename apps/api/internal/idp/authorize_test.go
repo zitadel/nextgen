@@ -24,7 +24,7 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	base := Connection{
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		OIDC: OIDCConnection{
 			Issuer:                srv.URL,
 			ClientID:              "client",
@@ -66,7 +66,7 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 				Nonce:        "nonce-1",
 				PKCEVerifier: "verifier-1",
 				RedirectURI:  redirectURI,
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 			},
 		},
 		{
@@ -99,7 +99,7 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 				Nonce:        "nonce-1",
 				PKCEVerifier: "verifier-1",
 				RedirectURI:  redirectURI,
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 			},
 		},
 		{
@@ -121,7 +121,7 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 				State:       "state-1",
 				Nonce:       "nonce-1",
 				RedirectURI: redirectURI,
-				RevisionID:  "idprev_1",
+				RevisionID:  "connrev_1",
 			},
 		},
 		{
@@ -171,7 +171,7 @@ func TestNewAuthorizeRedirectViaDiscovery(t *testing.T) {
 	srv := httptest.NewServer(discoveryHandler(t))
 	t.Cleanup(srv.Close)
 	conn := Connection{
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		OIDC: OIDCConnection{
 			Issuer:      srv.URL,
 			ClientID:    "client",

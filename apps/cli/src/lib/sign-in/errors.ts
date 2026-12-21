@@ -14,6 +14,7 @@ export type SignInReason =
   | "sign-in-refresh-failed"
   | "sign-in-timed-out"
   | "sign-in-unreachable"
+  | "sign-in-insecure-transport"
   | "sign-in-oauth-unsupported"
   | "sign-in-metadata-unusable"
   | "sign-in-no-pkce"

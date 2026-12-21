@@ -6,7 +6,9 @@ import { afterEach, describe, expect, vi } from "vitest";
 import {
   createSessionStore,
   createUserStore,
+  sessionStore,
   userStore,
+  userStoreOf,
   type ZitadelSessionStore,
   type ZitadelUserSnapshot,
   type ZitadelUserStore,
@@ -37,6 +39,21 @@ const test = it.extend<{ session: ZitadelSessionStore; user: ZitadelUserStore }>
 describe("userStore()", () => {
   it("returns the same store to every caller", () => {
     expect(userStore()).toBe(userStore());
+  });
+});
+
+describe("userStoreOf()", () => {
+  test("is the page's user store for the page's session store", () => {
+    expect(userStoreOf(sessionStore())).toBe(userStore());
+  });
+
+  test("gives the same user store to the same session store, and another to another", ({
+    session,
+  }) => {
+    const other = createSessionStore({ config: () => PROJECT, events: new EventTarget() });
+
+    expect(userStoreOf(session)).toBe(userStoreOf(session));
+    expect(userStoreOf(other)).not.toBe(userStoreOf(session));
   });
 });
 

@@ -1,0 +1,44 @@
+---
+title: useMyAccessTokens
+description: Read the signed-in user's personal access tokens from Remix components.
+---
+
+`useMyAccessTokens(handle)` reads the signed-in user's personal access tokens, for your own account UI. It calls `GET /platform/users/me/personal_access_tokens`. Components that call it with the same options share one read.
+
+## Usage
+
+```tsx
+import type { Handle } from "remix/component";
+import { useMyAccessTokens } from "@zitadel/sdk-remix/components";
+
+export function AccessTokens(handle: Handle) {
+  const tokens = useMyAccessTokens(handle);
+  return () => {
+    if (tokens.status === "error") {
+      return <p role="alert">Could not load your tokens.</p>;
+    }
+    if (tokens.status === "ready") {
+      return <p>{tokens.data?.personal_access_tokens.length ?? 0} tokens</p>;
+    }
+    return null;
+  };
+}
+```
+
+The result is a plain object. Read its fields in the render function, as `tokens.status`, so each render reads the latest value. Do not destructure it, because that reads the value once. `refresh` is also on the result.
+
+## Options
+
+The hook takes optional `limit` and `page_token`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/remix/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `personal_access_tokens`, each with `id`, `name`, `scopes`, `created_at`, `expires_at` and `client_id`, and `next_page_token`. The list never holds a token's secret value.
+
+## Server and hydration
+
+On a server the hook reads nothing. The first browser render matches the server markup, as [Server and hydration](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a server action or loader, use `getAuth(context)` after the SDK middleware runs. Enforce access on the server as well.

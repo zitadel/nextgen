@@ -112,6 +112,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "List the paths with `zitadel api ls`.",
     next: [{ id: "api:ls", flags: { json: true } }],
   },
+  "backend-insecure-transport": {
+    hint: "A credential sent over plain HTTP can be read by anyone on the network between you and {server}. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+  },
   "backend-preview-unset": {
     hint: "A name has a preview value only once one is set with `--preview`.",
   },
@@ -160,7 +163,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
   },
   "connection-exists": {
-    hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+    hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and add the provider again to reuse it.",
   },
   "directory-in-the-way": {
     hint: "Remove {file}, which is a directory where a file is expected, then run the command again.",
@@ -253,20 +256,20 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     next: DRY_RUN,
   },
   "git-failed": {},
-  "idp-custom-incomplete": {
+  "connection-oidc-incomplete": {
     hint: "Describe the connection, e.g. {example}",
   },
-  "idp-provider-unknown": {
+  "connection-provider-unknown": {
     hint: "Use one of {known}.",
   },
-  "idp-setting-invalid": {
+  "connection-setting-invalid": {
     hint: "Fix {flag} and run the command again.",
   },
-  "idp-setting-needs-custom": {
-    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove it.`,
+  "connection-setting-needs-oidc": {
+    hint: `It only applies to connection add ${CUSTOM_PROVIDER}; remove it.`,
   },
-  "idp-settings-need-custom": {
-    hint: `Add {provider} ${CUSTOM_PROVIDER}, or remove them.`,
+  "connection-settings-need-oidc": {
+    hint: `They only apply to connection add ${CUSTOM_PROVIDER}; remove them.`,
   },
   "invalid-handle": {
     hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
@@ -527,6 +530,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Sign in again.",
     next: [{ id: "login" }],
   },
+  "sign-in-insecure-transport": {
+    hint: "A sign-in sent over plain HTTP can be read by anyone on the network between you and {server}, and its tokens used. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+  },
   "sign-in-issuer-mismatch": {},
   "sign-in-metadata-unusable": {},
   "sign-in-no-access-token": {},
@@ -562,13 +568,13 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
   },
   "sso-action-collision": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
   },
   "sso-lossy-rename": {
-    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run auth-method sso enable again.',
+    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run connection add again.',
   },
   "sso-rename-to-action": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
   },
   "start-in-progress": {
     hint: "Wait for it to finish, or delete {lock_file} if no start is running.",

@@ -15,10 +15,9 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_HEADER,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
-  RESOURCE_TABLE,
+  RESOURCE_TABLE_FIXED,
   RESOURCE_TITLE,
   ResourceEmptyRow,
   ResourceHeadCell,
@@ -28,6 +27,7 @@ import {
   ResourceRow,
   ResourceScrollCard,
   RowMenu,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ import { LIST_PAGE_SIZE } from "@/lib/paging";
 type TeamsSearch = { status: TeamStatus };
 
 export const Route = createFileRoute("/_authed/teams/")({
-  staticData: { view: "list", scope: "project", nav: { label: "Teams", order: 2, icon: Box } },
+  staticData: { view: "list", scope: "project", nav: { label: "Teams", order: 3, icon: Box } },
   // The tab lives in the URL: it is a server-side filter, so it belongs to the
   // request the loader makes rather than to component state. A filtered list
   // is then linkable, survives a reload, and moves with the back button — and
@@ -64,14 +64,6 @@ export const Route = createFileRoute("/_authed/teams/")({
   },
   component: TeamsScreen,
 });
-
-/**
- * The design lays this table on a fixed 248px grid, so a long team name
- * truncates rather than pushing `Status` and `Created` out of place. The fourth
- * column is the one the design reserves for the row menu, and keeps the three
- * data columns where the design puts them.
- */
-const COLUMN = "w-62";
 
 /** Creates a team by name (`zitadel team create`). */
 const CLI_TEAM_CREATE = `${CLI} team create --name "My team"`;
@@ -121,7 +113,7 @@ function TeamsScreen() {
       >
         {/* 8px from the title row to the tabs on desktop, 24px on mobile, where
             the design gives the stacked header more room. */}
-        <div className={`${RESOURCE_HEADER} flex flex-col gap-6 lg:gap-2`}>
+        <div className="flex flex-col gap-6 lg:gap-2">
           {/* The title row, the 36px `PAGE_TITLE_ROW` every screen's title sits
               on: the Add button beside the title at every width (D19). */}
           <div className={PAGE_TITLE_ROW}>
@@ -153,17 +145,13 @@ function TeamsScreen() {
               <NoTeams />
             ) : (
               <ResourceScrollCard>
-                {/* The design lays the table on a fixed 248px grid, so a long team
-                  name truncates rather than pushing `Status` and `Created` out
-                  of place. The trailing column is the one the design reserves
-                  for the row menu. */}
-                <Table className={`table-fixed ${RESOURCE_TABLE}`}>
+                <Table className={`${RESOURCE_TABLE_FIXED} sm:min-w-[40rem]`}>
                   <TableHeader>
                     <ResourceHeaderRow>
-                      <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
-                      <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
-                      <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-                      <ResourceMenuHead narrow="phone" className={COLUMN} />
+                      <ResourceHeadCell>Name</ResourceHeadCell>
+                      <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
+                      <ResourceHeadCell className={RESOURCE_COLUMN.date}>Created</ResourceHeadCell>
+                      <ResourceMenuHead narrow="phone" />
                     </ResourceHeaderRow>
                   </TableHeader>
                   <TableBody>
