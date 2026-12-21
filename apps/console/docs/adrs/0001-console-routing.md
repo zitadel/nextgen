@@ -332,9 +332,10 @@ the sidebar.
 > **Amendment (2026-12-07, Console ADR 0005 §2):** an open team shows a list
 > of its own too. `/teams/$teamId` is a layout route
 > (`routes/_authed/teams/$teamId/route.tsx`) that reads the team and draws its
-> header; its pages are routes beneath it with `nav.view: "team"` (Overview,
-> Users). The list sits under a heading row that leads back to Teams. Its
-> rows' paths carry `$teamId`, which each link keeps from the URL.
+> header; its pages are routes beneath it with `nav.view: "team"` (Users,
+> Team settings), and its index forwards to Users. The list sits under a
+> heading row that leads back to Teams. Its rows' paths carry `$teamId`, which
+> each link keeps from the URL.
 
 ## Consequences
 

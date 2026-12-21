@@ -1,7 +1,8 @@
-import type { CreateFlow201 } from "@zitadel/api/generated/model";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { ZitadelProject } from "@zitadel/api/config";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyBranding, type MockBranding } from "@zitadel/api-mock";
+import { it } from "@zitadel/api-mock/vitest-browser";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
@@ -25,66 +26,28 @@ import type { ZitadelLogin } from "./zitadel-login.js";
  * experience knobs a host app drives.
  */
 
-const identifierStep: CreateFlow201 = {
-  id: "flow_1",
-  session_id: "sess_1",
-  session_token: "tok_1",
-  step: {
-    name: "identifier",
-    texts: { title_key: "identifier.title" },
-    fields: [{ name: "email", type: "email", text_key: "identifier.field.email", required: true }],
-    actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-    gates: {},
-  },
+const brandedBranding: MockBranding = {
+  theme: { mode: "dark", dark: { palette: { primary: "#00ff00" } } },
 };
-
-/** The same step, but with a tenant that has its own brand colour set. */
-const brandedStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: { theme: { mode: "dark", dark: { palette: { primary: "#00ff00" } } } },
-} as unknown as CreateFlow201;
 
 /** A tenant that publishes a font stylesheet alongside the family it loads. */
 const TENANT_FONT_HREF = "https://fonts.example.com/css2?family=Inter";
-const fontStep: CreateFlow201 = {
-  ...identifierStep,
-  branding: {
-    typography: { font_family: "Inter, sans-serif", font_url: TENANT_FONT_HREF },
-  },
-} as unknown as CreateFlow201;
+const fontBranding: MockBranding = {
+  typography: { font_family: "Inter, sans-serif", font_url: TENANT_FONT_HREF },
+};
+
+/**
+ * The same lockup in each ink, served from the test origin so the browser
+ * never requests a host the mock does not answer.
+ */
+const ON_LIGHT_LOGO = `${location.origin}/src/orchestrator/__fixtures__/on-light.svg`;
+const ON_DARK_LOGO = `${location.origin}/src/orchestrator/__fixtures__/on-dark.svg`;
 
 const HOST_RED = "rgb(255, 0, 0)";
-
-function installFlowFetchStub(response: CreateFlow201): { restore: () => void } {
-  const original = globalThis.fetch;
-  globalThis.fetch = vi.fn(
-    async (): Promise<Response> =>
-      new Response(JSON.stringify(response), {
-        status: 201,
-        headers: { "content-type": "application/json" },
-      }),
-  ) as unknown as typeof fetch;
-  return {
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
-async function waitFor<T>(probe: () => T | null | undefined, timeout = 3000): Promise<T> {
-  const start = performance.now();
-  while (performance.now() - start < timeout) {
-    const value = probe();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  }
-  throw new Error("waitFor timed out");
-}
 
 describe("<zitadel-login> host-app customisation (chromium)", () => {
   let host: HTMLDivElement;
   let appStyle: HTMLStyleElement | undefined;
-  let stub: ReturnType<typeof installFlowFetchStub> | undefined;
   let project: ZitadelProject;
 
   beforeEach(() => {
@@ -102,7 +65,6 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     host.remove();
     appStyle?.remove();
     appStyle = undefined;
-    stub?.restore();
     document.getElementById("zl-font-link")?.remove();
   });
 
@@ -114,17 +76,27 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   }
 
   async function mount(
-    response: CreateFlow201,
+    branding?: MockBranding,
     configure?: (el: ZitadelLogin) => void,
   ): Promise<ZitadelLogin> {
-    stub = installFlowFetchStub(response);
+    applyBranding(branding);
     const element = document.createElement("zitadel-login") as ZitadelLogin;
     element.purpose = "login";
     element.project = project;
     configure?.(element);
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
-    await waitFor(() => (element.getAttribute("aria-busy") === "false" ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    await vi.waitFor(
+      () => {
+        expect(element.getAttribute("aria-busy")).toBe("false");
+      },
+      { timeout: 5000 },
+    );
     await new Promise((resolve) => setTimeout(resolve, 150));
     return element;
   }
@@ -135,7 +107,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     appStylesheet(
       `zitadel-login { --zl-foreground: ${HOST_RED}; --zl-card-foreground: ${HOST_RED}; }`,
     );
-    const element = await mount(identifierStep);
+    const element = await mount();
 
     // On the host element itself.
     expect(getComputedStyle(element).getPropertyValue("--zl-foreground")).toBe(HOST_RED);
@@ -155,7 +127,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     // The app owns its page: a first-party embed must be able to match its
     // own design system even when the tenant has brand colours configured.
     appStylesheet(`zitadel-login { --zl-card-foreground: ${HOST_RED}; }`);
-    const element = await mount(brandedStep);
+    const element = await mount(brandedBranding);
     const title = element.shadowRoot?.querySelector(".zl-card-title") as HTMLElement;
     expect(getComputedStyle(title).color).toBe(HOST_RED);
   });
@@ -167,7 +139,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     appStylesheet(
       `zitadel-login { --zl-primary: ${HOST_RED}; --zl-primary-foreground: ${HOST_BLUE}; }`,
     );
-    const element = await mount(identifierStep);
+    const element = await mount();
     const atom = element.shadowRoot?.querySelector("zl-button") as HTMLElement;
     expect(atom).toBeTruthy();
     const button = atom.shadowRoot?.querySelector(".zr-btn--primary") as HTMLElement;
@@ -180,13 +152,12 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     // The headings going sr-only is not enough: the card's flex layout kept
     // a blank 32px header band while the header slot stayed assigned. The
     // stamped attribute pulls the header region out of the flow.
-    const plain = await mount(identifierStep);
+    const plain = await mount();
     const plainCard = plain.shadowRoot?.querySelector("zl-card") as HTMLElement;
     const plainHeight = plainCard.getBoundingClientRect().height;
     plain.remove();
-    stub?.restore();
 
-    const suppressed = await mount(identifierStep, (el) => {
+    const suppressed = await mount(undefined, (el) => {
       el.suppressHeader = true;
     });
     const suppressedCard = suppressed.shadowRoot?.querySelector("zl-card") as HTMLElement;
@@ -198,18 +169,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
 
   it("tenant palette.link recolors card links and nothing else", async () => {
     // `palette.link` sets `--zl-link`; only links take it.
-    const linkedStep = {
-      ...identifierStep,
-      step: {
-        ...identifierStep.step,
-        actions: [
-          ...identifierStep.step.actions,
-          { name: "register", kind: "navigate", text_key: "identifier.action.register.link" },
-        ],
-      },
-      branding: { theme: { dark: { palette: { link: "#ff0000" } } } },
-    } as unknown as CreateFlow201;
-    const element = await mount(linkedStep);
+    const element = await mount({ theme: { dark: { palette: { link: "#ff0000" } } } });
     const link = element.shadowRoot?.querySelector(".zl-card-nav__link") as HTMLElement;
     expect(link).toBeTruthy();
     expect(getComputedStyle(link).color).toBe(HOST_RED);
@@ -218,36 +178,27 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   it("takes the mark from the side the widget resolved", async () => {
     // The two files are the same lockup in different ink. Painting the light
     // one on a dark card is invisible, so the side owns its own mark.
-    const ON_DARK = "https://cdn.example.com/on-dark.svg";
-    const logoStep = {
-      ...identifierStep,
-      branding: {
-        theme: {
-          mode: "dark",
-          light: { logo_url: "https://cdn.example.com/on-light.svg" },
-          dark: { logo_url: ON_DARK },
-        },
+    const element = await mount({
+      theme: {
+        mode: "dark",
+        light: { logo_url: ON_LIGHT_LOGO },
+        dark: { logo_url: ON_DARK_LOGO },
       },
-    } as unknown as CreateFlow201;
-    const element = await mount(logoStep);
+    });
     const logo = element.shadowRoot?.querySelector(".zl-card-logo") as HTMLImageElement;
-    expect(logo?.getAttribute("src")).toBe(ON_DARK);
+    expect(logo?.getAttribute("src")).toBe(ON_DARK_LOGO);
   });
 
   it("keeps what was typed when the theme flips mid-step", async () => {
     // The rendered string carries the resolved side's mark, so a flip rebuilds
     // the form. Whatever the visitor had typed has to survive that.
-    const twoSided = {
-      ...identifierStep,
-      branding: {
-        theme: {
-          mode: "dark",
-          light: { logo_url: "https://cdn.example.com/on-light.svg" },
-          dark: { logo_url: "https://cdn.example.com/on-dark.svg" },
-        },
+    const element = await mount({
+      theme: {
+        mode: "dark",
+        light: { logo_url: ON_LIGHT_LOGO },
+        dark: { logo_url: ON_DARK_LOGO },
       },
-    } as unknown as CreateFlow201;
-    const element = await mount(twoSided);
+    });
     const field = element.shadowRoot?.querySelector("zl-field") as HTMLElement & {
       formValue: string;
     };
@@ -270,24 +221,13 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   it("does not carry a key from the unresolved side across a theme flip", async () => {
     // `link` is set on dark only. After flipping to light it must fall back to
     // the maintained default rather than keeping the dark brand colour.
-    const oneSidedKey = {
-      ...identifierStep,
-      step: {
-        ...identifierStep.step,
-        actions: [
-          ...identifierStep.step.actions,
-          { name: "register", kind: "navigate", text_key: "identifier.action.register.link" },
-        ],
+    const element = await mount({
+      theme: {
+        mode: "dark",
+        light: { palette: { background: "#FFFFFF" } },
+        dark: { palette: { background: "#0A0A0A", link: "#00ff00" } },
       },
-      branding: {
-        theme: {
-          mode: "dark",
-          light: { palette: { background: "#FFFFFF" } },
-          dark: { palette: { background: "#0A0A0A", link: "#00ff00" } },
-        },
-      },
-    } as unknown as CreateFlow201;
-    const element = await mount(oneSidedKey);
+    });
     const linkColor = (): string => {
       const link = element.shadowRoot?.querySelector(".zl-card-nav__link") as HTMLElement;
       return getComputedStyle(link).color;
@@ -301,24 +241,20 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   });
 
   it("does not paint a light key onto the dark surface", async () => {
-    const isolatedStep = {
-      ...identifierStep,
-      branding: {
-        theme: {
-          mode: "dark",
-          light: { palette: { primary: HOST_RED } },
-          dark: { palette: { link: "#00ff00" } },
-        },
+    const element = await mount({
+      theme: {
+        mode: "dark",
+        light: { palette: { primary: HOST_RED } },
+        dark: { palette: { link: "#00ff00" } },
       },
-    } as unknown as CreateFlow201;
-    const element = await mount(isolatedStep);
+    });
     const atom = element.shadowRoot?.querySelector("zl-button") as HTMLElement;
     const button = atom.shadowRoot?.querySelector(".zr-btn--primary") as HTMLElement;
     expect(getComputedStyle(button).backgroundColor).not.toBe(HOST_RED);
   });
 
   it("suppress-header hides the card heading visually but keeps it accessible", async () => {
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       el.suppressHeader = true;
     });
     // Reflected on the host and stamped onto the template shell, so the
@@ -341,7 +277,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     // claim, no breaking out of the container, no forced width.
     host.style.cssText = "display: flex; justify-content: flex-end; width: 900px;";
     appStylesheet(`zitadel-login { width: 380px; margin-top: 24px; }`);
-    const element = await mount(identifierStep);
+    const element = await mount();
 
     const rect = element.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
@@ -352,7 +288,7 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   });
 
   it("locales override copy without forking the template", async () => {
-    const element = await mount(identifierStep, (el) => {
+    const element = await mount(undefined, (el) => {
       el.lang = "en";
       el.locales = { en: { "identifier.title": "Welcome back to Acme" } };
     });
@@ -366,13 +302,13 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
   // embedding app, which is why the widget applies the family and leaves the
   // loading to the page around it.
   it("widget mode does not inject the tenant font into the embedding document", async () => {
-    const element = await mount(fontStep);
+    const element = await mount(fontBranding);
     expect(element.variant).not.toBe("page");
     expect(document.getElementById("zl-font-link")).toBeNull();
   });
 
   it("page mode does inject it, because the document is ours", async () => {
-    await mount(fontStep, (el) => {
+    await mount(fontBranding, (el) => {
       el.variant = "page";
     });
     const link = document.getElementById("zl-font-link") as HTMLLinkElement | null;
@@ -385,11 +321,15 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     element.addEventListener("zitadel-flow-step", (event) => {
       steps.push((event as CustomEvent<{ step: { name: string } }>).detail.step.name);
     });
-    stub = installFlowFetchStub(identifierStep);
     element.purpose = "login";
     element.project = project;
     host.appendChild(element);
-    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") ? element : null));
+    await vi.waitFor(
+      () => {
+        expect(element.shadowRoot?.querySelector("zl-field")).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     expect(steps).toContain("identifier");
   });
 });

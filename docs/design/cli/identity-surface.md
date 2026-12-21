@@ -28,7 +28,7 @@ Treating these as one noun conflates credentials, lifecycles, and UX. Treating t
 
 ## The three resources
 
-### IdP — `.zitadel/idps/<slug>.json`
+### IdP — `.zitadel/connections/<slug>.json`
 
 > **Scope.** This is for your platform's default sign-in sources — Google, your corporate Okta, your default SAML IdP. For per-customer-org SSO (a B2B customer configuring their own Okta through your admin UI), use the runtime IdP API, not the CLI. Subordinate config (claim mapping, scopes) rides with the IdP itself: dev-owned IdPs carry it in the file; runtime-created IdPs carry it in the API call that creates them. See [What lives in `.zitadel/`](README.md) for the full ownership rule.
 
@@ -147,7 +147,7 @@ zitadel app metadata web-frontend   # emits metadata for the counterparty (SAML)
 
 [Flow definitions](../flowengine/flow-engine.md) are `.zitadel/flows/<slug>.json` files shaped like `FlowDefinition` (canonical spec: [`api/openapi/components/flows/`](../../../apps/api/api/openapi/components/flows/)). `fields` and `actions` are ordered arrays whose entries carry a `name` ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md)); `gates` is keyed by gate type; every user-visible label is a `text_key` resolved client-side via LiquidJS's `| t` filter (see [flow-engine-nodes.md](../flowengine/flow-engine-nodes.md)). Steps reference identity resources:
 
-- An `identifier` step's `sso_providers` list resolves against `.zitadel/idps/`.
+- An `identifier` step's `sso_providers` list resolves against `.zitadel/connections/`.
 - An `app`'s `audience` (via the flow's `audience.app_ids`) scopes which flow runs for which token consumer.
 - Gates (`captcha`, `passkey`) are built-in; external-factor gates are deferred until the upstream contract lands.
 

@@ -401,30 +401,85 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			return nil
 		}
 
-		sid := input.SessionID
-		// DeleteTokensBySessionID does not return deleted token ids; emit one
-		// peer with session_id set and empty entity_id (compound revoke).
-		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeAuthTokenRevoked,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  input.ProjectID,
-			EntityType: "token",
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.AuthTokenRevokedPayload{},
-		}); err != nil {
+		// DeleteTokensBySessionID does not return deleted token ids; the events name
+		// the session, with an empty entity_id (compound revoke).
+		return emitSessionEnded(ctx, tx.Statements(), input.ProjectID, userID, input.SessionID, "", domain.SessionDeletedReasonRevoked)
+	})
+}
+
+// endOtherSessionsAction ends every session of a person except KeepSessionID,
+// with its tokens, and records each one as a revoke does. It deletes the
+// person's auth attempts too, so a sign-in verified before it ran cannot be
+// handed off or exchanged after it. It runs where a way
+// the person signs in is removed, so every other browser ends, and the one that
+// made the change stays signed in. An empty KeepSessionID ends every session,
+// as a request holding no session of its own has none to keep.
+type endOtherSessionsAction struct {
+	ProjectID     string
+	UserID        string
+	KeepSessionID string
+	// TokenReason is the reason each session's auth.token.revoked event names.
+	TokenReason string
+}
+
+// Prepare implements [UserAction]. It has nothing to check ahead of the write.
+//
+// @returns nil; the action reads and writes only inside its transaction.
+func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
+
+// Apply implements [UserAction]. It deletes the person's auth attempts, then
+// ends every other session in the caller's transaction. The attempts go first,
+// so the session of an exchange that already consumed one is committed by the
+// time the sessions are read and ended.
+// It writes auth.token.revoked and session.deleted for each one
+// it ended. A session already gone records nothing, as in
+// sessionService.Delete.
+//
+// @param ctx the request context, carrying the transaction's trace span.
+// @param stmts the statements of the transaction the action runs in.
+// @returns an internal error when the sessions cannot be ended.
+func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if err := stmts.DeleteUserAuthAttempts(ctx, a.ProjectID, a.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sign-ins in progress")
+	}
+	ended, err := stmts.DeleteOtherUserSessions(ctx, a.ProjectID, a.UserID, a.KeepSessionID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
+	}
+	for _, sessionID := range ended {
+		if err := emitSessionEnded(ctx, stmts, a.ProjectID, a.UserID, sessionID, a.TokenReason, domain.SessionDeletedReasonRevoked); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeSessionDeleted,
-			Category:   domain.EventCategorySession,
-			ProjectID:  input.ProjectID,
-			EntityType: "session",
-			EntityID:   input.SessionID,
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonRevoked},
-		})
+	}
+	return nil
+}
+
+// emitSessionEnded writes the auth.token.revoked event and the session.deleted
+// event of one session that ends with its tokens. tokenReason is the reason
+// the token event names, empty for none; sessionReason the one session.deleted
+// names.
+func emitSessionEnded(ctx context.Context, stmts AllStatements, projectID, userID, sessionID, tokenReason string, sessionReason string) error {
+	sid := sessionID
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: "token",
+		UserID:     userID,
+		SessionID:  &sid,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: tokenReason},
+	}); err != nil {
+		return err
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeSessionDeleted,
+		Category:   domain.EventCategorySession,
+		ProjectID:  projectID,
+		EntityType: "session",
+		EntityID:   sessionID,
+		UserID:     userID,
+		SessionID:  &sid,
+		Payload:    domain.SessionDeletedPayload{Reason: sessionReason},
 	})
 }
 

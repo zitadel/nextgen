@@ -254,7 +254,7 @@ func (s SecurityHandler) handlePlatformBearer(ctx context.Context, operationName
 			PrincipalID:   p.HomeProjectID,
 		}
 		if secretHashOperations[operationName] {
-			scope.SecretHash = domain.HashSecret(t.Token)
+			scope.SecretHash = domain.HashOf(t.Token)
 		}
 		ctx = WithScopeContext(ctx, scope)
 		return withPlatformActor(ctx, authorization), nil

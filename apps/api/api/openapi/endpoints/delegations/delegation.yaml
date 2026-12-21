@@ -12,7 +12,7 @@ required:
   - user_id
   - client_id
   - grantor
-  - idp_id
+  - connection_id
   - scopes
   - created_at
   - expires_at
@@ -36,7 +36,7 @@ properties:
     description: |
       The user who allowed it: for an identity assertion, the user it
       names.
-  idp_id:
+  connection_id:
     type: string
     description: |
       The identity provider connection with an `id_jag` block whose issuer signed the
@@ -76,7 +76,7 @@ properties:
   revoked_reason:
     description: |
       Why it was revoked, as `authz.delegation.revoked` records it:
-      `admin_revoked` by `revokeDelegation`, `idp_revised` when a new
+      `admin_revoked` by `revokeDelegation`, `connection_revised` when a new
       revision of its Cross App Access connection was published. Null while it is
       not revoked.
     oneOf:

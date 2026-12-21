@@ -17,7 +17,7 @@
  * detail })` boilerplate.
  */
 export async function emit<T extends object = object>(
-  host: HTMLElement,
+  host: EventTarget,
   type: string,
   detail?: T,
   options: { readonly composed?: boolean; readonly waitForListeners?: boolean } = {},

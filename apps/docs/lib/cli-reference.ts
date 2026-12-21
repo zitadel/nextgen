@@ -4,7 +4,7 @@ import { getSlugs, type LoaderPlugin, type MetaData, type Source } from "fumadoc
 // (apps/cli/command-reference.json), and its releases, from its changelog
 // (apps/cli/CHANGELOG.md), bundled by scripts/bundle-cli.mjs and imported as a
 // module, so they ship inside the build.
-import reference, { releases } from "../.generated/cli.mjs";
+import reference, { releases } from "@/.generated/cli.mjs";
 import { cli, namedCliCommand } from "./cli-sample.ts";
 import { shortDescription } from "./description.ts";
 import { escapeOutsideCode, type MarkdownPageData, markdownPageData, text } from "./markdown.ts";
@@ -37,7 +37,7 @@ export type CliFlag = {
 export type CliArg = { name: string; description?: string; required?: true; options?: string[] };
 
 export type CliCommand = {
-  /** The command after the bin: `auth-method sso enable`. */
+  /** The command after the bin: `connection add`. */
   id: string;
   group: string;
   description: string;

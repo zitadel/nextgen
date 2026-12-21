@@ -5,7 +5,7 @@ description: >-
   shell: find out which project and which person the connection acts as,
   find out why a user could not sign in by reading the project's events,
   change and publish what sign-in collects (schemas, login flows, policies,
-  branding, identity providers, applications) as a release, invite people to
+  branding, connections, applications) as a release, invite people to
   the project, let a Claude organization's people read Zitadel from Claude,
   and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
@@ -54,7 +54,7 @@ it answers the same request over HTTP.
    when you hold a project secret, which acts on its own project. It answers
    the project's name, its origins (the addresses its apps run at) and the
    team that owns it.
-3. `search` finds a user, team, schema, login flow or identity provider by
+3. `search` finds a user, team, schema, login flow or connection by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
    read, and `more_projects` says there are more.
@@ -66,15 +66,15 @@ it answers the same request over HTTP.
 
 A Claude Team or Enterprise organization can sign its people in to this
 server without a sign-in page, read-only, as their own platform users, once
-the platform has an identity provider connection with an `id_jag` block that
+the platform has a connection with an `id_jag` block that
 trusts the organization's issuer.
 
 1. Ask the user for the issuer, from Claude's admin settings, such as
    `https://identity.anthropic.com/issuers/<id>`, and the email domains of
    the people it may act for, such as `example.com`.
-2. Confirm both with the user, then `publishPlatformIdp` (listed where the
+2. Confirm both with the user, then `publishPlatformConnection` (listed where the
    connection's URL names the `platform` set) with
-   `{"idp": {"slug": "claude", "display_name": "Claude",
+   `{"connection": {"slug": "claude", "display_name": "Claude",
    "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
    `protocol`, because nobody signs in with it. It lets
    people in, so only a platform admin may call it: anyone else
@@ -137,10 +137,10 @@ Otherwise:
 1. Read what is live: `listDeployments` with `live: true` and `expand:
    ["release"]`, then the release's `pointers`, one `(kind, revision_id)` per
    resource. Read each one you change with its own tool (`getSchema`,
-   `getFlowDefinition`, `getPolicy`, `getBranding`, `getIdp`,
+   `getFlowDefinition`, `getPolicy`, `getBranding`, `getConnection`,
    `getApplication`).
 2. Publish the new revision with the matching tool: `publishSchema`,
-   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishIdp`
+   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishConnection`
    or `publishApplication`. Its answer's `id` is the new `revision_id`.
 3. `createRelease` with every pointer of the live release, the new revision
    in place of the old one. It checks the whole set: a flow is validated

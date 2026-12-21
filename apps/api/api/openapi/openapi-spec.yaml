@@ -83,11 +83,12 @@ tags:
       answers. A release publishes them as an immutable revision, and this
       operation reads one back. There is no operation that publishes them on
       their own.
-  - name: Identity Providers
+  - name: Connections
     description: |
-      Identity providers are the external login providers a project offers.
-      Each is published as a revisioned connection document and referenced by
-      its slug from user schemas and flow definitions. These operations create
+      Connections are the external identity providers a project trusts: the
+      sign-ins it offers, and the issuers it accepts for Cross App Access.
+      Each is published as a revisioned document and referenced by its slug
+      from user schemas and flow definitions. These operations create
       or revise a connection, query connections, read one by ID, and read its
       revisions. A slug resolves through the query.
   - name: Applications
@@ -205,6 +206,8 @@ paths:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys:
     $ref: endpoints/users/by_id/passkeys/methods.yaml
+  /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/users/by_id/passkeys/by_id/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations:
     $ref: endpoints/users/by_id/passkeys/registrations/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}:
@@ -221,8 +224,16 @@ paths:
     $ref: endpoints/users/me/consents/by_id/methods.yaml
   /projects/{project_id}/users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
+  /projects/{project_id}/users/me/identity_links/{identity_link_id}:
+    $ref: endpoints/users/me/identity_links/by_id/methods.yaml
   /projects/{project_id}/users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
+  /projects/{project_id}/users/me/passkeys/{passkey_id}:
+    $ref: endpoints/users/me/passkeys/by_id/methods.yaml
+  /projects/{project_id}/users/me/passkeys/registrations:
+    $ref: endpoints/users/me/passkeys/registrations/methods.yaml
+  /projects/{project_id}/users/me/passkeys/registrations/{registration_id}:
+    $ref: endpoints/users/me/passkeys/registrations/by_id/methods.yaml
   /projects/{project_id}/users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
   /platform/users/me/personal_access_tokens:
@@ -323,16 +334,16 @@ paths:
     $ref: endpoints/branding/by_id/methods.yaml
   /projects/{project_id}/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
-  /projects/{project_id}/idps:
-    $ref: endpoints/idps/methods.yaml
-  /projects/{project_id}/idps/query:
-    $ref: endpoints/idps/query/methods.yaml
-  /projects/{project_id}/idps/{idp_id}:
-    $ref: endpoints/idps/by_id/methods.yaml
-  /projects/{project_id}/idps/{idp_id}/revisions:
-    $ref: endpoints/idps/by_id/revisions/methods.yaml
-  /projects/{project_id}/idps/revisions/{revision_id}:
-    $ref: endpoints/idps/revisions/by_id/methods.yaml
+  /projects/{project_id}/connections:
+    $ref: endpoints/connections/methods.yaml
+  /projects/{project_id}/connections/query:
+    $ref: endpoints/connections/query/methods.yaml
+  /projects/{project_id}/connections/{connection_id}:
+    $ref: endpoints/connections/by_id/methods.yaml
+  /projects/{project_id}/connections/{connection_id}/revisions:
+    $ref: endpoints/connections/by_id/revisions/methods.yaml
+  /projects/{project_id}/connections/revisions/{revision_id}:
+    $ref: endpoints/connections/revisions/by_id/methods.yaml
   /projects/{project_id}/applications:
     $ref: endpoints/applications/methods.yaml
   /projects/{project_id}/applications/query:
@@ -412,6 +423,8 @@ paths:
     $ref: endpoints/platform/users/by_id/identity_links/methods.yaml
   /platform/users/{user_id}/passkeys:
     $ref: endpoints/platform/users/by_id/passkeys/methods.yaml
+  /platform/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/platform/users/by_id/passkeys/by_id/methods.yaml
   /platform/users/{user_id}/passkeys/registrations:
     $ref: endpoints/platform/users/by_id/passkeys/registrations/methods.yaml
   /platform/users/{user_id}/passkeys/registrations/{registration_id}:
@@ -428,8 +441,16 @@ paths:
     $ref: endpoints/platform/users/me/consents/by_id/methods.yaml
   /platform/users/me/identity_links:
     $ref: endpoints/platform/users/me/identity_links/methods.yaml
+  /platform/users/me/identity_links/{identity_link_id}:
+    $ref: endpoints/platform/users/me/identity_links/by_id/methods.yaml
   /platform/users/me/passkeys:
     $ref: endpoints/platform/users/me/passkeys/methods.yaml
+  /platform/users/me/passkeys/{passkey_id}:
+    $ref: endpoints/platform/users/me/passkeys/by_id/methods.yaml
+  /platform/users/me/passkeys/registrations:
+    $ref: endpoints/platform/users/me/passkeys/registrations/methods.yaml
+  /platform/users/me/passkeys/registrations/{registration_id}:
+    $ref: endpoints/platform/users/me/passkeys/registrations/by_id/methods.yaml
   /platform/users/me/password:
     $ref: endpoints/platform/users/me/password/methods.yaml
   /platform/users/me/schema:
@@ -500,16 +521,16 @@ paths:
     $ref: endpoints/platform/branding/by_id/methods.yaml
   /platform/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/platform/oauth_settings/by_id/methods.yaml
-  /platform/idps:
-    $ref: endpoints/platform/idps/methods.yaml
-  /platform/idps/query:
-    $ref: endpoints/platform/idps/query/methods.yaml
-  /platform/idps/{idp_id}:
-    $ref: endpoints/platform/idps/by_id/methods.yaml
-  /platform/idps/{idp_id}/revisions:
-    $ref: endpoints/platform/idps/by_id/revisions/methods.yaml
-  /platform/idps/revisions/{revision_id}:
-    $ref: endpoints/platform/idps/revisions/by_id/methods.yaml
+  /platform/connections:
+    $ref: endpoints/platform/connections/methods.yaml
+  /platform/connections/query:
+    $ref: endpoints/platform/connections/query/methods.yaml
+  /platform/connections/{connection_id}:
+    $ref: endpoints/platform/connections/by_id/methods.yaml
+  /platform/connections/{connection_id}/revisions:
+    $ref: endpoints/platform/connections/by_id/revisions/methods.yaml
+  /platform/connections/revisions/{revision_id}:
+    $ref: endpoints/platform/connections/revisions/by_id/methods.yaml
   /platform/applications:
     $ref: endpoints/platform/applications/methods.yaml
   /platform/applications/query:
@@ -591,6 +612,12 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
+  auth.factor.passkey.enrollment_refused:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-enrollment_refused.yaml
+  auth.factor.passkey.removed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
+  auth.factor.passkey.renamed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-renamed.yaml
   auth.factor.password.set:
     $ref: endpoints/events/webhooks/auth-factor-password-set.yaml
   auth.request.created:
@@ -629,12 +656,14 @@ webhooks:
     $ref: endpoints/events/webhooks/flowdef-deleted.yaml
   flowdef.updated:
     $ref: endpoints/events/webhooks/flowdef-updated.yaml
-  idp.created:
-    $ref: endpoints/events/webhooks/idp-created.yaml
-  idp.identity_link.created:
-    $ref: endpoints/events/webhooks/idp-identity_link-created.yaml
-  idp.updated:
-    $ref: endpoints/events/webhooks/idp-updated.yaml
+  connection.created:
+    $ref: endpoints/events/webhooks/connection-created.yaml
+  connection.identity_link.created:
+    $ref: endpoints/events/webhooks/connection-identity_link-created.yaml
+  connection.identity_link.deleted:
+    $ref: endpoints/events/webhooks/connection-identity_link-deleted.yaml
+  connection.updated:
+    $ref: endpoints/events/webhooks/connection-updated.yaml
   invitation.accepted:
     $ref: endpoints/events/webhooks/invitation-accepted.yaml
   invitation.cancelled:

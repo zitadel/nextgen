@@ -2,6 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import { signIn } from "../session.js";
 
+const LOCAL_PATHS: [string, string, string][] = [
+  [
+    "a path with a query and a fragment",
+    "/admin/users?tab=roles#top",
+    "/admin/users?tab=roles#top",
+  ],
+  ["the root", "/", "/"],
+];
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
 /**
  * The page the tests stand on.
  */
@@ -80,6 +101,50 @@ describe("signIn()", () => {
 
     expect(location.href).toBe("https://app.example.com/login");
   });
+
+  onPage.for(HOSTILE_PATHS.map(([, value]) => value).filter((value) => value !== ""))(
+    "refuses the shared hostile redirectTo %j and stays on the page",
+    (redirectTo, { location }) => {
+      expect(() => {
+        signIn({ redirectTo });
+      }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+      expect(location.href).toBe(PAGE);
+    },
+  );
+
+  onPage.for(HOSTILE_PATHS.map(([, value]) => value).filter((value) => value !== ""))(
+    "refuses the shared hostile loginPath %j and stays on the page",
+    (loginPath, { location }) => {
+      expect(() => {
+        signIn({ loginPath });
+      }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+      expect(location.href).toBe(PAGE);
+    },
+  );
+
+  onPage("leaves a next parameter of its own out of redirectTo", ({ location }) => {
+    signIn({ redirectTo: "/reports?a=1&next=%2Fold" });
+
+    expect(new URL(location.href).searchParams.get("next")).toBe("/reports?a=1");
+  });
+
+  onPage.for(DOT_SEGMENT_PATHS.map(([, value, resolved]) => ({ value, resolved })))(
+    "collapses the dot segments of redirectTo %j",
+    ({ value, resolved }, { location }) => {
+      signIn({ redirectTo: value });
+
+      expect(new URL(location.href).searchParams.get("next")).toBe(resolved);
+    },
+  );
+
+  onPage.for(LOCAL_PATHS.map(([, value, resolved]) => ({ value, resolved })))(
+    "sends the shared safe path %j through redirectTo",
+    ({ value, resolved }, { location }) => {
+      signIn({ redirectTo: value });
+
+      expect(new URL(location.href).searchParams.get("next")).toBe(resolved);
+    },
+  );
 
   onPage.for([
     "reports",

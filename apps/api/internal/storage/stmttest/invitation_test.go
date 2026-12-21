@@ -30,7 +30,7 @@ func newTestInvitation(projectID, relation string, expiresAt time.Time) *domain.
 		EncryptedMetadata: new("ciphertext"),
 		ExpiresAt:         expiresAt,
 		JourneyID:         rand.Text(),
-		TokenHash:         domain.HashSecret(rand.Text()),
+		TokenHash:         domain.HashOf(rand.Text()),
 	}
 }
 
@@ -130,7 +130,7 @@ func TestInvitationStatements_GetUnknownIsNoRowFound(t *testing.T) {
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		_, err = d.stmts.GetInvitationByID(t.Context(), otherProject, entity.ID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-		_, err = d.stmts.GetInvitationByTokenHash(t.Context(), domain.HashSecret(rand.Text()))
+		_, err = d.stmts.GetInvitationByTokenHash(t.Context(), domain.HashOf(rand.Text()))
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }

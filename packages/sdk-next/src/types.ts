@@ -16,6 +16,8 @@ export type {
   ZitadelUnauthState,
   ZitadelAuthResult,
   ZitadelMiddlewareOptions,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelClientSession,
   ZitadelClientAuthState,
   ZitadelClientAuthResult,

@@ -11,7 +11,12 @@ export default defineConfig({
     projects: [
       {
         cacheDir: ".vitest/browser",
-        define: { "process.env": "{}" },
+        // vue-router reads these two flags of the Vue bundler build, which Vitest does not set.
+        define: {
+          "process.env": "{}",
+          __VUE_OPTIONS_API__: "true",
+          __VUE_PROD_DEVTOOLS__: "false",
+        },
         test: {
           name: "browser",
           testTimeout: 60_000,

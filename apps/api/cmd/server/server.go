@@ -611,6 +611,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		serviceDBPool,
 		sessionResolver,
 		userLookup,
+		userRefs,
 		projectHashers,
 		passwordHasher,
 		authenticationPolicy,

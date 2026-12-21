@@ -6,6 +6,7 @@ import { withDetail } from "@zitadel/sdk-core/types";
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
 import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr } from "@zitadel/sdk-core/types";
 
 import "@zitadel/components";
 
@@ -19,9 +20,8 @@ import "@zitadel/components";
  * not an output. The underlying element is reachable through {@link ZitadelLogout.element}.
  *
  * The callback is an input, not an output, because an output drops whatever its subscribers return.
- * The component registers the callback's return value on the event detail's `waitUntil` instead: an
- * `async` handler finishes before the widget navigates, for at most two seconds, and no handler has
- * to call `waitUntil` by hand.
+ * Nothing waits for the callback's return value, because the `zitadel-signout` event carries no
+ * `waitUntil`, so an `async` handler may still be running when the widget navigates.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-logout` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
@@ -39,6 +39,10 @@ import "@zitadel/components";
   selector: "zitadel-auth-logout",
   standalone: true,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  host: {
+    "(zitadel-signout)": "forwardSignout($event)",
+    "(zitadel-session-error)": "forwardSessionError($event)",
+  },
   template: `<zitadel-logout
     #el
     [project]="project()"
@@ -50,8 +54,6 @@ import "@zitadel/components";
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.post-sign-out-url]="postSignOutUrl() || null"
     [attr.theme]="theme() ?? null"
-    (zitadel-signout)="forwardSignout($event)"
-    (zitadel-session-error)="forwardSessionError($event)"
   ></zitadel-logout>`,
 })
 export class ZitadelLogout {
@@ -104,8 +106,8 @@ export class ZitadelLogout {
    * The URL the widget navigates to after sign-out.
    *
    * Unset leaves navigation to your {@link ZitadelLogout.onSignout} callback, so use it when the
-   * destination is static. Navigation waits for what that callback returns, and for any promise
-   * registered through `waitUntil` on the event detail. It is written as the `post-sign-out-url`
+   * destination is static. Navigation does not wait for what that callback returns, because the sign-out event carries no
+   * `waitUntil`. It is written as the `post-sign-out-url`
    * attribute.
    *
    * @example
@@ -130,10 +132,9 @@ export class ZitadelLogout {
    * The callback the component runs with the `zitadel-signout` detail when the user signs out.
    *
    * Use it to clear your own app state. It is an input and not an output, so bind the function
-   * itself and not a call: `[onSignout]="onSignout"`. The component registers whatever the callback
-   * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
-   * before the widget navigates to the post-sign-out URL. Extra work that the callback starts later
-   * still needs `waitUntil` by hand.
+   * itself and not a call: `[onSignout]="onSignout"`. The widget does not wait for what the callback
+   * returns, because the sign-out event carries no `waitUntil`. Finish any work an `async` callback
+   * starts before it returns.
    *
    * @example
    * ```html
@@ -160,7 +161,7 @@ export class ZitadelLogout {
    */
   protected readonly proxyPathAttr = computed(() => {
     const path = this.project()?.proxyPath ?? this.proxyPath();
-    return path === "" ? "/" : (path ?? null);
+    return proxyPathAttr(path) ?? null;
   });
 
   private readonly elementRef = viewChild<ElementRef<ZitadelLogoutElement>>("el");
@@ -177,10 +178,10 @@ export class ZitadelLogout {
   }
 
   /**
-   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelLogout.onSignout}, and registers
-   * what the callback returns on the detail's `waitUntil`.
+   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelLogout.onSignout}. The widget does not wait
+   * for what the callback returns.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */
@@ -191,7 +192,7 @@ export class ZitadelLogout {
   /**
    * Hands a `zitadel-session-error` DOM event's detail to {@link ZitadelLogout.onSessionError}.
    *
-   * The template calls it, so you do not. It is public only because Angular templates read it.
+   * The host listener calls it, so you do not. It is public only because Angular host bindings read it.
    *
    * @param event - The DOM event; anything that is not a `CustomEvent` is ignored.
    */

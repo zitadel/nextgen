@@ -1,0 +1,28 @@
+{
+  "name": "@zitadel/conformance-remix",
+  "private": true,
+  "version": "0.0.1",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "PORT=3223 NODE_ENV=development node --env-file-if-exists=.env.local --import remix/node-tsx server.ts",
+    "typecheck": "tsc --noEmit",
+    "conformance": "playwright test"
+  },
+  "dependencies": {
+    "@zitadel/sdk-remix": "workspace:*",
+    "remix": "^3.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@zitadel/conformance": "workspace:*",
+    "@zitadel/testing": "workspace:*",
+    "typescript": "catalog:"
+  },
+  "conformance": {
+    "framework": "remix",
+    "appPort": 3223,
+    "zitadelPort": 8223
+  }
+}

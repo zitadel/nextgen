@@ -237,10 +237,10 @@ func TestBuildRelease(t *testing.T) {
 		original := helpers.OIDCConnection("google")
 		edited := helpers.OIDCConnection("google")
 		edited.DisplayName = "Google Workspace"
-		build := func(t *testing.T, connection api.IdpConnection) api.BuildReleaseRes {
+		build := func(t *testing.T, connection api.Connection) api.BuildReleaseRes {
 			t.Helper()
 			resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-				Bundle: api.ConfigurationBundle{Idps: []api.IdpConnection{connection}},
+				Bundle: api.ConfigurationBundle{Connections: []api.Connection{connection}},
 			}, ownParams)
 			require.NoError(t, err)
 			return resp
@@ -269,7 +269,7 @@ func TestBuildRelease(t *testing.T) {
 		slashed := helpers.OIDCConnection("google")
 		oidc := slashed.Oidc.Value
 		oidc.Issuer += "/"
-		slashed.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		slashed.Oidc = api.NewOptConnectionOidc(oidc)
 		refused := build(t, slashed)
 		require.IsType(t, &api.BuildReleaseBadRequest{}, refused, helpers.MustMarshal(t, refused))
 		body := refused.(*api.BuildReleaseBadRequest)
