@@ -286,6 +286,7 @@ describe("onSignedIn() and onSignedOut()", () => {
     const calls = recorder();
     const stop = watchSessionTransition(store, "signed-out", calls);
     const widget = document.createElement("div");
+    widget.setAttribute("project-id", "other-project");
     document.body.append(widget);
 
     widget.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true }));
@@ -293,6 +294,47 @@ describe("onSignedIn() and onSignedOut()", () => {
     widget.remove();
 
     expect(calls.seen).toHaveLength(0);
+  });
+
+  test("call onSignedOut for a sign-out that a widget of the page's project fires", async ({
+    store,
+  }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const stop = watchSessionTransition(
+      store,
+      "signed-out",
+      calls,
+      document,
+      () => "callbacks-proj",
+    );
+    const widget = document.createElement("div");
+    document.body.append(widget);
+
+    widget.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true }));
+    stop();
+    widget.remove();
+
+    expect(calls.seen).toHaveLength(1);
+  });
+
+  test("call onSignedIn when the same user signs back in after a leaving sign-out", async ({
+    store,
+    events,
+  }) => {
+    applySession(BOB);
+    await store.settled();
+    const calls = recorder();
+    const stop = watchSessionTransition(store, "signed-in", calls, events);
+
+    events.dispatchEvent(new CustomEvent("zitadel-signout"));
+    events.dispatchEvent(new CustomEvent("zitadel-flow-complete"));
+    applySession({ project_id: "callbacks-proj", user_id: "user-1" });
+    await store.refresh();
+    stop();
+
+    expect(calls.seen).toHaveLength(1);
   });
 
   test("call onSignedIn for a sign-in that finishes after a failed first read", async ({

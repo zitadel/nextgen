@@ -1,3 +1,4 @@
+import { getZitadelConfig, ZITADEL_SESSION_CHANGED_EVENT } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
 import {
   sessionGate,
@@ -43,6 +44,34 @@ interface Watchers {
 const watched = new WeakMap<ZitadelSessionStore, Watchers>();
 
 /**
+ * Whether a `zitadel-signout` event ends the session of the watched project: it fires on the page itself,
+ * or on a widget that is bound to no other project than the one the page is configured with.
+ *
+ * @param target - Where the event was fired.
+ * @param page - The page's event target.
+ * @param projectId - The project the page is configured with, if known.
+ * @returns `true` when the sign-out is the watched project's own.
+ */
+function ownsSignOut(
+  target: EventTarget | null,
+  page: EventTarget,
+  projectId: string | undefined,
+): boolean {
+  if (target === page) {
+    return true;
+  }
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const bound: unknown = Reflect.get(target, "project");
+  const named =
+    typeof bound === "object" && bound !== null && "projectId" in bound
+      ? bound.projectId
+      : target.getAttribute("project-id");
+  return typeof named !== "string" || named === "" || named === projectId;
+}
+
+/**
  * Calls each callback of the set. A callback that throws is reported with `console.error` and stops
  * neither the others nor the store.
  *
@@ -71,8 +100,8 @@ function callAll(
  * out calls nothing. A change from one user straight to another counts as a sign-out followed by a
  * sign-in: every signed-out callback runs first, while the snapshot already shows the new user, and then
  * every signed-in callback. A sign-out that this page starts and that then leaves the page, such as
- * `signOut({ redirectTo })`, is reported when `zitadel-signout` fires on `events` itself, not on a widget,
- * so a widget of another project cannot trigger it. A first answer that follows a finished sign-in flow
+ * `signOut({ redirectTo })`, is reported when `zitadel-signout` fires on `events` or on a widget of the page's own project,
+ * so a widget bound to another project cannot trigger it. A first answer that follows a finished sign-in flow
  * counts as a sign-in when no answer was known before, such as after a failed first read. The leaving
  * sign-out is reported because the store keeps
  * showing the user until the page is gone. `loading` and `error` snapshots change nothing, and a failed
@@ -113,6 +142,7 @@ export function watchSessionTransition(
   transition: ZitadelSessionTransition,
   callback: (snapshot: ZitadelSessionSnapshot) => void,
   events: EventTarget = document,
+  projectId: () => string | undefined = () => getZitadelConfig()?.projectId,
 ): () => void {
   let watchers = watched.get(store);
   if (!watchers) {
@@ -135,7 +165,7 @@ export function watchSessionTransition(
   set.add(entry);
   if (mine.stop === null) {
     const leaving = (event: Event): void => {
-      if (event.target !== events || mine.gate !== "signed-in") {
+      if (mine.gate !== "signed-in" || !ownsSignOut(event.target, events, projectId())) {
         return;
       }
       mine.ended = mine.userId;
@@ -145,9 +175,14 @@ export function watchSessionTransition(
     };
     const completing = (): void => {
       mine.completed = mine.gate === null;
+      mine.ended = null;
+    };
+    const changed = (): void => {
+      mine.ended = null;
     };
     events.addEventListener("zitadel-signout", leaving);
     events.addEventListener("zitadel-flow-complete", completing);
+    events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, changed);
     const unsubscribe = store.subscribe((snapshot) => {
       const gate = sessionGate(snapshot);
       if (gate === null) {
@@ -177,6 +212,7 @@ export function watchSessionTransition(
     mine.stop = () => {
       events.removeEventListener("zitadel-signout", leaving);
       events.removeEventListener("zitadel-flow-complete", completing);
+      events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, changed);
       unsubscribe();
       mine.stop = null;
       mine.gate = null;
