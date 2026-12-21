@@ -169,7 +169,10 @@ export function describeRouteGuards<Fixtures extends object>(
       ["an accountName with a control character", { accountName: "ada\n@example.com" }],
     ])("refuse %s and navigate nowhere", async (_name, options) => {
       await answeredWith(false);
-      const visit = await glue.open([{ path: "/login" }, { path: "/profile", signedIn: options }]);
+      const visit = await glue.open([
+        { path: "/login" },
+        { path: "/profile", signedIn: { ...options } as never },
+      ]);
 
       expect(await visit("/profile")).toMatchObject({
         path: "/start",
