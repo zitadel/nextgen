@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetDescription } from "@/components/ui/sheet";
 import { formatClockTime, formatEventTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
-import type { EventTimeline } from "../api";
+import type { EventTimeline } from "@/features/events/api";
 import {
   around,
   eventFields,
@@ -24,8 +24,8 @@ import {
   type ProjectEvent,
   type EventsSearch,
   sharing,
-} from "../model";
-import { useNamesOf } from "../use-user-names";
+} from "@/features/events/model";
+import { useNamesOf } from "@/features/events/use-user-names";
 import { OutcomeBadge, UserName } from "./event-people";
 import { EventSubject } from "./event-subject";
 

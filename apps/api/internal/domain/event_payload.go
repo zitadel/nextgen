@@ -141,8 +141,9 @@ type AuthTokenIssuedPayload struct {
 // set ended a person's personal access tokens (ADR 095 §3) it says so: one
 // event stands for all of them, and names how many.
 type AuthTokenRevokedPayload struct {
-	// Reason is why the tokens ended: "password_set", "apps_disconnected",
-	// "app_disconnected", "admin_revoked", "client_revoked" or "user_deleted".
+	// Reason is why the tokens ended: "password_set", "passkey_removed",
+	// "apps_disconnected", "app_disconnected", "admin_revoked",
+	// "client_revoked" or "user_deleted".
 	Reason string `json:"reason,omitempty"`
 	// Type is the kind of token that ended: "personal_access_token".
 	Type string `json:"type,omitempty"`
@@ -153,6 +154,14 @@ type AuthTokenRevokedPayload struct {
 // AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
 // person's personal access tokens when their password is set.
 const AuthTokenRevokedReasonPasswordSet = "password_set"
+
+// AuthTokenRevokedReasonIdentityUnlinked is the reason of the event that ends
+// a person's personal access tokens when they unlink a provider account.
+const AuthTokenRevokedReasonIdentityUnlinked = "identity_unlinked"
+
+// AuthTokenRevokedReasonPasskeyRemoved is the reason of the event that ends
+// a person's personal access tokens when they remove a passkey.
+const AuthTokenRevokedReasonPasskeyRemoved = "passkey_removed"
 
 // AuthTokenRevokedReasonAppsDisconnected is the reason of the event that
 // ends a person's refresh grants when they disconnect every app at once.
@@ -599,7 +608,7 @@ type AuthFactorPayload struct {
 	FactorID string `json:"factor_id,omitempty"`
 }
 
-// IDPConnectionPayload is shared by idp.created (snapshot) and idp.updated
+// IDPConnectionPayload is shared by connection.created (snapshot) and connection.updated
 // (delta). revision_id is on both: it is the revision the write appended, a
 // secondary id, since entity_id is the connection. The document body stays
 // out, so client_secret references and endpoints never reach the audit trail.
@@ -615,7 +624,7 @@ type IDPConnectionPayload struct {
 }
 
 // IDPIdentityLinkCreatedPayload is the create snapshot for
-// idp.identity_link.created. The link id is the event's entity_id; the
+// connection.identity_link.created. The link id is the event's entity_id; the
 // connection and user ids are secondary ids. The provider's subject is never
 // included: it identifies the person at the provider.
 type IDPIdentityLinkCreatedPayload struct {
@@ -623,7 +632,15 @@ type IDPIdentityLinkCreatedPayload struct {
 	UserID       string `json:"user_id"`
 }
 
-// IDPConnectionPayloadSnapshot is the allowlisted create snapshot for idp.created.
+// IDPIdentityLinkDeletedPayload is the snapshot for connection.identity_link.deleted.
+// The link id is the event's entity_id; the connection and user ids are
+// secondary ids. The provider's subject is never included.
+type IDPIdentityLinkDeletedPayload struct {
+	ConnectionID string `json:"connection_id"`
+	UserID       string `json:"user_id"`
+}
+
+// IDPConnectionPayloadSnapshot is the allowlisted create snapshot for connection.created.
 func IDPConnectionPayloadSnapshot(connection *IDPConnection) (IDPConnectionPayload, error) {
 	doc, err := ParseIDPConnectionDocument(connection.Document)
 	if err != nil {
@@ -641,7 +658,7 @@ func IDPConnectionPayloadSnapshot(connection *IDPConnection) (IDPConnectionPaylo
 	return payload, nil
 }
 
-// IDPConnectionPayloadDelta is the idp.updated payload: the new revision id,
+// IDPConnectionPayloadDelta is the connection.updated payload: the new revision id,
 // plus display_name and template when they differ from previous. Slug and
 // protocol are fixed for the life of the connection, so they never change.
 func IDPConnectionPayloadDelta(previous, next *IDPConnection) (IDPConnectionPayload, error) {
@@ -715,7 +732,7 @@ type AuthzDelegationCreatedPayload struct {
 	Resource  string         `json:"resource"`
 	Scopes    []string       `json:"scopes"`
 	Issuer    string         `json:"issuer"`
-	IDPID     string         `json:"idp_id"`
+	IDPID     string         `json:"connection_id"`
 	ExpiresAt time.Time      `json:"expires_at"`
 }
 
@@ -728,5 +745,5 @@ type AuthzDelegationRevokedPayload struct {
 	ClientID string `json:"client_id"`
 	Grantor  string `json:"grantor"`
 	Issuer   string `json:"issuer"`
-	IDPID    string `json:"idp_id"`
+	IDPID    string `json:"connection_id"`
 }

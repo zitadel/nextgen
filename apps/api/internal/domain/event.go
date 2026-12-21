@@ -181,10 +181,11 @@ const (
 	EventTypeApplicationUpdated             EventType = "application.updated"
 	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
-	EventTypeIDPCreated EventType = "idp.created"
-	EventTypeIDPUpdated EventType = "idp.updated"
+	EventTypeIDPCreated EventType = "connection.created"
+	EventTypeIDPUpdated EventType = "connection.updated"
 
-	EventTypeIDPIdentityLinkCreated EventType = "idp.identity_link.created"
+	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
+	EventTypeIDPIdentityLinkDeleted EventType = "connection.identity_link.deleted"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
@@ -206,6 +207,8 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
+	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).

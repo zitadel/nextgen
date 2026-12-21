@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # One of the hosted cloud's Next.js apps (cloud-functions, docs, website) as
 # a sidecar of a Cloud Run preview (.github/workflows/cloud-preview.yml):
 # the app's standalone server (`next build` with NEXT_OUTPUT=standalone),
@@ -11,7 +9,8 @@
 # routes. On all interfaces: Cloud Run's startup probe connects to the
 # container's address, not to localhost. Only the router's port takes
 # requests from outside the instance.
-FROM node:24-slim
+# Google's mirror of the official Docker Hub image, pulled without signing in.
+FROM mirror.gcr.io/library/node:24-slim
 
 ARG APP
 ENV APP=${APP} \

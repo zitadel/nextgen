@@ -201,6 +201,14 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 
 	resp := h.buildFlowResponse(ctx, result, false)
+	// Only the response that starts the flow carries the hint: a page that
+	// comes back to the flow, after a refused or failed sign-in, offers the
+	// usual choice instead of sending the person to the provider again.
+	if startReq.AuthRequest != nil && result.Step != nil {
+		if id := ssoHintFor(startReq.AuthRequest.IDPHint, result.Step.SSOProviders); id != "" {
+			resp.Step.SSOHint = api.NewOptString(id)
+		}
+	}
 	return &api.FlowResponseHeaders{
 		SetCookie:    startFlowSetCookies(ctx, result.State.ID, cookieValue),
 		CacheControl: api.NewOptString(sessionStateCacheControl),
@@ -749,6 +757,30 @@ func toFlowStepActions(actions []flowengine.StepAction) []api.FlowStepAction {
 		}
 	}
 	return out
+}
+
+// ssoHintFor is the id of the provider among a step's that an authorization
+// request's hint names: the one whose id is the hint, else the one whose
+// catalog template is, so `idp_hint=claude` finds a Claude connection under
+// any slug. Two providers of that template leave the choice to the person,
+// and so does a hint the step offers no provider for.
+func ssoHintFor(hint string, providers []domain.FlowSSOProvider) string {
+	if hint == "" {
+		return ""
+	}
+	byTemplate := ""
+	for _, p := range providers {
+		if p.ID == hint {
+			return p.ID
+		}
+		if p.Template == hint {
+			if byTemplate != "" {
+				return ""
+			}
+			byTemplate = p.ID
+		}
+	}
+	return byTemplate
 }
 
 func toFlowStepSSOProviders(providers []domain.FlowSSOProvider) []api.SSOProvider {

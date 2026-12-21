@@ -507,13 +507,23 @@ describe("Operation.all", () => {
   it("finds an operation by a word of its id, path, summary or tag, in any case", () => {
     expect(Operation.all({ filter: "PASSKEY" }).map((operation) => operation.id)).toEqual([
       "listUserPasskeys",
+      "deleteUserPasskey",
       "createUserPasskeyRegistration",
       "completeUserPasskeyRegistration",
       "listMyPasskeys",
+      "deleteMyPasskey",
+      "updateMyPasskey",
+      "createMyPasskeyRegistration",
+      "completeMyPasskeyRegistration",
       "listPlatformUserPasskeys",
+      "deletePlatformUserPasskey",
       "createPlatformUserPasskeyRegistration",
       "completePlatformUserPasskeyRegistration",
       "listMyPlatformPasskeys",
+      "deleteMyPlatformPasskey",
+      "updateMyPlatformPasskey",
+      "createMyPlatformPasskeyRegistration",
+      "completeMyPlatformPasskeyRegistration",
     ]);
   });
 

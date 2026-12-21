@@ -55,7 +55,7 @@ export async function askConnectionEndpoints(
   // accepts a connection that names every endpoint or none at all
   // (`requireAllOrNoEndpoints`): naming two of the four it needs -- it also
   // wants `jwks_uri`, and `userinfo_endpoint` unless id_token mapping is on --
-  // is rejected as `idp.endpoints_partial`. Asking for four URLs to satisfy
+  // is rejected as `conn.endpoints_partial`. Asking for four URLs to satisfy
   // that would be a worse question than asking for none, and a stand-in
   // serves its own discovery document just as the vendor does.
   // Validated against the connection contract rather than merely parsed: `new

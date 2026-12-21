@@ -35,7 +35,7 @@ const ssoCallbackSlug = "google"
 func ssoCallbackPending() *domain.SSOStatePayload {
 	return &domain.SSOStatePayload{
 		ProviderSlug:         ssoCallbackSlug,
-		ConnectionRevisionID: "idprev_1",
+		ConnectionRevisionID: "connrev_1",
 		RedirectURI:          "https://auth.example.com/__nextgen/idp/google/callback",
 		OIDCNonce:            "the-nonce",
 		ReturnTarget:         "https://app.example.com/login?flow=flow-1",
@@ -137,8 +137,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "an iss that is not the connection's issuer stores the failed key without a token request",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code", Issuer: "https://evil.example.test"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: revisionDoc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: revisionDoc}, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -150,8 +150,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a provider error with a foreign iss stores the failed key",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Error: "access_denied", Issuer: "https://evil.example.test"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: revisionDoc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: revisionDoc}, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOAuthorizationFailed,
@@ -160,8 +160,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a provider error with the connection's iss is read as usual",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Error: "access_denied", Issuer: "https://accounts.example.test"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: revisionDoc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: revisionDoc}, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled},
 			wantEvent:  domain.EventTypeAuthSSOAuthorizationFailed,
@@ -172,7 +172,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a provider error whose revision cannot be read for the iss check is read as usual",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Error: "access_denied", Issuer: "https://accounts.example.test"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").Return(nil, domain.ErrIDPConnectionNotFound())
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").Return(nil, domain.ErrIDPConnectionNotFound())
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled},
 			wantEvent:  domain.EventTypeAuthSSOAuthorizationFailed,
@@ -181,7 +181,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a code whose revision cannot be read for the iss check stores the failed key",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code", Issuer: "https://accounts.example.test"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").Return(nil, domain.ErrIDPConnectionNotFound())
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").Return(nil, domain.ErrIDPConnectionNotFound())
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -190,7 +190,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a vanished revision stores the failed key",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").Return(nil, domain.ErrIDPConnectionNotFound())
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").Return(nil, domain.ErrIDPConnectionNotFound())
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -199,8 +199,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a missing client_secret variable stores the failed key without a token request",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: revisionDoc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: revisionDoc}, nil)
 			},
 			variables: func(m *servicemocks.MockVariableService) {
 				set, err := domain.NewVariableSet("proj-1", nil)
@@ -214,8 +214,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a client_secret variable not marked secret stores the failed key without a token request",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: revisionDoc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: revisionDoc}, nil)
 			},
 			variables: func(m *servicemocks.MockVariableService) {
 				set, err := domain.NewVariableSet("proj-1", []*domain.Variable{{Name: "GOOGLE_SECRET", Value: "plain", IsSecret: false}})
@@ -230,8 +230,8 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
 				doc := bytes.Replace(revisionDoc, []byte(`"${{ GOOGLE_SECRET }}"`), []byte(`"pasted-secret"`), 1)
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-					Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: doc}, nil)
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+					Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: doc}, nil)
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -240,7 +240,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "an internal failure stores the failed key",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").Return(nil, domain.ErrInternal(errors.New("db down")))
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").Return(nil, domain.ErrInternal(errors.New("db down")))
 			},
 			wantResult: &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
 			wantEvent:  domain.EventTypeAuthSSOExchangeFailed,
@@ -257,7 +257,7 @@ func TestFlowSSOCallback_Process(t *testing.T) {
 			name: "a failed write of the failed key passes through",
 			in:   service.FlowSSOCallbackInput{ConnectionSlug: ssoCallbackSlug, State: ssoCallbackState, Code: "the-code"},
 			connections: func(m *servicemocks.MockIDPConnectionService) {
-				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").Return(nil, domain.ErrInternal(errors.New("db down")))
+				m.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").Return(nil, domain.ErrInternal(errors.New("db down")))
 			},
 			setResultErrs: []error{domain.ErrUnavailable()},
 			wantErr:       domain.ErrUnavailable(),
@@ -316,8 +316,8 @@ func TestFlowSSOCallback_Process_ReturnsTheFailure(t *testing.T) {
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	// A literal client_secret fails before any request.
 	doc := bytes.Replace(ssoConnectionDocument(false), []byte(`"${{ GOOGLE_SECRET }}"`), []byte(`"pasted-secret"`), 1)
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-		Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: doc}, nil)
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+		Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: doc}, nil)
 	attempts := &fakeAuthAttempts{consumeCheck: &domain.SSOCallbackCheck{Pending: ssoCallbackPending()}}
 	svc := service.NewFlowSSOCallback(connections, attempts, servicemocks.NewMockKeyService(ctrl), servicemocks.NewMockVariableService(ctrl), &http.Client{Transport: tripwireTransport{t}})
 
@@ -339,8 +339,8 @@ func TestFlowSSOCallback_Process_ReturnsTheFailureWhenStoringItFails(t *testing.
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
 	doc := bytes.Replace(ssoConnectionDocument(false), []byte(`"${{ GOOGLE_SECRET }}"`), []byte(`"pasted-secret"`), 1)
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-		Return(&domain.IDPConnection{Slug: "google", RevisionID: "idprev_1", Document: doc}, nil)
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+		Return(&domain.IDPConnection{Slug: "google", RevisionID: "connrev_1", Document: doc}, nil)
 	storeErr := errors.New("store down")
 	attempts := &fakeAuthAttempts{consumeCheck: &domain.SSOCallbackCheck{Pending: ssoCallbackPending()}, setResultErrs: []error{storeErr}}
 	svc := service.NewFlowSSOCallback(connections, attempts, servicemocks.NewMockKeyService(ctrl), servicemocks.NewMockVariableService(ctrl), &http.Client{Transport: tripwireTransport{t}})
@@ -493,8 +493,8 @@ func TestFlowSSOCallback_Process_StoresTheIdentity(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			doc, issuer := ssoCallbackProvider(t)
 			connections := servicemocks.NewMockIDPConnectionService(ctrl)
-			connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-				Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: doc}, nil)
+			connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+				Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: doc}, nil)
 			const keyID = "key-1"
 			ciphertext, err := testCrypter(keyID).Encrypt(`"secret-1"`)
 			require.NoError(t, err)
@@ -526,7 +526,7 @@ func TestFlowSSOCallback_Process_StoresTheIdentity(t *testing.T) {
 			assert.Equal(t, tt.wantEvent, attempts.setResultEvent)
 			if tt.wantErrorKey == "" {
 				assert.Equal(t, "user-1", attempts.setResult.Subject)
-				assert.Equal(t, "idprev_1", attempts.setResult.ConnectionRevisionID)
+				assert.Equal(t, "connrev_1", attempts.setResult.ConnectionRevisionID)
 			}
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -551,8 +551,8 @@ func TestFlowSSOCallback_FrozenSecret(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	doc, _ := ssoCallbackProvider(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: doc}, nil)
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: doc}, nil)
 	variables := servicemocks.NewMockVariableService(ctrl)
 	variables.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").Return(set, nil)
 	keys := servicemocks.NewMockKeyService(ctrl)
@@ -577,8 +577,8 @@ func TestFlowSSOCallback_SealedDeploymentWithoutVariablesFailsTheStep(t *testing
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	connections := servicemocks.NewMockIDPConnectionService(ctrl)
-	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "idprev_1").
-		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "idprev_1", Document: ssoConnectionDocument(false)}, nil)
+	connections.EXPECT().GetRevision(gomock.Any(), "proj-1", "connrev_1").
+		Return(&domain.IDPConnection{Slug: ssoCallbackSlug, RevisionID: "connrev_1", Document: ssoConnectionDocument(false)}, nil)
 	variables := servicemocks.NewMockVariableService(ctrl)
 	variables.EXPECT().GetDeploymentVariables(gomock.Any(), "proj-1", "dep_1").
 		Return(nil, errors.New("deployment has no frozen variables"))

@@ -102,7 +102,7 @@ func newSSOProviderStub(t *testing.T) *ssoProviderStub {
 
 // connection is the stub's connection document: static endpoints, both client
 // values resolved from project variables.
-func (s *ssoProviderStub) connection() api.IdpConnection {
+func (s *ssoProviderStub) connection() api.Connection {
 	conn := helpers.OIDCConnection("google")
 	oidcConn := conn.Oidc.Value
 	oidcConn.Issuer = s.srv.URL
@@ -112,7 +112,7 @@ func (s *ssoProviderStub) connection() api.IdpConnection {
 	oidcConn.TokenEndpoint = api.NewOptString(s.srv.URL + "/token")
 	oidcConn.UserinfoEndpoint = api.NewOptString(s.srv.URL + "/userinfo")
 	oidcConn.JwksURI = api.NewOptString(s.srv.URL + "/keys")
-	conn.Oidc = api.NewOptIdpConnectionOidc(oidcConn)
+	conn.Oidc = api.NewOptConnectionOidc(oidcConn)
 	return conn
 }
 

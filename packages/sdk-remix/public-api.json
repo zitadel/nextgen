@@ -1,0 +1,78 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelAuthResult",
+        "ZitadelAuthState",
+        "ZitadelClientAuthResult",
+        "ZitadelUnauthState",
+        "ZitadelAuthSession",
+        "ZitadelConfig",
+        "ZitadelMiddlewareOptions",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
+        "ZitadelProject",
+        "configureZitadel",
+        "createZitadelMiddleware",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "getApi",
+        "getAuth",
+        "getZitadelConfig"
+      ]
+    },
+    "./server": {
+      "source": "src/server.ts",
+      "kind": "server",
+      "handler": {
+        "name": "createZitadelMiddleware",
+        "why": "Remix calls this layer middleware: it is the function a Remix app composes into its request handler, and the name ends in Middleware. It is a factory, called once to return the middleware, so it starts with create."
+      },
+      "authReader": {
+        "name": "getAuth",
+        "why": "Takes the framework's own request context and returns the verified result that the handler stored on it. It reads and never creates, so it is called getAuth, and it is synchronous because the framework has already handed over the context."
+      },
+      "extras": [
+        "ZitadelMiddleware",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
+        "ensureAuthenticated",
+        "ensureUnauthenticated"
+      ]
+    },
+    "./client": {
+      "source": "src/client.ts",
+      "kind": "client",
+      "extras": []
+    },
+    "./components": {
+      "source": "src/components.ts",
+      "kind": "widgets",
+      "extras": [
+        "ZitadelRemixHandle",
+        "businessLocales",
+        "configureZitadel",
+        "useMyAccessTokens",
+        "useMyConsents",
+        "useMyIdentityLinks",
+        "useMyPasskeys",
+        "useMyPasswordState",
+        "useMyProfile",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyTeams",
+        "useMyUserSchema"
+      ],
+      "session": {
+        "name": "useSession",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading session.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading user.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      }
+    }
+  }
+}

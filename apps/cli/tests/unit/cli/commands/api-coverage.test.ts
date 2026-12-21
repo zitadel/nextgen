@@ -72,6 +72,11 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
+  deleteMyIdentityLink: "the end user's own linked account, on their own session cookie",
+  deleteMyPasskey: "the end user's own passkey, on their own session cookie",
+  updateMyPasskey: "the end user's own passkey, renamed on their own session cookie",
+  createMyPasskeyRegistration: "the end user's own passkey, added on their own session cookie",
+  completeMyPasskeyRegistration: "the end user's own passkey, added on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   listResidencies:
@@ -146,19 +151,19 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // ADR 063's revision routes. The CLI has no grammar for a sub-resource
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
-  listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
+  listConnectionRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
   // Declared applications are written under `.zitadel/applications/` by
   // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
   // not call `publishApplication`.
   publishApplication:
     "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
   getApplicationRevision:
-    "reads one revision by revision id; same grammar question as `listIdpRevisions`",
+    "reads one revision by revision id; same grammar question as `listConnectionRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
   publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the release bundle",
-  listPolicyRevisions: "sub-resource listing; same grammar question as `listIdpRevisions`",
+  listPolicyRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
   getPolicyRevision: "reads one revision by revision id; same shape question as above",
-  getIdpRevision: "reads one revision by revision id; same shape question as above",
+  getConnectionRevision: "reads one revision by revision id; same shape question as above",
   evaluatePolicy:
     "a dry run `policy test` sends per case from commands/policy/test.ts; no registry verb evaluates",
 
@@ -169,6 +174,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  deleteUserPasskey:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   revokeUserConsents:
     "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:

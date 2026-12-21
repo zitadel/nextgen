@@ -27,7 +27,7 @@ describe("sso/connection-resolves", () => {
         file: SCHEMA_PATH,
         slug: "acme",
         message:
-          'sso.providers lists "acme" but there is no connection file with that slug under .zitadel/idps/. Add the file, or remove "acme" from sso.providers.',
+          'sso.providers lists "acme" but there is no connection file with that slug under .zitadel/connections/. Add the file, or remove "acme" from sso.providers.',
       },
     ]);
   });

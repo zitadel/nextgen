@@ -18,6 +18,8 @@ import (
 // package that emits it. Update when wiring a new producer or narrowing the
 // catalog. Path A (request.api) is owned by this audit package middleware.
 var livePathBProducers = map[domain.EventType]string{
+	domain.EventTypeAuthFactorPasskeyRemoved:       "internal/service",
+	domain.EventTypeAuthFactorPasskeyRenamed:       "internal/service",
 	domain.EventTypeProjectCreated:                 "internal/service",
 	domain.EventTypeProjectUpdated:                 "internal/service",
 	domain.EventTypeProjectDeleted:                 "internal/service",
@@ -70,6 +72,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeIDPCreated:                     "internal/service",
 	domain.EventTypeIDPUpdated:                     "internal/service",
 	domain.EventTypeIDPIdentityLinkCreated:         "internal/service",
+	domain.EventTypeIDPIdentityLinkDeleted:         "internal/service",
 	domain.EventTypeDeploymentCreated:              "internal/service",
 	domain.EventTypeOriginAdded:                    "internal/service",
 	domain.EventTypeOriginRemoved:                  "internal/service",

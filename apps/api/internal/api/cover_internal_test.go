@@ -83,6 +83,37 @@ func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
 	}
 }
 
+// TestDeleteUserPasskeyNeedsAPlatformAdminsOwnSession holds ADR 098 §3 for
+// deleteUserPasskey: on the platform project a platform admin removes a
+// passkey, their own included, only from their own recent console session.
+func TestDeleteUserPasskeyNeedsAPlatformAdminsOwnSession(t *testing.T) {
+	t.Parallel()
+	scope := ScopeContext{
+		ProjectID:         contractTarget,
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       "user_platform_admin",
+		PlatformProjectID: contractTarget,
+	}
+	for name, target := range map[string]string{
+		"another user":      "user_target",
+		"their own account": scope.PrincipalID,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newGateFixture(t, true, true)
+			f.handler.platformProjectID = contractTarget
+			f.stmts.operator = true
+			f.stmts.rsi[target] = domain.ResourceScope{ResourceID: target, ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
+			row := soleGateRow(t, "DeleteUserPasskey")
+
+			err := callOperation(t, f.handler, "DeleteUserPasskey", buildArgs(t, row, gateCall{project: contractTarget, id: target}), scope, nil)
+
+			require.ErrorIs(t, err, domain.ErrRecentSignInRequired())
+			f.assertNoFakeReached(t)
+		})
+	}
+}
+
 // TestPlatformProjectUsersArePlatformAdminsOnly holds ADR 094 §4 on the reserved
 // platform project: another user there is a customer account, so writing
 // their credentials, identifiers or deletion is an operator's alone, an

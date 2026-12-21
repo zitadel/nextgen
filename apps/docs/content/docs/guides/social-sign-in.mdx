@@ -1,14 +1,14 @@
 ---
 title: Add social sign-in
 description:
-  Let users sign in with Google or any OpenID Connect provider, set up with the
-  zitadel CLI.
+  Let users sign in with Google, Claude, ChatGPT or any OpenID Connect provider,
+  set up with the zitadel CLI.
 ---
 
 A social sign-in provider, such as "Sign in with Google", is one more sign-in
 method on a user schema. The provider is an identity provider (IdP): a service
 that signs the user in for you, here over OpenID Connect (OIDC).
-`auth-method sso enable` writes the connection, turns it on in the schema and
+`connection add` writes the connection, turns it on in the schema and
 login flow, and stores the provider's credentials on the project. `deploy` then
 publishes it.
 
@@ -29,7 +29,7 @@ To check the first two, run `npx @zitadel/cli@latest doctor` and
 
 Create an OAuth client at the provider. For Google, that is a "Web application"
 client in the Google Cloud console. Keep its client ID and client secret. These
-are the credentials `sso enable` asks for.
+are the credentials `connection add` asks for.
 
 In a new Google Cloud project, Google asks for the OAuth consent screen before
 it lets you create the client:
@@ -69,14 +69,14 @@ characters) and keeps the callback URI it had:
 `<app origin>/__nextgen/idp/<slug>/callback`.
 
 Register it with the provider exactly as written. A URI from another connection
-doesn't work. In a terminal, `sso enable` prints the callback URI and where to
+doesn't work. In a terminal, `connection add` prints the callback URI and where to
 create the client before it asks for the credentials. Its JSON result carries
 the same value as `callback_uri`.
 
 ## Enable Google
 
 ```sh
-npx @zitadel/cli@latest auth-method sso enable --provider google
+npx @zitadel/cli@latest connection add google
 ```
 
 The command prompts for the client ID and the client secret. In a script or an
@@ -84,7 +84,7 @@ agent, pass the client ID as a flag and pipe the secret in on stdin. The secret
 never goes in a flag:
 
 ```sh
-npx @zitadel/cli@latest auth-method sso enable --provider google \
+npx @zitadel/cli@latest connection add google \
   --client-id 1234-abc.apps.googleusercontent.com \
   --non-interactive --json < secret.txt
 ```
@@ -101,7 +101,7 @@ reached the project (`stored`, `deferred` or `failed`):
   "connection": {
     "action": "create",
     "slug": "google",
-    "file": ".zitadel/idps/google.json",
+    "file": ".zitadel/connections/google.json",
     "claim_mapping": { "email": "email" },
     "verified_claims": { "email": "email_verified" },
     "scopes": ["openid", "profile", "email"],
@@ -118,7 +118,7 @@ reached the project (`stored`, `deferred` or `failed`):
 
 ## Deploy the connection
 
-`sso enable` changes local files only, apart from storing the credentials. The
+`connection add` changes local files only, apart from storing the credentials. The
 provider is configured, not live, until you deploy
 ([Deploy](/docs/guides/deploy)):
 
@@ -127,7 +127,7 @@ npx @zitadel/cli@latest deploy --dry-run
 npx @zitadel/cli@latest deploy
 ```
 
-`--dry-run` prints the diff of the files `sso enable` wrote, and `deploy` prints
+`--dry-run` prints the diff of the files `connection add` wrote, and `deploy` prints
 `Release sha256:<digest> is now live on <origin>`, with the first 12 digits of the digest. Only deploy once the provider's OAuth client exists.
 Reload the app: the sign-in, registration and password steps show a "Continue
 with Google" button.
@@ -183,11 +183,11 @@ scope, such as a `groups` scope. Add each such scope to `oidc.scopes`.
 Claims fill a user at registration only. A user who signed in before keeps their
 attributes, whatever the provider returns on a later sign-in.
 
-`sso enable` prints which claim fills each user attribute, which attributes no
+`connection add` prints which claim fills each user attribute, which attributes no
 claim fills and which schemas sign in through the connection. With `--json` the
 same is in `data.connection` as `claim_mapping`, `verified_claims`, `scopes`,
 `unmapped` and `used_by`. If the provider returns other claims, edit
-`claim_mapping` in the connection file, then deploy. `sso enable` warns when
+`claim_mapping` in the connection file, then deploy. `connection add` warns when
 the user schema defines none of the properties the connection maps by default.
 The file then has no `claim_mapping`, and no sign-in can fill a user. Add the
 properties your provider returns.
@@ -204,7 +204,7 @@ This example fills a new property `staffNumber` from a claim the provider calls
    "staffNumber": { "type": "string" }
    ```
 
-2. Add the mapping to `claim_mapping` in `.zitadel/idps/<slug>.json`. The key is
+2. Add the mapping to `claim_mapping` in `.zitadel/connections/<slug>.json`. The key is
    the property, the value the claim:
 
    ```json
@@ -218,7 +218,7 @@ This example fills a new property `staffNumber` from a claim the provider calls
 
    ```
    Error: Configuration validation failed (1 issue):
-     - .zitadel/idps/<slug>.json: claim_mapping target "staffNumber" is not a property of any schema that lists "<slug>" in sso.providers. Fix the name, or remove the row. (E_VALIDATION)
+     - .zitadel/connections/<slug>.json: claim_mapping target "staffNumber" is not a property of any schema that lists "<slug>" in sso.providers. Fix the name, or remove the row. (E_VALIDATION)
    ```
 
    Make the key in `claim_mapping` match a property of the schema, then run
@@ -237,13 +237,64 @@ This example fills a new property `staffNumber` from a claim the provider calls
    The step shows only its own fields: a required property that the provider
    omits and the step does not list fails the sign-in.
 
+## Sign in with Claude or ChatGPT
+
+The CLI also knows Claude and ChatGPT by name. Both sign people in with OpenID
+Connect, so the steps are the ones for Google with another provider:
+
+```sh
+npx @zitadel/cli@latest connection add claude
+npx @zitadel/cli@latest connection add chatgpt
+```
+
+- **Claude.** Register an app with "Sign in with Claude for individuals" in the
+  Claude Console, in an organization on the Claude API
+  ([Anthropic's setup guide](https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude-setup)).
+  Create a client secret on its Client authentication tab and add the
+  callback URI, with its port, on its Settings tab. A new app is in testing:
+  only its test users can sign in, up to ten. Publishing it needs Anthropic's
+  review and a DNS record that proves your domain. Use one app for every
+  environment: Claude gives the same person a different `sub` in each app, so
+  a second app makes a second account. The connection reads the claims from
+  the ID token (`id_token_mapping`), because Claude has no userinfo endpoint,
+  and sends the secret in the request body (`client_secret_post`), the only
+  way Claude's token endpoint reads it. Claude has no given or family name, so
+  only `email` is mapped.
+- **ChatGPT.** OpenAI gives client IDs (`oaiapp_…`) to the partners admitted to
+  its trial
+  ([request a client ID](https://developers.openai.com/siwc/request-client-id)).
+  Register one callback URI for each environment.
+
+Until Zitadel ships their marks, the buttons read "Continue with Claude" and
+"Continue with ChatGPT" without a logo.
+
+### Let people sign up from a Claude or ChatGPT connector
+
+When your MCP server signs people in through this project's OAuth
+authorization server
+([Turn on the OAuth authorization server](/docs/guides/enable-oauth)) and is
+listed in Claude or ChatGPT, a person who adds it can choose Continue with Claude or Continue with
+ChatGPT there. Claude then adds `idp_hint=claude` to the authorization request,
+and ChatGPT adds `target_flow=chatgpt_siwc`. With a `claude` or `chatgpt`
+connection on the step, the login page starts that sign-in at once, without
+showing the choice. `idp_hint` may also name any connection by its slug.
+
+- The page follows the hint once for each authorization request. A person who
+  comes back from the provider, after cancelling or a failure, sees the usual
+  choice.
+- The hint only picks the button. The provider's own sign-in still runs, and
+  so does your consent step whenever the client needs it, which for Claude or
+  ChatGPT is always on first use, as Anthropic and OpenAI require.
+- Anthropic turns the Continue with Claude dialog on for your listing after you
+  test it. OpenAI's needs its partnership team.
+
 ## Connect any other OpenID Connect provider
 
-`--provider custom` connects any provider that publishes OIDC discovery
+`connection add oidc` connects any provider that publishes OIDC discovery
 (`<issuer>/.well-known/openid-configuration`):
 
 ```sh
-npx @zitadel/cli@latest auth-method sso enable --provider custom \
+npx @zitadel/cli@latest connection add oidc \
   --slug acme-sso --display-name 'Acme SSO' \
   --issuer https://sso.acme.example \
   --scopes 'openid profile email groups' \
@@ -263,7 +314,7 @@ example `ACME_SSO_CLIENT_ID`.
 
 ## What the command writes
 
-- **`.zitadel/idps/<slug>.json`**, the connection: protocol, issuer, scopes,
+- **`.zitadel/connections/<slug>.json`**, the connection: protocol, issuer, scopes,
   claim mapping, and the credentials as references, `${{ GOOGLE_CLIENT_ID }}`
   and `${{ GOOGLE_CLIENT_SECRET }}`. The file holds no secret, so commit it.
 - **The user schema**, `.zitadel/schemas/<schema>.json`: the slug is added to
@@ -279,7 +330,7 @@ example `ACME_SSO_CLIENT_ID`.
   secret encrypted). They live on the project, not in `.env.local`: the server
   exchanges the code with the provider, so the app never needs the secret.
 
-The variables are the one thing `sso enable` publishes before `deploy`. When a
+The variables are the one thing `connection add` publishes before `deploy`. When a
 credential did not reach the project, for example because the secret was not
 piped in or the server refused it, `published` is `deferred` or `failed`. Then
 `next_commands` starts with the `variable set` command that stores it:
@@ -288,18 +339,18 @@ piped in or the server refused it, `published` is `deferred` or `failed`. Then
 npx @zitadel/cli@latest variable set GOOGLE_CLIENT_SECRET --secret < secret.txt
 ```
 
-To remove a provider, run `auth-method sso disable --provider google`. Name a
-custom one by its slug, as in `--provider acme-sso`. Then run `deploy --dry-run`
+To remove a provider, run `connection remove google`. Name a
+custom one by its slug, as in `connection remove acme-sso`. Then run `deploy --dry-run`
 and `deploy`.
 
 The command removes the provider from the user schema and its login flows. It
 keeps the rest and says so:
 
-- The connection file `.zitadel/idps/google.json` and the `GOOGLE_CLIENT_ID` and
-  `GOOGLE_CLIENT_SECRET` variables. Enabling the provider again then doesn't ask
+- The connection file `.zitadel/connections/google.json` and the `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET` variables. Adding the provider again then doesn't ask
   for its credentials.
 - The `register-sso` and `sso-conflict` steps. Other steps still route to them,
-  and enabling a provider again reuses them.
+  and adding a provider again reuses them.
 
 Every deploy still publishes the connection. Deleting a connection from the
 server isn't supported yet. The connection and the sign-ins linked to it stay
@@ -311,8 +362,8 @@ deploy is live, run `variable rm GOOGLE_CLIENT_ID` and
 release, and `deploy` then refuses the connection. Keep the file while another
 user schema or flow still offers the provider.
 
-Password and passkey sign-in are switched with `auth-method password` and
-`auth-method passkey`
+Password and passkey sign-in are switched with `sign-in password` and
+`sign-in passkey`
 ([Turn password and passkey sign-in on and off](/docs/guides/sign-in-methods)).
 
 ## Fields that can't change after the first deploy
@@ -345,7 +396,7 @@ allows them. `start` sets it to `localhost,127.0.0.0/8,::1/128` unless
 `.env.local`, `.env` or your shell already sets it. `data.runtime.env.injected`
 in `start --json` lists the variable.
 
-Two cases still can't reach the provider, and `sso enable` warns about both:
+Two cases still can't reach the provider, and `connection add` warns about both:
 
 - **The Docker runtime.** Inside the container, `localhost` is the container
   itself. Start the runtime with `zitadel start --runtime binary` instead.
@@ -354,7 +405,7 @@ Two cases still can't reach the provider, and `sso enable` warns about both:
 
 When the server can't reach the provider, the login only says "This sign-in
 provider is not available right now". `zitadel logs --level warn` then shows a
-`sso provider unavailable` warning with `idp.discovery_failed` and
+`sso provider unavailable` warning with `conn.discovery_failed` and
 `address is denied by 'localhost'`. After changing the variable in `.env.local`,
 stop the runtime and start it again: `start` alone keeps a running server as it
 is.
@@ -378,6 +429,7 @@ signs in with Google.
 
 ## Limits
 
-- **OpenID Connect only.** The CLI knows Google by name. Any other provider
-  needs `--provider custom` and an issuer with OIDC discovery. A plain OAuth 2.0
+- **OpenID Connect only.** The CLI knows Google, Claude and ChatGPT by name.
+  Any other provider
+  needs `connection add oidc` and an issuer with OIDC discovery. A plain OAuth 2.0
   provider, such as GitHub, can't be connected yet.

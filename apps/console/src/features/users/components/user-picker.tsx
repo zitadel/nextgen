@@ -3,8 +3,8 @@ import { useCallback } from "react";
 import { type PickerItem, SearchPicker } from "@/components/search-picker";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 
-import { fetchUsers } from "../api";
-import { toUserRow, userFilter } from "../list";
+import { fetchUsers } from "@/features/users/api";
+import { toUserRow, userFilter } from "@/features/users/list";
 
 const EMPTY = {
   loading: "Loading users…",

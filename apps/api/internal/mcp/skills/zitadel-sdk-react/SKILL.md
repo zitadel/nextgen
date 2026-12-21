@@ -74,9 +74,8 @@ export function ProfilePage() {
   the browser only: on a server and during hydration it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
-  in place updates every component by itself: the stock session and logout
-  components fire their sign-out event after the server cleared the session, and
-  the hook reads again on it. It does not read again on the flow-complete event,
+  in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
@@ -177,7 +176,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />
 ```
 
-When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates.
+When your callback for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates. Nothing waits for a `zitadel-signout` callback, because that event carries no `waitUntil`.
 
 ## Read these, don't guess
 
@@ -195,6 +194,9 @@ independently and a hardcoded API list here would drift.
 
 ## Gotchas
 
+- **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
+  visitors with `signedOut()`, both from `@zitadel/sdk-react`, as the route's `loader` (`clientLoader` in React Router's framework mode, with `clientLoader.hydrate = true` when the route has a server `loader`). In any other
+  app, do not write a guard of your own for this. Use path routing; hash routing is not supported.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.

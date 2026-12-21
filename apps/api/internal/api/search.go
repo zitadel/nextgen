@@ -32,7 +32,7 @@ var searchReadScopes = map[domain.SearchResultType]string{
 	domain.SearchResultTypeTeam:           "team.read",
 	domain.SearchResultTypeSchema:         "schema.read",
 	domain.SearchResultTypeFlowDefinition: "flow_definition.read",
-	domain.SearchResultTypeIDP:            "idp.read",
+	domain.SearchResultTypeIDP:            "connection.read",
 	domain.SearchResultTypeApplication:    "application.read",
 }
 

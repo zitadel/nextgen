@@ -11,11 +11,11 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite deploy/cloud/base/staging-routes.json and deploy/cells/urlmap.json")
+var update = flag.Bool("update", false, "rewrite deploy/cloud/base/routes.json and deploy/cells/urlmap.json")
 
-// stagingBackends is how staging runs vercel.json's services: one Cloud Run
-// service each, with the console embedded in the server.
-const stagingBackends = "server=server,console=server,cloud-functions=cloud-functions,docs=docs,website=website"
+// lbBackends is how staging and production run vercel.json's services: one
+// Cloud Run service each, with the console embedded in the server.
+const lbBackends = "server=server,console=server,cloud-functions=cloud-functions,docs=docs,website=website"
 
 // decide is where the URL map sends a path, in the load balancer's order:
 // the routes by priority, then the default service. It answers the backend,
@@ -85,7 +85,7 @@ func routerDecides(r *Router, backends map[string]string, path string) string {
 }
 
 func TestURLMapRoutesAsTheRouterDoes(t *testing.T) {
-	backends, err := parseBackends(stagingBackends)
+	backends, err := parseBackends(lbBackends)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,8 +127,8 @@ func TestURLMapRoutesAsTheRouterDoes(t *testing.T) {
 	}
 }
 
-func TestURLMapMatchesTheCommittedStagingRoutes(t *testing.T) {
-	backends, err := parseBackends(stagingBackends)
+func TestURLMapMatchesTheCommittedRoutes(t *testing.T) {
+	backends, err := parseBackends(lbBackends)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestURLMapMatchesTheCommittedStagingRoutes(t *testing.T) {
 	}
 	got = append(got, '\n')
 	_, file, _, _ := runtime.Caller(0)
-	golden := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "deploy", "cloud", "base", "staging-routes.json")
+	golden := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "deploy", "cloud", "base", "routes.json")
 	if *update {
 		if err := os.WriteFile(golden, got, 0o644); err != nil {
 			t.Fatal(err)
@@ -153,7 +153,7 @@ func TestURLMapMatchesTheCommittedStagingRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(got) != string(want) {
-		t.Fatalf("%s is out of date with vercel.json: run go test ./cmd/cloud-router -run TestURLMapMatchesTheCommittedStagingRoutes -update", golden)
+		t.Fatalf("%s is out of date with vercel.json: run go test ./cmd/cloud-router -run TestURLMapMatchesTheCommittedRoutes -update", golden)
 	}
 }
 

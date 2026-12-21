@@ -37,7 +37,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	// The document carries a reference; the engine fills it from the
 	// project's variables when it builds the authorize URL.
 	oidcConn.ClientID = "${{ GOOGLE_CLIENT_ID }}"
-	connection.Oidc = api.NewOptIdpConnectionOidc(oidcConn)
+	connection.Oidc = api.NewOptConnectionOidc(oidcConn)
 	created := f.create(t, connection)
 	varsResp, err := f.client.SetVariables(t.Context(), api.UpdateVariablesRequest{
 		"GOOGLE_CLIENT_ID": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("google-client")),
@@ -139,5 +139,5 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.NoError(t, err)
 	verifier, err := record.Pending.DecryptPKCEVerifier(crypter)
 	require.NoError(t, err)
-	require.Equal(t, oidc.NewSHACodeChallenge(verifier), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
+	require.Equal(t, oidc.NewSHACodeChallenge(verifier.Reveal()), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
 }

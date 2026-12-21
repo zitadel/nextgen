@@ -1,13 +1,13 @@
 import {
   afterNextRender,
-  computed,
   DestroyRef,
+  EnvironmentInjector,
   Injector,
   inject,
-  type Signal,
   signal,
 } from "@angular/core";
 import {
+  type ZitadelActionsOf,
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
@@ -16,15 +16,28 @@ import {
   type ZitadelResourceOptions,
   type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
-  type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
 
+import { ZITADEL_SESSION_STORE } from "../session-store.token.js";
+import { injectUserStore } from "../user-store.token.js";
+import { type BoundResource, boundResource, SharedResources } from "./shared-resources.js";
+
 /**
- * What the Angular binding returns: each snapshot field as a signal, and `refresh`.
+ * The resources whose store comes from the injector. Every other resource has the page's store.
  */
-type BoundResource<S> = {
-  readonly [K in keyof S]: Signal<S[K]>;
-} & ZitadelResourceRefresh<S>;
+const INJECTED_STORES: {
+  [K in ZitadelResourceKind]?: () => ZitadelBindableStore<
+    ZitadelResourceSnapshots[K],
+    ZitadelActionsOf<K>
+  >;
+} = {
+  session: () => {
+    return inject(ZITADEL_SESSION_STORE);
+  },
+  user: () => {
+    return injectUserStore();
+  },
+};
 
 /**
  * Whether the code runs inside an injection context, where the framework's hooks work.
@@ -47,15 +60,20 @@ function inInjectionContext(): boolean {
  * server's markup, and disconnects it when the injection context is destroyed. Angular renders again
  * after a late call too, so the binding always waits for that render.
  *
- * @param hook - The hook's name, for the guard's message.
+ * An environment injection context, such as a route guard, a resolver or a root service, outlives
+ * the call. Every call there gets that injector's one binding of the store, which is released when
+ * the injector is destroyed.
+ *
  * @param store - The store to bind, such as `sessionStore()`.
- * @returns The snapshot's fields as signals, and `refresh`.
+ * @returns The snapshot's fields as signals, `refresh`, and the actions of the store.
  */
-function bindStore<S extends object>(
-  hook: string,
-  store: ZitadelBindableStore<S>,
-): BoundResource<S> {
-  requireHookContext(hook, inInjectionContext());
+function bindStore<S extends object, A extends object>(
+  store: ZitadelBindableStore<S, A>,
+): BoundResource<S, A> {
+  const injector = inject(Injector);
+  if (injector instanceof EnvironmentInjector) {
+    return inject(SharedResources).bind(store, injector);
+  }
   const destroyRef = inject(DestroyRef);
   const lifecycle: ZitadelHookLifecycle = {
     mounted: false,
@@ -71,14 +89,7 @@ function bindStore<S extends object>(
   binding.attach(lifecycle, (snapshot) => {
     state.set(snapshot);
   });
-  const result = { refresh: binding.refresh } as BoundResource<S>;
-  for (const key of binding.fields) {
-    Object.defineProperty(result, key, {
-      enumerable: true,
-      value: computed(() => state()[key]),
-    });
-  }
-  return result;
+  return boundResource(state, binding.fields, binding.refresh, binding.actions);
 }
 
 /**
@@ -88,12 +99,14 @@ function bindStore<S extends object>(
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`, in the form this framework reads.
+ * @returns The resource's fields, `refresh` and its actions, in the form this framework reads.
  */
 export function bindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
-): BoundResource<ZitadelResourceSnapshots[K]> {
-  return bindStore(hook, resourceStore(kind, options));
+): BoundResource<ZitadelResourceSnapshots[K], ZitadelActionsOf<K>> {
+  requireHookContext(hook, inInjectionContext());
+  const injected = INJECTED_STORES[kind];
+  return bindStore(injected ? injected() : resourceStore(kind, options));
 }

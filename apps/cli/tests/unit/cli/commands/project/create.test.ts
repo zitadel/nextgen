@@ -1,4 +1,5 @@
 import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
@@ -7,6 +8,7 @@ import type { SetupServer } from "msw/node";
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 import ignore from "ignore";
 import { describe, expect } from "vitest";
+import { z } from "zod";
 
 import ProjectCreate from "@/cli/commands/project/create";
 import { ZitadelError } from "@/lib/errors";
@@ -14,10 +16,14 @@ import { Folder } from "@/lib/folder";
 import { Project } from "@/lib/project";
 import { LocalRuntime } from "@/lib/server";
 import { mcpServerEntry } from "@/lib/project/mcp-client";
+import type { StoredSignIn } from "@/lib/sign-in";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
+import { aSignIn } from "@tests/helpers/sign-in";
 import { parseFlag } from "@tests/helpers/inputs";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
@@ -81,6 +87,127 @@ function aServerCreatingProjects(
   return created;
 }
 
+/** A personal access token a run is given in `ZITADEL_TOKEN`. */
+const PERSON_TOKEN = "zpat_person";
+
+/** The personal team the server makes the owner of a project a person's token creates. */
+const PERSONAL_TEAM = "team_personal";
+
+/** What a create sends that the server's answer repeats. */
+const CREATE_BODY = z.object({ name: z.string(), origins: z.array(z.unknown()) });
+
+/** How the server refuses a create it was sent a person's token with. */
+type OwnerRefusal = { status: number; code: string };
+
+/**
+ * Answers project creation as the server does: with a person's token the
+ * project belongs to their personal team, which the answer names, and
+ * without one it has no team. With `refusal`, a create that carries a token
+ * is refused as that.
+ *
+ * @param server - The test's msw server.
+ * @param options - How a create with a token is refused, if it is.
+ * @returns The `Authorization` header of each create, `null` for none.
+ */
+function aServerCreatingOwnedProjects(
+  server: SetupServer,
+  { refusal }: { refusal?: OwnerRefusal } = {},
+): Array<string | null> {
+  aServerCreatingProjects(server);
+  const authorizations: Array<string | null> = [];
+  server.use(
+    http.post("*/api/v1/projects", async ({ request }) => {
+      const body = CREATE_BODY.parse(await request.json());
+      const authorization = request.headers.get("authorization");
+      authorizations.push(authorization);
+      if (authorization !== null && refusal !== undefined) {
+        return HttpResponse.json(
+          { code: refusal.code, message: "refused" },
+          { status: refusal.status },
+        );
+      }
+      return HttpResponse.json(
+        {
+          id: "proj_new",
+          name: body.name,
+          project_secret: PROJECT_SECRET,
+          preview_secret: PREVIEW_SECRET,
+          origins: body.origins,
+          created_at: "2026-01-01T00:00:00.000Z",
+          ...(authorization === null ? {} : { team_id: PERSONAL_TEAM }),
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  return authorizations;
+}
+
+/**
+ * Keeps a sign-in for `server` under `configHome`, as `zitadel login` would.
+ *
+ * @param configHome - The directory a run is given as `XDG_CONFIG_HOME`.
+ * @param server - The server signed in to.
+ * @returns Once it is written.
+ */
+async function aSignInKeptAt(configHome: string, server: string): Promise<void> {
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+  await new SignInStore(signInsPath(configDir)).write(server, aSignIn());
+}
+
+/**
+ * Keeps `signIn` for `server` under `configHome`, as `zitadel login` would.
+ *
+ * @param configHome - The directory a run is given as `XDG_CONFIG_HOME`.
+ * @param server - The server signed in to.
+ * @param signIn - The sign-in, as the test needs it.
+ * @returns Once it is written.
+ */
+async function aSignInWrittenAt(
+  configHome: string,
+  server: string,
+  signIn: StoredSignIn,
+): Promise<void> {
+  const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+  await new SignInStore(signInsPath(configDir)).write(server, signIn);
+}
+
+/** When a kept sign-in's access token ran out: long ago. */
+const EXPIRED = "2020-01-01T00:00:00.000Z";
+
+/** Where a kept sign-in is refreshed, as `aSignIn` names it. */
+const TOKEN_ENDPOINT = aSignIn().token_endpoint;
+
+/** How the server refuses a credential without the scope that creates a project. */
+const SCOPE_REFUSAL = { status: 403, code: "auth.scope_insufficient" } as const;
+
+/**
+ * Answers a sign-in's refresh with a failure that is not `invalid_grant`, so
+ * the sign-in stays kept and the run cannot use it.
+ *
+ * @param server - The test's msw server.
+ */
+function refreshingFails(server: SetupServer): void {
+  server.use(
+    http.post(TOKEN_ENDPOINT, () => {
+      return HttpResponse.json(
+        { error: "server_error", error_description: "the token endpoint is down" },
+        { status: 500 },
+      );
+    }),
+  );
+}
+
+/**
+ * A run's environment that holds no person's credential, whatever the
+ * developer's shell exports: no `ZITADEL_TOKEN`, and a config directory nobody
+ * signed in from.
+ */
+const NO_SIGN_IN = {
+  ZITADEL_TOKEN: "",
+  XDG_CONFIG_HOME: join(tmpdir(), "zitadel-project-create-no-sign-in"),
+};
+
 /**
  * Runs `project create` in a folder against the test server.
  *
@@ -120,7 +247,7 @@ async function createOn(
       "--json",
       ...extra,
     ],
-    env,
+    { ...NO_SIGN_IN, ...env },
   );
   return {
     result,
@@ -129,6 +256,7 @@ async function createOn(
       code?: string;
       message?: string;
       hint?: string;
+      next_commands?: string[];
       details?: Record<string, unknown>;
       data: { project_id: string; team_id?: string; files: string[]; next_commands: string[] };
       warnings?: string[];
@@ -270,9 +398,6 @@ const CELLS = [
   { id: "eu1", jurisdiction: "eu", default: true },
   { id: "us1", jurisdiction: "us", default: false },
 ];
-
-/** A person's token, given as `ZITADEL_TOKEN`. */
-const PERSON_TOKEN = "pat_person";
 
 /** What a create on a deployment with cells was sent. */
 type CellCreate = { residency: string | null; authorization: string | null };
@@ -814,6 +939,493 @@ describe("project create", () => {
     });
   });
 
+  describe("with ZITADEL_TOKEN", () => {
+    const AS_PERSON = { ZITADEL_TOKEN: PERSON_TOKEN };
+
+    it("creates the project with the token", async ({ dir, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+
+    it("answers the personal team that owns the project", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("records the personal team in the secret file", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect((await Project.at(Folder.of(dir)).secret()).data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("suggests only the deploy, with no claim left", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+      expect(envelope.data.next_commands).toEqual([
+        expectedPublicCliCommand(
+          `deploy --message 'Default configuration' --server ${SERVER} --cwd ${dir}`,
+        ),
+      ]);
+    });
+
+    it("leaves the project with the personal team, not the local admin's", async ({
+      dir,
+      server,
+      daemon,
+    }) => {
+      aServerCreatingOwnedProjects(server);
+      hostingThePlatform(server);
+      signingInTheAdmin(server);
+      await aLocalAdminOf(dir, (await aServerOf(daemon, dir)).pid);
+      const cwd = join(dir, "my-app");
+      await mkdir(cwd);
+
+      const { envelope } = await createOn(LOCAL_SERVER, cwd, [], { ...homeAt(dir), ...AS_PERSON });
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it.for([
+      { status: 401, code: "auth.unauthorized" },
+      SCOPE_REFUSAL,
+      { status: 403, code: "claim.no_personal_team" },
+      { status: 403, code: "claim.personal_team_not_active" },
+    ] as const)(
+      "offers the same command with --anonymous when refused with %j",
+      async (refusal, { dir, server }) => {
+        aServerCreatingOwnedProjects(server, { refusal });
+
+        const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+        expect(envelope.next_commands).toEqual([expect.stringContaining("--anonymous")]);
+      },
+    );
+
+    it.for([
+      [
+        { status: 401, code: "auth.unauthorized" },
+        `${SERVER} did not accept ZITADEL_TOKEN, so no project was created`,
+      ],
+      [
+        { status: 403, code: "auth.scope_insufficient" },
+        `ZITADEL_TOKEN does not hold the project.write scope, so ${SERVER} created no project`,
+      ],
+      [
+        { status: 403, code: "claim.no_personal_team" },
+        `The account behind ZITADEL_TOKEN has no personal team on ${SERVER} yet, so no project was created`,
+      ],
+      [
+        { status: 403, code: "claim.personal_team_not_active" },
+        `The personal team of the account behind ZITADEL_TOKEN is not active on ${SERVER}, so no project was created`,
+      ],
+    ] as const)(
+      "says why the server refused it with %j",
+      async ([refusal, message], { dir, server }) => {
+        aServerCreatingOwnedProjects(server, { refusal });
+
+        const { envelope } = await createOn(SERVER, dir, [], AS_PERSON);
+
+        expect(envelope).toMatchObject({ status: "error", code: "E_AUTH", message });
+      },
+    );
+  });
+
+  describe("with a sign-in zitadel login kept", () => {
+    it("creates the project with the sign-in", async ({ dir, other, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+
+    it("answers the personal team that owns the project", async ({ dir, other, server }) => {
+      aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("prefers ZITADEL_TOKEN to the sign-in", async ({ dir, other, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other, ZITADEL_TOKEN: PERSON_TOKEN });
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+
+    it.for([
+      [
+        { status: 401, code: "auth.unauthorized" },
+        `${SERVER} did not accept your sign-in, so no project was created`,
+      ],
+      [
+        { status: 403, code: "auth.scope_insufficient" },
+        `Your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
+      ],
+      [
+        { status: 403, code: "claim.no_personal_team" },
+        `The account behind your sign-in has no personal team on ${SERVER} yet, so no project was created`,
+      ],
+      [
+        { status: 403, code: "claim.personal_team_not_active" },
+        `The personal team of the account behind your sign-in is not active on ${SERVER}, so no project was created`,
+      ],
+    ] as const)(
+      "says why the server refused it with %j",
+      async ([refusal, message], { dir, other, server }) => {
+        aServerCreatingOwnedProjects(server, { refusal });
+        await aSignInKeptAt(other, SERVER);
+
+        const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+        expect(envelope).toMatchObject({ status: "error", code: "E_AUTH", message });
+      },
+    );
+
+    it("tells a sign-in without the scope to tick it on the consent page", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server, { refusal: SCOPE_REFUSAL });
+      await aSignInKeptAt(other, SERVER);
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.hint).toContain("project.write on the consent page");
+    });
+
+    it("suggests signing in again at the server, then the same command with --anonymous, for a sign-in without the scope", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server, { refusal: SCOPE_REFUSAL });
+      await aSignInKeptAt(other, SERVER);
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.next_commands).toEqual([
+        expectedPublicCliCommand(`login --server ${SERVER} --cwd ${dir}`),
+        expect.stringContaining("--anonymous"),
+      ]);
+    });
+
+    it.for([
+      ["ended", aSignIn({ access_token_expires_at: EXPIRED, refresh_token: undefined }), "E_AUTH"],
+      ["could not be refreshed", aSignIn({ access_token_expires_at: EXPIRED }), "E_AUTH"],
+    ] as const)(
+      "refuses a sign-in that %s before it creates anything",
+      async ([, kept, code], { dir, other, server }) => {
+        const authorizations = aServerCreatingOwnedProjects(server);
+        refreshingFails(server);
+        await aSignInWrittenAt(other, SERVER, kept);
+
+        const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+        expect([envelope.status, envelope.code, authorizations]).toEqual(["error", code, []]);
+      },
+    );
+
+    it("refuses a sign-in whose server did not answer the refresh, as a network failure", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      server.use(
+        http.post(TOKEN_ENDPOINT, () => {
+          return HttpResponse.error();
+        }),
+      );
+      await aSignInWrittenAt(other, SERVER, aSignIn({ access_token_expires_at: EXPIRED }));
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.code).toBe("E_NETWORK");
+    });
+
+    it.for([
+      ["ended", aSignIn({ access_token_expires_at: EXPIRED, refresh_token: undefined })],
+      ["could not be refreshed", aSignIn({ access_token_expires_at: EXPIRED })],
+    ] as const)(
+      "suggests signing in again, then the same command with --anonymous, for a sign-in that %s",
+      async ([, kept], { dir, other, server }) => {
+        refreshingFails(server);
+        await aSignInWrittenAt(other, SERVER, kept);
+
+        const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+        expect(envelope.next_commands).toEqual([
+          expectedPublicCliCommand(`login --server ${SERVER} --cwd ${dir}`),
+          expect.stringContaining("--anonymous"),
+        ]);
+      },
+    );
+
+    it("suggests the same command again, then with --anonymous, for a refresh nobody answered", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      server.use(
+        http.post(TOKEN_ENDPOINT, () => {
+          return HttpResponse.error();
+        }),
+      );
+      await aSignInWrittenAt(other, SERVER, aSignIn({ access_token_expires_at: EXPIRED }));
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.next_commands).toEqual([
+        expect.not.stringContaining("--anonymous"),
+        expect.stringContaining("--anonymous"),
+      ]);
+    });
+  });
+
+  describe("on a dry run", () => {
+    it.for([
+      ["with ZITADEL_TOKEN", [], { ZITADEL_TOKEN: PERSON_TOKEN }, "as you, with ZITADEL_TOKEN"],
+      ["with neither", [], {}, "without your credential"],
+      [
+        "with --anonymous",
+        ["--anonymous"],
+        { ZITADEL_TOKEN: PERSON_TOKEN },
+        "without your credential",
+      ],
+    ] as const)("says it would create the project %s %s", async ([, flags, env, how], { dir }) => {
+      const { envelope } = await createOn(SERVER, dir, ["--dry-run", ...flags], env);
+
+      expect(envelope.data).toMatchObject({ title: expect.stringContaining(how) });
+    });
+
+    it("warns that the server was not asked whether it takes the credential", async ({ dir }) => {
+      const { envelope } = await createOn(SERVER, dir, ["--dry-run"], {
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(envelope.warnings).toEqual([expect.stringContaining("The server was not asked")]);
+    });
+  });
+
+  describe("with ZITADEL_URL in the shell naming another server, and no --server", () => {
+    const ELSEWHERE = "https://zitadel.elsewhere.example";
+
+    it("refuses to send ZITADEL_TOKEN to the cloud", async ({ dir }) => {
+      const result = await runCliForTest(
+        ["project", "create", "--cwd", dir, "--origin", "http://localhost:3000", "--json"],
+        { ...NO_SIGN_IN, ZITADEL_URL: ELSEWHERE, ZITADEL_TOKEN: PERSON_TOKEN },
+      );
+
+      expect(parseJson(result.stdout)).toMatchObject({
+        status: "error",
+        code: "E_CREDENTIAL_MISSING",
+        message: expect.stringContaining(`because the shell's ZITADEL_URL names ${ELSEWHERE}`),
+      });
+    });
+  });
+
+  describe("when the server fails for another reason", () => {
+    it("reports the failure as it is, not as a refused credential", async ({ dir, server }) => {
+      server.use(
+        http.post("*/api/v1/projects", () => {
+          return HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 });
+        }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, [], { ZITADEL_TOKEN: PERSON_TOKEN });
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: expect.not.stringMatching(/^E_AUTH$/),
+      });
+    });
+  });
+
+  describe("on a local server this folder recorded at another spelling", () => {
+    /**
+     * Records in `cwd` a local server at its IPv4 address, as `zitadel start`
+     * does, so `localhost` names the same server.
+     *
+     * @param cwd - The folder.
+     * @returns Once it is written.
+     */
+    async function aServerRecordedAtIpv4(cwd: string): Promise<void> {
+      await LocalRuntime.write(
+        Folder.of(cwd),
+        aBinaryRecord({ port: Number(new URL(LOCAL_SERVER).port), server_url: LOCAL_SERVER_IPV4 }),
+      );
+    }
+
+    it("creates the project with the sign-in kept at the recorded address", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aServerRecordedAtIpv4(dir);
+      await aSignInKeptAt(other, LOCAL_SERVER_IPV4);
+
+      await createOn(LOCAL_SERVER, dir, [], { ...homeAt(dir), XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+
+    it("creates the project with the sign-in kept under the spelling it was named by", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aServerRecordedAtIpv4(dir);
+      await aSignInKeptAt(other, LOCAL_SERVER);
+
+      await createOn(LOCAL_SERVER, dir, [], { ...homeAt(dir), XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+  });
+
+  describe("on a server off this machine over plain HTTP", () => {
+    const PLAIN = "http://zitadel.example:8080";
+    /** The run's environment with the suites' opt-out cleared. */
+    const UNTRUSTED = { ZITADEL_ALLOW_INSECURE_HTTP: "" };
+
+    it.for([
+      ["ZITADEL_TOKEN", { ZITADEL_TOKEN: PERSON_TOKEN }],
+      ["no credential", {}],
+    ] as const)(
+      "refuses to create the project with %s, sending nothing",
+      async ([, given], { dir, server }) => {
+        const authorizations = aServerCreatingOwnedProjects(server);
+
+        const { envelope } = await createOn(PLAIN, dir, [], { ...UNTRUSTED, ...given });
+
+        expect(envelope).toMatchObject({
+          status: "error",
+          code: "E_VALIDATION",
+          message: `A project is not created on ${PLAIN} over plain HTTP`,
+        });
+        expect(envelope.hint).toContain("ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1)");
+        expect(authorizations).toEqual([]);
+      },
+    );
+
+    it("refuses it on a dry run too", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(PLAIN, dir, ["--dry-run"], UNTRUSTED);
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+    });
+
+    it("refuses it though a .env file in the folder sets ZITADEL_ALLOW_INSECURE_HTTP=1", async ({
+      dir,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await write(dir, {
+        ".env": "ZITADEL_ALLOW_INSECURE_HTTP=1\n",
+        ".env.local": "ZITADEL_ALLOW_INSECURE_HTTP=1\n",
+      });
+
+      const { envelope } = await createOn(PLAIN, dir, [], UNTRUSTED);
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+      expect(authorizations).toEqual([]);
+    });
+
+    it("refuses a sign-in whose refresh would go over plain HTTP, as that and not as a sign-in to redo", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server);
+      await aSignInWrittenAt(
+        other,
+        SERVER,
+        aSignIn({ access_token_expires_at: EXPIRED, token_endpoint: `${PLAIN}/oauth/token` }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, [], {
+        ...UNTRUSTED,
+        XDG_CONFIG_HOME: other,
+      });
+
+      expect(envelope).toMatchObject({
+        code: "E_VALIDATION",
+        message: `A sign-in is not sent to ${PLAIN} over plain HTTP`,
+      });
+    });
+
+    it("creates it when ZITADEL_ALLOW_INSECURE_HTTP=1 says the network is trusted", async ({
+      dir,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(PLAIN, dir, [], {
+        ZITADEL_ALLOW_INSECURE_HTTP: "1",
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+  });
+
+  describe("with neither", () => {
+    it("creates the project with no credential", async ({ dir, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+
+      await createOn(SERVER, dir);
+
+      expect(authorizations).toEqual([null]);
+    });
+  });
+
+  describe("with --anonymous", () => {
+    it("creates the project with no credential, though ZITADEL_TOKEN is set and a sign-in kept", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, ["--anonymous"], {
+        XDG_CONFIG_HOME: other,
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(authorizations).toEqual([null]);
+    });
+
+    it("leaves the project to claim", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--anonymous"], {
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(envelope.data.team_id).toBeUndefined();
+    });
+  });
+
   describe("on a local server hosting the platform", () => {
     describe("with the local admin that started it in a parent directory", () => {
       it("answers the team it attached the project to", async ({ dir, server, daemon }) => {
@@ -937,8 +1549,50 @@ describe("project create", () => {
       expect(envelope).toMatchObject({
         status: "error",
         code: "E_CREDENTIAL_MISSING",
-        message: `Only a person who is signed in chooses a residency, and nobody is signed in to ${SERVER}`,
+        message: `Only a person who is signed in chooses a residency, and this run creates the project without a person on ${SERVER}`,
       });
+    });
+
+    it("is refused with --anonymous, which creates the project without a person", async ({
+      dir,
+      server,
+    }) => {
+      const sent = aDeploymentWithCells(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--residency", "us1", "--anonymous"],
+        signedIn(dir),
+      );
+
+      expect(envelope).toMatchObject({ status: "error", code: "E_CREDENTIAL_MISSING" });
+      expect(sent).toEqual([]);
+    });
+
+    it("names the cell of the team's default when a create without --residency belongs there", async ({
+      dir,
+      server,
+    }) => {
+      aDeploymentWithCells(server, {
+        refusal: {
+          status: 421,
+          body: {
+            code: "cell.misdirected",
+            message: "The project belongs in the cell us1, its residency.",
+            details: { details: { served_by: "cell", cell_id: "us1" } },
+          },
+        },
+      });
+
+      const { envelope } = await createOn(SERVER, dir, [], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_VALIDATION",
+        message: "Your team keeps its projects in the cell us1, so the project belongs there",
+      });
+      expect(JSON.stringify(envelope)).toContain("--residency us1");
     });
 
     it("creates nothing for a run nobody signed in for", async ({ dir, server }) => {

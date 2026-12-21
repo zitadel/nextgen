@@ -12,7 +12,7 @@ resource "google_sql_database_instance" "staging" {
   settings {
     edition           = "ENTERPRISE_PLUS"
     tier              = "db-c4a-highmem-2" # 2 vCPU, 16 GB; no data cache below 4 vCPU
-    availability_type = "ZONAL"            # production gets the standby
+    availability_type = "ZONAL"
 
     disk_type       = "HYPERDISK_BALANCED"
     disk_size       = 20

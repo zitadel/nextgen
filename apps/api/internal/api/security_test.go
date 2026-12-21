@@ -89,7 +89,7 @@ func TestHandleOAuth2(t *testing.T) {
 			require.Equal(t, domain.AuthzPrincipalTypeSKProj, got.PrincipalType)
 			require.Equal(t, tc.token.ProjectID, got.PrincipalID)
 			require.Equal(t, tc.token.Scope, got.Scope)
-			require.Equal(t, domain.HashSecret(rawBearer), got.SecretHash)
+			require.Equal(t, domain.HashOf(rawBearer), got.SecretHash)
 		})
 	}
 
@@ -501,4 +501,13 @@ func TestHandleSessionCookie(t *testing.T) {
 		_, err := handler.HandleSessionCookie(safeRequestContext(t), api.GetMySessionOperation, api.SessionCookie{APIKey: rawCookie})
 		require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
 	})
+}
+
+func TestOwnPasskeyOperations_AreSessionOnly(t *testing.T) {
+	t.Parallel()
+
+	for _, op := range []api.OperationName{api.DeleteMyIdentityLinkOperation, api.DeleteMyPasskeyOperation, api.UpdateMyPasskeyOperation, api.CreateMyPasskeyRegistrationOperation, api.CompleteMyPasskeyRegistrationOperation} {
+		require.True(t, sessionCookieOperations[op], "%s", op)
+		require.True(t, userBoundSessionOperations[op], "%s", op)
+	}
 }

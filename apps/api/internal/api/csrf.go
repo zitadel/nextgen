@@ -38,7 +38,7 @@ var csrfTokenExemptOperations = map[api.OperationName]bool{
 	api.QueryUsersOperation:           true,
 	api.QueryTeamsOperation:           true,
 	api.QueryRoleAssignmentsOperation: true,
-	api.QueryIdpsOperation:            true,
+	api.QueryConnectionsOperation:     true,
 	api.QueryApplicationsOperation:    true,
 	api.LookupInvitationOperation:     true,
 	api.SearchOperation:               true,

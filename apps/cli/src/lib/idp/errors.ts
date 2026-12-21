@@ -6,11 +6,11 @@ import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/errors";
  * cannot be added without it.
  */
 export type IdpReason =
-  | "idp-setting-invalid"
-  | "idp-setting-needs-custom"
-  | "idp-settings-need-custom"
-  | "idp-provider-unknown"
-  | "idp-custom-incomplete";
+  | "connection-setting-invalid"
+  | "connection-setting-needs-oidc"
+  | "connection-settings-need-oidc"
+  | "connection-provider-unknown"
+  | "connection-oidc-incomplete";
 
 /**
  * What an identity-provider failure carries beyond its message.

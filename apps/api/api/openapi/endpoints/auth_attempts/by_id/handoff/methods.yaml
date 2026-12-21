@@ -8,15 +8,16 @@ post:
     Completes an authentication attempt and mints a `handoff_token`.
 
     A handoff token is the short-lived credential that a completed attempt hands
-    to the session exchange. Call this after every required factor is verified and
-    the attempt is in `completed` state. Otherwise it answers `409` with
-    `att.not_completed`: verify the remaining factors, then call again.
+    to the session exchange. Call this once the attempt is in `completed`
+    state. An attempt with no verified password, passkey or external sign-in
+    answers `409` with `att.not_completed`: verify one, then call again.
 
     The release the attempt was created under can hold an `authentication`
     policy, for example with `mfa_enabled`. When the verified factors do not
     meet that policy, the attempt stays `in_progress` and this call returns
-    `409` with `att.unmet_authentication_requirements`: verify another factor,
-    such as a passkey after a password, then call again. The refusal is
+    `409` with `att.unmet_authentication_requirements`: verify one of the
+    methods in `required_factors`, such as a passkey after a password, then
+    call again. The refusal is
     recorded as a `policy.evaluate.denied` event, which the webhook of the
     same name delivers. The event is best-effort, and it is not recorded when
     the server records no denied decisions.
@@ -55,8 +56,10 @@ post:
     '409':
       $ref: errors/createAuthAttemptHandoff-conflict.yaml
       description: |
-        The attempt is not complete (`att.not_completed`). Verify the
-        remaining required factors, then call again.
+        The attempt is not complete (`att.not_completed`), or its verified
+        factors do not meet the `authentication` policy
+        (`att.unmet_authentication_requirements`). Verify another factor, one
+        of `required_factors` for the latter, then call again.
     '400':
       $ref: errors/createAuthAttemptHandoff-bad-request.yaml
     '401':

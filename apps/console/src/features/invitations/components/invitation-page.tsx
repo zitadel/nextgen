@@ -23,8 +23,8 @@ import {
   inviterLabel,
   isInvitationGone,
   roleInProse,
-} from "../model";
-import { clearInvitationToken } from "../token";
+} from "@/features/invitations/model";
+import { clearInvitationToken } from "@/features/invitations/token";
 
 /**
  * The page an invitation link opens (root ADR 086 §3, #2856), for a signed-in
