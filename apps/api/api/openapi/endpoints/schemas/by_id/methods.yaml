@@ -8,8 +8,7 @@ get:
     (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and
     `getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.
 
-    Schema IDs are unique within a project, not across projects (the seeded
-    default schema carries the same `$id` in every project). A console
+    Schema IDs are unique within a project, not across projects. A console
     session that manages more than one project names the project with
     `project_id`; without it, the ID is resolved in the credential's own
     project when it is ambiguous. A project secret always resolves in its

@@ -6650,7 +6650,7 @@
         "x-zitadel-cli": "schema get",
         "x-zitadel-availability": "both",
         "summary": "Get a schema by ID",
-        "description": "Returns a schema by ID at its newest revision. `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) lists every revision of it, and\n`getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.\n\nSchema IDs are unique within a project, not across projects (the seeded\ndefault schema carries the same `$id` in every project). A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n",
+        "description": "Returns a schema by ID at its newest revision. `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) lists every revision of it, and\n`getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.\n\nSchema IDs are unique within a project, not across projects. A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n",
         "tags": [
           "Schemas"
         ],
@@ -6826,7 +6826,7 @@
         "operationId": "getSchemaRevision",
         "x-zitadel-availability": "both",
         "summary": "Get a revision of a schema",
-        "description": "Returns one revision of a schema by its `revision_id`, the value a release\npins for `kind: schema` and a user's `schema` names.\n\nThe lookup is scoped to the project in `project_id`.\n",
+        "description": "Returns one revision of a schema by its `revision_id`, the value a release\npins for `kind: schema` and a user's `schema` names.\n\nThe lookup is scoped to the project in `project_id`. A revision ID that\nis a URL repeats across projects: the seeded default schema carries the\nsame `$id` in every project.\n",
         "tags": [
           "Schemas"
         ],
@@ -20269,7 +20269,7 @@
         "operationId": "getPlatformSchema",
         "x-zitadel-availability": "platform",
         "summary": "Get a schema by ID on the platform",
-        "description": "Returns a schema by ID at its newest revision. `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) lists every revision of it, and\n`getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.\n\nSchema IDs are unique within a project, not across projects (the seeded\ndefault schema carries the same `$id` in every project). A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n\nThe platform's own `getSchema`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns a schema by ID at its newest revision. `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) lists every revision of it, and\n`getSchemaRevision` (`GET /schemas/revisions/{revision_id}`) returns one.\n\nSchema IDs are unique within a project, not across projects. A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n\nThe platform's own `getSchema`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -20441,7 +20441,7 @@
         "operationId": "getPlatformSchemaRevision",
         "x-zitadel-availability": "platform",
         "summary": "Get a revision of a schema on the platform",
-        "description": "Returns one revision of a schema by its `revision_id`, the value a release\npins for `kind: schema` and a user's `schema` names.\n\nThe lookup is scoped to the project in `project_id`.\n\nThe platform's own `getSchemaRevision`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns one revision of a schema by its `revision_id`, the value a release\npins for `kind: schema` and a user's `schema` names.\n\nThe lookup is scoped to the project in `project_id`. A revision ID that\nis a URL repeats across projects: the seeded default schema carries the\nsame `$id` in every project.\n\nThe platform's own `getSchemaRevision`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -33005,7 +33005,7 @@
           },
           "in_use": {
             "type": "boolean",
-            "description": "Whether any user of the project is on this revision. Only set when\n`listSchemas` (`GET /schemas`) is asked for it with `expand=in_use`;\nomitted otherwise.\n"
+            "description": "Whether any user of the project is on this revision. Only set when\n`listSchemas` (`GET /schemas`) or `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) is asked for it with\n`expand=in_use`; omitted otherwise.\n"
           }
         }
       },

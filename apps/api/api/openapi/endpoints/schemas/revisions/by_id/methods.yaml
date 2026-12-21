@@ -6,7 +6,9 @@ get:
     Returns one revision of a schema by its `revision_id`, the value a release
     pins for `kind: schema` and a user's `schema` names.
 
-    The lookup is scoped to the project in `project_id`.
+    The lookup is scoped to the project in `project_id`. A revision ID that
+    is a URL repeats across projects: the seeded default schema carries the
+    same `$id` in every project.
   tags:
     - Schemas
   security:

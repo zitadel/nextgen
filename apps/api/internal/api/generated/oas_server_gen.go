@@ -2378,10 +2378,10 @@ type Handler interface {
 	// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
 	// (`GET /schemas/revisions/{revision_id}`) returns one.
 	//
-	// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-	// same `$id` in every project). A console session that manages more than one project names the project
-	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+	// Schema IDs are unique within a project, not across projects. A console session that manages more
+	// than one project names the project with `project_id`; without it, the ID is resolved in the
+	// credential's own project when it is ambiguous. A project secret always resolves in its own project
+	// and ignores `project_id`.
 	//
 	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -2393,7 +2393,8 @@ type Handler interface {
 	// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
 	// and a user's `schema` names.
 	//
-	// The lookup is scoped to the project in `project_id`.
+	// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+	// projects: the seeded default schema carries the same `$id` in every project.
 	//
 	// The platform's own `getSchemaRevision`: the same operation for the platform project, which signs in
 	// the people who use the console, the CLI and other clients of the platform.
@@ -2612,10 +2613,10 @@ type Handler interface {
 	// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
 	// (`GET /schemas/revisions/{revision_id}`) returns one.
 	//
-	// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-	// same `$id` in every project). A console session that manages more than one project names the project
-	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+	// Schema IDs are unique within a project, not across projects. A console session that manages more
+	// than one project names the project with `project_id`; without it, the ID is resolved in the
+	// credential's own project when it is ambiguous. A project secret always resolves in its own project
+	// and ignores `project_id`.
 	//
 	// GET /projects/{project_id}/schemas/{schema_id}
 	GetSchema(ctx context.Context, params GetSchemaParams) (GetSchemaRes, error)
@@ -2624,7 +2625,8 @@ type Handler interface {
 	// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
 	// and a user's `schema` names.
 	//
-	// The lookup is scoped to the project in `project_id`.
+	// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+	// projects: the seeded default schema carries the same `$id` in every project.
 	//
 	// GET /projects/{project_id}/schemas/revisions/{revision_id}
 	GetSchemaRevision(ctx context.Context, params GetSchemaRevisionParams) (GetSchemaRevisionRes, error)

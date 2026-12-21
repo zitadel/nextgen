@@ -118895,8 +118895,9 @@ func (*SchemaHeaders) getMyUserSchemaRes()         {}
 type SchemaMetadata struct {
 	// The time when this revision was published.
 	CreatedAt time.Time `json:"created_at"`
-	// Whether any user of the project is on this revision. Only set when `listSchemas` (`GET /schemas`) is
-	// asked for it with `expand=in_use`; omitted otherwise.
+	// Whether any user of the project is on this revision. Only set when `listSchemas` (`GET /schemas`) or
+	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) is asked for it with `expand=in_use`;
+	// omitted otherwise.
 	InUse OptBool `json:"in_use"`
 }
 
