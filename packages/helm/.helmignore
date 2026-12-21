@@ -7,3 +7,4 @@ artifacthub-repo.yml
 go.mod
 go.sum
 turbo.json
+skills/
