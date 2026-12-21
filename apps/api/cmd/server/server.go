@@ -428,6 +428,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	// InvitationService owns accept adminz; auth attempts and reset_credential
+	// call its AcceptUserActivation completer instead of holding ProjectRoleCheck.
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
 	if err != nil {
@@ -523,6 +525,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		projectHashers,
 		passwordHasher,
 		authenticationPolicy,
+		invitationService,
 	)
 	// Personal access tokens belong to the people of the reserved platform
 	// project (ADR 095 §1), so a password set there ends them, whether or
@@ -632,6 +635,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
 		Root:           cfg.Platform.RootAccount(),
+		Invitations:    invitationService,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 

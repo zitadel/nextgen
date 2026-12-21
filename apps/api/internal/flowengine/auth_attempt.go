@@ -34,6 +34,11 @@ type AuthAttemptService interface {
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
+	// SubmitInvitation redeems a pending user_activation invitation token,
+	// pins the invited user on the attempt, and records a non-credential
+	// invitation factor. The invitation stays pending until a later
+	// credential mutation accepts it.
+	SubmitInvitation(ctx context.Context, in SubmitInvitationInput) (userID string, err error)
 	// IssueChallenge mints a challenge of the params' check type on the
 	// attempt and returns its id plus the options the client runs the
 	// ceremony with.
@@ -85,6 +90,16 @@ type SubmitPasswordInput struct {
 	ProjectID string
 	AttemptID string
 	Plain     string
+}
+
+// SubmitInvitationInput carries the invitation redeem token from the
+// reserved invitation field. UserSchemaURL is the flow's bound schema so
+// redeem refuses a user outside that revision family.
+type SubmitInvitationInput struct {
+	ProjectID     string
+	AttemptID     string
+	Token         string
+	UserSchemaURL string
 }
 
 // IssueChallengeInput names the attempt a ceremony runs on and what the

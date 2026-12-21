@@ -4,7 +4,8 @@
   "user_schema": "human-user",
   "purposes": {
     "login": "passkey-first",
-    "register": "register"
+    "register": "register",
+    "invite": "invite"
   },
   "steps": [
     {
@@ -170,6 +171,71 @@
         },
         "user_already_exists": {
           "target": "password"
+        }
+      }
+    },
+    {
+      "name": "invite",
+      "fields": [
+        "x-auth-methods#invitation"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "invite.action.continue"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "invite-passkey"
+        }
+      }
+    },
+    {
+      "name": "invite-passkey",
+      "fields": [],
+      "actions": [
+        {
+          "name": "passkey_register",
+          "kind": "passkey_register",
+          "primary": true,
+          "text_key": "invite-passkey.action.passkey"
+        },
+        {
+          "name": "password",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "invite-passkey.action.password"
+        }
+      ],
+      "transitions": {
+        "passkey_register": {
+          "target": "done"
+        },
+        "password": {
+          "target": "invite-password"
+        }
+      }
+    },
+    {
+      "name": "invite-password",
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "invite-password.action.submit"
+        }
+      ],
+      "on_success": "reset_credential",
+      "transitions": {
+        "submit": {
+          "target": "done"
         }
       }
     },

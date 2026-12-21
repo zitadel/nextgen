@@ -148,8 +148,15 @@ func resolveAuthMethodField(authMethods xAuthMethodsReader, field Field, stepNam
 	}
 
 	var challenge FlowFieldChallenge
-	if field.AuthMethod() == "password" && authMethods.IsEnabled(field.AuthMethod()) {
-		challenge = FlowFieldChallengePassword
+	switch field.AuthMethod() {
+	case AuthMethodPassword:
+		if authMethods.IsEnabled(field.AuthMethod()) {
+			challenge = FlowFieldChallengePassword
+		}
+	case AuthMethodInvitation:
+		// Invitation is not a schema auth method: the reserved field always
+		// carries the redeem challenge when a flow declares it.
+		challenge = FlowFieldChallengeInvitation
 	}
 
 	return FlowField{
@@ -203,13 +210,15 @@ func deriveUserPropertyType(prop SchemaReader, field Field) (FlowFieldType, erro
 }
 
 // deriveAuthMethodType returns the input kind for an
-// `x-auth-methods#<method>` field. Today only `password` is
-// recognized; other methods return [FlowFieldTypeUnknown] with an
-// error.
+// `x-auth-methods#<method>` field. Password is a typed password input;
+// invitation is hidden (the login widget fills the token from the URL).
+// Other methods return [FlowFieldTypeUnknown] with an error.
 func deriveAuthMethodType(field Field) (FlowFieldType, error) {
 	switch field.AuthMethod() {
-	case "password":
+	case AuthMethodPassword:
 		return FlowFieldTypePassword, nil
+	case AuthMethodInvitation:
+		return FlowFieldTypeHidden, nil
 	}
 	return FlowFieldTypeUnknown, fmt.Errorf(`unknown field type for "%s"`, field.String())
 }

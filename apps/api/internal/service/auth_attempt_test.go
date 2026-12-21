@@ -180,7 +180,7 @@ func newAuthAttemptSvcWithHashers(
 	if err != nil {
 		ctrl.T.Fatalf("authentication policy: %v", err)
 	}
-	return service.NewAuthAttemptService(db, sessions, users, service.StatementsUserRefResolver{Pool: db}, hashers, defaultVerifier, requirements)
+	return service.NewAuthAttemptService(db, sessions, users, service.StatementsUserRefResolver{Pool: db}, hashers, defaultVerifier, requirements, nil)
 }
 
 func TestAuthAttemptService_Create(t *testing.T) {
@@ -278,7 +278,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			},
 		)
 		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil, nil)
 
 		ctx := audit.WithActorSlot(t.Context())
 		audit.BindPublicRequest(ctx, "proj", "flow_1", "sess_1")
@@ -655,7 +655,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 				},
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil, nil)
 
 			ctx := audit.WithActorSlot(t.Context())
 			err := svc.SetSSOCallbackResult(ctx, "proj", check, tt.result, tt.eventType)
@@ -1915,7 +1915,7 @@ func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptC
 	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
 	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
 	require.NoError(t, err)
-	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, nil, requirements)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, nil, requirements, nil)
 	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
 
 	ctx := service.WithRequestAttemptCache(t.Context())

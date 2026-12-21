@@ -4731,11 +4731,11 @@ type Invoker interface {
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
 	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-	// count. Without such a check, the response is the step of the action with
-	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-	// completes a check and asks again.
+	// in this flow: a password, a passkey, an external sign-in, or a user-activation invitation redeem. A
+	// password on the same step is checked first. The checks of the session a flow was started for
+	// (`createFlow` with `session_id`) do not count. Without such a check, the response is the step of the
+	// action with `error.unmet_authentication_requirements` and no challenge, and no passkey is stored.
+	// The user completes a check and asks again.
 	//
 	// A login flow started for a session checks a password against the session's user, when the flow's
 	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
@@ -4813,11 +4813,11 @@ type Invoker interface {
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
 	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-	// count. Without such a check, the response is the step of the action with
-	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-	// completes a check and asks again.
+	// in this flow: a password, a passkey, an external sign-in, or a user-activation invitation redeem. A
+	// password on the same step is checked first. The checks of the session a flow was started for
+	// (`createFlow` with `session_id`) do not count. Without such a check, the response is the step of the
+	// action with `error.unmet_authentication_requirements` and no challenge, and no passkey is stored.
+	// The user completes a check and asks again.
 	//
 	// A login flow started for a session checks a password against the session's user, when the flow's
 	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
@@ -45437,11 +45437,11 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 //
 // A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
+// in this flow: a password, a passkey, an external sign-in, or a user-activation invitation redeem. A
+// password on the same step is checked first. The checks of the session a flow was started for
+// (`createFlow` with `session_id`) do not count. Without such a check, the response is the step of the
+// action with `error.unmet_authentication_requirements` and no challenge, and no passkey is stored.
+// The user completes a check and asks again.
 //
 // A login flow started for a session checks a password against the session's user, when the flow's
 // user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
@@ -45663,11 +45663,11 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 //
 // A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
+// in this flow: a password, a passkey, an external sign-in, or a user-activation invitation redeem. A
+// password on the same step is checked first. The checks of the session a flow was started for
+// (`createFlow` with `session_id`) do not count. Without such a check, the response is the step of the
+// action with `error.unmet_authentication_requirements` and no challenge, and no passkey is stored.
+// The user completes a check and asks again.
 //
 // A login flow started for a session checks a password against the session's user, when the flow's
 // user schema is theirs, so its first step needs no identifier. The flow hands off only after a check

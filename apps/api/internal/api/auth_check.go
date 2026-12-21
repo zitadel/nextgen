@@ -13,8 +13,15 @@ func checksToAPI(checks []domain.AuthCheck) ([]api.CompletedFactor, []api.Challe
 	for _, check := range checks {
 		switch c := check.(type) {
 		case domain.AuthFactor:
+			// Invitation factors are attempt-scoped and have no FactorMethod.
+			if checkTypeToAPI(c.Type()) == "" {
+				continue
+			}
 			factors = append(factors, factorToAPI(c))
 		case domain.AuthChallenge:
+			if checkTypeToChallengeMethod(c.Type()) == "" {
+				continue
+			}
 			challenges = append(challenges, *challengeToAPI(c))
 		}
 	}

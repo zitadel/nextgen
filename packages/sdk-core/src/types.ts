@@ -16,6 +16,7 @@ import type { ZitadelProject } from "./config.js";
  * - `profiling` collects missing profile data from a user who is already signed in.
  * - `reauth` asks a signed-in user to prove who they are again before a sensitive action.
  * - `link_account` links an additional sign-in method or identity provider to the user.
+ * - `invite` redeems a user activation invitation and establishes credentials.
  *
  * The server may add purposes, so handle an unknown one with a default branch.
  *
@@ -32,7 +33,8 @@ export type ZitadelFlowPurpose =
   | "recovery"
   | "profiling"
   | "reauth"
-  | "link_account";
+  | "link_account"
+  | "invite";
 
 /**
  * What the widget does when a flow reaches its last step.
