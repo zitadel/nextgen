@@ -311,6 +311,16 @@ describe("a LocalPath built from any string", () => {
   });
 });
 
+describe("LocalPath#isRoute with many trailing slashes", () => {
+  it("compares a long run of slashes in linear time", () => {
+    const slashes = "/".repeat(200_000);
+    const started = performance.now();
+
+    expect(LocalPath.of(`/app${slashes}`, PAGE)?.isRoute(LocalPath.parse("/app"))).toBe(true);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
 describe("LocalPath#isRoute without a path", () => {
   it("is not the same page as no path", () => {
     expect(LocalPath.parse("/app")?.isRoute(undefined)).toBe(false);

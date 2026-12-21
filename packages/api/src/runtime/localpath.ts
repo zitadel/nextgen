@@ -210,7 +210,11 @@ export class LocalPath {
       const inside = pathname === basePath || pathname.startsWith(`${basePath}/`);
       const relative =
         basePath !== "" && inside ? pathname.slice(basePath.length) || "/" : pathname;
-      return relative.replace(/\/+$/, "");
+      let end = relative.length;
+      while (end > 0 && relative[end - 1] === "/") {
+        end -= 1;
+      }
+      return relative.slice(0, end);
     });
     return page[0] === page[1];
   }
