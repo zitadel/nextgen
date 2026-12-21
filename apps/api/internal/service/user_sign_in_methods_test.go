@@ -134,14 +134,14 @@ func TestHasAnotherLinkedAccount(t *testing.T) {
 	const removingLink = "idl_removing"
 	link := func(id string) *domain.IDPIdentityLink { return &domain.IDPIdentityLink{ID: id} }
 
-	t.Run("with no enabled provider no linked account counts", func(t *testing.T) {
+	t.Run("a linked account counts with no provider enabled in the schema", func(t *testing.T) {
 		t.Parallel()
 		stmts := fakeSignInMethodStatements{links: []*domain.IDPIdentityLink{link("idl_other")}}
 		methods := signInMethods{projectID: "proj_1", userID: "user_1"}
 
 		got, err := hasAnotherLinkedAccount(t.Context(), stmts, methods, removedSignInMethod{linkID: removingLink})
 		require.NoError(t, err)
-		assert.False(t, got)
+		assert.True(t, got)
 	})
 
 	t.Run("a link to an enabled provider counts", func(t *testing.T) {

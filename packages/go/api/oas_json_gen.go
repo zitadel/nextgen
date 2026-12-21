@@ -21561,6 +21561,8 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthTokenRevokedPayloadReasonClientRevoked
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}
@@ -192289,6 +192291,22 @@ func (s SubmitFlowStepConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserLastSignInMethodSubmitFlowStepConflict:
+		e.FieldStart("code")
+		e.Str("user.last_sign_in_method")
+		{
+			s := s.UserLastSignInMethod
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -192351,6 +192369,9 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 				case "user.conflict":
 					s.Type = UserConflictSubmitFlowStepConflict
 					found = true
+				case "user.last_sign_in_method":
+					s.Type = UserLastSignInMethodSubmitFlowStepConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -192411,6 +192432,10 @@ func (s *SubmitFlowStepConflict) Decode(d *jx.Decoder) error {
 		}
 	case UserConflictSubmitFlowStepConflict:
 		if err := s.UserConflict.Decode(d); err != nil {
+			return err
+		}
+	case UserLastSignInMethodSubmitFlowStepConflict:
+		if err := s.UserLastSignInMethod.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -192986,6 +193011,22 @@ func (s SubmitFlowStepNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserIdentityLinkNotFoundSubmitFlowStepNotFound:
+		e.FieldStart("code")
+		e.Str("user.identity_link_not_found")
+		{
+			s := s.UserIdentityLinkNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundSubmitFlowStepNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -193040,6 +193081,9 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 				case "rel.not_found":
 					s.Type = RelNotFoundSubmitFlowStepNotFound
 					found = true
+				case "user.identity_link_not_found":
+					s.Type = UserIdentityLinkNotFoundSubmitFlowStepNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundSubmitFlowStepNotFound
 					found = true
@@ -193071,6 +193115,10 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 		}
 	case RelNotFoundSubmitFlowStepNotFound:
 		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserIdentityLinkNotFoundSubmitFlowStepNotFound:
+		if err := s.UserIdentityLinkNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundSubmitFlowStepNotFound:

@@ -20,34 +20,8 @@ const MaxPasswordLength = 64
 
 const UserPasswordHistoryDepth = 4
 
-// ErrUserPasswordInvalid answers a password that does not match the stored hash,
-// or a stored hash that cannot be read.
 func ErrUserPasswordInvalid() Error {
 	return newError("user.password_invalid", "The password provided is invalid.", nil, nil)
-}
-
-// ErrUserIdentityLinkNotFound answers an unlink of a link the user does not
-// have, whether it never existed or belongs to someone else.
-func ErrUserIdentityLinkNotFound() Error {
-	return newError("user.identity_link_not_found", "The user has no such linked account.", nil, nil)
-}
-
-// ErrUserLastSignInMethod refuses removing the only way the user can sign in.
-func ErrUserLastSignInMethod() Error {
-	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Add a passkey or another sign-in method first.", nil, nil)
-}
-
-// ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
-// not have, whether it never existed or belongs to someone else.
-func ErrUserPasskeyNotFound() Error {
-	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
-}
-
-// ErrUserPasskeyDisabled refuses a passkey registration for a user whose schema,
-// in the release that serves the request, turns passkey sign-in off with
-// x-auth-methods.passkey.enabled.
-func ErrUserPasskeyDisabled() Error {
-	return newError("user.passkey_disabled", "Passkey sign-in is turned off for this user.", nil, nil)
 }
 
 // ErrUserSignInRequired refuses a change to the caller's own account that
@@ -83,15 +57,25 @@ func UserSignInRequired(reason string) Error {
 		})
 }
 
-func ErrUserPasswordEmpty() Error {
-	return newError("user.password_empty", "The password must not be empty.", nil, nil)
+// ErrUserIdentityLinkNotFound answers an unlink of a link the user does not
+// have, whether it never existed or belongs to someone else.
+func ErrUserIdentityLinkNotFound() Error {
+	return newError("user.identity_link_not_found", "The user has no such linked account.", nil, nil)
 }
 
-// ErrUserPasswordDisabled refuses a password change for a user whose schema,
-// in the release that serves the request, turns password sign-in off with
-// x-auth-methods.password.enabled.
-func ErrUserPasswordDisabled() Error {
-	return newError("user.password_disabled", "Password sign-in is turned off for this user.", nil, nil)
+// ErrUserLastSignInMethod refuses removing the only way the user can sign in.
+func ErrUserLastSignInMethod() Error {
+	return newError("user.last_sign_in_method", "This is the only way the user can sign in. Add a passkey or another sign-in method first.", nil, nil)
+}
+
+// ErrUserPasskeyNotFound answers a removal or rename of a passkey the user does
+// not have, whether it never existed or belongs to someone else.
+func ErrUserPasskeyNotFound() Error {
+	return newError("user.passkey_not_found", "The user has no such passkey.", nil, nil)
+}
+
+func ErrUserPasswordEmpty() Error {
+	return newError("user.password_empty", "The password must not be empty.", nil, nil)
 }
 
 func ErrUserPasswordTooLong() Error {

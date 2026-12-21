@@ -92,37 +92,6 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 	return result.Items[0], nil
 }
 
-// pinnedUserSchemaDocument reads the user schema the release pins for the
-// objectType of schemaURL, parsed the way the sign-in flow reads it. It is nil
-// when the release pins no revision of that objectType.
-//
-// @param ctx the request context.
-// @param stmts reads the schema revisions.
-// @param projectID the project the user lives in.
-// @param schemaURL the schema the user record names.
-// @param pins the schema pins of the release that serves the request.
-// @returns the pinned schema document, or nil when the release pins none.
-// @throws domain.ErrInternal when the schema or its objectType cannot be read, or a pinned revision cannot be read or parsed.
-func pinnedUserSchemaDocument(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string, pins domain.ReleasePins) (*jsonschema.Schema, error) {
-	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema")
-	}
-	pin, ok := pins[objectType]
-	if !ok {
-		return nil, nil
-	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
-	}
-	document, err := schema.Document()
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
-	}
-	return document, nil
-}
-
 // userSchemaObjectType returns the objectType the schema id (`$id` URL or
 // minted sch_ id) is a revision of. Every revision of a schema shares it.
 func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID, schemaID string) (string, error) {
@@ -253,10 +222,12 @@ func pinnedSignInMethods(ctx context.Context, stmts pinnedSignInStatements, proj
 	if resolution == nil || resolution.Release == nil {
 		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
 	}
-	document, err := pinnedUserSchemaDocument(ctx, stmts, projectID, schemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
+	document, _, err := pinnedUserSchema(ctx, stmts, resolution.Release.Pins(domain.ReleasePointerKindSchema), projectID, schemaURL)
 	if err != nil {
 		return PinnedSignIn{}, err
 	}
+	// A schema that declares no objectType, and a release that pins none of it,
+	// both leave the document nil and turn nothing off.
 	if document == nil {
 		return PinnedSignIn{Password: true, Passkey: true, SSOAll: true}, nil
 	}

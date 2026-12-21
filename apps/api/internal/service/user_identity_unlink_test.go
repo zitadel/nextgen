@@ -100,7 +100,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		require.NotNil(t, event.UserID)
 		assert.Equal(t, user, *event.UserID)
 		require.NotNil(t, event.EntityType)
-		assert.Equal(t, "idp_identity_link", *event.EntityType)
+		assert.Equal(t, "identity_link", *event.EntityType)
 		require.NotNil(t, event.EntityID)
 		assert.Equal(t, link, *event.EntityID)
 		assert.JSONEq(t, `{"connection_id":"conn_1","user_id":"user_1"}`, string(event.Payload))
@@ -160,19 +160,19 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		assert.ErrorIs(t, run(stmts, false, true), domain.ErrUserLastSignInMethod())
 	})
 
-	t.Run("a linked account whose provider the schema does not enable is no way in, so its removal takes none away", func(t *testing.T) {
+	t.Run("a linked account whose provider the schema does not enable is refused when nothing else is a way in, since a login step may still offer it", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
-		unlinks(stmts)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: link}}}, nil)
 
-		require.NoError(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts))
+		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
 
-	t.Run("only the links of a provider the schema enables are read, and one of them counts", func(t *testing.T) {
+	t.Run("every linked account of the user is read, and one of them counts", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
 		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
-			assert.True(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
+			assert.False(t, opts.Filter.Restricts(database.Col(domain.IDPIdentityLinkFieldConnectionID)))
 			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: "idplink_2", ConnectionID: "conn_2"}}}, nil
 		})
 		unlinks(stmts)
@@ -218,15 +218,4 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		action.EndPersonalAccessTokensIn("proj_platform")
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})
-}
-
-// changePasswordFixture is a user service around one person who asks to change
-// their own password from the session sess_own.
-type changePasswordFixture struct {
-	svc   service.UserService
-	stmts *servicemocks.MockAllStatements
-	self  domain.Self
-	// steps is the order of the sign-in lock, the sign-in read and the password
-	// write, as the change makes them.
-	steps *[]string
 }

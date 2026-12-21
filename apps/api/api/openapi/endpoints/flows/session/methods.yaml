@@ -66,6 +66,7 @@ get:
         - rel.revoked
         - user.already_exists
         - user.conflict
+        - user.last_sign_in_method
       x-zitadel-status-override: true
       description: |
         The flow cannot continue: the flow's authentication attempt (one
@@ -92,6 +93,7 @@ get:
         - dep.not_found
         - flow.not_found
         - rel.not_found
+        - user.identity_link_not_found
         - user.not_found
       x-zitadel-status-override: true
       description: The flow was not found.
