@@ -2568,7 +2568,7 @@ export interface ZitadelEnsureInput {
 }
 
 /**
- * The options of {@link decideEnsureAuthenticated}.
+ * The options of `decideEnsureAuthenticated`.
  */
 export interface ZitadelEnsureAuthenticatedOptions {
   /**
@@ -2582,7 +2582,7 @@ export interface ZitadelEnsureAuthenticatedOptions {
 }
 
 /**
- * The options of {@link decideEnsureUnauthenticated}.
+ * The options of `decideEnsureUnauthenticated`.
  */
 export interface ZitadelEnsureUnauthenticatedOptions {
   /**
@@ -2601,9 +2601,22 @@ export interface ZitadelEnsureUnauthenticatedOptions {
  * - `unavailable`: the session could not be judged, so answer `503` and never redirect.
  */
 export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthResult> =
-  | { readonly action: "open"; readonly auth: TAuth }
-  | { readonly action: "redirect"; readonly to: string }
-  | { readonly action: "unavailable" };
+  | {
+      /** The visitor may stay. */
+      readonly action: "open";
+      /** The signed-in state, or the signed-out one on a page that needs none. */
+      readonly auth: TAuth;
+    }
+  | {
+      /** The visitor is sent elsewhere. */
+      readonly action: "redirect";
+      /** The path, with its query, on the origin of the request. */
+      readonly to: string;
+    }
+  | {
+      /** The session could not be judged, so the answer is `503` and never a redirect. */
+      readonly action: "unavailable";
+    };
 
 /**
  * Decides whether a server page may be shown to a visitor who must be signed in.

@@ -580,7 +580,7 @@ export function getConnection(
  *   value wins over it.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {Response} A `303` redirect to the sign-in page, or a `503` answer with
- *   {@link ENSURE_UNAVAILABLE_TEXT} when the session could not be judged.
+ *   `ENSURE_UNAVAILABLE_TEXT` when the session could not be judged.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @example
  * ```ts

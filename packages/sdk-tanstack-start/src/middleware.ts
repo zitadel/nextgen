@@ -760,7 +760,7 @@ function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
  * redirect is a TanStack Router redirect thrown with its explicit `href`, so its query string is
  * kept exactly, and it carries status `303`, which TanStack Router lets you choose. A `303` makes
  * the sign-in follow-up a `GET` even when the request was a `POST`. When the session could not be
- * judged it throws a `503` {@link Response} and never redirects, the same answer as a protected
+ * judged it throws a `503` `Response` and never redirects, the same answer as a protected
  * route in the request middleware.
  *
  * It takes the same context as {@link getAuth}, and it needs the request middleware registered
@@ -780,7 +780,7 @@ function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
  * @param options - The sign-in page. It defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws A TanStack Router redirect (status `303`) to the sign-in page when the visitor is signed out.
- * @throws A `503` {@link Response} when the session could not be judged.
+ * @throws A `503` `Response` when the session could not be judged.
  * @throws Error when the context carries no request URL, see {@link createZitadelRequestMiddleware}.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path itself, because the redirect would loop.

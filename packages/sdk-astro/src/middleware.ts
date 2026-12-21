@@ -606,7 +606,7 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @example
- * ```astro
+ * ```html
  * ---
  * import { ensureAuthenticated } from "@zitadel/sdk-astro/server";
  *
@@ -622,7 +622,12 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
 export function ensureAuthenticated(
   event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
   options: ZitadelEnsureAuthenticatedOptions = {},
-): ZitadelAuthState | { readonly redirect: Response } {
+):
+  | ZitadelAuthState
+  | {
+      /** The answer to return from the page. */
+      readonly redirect: Response;
+    } {
   assertRequestPage(event);
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
@@ -657,7 +662,7 @@ export function ensureAuthenticated(
  * @returns `{ redirect }` holding the response to return from the page, or `undefined` when the visitor stays.
  * @throws When `redirectTo` is not a relative path that starts with a single `/`.
  * @example
- * ```astro
+ * ```html
  * ---
  * import { ensureUnauthenticated } from "@zitadel/sdk-astro/server";
  *
@@ -672,7 +677,12 @@ export function ensureAuthenticated(
 export function ensureUnauthenticated(
   event: Pick<APIContext, "locals" | "url" | "isPrerendered">,
   options: ZitadelEnsureUnauthenticatedOptions = {},
-): { readonly redirect: Response } | undefined {
+):
+  | {
+      /** The answer to return from the page. */
+      readonly redirect: Response;
+    }
+  | undefined {
   assertRequestPage(event);
   const decision = decideEnsureUnauthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
