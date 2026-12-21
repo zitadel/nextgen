@@ -1,9 +1,5 @@
-import { getClient, getZitadelConfig, type ZitadelProject } from "@zitadel/api/config";
-import {
-  getMySessionCsrfToken,
-  revokeMySession,
-} from "@zitadel/api/generated/endpoints/zitadelNextGen";
-import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import { getZitadelConfig } from "@zitadel/api/config";
+import { Session } from "@zitadel/components/session";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -30,85 +26,28 @@ export interface ZitadelSignOutOptions {
 }
 
 /**
- * Whether `target` is an `http:` or `https:` URL once resolved against `base`.
- */
-function isHttpUrl(target: string, base: string): boolean {
-  return URL.canParse(target, base) && /^https?:$/.test(new URL(target, base).protocol);
-}
-
-/**
- * Revokes the session. Resolves `false` when there was none of this project's to revoke.
- */
-async function revokeSession(project: ZitadelProject): Promise<boolean> {
-  const client = getClient(project);
-  const init: RequestInit = { credentials: "include" };
-  try {
-    const { csrf_token } = await getMySessionCsrfToken(client, project.projectId, init);
-    await revokeMySession(client, project.projectId, {
-      ...init,
-      headers: { "X-Zitadel-CSRF": csrf_token },
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-/**
- * Fires `zitadel-signout` on the document, and waits up to two seconds for the work its listeners
- * pass to `detail.waitUntil()`.
- */
-async function dispatchSignOut(): Promise<void> {
-  const pending: unknown[] = [];
-  document.dispatchEvent(
-    new CustomEvent("zitadel-signout", {
-      detail: {
-        display: "",
-        identifier: "",
-        waitUntil: (work: unknown) => {
-          pending.push(work);
-        },
-      },
-    }),
-  );
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.allSettled(pending),
-    new Promise<void>((resolve) => {
-      timeout = setTimeout(resolve, 2000);
-    }),
-  ]);
-  clearTimeout(timeout);
-}
-
-/**
- * Tells the other tabs of the site, on the channel the components listen to.
- */
-function tellOtherTabs(): void {
-  if (typeof BroadcastChannel === "undefined") {
-    return;
-  }
-  try {
-    const channel = new BroadcastChannel("zitadel-session");
-    channel.postMessage({ change: "signed-out" });
-    channel.close();
-  } catch {
-    return;
-  }
-}
-
-/**
- * Signs the user out of the project of `configureZitadel()`.
+ * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
+ * you pass one.
  *
- * It does what `<zitadel-logout>` does: it revokes the session, tells the other tabs of the site and
- * fires `zitadel-signout`, here on `document`, waiting a bounded time for work that listeners pass
- * to `detail.waitUntil()`. The session hooks and the widgets on the page read the session again on
- * that event. The `display` and `identifier` of the event are empty.
+ * When the call ends a session, it tells the other tabs of the site and fires `zitadel-signout` on
+ * `document`. The event bubbles to `window`, and its `display` and `identifier` name the user the page
+ * showed. Nothing
+ * waits for its listeners: if something must finish before the user is signed out, do it before
+ * you call `signOut()`.
  *
- * A user who is already signed out counts as success. It runs in the browser only.
+ * A user who is already signed out counts as success. `zitadel-signout` does not fire when the page
+ * showed nobody, so a listener for it can call `signOut()` without starting a loop. It does fire when
+ * the page showed a user whose session had already ended, once for each shown session. This differs from the sign-out
+ * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
+ *
+ * Afterwards the session hooks and the widgets on the page show the user as signed out, unless
+ * `redirectTo` leaves the page: they then keep what they showed until the page is gone. A call that
+ * ends nothing gets there without reading the session again, so a call from a session subscriber does not
+ * loop, also not while the session cannot be read.
+ *
+ * Calls made at the same time share one revoke.
+ *
+ * It runs in the browser only.
  *
  * @param options - Where to go once signed out.
  * @returns Once the session is revoked and any navigation has started.
@@ -134,7 +73,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   const { redirectTo } = options;
-  if (redirectTo && !isHttpUrl(redirectTo, document.baseURI)) {
+  if (redirectTo && !Session.allows(redirectTo)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       "signOut() refused to navigate: redirectTo must use http or https.",
@@ -149,23 +88,13 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  let revoked: boolean;
   try {
-    revoked = await revokeSession(project);
+    await Session.of(project).signOut({ redirectTo });
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
       "Sign-out failed. Please try again.",
       { cause: error },
     );
-  }
-
-  if (revoked) {
-    tellOtherTabs();
-  }
-  await dispatchSignOut();
-
-  if (redirectTo) {
-    window.location.href = redirectTo;
   }
 }

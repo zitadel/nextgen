@@ -31,8 +31,8 @@ npx @zitadel/cli@latest deploy --message "Default configuration"
 
 If the app's browser code reads Zitadel values, add `--public-prefix` with your
 framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
-`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
-run again in a folder it has linked, so pass it the first time.
+`VITE_` for a Vite app, `PUBLIC_` for Qwik Router, Astro and Remix). `project create`
+refuses to run again in a folder it has linked, so pass it the first time.
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
 under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
@@ -121,18 +121,17 @@ which ships in this package.
 * [`zitadel application create`](#zitadel-application-create)
 * [`zitadel application get ID`](#zitadel-application-get-id)
 * [`zitadel application list`](#zitadel-application-list)
-* [`zitadel auth-method passkey disable`](#zitadel-auth-method-passkey-disable)
-* [`zitadel auth-method passkey enable`](#zitadel-auth-method-passkey-enable)
-* [`zitadel auth-method password disable`](#zitadel-auth-method-password-disable)
-* [`zitadel auth-method password enable`](#zitadel-auth-method-password-enable)
-* [`zitadel auth-method sso disable`](#zitadel-auth-method-sso-disable)
-* [`zitadel auth-method sso enable`](#zitadel-auth-method-sso-enable)
 * [`zitadel autocomplete`](#zitadel-autocomplete)
 * [`zitadel branding eject`](#zitadel-branding-eject)
 * [`zitadel branding get ID`](#zitadel-branding-get-id)
 * [`zitadel branding list`](#zitadel-branding-list)
 * [`zitadel claim`](#zitadel-claim)
 * [`zitadel commands`](#zitadel-commands)
+* [`zitadel connection add [PROVIDER]`](#zitadel-connection-add-provider)
+* [`zitadel connection create`](#zitadel-connection-create)
+* [`zitadel connection get ID`](#zitadel-connection-get-id)
+* [`zitadel connection list`](#zitadel-connection-list)
+* [`zitadel connection remove [PROVIDER]`](#zitadel-connection-remove-provider)
 * [`zitadel console`](#zitadel-console)
 * [`zitadel delegation get ID`](#zitadel-delegation-get-id)
 * [`zitadel delegation list`](#zitadel-delegation-list)
@@ -150,9 +149,6 @@ which ships in this package.
 * [`zitadel flow-definition get FLOW`](#zitadel-flow-definition-get-flow)
 * [`zitadel flow-definition list`](#zitadel-flow-definition-list)
 * [`zitadel help`](#zitadel-help)
-* [`zitadel idp create`](#zitadel-idp-create)
-* [`zitadel idp get ID`](#zitadel-idp-get-id)
-* [`zitadel idp list`](#zitadel-idp-list)
 * [`zitadel invitation cancel [INVITATION_ID]`](#zitadel-invitation-cancel-invitation_id)
 * [`zitadel invitation create`](#zitadel-invitation-create)
 * [`zitadel invitation get INVITATION_ID`](#zitadel-invitation-get-invitation_id)
@@ -214,6 +210,10 @@ which ships in this package.
 * [`zitadel session list`](#zitadel-session-list)
 * [`zitadel session revoke ID`](#zitadel-session-revoke-id)
 * [`zitadel settings oauth enable`](#zitadel-settings-oauth-enable)
+* [`zitadel sign-in passkey disable`](#zitadel-sign-in-passkey-disable)
+* [`zitadel sign-in passkey enable`](#zitadel-sign-in-passkey-enable)
+* [`zitadel sign-in password disable`](#zitadel-sign-in-password-disable)
+* [`zitadel sign-in password enable`](#zitadel-sign-in-password-enable)
 * [`zitadel start`](#zitadel-start)
 * [`zitadel status`](#zitadel-status)
 * [`zitadel stop`](#zitadel-stop)
@@ -485,235 +485,6 @@ EXAMPLES
   $ zitadel application list --filter slug=equals:<value> --sort slug:desc
 ```
 
-## `zitadel auth-method passkey disable`
-
-Disable passkey sign-in for a user schema.
-
-```
-USAGE
-  $ zitadel auth-method passkey disable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--schema <value>] [-f]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Disable the schema's last way to sign in. Its users can then only be managed through the API.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Disable passkey sign-in for a user schema.
-
-EXAMPLES
-  $ zitadel auth-method passkey disable
-
-  $ zitadel auth-method passkey disable --schema customers
-```
-
-## `zitadel auth-method passkey enable`
-
-Enable passkey sign-in for a user schema.
-
-```
-USAGE
-  $ zitadel auth-method passkey enable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--schema <value>]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Enable passkey sign-in for a user schema.
-
-EXAMPLES
-  $ zitadel auth-method passkey enable
-
-  $ zitadel auth-method passkey enable --schema customers
-```
-
-## `zitadel auth-method password disable`
-
-Disable password sign-in for a user schema.
-
-```
-USAGE
-  $ zitadel auth-method password disable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--schema <value>] [-f]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Disable the schema's last way to sign in. Its users can then only be managed through the API.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Disable password sign-in for a user schema.
-
-EXAMPLES
-  $ zitadel auth-method password disable
-
-  $ zitadel auth-method password disable --schema customers
-```
-
-## `zitadel auth-method password enable`
-
-Enable password sign-in for a user schema.
-
-```
-USAGE
-  $ zitadel auth-method password enable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--schema <value>]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Enable password sign-in for a user schema.
-
-EXAMPLES
-  $ zitadel auth-method password enable
-
-  $ zitadel auth-method password enable --schema customers
-```
-
-## `zitadel auth-method sso disable`
-
-Remove an identity provider from a user schema.
-
-```
-USAGE
-  $ zitadel auth-method sso disable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--schema <value>] [-f] [--provider <value>]
-
-FLAGS
-  -c, --cwd=<value>       Project directory to operate on.
-  -f, --force             Disable the schema's last way to sign in. Its users can then only be managed through the API.
-  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>    Override the resolved server URL.
-  -v, --verbose           Verbose logging.
-      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug             Debug logging.
-      --dry-run           Preview without mutating files or the platform.
-      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                          positional arguments go under "args". Only the global flags may stand beside it.
-      --provider=<value>  Identity provider to remove.
-      --schema=<value>    User schema to change, by file name or objectType. Required when the project has more than
-                          one.
-      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Remove an identity provider from a user schema.
-
-EXAMPLES
-  $ zitadel auth-method sso disable --provider google
-
-  $ zitadel auth-method sso disable --provider google --schema customers
-```
-
-## `zitadel auth-method sso enable`
-
-Add an identity provider to a user schema.
-
-```
-USAGE
-  $ zitadel auth-method sso enable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--telemetry] [--schema <value>] [--provider google|custom] [--slug
-    <value>] [--display-name <value>] [--issuer <value>] [--scopes <value>] [--client-id <value>]
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --client-id=<value>     Client id of the application registered with the provider.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --display-name=<value>  Name shown on the custom connection's sign-in button.
-      --dry-run               Preview without mutating files or the platform.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --issuer=<value>        Issuer URL of the custom provider. Its endpoints are found by OIDC discovery.
-      --provider=<option>     Identity provider to enable, or "custom" for a custom OpenID Connect (OIDC) provider.
-                              <options: google|custom>
-      --schema=<value>        User schema to change, by file name or objectType. Required when the project has more than
-                              one.
-      --scopes=<value>        Scopes the custom connection requests, separated by spaces or commas. Must include openid.
-                              Default: openid profile email.
-      --slug=<value>          Name of the custom connection. Schemas and flows refer to it by this.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Add an identity provider to a user schema.
-
-EXAMPLES
-  $ zitadel auth-method sso enable --provider google
-
-  $ zitadel auth-method sso enable --provider google --schema customers
-
-  $ zitadel auth-method sso enable --provider google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt
-
-  $ zitadel auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example
-
-  $ zitadel auth-method sso enable --provider custom --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt
-```
-
 ## `zitadel autocomplete`
 
 Display autocomplete installation instructions.
@@ -944,6 +715,300 @@ DESCRIPTION
   List all zitadel commands.
 ```
 
+## `zitadel connection add [PROVIDER]`
+
+Add a sign-in connection from the catalog, or any OpenID Connect provider, and offer it on the login.
+
+```
+USAGE
+  $ zitadel connection add [PROVIDER] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry] [--schema <value>] [--slug <value>]
+    [--display-name <value>] [--issuer <value>] [--scopes <value>] [--client-id <value>]
+
+ARGUMENTS
+  [PROVIDER]  (google|claude|chatgpt|oidc) Provider to connect, or "oidc" for any other OpenID Connect provider.
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --client-id=<value>     Client id of the application registered with the provider.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --display-name=<value>  With oidc: name shown on the connection's sign-in button.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --issuer=<value>        With oidc: issuer URL of the provider. Its endpoints are found by OIDC discovery.
+      --schema=<value>        User schema to change, by file name or objectType. Required when the project has more than
+                              one.
+      --scopes=<value>        With oidc: scopes the connection requests, separated by spaces or commas. Must include
+                              openid. Default: openid profile email.
+      --slug=<value>          With oidc: name of the connection. Schemas and flows refer to it by this.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Add a sign-in connection from the catalog, or any OpenID Connect provider, and offer it on the login.
+
+EXAMPLES
+  $ zitadel connection add google
+
+  $ zitadel connection add google --schema customers
+
+  $ zitadel connection add google --client-id 1234-abc.apps.googleusercontent.com --non-interactive < secret.txt
+
+  $ zitadel connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example
+
+  $ zitadel connection add oidc --slug acme-sso --display-name 'Acme SSO' --issuer https://sso.acme.example --scopes 'openid profile email groups' --client-id abc123 --non-interactive < secret.txt
+```
+
+## `zitadel connection create`
+
+Create a connection.
+
+```
+USAGE
+  $ zitadel connection create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--slug <value>] [--protocol oidc]
+    [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
+    [--verified-claims <value>...] [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri
+    <value>] [--oidc-id-token-mapping] [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>]
+    [--oidc-userinfo-endpoint <value>] [--oidc-client-id <value>] [--oidc-client-secret <value>]
+    [--oidc-token-endpoint-auth-method client_secret_basic|client_secret_post] [--oidc-scopes <value>...]
+    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--id-jag-issuer <value>] [--id-jag-domains
+    <value>...] [--id-jag-enabled] [--data <value> | --file <value>] [--set <value>...]
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+OPTIONAL FIELD FLAGS
+  --claim-mapping=<value>...    Repeatable claim_mapping entry: key=value for a string, key:=value for JSON. Maps user
+                                schema property names (keys) to provider claim names (values).
+  --protocol=<option>           The sign-in protocol of the connection: `oidc`, with the `oidc` block.
+                                <options: oidc>
+  --subject-claim=<value>       The claim (a named piece of user data the provider returns) that carries the provider's
+                                stable subject…
+  --template=<value>            A hint for rendering the provider (logo, colors).
+  --verified-claims=<value>...  Repeatable verified_claims entry: key=value for a string, key:=value for JSON. Maps a
+                                verifiable user schema property to its verification source: a claim name (read the
+                                claim) or the…
+
+RAW BODY FLAGS
+  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
+  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
+  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
+                    field flags, in order. A key that contains a dot is set through its parent: --set
+                    'parent:={"a.b":"x"}'.
+
+REQUIRED FIELD FLAGS
+  --display-name=<value>  (required) Shown to the user on the sign-in button.
+  --slug=<value>          (required) Stable identifier of the connection.
+
+ID JAG FIELD FLAGS
+  --id-jag-domains=<value>...  (required with id_jag.*) Repeatable, one value each. The email domains whose users the
+                               issuer may name, compared exactly with the part of the assertion's `email`…
+  --[no-]id-jag-enabled        Whether assertions of the issuer get tokens.
+  --id-jag-issuer=<value>      (required with id_jag.*) The assertions' `iss`, compared as an exact string.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+OIDC FIELD FLAGS
+  --oidc-authorization-endpoint=<value>          For a provider that exposes no .well-known document.
+  --oidc-client-id=<value>                       (required with oidc.*) Either a literal, when all environments use the
+                                                 same client, or a `${{ NAME }}` reference to a variable, when…
+  --oidc-client-secret=<value>                   (required with oidc.*) A reference to the variable holding the client
+                                                 secret, never the secret itself.
+  --[no-]oidc-id-token-mapping                   Read user claims from the id_token instead of the userinfo endpoint,
+                                                 for providers that populate only the…
+  --oidc-issuer=<value>                          (required with oidc.*) Discovery base.
+  --oidc-jwks-uri=<value>                        JWKS endpoint, for a provider that exposes no .well-known document.
+  --[no-]oidc-pkce-enabled                       Send PKCE (`code_challenge` and `code_verifier`), which binds the code
+                                                 exchange to the client that started it.
+  --oidc-scopes=<value>...                       Repeatable, one value each. Must contain `openid`: without it the
+                                                 provider returns no id_token and the sign-in is not OIDC.
+  --oidc-static-authorize-parameters=<value>...  Repeatable oidc.static_authorize_parameters entry: key=value for a
+                                                 string, key:=value for JSON. Extra provider-specific authorize
+                                                 parameters (for example `prompt`).
+  --oidc-token-endpoint=<value>                  For a provider that exposes no .well-known document.
+  --oidc-token-endpoint-auth-method=<option>     How the client authenticates at the token endpoint.
+                                                 <options: client_secret_basic|client_secret_post>
+  --oidc-userinfo-endpoint=<value>               For a provider that exposes no .well-known document.
+
+PROVISIONING FIELD FLAGS
+  --provisioning-creation=<option>  <options: disabled|auto>
+
+DESCRIPTION
+  Create a connection.
+
+EXAMPLES
+  $ zitadel connection create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json
+
+  $ zitadel connection create --data '{...}' --json
+
+  $ zitadel connection create --file ./connection.json
+```
+
+## `zitadel connection get ID`
+
+Get one connection by id.
+
+```
+USAGE
+  $ zitadel connection get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  connection id
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one connection by id.
+
+EXAMPLES
+  $ zitadel connection get <id>
+
+  $ zitadel connection get <id> --json
+```
+
+## `zitadel connection list`
+
+List connections.
+
+```
+USAGE
+  $ zitadel connection list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
+
+FLAGS
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: slug
+                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
+                              _than_or_equal), created_at (equals|not_equals|contains|not_contains|less_than|less_than_o
+                              r_equal|greater_than|greater_than_or_equal).
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --sort=<value>          Sort as field:direction (asc|desc). Fields: slug, created_at.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List connections.
+
+EXAMPLES
+  $ zitadel connection list --json
+
+  $ zitadel connection list --all --json
+
+  $ zitadel connection list --filter slug=equals:<value> --sort slug:desc
+```
+
+## `zitadel connection remove [PROVIDER]`
+
+Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for nothing.
+
+```
+USAGE
+  $ zitadel connection remove [PROVIDER] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [--telemetry] [--schema <value>] [-f]
+
+ARGUMENTS
+  [PROVIDER]  Slug of the connection to take off the login, such as google.
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Take a connection off the login. Its file and credentials are kept, so adding a catalog provider again asks for
+  nothing.
+
+EXAMPLES
+  $ zitadel connection remove google
+
+  $ zitadel connection remove google --schema customers
+```
+
 ## `zitadel console`
 
 Open the console of the server the project uses.
@@ -1051,7 +1116,7 @@ FLAGS
       --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
                               id,attributes.email). Defaults to the command's own columns.
       --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals),
-                              client_id (equals), idp_id (equals), issuer (equals), active (equals).
+                              client_id (equals), connection_id (equals), issuer (equals), active (equals).
       --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                               positional arguments go under "args". Only the global flags may stand beside it.
       --limit=<value>         Page size (server default 20, max 100).
@@ -1707,206 +1772,6 @@ DESCRIPTION
   Display help for zitadel.
 ```
 
-## `zitadel idp create`
-
-Create an identity provider connection.
-
-```
-USAGE
-  $ zitadel idp create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [--project <project-id>] [--telemetry] [--slug <value>] [--protocol oidc]
-    [--template <value>] [--display-name <value>] [--subject-claim <value>] [--claim-mapping <value>...]
-    [--verified-claims <value>...] [--provisioning-creation disabled|auto] [--oidc-issuer <value>] [--oidc-jwks-uri
-    <value>] [--oidc-id-token-mapping] [--oidc-authorization-endpoint <value>] [--oidc-token-endpoint <value>]
-    [--oidc-userinfo-endpoint <value>] [--oidc-client-id <value>] [--oidc-client-secret <value>]
-    [--oidc-token-endpoint-auth-method client_secret_basic|client_secret_post] [--oidc-scopes <value>...]
-    [--oidc-pkce-enabled] [--oidc-static-authorize-parameters <value>...] [--id-jag-issuer <value>] [--id-jag-domains
-    <value>...] [--id-jag-enabled] [--data <value> | --file <value>] [--set <value>...]
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --dry-run               Preview without mutating files or the platform.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-OPTIONAL FIELD FLAGS
-  --claim-mapping=<value>...    Repeatable claim_mapping entry: key=value for a string, key:=value for JSON. Maps user
-                                schema property names (keys) to provider claim names (values).
-  --protocol=<option>           The sign-in protocol of the connection: `oidc`, with the `oidc` block.
-                                <options: oidc>
-  --subject-claim=<value>       The claim (a named piece of user data the provider returns) that carries the provider's
-                                stable subject…
-  --template=<value>            A hint for rendering the provider (logo, colors).
-  --verified-claims=<value>...  Repeatable verified_claims entry: key=value for a string, key:=value for JSON. Maps a
-                                verifiable user schema property to its verification source: a claim name (read the
-                                claim) or the…
-
-RAW BODY FLAGS
-  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
-  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
-  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
-                    field flags, in order. A key that contains a dot is set through its parent: --set
-                    'parent:={"a.b":"x"}'.
-
-REQUIRED FIELD FLAGS
-  --display-name=<value>  (required) Shown to the user on the sign-in button.
-  --slug=<value>          (required) Stable identifier of the identity provider.
-
-ID JAG FIELD FLAGS
-  --id-jag-domains=<value>...  (required with id_jag.*) Repeatable, one value each. The email domains whose users the
-                               issuer may name, compared exactly with the part of the assertion's `email`…
-  --[no-]id-jag-enabled        Whether assertions of the issuer get tokens.
-  --id-jag-issuer=<value>      (required with id_jag.*) The assertions' `iss`, compared as an exact string.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-OIDC FIELD FLAGS
-  --oidc-authorization-endpoint=<value>          For a provider that exposes no .well-known document.
-  --oidc-client-id=<value>                       (required with oidc.*) Either a literal, when all environments use the
-                                                 same client, or a `${{ NAME }}` reference to a variable, when…
-  --oidc-client-secret=<value>                   (required with oidc.*) A reference to the variable holding the client
-                                                 secret, never the secret itself.
-  --[no-]oidc-id-token-mapping                   Read user claims from the id_token instead of the userinfo endpoint,
-                                                 for providers that populate only the…
-  --oidc-issuer=<value>                          (required with oidc.*) Discovery base.
-  --oidc-jwks-uri=<value>                        JWKS endpoint, for a provider that exposes no .well-known document.
-  --[no-]oidc-pkce-enabled                       Send PKCE (`code_challenge` and `code_verifier`), which binds the code
-                                                 exchange to the client that started it.
-  --oidc-scopes=<value>...                       Repeatable, one value each. Must contain `openid`: without it the
-                                                 provider returns no id_token and the sign-in is not OIDC.
-  --oidc-static-authorize-parameters=<value>...  Repeatable oidc.static_authorize_parameters entry: key=value for a
-                                                 string, key:=value for JSON. Extra provider-specific authorize
-                                                 parameters (for example `prompt`).
-  --oidc-token-endpoint=<value>                  For a provider that exposes no .well-known document.
-  --oidc-token-endpoint-auth-method=<option>     How the client authenticates at the token endpoint.
-                                                 <options: client_secret_basic|client_secret_post>
-  --oidc-userinfo-endpoint=<value>               For a provider that exposes no .well-known document.
-
-PROVISIONING FIELD FLAGS
-  --provisioning-creation=<option>  <options: disabled|auto>
-
-DESCRIPTION
-  Create an identity provider connection.
-
-EXAMPLES
-  $ zitadel idp create --slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email --json
-
-  $ zitadel idp create --data '{...}' --json
-
-  $ zitadel idp create --file ./identity-provider-connection.json
-```
-
-## `zitadel idp get ID`
-
-Get one identity provider connection by id.
-
-```
-USAGE
-  $ zitadel idp get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
-
-ARGUMENTS
-  ID  identity provider connection id
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Get one identity provider connection by id.
-
-EXAMPLES
-  $ zitadel idp get <id>
-
-  $ zitadel idp get <id> --json
-```
-
-## `zitadel idp list`
-
-List identity provider connections.
-
-```
-USAGE
-  $ zitadel idp list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
-    [--fields <value>] [--filter <value>...] [--sort <value>] [--plain]
-
-FLAGS
-  -a, --all                   Fetch every page instead of one.
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: slug
-                              (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater
-                              _than_or_equal), created_at (equals|not_equals|contains|not_contains|less_than|less_than_o
-                              r_equal|greater_than|greater_than_or_equal).
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>         Page size (server default 20, max 100).
-      --page-token=<value>    Continue from a previous page's next_page_token.
-      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --sort=<value>          Sort as field:direction (asc|desc). Fields: slug, created_at.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  List identity provider connections.
-
-EXAMPLES
-  $ zitadel idp list --json
-
-  $ zitadel idp list --all --json
-
-  $ zitadel idp list --filter slug=equals:<value> --sort slug:desc
-```
-
 ## `zitadel invitation cancel [INVITATION_ID]`
 
 Cancel a pending invitation so its link stops working, or remove an expired or declined one.
@@ -2116,9 +1981,9 @@ DESCRIPTION
 
   The browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the
   CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it:
-  personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read
-  in a folder that names its project but holds no project secret acts as you too, on the folder's project. The platform
-  commands, such as platform user list, act as you on the platform's own users, teams and sessions.
+  personal-access-token, and api and the resource commands, such as connection create, on the project --project names. A
+  read in a folder that names its project but holds no project secret acts as you too, on the folder's project. The
+  platform commands, such as platform user list, act as you on the platform's own users, teams and sessions.
 
 EXAMPLES
   $ zitadel login
@@ -3558,13 +3423,16 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
   -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>          Override the resolved server URL.
   -v, --verbose                 Verbose logging.
+      --anonymous               Create the project without your credential, instead of as you with ZITADEL_TOKEN or the
+                                sign-in login kept: it is claimed later or, on a local server, attached to the local
+                                admin's team.
       --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
                                 too.
       --debug                   Debug logging.
@@ -3579,7 +3447,7 @@ FLAGS
                                 <options: password-first|passkey-first|password-passkey>
       --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
-                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
+                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
@@ -3595,10 +3463,19 @@ DESCRIPTION
   Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
+  The project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login
+  kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with
+  --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local
+  admin's team.
+
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  Create the project without your credential, even when you are signed in:
+
+    $ zitadel project create --origin http://localhost:3000 --anonymous
 ```
 
 ## `zitadel project get ID`
@@ -4619,6 +4496,144 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.
+```
+
+## `zitadel sign-in passkey disable`
+
+Disable passkey sign-in for a user schema.
+
+```
+USAGE
+  $ zitadel sign-in passkey disable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--schema <value>] [-f]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Disable passkey sign-in for a user schema.
+
+EXAMPLES
+  $ zitadel sign-in passkey disable
+
+  $ zitadel sign-in passkey disable --schema customers
+```
+
+## `zitadel sign-in passkey enable`
+
+Enable passkey sign-in for a user schema.
+
+```
+USAGE
+  $ zitadel sign-in passkey enable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--schema <value>]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Enable passkey sign-in for a user schema.
+
+EXAMPLES
+  $ zitadel sign-in passkey enable
+
+  $ zitadel sign-in passkey enable --schema customers
+```
+
+## `zitadel sign-in password disable`
+
+Disable password sign-in for a user schema.
+
+```
+USAGE
+  $ zitadel sign-in password disable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--schema <value>] [-f]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Disable password sign-in for a user schema.
+
+EXAMPLES
+  $ zitadel sign-in password disable
+
+  $ zitadel sign-in password disable --schema customers
+```
+
+## `zitadel sign-in password enable`
+
+Enable password sign-in for a user schema.
+
+```
+USAGE
+  $ zitadel sign-in password enable [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--schema <value>]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --schema=<value>   User schema to change, by file name or objectType. Required when the project has more than one.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Enable password sign-in for a user schema.
+
+EXAMPLES
+  $ zitadel sign-in password enable
+
+  $ zitadel sign-in password enable --schema customers
 ```
 
 ## `zitadel start`

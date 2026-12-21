@@ -182,7 +182,21 @@ connected to it always reads the ones that match the server.
   only to a server `--server`, the process environment or `zitadel project
   use` names, never to one only a file in the folder names: there the run
   uses the sign-in kept for that server, and fails with
-  `E_CREDENTIAL_MISSING` when there is none. The project is the one `--project` names, else the
+  `E_CREDENTIAL_MISSING` when there is none. A local server this project started is
+  reached at the address it was recorded at, whether the run names it
+  `localhost`, `127.0.0.1` or `[::1]`, and its sign-in is the one kept for
+  that address, else the one kept under the spelling the run named;
+  `zitadel login` keeps a sign-in under the spelling it is given. No
+  credential (a personal access token, a sign-in or a project secret) is
+  sent over plain `http://` to a server that is not on this machine, and
+  `project create` refuses such a server before it creates anything, since
+  the answer holds the project's secret: the run fails with `E_VALIDATION`
+  and `reason: "backend-insecure-transport"`, or
+  `"sign-in-insecure-transport"` for `zitadel login` and a sign-in's
+  refresh. Name the server with `https://`; only on a network the person
+  trusts (a container network, a VPN) does `ZITADEL_ALLOW_INSECURE_HTTP=1`
+  (exactly `1`), set in the shell (a `.env` file cannot set it), let it
+  through, and you never set it on your own. The project is the one `--project` names, else the
   folder's, else the one `zitadel project use` chose; where none is named the
   run fails with `E_VALIDATION`, and it never falls back to the platform:
   the platform is no project, and its own users, teams and sessions are the
@@ -193,6 +207,8 @@ connected to it always reads the ones that match the server.
   names a server, these commands use the server `zitadel project use` chose,
   else the cloud; every other command that acts as you uses the cloud. Some operations take only a project secret (claim, `queryProjects`):
   as the person they fail with `E_AUTH`, and signing in again does not help.
+  `project create` acts as the person the same way, unless `--anonymous`
+  asks for a project with no owner (see *Creating a project*).
   `zitadel login` needs a browser: a person runs it in a terminal, and you
   never do. Telemetry's `credential` dimension says `person` for such a run.
 - **The project chosen with `zitadel project use`.** `zitadel project use
@@ -211,7 +227,7 @@ connected to it always reads the ones that match the server.
   say the project id and project secret are not one, name where they live, and
   check `application list` for the project's OAuth clients. A `client_secret`
   field the CLI knows belongs to an external sign-in provider's connection
-  (`idp`, `auth-method sso`), which exists only once someone adds one.
+  (`connection`), which exists only once someone adds one.
 - **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
@@ -715,7 +731,7 @@ Each invocation prints one JSON object:
   diff), including rapid same-size edits and untracked configuration files.
   The diff never carries colour codes, and any other control character a file
   holds is shown escaped, so a file cannot hide a line of the change.
-  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  It covers `schemas/`, `flows/`, `branding/`, `connections/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
@@ -855,7 +871,7 @@ Ask about:
 
 - **Sign-in methods** — password (the usual default), passkeys, and single
   sign-on. If they want SSO, which providers? A provider the CLI does not list
-  by name is still possible: run `zitadel auth-method sso enable --help` to see
+  by name is still possible: run `zitadel connection add --help` to see
   whether the installed CLI takes one, and which settings it needs, and ask for
   those too.
 - **Profile fields** — which attributes sign-up collects. The starting field
@@ -888,7 +904,7 @@ like. Read the current sets from `project create --help`, but know the traps:
   password, then offers to use, create or skip a passkey, so users enroll one
   before the project requires MFA (remove the skip actions first). None of
   them gives you password-only. If the developer does not want passkeys, run
-  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `zitadel sign-in passkey disable`, then `deploy`. On `passkey-first` and
   `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
@@ -943,9 +959,11 @@ never the secret: keep it that way, and never read `.zitadel/secret` or the
 `.env*` files into the conversation. `--public-prefix` (`NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `VITE_` or `PUBLIC_`) also writes the project id and the
 publishable key under the names the framework exposes to browser code. It
-refuses a folder that already holds a project. On a local server that hosts
-the platform, it attaches the project to the local admin's team
-(`data.team_id`), so there is nothing to claim.
+refuses a folder that already holds a project. It creates the project as you,
+with `ZITADEL_TOKEN` else the `zitadel login` sign-in, so your personal team
+owns it at once (`data.team_id`). With neither, or with `--anonymous`, on a
+local server that hosts the platform, it attaches the project to the local
+admin's team (`data.team_id`). Either way there is nothing to claim.
 
 The project serves no sign-in until its first `deploy` publishes `.zitadel/`.
 Commit first: a release records the commit it was built from and `deploy`
@@ -1032,11 +1050,11 @@ For a project set up against a hosted server, `doctor` checks no local
 runtime, unless a local server was started in its directory or a parent, or
 `--port`, `--runtime` or `--image` asks about one.
 
-When `auth-method sso enable` adds a social sign-in provider, the user
+When `connection add` adds a social sign-in provider, the user
 must register the connection's redirect URI with the provider themselves: give
 them `data.callback_uri` verbatim. Each connection has its own URI, so a URI from another
 provider or an older CLI version does not work. `data.callback_uri` is the development URI only. The
-text output of `auth-method sso enable` also lists the URI for each deployed origin, and one pattern for
+text output of `connection add` also lists the URI for each deployed origin, and one pattern for
 each preview origin, since a preview URL is known only when its build runs. A preview pattern is not a
 URI to register: replace it with the concrete preview URL first. A JSON caller reads the project's origins
 with `origin list` and builds the same URIs itself.
@@ -1079,22 +1097,24 @@ serves the release, then remove the old origin with `origin rm` (which asks
 first). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
-To change how users sign in, use the `auth-method` commands. Each
-sign-in method has its own command, with `--schema` when the project has more
+To change how users sign in, use the `sign-in` and `connection` commands.
+Each sign-in method has its own command, with `--schema` when the project has more
 than one. `--schema` takes the schema's file name or its `objectType`;
 `<file>.json` names the file alone when the two collide:
 
-- `auth-method password enable` and `auth-method password disable`
-- `auth-method passkey enable` and `auth-method passkey disable`
-- `auth-method sso enable --provider google` adds a provider. It prompts for
+- `sign-in password enable` and `sign-in password disable`
+- `sign-in passkey enable` and `sign-in passkey disable`
+- `connection add google` adds a provider; the catalog
+  also has `claude` (Sign in with Claude) and `chatgpt` (Sign in with
+  ChatGPT, for OpenAI's trial partners). It prompts for
   the client id and secret, or takes `--client-id` with the secret piped on
   stdin when non-interactive. Any other OpenID Connect provider is
-  `--provider custom` with `--slug`, `--display-name`, `--issuer` and optionally
+  `connection add oidc` with `--slug`, `--display-name`, `--issuer` and optionally
   `--scopes` (default `openid profile email`).
   `--dry-run` asks for and reads no credentials: it prints the callback URI and
   where to register the client. `data.connection`, `data.changed` and
   `data.would_store` name the connection file, the files the run would write
-  (a new connection's `.zitadel/idps/<slug>.json` first, then the schema and
+  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema and
   flow files) and the project variables it would store. The text output lists
   them as `Would write <file>` and `Would store <variables> on the project`,
   and a notice about a region left alone says it "would be" left alone. A
@@ -1114,18 +1134,25 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `NEXTGEN_HTTPCLIENT_ALLOW_LIST=localhost,127.0.0.0/8,::1/128` unless
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   Under `--runtime docker` localhost is the container, so the provider is not
-  reachable. Otherwise `sso enable` warns in `warnings` that sign-in will fail.
-  `auth-method sso disable --provider google` removes a provider; a custom one
-  is named by its slug, as in `auth-method sso disable --provider acme-sso`.
+  reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `connection remove google` removes a provider; a custom one
+  is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
   listing the offered providers and connections, unless the catalog lists it or
-  a `.zitadel/idps/` connection names it; then the run is an `ok` no-op.
+  a `.zitadel/connections/` connection names it; then the run is an `ok` no-op.
   It keeps the connection file, its variables and the `register-sso` /
   `sso-conflict` steps, and says so in `data.notices`. When nothing else offers
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
-In a flow from the `password-passkey` preset, `sso enable` sends a provider
+`connection add` and `connection remove` edit the project's files and go live
+with `deploy`; use them to offer a provider on the login. `connection list`,
+`connection get` and `connection create` are resource commands that read and
+write connections on the server directly and touch no schema or flow;
+`connection create` takes the client secret only as a `${{ NAME }}` variable
+reference.
+
+In a flow from the `password-passkey` preset, `connection add` sends a provider
 sign-in to a passkey step, because a provider alone is one factor:
 
 | The user | Step and outcome | Goes to |
@@ -1140,14 +1167,14 @@ flow whose provider sign-ins already end on `done` with none on `passkey`,
 ends every provider sign-in on `done`. In a flow with a `passkey` step, a
 warning in `data.notices` names each route that still ends without it.
 
-Every `auth-method` result carries `data.notices`, a list of `{severity,
+Every `sign-in` and `connection` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
-or still needs doing, such as the files `sso disable` keeps. The text output
+or still needs doing, such as the files `connection remove` keeps. The text output
 prints the same notices.
 
 The commands change only local files, apart from
-`auth-method sso enable`, which also stores the provider's credentials on the
-project. A provider added by `sso enable` is configured locally, not live: its
+`connection add`, which also stores the provider's credentials on the
+project. A provider added by `connection add` is configured locally, not live: its
 `data.title` says so, `data.next_actions` says to deploy, and `data.next_commands`
 holds `deploy --dry-run` then `deploy`. Only run those once the provider's OAuth
 application exists. `data.client_id.published` and `data.secret.published` say whether the
@@ -1177,7 +1204,7 @@ step). Disabling the schema's last
 way to sign in needs `--force` when non-interactive; only pass it for a schema
 whose users are managed through the API, and ask the user first. That refusal's
 `details.suggested_args` lists the `--force` re-run first, then the methods that
-could be enabled instead, then `sso enable --provider '<name>'` (replace
+could be enabled instead, then `connection add '<name>'` (replace
 `<name>`). A non-interactive dry run refuses it the same way, and its
 `--force` re-run keeps `--dry-run`; with `--force` it previews the change and
 warns that no way to sign in would be left. A method that is enabled but not
@@ -1297,8 +1324,14 @@ completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
 external sign-in alone, the flow stays on its step with
 `error.unmet_authentication_requirements`, and the handoff of an auth attempt
-returns `409` with `att.unmet_authentication_requirements`. A sign-in follows
-the policy of the release it started under. A token refresh and a session
+returns `409` with `att.unmet_authentication_requirements`. Such an attempt
+reads `in_progress`, and its `required_factors` lists the methods the user has
+enrolled whose check would complete it: `passkey`, `password` or both. After a
+passkey without user verification, the next passkey challenge asks for it as
+`required`. The list is empty until a password, a passkey or an external
+sign-in is verified, or taken over from the session of a step-up attempt. It is
+empty for a user who has to enroll a passkey first, which starts from a flow.
+A sign-in follows the policy of the release it started under. A token refresh and a session
 read do not evaluate `authentication` yet, and no enrollment evaluates
 `factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for
@@ -1368,21 +1401,49 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
 - `--public-prefix` also writes the project's id and publishable key, which a
   browser may hold, into `.env.local` under the prefix the framework hands to
   browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
-  Vite app) or `PUBLIC_` (Qwik City). The secret never gets one.
+  Vite app) or `PUBLIC_` (Qwik Router, Astro, Remix). The secret never gets one.
 - It writes `zitadel.json`, the default configuration under `.zitadel/`
   (schema, login flow, password and sign-up policies, a README in each
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
   sign-in is refused until you run the `deploy` in `data.next_commands`, then
   `claim` to keep the project.
-- On a local server that `zitadel start` started in this directory or a
-  parent, the project is attached to the local admin's team:
+- The project is created as you, as every command that acts as you is:
+  with `ZITADEL_TOKEN`, else with the sign-in `zitadel login` kept for the
+  server. `ZITADEL_TOKEN` goes only to the server `--server` names, or to the
+  cloud; `project create` never reads `ZITADEL_URL`, so with no `--server`
+  while the shell's `ZITADEL_URL` names another server it refuses with
+  `E_CREDENTIAL_MISSING` rather than send that server's token to the cloud,
+  and suggests the same command with that `--server`, or with `--anonymous`.
+  Your personal team owns the project from the start, `data.team_id`
+  names it, it is recorded in `.zitadel/secret`, and no `claim` is
+  suggested. The credential needs `project.write`: the sign-in's consent page
+  ticks only reads, so a person ticks it there, or uses a personal access
+  token that holds it. A credential the server refuses fails the run with
+  `E_AUTH` before anything is created, each with its own message: one it does
+  not accept, one without `project.write`, an owner with no personal team yet
+  (their next sign-in makes one), or an owner whose personal team is not
+  active. A sign-in that ended, or could not be refreshed, is refused the same
+  way before anything is created (`E_NETWORK` when its server did not answer
+  the refresh). Each offers the same command with `--anonymous`. A sign-in without `project.write` is fixed by
+  running `zitadel login` again and ticking it, not with a personal access
+  token, which cannot hold a scope its sign-in lacks.
+- `--anonymous`, or a run with neither `ZITADEL_TOKEN` nor a sign-in, creates
+  the project without your credential, to claim later: use it when the
+  project is for someone else to claim. On a local server that `zitadel start` started in
+  this directory or a parent, such a project is attached to the local admin's team:
   `data.team_id` names the team and no `claim` is suggested. Without that
   admin, or when attaching fails, the project is still created, a warning
-  says why, and `claim` stays the way to own it.
+  says why, and `claim` stays the way to own it. A project created as you is
+  not attached to the local admin's team: your personal team owns it, so the
+  local admin's console lists it only when you are that admin.
 - It refuses with `E_CONFLICT` a directory that already holds a project
   (`zitadel.json` or `.zitadel/secret`), and a configuration file it would
   replace, before it creates anything. `--dry-run` sends nothing and writes
-  nothing.
+  nothing. Its title says which credential the real run would use (`as you,
+  with ZITADEL_TOKEN`, `as you, with your sign-in`, or `without your
+  credential`), and with one a warning says the server was not asked: a
+  sign-in's stored token is not refreshed, and whether the server accepts the
+  credential is known only on the real run.
 - A server that does not take the sign-up policy yet gets a configuration
   without it, and a warning in `warnings`.
 
@@ -1411,8 +1472,10 @@ The worked setup for an app is
 
 ## Claiming a project
 
-A project on a hosted server stays temporary until a person claims it, within
-14 days of `project create`. Claiming signs that person in with their own Zitadel
+A project created with no owner (`project create --anonymous`, or with
+neither `ZITADEL_TOKEN` nor a sign-in) on a hosted server stays temporary
+until a person claims it, within 14 days of `project create`; one created as
+you is yours already. Claiming signs that person in with their own Zitadel
 account in a browser, so it is their step: hand them the link, and never open
 it yourself. Plain `claim` waits for the browser step and prints nothing on
 stdout until it ends, so run `claim --no-wait --non-interactive --json`
@@ -1470,8 +1533,9 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-  After the person's password is set, their tokens stop working and `create`
-  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  After the person's password is set, or one of their passkeys is removed,
+  their tokens stop working. If `create` is then refused
+  (`tkn.pat_sign_in_required`), they have to sign in again: run
   `zitadel login`, then create the replacement tokens.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.

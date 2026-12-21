@@ -3,7 +3,7 @@ import { MONO_VALUE } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-import { type FlowOutcome, type Signin, SIGNIN_OUTCOME_LABEL } from "../model";
+import { type FlowOutcome, type Signin, SIGNIN_OUTCOME_LABEL } from "@/features/events/model";
 
 /**
  * A user an event names, as what they are called now when that has been read

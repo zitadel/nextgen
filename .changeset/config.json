@@ -27,6 +27,8 @@
       "@zitadel/sdk-svelte",
       "@zitadel/sdk-qwik",
       "@zitadel/sdk-sveltekit",
+      "@zitadel/sdk-astro",
+      "@zitadel/sdk-remix",
       "@zitadel/sdk-solid-start",
       "@zitadel/sdk-qwik-router",
       "@zitadel/sdk-tanstack-start",

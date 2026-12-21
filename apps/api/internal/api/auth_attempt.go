@@ -48,7 +48,11 @@ func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttem
 	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	return authAttemptToAPI(attempt), nil
+	methods, err := h.authAttemptService.ListCompletingMethods(ctx, attempt)
+	if err != nil {
+		return nil, err
+	}
+	return authAttemptToAPI(attempt, methods), nil
 }
 
 func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptParams) (api.GetAuthAttemptRes, error) {
@@ -63,7 +67,11 @@ func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptPa
 	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	return authAttemptToAPI(attempt), nil
+	methods, err := h.authAttemptService.ListCompletingMethods(ctx, attempt)
+	if err != nil {
+		return nil, err
+	}
+	return authAttemptToAPI(attempt, methods), nil
 }
 
 // visibleAuthAttempt reads an attempt the attempt API may act on.
@@ -135,7 +143,11 @@ func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.Verify
 	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	return authAttemptToAPI(attempt), nil
+	methods, err := h.authAttemptService.ListCompletingMethods(ctx, attempt)
+	if err != nil {
+		return nil, err
+	}
+	return authAttemptToAPI(attempt, methods), nil
 }
 
 func (h Handler) CreateAuthAttemptHandoff(ctx context.Context, params api.CreateAuthAttemptHandoffParams) (api.CreateAuthAttemptHandoffRes, error) {
@@ -312,14 +324,21 @@ func userVerificationToAPI(uv string) api.OptPasskeyChallengePayloadPublicKeyUse
 	}
 }
 
-func authAttemptToAPI(attempt *domain.AuthAttempt) *api.AuthAttemptResponse {
+// authAttemptToAPI renders the attempt with completingMethods as its
+// required_factors, which only an attempt in progress lists: one that expired
+// after the methods were listed lists none.
+func authAttemptToAPI(attempt *domain.AuthAttempt, completingMethods []domain.AuthCheckType) *api.AuthAttemptResponse {
 	factors, challenges := checksToAPI(attempt.Checks)
+	state := authAttemptStateToAPI(attempt)
+	if state != api.AuthAttemptResponseStateInProgress {
+		completingMethods = nil
+	}
 	resp := &api.AuthAttemptResponse{
 		AttemptID:        api.AttemptID(attempt.ID),
 		ProjectID:        api.ProjectID(attempt.ProjectID),
-		State:            authAttemptStateToAPI(attempt),
+		State:            state,
 		UserID:           api.OptNilUserID{},
-		RequiredFactors:  requiredFactorsToAPI(attempt.RequiredChecks),
+		RequiredFactors:  requiredFactorsToAPI(completingMethods),
 		CompletedFactors: factors,
 		Challenges:       challenges,
 		CreatedAt:        attempt.CreatedAt,

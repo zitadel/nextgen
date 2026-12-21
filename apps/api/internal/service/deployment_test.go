@@ -291,11 +291,11 @@ func TestDeploymentServiceCreateMissingVariableWritesNothing(t *testing.T) {
 	statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
 		ID: "rel_1",
 		Pointers: []domain.ReleasePointer{{
-			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1",
+			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1",
 		}},
 	}, nil)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
-	statements.EXPECT().GetIDPConnectionRevision(gomock.Any(), "proj_1", "idprev_1").
+	statements.EXPECT().GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
 		Return(&domain.IDPConnection{Document: []byte(`{"client_secret":"${{ MISSING }}"}`)}, nil)
 
 	_, err := svc.Create(t.Context(), deploymentInput())
@@ -314,7 +314,7 @@ func TestDeploymentServiceCreatePlainIDPClientSecretWritesNothing(t *testing.T) 
 	statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
 		ID: "rel_1",
 		Pointers: []domain.ReleasePointer{{
-			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1",
+			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1",
 		}},
 	}, nil)
 	statements.EXPECT().GetVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj_1"}, domain.DeploymentOriginKindPrimary).
@@ -322,7 +322,7 @@ func TestDeploymentServiceCreatePlainIDPClientSecretWritesNothing(t *testing.T) 
 			{Name: "GOOGLE_CLIENT_ID", Value: "client"},
 			{Name: "GOOGLE_CLIENT_SECRET", Value: "plain"},
 		}, nil)
-	statements.EXPECT().GetIDPConnectionRevision(gomock.Any(), "proj_1", "idprev_1").
+	statements.EXPECT().GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
 		Return(&domain.IDPConnection{Document: []byte(`{"oidc":{"client_id":"${{ GOOGLE_CLIENT_ID }}","client_secret":"${{ GOOGLE_CLIENT_SECRET }}"}}`)}, nil)
 
 	_, err := svc.Create(t.Context(), deploymentInput())
@@ -665,7 +665,7 @@ func TestDeploymentServiceRollback(t *testing.T) {
 		statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
 			ID: "rel_1",
 			Pointers: []domain.ReleasePointer{{
-				Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1",
+				Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1",
 			}},
 		}, nil)
 		expectDeploymentSet(statements, "dep_previous", previousSet)

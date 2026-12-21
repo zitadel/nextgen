@@ -29,7 +29,7 @@ const PAGE = "http://localhost/settings";
  * The file's one `document`. The page's session store listens on the document it first saw, so
  * every test hands it the same one.
  */
-const page = Object.assign(new EventTarget(), { baseURI: PAGE });
+const page = Object.assign(new EventTarget(), { baseURI: PAGE, URL: PAGE });
 
 /**
  * `it` on a page, signed in as Bob: a `window` whose location is a plain object, so an assignment
@@ -52,36 +52,6 @@ const signedIn = it.extend<{ location: { href: string } }>({
   ],
 });
 
-/**
- * `signedIn` with a second tab of the site: a channel of its own on the session's name, which
- * records what it is told. A message posted after the sign-out marks the end of what was sent.
- */
-const withTab = signedIn.extend<{ heard: () => Promise<unknown[]> }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  heard: async ({}, use) => {
-    const tab = new BroadcastChannel("zitadel-session");
-    const marker = new BroadcastChannel("zitadel-session");
-    const messages: unknown[] = [];
-    const done = new Promise<void>((resolve) => {
-      tab.addEventListener("message", (event) => {
-        const data = (event as MessageEvent<unknown>).data;
-        if (data === "end") {
-          resolve();
-        } else {
-          messages.push(data);
-        }
-      });
-    });
-    await use(async () => {
-      marker.postMessage("end");
-      await done;
-      return messages;
-    });
-    tab.close();
-    marker.close();
-  },
-});
-
 describe("signOut()", () => {
   signedIn("revokes the session, and the session store reads signed out", async () => {
     await signOut();
@@ -92,17 +62,14 @@ describe("signOut()", () => {
     });
   });
 
-  signedIn("stays on the page without redirectTo", async ({ location }) => {
-    await signOut();
+  signedIn.for([undefined, ""])(
+    "stays on the page when redirectTo is %j",
+    async (redirectTo, { location }) => {
+      await signOut(redirectTo === undefined ? {} : { redirectTo });
 
-    expect(location.href).toBe(PAGE);
-  });
-
-  signedIn("stays on the page when redirectTo is empty", async ({ location }) => {
-    await signOut({ redirectTo: "" });
-
-    expect(location.href).toBe(PAGE);
-  });
+      expect(location.href).toBe(PAGE);
+    },
+  );
 
   signedIn.for(["/", "/bye?from=settings", "https://www.example.com/"])(
     "navigates to %j once signed out",
@@ -146,81 +113,22 @@ describe("signOut()", () => {
   });
 
   signedIn("fires zitadel-signout on the document", async () => {
-    const details: unknown[] = [];
-    const listener = (event: Event): void => {
-      details.push((event as CustomEvent<unknown>).detail);
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(details).toEqual([{ display: "", identifier: "", waitUntil: expect.any(Function) }]);
-  });
-
-  signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
-    const seen: string[] = [];
-    const listener = (event: Event): void => {
-      const { waitUntil } = (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>)
-        .detail;
-      waitUntil(
-        Promise.resolve()
-          .then(() => Promise.resolve())
-          .then(() => {
-            seen.push(location.href);
-          }),
-      );
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut({ redirectTo: "/bye" });
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(seen).toEqual([PAGE]);
-  });
-
-  signedIn("does not fire zitadel-signout when the revoke fails", async ({ mock }) => {
-    mock.failNextSignOutWithNetworkError();
-    let fired = false;
-    const listener = (): void => {
-      fired = true;
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut().catch(() => {});
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(fired).toBe(false);
-  });
-
-  withTab("tells the other tabs once it revoked a session", async ({ heard }) => {
-    await signOut();
-
-    expect(await heard()).toEqual([{ change: "signed-out" }]);
-  });
-
-  withTab("tells the other tabs nothing when there was no session left", async ({ heard }) => {
-    applySession(null);
+    const heard: unknown[] = [];
+    page.addEventListener(
+      "zitadel-signout",
+      (event) => {
+        heard.push({ detail: (event as CustomEvent<unknown>).detail, bubbles: event.bubbles });
+      },
+      { once: true },
+    );
 
     await signOut();
 
-    expect(await heard()).toEqual([]);
-  });
-
-  withTab("tells the other tabs nothing when the revoke fails", async ({ heard, mock }) => {
-    mock.failNextSignOutWithNetworkError();
-
-    await signOut().catch(() => {});
-
-    expect(await heard()).toEqual([]);
+    expect(heard).toEqual([
+      {
+        detail: { display: "Bob", identifier: "bob@example.com" },
+        bubbles: true,
+      },
+    ]);
   });
 });

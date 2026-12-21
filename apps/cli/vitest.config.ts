@@ -49,6 +49,10 @@ const perFile = {
     DO_NOT_TRACK: "1",
     // A run asks the npm registry only where a test arranges the answer.
     ZITADEL_UPDATE_CHECK: "0",
+    // The suites point clients at http://mock.zitadel.test, which msw
+    // answers in-process, so no credential crosses a network; the refusal
+    // of plain HTTP has its own tests, which clear this.
+    ZITADEL_ALLOW_INSECURE_HTTP: "1",
     CI: "",
     GITHUB_ACTIONS: "",
     GITLAB_CI: "",

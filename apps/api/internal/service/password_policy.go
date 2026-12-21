@@ -243,13 +243,13 @@ func (h storedPasswordHistory) matches(ctx context.Context, in SetPasswordInput,
 		// A span per kept hash, so each one's limiter wait is its own.
 		verifyCtx, end := startSpan(ctx, "password.Verify")
 		start := time.Now()
-		err := h.verifier.VerifyHash(verifyCtx, pw.EncodedHash, candidate)
+		err := pw.EncodedHash.Verify(verifyCtx, candidate, h.verifier)
 		spanErr := err
 		if errors.Is(spanErr, crypto.ErrHashMismatch) {
 			spanErr = nil // the expected answer for an older password
 		}
 		end(&spanErr)
-		metrics.RecordPasswordVerification(ctx, metrics.PasswordHistory, passwordResult("", err), time.Since(start))
+		metrics.RecordPasswordVerification(ctx, metrics.PasswordHistory, passwordResult(domain.Hashed{}, err), time.Since(start))
 		switch {
 		case err == nil:
 			matches = append(matches, true)

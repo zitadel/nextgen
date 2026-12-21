@@ -44,8 +44,8 @@ func (backHandler) process(r *Runtime, pc *processCtx) (StepResult, error) {
 	// The identifier is re-offered, so the user may submit a different one —
 	// and even an unchanged one re-runs the user challenge. Both need an
 	// attempt without a user factor on it; keeping the resolved user would
-	// also scope the next passkey ceremony's allowCredentials to whoever the
-	// abandoned leg resolved.
+	// also bind the next passkey ceremony to whoever the abandoned leg
+	// resolved.
 	collectsIdentifier := slices.ContainsFunc(resolved.Fields, func(f domain.FlowField) bool {
 		return f.Challenge == domain.FlowFieldChallengeIdentifier
 	})

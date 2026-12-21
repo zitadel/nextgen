@@ -3,7 +3,6 @@ package instrumentation
 import (
 	"log/slog"
 	"os"
-	"slices"
 	"time"
 
 	slogctx "github.com/veqryn/slog-context"
@@ -35,7 +34,6 @@ type Config struct {
 type LogConfig struct {
 	Level     zlog.Level           `mapstructure:"level"`
 	Streams   []zlog.Stream        `mapstructure:"streams"`
-	Mask      MaskConfig           `mapstructure:"mask"`
 	Format    LogFormat            `mapstructure:"format"`
 	AddSource bool                 `mapstructure:"add_source"`
 	Errors    ErrorConfig          `mapstructure:"errors"`
@@ -53,9 +51,6 @@ func (cfg LogConfig) SlogHandlerOptions() *slog.HandlerOptions {
 func (cfg LogConfig) AttributeReplacer() zlog.AttributeReplacer {
 	gcpProject := os.Getenv("GOOGLE_CLOUD_PROJECT")
 	return func(groups []string, attr slog.Attr) slog.Attr {
-		if replacer := cfg.Mask.AttributeReplacer(); replacer != nil {
-			attr = replacer(groups, attr)
-		}
 		if cfg.Format == LogFormatGCP {
 			attr = gcpTraceAttr(gcpProject, groups, sloggcp.ReplaceAttr(groups, attr))
 		}
@@ -124,29 +119,6 @@ func (f LogFormat) ErrorHandler(options *slog.HandlerOptions) slog.Handler {
 			},
 		},
 	)
-}
-
-type MaskConfig struct {
-	Keys  []string `mapstructure:"keys"`
-	Value string   `mapstructure:"value"`
-}
-
-func (c MaskConfig) AttributeReplacer() zlog.AttributeReplacer {
-	keys := slices.Clone(c.Keys)
-	slices.Sort(keys)
-	return func(groups []string, a slog.Attr) slog.Attr {
-		// mask all entries in a matching group, e.g. "data.*"
-		for _, g := range groups {
-			if _, found := slices.BinarySearch(keys, g); found {
-				a.Value = slog.StringValue(c.Value)
-				return a
-			}
-		}
-		if _, found := slices.BinarySearch(keys, a.Key); found {
-			a.Value = slog.StringValue(c.Value)
-		}
-		return a
-	}
 }
 
 type ErrorConfig struct {

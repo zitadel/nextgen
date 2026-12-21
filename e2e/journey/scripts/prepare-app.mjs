@@ -201,6 +201,7 @@ const FIXTURE_LANE_FILES = new Set([
   ".nuxt",
   ".output",
   ".svelte-kit",
+  ".astro",
   ".angular",
   "dist",
   "playwright-report",

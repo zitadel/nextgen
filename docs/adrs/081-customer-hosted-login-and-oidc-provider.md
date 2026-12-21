@@ -167,7 +167,7 @@ SDK answers the 404 itself.
 | Boundary | Change |
 |---|---|
 | Next.js | Generated `matcher` entries; the SDK maps the paths. |
-| Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router | The SDK alone. |
+| Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router, Astro, Remix | The SDK alone. |
 | SPA dev proxies (Vite, Angular) | Two generated entries, with the project from `ZITADEL_PROJECT_ID`, read as the cookie hooks read it (ADR 073). |
 | SPA production hop | The hop `setup` will write ([#560](https://github.com/zitadel/nextgen/issues/560)), with the project id in its destination. |
 

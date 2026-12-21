@@ -766,6 +766,14 @@ func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userI
 	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
 }
 
+// LockUserSignInMethods implements [service.UserStatements]. It takes the lock
+// a password change takes, so two changes to how one user signs in do not run
+// side by side.
+func (us userStatements) LockUserSignInMethods(ctx context.Context, projectID, userID string) error {
+	_, err := us.client.Exec(ctx, lockUserForPasswordStmt, projectID, userID)
+	return wrapError(err)
+}
+
 // LockUserForTeamCreate implements [service.UserStatements].
 func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
 	var locked string
