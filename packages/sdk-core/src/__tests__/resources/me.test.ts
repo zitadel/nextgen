@@ -178,6 +178,7 @@ const onPage = mockIt.extend<{
         ...mock.handlers,
         http.get(`${API_ORIGIN}/*`, () => HttpResponse.json({})),
       );
+      mock.applySession({ project_id: "proj-self", user_id: "user_self" });
       server.events.on("request:start", record);
       await use(requests);
       server.events.removeListener("request:start", record);
