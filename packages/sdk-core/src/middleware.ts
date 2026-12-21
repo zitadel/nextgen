@@ -2555,6 +2555,13 @@ export const ENSURE_UNAVAILABLE_TEXT = "Service Unavailable";
 
 /**
  * What a server page needs to decide whether a visitor may stay.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelEnsureInput } from "@zitadel/sdk-core/middleware";
+ *
+ * const input: ZitadelEnsureInput = { auth, undecided: false, url: "https://app.example.com/reports" };
+ * ```
  */
 export interface ZitadelEnsureInput {
   /**
@@ -2575,6 +2582,13 @@ export interface ZitadelEnsureInput {
 
 /**
  * The options of `decideEnsureAuthenticated`.
+ *
+ * @example
+ * ```ts
+ * import { ensureAuthenticated } from "@zitadel/sdk-sveltekit/server";
+ *
+ * const { session } = ensureAuthenticated(event, { loginPath: "/sign-in", basePath: "/app" });
+ * ```
  */
 export interface ZitadelEnsureAuthenticatedOptions {
   /**
@@ -2610,6 +2624,13 @@ export interface ZitadelEnsureAuthenticatedOptions {
 
 /**
  * The options of `decideEnsureUnauthenticated`.
+ *
+ * @example
+ * ```ts
+ * import { ensureUnauthenticated } from "@zitadel/sdk-sveltekit/server";
+ *
+ * ensureUnauthenticated(event, { redirectTo: "/account" });
+ * ```
  */
 export interface ZitadelEnsureUnauthenticatedOptions {
   /**
@@ -2730,7 +2751,8 @@ export function decideEnsureAuthenticated(
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.
  * @returns The decision; it is never `unavailable`.
- * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_REDIRECT_LOOP` when the request is for the `redirectTo` page itself, because the redirect would loop.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`, or leaves the origin of the request once the browser has parsed it.
  *
  * @example
  * ```ts
@@ -2753,5 +2775,17 @@ export function decideEnsureUnauthenticated(
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
-  return { action: "redirect", to: redirectTo };
+  const target = new URL(redirectTo, requested);
+  if (target.origin !== requested.origin || target.pathname.startsWith("//")) {
+    throw new Error(
+      `[zitadel] redirectTo must stay on the origin of the request. Received: "${redirectTo}".`,
+    );
+  }
+  if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(target.pathname)) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_REDIRECT_LOOP",
+      `ensureUnauthenticated() sent a signed-in visitor to "${redirectTo}" from "${requested.pathname}", so the page is its own redirect target. Set redirectTo to another page.`,
+    );
+  }
+  return { action: "redirect", to: `${target.pathname}${target.search}` };
 }

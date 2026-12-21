@@ -2448,6 +2448,30 @@ describe("decideEnsureUnauthenticated", () => {
     }).toThrow("redirectTo");
   });
 
+  it("refuses a redirectTo that the browser reads as another site", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/\t/evil.example" },
+      );
+    }).toThrow("redirectTo must stay on the origin");
+  });
+
+  it("refuses a redirectTo that is the requested page", () => {
+    expect(() => {
+      return decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/` });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_REDIRECT_LOOP" }));
+  });
+
+  it("keeps the query of a redirectTo", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home?tab=open" });
+  });
+
   it("names redirectTo when it is not a relative path", () => {
     expect(() => {
       decideEnsureUnauthenticated(

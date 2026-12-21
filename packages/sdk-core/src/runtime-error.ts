@@ -19,6 +19,7 @@
  * - `E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD`: a route guard sent a visitor to the sign-in route and was asked again, because that route is behind the guard.
  * - `E_ZITADEL_GUARD_SESSION_UNKNOWN`: a route guard could not tell whether a user is signed in.
  * - `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD`: `ensureAuthenticated()` ran on the sign-in path itself, so a redirect to it would loop.
+ * - `E_ZITADEL_ENSURE_REDIRECT_LOOP`: `ensureUnauthenticated()` ran on the `redirectTo` page itself, so a redirect to it would loop.
  * - `E_ZITADEL_ENSURE_REQUEST_URL_MISSING`: `ensureAuthenticated()` or `ensureUnauthenticated()` found no request URL, because the middleware that records it did not run on the route.
  * - `E_ZITADEL_ENSURE_PRERENDERED`: `ensureAuthenticated()` or `ensureUnauthenticated()` ran on a prerendered Astro page, which has no request to judge.
  * - `E_ZITADEL_ENSURE_SESSION_UNKNOWN`: `ensureAuthenticated()` of the Next.js SDK could not judge the session, and Next.js cannot answer `503` from a page.
