@@ -750,10 +750,11 @@ export function getAuth(ev: { sharedMap: Map<string, unknown> }): ZitadelAuthRes
  * read the session.
  *
  * @param ev - The current Qwik Router request event.
- * @param options - The sign-in page. It defaults to the `loginPath` of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same URL that `signIn()` builds. It defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control character.
  * @example
  * ```ts
  * import { routeLoader$ } from "@qwik.dev/router";
@@ -802,7 +803,7 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `303` to
  * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
- * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
  * in.

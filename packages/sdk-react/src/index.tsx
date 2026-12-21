@@ -353,13 +353,13 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * The attributes `purpose`, `flow-name`, `flow-purpose`, `account-name`, `team-id`,
  * `resume-flow-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
  * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
- * `force-post-sign-in-url` are written into server markup, because
- * the widget starts its first flow when it upgrades, before React hydrates. Passing them only as
- * properties would start a default flow first and then restart it. An unset or empty
- * `resumeFlowId` and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty
- * `proxyPath` is written as `/`. Because React 19 does not apply an object property while it
- * hydrates a server-rendered custom element, pass `projectId` and `proxyPath` as strings on a
- * server-rendered page and keep the handle for a client-side app.
+ * `force-post-sign-in-url` are written into server markup, because the widget starts its first
+ * flow when it upgrades, before React hydrates. Passing them only as properties would start a
+ * default flow first and then restart it. An unset or empty `resumeFlowId` and `postSignInUrl`
+ * write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
+ * Because React 19 does not apply an object property while it hydrates a server-rendered custom
+ * element, pass `projectId` and `proxyPath` as strings on a server-rendered page and keep the
+ * handle for a client-side app.
  *
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.

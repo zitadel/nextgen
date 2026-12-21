@@ -117,10 +117,10 @@ export default defineConfig({
 | `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | `"login"` | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
 | `teamId` | `string` | unset | Login | Scopes the sign-in to one team. Also read from the `team_id` query parameter. |
-| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
+| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. If the page's `next` query parameter names a path on the same origin, the component goes there instead. The server SDKs' middleware sets `next` when a signed-out visitor requests a protected route. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when `next` names a path. Use it on a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
@@ -134,7 +134,7 @@ export default defineConfig({
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The component reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. The component sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
+`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. The component sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
 
 Each component event reaches the callback in the last column. The callback receives the event's `detail` payload.
 

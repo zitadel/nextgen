@@ -179,6 +179,9 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
       "suppress-header",
       "suppress-password-toggle",
       "force-post-sign-in-url",
+      "flow-purpose",
+      "account-name",
+      "team-id",
     ],
   },
   {

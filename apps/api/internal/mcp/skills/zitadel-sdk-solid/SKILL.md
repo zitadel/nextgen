@@ -60,7 +60,7 @@ import { ZitadelLogout, ZitadelSession } from '@zitadel/sdk-solid';
 <ZitadelSession project={project} />;
 ```
 
-`flowPurpose` selects the screen (`"login"`, `"register"`, etc.; `purpose` is its older alias); `postSignInUrl` /
+`purpose` selects the flow (`"login"`, etc.); `postSignInUrl` /
 `postSignOutUrl` are where the widget navigates after the flow completes.
 The widget's events reach you as the callbacks listed under Widget props and
 events.
@@ -151,10 +151,7 @@ export default defineConfig({
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | `"login"` | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
-| `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
-| `teamId` | `string` | unset | Login | Scopes the sign-in to one team. Also read from the `team_id` query parameter. |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
@@ -206,7 +203,7 @@ and session types.
 
 ## Gotchas
 
-- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the `signIn()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.

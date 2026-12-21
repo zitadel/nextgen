@@ -143,7 +143,7 @@ export const router = createBrowserRouter([
 `signedIn({ loginPath, accountName, flowPurpose, teamId })` takes the same three options as `signIn()`, next to `loginPath`, and passes them on the login URL the same way when it redirects a signed-out visitor.
 
 - If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
-- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request`, `flow` or `flow_purpose`, so an OAuth sign-in can finish.
 - If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
 - If the redirect leads back to the guarded page, `signedOut()` opens it, and `signedIn()` reports that the sign-in route is behind the guard. Keep the sign-in route outside the routes that `signedIn()` guards.
 
@@ -193,7 +193,7 @@ export function RevokeConsent({ consentId }: { consentId: string }) {
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | `"login"` | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
 | `teamId` | `string` | unset | Login | Scopes the sign-in to one team. Also read from the `team_id` query parameter. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |

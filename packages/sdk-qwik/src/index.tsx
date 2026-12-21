@@ -399,12 +399,11 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
  * attribute-backed configuration (`project-id`, `proxy-path`, `url`, `publishable-key`, `purpose`,
  * `flow-name`, `flow-purpose`, `account-name`, `team-id`, `resume-flow-id` and the rest) is emitted
  * into the server-rendered markup, so a resumed widget can read it the moment it upgrades. The
- * publishable key is browser-safe by
- * design. Property-only configuration (the full project handle, `locales`) is applied in the
- * browser: Qwik 2 binds custom-element props as attributes only, so a `ref` callback assigns the
- * DOM properties at mount, before the widget's first render, and a visible task re-applies them
- * whenever a prop changes and wires the native listeners that forward the widget's `zitadel-*`
- * events to the `on...$` callbacks.
+ * publishable key is browser-safe by design. Property-only configuration (the full project
+ * handle, `locales`) is applied in the browser: Qwik 2 binds custom-element props as attributes
+ * only, so a `ref` callback assigns the DOM properties at mount, before the widget's first render,
+ * and a visible task re-applies them whenever a prop changes and wires the native listeners that
+ * forward the widget's `zitadel-*` events to the `on...$` callbacks.
  *
  * Callbacks are QRLs, which Qwik loads the first time an event needs them. The widget does not wait
  * for a Qwik callback before it navigates, so async work a callback starts can be cut off when the

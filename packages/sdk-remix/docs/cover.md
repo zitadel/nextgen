@@ -19,7 +19,7 @@ wiring Zitadel into a Remix app; `zitadel project create` creates the project an
 - {@link server!ZitadelMiddlewareOptions} lists every setting the middleware accepts (`url`,
   `projectId`, `protectedRoutes`, `loginPath`, token checks, timeouts).
 - {@link components!ZitadelLogin}, {@link components!ZitadelLogout} and
-  {@link components!ZitadelSession} render the widgets.
+  {@link components!ZitadelSession} render the widgets. `flowPurpose`, `accountName` and `teamId` are written as the `flow-purpose`, `account-name` and `team-id` attributes, and no attribute is written when one is unset.
 - {@link components!sessionStore} and {@link components!userStore} are the shared browser stores
   that every component on a page reads.
 - {@link client!configureZitadel}, {@link client!getApi} and {@link client!getZitadelConfig}

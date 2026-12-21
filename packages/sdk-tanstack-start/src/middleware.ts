@@ -779,13 +779,14 @@ function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
  * invokes during client-side navigation sees the `/_serverFn/` URL of that call, not the page, so `next` and the
  * pending sign-in check are only right on a full page load. Call it from a route's server `beforeLoad` or a loader.
  *
- * @param options - The sign-in page. It defaults to the `loginPath` of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same URL that `signIn()` builds. It defaults to the `loginPath` of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws A TanStack Router redirect (status `303`) to the sign-in page when the visitor is signed out.
  * @throws A `503` `Response` when the session could not be judged.
  * @throws Error when the context carries no request URL, see {@link createZitadelRequestMiddleware}.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path itself, because the redirect would loop.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control character.
  *
  * @example
  * ```ts
@@ -833,7 +834,7 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo} with
  * a TanStack Router redirect thrown with its explicit `href` and status `303`, the same as
- * {@link ensureAuthenticated}. A request with a sign-in pending (`auth_request` or `flow`), a
+ * {@link ensureAuthenticated}. A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a
  * signed-out visitor and a session that could not be judged all stay.
  *
  * It takes the same context as {@link getAuth} and needs the request middleware, see

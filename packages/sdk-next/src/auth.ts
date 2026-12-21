@@ -279,9 +279,10 @@ export async function getAuth(options: ZitadelAuthOptions = {}): Promise<Zitadel
  * Naming: Reads the request from the async context that Next.js provides, so it takes no request argument and is
  * async, like {@link getAuth}.
  *
- * @param options - The sign-in page, and the verification settings of {@link getAuth}.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same URL that `signIn()` builds. The verification settings are those of {@link getAuth}.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path, and `E_ZITADEL_ENSURE_SESSION_UNKNOWN` when the session could not be judged.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control character.
  * @example
  * ```tsx
  * import { ensureAuthenticated } from "@zitadel/sdk-next/server";

@@ -87,7 +87,9 @@ signed in.
 that field holds the response for a signed-out visitor (sent to `loginPath`, default
 `/login`, with the page in `next`) and for a session that cannot be judged yet (`503`,
 never a redirect). When the URL of the request is not the page, pass the page as `pageUrl`:
-only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or scope it to one team, pass `accountName` (at most 254 characters and no control character), `flowPurpose` (one of `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`) or `teamId`, such as `ensureAuthenticated(Astro, { accountName: "ada@example.com", flowPurpose: "register" })`. They go to the login page as `account_name`, `flow_purpose` and `team_id`, next to `next`, and an omitted option adds nothing. A bad `flowPurpose` or `accountName` throws `E_ZITADEL_NAVIGATION_REFUSED`, and its message never holds the account name. `<zitadel-login>` pre-fills the field and never submits the account name for the user. The account name shows in the URL, in server logs and in browser history; it carries no secret and the server never trusts it, so pass an address and never a password or token. Return it when present; otherwise the value is the signed-in state:
+only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. Return it when present; otherwise the value is the signed-in state:
+
+`ensureAuthenticated()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
 
 ```astro
 ---
@@ -103,7 +105,7 @@ if ("redirect" in guard) {
 
 `ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page: it returns
 `{ redirect }` for a signed-in visitor (sent to `redirectTo`, default `/`), and `undefined`
-when a sign-in is pending through `auth_request` or `flow`, or the visitor is signed out.
+when a sign-in is pending through `auth_request`, `flow` or `flow_purpose`, or the visitor is signed out.
 Keep `getAuth(Astro)` to read the state without stopping the request, and pass only
 client-safe fields to an island, never the raw token.
 

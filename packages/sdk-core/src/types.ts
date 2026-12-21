@@ -585,8 +585,9 @@ export interface ZitadelLoginConfig {
    * The screen to open, such as `"register"` for the sign-up screen.
    *
    * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
-   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()` and
-   * the server `ensureAuthenticated()` set; a value that is not a known purpose is ignored.
+   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
+   * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value that is not a known
+   * purpose is ignored.
    *
    * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
    * @example "register"

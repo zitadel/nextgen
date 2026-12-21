@@ -85,7 +85,7 @@ The signed-in session card is `<zitadel-auth-session>` (exported as `ZitadelSess
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | `"login"` | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
 | `teamId` | `string` | unset | Login | Scopes the sign-in to one team. Also read from the `team_id` query parameter. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -299,7 +299,7 @@ export const routes: Routes = [
 
 | Session | `signedIn({ loginPath, accountName, flowPurpose, teamId })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
-| Signed in | Opens the route. | Reads the session again, then redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`, or if the redirect leads back to it. |
+| Signed in | Opens the route. | Reads the session again, then redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request`, `flow` or `flow_purpose`, or if the redirect leads back to it. |
 | Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there if it has a `postSignInUrl` and the flow finishes on the page. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 

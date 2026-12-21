@@ -1,5 +1,6 @@
 import { clearBranding, setupMockHandlers, type MockHandle } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -85,6 +86,42 @@ describe("the sign-in options in the page's query", () => {
   });
 });
 
+describe("a purpose of the URL that the project cannot start", () => {
+  const refuseReauth = () => {
+    server.use(
+      http.post("*/flows", async ({ request }) => {
+        const body = (await request.clone().json()) as { purpose?: string };
+        if (body.purpose !== "reauth") {
+          return undefined;
+        }
+        return HttpResponse.json(
+          { code: "flowdef.not_found", message: "flow definition: not found" },
+          { status: 404 },
+        );
+      }),
+    );
+  };
+
+  it("starts the page's own purpose instead of failing the page", async () => {
+    refuseReauth();
+
+    expect(await open("/login?flow_purpose=reauth&team_id=team-1")).toEqual({
+      purpose: "login",
+      hint: { team_id: "team-1" },
+    });
+  });
+
+  it("still fails the page when the attribute asked for it", async () => {
+    refuseReauth();
+    element.setAttribute("flow-purpose", "reauth");
+    history.replaceState(null, "", "/login");
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull());
+    expect(mock.getCaptured()).toEqual([]);
+  });
+});
+
 describe("the sign-in option attributes", () => {
   it("start the flow with the purpose, the account name and the team", async () => {
     element.setAttribute("flow-purpose", "recovery");
@@ -95,6 +132,12 @@ describe("the sign-in option attributes", () => {
       purpose: "recovery",
       hint: { login_name: "ada@example.com", team_id: "team-1" },
     });
+  });
+
+  it("are sent as they are, without a check", async () => {
+    element.setAttribute("flow-purpose", "enroll");
+
+    expect(await open("/login")).toEqual({ purpose: "enroll" });
   });
 
   it("win over the page's query", async () => {
@@ -122,6 +165,12 @@ describe("the purpose attribute", () => {
     element.setAttribute("purpose", "reauth");
 
     expect(await open("/login?flow_purpose=register")).toEqual({ purpose: "reauth" });
+  });
+
+  it("set to login does not override the page's flow_purpose", async () => {
+    element.setAttribute("purpose", "login");
+
+    expect(await open("/login?flow_purpose=register")).toEqual({ purpose: "register" });
   });
 
   it("yields to flow-purpose when both are set", async () => {

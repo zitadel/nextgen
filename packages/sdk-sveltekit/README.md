@@ -122,7 +122,7 @@ export const load: PageServerLoad = (event) => {
 };
 ```
 
-`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `flow` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow` or `flow_purpose` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 A universal `+page.ts` load does not work for this: it runs in the browser on
 client-side navigation, where the hook's `locals` are not available.

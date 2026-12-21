@@ -477,10 +477,8 @@ describe("ensureAuthenticated", () => {
         flowPurpose: "register",
         teamId: "team-1",
       });
-    });
-
-    expect(response).toBeInstanceOf(Response);
-    expect((response as Response).headers.get("location")).toBe(
+    }) as Response;
+    expect(response.headers.get("location")).toBe(
       "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
     );
   });

@@ -307,7 +307,7 @@ export function signedIn(
  * the redirect leads back to the guarded page, the page opens. Everyone else gets the page,
  * including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request` or `flow`, because the sign-in component has a request to answer.
+ * URL carries `auth_request`, `flow` or `flow_purpose`, because the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A loader that returns `null` to open the route, or a redirect response.

@@ -49,6 +49,7 @@ describe("hasPendingSignIn()", () => {
   it.each([
     ["auth_request in a query", ["auth_request=1"], true],
     ["flow in a later query", ["a=1", "flow=abc"], true],
+    ["flow_purpose in a query", ["flow_purpose=reauth"], true],
     ["no pending parameter", ["a=1", "b=2"], false],
     ["no query", [], false],
   ])("answers %s", (_name, queries, expected) => {
@@ -186,17 +187,18 @@ describe("guardRoute() for signedIn", () => {
     });
   });
 
-  it("refuses an unknown purpose without echoing the account name", async () => {
+  it.each([
+    ["an unknown purpose", { flowPurpose: "enroll" }],
+    ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+    ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ] as const)("refuses %s without echoing it", async (_name, options) => {
     await answeredWith(null);
 
     await expect(
-      guardRoute("signedIn", {
-        options: { accountName: "secret@example.com", flowPurpose: "enroll" as never },
-        url: "/profile",
-      }),
+      guardRoute("signedIn", { options: { ...options } as never, url: "/profile" }),
     ).rejects.toMatchObject({
       code: "E_ZITADEL_NAVIGATION_REFUSED",
-      message: expect.not.stringContaining("secret"),
+      message: expect.not.stringMatching(/secret-|enroll/),
     });
   });
 

@@ -32,6 +32,7 @@ export interface ZitadelLoginPageOptions {
    * user and never looked up, and an authorization request's own login hint takes its place.
    *
    * @defaultValue unset, the field starts empty
+   * @example "ada@example.com"
    */
   accountName?: string;
 
@@ -42,6 +43,7 @@ export interface ZitadelLoginPageOptions {
    * know is refused here and ignored on the login page.
    *
    * @defaultValue `"login"`
+   * @example "register"
    */
   flowPurpose?: ZitadelFlowPurpose;
 
@@ -49,6 +51,7 @@ export interface ZitadelLoginPageOptions {
    * The team to scope the sign-in to.
    *
    * @defaultValue unset, the sign-in is not scoped to a team
+   * @example "team-1"
    */
   teamId?: string;
 }

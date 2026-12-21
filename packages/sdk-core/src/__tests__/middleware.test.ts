@@ -2370,8 +2370,8 @@ describe("decideEnsureAuthenticated", () => {
 
   it.each([
     ["an unknown purpose", { flowPurpose: "enroll" }],
-    ["an account name of 255 characters", { accountName: "a".repeat(255) }],
-    ["an account name with a control character", { accountName: "ada\n" }],
+    ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+    ["an account name with a control character", { accountName: "secret-ada\n" }],
   ] as const)("refuses %s without echoing it", (_name, options) => {
     expect(() => {
       decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, { ...options } as never);
@@ -2381,6 +2381,9 @@ describe("decideEnsureAuthenticated", () => {
         message: expect.stringMatching(/^ensureAuthenticated\(\) refused to navigate: /),
       }),
     );
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, { ...options } as never);
+    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-|enroll/) }));
   });
 
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
@@ -2577,11 +2580,14 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
-    expect(
-      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
-    ).toBe("open");
-  });
+  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
+    "keeps a pending sign-in open: %s",
+    (query) => {
+      expect(
+        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+      ).toBe("open");
+    },
+  );
 
   it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
     expect(() => {

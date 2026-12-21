@@ -59,5 +59,5 @@ What renders on the edge is the server side only: the proxy, the session state a
 
 - The [README on GitHub](https://github.com/zitadel/nextgen/tree/main/packages/sdk-nuxt#readme) for installation and a walkthrough.
 - The module: `@zitadel/sdk-nuxt/module`.
-- The server helpers {@link server!createZitadelMiddleware}, {@link server!getAuth}, {@link server!ensureAuthenticated} and {@link server!ensureUnauthenticated}.
+- The server helpers {@link server!createZitadelMiddleware}, {@link server!getAuth}, {@link server!ensureAuthenticated}, and its `accountName`, `flowPurpose` and `teamId` options pre-fill or scope the sign-in; and {@link server!ensureUnauthenticated}.
 - The auth types {@link index!ZitadelAuthResult} and {@link index!ZitadelClientAuthResult}, and the options type {@link index!ZitadelMiddlewareOptions}.

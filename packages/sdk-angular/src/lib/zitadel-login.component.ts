@@ -90,8 +90,8 @@ import "@zitadel/components";
     [locales]="locales()"
     [attr.lang]="lang() ?? null"
     [attr.purpose]="purpose()"
-    [attr.flow-purpose]="flowPurpose()"
     [attr.flow-name]="flowName()"
+    [attr.flow-purpose]="flowPurpose()"
     [attr.account-name]="accountName()"
     [attr.team-id]="teamId()"
     [attr.post-sign-in-url]="postSignInUrl() || null"
@@ -168,16 +168,13 @@ export class ZitadelLogin {
    * The screen to open, such as `"register"` for the sign-up screen.
    *
    * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
-   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()` and
-   * the server `ensureAuthenticated()` set; a value that is not a known purpose is ignored. It is
-   * written as the `flow-purpose` attribute, and omitted when unset.
+   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
+   * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter
+   * that is not a known purpose is ignored. A value set here is sent as it is, without a check, and
+   * the server refuses a purpose that it does not know.
    *
    * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
-   *
-   * @example
-   * ```html
-   * <zitadel-auth-login flowPurpose="recovery" />
-   * ```
+   * @example "register"
    */
   readonly flowPurpose = input<ZitadelFlowPurpose | undefined>();
   /**
@@ -199,25 +196,17 @@ export class ZitadelLogin {
    * It must have at most 254 characters and no control character. The widget never submits it for
    * the user and never looks it up, and the login hint of an authorization request takes its place.
    * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
-   * and in logs, and carries no secret. It is written as the `account-name` attribute, and omitted
-   * when unset.
+   * and in logs, and carries no secret. A value set here is sent as it is, without a check.
    *
-   * @example
-   * ```html
-   * <zitadel-auth-login accountName="ada@example.com" />
-   * ```
+   * @example "ada@example.com"
    */
   readonly accountName = input<string>();
   /**
    * The team to scope the sign-in to.
    *
-   * When unset, the `team_id` query parameter of the page is used. It is written as the `team-id`
-   * attribute, and omitted when unset.
+   * When unset, the `team_id` query parameter of the page is used.
    *
-   * @example
-   * ```html
-   * <zitadel-auth-login teamId="team-1" />
-   * ```
+   * @example "team-1"
    */
   readonly teamId = input<string>();
   /**

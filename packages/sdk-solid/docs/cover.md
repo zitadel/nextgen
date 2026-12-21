@@ -39,7 +39,7 @@ Server-rendered markup contains the tag and its attributes only. The project
 coordinates are written as the `project-id` and `proxy-path` attributes (and
 `url` and `publishable-key` when the handle has them), so they are present before any script runs;
 an empty proxy path is written as `/`, because the widget treats an empty
-attribute as unset. The `project` handle is also bound as a DOM property,
+attribute as unset. `flowPurpose`, `accountName` and `teamId` are written as the `flow-purpose`, `account-name` and `team-id` attributes, and no attribute is written when one is unset. The `project` handle is also bound as a DOM property,
 which carries the publishable key and is what the element prefers once Solid
 hydrates, and its fields win over the discrete `projectId` and `proxyPath`
 props. The custom element definitions themselves exist only in the browser:

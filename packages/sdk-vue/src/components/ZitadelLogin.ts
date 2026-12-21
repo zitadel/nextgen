@@ -155,8 +155,10 @@ const Base = defineComponent({
      * The screen to open, such as `"register"` for the sign-up screen.
      *
      * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
-     * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()` and
-     * the server `ensureAuthenticated()` set; a value that is not a known purpose is ignored.
+     * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
+     * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter
+     * that is not a known purpose is ignored. A value set here is sent as it is, without a check, and
+     * the server refuses a purpose that it does not know.
      *
      * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
      * @example "register"
@@ -171,7 +173,7 @@ const Base = defineComponent({
      * It must have at most 254 characters and no control character. The widget never submits it for
      * the user and never looks it up, and the login hint of an authorization request takes its place.
      * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
-     * and in logs, and carries no secret.
+     * and in logs, and carries no secret. A value set here is sent as it is, without a check.
      *
      * @example "ada@example.com"
      */
