@@ -1,12 +1,18 @@
 <script lang="ts">
   import '@zitadel/components';
-  import { standardAttributes, withDetail, ZITADEL_MY_EVENT_HANDLERS } from '@zitadel/sdk-core/types';
+  import {
+    flagAttr,
+    proxyPathAttr,
+    standardAttributes,
+    withDetail,
+    ZITADEL_MY_EVENT_HANDLERS,
+  } from '@zitadel/sdk-core/types';
   import type { ZitadelMyDetail, ZitadelMyHandlers } from '@zitadel/sdk-core/types';
 
   import type { MyWidgetEntry } from './my-widgets';
   import type { ZitadelMyProfileProps } from './types';
   import { assignGiven } from './given';
-  import { flag, onClient, proxyPathAttr, serverOnly } from './attributes';
+  import { onClient, serverOnly } from './attributes';
 
   let {
     entry,
@@ -97,7 +103,7 @@
   publishable-key={project?.publishableKey}
   {...serverOnly({
     ...serverAttributes(),
-    'suppress-header': flag(suppressHeader),
+    'suppress-header': flagAttr(suppressHeader),
     'sign-in-url': signInUrl || undefined
   })}
 >{@render children?.()}</svelte:element>
