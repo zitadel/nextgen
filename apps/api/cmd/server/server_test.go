@@ -815,3 +815,19 @@ func TestShutdownServersDrainsEveryListener(t *testing.T) {
 		assert.Error(t, err, "%s is closed", address)
 	}
 }
+
+func TestListeningServers(t *testing.T) {
+	t.Parallel()
+	plain, secure := &http.Server{}, &http.Server{}
+	assert.Equal(t, []*http.Server{plain}, listeningServers(TLSConfig{}, plain, nil), "plain only by default")
+	assert.Equal(t, []*http.Server{plain, secure}, listeningServers(TLSConfig{CertFile: "a", KeyFile: "b"}, plain, secure))
+	assert.Equal(t, []*http.Server{secure}, listeningServers(TLSConfig{CertFile: "a", KeyFile: "b", PlainDisabled: true}, plain, secure))
+}
+
+func TestServerConfigValidateRefusesEqualAddresses(t *testing.T) {
+	t.Parallel()
+	cfg := ServerConfig{Address: ":8443", TLS: TLSConfig{CertFile: "a", KeyFile: "b", Address: ":8443", MinVersion: "1.2"}}
+	assert.ErrorContains(t, cfg.Validate(), "must differ")
+	cfg.TLS.PlainDisabled = true
+	assert.NoError(t, cfg.Validate())
+}

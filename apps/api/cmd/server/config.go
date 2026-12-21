@@ -411,6 +411,9 @@ func (c ServerConfig) Validate() error {
 	if err := c.TLS.Validate(); err != nil {
 		return err
 	}
+	if c.TLS.Enabled() && !c.TLS.PlainDisabled && c.TLS.Address == c.Address {
+		return fmt.Errorf("server.tls.address and server.address must differ, both are %q", c.Address)
+	}
 	if c.TrustedProxyHops < 0 {
 		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
 	}

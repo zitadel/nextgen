@@ -895,13 +895,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to set up TLS: %w", err)
 	}
-	var servers []*http.Server
-	if !cfg.Server.TLS.PlainDisabled {
-		servers = append(servers, httpServer)
-	}
-	if tlsServer != nil {
-		servers = append(servers, tlsServer)
-	}
+	servers := listeningServers(cfg.Server.TLS, httpServer, tlsServer)
 
 	serverErr := make(chan error, len(servers))
 	var serving sync.WaitGroup
@@ -948,6 +942,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		_ = shutdownServers(servers, err)
 		return err
 	}
+}
+
+// listeningServers is the servers to start: the plain one unless it is turned
+// off, and the HTTPS one when TLS is configured.
+func listeningServers(cfg TLSConfig, plain, tlsServer *http.Server) []*http.Server {
+	var servers []*http.Server
+	if !cfg.PlainDisabled {
+		servers = append(servers, plain)
+	}
+	if tlsServer != nil {
+		servers = append(servers, tlsServer)
+	}
+	return servers
 }
 
 // shutdownServers drains every server at once under one 15 second deadline, so
