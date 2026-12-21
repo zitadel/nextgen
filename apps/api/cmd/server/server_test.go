@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"log"
 	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -22,6 +19,7 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/certs"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
@@ -795,38 +793,9 @@ func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
 	}
 }
 
-func TestShutdownServersDrainsEveryListener(t *testing.T) {
-	t.Parallel()
-	var servers []*http.Server
-	var addresses []string
-	for range 2 {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		srv := &http.Server{Handler: http.NotFoundHandler()}
-		go func() { _ = srv.Serve(listener) }()
-		servers = append(servers, srv)
-		addresses = append(addresses, listener.Addr().String())
-	}
-
-	require.NoError(t, shutdownServers(servers, errors.New("one listener failed")))
-
-	for _, address := range addresses {
-		_, err := net.DialTimeout("tcp", address, time.Second)
-		assert.Error(t, err, "%s is closed", address)
-	}
-}
-
-func TestListeningServers(t *testing.T) {
-	t.Parallel()
-	plain, secure := &http.Server{}, &http.Server{}
-	assert.Equal(t, []*http.Server{plain}, listeningServers(TLSConfig{}, plain, nil), "plain only by default")
-	assert.Equal(t, []*http.Server{plain, secure}, listeningServers(TLSConfig{CertFile: "a", KeyFile: "b"}, plain, secure))
-	assert.Equal(t, []*http.Server{secure}, listeningServers(TLSConfig{CertFile: "a", KeyFile: "b", PlainDisabled: true}, plain, secure))
-}
-
 func TestServerConfigValidateRefusesEqualAddresses(t *testing.T) {
 	t.Parallel()
-	cfg := ServerConfig{Address: ":8443", TLS: TLSConfig{CertFile: "a", KeyFile: "b", Address: ":8443", MinVersion: "1.2"}}
+	cfg := ServerConfig{Address: ":8443", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443"}}
 	assert.ErrorContains(t, cfg.Validate(), "must differ")
 	cfg.TLS.PlainDisabled = true
 	assert.NoError(t, cfg.Validate())

@@ -1,0 +1,210 @@
+package certs_test
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/certs"
+	"github.com/zitadel/nextgen/internal/certs/certstest"
+)
+
+// commonName is the name on the certificate the reloader serves now.
+func commonName(t *testing.T, r *certs.Reloader) string {
+	t.Helper()
+	cert, err := r.GetCertificate(&tls.ClientHelloInfo{})
+	require.NoError(t, err)
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	require.NoError(t, err)
+	return leaf.Subject.CommonName
+}
+
+// replace puts the pair written in a new directory over certFile and keyFile,
+// each stamped at when.
+func replace(t *testing.T, certFile, keyFile, name string, when time.Time) {
+	t.Helper()
+	newCert, newKey := certstest.Write(t, t.TempDir(), name)
+	for from, to := range map[string]string{newCert: certFile, newKey: keyFile} {
+		content, err := os.ReadFile(from)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(to, content, 0o600))
+		require.NoError(t, os.Chtimes(to, when, when))
+	}
+}
+
+func TestReloaderServesARenewedCertificate(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+	assert.Equal(t, "first", commonName(t, r))
+
+	replace(t, certFile, keyFile, "second", time.Now().Add(time.Minute))
+
+	assert.Equal(t, "second", commonName(t, r))
+}
+
+func TestReloaderFollowsASymlinkSwap(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	// A Kubernetes Secret volume: the files are links into `..data`, a link to
+	// a directory that is replaced as a whole.
+	first, second := filepath.Join(dir, "v1"), filepath.Join(dir, "v2")
+	require.NoError(t, os.Mkdir(first, 0o700))
+	require.NoError(t, os.Mkdir(second, 0o700))
+	certstest.Write(t, first, "first")
+	certstest.Write(t, second, "second")
+	data := filepath.Join(dir, "..data")
+	require.NoError(t, os.Symlink("v1", data))
+	require.NoError(t, os.Symlink(filepath.Join("..data", "tls.crt"), filepath.Join(dir, "tls.crt")))
+	require.NoError(t, os.Symlink(filepath.Join("..data", "tls.key"), filepath.Join(dir, "tls.key")))
+	r, err := certs.NewReloader(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"))
+	require.NoError(t, err)
+	require.Equal(t, "first", commonName(t, r))
+
+	require.NoError(t, os.Remove(data))
+	require.NoError(t, os.Symlink("v2", data))
+
+	assert.Equal(t, "second", commonName(t, r))
+}
+
+func TestReloaderSeesAReplacementThatKeepsItsTime(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+	info, err := os.Stat(certFile)
+	require.NoError(t, err)
+
+	// The size changes too, as a renewal's does, but the times are kept.
+	replace(t, certFile, keyFile, "a much longer name than the first one had", info.ModTime())
+	infoAfter, err := os.Stat(certFile)
+	require.NoError(t, err)
+	require.True(t, info.ModTime().Equal(infoAfter.ModTime()))
+
+	assert.Equal(t, "a much longer name than the first one had", commonName(t, r))
+}
+
+func TestReloaderKeepsTheLastGoodCertificate(t *testing.T) {
+	t.Parallel()
+	for name, bad := range map[string]func(t *testing.T, certFile, keyFile string){
+		"a file that is not a certificate": func(t *testing.T, certFile, _ string) {
+			require.NoError(t, os.WriteFile(certFile, []byte("not a certificate"), 0o600))
+		},
+		"a certificate that has expired": func(t *testing.T, certFile, keyFile string) {
+			expiredCert, expiredKey := certstest.WriteExpired(t, t.TempDir(), "expired")
+			for from, to := range map[string]string{expiredCert: certFile, expiredKey: keyFile} {
+				content, err := os.ReadFile(from)
+				require.NoError(t, err)
+				require.NoError(t, os.WriteFile(to, content, 0o600))
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+			r, err := certs.NewReloader(certFile, keyFile)
+			require.NoError(t, err)
+
+			bad(t, certFile, keyFile)
+			future := time.Now().Add(time.Minute)
+			require.NoError(t, os.Chtimes(certFile, future, future))
+
+			assert.Equal(t, "first", commonName(t, r))
+		})
+	}
+}
+
+func TestNewReloaderRefusesWhatCannotBeServed(t *testing.T) {
+	t.Parallel()
+	expiredCert, expiredKey := certstest.WriteExpired(t, t.TempDir(), "expired")
+	for name, files := range map[string][2]string{
+		"missing files":       {"/nonexistent/tls.crt", "/nonexistent/tls.key"},
+		"an expired pair":     {expiredCert, expiredKey},
+		"a certificate alone": {expiredCert, "/nonexistent/tls.key"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := certs.NewReloader(files[0], files[1])
+			assert.Error(t, err)
+		})
+	}
+}
+
+func TestReloaderTriesABadPairOncePerChange(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate"), 0o600))
+	future := time.Now().Add(time.Minute)
+	require.NoError(t, os.Chtimes(certFile, future, future))
+
+	// Fixing the file afterwards, with its time unchanged, must not matter: the
+	// bad pair was tried and is not read again until a file changes.
+	assert.Equal(t, "first", commonName(t, r))
+	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate either"), 0o600))
+	require.NoError(t, os.Chtimes(certFile, future, future))
+	assert.Equal(t, "first", commonName(t, r))
+}
+
+func TestReloaderLoadsAPairWrittenDuringAFailedLoad(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	// The certificate is renewed but the key is not yet, so the load fails.
+	renewedCert, renewedKey := certstest.Write(t, t.TempDir(), "second")
+	renewed, err := os.ReadFile(renewedCert)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(certFile, renewed, 0o600))
+	require.NoError(t, os.Chtimes(certFile, time.Now().Add(time.Minute), time.Now().Add(time.Minute)))
+	require.Equal(t, "first", commonName(t, r))
+
+	// The key lands afterwards and is picked up.
+	renewedKeyPEM, err := os.ReadFile(renewedKey)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(keyFile, renewedKeyPEM, 0o600))
+	later := time.Now().Add(2 * time.Minute)
+	require.NoError(t, os.Chtimes(keyFile, later, later))
+
+	assert.Equal(t, "second", commonName(t, r))
+}
+
+func TestReloaderServesAClientCertificateToo(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+	replace(t, certFile, keyFile, "second", time.Now().Add(time.Minute))
+
+	cert, err := r.GetClientCertificate(&tls.CertificateRequestInfo{})
+	require.NoError(t, err)
+	leaf, err := x509.ParseCertificate(cert.Certificate[0])
+	require.NoError(t, err)
+	assert.Equal(t, "second", leaf.Subject.CommonName)
+}
+
+func TestReloaderIsSafeForConcurrentHandshakes(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+	replace(t, certFile, keyFile, "second", time.Now().Add(time.Minute))
+
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			assert.Equal(t, "second", commonName(t, r))
+		})
+	}
+	wg.Wait()
+}

@@ -891,34 +891,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
 	}
 
-	tlsServer, err := newTLSServer(cfg.Server.TLS, httpServer)
+	servers, err := listeners(cfg.Server.TLS, httpServer)
 	if err != nil {
 		return fmt.Errorf("failed to set up TLS: %w", err)
 	}
-	servers := listeningServers(cfg.Server.TLS, httpServer, tlsServer)
-
-	serverErr := make(chan error, len(servers))
-	var serving sync.WaitGroup
-	for _, srv := range servers {
-		serving.Go(func() {
-			slog.Info("server listening for requests", slog.String("address", srv.Addr), slog.Bool("tls", srv.TLSConfig != nil))
-			var err error
-			if srv.TLSConfig != nil {
-				// The certificate comes from TLSConfig.GetCertificate.
-				err = srv.ListenAndServeTLS("", "")
-			} else {
-				err = srv.ListenAndServe()
-			}
-			if err != nil && !errors.Is(err, http.ErrServerClosed) {
-				serverErr <- err
-			}
-			slog.Debug("stopped listening", slog.String("address", srv.Addr))
-		})
-	}
-	go func() {
-		serving.Wait()
-		close(serverErr)
-	}()
 
 	// Re-wraps what a master key that is being rotated out still wraps. With
 	// one master key configured it has nothing to look for and returns at once.
@@ -933,51 +909,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}()
 
-	select {
-	case <-ctx.Done():
-		return shutdownServers(servers, nil)
-	case err := <-serverErr:
-		// One listener failed: drain the others before the deferred cleanups
-		// close what their handlers use.
-		_ = shutdownServers(servers, err)
-		return err
-	}
-}
-
-// listeningServers is the servers to start: the plain one unless it is turned
-// off, and the HTTPS one when TLS is configured.
-func listeningServers(cfg TLSConfig, plain, tlsServer *http.Server) []*http.Server {
-	var servers []*http.Server
-	if !cfg.PlainDisabled {
-		servers = append(servers, plain)
-	}
-	if tlsServer != nil {
-		servers = append(servers, tlsServer)
-	}
-	return servers
-}
-
-// shutdownServers drains every server at once under one 15 second deadline, so
-// a slow drain on one does not leave another accepting. It returns the joined
-// shutdown errors, or nil when all drained.
-func shutdownServers(servers []*http.Server, cause error) error {
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	shutdownErrs := make([]error, len(servers))
-	var draining sync.WaitGroup
-	for i, srv := range servers {
-		draining.Go(func() {
-			shutdownErrs[i] = srv.Shutdown(shutdownCtx)
-		})
-	}
-	draining.Wait()
-	if err := errors.Join(shutdownErrs...); err != nil {
-		return fmt.Errorf("shutdown server: %w", err)
-	}
-	if cause == nil {
-		slog.Info("server shut down")
-	}
-	return nil
+	return httputil.Serve(ctx, servers...)
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
