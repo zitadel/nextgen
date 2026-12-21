@@ -28,6 +28,22 @@ function isSinglySlashed(value: string): boolean {
 }
 
 /**
+ * `address` read as a URL, without `URL.canParse`, which browsers older than Chrome 120, Safari 17
+ * and Firefox 115 lack.
+ *
+ * @param address - The address, absolute or relative to `base`.
+ * @param base - The address to resolve a relative `address` against.
+ * @returns The URL, or `undefined` when the address is not one.
+ */
+function parseUrl(address: string | URL, base?: string | URL): URL | undefined {
+  try {
+    return new URL(address, base);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Splits a path into its pathname, its query (with the `?`) and its fragment (with the `#`).
  */
 function split(path: string): [pathname: string, query: string, hash: string] {
@@ -102,10 +118,8 @@ export class LocalPath {
    * @returns The path with its query and fragment, or `undefined` when it is not local.
    */
   static of(target: string, base: string | URL): LocalPath | undefined {
-    if (!isSinglySlashed(target) || !URL.canParse(target, base)) {
-      return undefined;
-    }
-    return LocalPath.at(new URL(target, base), base);
+    const url = isSinglySlashed(target) ? parseUrl(target, base) : undefined;
+    return url === undefined ? undefined : LocalPath.at(url, base);
   }
 
   /**
@@ -118,11 +132,9 @@ export class LocalPath {
    * origin or its path starts with two slashes.
    */
   static at(address: string | URL, base: string | URL = address): LocalPath | undefined {
-    if (!URL.canParse(address, base)) {
-      return undefined;
-    }
-    const url = new URL(address, base);
-    if (url.origin !== new URL(base).origin || url.pathname.startsWith("//")) {
+    const url = parseUrl(address, base);
+    const origin = parseUrl(base)?.origin;
+    if (url === undefined || url.origin !== origin || url.pathname.startsWith("//")) {
       return undefined;
     }
     return new LocalPath(`${url.pathname}${url.search}${url.hash}`);
@@ -136,10 +148,11 @@ export class LocalPath {
    */
   static next(page?: string | URL): LocalPath | undefined {
     const address = page ?? (typeof window === "undefined" ? undefined : window.location.href);
-    if (address === undefined || !URL.canParse(address)) {
+    const url = address === undefined ? undefined : parseUrl(address);
+    if (address === undefined || url === undefined) {
       return undefined;
     }
-    const value = new URL(address).searchParams.get(RETURN_PARAM);
+    const value = url.searchParams.get(RETURN_PARAM);
     return value === null ? undefined : LocalPath.of(value, address);
   }
 

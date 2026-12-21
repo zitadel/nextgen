@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { faker } from "@faker-js/faker";
 import { describe, expect, it } from "vitest";
 
@@ -333,5 +335,13 @@ describe("LocalPath#isRoute without a path", () => {
 
   it("compares below a base path", () => {
     expect(LocalPath.parse("/app/login")?.isRoute(LocalPath.parse("/login"), "/app")).toBe(true);
+  });
+});
+
+describe("the LocalPath module", () => {
+  it("does not call URL.canParse, which older browsers lack", () => {
+    const source = readFileSync(new URL("./localpath.ts", import.meta.url), "utf8");
+
+    expect(source).not.toMatch(/URL\.canParse\(/);
   });
 });
