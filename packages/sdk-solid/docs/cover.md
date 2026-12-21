@@ -8,7 +8,7 @@ button without building any of the screens yourself.
 ## Main components
 
 - {@link ZitadelLogin} renders the sign-in flow (`<zitadel-login>`). Use it on
-  your login page; it starts a flow for the given `purpose`, or resumes one.
+  your login page; it starts a flow for the given `flowPurpose`, or resumes one.
 - {@link ZitadelLogout} renders the sign-out widget (`<zitadel-logout>`). Use it
   where a visitor ends their session.
 - {@link ZitadelSession} renders the "signed in as" card (`<zitadel-session>`)

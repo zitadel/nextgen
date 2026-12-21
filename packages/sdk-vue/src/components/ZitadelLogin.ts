@@ -152,6 +152,39 @@ const Base = defineComponent({
      */
     flowName: { type: String, default: undefined },
     /**
+     * The screen to open, such as `"register"` for the sign-up screen.
+     *
+     * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
+     * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()` and
+     * the server `ensureAuthenticated()` set; a value that is not a known purpose is ignored.
+     *
+     * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
+     * @example "register"
+     */
+    flowPurpose: {
+      type: String as PropType<ZitadelFlowPurpose>,
+      default: undefined,
+    },
+    /**
+     * The account name to pre-fill in the sign-in field, such as an email address.
+     *
+     * It must have at most 254 characters and no control character. The widget never submits it for
+     * the user and never looks it up, and the login hint of an authorization request takes its place.
+     * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
+     * and in logs, and carries no secret.
+     *
+     * @example "ada@example.com"
+     */
+    accountName: { type: String, default: undefined },
+    /**
+     * The team to scope the sign-in to.
+     *
+     * When unset, the `team_id` query parameter of the page is used.
+     *
+     * @example "team-1"
+     */
+    teamId: { type: String, default: undefined },
+    /**
      * The layout of the widget: `"widget"` or `"page"`.
      *
      * The `"widget"` layout is sized by its content and paints no page chrome. The `"page"` layout
@@ -316,6 +349,9 @@ const Base = defineComponent({
         // dictionaries, not Vue's reactive proxy.
         locales: props.locales === undefined ? undefined : toRaw(props.locales),
         "flow-name": props.flowName,
+        "flow-purpose": props.flowPurpose,
+        "account-name": props.accountName,
+        "team-id": props.teamId,
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
         // the element cannot tell from an intended empty string, while an unset

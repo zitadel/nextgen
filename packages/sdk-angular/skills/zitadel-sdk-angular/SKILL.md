@@ -81,8 +81,8 @@ and hook then reads it without a `project` input.
 
 3. Wire them into your routes as ordinary standalone components, e.g. a
    `/login` route rendering `LoginPage` and a `/logout` route rendering a
-   component that imports `ZitadelLogout`. `purpose="login"` vs
-   `purpose="register"` on `<zitadel-auth-login>` selects sign-in vs
+   component that imports `ZitadelLogout`. `flowPurpose="login"` vs
+   `flowPurpose="register"` on `<zitadel-auth-login>` selects sign-in vs
    registration; `postSignInUrl` / `postSignOutUrl` are where the widget sends
    the user afterwards.
 
@@ -170,7 +170,10 @@ default).
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
+| `flowPurpose` | `ZitadelFlowPurpose` | `"login"` | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
+| `teamId` | `string` | unset | Login | Scopes the sign-in to one team. Also read from the `team_id` query parameter. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
@@ -207,6 +210,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   visitors with `signedOut()`, both from `@zitadel/sdk-angular/router`. If the app
   renders on the server, give protected routes `renderMode: RenderMode.Client`.
   If the app uses hash routing, which `signedIn()` does not support, write a guard of your own on `ZitadelSessionService`. In any other app, do not write one.
+- To start the sign-in with an account name, flow purpose or team, pass `accountName`, `flowPurpose` or `teamId` to `signIn()` or `signedIn()`, or bind them on `<zitadel-auth-login>`. The README lists the rules.
 
 - For your own UI (navigation, account menus), read who is signed in with
   `injectSession()` in a component (it takes no arguments). In a service or a

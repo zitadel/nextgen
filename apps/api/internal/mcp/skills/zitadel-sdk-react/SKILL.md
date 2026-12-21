@@ -63,7 +63,7 @@ export function ProfilePage() {
 }
 ```
 
-- `purpose` defaults to `"login"`; set it for other flows.
+- `flowPurpose` defaults to `"login"`; set it for other flows. `purpose` is its older name and still works.
 - `postSignInUrl` / `postSignOutUrl` are where the widget sends the user after
   the flow completes.
 - The widget's `zitadel-*` events reach you as the `on*` callbacks listed under
@@ -200,6 +200,7 @@ independently and a hardcoded API list here would drift.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Pre-filling or scoping the sign-in.** `signIn()` and the `signedIn()` guard take `accountName`, `flowPurpose` and `teamId` to pre-fill and scope the login page, and the `ZitadelLogin` component takes the same names as props. The README has the rules.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings instead of a `project` handle.
 - **TypeScript ≥ 5.0 required** — the published types use `export type *`, which
   older TypeScript cannot parse.

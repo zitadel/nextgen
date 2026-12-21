@@ -15,6 +15,9 @@
     proxyPath,
     purpose = 'login',
     flowName,
+    flowPurpose,
+    accountName,
+    teamId,
     postSignInUrl,
     forcePostSignInUrl,
     resumeFlowId,
@@ -117,6 +120,9 @@
   post-sign-in-url={postSignInUrl || undefined}
   resume-flow-id={resumeFlowId || undefined}
   flow-name={flowName}
+  flow-purpose={flowPurpose}
+  account-name={accountName}
+  team-id={teamId}
 ></zitadel-login>
 
 <!--

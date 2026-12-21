@@ -575,6 +575,9 @@ export function ensureAuthenticated(
       loginPath: options.loginPath ?? event.context.zitadelLoginPath,
       basePath: options.basePath,
       pageUrl: options.pageUrl,
+      accountName: options.accountName,
+      flowPurpose: options.flowPurpose,
+      teamId: options.teamId,
     },
   );
   if (decision.action === "redirect") {

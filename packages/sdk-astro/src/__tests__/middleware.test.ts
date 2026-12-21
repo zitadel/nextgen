@@ -510,6 +510,19 @@ describe("ensureAuthenticated", () => {
     expect(response.headers.get("location")).toBe("/login?next=%2Freports%3Ftab%3Dopen");
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
+    const response = redirectOf(
+      ensureAuthenticated(requestEvent("/reports", SIGNED_OUT), {
+        accountName: "ada@example.com",
+        flowPurpose: "register",
+        teamId: "team-1",
+      }),
+    );
+    expect(response.headers.get("location")).toBe(
+      "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+    );
+  });
+
   it("defaults to the loginPath of the middleware", () => {
     const response = redirectOf(
       ensureAuthenticated(requestEvent("/reports", SIGNED_OUT, false, false, "/sign-in")),

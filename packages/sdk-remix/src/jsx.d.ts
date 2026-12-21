@@ -31,6 +31,9 @@ declare global {
         "suppress-password-toggle"?: boolean;
         purpose?: ZitadelLogin["purpose"];
         "flow-name"?: string;
+        "flow-purpose"?: string;
+        "account-name"?: string;
+        "team-id"?: string;
         "project-id"?: string;
         "proxy-path"?: string;
         "publishable-key"?: string;

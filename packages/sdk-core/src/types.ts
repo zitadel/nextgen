@@ -582,6 +582,36 @@ export interface ZitadelLoginConfig {
    */
   readonly purpose?: ZitadelFlowPurpose;
   /**
+   * The screen to open, such as `"register"` for the sign-up screen.
+   *
+   * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
+   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()` and
+   * the server `ensureAuthenticated()` set; a value that is not a known purpose is ignored.
+   *
+   * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
+   * @example "register"
+   */
+  readonly flowPurpose?: ZitadelFlowPurpose;
+  /**
+   * The account name to pre-fill in the sign-in field, such as an email address.
+   *
+   * It must have at most 254 characters and no control character. The widget never submits it for
+   * the user and never looks it up, and the login hint of an authorization request takes its place.
+   * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
+   * and in logs, and carries no secret.
+   *
+   * @example "ada@example.com"
+   */
+  readonly accountName?: string;
+  /**
+   * The team to scope the sign-in to.
+   *
+   * When unset, the `team_id` query parameter of the page is used.
+   *
+   * @example "team-1"
+   */
+  readonly teamId?: string;
+  /**
    * The name of the flow definition to run.
    *
    * It selects a definition by the `name` field of the flow file. When unset, the widget runs the

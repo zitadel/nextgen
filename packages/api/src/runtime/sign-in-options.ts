@@ -1,0 +1,138 @@
+/**
+ * The query parameters that carry the sign-in options from an app to the login page, next to `next`,
+ * `flow` and `auth_request`. `signIn()` and the server guards write them, and `<zitadel-login>` reads
+ * them, so both sides name them from here.
+ *
+ * The account name is visible in the URL, in logs and in the browser history. It carries no secret,
+ * and the server never trusts it.
+ */
+export const SIGN_IN_PARAMS = {
+  accountName: "account_name",
+  flowPurpose: "flow_purpose",
+  teamId: "team_id",
+} as const;
+
+/**
+ * The most characters that the server accepts as an account name (`hint.login_name`).
+ */
+export const ACCOUNT_NAME_MAX_LENGTH = 254;
+
+/**
+ * The flow purposes that the server knows, the values of `purpose` when a flow starts.
+ */
+export const FLOW_PURPOSES = [
+  "login",
+  "register",
+  "recovery",
+  "profiling",
+  "reauth",
+  "link_account",
+] as const;
+
+/**
+ * One of the {@link FLOW_PURPOSES}.
+ */
+export type FlowPurpose = (typeof FLOW_PURPOSES)[number];
+
+/**
+ * The sign-in options that travel in the URL of the login page.
+ *
+ * @example
+ * ```ts
+ * const options: SignInOptions = { accountName: "ada@example.com", flowPurpose: "register" };
+ * ```
+ */
+export interface SignInOptions {
+  /**
+   * The account name to pre-fill in the sign-in field.
+   */
+  accountName?: string | undefined;
+
+  /**
+   * The purpose of the flow, which selects the screen to open.
+   */
+  flowPurpose?: string | undefined;
+
+  /**
+   * The team to scope the sign-in to.
+   */
+  teamId?: string | undefined;
+}
+
+/**
+ * Whether `value` is a flow purpose that the server knows.
+ *
+ * @param value - The text to check.
+ * @returns `true` for one of the {@link FLOW_PURPOSES}.
+ *
+ * @example
+ * ```ts
+ * isFlowPurpose("register"); // true
+ * ```
+ */
+export function isFlowPurpose(value: string): value is FlowPurpose {
+  return (FLOW_PURPOSES as readonly string[]).includes(value);
+}
+
+/**
+ * Whether `value` is an account name that the server accepts: at most
+ * {@link ACCOUNT_NAME_MAX_LENGTH} characters and no control character.
+ *
+ * @param value - The text to check.
+ * @returns `true` when the name is acceptable.
+ *
+ * @example
+ * ```ts
+ * isAccountName("ada@example.com"); // true
+ * ```
+ */
+export function isAccountName(value: string): boolean {
+  return [...value].length <= ACCOUNT_NAME_MAX_LENGTH && !/\p{Cc}/u.test(value);
+}
+
+/**
+ * The first option that is not acceptable, named for an error message. The message never holds the
+ * value, because an account name must not reach a log through an error.
+ *
+ * @param options - The options to check. An empty or missing one is skipped.
+ * @returns What is wrong, or `undefined` when every option is acceptable.
+ *
+ * @example
+ * ```ts
+ * signInOptionsProblem({ flowPurpose: "enroll" });
+ * // "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account."
+ * ```
+ */
+export function signInOptionsProblem(options: SignInOptions): string | undefined {
+  if (options.flowPurpose && !isFlowPurpose(options.flowPurpose)) {
+    return `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`;
+  }
+  if (options.accountName && !isAccountName(options.accountName)) {
+    return `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control character.`;
+  }
+  return undefined;
+}
+
+/**
+ * The sign-in options that a login page URL carries. A value that is not acceptable is left out, so
+ * a crafted link cannot fail the page.
+ *
+ * @param query - The query of the login page.
+ * @returns The options that are present and acceptable.
+ *
+ * @example
+ * ```ts
+ * signInOptionsFromQuery(new URLSearchParams("flow_purpose=register&team_id=t1"));
+ * // { flowPurpose: "register", teamId: "t1" }
+ * ```
+ */
+export function signInOptionsFromQuery(query: URLSearchParams): SignInOptions {
+  const accountName = query.get(SIGN_IN_PARAMS.accountName);
+  const flowPurpose = query.get(SIGN_IN_PARAMS.flowPurpose);
+  const teamId = query.get(SIGN_IN_PARAMS.teamId);
+  return {
+    ...(accountName && isAccountName(accountName) ? { accountName } : {}),
+    ...(flowPurpose && isFlowPurpose(flowPurpose) ? { flowPurpose } : {}),
+    ...(teamId ? { teamId } : {}),
+  };
+}

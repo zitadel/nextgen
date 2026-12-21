@@ -172,6 +172,34 @@ describe("guardRoute() for signedIn", () => {
     });
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", async () => {
+    await answeredWith(null);
+
+    await expect(
+      guardRoute("signedIn", {
+        options: { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        url: "/profile",
+      }),
+    ).resolves.toMatchObject({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Fprofile",
+    });
+  });
+
+  it("refuses an unknown purpose without echoing the account name", async () => {
+    await answeredWith(null);
+
+    await expect(
+      guardRoute("signedIn", {
+        options: { accountName: "secret@example.com", flowPurpose: "enroll" as never },
+        url: "/profile",
+      }),
+    ).rejects.toMatchObject({
+      code: "E_ZITADEL_NAVIGATION_REFUSED",
+      message: expect.not.stringContaining("secret"),
+    });
+  });
+
   it("redirects a signed-out visitor to /login with the page in next", async () => {
     await answeredWith(null);
 

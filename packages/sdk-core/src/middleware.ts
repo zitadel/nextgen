@@ -19,6 +19,7 @@ import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
 import { fail } from "./fail.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
+import { type ZitadelLoginPageOptions, withLoginPageOptions } from "./sign-in-options.js";
 
 export { ZitadelRuntimeError };
 
@@ -2596,10 +2597,14 @@ export interface ZitadelEnsureInput {
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-sveltekit/server";
  *
- * const { session } = ensureAuthenticated(event, { loginPath: "/sign-in", basePath: "/app" });
+ * const { session } = ensureAuthenticated(event, {
+ *   loginPath: "/sign-in",
+ *   basePath: "/app",
+ *   flowPurpose: "register",
+ * });
  * ```
  */
-export interface ZitadelEnsureAuthenticatedOptions {
+export interface ZitadelEnsureAuthenticatedOptions extends ZitadelLoginPageOptions {
   /**
    * The sign-in page that a signed-out visitor is sent to, a path that starts with a single `/`.
    *
@@ -2714,10 +2719,14 @@ export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthR
  * redirected.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
- * @param options - The sign-in page.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ * on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ * URL that `signIn()` builds.
  * @returns The decision; `open` carries the signed-in state.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  * sign-in path itself, because the redirect would loop.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, or `accountName` has more than 254 characters or a control character.
  * @throws When `loginPath` is not a relative path that starts with a single `/`.
  *
  * @example
@@ -2732,7 +2741,11 @@ export function decideEnsureAuthenticated(
 ): ZitadelEnsureDecision<ZitadelAuthState> {
   const loginPath = options.loginPath ?? "/login";
   const basePath = options.basePath ?? "";
-  const loginRoute = assertLoginPath(loginPath);
+  const loginRoute = withLoginPageOptions(
+    assertLoginPath(loginPath),
+    options,
+    "ensureAuthenticated()",
+  );
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {

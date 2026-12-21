@@ -69,7 +69,7 @@ import { ensureAuthenticated } from '@zitadel/sdk-remix/server';
 const { session } = ensureAuthenticated(context);
 ```
 
-A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` in a component that only reads the state.
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or scope it to one team, pass the `accountName`, `flowPurpose` or `teamId` option of `ensureAuthenticated`, as the README describes. `<zitadel-login>` pre-fills the field and never submits the account name for the user. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(context)` in a component that only reads the state.
 
 `protectedRoutes` redirects a signed-out request for a listed route to
 `loginPath`, and the route answers `503` when the backend cannot say whether
@@ -107,7 +107,7 @@ configureZitadel({
 ```tsx
 import { ZitadelLogin } from '@zitadel/sdk-remix/components';
 
-<ZitadelLogin purpose="login" postSignInUrl="/profile" />
+<ZitadelLogin flowPurpose="login" postSignInUrl="/profile" />
 ```
 
 **4. Read the session in components** with `useSession(handle)` and
@@ -138,7 +138,8 @@ installed version rather than assuming.
 ## Gotchas
 
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
-  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Pass
+  the sign-in options (`accountName`, `flowPurpose`, `teamId`) to `signIn()` when the page needs them. Do
   not build the login URL or call the sessions API by hand. The README has the options.
 - **Never read the project secret in the browser.** It belongs in the server middleware only.
 - **Import the components entry once.** A second import adds nothing, and a missing one leaves

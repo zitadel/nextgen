@@ -198,6 +198,9 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
     ...projectAttrs(props),
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
+    "flow-purpose": props.flowPurpose,
+    "account-name": props.accountName,
+    "team-id": props.teamId,
     "post-sign-in-url": props.postSignInUrl || undefined,
     "force-post-sign-in-url": flagAttr(props.forcePostSignInUrl),
     // Without it a resumed widget would boot with no handle and start a new flow.
@@ -261,6 +264,9 @@ function bindLoginConfig(el: ZitadelLoginElement, props: ZitadelLoginProps): voi
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "purpose", props.purpose ?? "login");
   setProp(el, "flowName", props.flowName);
+  setProp(el, "flowPurpose", props.flowPurpose);
+  setProp(el, "accountName", props.accountName);
+  setProp(el, "teamId", props.teamId);
   setProp(el, "postSignInUrl", props.postSignInUrl);
   // A concrete boolean, for the reason `suppressPasswordToggle` gives below.
   setProp(el, "forcePostSignInUrl", props.forcePostSignInUrl === true);
@@ -391,8 +397,9 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
  *
  * The element is written statically in the component's JSX, not built at render time. Its
  * attribute-backed configuration (`project-id`, `proxy-path`, `url`, `publishable-key`, `purpose`,
- * `flow-name`, `resume-flow-id` and the rest) is emitted into the server-rendered markup, so a
- * resumed widget can read it the moment it upgrades. The publishable key is browser-safe by
+ * `flow-name`, `flow-purpose`, `account-name`, `team-id`, `resume-flow-id` and the rest) is emitted
+ * into the server-rendered markup, so a resumed widget can read it the moment it upgrades. The
+ * publishable key is browser-safe by
  * design. Property-only configuration (the full project handle, `locales`) is applied in the
  * browser: Qwik 2 binds custom-element props as attributes only, so a `ref` callback assigns the
  * DOM properties at mount, before the widget's first render, and a visible task re-applies them

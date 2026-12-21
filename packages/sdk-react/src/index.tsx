@@ -350,9 +350,10 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
- * The attributes `purpose`, `flow-name`, `resume-flow-id`, `post-sign-in-url`, `project-id`,
- * `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang`, `suppress-header`,
- * `suppress-password-toggle` and `force-post-sign-in-url` are written into server markup, because
+ * The attributes `purpose`, `flow-name`, `flow-purpose`, `account-name`, `team-id`,
+ * `resume-flow-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
+ * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
+ * `force-post-sign-in-url` are written into server markup, because
  * the widget starts its first flow when it upgrades, before React hydrates. Passing them only as
  * properties would start a default flow first and then restart it. An unset or empty
  * `resumeFlowId` and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty
@@ -433,6 +434,9 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
         force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
         flow-name={props.flowName}
+        flow-purpose={props.flowPurpose}
+        account-name={props.accountName}
+        team-id={props.teamId}
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
         post-sign-in-url={postSignInUrl || undefined}

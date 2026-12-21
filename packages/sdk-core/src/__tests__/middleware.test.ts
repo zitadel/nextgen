@@ -2347,6 +2347,42 @@ describe("decideEnsureAuthenticated", () => {
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+    });
+  });
+
+  it("adds nothing to the redirect for an omitted sign-in option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: undefined, flowPurpose: undefined, teamId: undefined },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
+  });
+
+  it.each([
+    ["an unknown purpose", { flowPurpose: "enroll" }],
+    ["an account name of 255 characters", { accountName: "a".repeat(255) }],
+    ["an account name with a control character", { accountName: "ada\n" }],
+  ] as const)("refuses %s without echoing it", (_name, options) => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, { ...options } as never);
+    }).toThrow(
+      expect.objectContaining({
+        code: "E_ZITADEL_NAVIGATION_REFUSED",
+        message: expect.stringMatching(/^ensureAuthenticated\(\) refused to navigate: /),
+      }),
+    );
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
     expect(
       decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, { loginPath: "/登录" }),

@@ -29,6 +29,7 @@ import {
   HttpGoneError,
   HttpNotFoundError,
 } from "@zitadel/api/runtime/fetch";
+import { signInOptionsFromQuery } from "@zitadel/api/runtime/sign-in-options";
 import { leavesDocument } from "../internal/leaves-document.js";
 import { SessionBroadcast } from "../session/broadcast.js";
 import { Session } from "../state/domains/session/index.js";
@@ -180,6 +181,25 @@ function authRequestFromLocation(): string {
     return new URLSearchParams(window.location.search).get(AUTH_REQUEST_QUERY_PARAM) ?? "";
   } catch {
     return "";
+  }
+}
+
+/**
+ * The sign-in options the page's query carries (`account_name`, `flow_purpose`, `team_id`), as
+ * `signIn()` and the server guards write them. A value that is not acceptable is left out.
+ */
+function signInOptionsFromLocation(): {
+  flowPurpose?: string;
+  accountName?: string;
+  teamId?: string;
+} {
+  if (typeof window === "undefined") {
+    return {};
+  }
+  try {
+    return signInOptionsFromQuery(new URLSearchParams(window.location.search));
+  } catch {
+    return {};
   }
 }
 
@@ -371,7 +391,38 @@ export class ZitadelLogin extends ZitadelSurface {
   // variant-specific behavior on top of the shared surface polarity: `page`
   // focuses the first field on load, `widget` never steals focus.
 
+  /**
+   * What the visitor is doing, which selects the entry step of the flow. The older name of
+   * {@link flowPurpose}: both set the same thing, and {@link flowPurpose} wins when both are set.
+   * A `purpose` other than the default `login` counts as set, and wins over the page's
+   * `flow_purpose` query parameter.
+   */
   @property({ type: String }) accessor purpose: CreateFlowBodyPurpose = "login";
+
+  /**
+   * The screen to open, such as `register`. Sent as the `purpose` of the flow.
+   *
+   * Without it, the page's `flow_purpose` query parameter is used when it names a known purpose, and
+   * a value that is not one is ignored. The attribute wins over the query parameter.
+   */
+  @property({ type: String, attribute: "flow-purpose" }) accessor flowPurpose = "";
+
+  /**
+   * The account name to pre-fill in the identifier field, sent as `hint.login_name`. At most 254
+   * characters and no control character, or the server refuses the flow.
+   *
+   * The page's `account_name` query parameter is used when this is empty, and it is ignored when it
+   * is not acceptable; the attribute wins. The element never submits it for the visitor and never
+   * looks the account up, and the login hint of an authorization request takes its place. It is
+   * visible in the URL and carries no secret.
+   */
+  @property({ type: String, attribute: "account-name" }) accessor accountName = "";
+
+  /**
+   * The team to scope the sign-in to, sent as `hint.team_id`. Without it, the page's `team_id`
+   * query parameter is used; the attribute wins.
+   */
+  @property({ type: String, attribute: "team-id" }) accessor teamId = "";
 
   /**
    * Name of the flow definition to run, matching the `name` in its flow
@@ -1155,10 +1206,19 @@ export class ZitadelLogin extends ZitadelSurface {
       if (!wire) {
         const projectId = cfg.projectId;
         const authRequest = authRequestFromLocation();
+        const options = this.signInOptions();
         const request: CreateFlowBody = {
-          purpose: this.purpose,
+          purpose: options.flowPurpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
           ...(authRequest ? { auth_request_id: authRequest } : {}),
+          ...(options.accountName || options.teamId
+            ? {
+                hint: {
+                  ...(options.accountName ? { login_name: options.accountName } : {}),
+                  ...(options.teamId ? { team_id: options.teamId } : {}),
+                },
+              }
+            : {}),
         };
         wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
           throw describeStartError(error, projectId, request);
@@ -1190,6 +1250,27 @@ export class ZitadelLogin extends ZitadelSurface {
     if (hinted && this.response?.step.sso_providers?.some((p) => p.id === hinted)) {
       void this.submit(SSO_ACTION, undefined, hinted);
     }
+  }
+
+  /**
+   * The purpose, account name and team to start the flow with. An attribute that is set wins over
+   * the page's query parameter, and a query value that is not acceptable is ignored, so a crafted
+   * link cannot fail the page. `purpose` is the older name of `flowPurpose`, and counts when it is
+   * not the default.
+   */
+  private signInOptions(): {
+    flowPurpose: CreateFlowBodyPurpose;
+    accountName: string;
+    teamId: string;
+  } {
+    const fromUrl = signInOptionsFromLocation();
+    const explicit = this.flowPurpose || (this.purpose !== "login" ? this.purpose : "");
+    const flowPurpose = explicit || fromUrl.flowPurpose || this.purpose;
+    return {
+      flowPurpose: flowPurpose as CreateFlowBodyPurpose,
+      accountName: this.accountName || fromUrl.accountName || "",
+      teamId: this.teamId || fromUrl.teamId || "",
+    };
   }
 
   /**

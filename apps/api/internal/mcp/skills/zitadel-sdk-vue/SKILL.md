@@ -74,8 +74,9 @@ Logout and the signed-in session card need no project prop either:
 <ZitadelSession />
 ```
 
-- `purpose` on `ZitadelLogin` is `"login"` by default (also accepts the other
-  flow purposes, e.g. registration).
+- `flowPurpose` on `ZitadelLogin` is `"login"` by default (also accepts the other
+  flow purposes, e.g. `"register"`). `purpose` is the older name and still works; `flowPurpose` wins when both are set.
+- `accountName` pre-fills the sign-in field and `teamId` scopes the sign-in to one team; neither is submitted or looked up.
 - `postSignInUrl` / `postSignOutUrl` are where the browser lands after the flow.
 - The widgets call `${proxyPath}/…` **same-origin** (default `/__nextgen`), so
   your host must proxy that path to the Zitadel backend. For local development
@@ -213,8 +214,9 @@ evolve.
 - **Protecting a route.** Protect a route with `signedIn()` and keep the sign-in page for signed-out
   visitors with `signedOut()`, both from `@zitadel/sdk-vue`, as the route's `beforeEnter`. In any other
   app, do not write a guard of your own for this. Use path routing; hash routing is not supported.
+  `signedIn({ loginPath, accountName, flowPurpose, teamId })` passes the sign-in options on the login URL when it redirects.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
-  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. `signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` takes the same sign-in options. Do
   not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** A plugin-only app resolves the project in the browser, so if your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path

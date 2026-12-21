@@ -32,6 +32,9 @@ declare module "react" {
           suppressPasswordToggle?: ZitadelLogin["suppressPasswordToggle"];
           "suppress-password-toggle"?: boolean;
           purpose?: ZitadelLogin["purpose"];
+          "flow-purpose"?: string;
+          "account-name"?: string;
+          "team-id"?: string;
           "flow-name"?: string;
           "project-id"?: string;
           "proxy-path"?: string;

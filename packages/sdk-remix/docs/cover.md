@@ -13,7 +13,7 @@ wiring Zitadel into a Remix app; `zitadel project create` creates the project an
   once per app; compose it with your own middleware in the same list.
 - {@link server!getAuth} reads the verified auth state from the router context in an action or a
   component, after the middleware has run.
-- {@link server!ensureAuthenticated} stops a signed-out request in an action or loader and returns the signed-in state; {@link server!ensureUnauthenticated} stops a signed-in request for a sign-in page.
+- {@link server!ensureAuthenticated} stops a signed-out request in an action or loader and returns the signed-in state, and its `accountName`, `flowPurpose` and `teamId` options pre-fill or scope the sign-in; {@link server!ensureUnauthenticated} stops a signed-in request for a sign-in page.
 - {@link server!getMe} reads the signed-in user's own data on the server.
 - {@link server!ZitadelMiddleware} is the type of the middleware, so it can be composed and typed.
 - {@link server!ZitadelMiddlewareOptions} lists every setting the middleware accepts (`url`,

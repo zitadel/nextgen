@@ -101,6 +101,18 @@ declare module "solid-js" {
          */
         "flow-name"?: string;
         /**
+         * The attribute that selects the purpose of the flow, such as recovery.
+         */
+        "flow-purpose"?: string;
+        /**
+         * The attribute that names the account the flow acts on.
+         */
+        "account-name"?: string;
+        /**
+         * The attribute that names the team the flow acts for.
+         */
+        "team-id"?: string;
+        /**
          * The attribute that names where to go after a successful sign-in.
          */
         "post-sign-in-url"?: string;
@@ -513,6 +525,9 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       {...projectAttributes(props)}
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
+      flow-purpose={props.flowPurpose}
+      account-name={props.accountName}
+      team-id={props.teamId}
       post-sign-in-url={props.postSignInUrl || undefined}
       attr:force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
