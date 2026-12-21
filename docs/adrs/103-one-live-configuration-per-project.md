@@ -427,47 +427,105 @@ exists under `/platform`, it changes the same way.
 
 ### API
 
-| | What |
-| --- | --- |
-| Removed | Every release, deployment and preview endpoint: `…/releases`, `…/releases/build`, `…/releases/{release_id}` and its `revoke`, `…/deployments`, `…/deployments/{deployment_id}` with its `rollback` and `variables`, `…/previews` and `…/previews/remove` |
-| Removed | The error codes that start with `rel.` and `dep.`, and `proj.preview_not_live` |
-| Removed | The events `release.created`, `release.revoked`, `deployment.created` and `preview.removed` |
-| Removed | `expected_deployment_id`, `?kind=` on the variable endpoints, `kind` on the variable events, and `declared` on an application |
-| Changed | The publish calls (`POST …/schemas`, `…/flow_definitions`, `…/connections`, `…/applications`, `…/policies`, `…/branding`) take effect at once, name the revision they replace (§3), and answer a list of warnings (§4) |
-| Changed | Schemas, flow definitions and branding answer a fixed `id` and a `revision_id`, as the other kinds do (ADR 063) |
-| Changed | The variable endpoints answer one value per name. Removing a name that a document still uses is refused (§5) |
-| Changed | The `Origin` header is still checked against the project's origins, and no longer selects a deployment |
-| New | The apply endpoint (§2), with a dry run. It can take the bundle that `POST …/releases/build` takes, with an expected revision per resource |
-| New | `strict`, on a publish call and on the apply endpoint (§4) |
-| New | An error for "the newest revision is another one" (§3), and the warning codes (§4) |
-| Open | The `preview` kind of an origin pattern. It only bounds the URLs a preview deployment may register |
+Removed endpoints:
+
+- `POST` and `GET …/releases`
+- `POST …/releases/build`
+- `GET …/releases/{release_id}`
+- `POST …/releases/{release_id}/revoke`
+- `POST` and `GET …/deployments`
+- `GET …/deployments/{deployment_id}`
+- `POST …/deployments/{deployment_id}/rollback`
+- `GET …/deployments/{deployment_id}/variables`
+- `GET …/previews`
+- `POST …/previews/remove`
+
+Removed fields, codes and events:
+
+- `expected_deployment_id`
+- `?kind=` on the variable endpoints, and `kind` on the variable events
+- `declared` on an application
+- The error codes that start with `rel.` and `dep.`, and
+  `proj.preview_not_live`
+- The events `release.created`, `release.revoked`, `deployment.created` and
+  `preview.removed`
+
+Changed:
+
+- The publish calls take effect at once, name the revision they replace
+  (§3), and answer a list of warnings (§4). They are `POST …/schemas`,
+  `…/flow_definitions`, `…/connections`, `…/applications`, `…/policies` and
+  `…/branding`.
+- Schemas, flow definitions and branding answer a fixed `id` and a
+  `revision_id`, as the other kinds do (ADR 063).
+- The variable endpoints answer one value per name. Removing a name that a
+  document still uses is refused (§5).
+- The `Origin` header is still checked against the project's origins. It no
+  longer selects a deployment.
+
+New:
+
+- The apply endpoint, with a dry run (§2). It can take the bundle that
+  `POST …/releases/build` takes, with an expected revision per resource.
+- `strict`, on a publish call and on the apply endpoint (§4).
+- An error for "the newest revision is another one" (§3).
+- The warning codes (§4).
+
+Open:
+
+- The `preview` kind of an origin pattern. Today it only bounds the URLs a
+  preview deployment may register.
 
 ### CLI
 
-| | What |
-| --- | --- |
-| Removed | `zitadel deploy` |
-| Removed | `zitadel release create` and `revoke` |
-| Removed | `zitadel deployment create`, `get`, `list` and `rollback` |
-| Removed | `zitadel preview`, `preview list` and `preview rm` |
-| Removed | `--preview` on `zitadel variable set` and `variable list` |
-| Changed | `zitadel pull` writes the newest revisions. It takes no release or deployment as target |
-| New | `zitadel apply` and `zitadel apply <file>` (§2, §3) |
-| New | `--dry-run` and `--overwrite` on `zitadel apply` |
+Removed commands:
+
+- `zitadel deploy`
+- `zitadel release create` and `release revoke`
+- `zitadel deployment create`, `get`, `list` and `rollback`
+- `zitadel preview`, `preview list` and `preview rm`
+
+Removed flags:
+
+- `--preview` on `zitadel variable set` and `variable list`
+
+Changed:
+
+- `zitadel pull` writes the newest revisions. It takes no release or
+  deployment as target.
+
+New:
+
+- `zitadel apply` and `zitadel apply <file>` (§2, §3)
+- `--dry-run` and `--overwrite` on `zitadel apply`
 
 The project is chosen as before, with `--env` or `--env-file`.
 `zitadel check` is proposed on its own (§4).
 
 ### Runtime
 
-| | What |
-| --- | --- |
-| Removed | The origin no longer selects a deployment, and no deployment names a release. A request reads the newest revision of each resource: flow definitions, user schemas, connections, policies, branding and applications |
-| Removed | The frozen variable set. A request reads the current values |
-| Removed | The answers `rel.not_deployed` and `proj.preview_not_live`, and the refusal of a revoked release |
-| Changed | A sign-in in progress no longer records its deployment and release, and an authorization code no longer starts with a deployment id. It records the revision of its flow, and starts again when the flow changed (§6) |
-| Changed | A new project serves a sign-in as soon as it holds a flow |
-| Open | What a project with no flow definition answers, now that `rel.not_deployed` is gone |
+Removed:
+
+- The origin no longer selects a deployment, and no deployment names a
+  release.
+- The frozen variable set.
+- The answers `rel.not_deployed` and `proj.preview_not_live`, and the
+  refusal of a revoked release.
+
+Changed:
+
+- A request reads the newest revision of each resource: flow definitions,
+  user schemas, connections, policies, branding and applications.
+- A request reads the current value of a variable.
+- A sign-in in progress records the revision of its flow, and starts again
+  when the flow changed (§6). It no longer records its deployment and
+  release, and an authorization code no longer starts with a deployment id.
+- A new project serves a sign-in as soon as it holds a flow.
+
+Open:
+
+- What a project with no flow definition answers, now that
+  `rel.not_deployed` is gone.
 
 ## Consequences
 
