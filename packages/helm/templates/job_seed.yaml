@@ -174,24 +174,7 @@ spec:
             {{- include "zitadel.userFilesVolumeMount" . | nindent 12 }}
             {{- end }}
             {{- include "zitadel.trustedCAVolumeMount" . | nindent 12 }}
-            {{- if .Values.zitadel.database.tls.caCertRef.name }}
-            - name: db-ca-cert
-              mountPath: /etc/zitadel/db-certs/ca.crt
-              subPath: {{ .Values.zitadel.database.tls.caCertRef.key }}
-              readOnly: true
-            {{- end }}
-            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
-            - name: db-client-cert
-              mountPath: /etc/zitadel/db-certs/tls.crt
-              subPath: {{ .Values.zitadel.database.tls.clientCertRef.key }}
-              readOnly: true
-            {{- end }}
-            {{- if .Values.zitadel.database.tls.clientKeyRef.name }}
-            - name: db-client-key
-              mountPath: /etc/zitadel/db-certs/tls.key
-              subPath: {{ .Values.zitadel.database.tls.clientKeyRef.key }}
-              readOnly: true
-            {{- end }}
+            {{- include "zitadel.dbCertsVolumeMount" . | nindent 12 }}
             {{- with .Values.container.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -207,21 +190,7 @@ spec:
         {{- include "zitadel.userFilesVolume" . | nindent 8 }}
         {{- end }}
         {{- include "zitadel.trustedCAVolume" . | nindent 8 }}
-        {{- if .Values.zitadel.database.tls.caCertRef.name }}
-        - name: db-ca-cert
-          secret:
-            secretName: {{ .Values.zitadel.database.tls.caCertRef.name }}
-        {{- end }}
-        {{- if .Values.zitadel.database.tls.clientCertRef.name }}
-        - name: db-client-cert
-          secret:
-            secretName: {{ .Values.zitadel.database.tls.clientCertRef.name }}
-        {{- end }}
-        {{- if .Values.zitadel.database.tls.clientKeyRef.name }}
-        - name: db-client-key
-          secret:
-            secretName: {{ .Values.zitadel.database.tls.clientKeyRef.name }}
-        {{- end }}
+        {{- include "zitadel.dbCertsVolume" . | nindent 8 }}
         {{- with .Values.pod.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

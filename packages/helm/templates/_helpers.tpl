@@ -684,3 +684,58 @@ Takes a dict with ctx (the root) and affinity.
 {{- if $out }}{{ toYaml $out }}{{ end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+The database TLS files as one projected volume mounted as a directory, so a
+renewed certificate reaches running pods and the private key is readable by
+its owner and fsGroup only.
+*/}}
+{{- define "zitadel.dbCertsEnabled" -}}
+{{- if or .Values.zitadel.database.tls.caCertRef.name .Values.zitadel.database.tls.clientCertRef.name }}true{{ end }}
+{{- end }}
+
+{{- define "zitadel.dbCertsVolume" -}}
+{{- if include "zitadel.dbCertsEnabled" . }}
+- name: db-certs
+  projected:
+    sources:
+      {{- with .Values.zitadel.database.tls.caCertRef }}
+      {{- if .name }}
+      - secret:
+          name: {{ .name }}
+          items:
+            - key: {{ .key }}
+              path: ca.crt
+              mode: 292
+      {{- end }}
+      {{- end }}
+      {{- with .Values.zitadel.database.tls.clientCertRef }}
+      {{- if .name }}
+      - secret:
+          name: {{ .name }}
+          items:
+            - key: {{ .key }}
+              path: tls.crt
+              mode: 292
+      {{- end }}
+      {{- end }}
+      {{- with .Values.zitadel.database.tls.clientKeyRef }}
+      {{- if .name }}
+      - secret:
+          name: {{ .name }}
+          items:
+            - key: {{ .key }}
+              path: tls.key
+              mode: 256
+      {{- end }}
+      {{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "zitadel.dbCertsVolumeMount" -}}
+{{- if include "zitadel.dbCertsEnabled" . }}
+- name: db-certs
+  mountPath: /etc/zitadel/db-certs
+  readOnly: true
+{{- end }}
+{{- end }}

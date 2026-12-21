@@ -189,6 +189,8 @@ zitadel:
 
 ### Mutual TLS (client certificate authentication)
 
+The chart mounts the certificate files as one directory, `/etc/zitadel/db-certs`, with the key readable by its owner and `fsGroup` only. A renewed certificate reaches running pods in place, but connections already open keep the old one, so restart the pods after a rotation.
+
 For mutual TLS, add `clientCertRef` and `clientKeyRef` alongside the CA
 certificate. PostgreSQL will verify the client certificate against its
 configured CA, and the client certificate's Common Name must match the

@@ -77,6 +77,10 @@ SQLite always migrates in the server.
 - `sslmode` sets how the connection uses TLS; the default is `prefer` (TLS if
   offered, else plaintext). A CA or client certificate with `disable`, `allow`
   or `prefer` fails the render.
+- The certificate files are one projected directory at `/etc/zitadel/db-certs`
+  (the key is mode 0400), so a renewed certificate reaches running pods in place;
+  connections already open keep the old one until they reconnect, so restart the
+  pods to be sure.
 - For `verify-full`, set `tls.caCertRef` to a Secret that holds `ca.crt`.
 - For client-certificate authentication, set `tls.clientCertRef` and
   `tls.clientKeyRef`. cert-manager Secrets (`ca.crt`, `tls.crt`, `tls.key`) and

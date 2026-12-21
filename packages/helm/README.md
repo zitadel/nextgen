@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.5.1](https://img.shields.io/badge/Version-0.5.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -188,6 +188,8 @@ zitadel:
 ```
 
 ### Mutual TLS (client certificate authentication)
+
+The chart mounts the certificate files as one directory, `/etc/zitadel/db-certs`, with the key readable by its owner and `fsGroup` only. A renewed certificate reaches running pods in place, but connections already open keep the old one, so restart the pods after a rotation.
 
 For mutual TLS, add `clientCertRef` and `clientKeyRef` alongside the CA
 certificate. PostgreSQL will verify the client certificate against its
