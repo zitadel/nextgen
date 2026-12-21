@@ -179,7 +179,7 @@ await signOut({ redirectTo: "/" });
 
 ## Reacting to sign-in and sign-out
 
-Subscribing is a function too. `onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. They are plain functions, not hooks and not services: they need no injection context and no component.
+Subscribing is a function too. `onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. They are not hooks and need no component.
 
 ```ts
 import { onSignedIn, onSignedOut } from "@zitadel/sdk-angular";
