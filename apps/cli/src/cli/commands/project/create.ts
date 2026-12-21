@@ -266,6 +266,19 @@ const TEAM_ADMIN_REQUIRED_REFUSAL = {
   details: { team: "{team}", server: "{server}" },
 } as const satisfies Refusal;
 
+/**
+ * How a run ends whose server did not take --team: a server without team_id
+ * on createProject ignores it and gives the project to the person's personal
+ * team, which no operation moves to another team yet.
+ */
+const TEAM_IGNORED_REFUSAL = {
+  code: "E_NOT_IMPLEMENTED",
+  message:
+    "{server} did not take --team: it created project {project}, but it is owned by {owner}, not by the team {team}",
+  hint: "The server predates choosing a project's team. Upgrade it to a version whose createProject takes team_id, then create the project again; {project} was not linked to this folder.",
+  details: { team: "{team}", server: "{server}", project: "{project}", owner: "{owner}" },
+} as const satisfies Refusal;
+
 /** How a folder that already holds a project is refused. */
 const LINKED_REFUSAL = {
   code: "E_CONFLICT",
@@ -495,6 +508,14 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         );
       });
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
+    if (teamId !== undefined && created.team_id !== teamId) {
+      throw refusalError(TEAM_IGNORED_REFUSAL, {
+        team: flags.team ?? teamId,
+        server,
+        project: created.id,
+        owner: created.team_id === undefined ? "no team" : `the team ${created.team_id}`,
+      });
+    }
 
     const { signupPolicy, configuration, meta } = await this.linkFolder(project, created, flags, {
       server,

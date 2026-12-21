@@ -1042,8 +1042,10 @@ type Invoker interface {
 	// the right cell. A residency that names no cell a project can be created in is
 	// `400 proj.residency_unknown`, and one on a server without cells is `400 proj.residency_unsupported`.
 	// When the platform refuses the person's credential, the project is not kept and the answer is `401`.
-	// When the platform refuses the claim for another reason, or cannot be reached, the project is kept
-	// unclaimed and `claimed` is `false`: claim it later with its project secret.
+	// When the platform refuses the claim for another reason, or cannot be reached, a create that names
+	// `team_id` is not kept either, and the answer is that failure, since a later claim could not attach
+	// the named team; without `team_id` the project is kept unclaimed and `claimed` is `false`: claim it
+	// later with its project secret.
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
@@ -10758,8 +10760,10 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 // the right cell. A residency that names no cell a project can be created in is
 // `400 proj.residency_unknown`, and one on a server without cells is `400 proj.residency_unsupported`.
 // When the platform refuses the person's credential, the project is not kept and the answer is `401`.
-// When the platform refuses the claim for another reason, or cannot be reached, the project is kept
-// unclaimed and `claimed` is `false`: claim it later with its project secret.
+// When the platform refuses the claim for another reason, or cannot be reached, a create that names
+// `team_id` is not kept either, and the answer is that failure, since a later claim could not attach
+// the named team; without `team_id` the project is kept unclaimed and `claimed` is `false`: claim it
+// later with its project secret.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no

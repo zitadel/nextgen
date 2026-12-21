@@ -71,9 +71,10 @@ func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, 
 // default residency of the team that will hold it: the team the create names
 // (ADR 054 §7), else their personal team; another cell answers 421 naming
 // it. This cell creates it, then completes the claim on the platform: a
-// credential the platform refuses drops the project and answers 401, and so
-// does a team it refuses, with its refusal; any other failure keeps it
-// unclaimed, to be claimed later with its secret.
+// credential the platform refuses drops the project and answers 401. A create
+// that names a team drops it on any failed claim, answering the failure,
+// since only this claim attaches the named team; without one, any other
+// failure keeps it unclaimed, to be claimed later with its secret.
 func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	residency, named := params.Residency.Get()
@@ -113,11 +114,13 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		// hold the project, and nobody who asked for it may claim it.
 		h.dropUnheld(ctx, project.ID, "could not drop a project whose creator the platform refused")
 		return nil, false, domain.ErrAuthUnauthorized(err).WithMessage("The platform refused the credential, so the project was not kept. Sign in again.")
-	case teamID != "" && (errors.Is(err, domain.ErrTeamNotFound()) || errors.Is(err, domain.ErrTeamAdminRequired())):
-		// The platform refused the team the person named, which this cell's
-		// answer still took (it may be up to platformAnswerFor old): the
-		// person asked for that team, not for an unclaimed project.
-		h.dropUnheld(ctx, project.ID, "could not drop a project whose team the platform refused")
+	case teamID != "":
+		// The platform did not attach the team the person named: it refused
+		// the team, which this cell's answer still took (it may be up to
+		// platformAnswerFor old), or the claim failed. Either way the person
+		// asked for that team, not for an unclaimed project, and a later
+		// claim would attach their personal team instead.
+		h.dropUnheld(ctx, project.ID, "could not drop a project whose team the platform did not attach")
 		return nil, false, err
 	default:
 		// Kept unclaimed: the answer says so, and its secret claims it later.

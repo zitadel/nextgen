@@ -478,9 +478,12 @@ function aServerCreatingTeamsProjects(
   {
     refusal,
     lookup,
+    ignoresTeams = false,
   }: {
     refusal?: { status: number; code: string };
     lookup?: { status: number; code: string };
+    /** Answer as a server without team_id does: the personal team owns every project. */
+    ignoresTeams?: boolean;
   } = {},
 ): { sent: TeamCreate[]; looked: unknown[] } {
   aServerCreatingProjects(server);
@@ -529,7 +532,7 @@ function aServerCreatingTeamsProjects(
           origins: body.origins,
           created_at: "2026-01-01T00:00:00.000Z",
           claimed: true,
-          team_id: body.team_id ?? PERSONAL_TEAM,
+          team_id: ignoresTeams ? PERSONAL_TEAM : (body.team_id ?? PERSONAL_TEAM),
         },
         { status: 201 },
       );
@@ -1825,6 +1828,26 @@ describe("project create", () => {
       );
 
       expect(envelope.data.team_id).toBe(COMPANY_TEAM.id);
+    });
+
+    it("fails, naming both teams, when the server gives the project to another team", async ({
+      dir,
+      server,
+    }) => {
+      aServerCreatingTeamsProjects(server, { ignoresTeams: true });
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", COMPANY_TEAM.id], signedIn(dir));
+
+      expect({ status: envelope.status, code: envelope.code, details: envelope.details }).toEqual({
+        status: "error",
+        code: "E_NOT_IMPLEMENTED",
+        details: {
+          team: COMPANY_TEAM.id,
+          server: SERVER,
+          project: "proj_new",
+          owner: `the team ${PERSONAL_TEAM}`,
+        },
+      });
     });
 
     it("sends no team without --team", async ({ dir, server }) => {

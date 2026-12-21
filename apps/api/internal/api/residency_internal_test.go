@@ -5,10 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
 // ADR 103 §11: a cell creates a person's project only when its residency,
@@ -166,4 +168,59 @@ func TestOfAnotherCell(t *testing.T) {
 
 	all := &Handler{}
 	assert.False(t, all.ofAnotherCell("proj_us1_01KAAAAAAAAAAAAAAAAAAAAAAA"), "a server without cells")
+}
+
+// ADR 054 §7: only the create's own claim attaches the team it names, so a
+// cell whose claim fails for any reason drops a project created for a named
+// team and answers the failure; a later claim would attach the personal team.
+// Without a team, a claim the platform could not complete keeps the project
+// unclaimed, to be claimed with its secret.
+func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name    string
+		teamID  string
+		dropped bool
+	}{
+		{name: "a named team drops the project", teamID: "team_us_admins", dropped: true},
+		{name: "the personal team keeps it unclaimed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			projects := servicemocks.NewMockProjectService(ctrl)
+			claims := servicemocks.NewMockClaimService(ctrl)
+			project := &domain.Project{ID: "proj_us1_new"}
+			projects.EXPECT().Create(gomock.Any(), "Acme", gomock.Any(), true).Return(project, nil)
+			claims.EXPECT().ClaimCreated(gomock.Any(), project, "token", "", tt.teamID).Return(nil, domain.ErrPlatformUnavailable())
+			if tt.dropped {
+				projects.EXPECT().Delete(gomock.Any(), project.ID).Return(nil)
+			}
+			h := &Handler{placement: CellPlacement{Self: "us1"}, projectService: projects, claimService: claims}
+			answer := &cell.Answer{
+				Principal: cell.Principal{
+					DefaultResidency: "us1",
+					Teams:            []cell.Team{{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"}},
+				},
+				Residencies: []string{"us1"},
+			}
+			ctx := WithScopeContext(t.Context(), ScopeContext{PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1"})
+			ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: "token", platform: &platformAuthorization{answer: answer}})
+			req := &api.CreateProjectRequest{Name: "Acme"}
+			if tt.teamID != "" {
+				req.TeamID = api.NewOptTeamID(api.TeamID(tt.teamID))
+			}
+
+			created, claimed, err := h.createOnCell(ctx, req, api.CreateProjectParams{})
+
+			assert.False(t, claimed)
+			if tt.dropped {
+				assert.ErrorIs(t, err, domain.ErrPlatformUnavailable())
+				assert.Nil(t, created)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, project, created)
+		})
+	}
 }
