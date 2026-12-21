@@ -14,7 +14,7 @@ import {
 import { ZitadelError } from "@/lib/errors";
 import { Output } from "@/lib/ui";
 import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
-import { SignIn } from "@/lib/sign-in";
+import { keptSignIn } from "@/cli/core/credentials";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, CREDENTIALS, type CommandResult, nonBlankString } from "@/cli/core";
 import { reads, type Refused } from "@/cli/core/flags";
@@ -586,7 +586,7 @@ export default class Api extends Telemetered(
     const named = values.ZITADEL_URL?.value;
     const server = await LocalRuntime.addressFor(this.cwd, named ?? ZitadelRuntime.DEFAULT);
     const token = operation.asYou
-      ? await this.personToken(named ?? ZitadelRuntime.DEFAULT, values.ZITADEL_URL?.source)
+      ? await this.personToken(named ?? ZitadelRuntime.DEFAULT, values.ZITADEL_URL?.source, server)
       : undefined;
     if (operation.asYou && token === undefined) {
       throw refusalError(NOT_SIGNED_IN_REFUSAL, {
@@ -733,7 +733,8 @@ export default class Api extends Telemetered(
    */
   private async signedIn(): Promise<boolean> {
     const named = this.environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
-    const stored = await SignIn.findAt(named, { env: this.env, signal: this.signal })?.stored();
-    return stored !== undefined;
+    const address = await LocalRuntime.addressFor(this.cwd, named);
+    const kept = await keptSignIn([address, named], { env: this.env, signal: this.signal });
+    return kept !== undefined;
   }
 }

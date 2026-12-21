@@ -244,6 +244,58 @@ func TestFlowAuthAttempts_Usable(t *testing.T) {
 	}
 }
 
+// The enrollment waits for a passkey check only for a proven user who has a
+// passkey and no passkey check with user verification in the attempt. The
+// passkeys of a user the attempt only identified are not read.
+func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
+	now := time.Now()
+	verified := func(factor domain.AuthFactor) domain.AuthCheck {
+		factor.SetLastVerifiedAt(now)
+		return factor
+	}
+	user := &domain.AuthFactorUser{UserID: "user-1"}
+	existing := []*domain.UserPasskey{{ProjectID: "proj", UserID: "user-1", CredentialID: "ZXhpc3Rpbmc"}}
+	for _, tc := range []struct {
+		name     string
+		checks   []domain.AuthCheck
+		passkeys []*domain.UserPasskey
+		readsKey bool
+		want     bool
+	}{
+		{name: "no user"},
+		{name: "identified only", checks: []domain.AuthCheck{user}},
+		{name: "password, user with a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, passkeys: existing, readsKey: true, want: true},
+		{name: "password, user without a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, readsKey: true},
+		{name: "user verified passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true})}, passkeys: existing, readsKey: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", Checks: tc.checks}, nil)
+			if tc.readsKey {
+				expectListUserPasskeys(stmts, tc.passkeys)
+			}
+			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, service.NewPool(pool), nil, nil)
+
+			needsCheck, err := flowAttempts.PasskeyEnrollmentNeedsPasskeyCheck(t.Context(), "proj", "att-1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, needsCheck)
+		})
+	}
+}
+
+// An attempt deleted under a running flow, by a passkey removal or a password
+// change, restarts the flow when a step that offers passkey_register renders.
+func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck_DeletedAttemptRestarts(t *testing.T) {
+	flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, nil, domain.ErrAuthAttemptNotFound()), nil, nil)
+
+	_, err := flowAttempts.PasskeyEnrollmentNeedsPasskeyCheck(t.Context(), "proj", "att-1")
+	require.ErrorIs(t, err, domain.ErrFlowRestartRequired())
+}
+
 func TestFlowAuthAttempts_SubmitIdentifier_HappyPath(t *testing.T) {
 	fake := &fakeAuthAttempts{
 		issueAttempt:  attemptWithUserChallenge("ch-user"),

@@ -62,3 +62,13 @@ describe("runtime login-flow fixtures match the generated flow-step schema", () 
     expect(() => GetFlowStepResponse.parse(resolved)).not.toThrow();
   });
 });
+
+describe("register step autofill hints", () => {
+  test.each(["email", "given_name", "family_name", "date_of_birth"])(
+    "%s carries an autocomplete hint",
+    (name) => {
+      const fields = registerStep(input).step.fields ?? [];
+      expect(fields.find((field) => field.name === name)?.autocomplete).toBeTruthy();
+    },
+  );
+});

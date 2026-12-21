@@ -416,6 +416,14 @@ instrumentation:
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
+- `prometheus` serves the metrics at `GET /metrics` on the main address
+  (`server.address`), the way the original Zitadel did. Any other exporter
+  type answers 404 there. The endpoint has no authentication: scrape it from
+  inside the network and block `/metrics` at the public ingress.
+- On Kubernetes, a Prometheus Operator `ServiceMonitor` scrapes it through the
+  Service port that maps to `server.address`, with `path: /metrics` and the
+  default `http` scheme. Set the exporter type to `prometheus` on the pods (or
+  `OTEL_METRICS_EXPORTER=prometheus` with the type `auto`), or the scrape gets a 404 and the target shows as down.
 - Metrics are exported only when an exporter type is set and is not `none`.
   Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
@@ -424,11 +432,16 @@ instrumentation:
 - `auto` reads the standard OpenTelemetry environment variables
   (`OTEL_METRICS_EXPORTER`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and the others).
   When none of them is set, no metrics are exported.
-- `prometheus` registers the exporter with the process's default Prometheus
-  registry and serves no endpoint by itself. For a scrape endpoint out of the
-  box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
-  `/metrics` on `localhost:9464`, or on the host and port
-  `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `prometheus` serves the metrics on `GET /metrics` of the main address, as
+  described above. The standard OpenTelemetry variable does the same: `auto`
+  with `OTEL_METRICS_EXPORTER=prometheus` is the same as
+  `exporter.type: prometheus`, so `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
+  and `OTEL_METRICS_EXPORTER=prometheus` (with the type `auto`) are two ways to
+  set one thing. When `OTEL_EXPORTER_PROMETHEUS_HOST` or
+  `OTEL_EXPORTER_PROMETHEUS_PORT` is set, or the value is a list that names
+  Prometheus beside OTLP, the OpenTelemetry SDK keeps its own
+  listener, on `localhost:9464` or the host and port those two variables name,
+  and `/metrics` on the main address answers 404.
 - `drop` lists instruments by name, comma-separated in the environment, for
   a backend that bills per series. A dropped instrument records nothing; a
   statement outside a traced request then also skips the stack walk that

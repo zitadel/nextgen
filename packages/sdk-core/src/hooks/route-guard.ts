@@ -1,5 +1,8 @@
+import { LocalPath } from "@zitadel/api/runtime/localpath";
+
+import { fail } from "../fail.js";
+
 import { ZitadelRuntimeError } from "../runtime-error.js";
-import { sameOriginPath } from "../sign-in.js";
 import { type ZitadelSessionSnapshot, sessionStore } from "./session-store.js";
 import { onPage } from "./store.js";
 
@@ -296,24 +299,16 @@ export function guardPath(url: string): string {
  * @returns The value.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when it is anything else.
  */
-function routerPath(name: "loginPath" | "redirectTo", value: string): string {
-  if (
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    [...value].some((character) => {
-      const codePoint = character.codePointAt(0) ?? 0;
-      return codePoint <= 0x1f || codePoint === 0x7f;
-    }) ||
-    // Dot segments are resolved by the browser: `/.//evil.com` is read as `//evil.com`.
-    new URL(value, "https://zitadel.invalid").pathname.startsWith("//")
-  ) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_NAVIGATION_REFUSED",
-      `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
-    );
-  }
-  return value;
+function localRoute(name: "loginPath" | "redirectTo", value: string): LocalPath {
+  return (
+    LocalPath.parse(value) ??
+    fail(
+      new ZitadelRuntimeError(
+        "E_ZITADEL_NAVIGATION_REFUSED",
+        `The guard refused ${name} "${value}": it must be a router path starting with a single "/", such as "/login".`,
+      ),
+    )
+  );
 }
 
 /**
@@ -429,8 +424,8 @@ async function decideSignedIn(
       "signedIn() does not support hash routing, because the sign-in component returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on sessionStore().",
     );
   }
-  const loginPath = routerPath("loginPath", options.loginPath ?? "/login");
-  const key = `signedIn:${loginPath}`;
+  const login = localRoute("loginPath", options.loginPath ?? "/login");
+  const key = `signedIn:${login}`;
   const snapshot = await answer(navigation.session ?? sessionStore(), (status) => {
     return rereadsHeldAnswer("signedIn", status, chain?.signedOut ?? false);
   });
@@ -439,25 +434,17 @@ async function decideSignedIn(
     return { action: "open" };
   }
   if (verdict === "sign_in") {
-    const { origin } = window.location;
-    const login = new URL(loginPath, origin);
-    if (guardPath(url) === guardPath(login.pathname) || chain?.guards.has(key)) {
+    const visiting = LocalPath.at(url, window.location.origin);
+    if (login.isRoute(visiting) || chain?.guards.has(key)) {
       throw new ZitadelRuntimeError(
         "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
-        `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
+        `signedIn() sent a signed-out visitor to "${login}" and was asked again for "${url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
       );
     }
-    const page = new URL(navigation.href ?? url, origin);
-    if (page.searchParams.has("next")) {
-      page.searchParams.delete("next");
-    }
-    const next = sameOriginPath(page, origin);
-    if (next !== undefined) {
-      login.searchParams.set("next", next);
-    }
+    const next = LocalPath.at(navigation.href ?? url, window.location.origin);
     return {
       action: "redirect",
-      to: `${login.pathname}${login.search}${login.hash}`,
+      to: login.withNext(next).toString(),
       chain: extend(navigation, key, true),
     };
   }
@@ -480,15 +467,12 @@ async function decideSignedOut(
   if (navigation.server ?? !onPage()) {
     return { action: "open" };
   }
-  const redirectTo = routerPath("redirectTo", options.redirectTo ?? "/");
-  const { origin } = window.location;
-  const key = `signedOut:${redirectTo}`;
+  const home = localRoute("redirectTo", options.redirectTo ?? "/");
+  const key = `signedOut:${home}`;
+  const visiting = LocalPath.at(url, window.location.origin);
   if (
-    hasPendingSignIn(
-      new URL(url, origin).searchParams,
-      navigation.pageQuery ?? new URLSearchParams(),
-    ) ||
-    guardPath(url) === guardPath(new URL(redirectTo, origin).pathname) ||
+    home.isRoute(visiting) ||
+    hasPendingSignIn(new URL(url, window.location.origin).searchParams, navigation.pageQuery) ||
     chain?.guards.has(key)
   ) {
     return { action: "open" };
@@ -497,7 +481,7 @@ async function decideSignedOut(
     return rereadsHeldAnswer("signedOut", status, chain?.signedOut ?? false);
   });
   if (signedOutVerdict(snapshot) === "leave") {
-    return { action: "redirect", to: redirectTo, chain: extend(navigation, key, false) };
+    return { action: "redirect", to: home.toString(), chain: extend(navigation, key, false) };
   }
   return { action: "open" };
 }
