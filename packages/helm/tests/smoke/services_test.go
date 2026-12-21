@@ -142,6 +142,17 @@ func TestServiceMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "external-ips",
+			setValues: map[string]string{
+				"service.externalIPs[0]": "192.0.2.10",
+			},
+			zitadel: &assert.ServiceAssertion{
+				Spec: assert.ServiceSpecAssertion{
+					ExternalIPs: assert.Some([]string{"192.0.2.10"}),
+				},
+			},
+		},
+		{
 			name: "publish-not-ready-addresses",
 			setValues: map[string]string{
 				"service.publishNotReadyAddresses": "true",

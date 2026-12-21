@@ -158,6 +158,8 @@ persistence:
 image:
   repository: ghcr.io/zitadel/nextgen
   tag: ""
+  # Pin the image by digest, such as sha256:abc...; the tag stays in the name.
+  digest: ""
   pullPolicy: IfNotPresent
 # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.LocalObjectReference
 imagePullSecrets: []
@@ -198,6 +200,15 @@ hostIPC: false
 hostAliases: []
 runtimeClassName: ""
 shareProcessNamespace: false
+# @schema type:[null,boolean]
+hostUsers: null
+# @schema type:[null,boolean]
+setHostnameAsFQDN: null
+preemptionPolicy: ""
+os: {}
+readinessGates: []
+schedulingGates: []
+resourceClaims: []
 
 ## @section Environment variables
 
@@ -221,10 +232,12 @@ podSecurityContext:
   runAsUser: 1000
   runAsGroup: 0
   fsGroup: 1000
-  fsGroupChangePolicy: ""
-  supplementalGroups: []
-  sysctls: []
+  # Any other field of the Kubernetes PodSecurityContext goes here as well:
+  # fsGroupChangePolicy, supplementalGroups, sysctls, seLinuxOptions,
+  # seccompProfile, appArmorProfile, windowsOptions.
 
+# Any other field of the Kubernetes SecurityContext goes here as well:
+# procMount, seLinuxOptions, appArmorProfile, windowsOptions.
 # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext
 containerSecurityContext:
   enabled: true
@@ -280,9 +293,21 @@ topologySpreadConstraints: []
 
 ## @section Labels and annotations
 
+# Labels and annotations of the Deployment.
+labels: {}
 annotations: {}
 podAnnotations: {}
 podLabels: {}
+
+## @section Config map and secrets
+
+# Labels and annotations of the ConfigMap, and of the chart's Secrets.
+configMap:
+  labels: {}
+  annotations: {}
+secrets:
+  labels: {}
+  annotations: {}
 
 ## @section Migrate and seed jobs
 
@@ -294,6 +319,16 @@ podLabels: {}
 # they take a database lock, so replicas starting together are safe.
 migrateJob:
   enabled: true
+  labels: {}
+  # Scheduling for this job; unset, it follows the top-level setting.
+  nodeSelector: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
+  podFailurePolicy: {}
+  podReplacementPolicy: ""
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-delete-policy: before-hook-creation
@@ -316,6 +351,16 @@ migrateJob:
 # seeds when it starts.
 seedJob:
   enabled: true
+  labels: {}
+  # Scheduling for this job; unset, it follows the top-level setting.
+  nodeSelector: {}
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+  affinity: {}
+  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+  tolerations: []
+  # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.batch.v1.PodFailurePolicy
+  podFailurePolicy: {}
+  podReplacementPolicy: ""
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-delete-policy: before-hook-creation
@@ -354,6 +399,9 @@ service:
   appProtocol: ""
   ipFamilyPolicy: ""
   ipFamilies: []
+  clusterIPs: []
+  externalIPs: []
+  sessionAffinityConfig: {}
   # @schema type:[null,boolean,string]
   allocateLoadBalancerNodePorts: ""
   publishNotReadyAddresses: false
@@ -482,6 +530,28 @@ metrics:
     targetLimit: ""
     path: ""
     port: ""
+    # @schema type:[null,integer,string]
+    labelLimit: ""
+    # @schema type:[null,integer,string]
+    labelNameLengthLimit: ""
+    # @schema type:[null,integer,string]
+    labelValueLengthLimit: ""
+    # @schema type:[null,boolean]
+    keepDroppedTargets: null
+    scrapeClass: ""
+    scrapeProtocols: []
+    fallbackScrapeProtocol: ""
+    params: {}
+    proxyUrl: ""
+    # @schema type:[null,boolean]
+    followRedirects: null
+    # @schema type:[null,boolean]
+    enableHttp2: null
+    # @schema type:[null,boolean]
+    filterRunning: null
+    oauth2: {}
+    # @schema type:[null,boolean]
+    trackTimestampsStaleness: null
 
 ## @section Extra resources
 

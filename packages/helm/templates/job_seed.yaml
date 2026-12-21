@@ -6,6 +6,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "zitadel.seed.labels" . | nindent 4 }}
+    {{- with .Values.seedJob.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   annotations:
     {{- toYaml .Values.seedJob.annotations | nindent 4 }}
     {{- with .Values.commonAnnotations }}
@@ -13,6 +16,13 @@ metadata:
     {{- end }}
 spec:
   backoffLimit: {{ .Values.seedJob.backoffLimit }}
+  {{- with .Values.seedJob.podFailurePolicy }}
+  podFailurePolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.seedJob.podReplacementPolicy }}
+  podReplacementPolicy: {{ . }}
+  {{- end }}
   activeDeadlineSeconds: {{ .Values.seedJob.activeDeadlineSeconds }}
   {{- if ne (toString .Values.seedJob.ttlSecondsAfterFinished) "" }}
   ttlSecondsAfterFinished: {{ .Values.seedJob.ttlSecondsAfterFinished }}
@@ -64,23 +74,7 @@ spec:
       {{- end }}
       {{- if .Values.podSecurityContext.enabled }}
       securityContext:
-        runAsNonRoot: {{ .Values.podSecurityContext.runAsNonRoot }}
-        runAsUser: {{ .Values.podSecurityContext.runAsUser }}
-        {{- if not (kindIs "invalid" .Values.podSecurityContext.runAsGroup) }}
-        runAsGroup: {{ .Values.podSecurityContext.runAsGroup }}
-        {{- end }}
-        fsGroup: {{ .Values.podSecurityContext.fsGroup }}
-        {{- with .Values.podSecurityContext.fsGroupChangePolicy }}
-        fsGroupChangePolicy: {{ . }}
-        {{- end }}
-        {{- with .Values.podSecurityContext.supplementalGroups }}
-        supplementalGroups:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with .Values.podSecurityContext.sysctls }}
-        sysctls:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
+        {{- include "zitadel.podSecurityContext" . | nindent 8 }}
       {{- end }}
       {{- if ne (toString .Values.terminationGracePeriodSeconds) "" }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
@@ -91,6 +85,9 @@ spec:
       {{- end }}
       {{- with .Values.schedulerName }}
       schedulerName: {{ . | quote }}
+      {{- end }}
+      {{- with (include "zitadel.podExtras" .) }}
+      {{- . | nindent 6 }}
       {{- end }}
       {{- with .Values.seedJob.initContainers }}
       initContainers:
@@ -106,22 +103,7 @@ spec:
             - /etc/nextgen/nextgen.yaml
           {{- if .Values.containerSecurityContext.enabled }}
           securityContext:
-            runAsNonRoot: {{ .Values.containerSecurityContext.runAsNonRoot }}
-            runAsUser: {{ .Values.containerSecurityContext.runAsUser }}
-            {{- if not (kindIs "invalid" .Values.containerSecurityContext.runAsGroup) }}
-            runAsGroup: {{ .Values.containerSecurityContext.runAsGroup }}
-            {{- end }}
-            readOnlyRootFilesystem: {{ .Values.containerSecurityContext.readOnlyRootFilesystem }}
-            privileged: {{ .Values.containerSecurityContext.privileged }}
-            allowPrivilegeEscalation: {{ .Values.containerSecurityContext.allowPrivilegeEscalation }}
-            {{- with .Values.containerSecurityContext.capabilities }}
-            capabilities:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
-            {{- with .Values.containerSecurityContext.seccompProfile }}
-            seccompProfile:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+            {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
           {{- end }}
           {{- with .Values.terminationMessagePolicy }}
           terminationMessagePolicy: {{ . }}
@@ -216,15 +198,15 @@ spec:
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with .Values.nodeSelector }}
+      {{- with (.Values.seedJob.nodeSelector | default .Values.nodeSelector) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- with (.Values.seedJob.affinity | default .Values.affinity) }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.tolerations }}
+      {{- with (.Values.seedJob.tolerations | default .Values.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

@@ -280,7 +280,11 @@ Return the image name
 */}}
 {{- define "zitadel.image" -}}
 {{- $tag := .Values.image.tag | default .Chart.AppVersion }}
+{{- if .Values.image.digest }}
+{{- printf "%s:%s@%s" .Values.image.repository $tag .Values.image.digest }}
+{{- else }}
 {{- printf "%s:%s" .Values.image.repository $tag }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -292,6 +296,53 @@ hostname, else empty (the server's own default applies).
 {{- .Values.zitadel.publicBase }}
 {{- else if and .Values.ingress.enabled .Values.ingress.hostname }}
 {{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) .Values.ingress.hostname }}
+{{- end }}
+{{- end }}
+
+{{/*
+Pod security context: every field of the Kubernetes object, as set under
+podSecurityContext (enabled switches it off).
+*/}}
+{{- define "zitadel.podSecurityContext" -}}
+{{- toYaml (omit .Values.podSecurityContext "enabled") }}
+{{- end }}
+
+{{/*
+Container security context: every field of the Kubernetes object, as set
+under containerSecurityContext (enabled switches it off).
+*/}}
+{{- define "zitadel.containerSecurityContext" -}}
+{{- toYaml (omit .Values.containerSecurityContext "enabled") }}
+{{- end }}
+
+{{/*
+Pod spec fields that are written only when set.
+*/}}
+{{- define "zitadel.podExtras" -}}
+{{- if not (kindIs "invalid" .Values.hostUsers) }}
+hostUsers: {{ .Values.hostUsers }}
+{{- end }}
+{{- if not (kindIs "invalid" .Values.setHostnameAsFQDN) }}
+setHostnameAsFQDN: {{ .Values.setHostnameAsFQDN }}
+{{- end }}
+{{- with .Values.preemptionPolicy }}
+preemptionPolicy: {{ . }}
+{{- end }}
+{{- with .Values.os }}
+os:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.readinessGates }}
+readinessGates:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.schedulingGates }}
+schedulingGates:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.resourceClaims }}
+resourceClaims:
+  {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- end }}
 

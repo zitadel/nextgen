@@ -5,6 +5,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "zitadel.server.labels" . | nindent 4 }}
+    {{- with .Values.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   {{- if or .Values.annotations .Values.commonAnnotations }}
   annotations:
     {{- with .Values.annotations }}
@@ -86,23 +89,7 @@ spec:
       {{- end }}
       {{- if .Values.podSecurityContext.enabled }}
       securityContext:
-        runAsNonRoot: {{ .Values.podSecurityContext.runAsNonRoot }}
-        runAsUser: {{ .Values.podSecurityContext.runAsUser }}
-        {{- if not (kindIs "invalid" .Values.podSecurityContext.runAsGroup) }}
-        runAsGroup: {{ .Values.podSecurityContext.runAsGroup }}
-        {{- end }}
-        fsGroup: {{ .Values.podSecurityContext.fsGroup }}
-        {{- with .Values.podSecurityContext.fsGroupChangePolicy }}
-        fsGroupChangePolicy: {{ . }}
-        {{- end }}
-        {{- with .Values.podSecurityContext.supplementalGroups }}
-        supplementalGroups:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with .Values.podSecurityContext.sysctls }}
-        sysctls:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
+        {{- include "zitadel.podSecurityContext" . | nindent 8 }}
       {{- end }}
       {{- if ne (toString .Values.terminationGracePeriodSeconds) "" }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
@@ -112,6 +99,9 @@ spec:
       {{- end }}
       {{- with .Values.schedulerName }}
       schedulerName: {{ . | quote }}
+      {{- end }}
+      {{- with (include "zitadel.podExtras" .) }}
+      {{- . | nindent 6 }}
       {{- end }}
       {{- with .Values.initContainers }}
       initContainers:
@@ -145,22 +135,7 @@ spec:
           {{- end }}
           {{- if .Values.containerSecurityContext.enabled }}
           securityContext:
-            runAsNonRoot: {{ .Values.containerSecurityContext.runAsNonRoot }}
-            runAsUser: {{ .Values.containerSecurityContext.runAsUser }}
-            {{- if not (kindIs "invalid" .Values.containerSecurityContext.runAsGroup) }}
-            runAsGroup: {{ .Values.containerSecurityContext.runAsGroup }}
-            {{- end }}
-            readOnlyRootFilesystem: {{ .Values.containerSecurityContext.readOnlyRootFilesystem }}
-            privileged: {{ .Values.containerSecurityContext.privileged }}
-            allowPrivilegeEscalation: {{ .Values.containerSecurityContext.allowPrivilegeEscalation }}
-            {{- with .Values.containerSecurityContext.capabilities }}
-            capabilities:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
-            {{- with .Values.containerSecurityContext.seccompProfile }}
-            seccompProfile:
-              {{- toYaml . | nindent 14 }}
-            {{- end }}
+            {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
           {{- end }}
           {{- with .Values.terminationMessagePolicy }}
           terminationMessagePolicy: {{ . }}

@@ -40,6 +40,28 @@ spec:
   {{- if .Values.metrics.serviceMonitor.targetLimit }}
   targetLimit: {{ .Values.metrics.serviceMonitor.targetLimit }}
   {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelLimit }}
+  labelLimit: {{ .Values.metrics.serviceMonitor.labelLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelNameLengthLimit }}
+  labelNameLengthLimit: {{ .Values.metrics.serviceMonitor.labelNameLengthLimit }}
+  {{- end }}
+  {{- if .Values.metrics.serviceMonitor.labelValueLengthLimit }}
+  labelValueLengthLimit: {{ .Values.metrics.serviceMonitor.labelValueLengthLimit }}
+  {{- end }}
+  {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.keepDroppedTargets) }}
+  keepDroppedTargets: {{ .Values.metrics.serviceMonitor.keepDroppedTargets }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.scrapeClass }}
+  scrapeClass: {{ . }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.scrapeProtocols }}
+  scrapeProtocols:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.metrics.serviceMonitor.fallbackScrapeProtocol }}
+  fallbackScrapeProtocol: {{ . }}
+  {{- end }}
   {{- with .Values.metrics.serviceMonitor.attachMetadata }}
   attachMetadata:
     {{- toYaml . | nindent 4 }}
@@ -76,6 +98,29 @@ spec:
       {{- with .Values.metrics.serviceMonitor.authorization }}
       authorization:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.params }}
+      params:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.proxyUrl }}
+      proxyUrl: {{ . }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.followRedirects) }}
+      followRedirects: {{ .Values.metrics.serviceMonitor.followRedirects }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.enableHttp2) }}
+      enableHttp2: {{ .Values.metrics.serviceMonitor.enableHttp2 }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.filterRunning) }}
+      filterRunning: {{ .Values.metrics.serviceMonitor.filterRunning }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.oauth2 }}
+      oauth2:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.metrics.serviceMonitor.trackTimestampsStaleness) }}
+      trackTimestampsStaleness: {{ .Values.metrics.serviceMonitor.trackTimestampsStaleness }}
       {{- end }}
       {{- if .Values.metrics.serviceMonitor.interval }}
       interval: {{ .Values.metrics.serviceMonitor.interval }}

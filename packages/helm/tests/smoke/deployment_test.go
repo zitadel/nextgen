@@ -555,6 +555,38 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "pod-security-context-seccomp-profile",
+			setValues: map[string]string{
+				"podSecurityContext.seccompProfile.type": "RuntimeDefault",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							SecurityContext: assert.PodSecurityContextAssertion{
+								SeccompProfile: assert.SeccompProfileAssertion{
+									Type: assert.Some(corev1.SeccompProfileTypeRuntimeDefault),
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "deployment-labels",
+			setValues: map[string]string{
+				"labels.team": "platform",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				ObjectMeta: assert.ObjectMetaAssertion{
+					Labels: assert.Matching[map[string]string](
+						gomega.HaveKeyWithValue("team", "platform"),
+					),
+				},
+			},
+		},
+		{
 			name: "fs-group-change-policy",
 			setValues: map[string]string{
 				"podSecurityContext.fsGroupChangePolicy": "OnRootMismatch",
