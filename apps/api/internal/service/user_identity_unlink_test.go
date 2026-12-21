@@ -163,6 +163,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 	t.Run("a linked account whose provider the schema does not enable is refused when nothing else is a way in, since a login step may still offer it", func(t *testing.T) {
 		t.Parallel()
 		stmts := found(t)
+		stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{ID: link}}}, nil)
 
 		assert.ErrorIs(t, service.NewUnlinkIdentityUserAction(project, user, session, link, service.PinnedSignIn{}).Apply(t.Context(), stmts), domain.ErrUserLastSignInMethod())
 	})
