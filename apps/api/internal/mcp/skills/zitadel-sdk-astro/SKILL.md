@@ -89,8 +89,6 @@ that field holds the response for a signed-out visitor (sent to `loginPath`, def
 never a redirect). When the URL of the request is not the page, pass the page as `pageUrl`:
 only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. Return it when present; otherwise the value is the signed-in state:
 
-`ensureAuthenticated()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
-
 ```astro
 ---
 import { ensureAuthenticated } from '@zitadel/sdk-astro/server';
@@ -102,6 +100,8 @@ if ("redirect" in guard) {
 ---
 <p>{guard.session.identifier}</p>
 ```
+
+`ensureAuthenticated()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
 
 `ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page: it returns
 `{ redirect }` for a signed-in visitor (sent to `redirectTo`, default `/`), and `undefined`

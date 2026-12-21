@@ -46,8 +46,6 @@ where the code runs, not the root, from client modules:
 | `@zitadel/sdk-next/client`     | Client boundary                   | `configureZitadel()`, web components |
 | `@zitadel/sdk-next/components` | Client Components                 | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
 
-`ensureAuthenticated()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
-
 **1. Request-boundary proxy.** It proxies `/__nextgen/*` to the auth backend
 (same-origin), verifies the session JWT via JWKS, and redirects unauthenticated
 users on protected routes. **The filename and exported function depend on the
@@ -103,6 +101,8 @@ async function Greeting() {
 ```
 
 To guard a page, call `ensureAuthenticated()` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. `ensureUnauthenticated({ redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request`, `flow` or `flow_purpose` stays. Both take only options and are awaited. The middleware `matcher` must cover the guarded route, because the guard reads the visited URL from `x-zitadel-request-url`.
+
+`ensureAuthenticated()` also takes `accountName`, `flowPurpose` and `teamId` to pre-fill or scope the sign-in page; the README has the rules.
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,

@@ -1231,11 +1231,17 @@ export class ZitadelLogin extends ZitadelSurface {
             : {}),
         };
         wire = await apiStartFlow(client, cfg, request).catch(async (error: unknown) => {
-          if (!options.purposeFromUrl) {
+          if (
+            !options.purposeFromUrl ||
+            request.purpose === this.purpose ||
+            !(error instanceof HttpClientError)
+          ) {
             throw describeStartError(error, projectId, request);
           }
           // A purpose that only a link asked for must never take the sign-in page down: a
-          // project may have no flow for it, so start the page's own purpose instead.
+          // project may have no flow for it, so start the page's own purpose instead. Only a
+          // refusal of the request can mean that: the page's own purpose, a network failure
+          // and a server error are reported as they are.
           console.warn(
             `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${this.purpose}".`,
           );

@@ -92,7 +92,7 @@ configureZitadel({
 import { ZitadelLogin } from "@zitadel/sdk-remix/components";
 
 export function LoginPage() {
-  return () => <ZitadelLogin flowPurpose="login" postSignInUrl="/profile" />;
+  return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
 }
 ```
 
@@ -232,7 +232,7 @@ createZitadelMiddleware({
 configureZitadel({ projectId: "<project id>", proxyPath: "/base/__nextgen" });
 ```
 
-The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `flowPurpose="register"`, and `/profile` shows who is signed in.
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` shows who is signed in.
 
 ## Check that sign-in works
 

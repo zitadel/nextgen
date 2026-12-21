@@ -111,6 +111,39 @@ describe("a purpose of the URL that the project cannot start", () => {
     });
   });
 
+  it("fails the page without a second request when the URL names the page's own purpose", async () => {
+    let starts = 0;
+    server.use(
+      http.post("*/flows", () => {
+        starts += 1;
+        return HttpResponse.json(
+          { code: "flowdef.not_found", message: "not found" },
+          { status: 404 },
+        );
+      }),
+    );
+    history.replaceState(null, "", "/login?flow_purpose=login");
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull());
+    expect(starts).toBe(1);
+  });
+
+  it("fails the page without a second request on a server error", async () => {
+    let starts = 0;
+    server.use(
+      http.post("*/flows", () => {
+        starts += 1;
+        return HttpResponse.json({ code: "internal", message: "failed" }, { status: 500 });
+      }),
+    );
+    history.replaceState(null, "", "/login?flow_purpose=reauth");
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull());
+    expect(starts).toBe(1);
+  });
+
   it("still fails the page when the attribute asked for it", async () => {
     refuseReauth();
     element.setAttribute("flow-purpose", "reauth");

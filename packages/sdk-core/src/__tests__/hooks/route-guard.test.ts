@@ -311,7 +311,7 @@ describe("guardRoute() for signedOut", () => {
     ).resolves.toMatchObject({ action: "redirect", to: "/profile" });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])(
+  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
     "opens for a signed-in visitor whose URL carries %s",
     async (query) => {
       await answeredWith(SIGNED_IN);

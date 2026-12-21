@@ -326,8 +326,8 @@ export async function ensureAuthenticated(
  * Stops a signed-in request in a Server Component, Route Handler or Server Action of a sign-in page.
  *
  * A signed-in visitor is redirected with `redirect()` from `next/navigation` to
- * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending (`auth_request` or
- * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending (`auth_request`, `flow` or
+ * `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
  *

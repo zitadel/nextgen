@@ -2781,8 +2781,8 @@ export function decideEnsureAuthenticated(
 /**
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
- * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request` or
- * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`, `flow` or
+ * `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.
