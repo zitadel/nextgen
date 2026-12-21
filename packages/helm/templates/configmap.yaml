@@ -33,6 +33,9 @@ metadata:
     {{- with .Values.commonAnnotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- if .Values.configMap.immutable }}
+immutable: true
+{{- end }}
 data:
   nextgen.yaml: |
     {{- include "zitadel.config" . | nindent 4 }}

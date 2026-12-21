@@ -16,6 +16,22 @@ metadata:
     {{- end }}
 spec:
   backoffLimit: {{ .Values.migrateJob.backoffLimit }}
+  {{- with .Values.migrateJob.completions }}
+  completions: {{ . }}
+  {{- end }}
+  {{- with .Values.migrateJob.parallelism }}
+  parallelism: {{ . }}
+  {{- end }}
+  {{- with .Values.migrateJob.completionMode }}
+  completionMode: {{ . }}
+  {{- end }}
+  {{- if .Values.migrateJob.suspend }}
+  suspend: true
+  {{- end }}
+  {{- with .Values.migrateJob.successPolicy }}
+  successPolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- if .Values.migrateJob.podFailurePolicy.rules }}
   podFailurePolicy:
     {{- toYaml .Values.migrateJob.podFailurePolicy | nindent 4 }}

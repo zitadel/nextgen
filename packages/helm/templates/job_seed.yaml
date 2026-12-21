@@ -16,6 +16,22 @@ metadata:
     {{- end }}
 spec:
   backoffLimit: {{ .Values.seedJob.backoffLimit }}
+  {{- with .Values.seedJob.completions }}
+  completions: {{ . }}
+  {{- end }}
+  {{- with .Values.seedJob.parallelism }}
+  parallelism: {{ . }}
+  {{- end }}
+  {{- with .Values.seedJob.completionMode }}
+  completionMode: {{ . }}
+  {{- end }}
+  {{- if .Values.seedJob.suspend }}
+  suspend: true
+  {{- end }}
+  {{- with .Values.seedJob.successPolicy }}
+  successPolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- if .Values.seedJob.podFailurePolicy.rules }}
   podFailurePolicy:
     {{- toYaml .Values.seedJob.podFailurePolicy | nindent 4 }}

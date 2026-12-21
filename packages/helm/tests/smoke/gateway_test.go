@@ -23,9 +23,9 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "labels",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.hostnames[0]":       "zitadel.example.local",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.hostnames[0]":       "zitadel.example.local",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
@@ -40,11 +40,11 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "parent-refs",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":                   "true",
-				"gateway.httpRoute.parentRefs[0].name":        "my-gateway",
-				"gateway.httpRoute.parentRefs[0].namespace":   "gateway-ns",
-				"gateway.httpRoute.parentRefs[0].sectionName": "https",
-				"gateway.httpRoute.parentRefs[0].port":        "443",
+				"httpRoute.enabled":                   "true",
+				"httpRoute.parentRefs[0].name":        "my-gateway",
+				"httpRoute.parentRefs[0].namespace":   "gateway-ns",
+				"httpRoute.parentRefs[0].sectionName": "https",
+				"httpRoute.parentRefs[0].port":        "443",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				Spec: assert.HTTPRouteSpecAssertion{
@@ -64,10 +64,10 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "hostnames",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.hostnames[0]":       "api.example.com",
-				"gateway.httpRoute.hostnames[1]":       "auth.example.com",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.hostnames[0]":       "api.example.com",
+				"httpRoute.hostnames[1]":       "auth.example.com",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				Spec: assert.HTTPRouteSpecAssertion{
@@ -81,9 +81,9 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "custom-annotations",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.annotations.owner":  "platform-team",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.annotations.owner":  "platform-team",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
@@ -96,9 +96,9 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "custom-labels",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.labels.team":        "platform",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.labels.team":        "platform",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
@@ -111,8 +111,8 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "common-annotations",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
 				"commonAnnotations.managed-by":         "terraform",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
@@ -126,9 +126,9 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "timeouts",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.timeouts.request":   "30s",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.timeouts.request":   "30s",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				Spec: assert.HTTPRouteSpecAssertion{
@@ -141,10 +141,10 @@ func TestGatewayHTTPRouteMatrix(t *testing.T) {
 		{
 			name: "custom-path",
 			setValues: map[string]string{
-				"gateway.httpRoute.enabled":            "true",
-				"gateway.httpRoute.parentRefs[0].name": "my-gateway",
-				"gateway.httpRoute.paths[0].path":      "/api",
-				"gateway.httpRoute.paths[0].pathType":  "PathPrefix",
+				"httpRoute.enabled":            "true",
+				"httpRoute.parentRefs[0].name": "my-gateway",
+				"httpRoute.paths[0].path":      "/api",
+				"httpRoute.paths[0].pathType":  "PathPrefix",
 			},
 			zitadel: &assert.HTTPRouteAssertion{
 				Spec: assert.HTTPRouteSpecAssertion{

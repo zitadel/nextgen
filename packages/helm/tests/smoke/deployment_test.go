@@ -587,6 +587,15 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name:      "paused",
+			setValues: map[string]string{"paused": "true"},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Paused: assert.Some(true),
+				},
+			},
+		},
+		{
 			name: "fs-group-change-policy",
 			setValues: map[string]string{
 				"podSecurityContext.fsGroupChangePolicy": "OnRootMismatch",

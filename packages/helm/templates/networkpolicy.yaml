@@ -23,8 +23,7 @@ spec:
     matchLabels:
       {{- include "zitadel.selectorLabels" . | nindent 6 }}
   policyTypes:
-    - Ingress
-    - Egress
+    {{- toYaml .Values.networkPolicy.policyTypes | nindent 4 }}
   ingress:
     {{- if .Values.networkPolicy.allowExternal }}
     - ports:

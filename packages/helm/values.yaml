@@ -158,6 +158,16 @@ zitadel:
 persistence:
   size: 1Gi
   storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: ""
+  volumeName: ""
+  volumeAttributesClassName: ""
+  selector: {}
+  dataSource: {}
+  dataSourceRef: {}
+  labels: {}
+  annotations: {}
 
 ## @section TLS
 
@@ -183,6 +193,8 @@ containerPorts:
 
 # A standalone install (SQLite) runs exactly one replica.
 replicaCount: 1
+# Pause the rollout: the Deployment controller stops acting on changes.
+paused: false
 # Setting command or args replaces the arguments the chart generates, so
 # --migrate, --require-schema, --seed=false and --user-file are not added.
 command: []
@@ -318,9 +330,11 @@ podLabels: {}
 configMap:
   labels: {}
   annotations: {}
+  immutable: false
 secrets:
   labels: {}
   annotations: {}
+  immutable: false
 
 ## @section Migrate and seed jobs
 
@@ -351,6 +365,13 @@ migrateJob:
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
   resources: {}
   backoffLimit: 5
+  # @schema type:[null,integer,string]
+  completions: ""
+  # @schema type:[null,integer,string]
+  parallelism: ""
+  completionMode: ""
+  suspend: false
+  successPolicy: {}
   activeDeadlineSeconds: 300
   # @schema type:[null,integer,string]
   ttlSecondsAfterFinished: ""
@@ -385,6 +406,13 @@ seedJob:
   # @schema $ref: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
   resources: {}
   backoffLimit: 5
+  # @schema type:[null,integer,string]
+  completions: ""
+  # @schema type:[null,integer,string]
+  parallelism: ""
+  completionMode: ""
+  suspend: false
+  successPolicy: {}
   activeDeadlineSeconds: 300
   # @schema type:[null,integer,string]
   ttlSecondsAfterFinished: ""
@@ -449,19 +477,18 @@ ingress:
 
 ## @section Gateway API
 
-gateway:
-  httpRoute:
-    enabled: false
-    annotations: {}
-    labels: {}
-    parentRefs: []
-    hostnames: []
-    paths:
-      - path: /
-        pathType: PathPrefix
-    rules: []
-    filters: []
-    timeouts: {}
+httpRoute:
+  enabled: false
+  annotations: {}
+  labels: {}
+  parentRefs: []
+  hostnames: []
+  paths:
+    - path: /
+      pathType: PathPrefix
+  rules: []
+  filters: []
+  timeouts: {}
 
 ## @section Network policy
 
@@ -469,6 +496,9 @@ networkPolicy:
   enabled: false
   annotations: {}
   labels: {}
+  policyTypes:
+    - Ingress
+    - Egress
   allowExternal: true
   allowExternalEgress: true
   extraIngress: []

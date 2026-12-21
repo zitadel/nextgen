@@ -22,6 +22,9 @@ spec:
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  {{- if .Values.paused }}
+  paused: true
+  {{- end }}
   {{- if ne (toString .Values.progressDeadlineSeconds) "" }}
   progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
   {{- end }}

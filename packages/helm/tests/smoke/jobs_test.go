@@ -120,6 +120,20 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "migrate-completions-and-parallelism",
+			setValues: map[string]string{
+				"migrateJob.completions":    "1",
+				"migrateJob.parallelism":    "1",
+				"migrateJob.completionMode": "NonIndexed",
+			},
+			zitadel: &assert.JobAssertion{
+				Spec: assert.JobSpecAssertion{
+					Completions: assert.SomePtr(int32(1)),
+					Parallelism: assert.SomePtr(int32(1)),
+				},
+			},
+		},
+		{
 			name: "migrate-resources",
 			setValues: map[string]string{
 				"migrateJob.resources.requests.cpu":    "50m",

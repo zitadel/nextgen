@@ -66,6 +66,9 @@
                 "annotations": {
                     "type": "object"
                 },
+                "immutable": {
+                    "type": "boolean"
+                },
                 "labels": {
                     "type": "object"
                 }
@@ -197,54 +200,6 @@
         "fullnameOverride": {
             "type": "string"
         },
-        "gateway": {
-            "type": "object",
-            "properties": {
-                "httpRoute": {
-                    "type": "object",
-                    "properties": {
-                        "annotations": {
-                            "type": "object"
-                        },
-                        "enabled": {
-                            "type": "boolean"
-                        },
-                        "filters": {
-                            "type": "array"
-                        },
-                        "hostnames": {
-                            "type": "array"
-                        },
-                        "labels": {
-                            "type": "object"
-                        },
-                        "parentRefs": {
-                            "type": "array"
-                        },
-                        "paths": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "path": {
-                                        "type": "string"
-                                    },
-                                    "pathType": {
-                                        "type": "string"
-                                    }
-                                }
-                            }
-                        },
-                        "rules": {
-                            "type": "array"
-                        },
-                        "timeouts": {
-                            "type": "object"
-                        }
-                    }
-                }
-            }
-        },
         "hostAliases": {
             "type": "array",
             "items": {
@@ -265,6 +220,49 @@
                 "null",
                 "boolean"
             ]
+        },
+        "httpRoute": {
+            "type": "object",
+            "properties": {
+                "annotations": {
+                    "type": "object"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "filters": {
+                    "type": "array"
+                },
+                "hostnames": {
+                    "type": "array"
+                },
+                "labels": {
+                    "type": "object"
+                },
+                "parentRefs": {
+                    "type": "array"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "pathType": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "rules": {
+                    "type": "array"
+                },
+                "timeouts": {
+                    "type": "object"
+                }
+            }
         },
         "image": {
             "type": "object",
@@ -567,6 +565,16 @@
                 "backoffLimit": {
                     "type": "integer"
                 },
+                "completionMode": {
+                    "type": "string"
+                },
+                "completions": {
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -581,6 +589,13 @@
                 },
                 "nodeSelector": {
                     "type": "object"
+                },
+                "parallelism": {
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
                 },
                 "podAnnotations": {
                     "type": "object"
@@ -609,6 +624,12 @@
                     "items": {
                         "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.Container"
                     }
+                },
+                "successPolicy": {
+                    "type": "object"
+                },
+                "suspend": {
+                    "type": "boolean"
                 },
                 "tolerations": {
                     "type": "array",
@@ -654,6 +675,12 @@
                 },
                 "labels": {
                     "type": "object"
+                },
+                "policyTypes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -662,6 +689,9 @@
         },
         "os": {
             "type": "object"
+        },
+        "paused": {
+            "type": "boolean"
         },
         "pdb": {
             "type": "object",
@@ -697,10 +727,40 @@
         "persistence": {
             "type": "object",
             "properties": {
+                "accessModes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "annotations": {
+                    "type": "object"
+                },
+                "dataSource": {
+                    "type": "object"
+                },
+                "dataSourceRef": {
+                    "type": "object"
+                },
+                "labels": {
+                    "type": "object"
+                },
+                "selector": {
+                    "type": "object"
+                },
                 "size": {
                     "type": "string"
                 },
                 "storageClass": {
+                    "type": "string"
+                },
+                "volumeAttributesClassName": {
+                    "type": "string"
+                },
+                "volumeMode": {
+                    "type": "string"
+                },
+                "volumeName": {
                     "type": "string"
                 }
             }
@@ -799,6 +859,9 @@
                 "annotations": {
                     "type": "object"
                 },
+                "immutable": {
+                    "type": "boolean"
+                },
                 "labels": {
                     "type": "object"
                 }
@@ -831,6 +894,16 @@
                 "backoffLimit": {
                     "type": "integer"
                 },
+                "completionMode": {
+                    "type": "string"
+                },
+                "completions": {
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -845,6 +918,13 @@
                 },
                 "nodeSelector": {
                     "type": "object"
+                },
+                "parallelism": {
+                    "type": [
+                        "null",
+                        "integer",
+                        "string"
+                    ]
                 },
                 "podAnnotations": {
                     "type": "object"
@@ -873,6 +953,12 @@
                     "items": {
                         "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.Container"
                     }
+                },
+                "successPolicy": {
+                    "type": "object"
+                },
+                "suspend": {
+                    "type": "boolean"
                 },
                 "tolerations": {
                     "type": "array",
