@@ -34582,6 +34582,11 @@ type CreateProjectResponse struct {
 	// reached for; claim it with `createProjectClaim` (`POST /projects/{project_id}/claim/init`) and its
 	// project secret.
 	Claimed bool `json:"claimed"`
+	// When the project's claim window closes, 14 days after `created_at`: set only when `claimed` is
+	// `false`. After it the project can no longer be claimed, and in a deployment with cells the cell that
+	// holds it deletes it. `getProjectClaimWindow` (`GET /projects/{project_id}/claim/window`) reports the
+	// same instant as `expires_at`.
+	ClaimDeadline OptDateTime `json:"claim_deadline"`
 }
 
 // GetID returns the value of ID.
@@ -34624,6 +34629,11 @@ func (s *CreateProjectResponse) GetClaimed() bool {
 	return s.Claimed
 }
 
+// GetClaimDeadline returns the value of ClaimDeadline.
+func (s *CreateProjectResponse) GetClaimDeadline() OptDateTime {
+	return s.ClaimDeadline
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -34662,6 +34672,11 @@ func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 // SetClaimed sets the value of Claimed.
 func (s *CreateProjectResponse) SetClaimed(val bool) {
 	s.Claimed = val
+}
+
+// SetClaimDeadline sets the value of ClaimDeadline.
+func (s *CreateProjectResponse) SetClaimDeadline(val OptDateTime) {
+	s.ClaimDeadline = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
@@ -43751,6 +43766,7 @@ type Event struct {
 	PreviewRemovedEvent                     PreviewRemovedEvent
 	ProjectCreatedEvent                     ProjectCreatedEvent
 	ProjectDeletedEvent                     ProjectDeletedEvent
+	ProjectExpiredEvent                     ProjectExpiredEvent
 	ProjectUpdatedEvent                     ProjectUpdatedEvent
 	ReleaseCreatedEvent                     ReleaseCreatedEvent
 	ReleaseRevokedEvent                     ReleaseRevokedEvent
@@ -43832,6 +43848,7 @@ const (
 	PreviewRemovedEventEvent                     EventType = "preview.removed"
 	ProjectCreatedEventEvent                     EventType = "project.created"
 	ProjectDeletedEventEvent                     EventType = "project.deleted"
+	ProjectExpiredEventEvent                     EventType = "project.expired"
 	ProjectUpdatedEventEvent                     EventType = "project.updated"
 	ReleaseCreatedEventEvent                     EventType = "release.created"
 	ReleaseRevokedEventEvent                     EventType = "release.revoked"
@@ -44041,6 +44058,9 @@ func (s Event) IsProjectCreatedEvent() bool { return s.Type == ProjectCreatedEve
 
 // IsProjectDeletedEvent reports whether Event is ProjectDeletedEvent.
 func (s Event) IsProjectDeletedEvent() bool { return s.Type == ProjectDeletedEventEvent }
+
+// IsProjectExpiredEvent reports whether Event is ProjectExpiredEvent.
+func (s Event) IsProjectExpiredEvent() bool { return s.Type == ProjectExpiredEventEvent }
 
 // IsProjectUpdatedEvent reports whether Event is ProjectUpdatedEvent.
 func (s Event) IsProjectUpdatedEvent() bool { return s.Type == ProjectUpdatedEventEvent }
@@ -45215,6 +45235,27 @@ func (s Event) GetProjectDeletedEvent() (v ProjectDeletedEvent, ok bool) {
 func NewProjectDeletedEventEvent(v ProjectDeletedEvent) Event {
 	var s Event
 	s.SetProjectDeletedEvent(v)
+	return s
+}
+
+// SetProjectExpiredEvent sets Event to ProjectExpiredEvent.
+func (s *Event) SetProjectExpiredEvent(v ProjectExpiredEvent) {
+	s.Type = ProjectExpiredEventEvent
+	s.ProjectExpiredEvent = v
+}
+
+// GetProjectExpiredEvent returns ProjectExpiredEvent and true boolean if Event is ProjectExpiredEvent.
+func (s Event) GetProjectExpiredEvent() (v ProjectExpiredEvent, ok bool) {
+	if !s.IsProjectExpiredEvent() {
+		return v, false
+	}
+	return s.ProjectExpiredEvent, true
+}
+
+// NewProjectExpiredEventEvent returns new Event from ProjectExpiredEvent.
+func NewProjectExpiredEventEvent(v ProjectExpiredEvent) Event {
+	var s Event
+	s.SetProjectExpiredEvent(v)
 	return s
 }
 
@@ -86323,6 +86364,74 @@ func (o OptNilProjectDeletedEventActorType) Or(d ProjectDeletedEventActorType) P
 	return d
 }
 
+// NewOptNilProjectExpiredEventActorType returns new OptNilProjectExpiredEventActorType with value set to v.
+func NewOptNilProjectExpiredEventActorType(v ProjectExpiredEventActorType) OptNilProjectExpiredEventActorType {
+	return OptNilProjectExpiredEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilProjectExpiredEventActorType is optional nullable ProjectExpiredEventActorType.
+type OptNilProjectExpiredEventActorType struct {
+	Value ProjectExpiredEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilProjectExpiredEventActorType was set.
+func (o OptNilProjectExpiredEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilProjectExpiredEventActorType) Reset() {
+	var v ProjectExpiredEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilProjectExpiredEventActorType) SetTo(v ProjectExpiredEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilProjectExpiredEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilProjectExpiredEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ProjectExpiredEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilProjectExpiredEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilProjectExpiredEventActorType) Get() (v ProjectExpiredEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilProjectExpiredEventActorType) Or(d ProjectExpiredEventActorType) ProjectExpiredEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilProjectUpdatedEventActorType returns new OptNilProjectUpdatedEventActorType with value set to v.
 func NewOptNilProjectUpdatedEventActorType(v ProjectUpdatedEventActorType) OptNilProjectUpdatedEventActorType {
 	return OptNilProjectUpdatedEventActorType{
@@ -91023,6 +91132,52 @@ func (o OptProjectDeletedEventDelegationType) Get() (v ProjectDeletedEventDelega
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjectDeletedEventDelegationType) Or(d ProjectDeletedEventDelegationType) ProjectDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjectExpiredEventDelegationType returns new OptProjectExpiredEventDelegationType with value set to v.
+func NewOptProjectExpiredEventDelegationType(v ProjectExpiredEventDelegationType) OptProjectExpiredEventDelegationType {
+	return OptProjectExpiredEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjectExpiredEventDelegationType is optional ProjectExpiredEventDelegationType.
+type OptProjectExpiredEventDelegationType struct {
+	Value ProjectExpiredEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptProjectExpiredEventDelegationType was set.
+func (o OptProjectExpiredEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjectExpiredEventDelegationType) Reset() {
+	var v ProjectExpiredEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjectExpiredEventDelegationType) SetTo(v ProjectExpiredEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjectExpiredEventDelegationType) Get() (v ProjectExpiredEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjectExpiredEventDelegationType) Or(d ProjectExpiredEventDelegationType) ProjectExpiredEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -105462,6 +105617,514 @@ func (s *ProjectDeletedEventDelegationType) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type ProjectExpiredEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ProjectExpiredEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilProjectExpiredEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptProjectExpiredEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       ProjectExpiredPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ProjectExpiredEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ProjectExpiredEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ProjectExpiredEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ProjectExpiredEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ProjectExpiredEvent) GetCategory() ProjectExpiredEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ProjectExpiredEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ProjectExpiredEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ProjectExpiredEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ProjectExpiredEvent) GetActorType() OptNilProjectExpiredEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ProjectExpiredEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ProjectExpiredEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ProjectExpiredEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ProjectExpiredEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ProjectExpiredEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ProjectExpiredEvent) GetDelegationType() OptProjectExpiredEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ProjectExpiredEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ProjectExpiredEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ProjectExpiredEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ProjectExpiredEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ProjectExpiredEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ProjectExpiredEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ProjectExpiredEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ProjectExpiredEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ProjectExpiredEvent) GetPayload() ProjectExpiredPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ProjectExpiredEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ProjectExpiredEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ProjectExpiredEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ProjectExpiredEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ProjectExpiredEvent) SetCategory(val ProjectExpiredEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ProjectExpiredEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ProjectExpiredEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ProjectExpiredEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ProjectExpiredEvent) SetActorType(val OptNilProjectExpiredEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ProjectExpiredEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ProjectExpiredEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ProjectExpiredEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ProjectExpiredEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ProjectExpiredEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ProjectExpiredEvent) SetDelegationType(val OptProjectExpiredEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ProjectExpiredEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ProjectExpiredEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ProjectExpiredEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ProjectExpiredEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ProjectExpiredEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ProjectExpiredEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ProjectExpiredEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ProjectExpiredEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ProjectExpiredEvent) SetPayload(val ProjectExpiredPayload) {
+	s.Payload = val
+}
+
+type ProjectExpiredEventActorType string
+
+const (
+	ProjectExpiredEventActorTypeHuman   ProjectExpiredEventActorType = "human"
+	ProjectExpiredEventActorTypeService ProjectExpiredEventActorType = "service"
+	ProjectExpiredEventActorTypeSystem  ProjectExpiredEventActorType = "system"
+	ProjectExpiredEventActorTypeAgent   ProjectExpiredEventActorType = "agent"
+)
+
+// AllValues returns all ProjectExpiredEventActorType values.
+func (ProjectExpiredEventActorType) AllValues() []ProjectExpiredEventActorType {
+	return []ProjectExpiredEventActorType{
+		ProjectExpiredEventActorTypeHuman,
+		ProjectExpiredEventActorTypeService,
+		ProjectExpiredEventActorTypeSystem,
+		ProjectExpiredEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectExpiredEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectExpiredEventActorTypeHuman:
+		return []byte(s), nil
+	case ProjectExpiredEventActorTypeService:
+		return []byte(s), nil
+	case ProjectExpiredEventActorTypeSystem:
+		return []byte(s), nil
+	case ProjectExpiredEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectExpiredEventActorType) UnmarshalText(data []byte) error {
+	switch ProjectExpiredEventActorType(data) {
+	case ProjectExpiredEventActorTypeHuman:
+		*s = ProjectExpiredEventActorTypeHuman
+		return nil
+	case ProjectExpiredEventActorTypeService:
+		*s = ProjectExpiredEventActorTypeService
+		return nil
+	case ProjectExpiredEventActorTypeSystem:
+		*s = ProjectExpiredEventActorTypeSystem
+		return nil
+	case ProjectExpiredEventActorTypeAgent:
+		*s = ProjectExpiredEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ProjectExpiredEventCategory string
+
+const (
+	ProjectExpiredEventCategoryRequest ProjectExpiredEventCategory = "request"
+	ProjectExpiredEventCategoryAuth    ProjectExpiredEventCategory = "auth"
+	ProjectExpiredEventCategorySession ProjectExpiredEventCategory = "session"
+	ProjectExpiredEventCategoryAdmin   ProjectExpiredEventCategory = "admin"
+	ProjectExpiredEventCategoryEntity  ProjectExpiredEventCategory = "entity"
+	ProjectExpiredEventCategorySignal  ProjectExpiredEventCategory = "signal"
+	ProjectExpiredEventCategoryPolicy  ProjectExpiredEventCategory = "policy"
+	ProjectExpiredEventCategoryAuthz   ProjectExpiredEventCategory = "authz"
+)
+
+// AllValues returns all ProjectExpiredEventCategory values.
+func (ProjectExpiredEventCategory) AllValues() []ProjectExpiredEventCategory {
+	return []ProjectExpiredEventCategory{
+		ProjectExpiredEventCategoryRequest,
+		ProjectExpiredEventCategoryAuth,
+		ProjectExpiredEventCategorySession,
+		ProjectExpiredEventCategoryAdmin,
+		ProjectExpiredEventCategoryEntity,
+		ProjectExpiredEventCategorySignal,
+		ProjectExpiredEventCategoryPolicy,
+		ProjectExpiredEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectExpiredEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectExpiredEventCategoryRequest:
+		return []byte(s), nil
+	case ProjectExpiredEventCategoryAuth:
+		return []byte(s), nil
+	case ProjectExpiredEventCategorySession:
+		return []byte(s), nil
+	case ProjectExpiredEventCategoryAdmin:
+		return []byte(s), nil
+	case ProjectExpiredEventCategoryEntity:
+		return []byte(s), nil
+	case ProjectExpiredEventCategorySignal:
+		return []byte(s), nil
+	case ProjectExpiredEventCategoryPolicy:
+		return []byte(s), nil
+	case ProjectExpiredEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectExpiredEventCategory) UnmarshalText(data []byte) error {
+	switch ProjectExpiredEventCategory(data) {
+	case ProjectExpiredEventCategoryRequest:
+		*s = ProjectExpiredEventCategoryRequest
+		return nil
+	case ProjectExpiredEventCategoryAuth:
+		*s = ProjectExpiredEventCategoryAuth
+		return nil
+	case ProjectExpiredEventCategorySession:
+		*s = ProjectExpiredEventCategorySession
+		return nil
+	case ProjectExpiredEventCategoryAdmin:
+		*s = ProjectExpiredEventCategoryAdmin
+		return nil
+	case ProjectExpiredEventCategoryEntity:
+		*s = ProjectExpiredEventCategoryEntity
+		return nil
+	case ProjectExpiredEventCategorySignal:
+		*s = ProjectExpiredEventCategorySignal
+		return nil
+	case ProjectExpiredEventCategoryPolicy:
+		*s = ProjectExpiredEventCategoryPolicy
+		return nil
+	case ProjectExpiredEventCategoryAuthz:
+		*s = ProjectExpiredEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ProjectExpiredEventDelegationType string
+
+const (
+	ProjectExpiredEventDelegationTypeDirect    ProjectExpiredEventDelegationType = "direct"
+	ProjectExpiredEventDelegationTypeDelegated ProjectExpiredEventDelegationType = "delegated"
+	ProjectExpiredEventDelegationTypePatShared ProjectExpiredEventDelegationType = "pat_shared"
+	ProjectExpiredEventDelegationTypeExchanged ProjectExpiredEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ProjectExpiredEventDelegationType values.
+func (ProjectExpiredEventDelegationType) AllValues() []ProjectExpiredEventDelegationType {
+	return []ProjectExpiredEventDelegationType{
+		ProjectExpiredEventDelegationTypeDirect,
+		ProjectExpiredEventDelegationTypeDelegated,
+		ProjectExpiredEventDelegationTypePatShared,
+		ProjectExpiredEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectExpiredEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectExpiredEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ProjectExpiredEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ProjectExpiredEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ProjectExpiredEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectExpiredEventDelegationType) UnmarshalText(data []byte) error {
+	switch ProjectExpiredEventDelegationType(data) {
+	case ProjectExpiredEventDelegationTypeDirect:
+		*s = ProjectExpiredEventDelegationTypeDirect
+		return nil
+	case ProjectExpiredEventDelegationTypeDelegated:
+		*s = ProjectExpiredEventDelegationTypeDelegated
+		return nil
+	case ProjectExpiredEventDelegationTypePatShared:
+		*s = ProjectExpiredEventDelegationTypePatShared
+		return nil
+	case ProjectExpiredEventDelegationTypeExchanged:
+		*s = ProjectExpiredEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `project.expired` events.
+// Ref: #
+type ProjectExpiredPayload struct {
+	// When the project's claim window closed, 14 days after it was created.
+	ClaimDeadline time.Time `json:"claim_deadline"`
+}
+
+// GetClaimDeadline returns the value of ClaimDeadline.
+func (s *ProjectExpiredPayload) GetClaimDeadline() time.Time {
+	return s.ClaimDeadline
+}
+
+// SetClaimDeadline sets the value of ClaimDeadline.
+func (s *ProjectExpiredPayload) SetClaimDeadline(val time.Time) {
+	s.ClaimDeadline = val
 }
 
 type ProjectID string
@@ -141490,6 +142153,7 @@ func (*WebhookDelivered) policyUpdatedRes()                      {}
 func (*WebhookDelivered) previewRemovedRes()                     {}
 func (*WebhookDelivered) projectCreatedRes()                     {}
 func (*WebhookDelivered) projectDeletedRes()                     {}
+func (*WebhookDelivered) projectExpiredRes()                     {}
 func (*WebhookDelivered) projectUpdatedRes()                     {}
 func (*WebhookDelivered) releaseCreatedRes()                     {}
 func (*WebhookDelivered) releaseRevokedRes()                     {}
@@ -141580,6 +142244,7 @@ func (*WebhookNotDelivered) policyUpdatedRes()                      {}
 func (*WebhookNotDelivered) previewRemovedRes()                     {}
 func (*WebhookNotDelivered) projectCreatedRes()                     {}
 func (*WebhookNotDelivered) projectDeletedRes()                     {}
+func (*WebhookNotDelivered) projectExpiredRes()                     {}
 func (*WebhookNotDelivered) projectUpdatedRes()                     {}
 func (*WebhookNotDelivered) releaseCreatedRes()                     {}
 func (*WebhookNotDelivered) releaseRevokedRes()                     {}

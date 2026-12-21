@@ -2875,8 +2875,12 @@ export function setupPlatformHandlers() {
         preview_secret: project.previewSecret,
         origins: project.origins,
         created_at: project.createdAt,
-        // The mock creates every project anonymously: it is claimed later.
+        // The mock creates every project anonymously: it is claimed later,
+        // within the claim window.
         claimed: false,
+        claim_deadline: new Date(
+          new Date(project.createdAt).getTime() + CLAIM_WINDOW_MS,
+        ).toISOString(),
       };
       return HttpResponse.json(responseBody, { status: 201 });
     }),

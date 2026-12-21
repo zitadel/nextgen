@@ -124,12 +124,14 @@ func enrollBuiltinCell(ctx context.Context, cfg Config, cells *service.CellServi
 // startCell is a cell's side of the platform, once it has joined: the client
 // that asks the platform signed with the cell's key, sent through transport
 // (the network when nil), keeping the platform's answers as ADR 103 §6 says;
-// and the outbox worker, registered with engine, that sends the platform what
-// the cell owes it (ADR 103 §4).
-func startCell(ctx context.Context, cellID, platformURL string, keys *service.CellKeyService, transport http.RoundTripper,
+// the outbox worker, registered with engine, that sends the platform what
+// the cell owes it (ADR 103 §4); and the cell.unclaimed_deletion worker,
+// which deletes the cell's projects nobody claimed within the claim window
+// (ADR 046, amendment of 2026-12-16).
+func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys *service.CellKeyService, transport http.RoundTripper,
 	db *service.DB, engine *jobs.Engine,
 ) (*cphttp.Client, error) {
-	client := cphttp.NewClient(platformURL, cphttp.NewSignedClient(cellID, keys, transport), cphttp.WithCache())
+	client := cphttp.NewClient(platformURL, cphttp.NewSignedClient(cellCfg.ID, keys, transport), cphttp.WithCache())
 	var _ cell.PlatformAuthority = client
 	sender := service.NewCellOutboxSender(db, client)
 	if err := engine.RegisterWorker("cell-outbox", service.JobNameCellOutbox, func(ctx context.Context, _ jobs.Work) error {
@@ -137,16 +139,36 @@ func startCell(ctx context.Context, cellID, platformURL string, keys *service.Ce
 	}, jobs.WorkerOpts{}); err != nil {
 		return nil, err
 	}
-	setOutbox := func(ctx context.Context) error {
-		return db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameCellOutbox, cellOutboxPeriod, domain.PeriodicOpts{})
-			return err
-		})
+	unclaimedCfg := service.ApplyUnclaimedDeletionDefaults(cellCfg.UnclaimedDeletion)
+	deletion := service.NewUnclaimedDeletion(db, service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}, cellCfg.ID, unclaimedCfg).
+		AskingPlatform(client)
+	if err := engine.RegisterWorker("cell-unclaimed-deletion", service.JobNameUnclaimedDeletion, func(ctx context.Context, _ jobs.Work) error {
+		_, err := deletion.Perform(ctx)
+		return err
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
 	}
-	if err := setOutbox(ctx); err != nil {
-		// Soft-fail, as sessions.gc: the outbox waits, nothing is lost.
-		slog.WarnContext(ctx, "jobs: could not SetPeriodic cell.outbox; retrying in background", slogctx.Err(err))
-		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setOutbox)
+	schedule := func(name string, period time.Duration) func(context.Context) error {
+		return func(ctx context.Context) error {
+			return db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				_, err := tx.Statements().SetPeriodic(ctx, name, period, domain.PeriodicOpts{})
+				return err
+			})
+		}
+	}
+	for name, period := range map[string]time.Duration{
+		service.JobNameCellOutbox:        cellOutboxPeriod,
+		service.JobNameUnclaimedDeletion: unclaimedCfg.Period,
+	} {
+		set := schedule(name, period)
+		if err := set(ctx); err != nil {
+			// Soft-fail, as sessions.gc: the work waits, nothing is lost.
+			slog.WarnContext(ctx, "jobs: could not SetPeriodic; retrying in background", slog.String("job", name), slogctx.Err(err))
+			go retrySetPeriodic(ctx, time.Second, 30*time.Second, set)
+		}
+	}
+	if unclaimedCfg.DryRun {
+		slog.InfoContext(ctx, "cell.unclaimed_deletion runs dry: it logs the unclaimed projects it would delete and deletes none")
 	}
 	return client, nil
 }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -32,6 +33,17 @@ FROM project_registry`
 	claimProjectRegistryEntryStmt = `UPDATE project_registry SET holding_team_id = ?, claimed_at = ? WHERE project_id = ?`
 
 	deleteProjectRegistryEntryStmt = `DELETE FROM project_registry WHERE project_id = ?`
+
+	// listUnclaimedProjectsStmt pages a cell's projects that this database
+	// holds and no team holds, oldest first, after a (created_at, project_id)
+	// cursor. The join leaves out the entries of projects held elsewhere.
+	listUnclaimedProjectsStmt = `SELECT r.project_id, r.created_at
+FROM project_registry r
+JOIN projects p ON p.id = r.project_id
+WHERE r.cell_id = ? AND r.holding_team_id IS NULL AND r.created_at < ?
+	AND (r.created_at, r.project_id) > (?, ?)
+ORDER BY r.created_at, r.project_id
+LIMIT ?`
 )
 
 type projectRegistryStatements struct{ statement }
@@ -106,6 +118,33 @@ func listProjectRegistry(ctx context.Context, client queryExecutor, opts *databa
 		return nil, err
 	}
 	return &database.ListResult[*domain.ProjectRegistryEntry]{Items: entries, NextCursor: nextCursor}, nil
+}
+
+// ListUnclaimedProjects implements [service.ProjectRegistryStatements].
+func (s projectRegistryStatements) ListUnclaimedProjects(ctx context.Context, cellID string, createdBefore time.Time, after domain.UnclaimedProject, limit int) ([]domain.UnclaimedProject, error) {
+	afterNano := int64(math.MinInt64)
+	if !after.CreatedAt.IsZero() {
+		afterNano = after.CreatedAt.UnixNano()
+	}
+	rows, err := s.client.Query(ctx, listUnclaimedProjectsStmt, cellID, createdBefore.UnixNano(), afterNano, after.ProjectID, limit)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	projects, err := collectRows(rows, func(rows *sql.Rows) (domain.UnclaimedProject, error) {
+		var (
+			project     domain.UnclaimedProject
+			createdNano int64
+		)
+		if err := rows.Scan(&project.ProjectID, &createdNano); err != nil {
+			return project, err
+		}
+		project.CreatedAt = timeFromUnixNano(createdNano)
+		return project, nil
+	})
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return projects, nil
 }
 
 func scanProjectRegistryEntry(rows *sql.Rows) (*domain.ProjectRegistryEntry, error) {

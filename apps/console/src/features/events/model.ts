@@ -233,6 +233,7 @@ export const EVENT_TYPES = [
   "preview.removed",
   "project.created",
   "project.deleted",
+  "project.expired",
   "project.updated",
   "release.created",
   "release.revoked",

@@ -9356,6 +9356,45 @@ func (c *MockAllStatementsListTokensCall) DoAndReturn(f func(context.Context, *d
 	return c
 }
 
+// ListUnclaimedProjects mocks base method.
+func (m *MockAllStatements) ListUnclaimedProjects(ctx context.Context, cellID string, createdBefore time.Time, after domain.UnclaimedProject, limit int) ([]domain.UnclaimedProject, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUnclaimedProjects", ctx, cellID, createdBefore, after, limit)
+	ret0, _ := ret[0].([]domain.UnclaimedProject)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUnclaimedProjects indicates an expected call of ListUnclaimedProjects.
+func (mr *MockAllStatementsMockRecorder) ListUnclaimedProjects(ctx, cellID, createdBefore, after, limit any) *MockAllStatementsListUnclaimedProjectsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUnclaimedProjects", reflect.TypeOf((*MockAllStatements)(nil).ListUnclaimedProjects), ctx, cellID, createdBefore, after, limit)
+	return &MockAllStatementsListUnclaimedProjectsCall{Call: call}
+}
+
+// MockAllStatementsListUnclaimedProjectsCall wrap *gomock.Call
+type MockAllStatementsListUnclaimedProjectsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListUnclaimedProjectsCall) Return(arg0 []domain.UnclaimedProject, arg1 error) *MockAllStatementsListUnclaimedProjectsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListUnclaimedProjectsCall) Do(f func(context.Context, string, time.Time, domain.UnclaimedProject, int) ([]domain.UnclaimedProject, error)) *MockAllStatementsListUnclaimedProjectsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListUnclaimedProjectsCall) DoAndReturn(f func(context.Context, string, time.Time, domain.UnclaimedProject, int) ([]domain.UnclaimedProject, error)) *MockAllStatementsListUnclaimedProjectsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListUserConsents mocks base method.
 func (m *MockAllStatements) ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error) {
 	m.ctrl.T.Helper()

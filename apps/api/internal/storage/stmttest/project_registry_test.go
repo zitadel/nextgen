@@ -4,6 +4,8 @@ package stmttest
 
 import (
 	"context"
+	"crypto/rand"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,5 +138,65 @@ func TestPool_BindCellKeepsTheDatabasesCell(t *testing.T) {
 		require.NoError(t, d.pool.Statements().CreateProject(t.Context(), project))
 		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
 		assert.Regexp(t, `^proj_local_`, project.ID, "a refused bind leaves the pool in its cell")
+	})
+}
+
+// ADR 046, amendment of 2026-12-16: the cell.unclaimed_deletion job reads the
+// cell's projects that this database holds and no team holds, oldest first,
+// a page at a time.
+func TestProjectRegistryStatements_ListUnclaimedProjects(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		// A cell of the test's own, so other tests' projects stay out.
+		cellID := "t" + strings.ToLower(rand.Text())[:12]
+		base := time.Now().UTC().Add(-30 * 24 * time.Hour).Truncate(time.Microsecond)
+		put := func(at time.Duration, cell string, row bool) string {
+			t.Helper()
+			id := uniqueProjectID(t)
+			if row {
+				require.NoError(t, d.stmts.CreateProject(ctx, newTestProject(id)))
+				t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), id) })
+			}
+			require.NoError(t, d.stmts.PutProjectRegistryEntry(ctx, &domain.ProjectRegistryEntry{
+				ProjectID: id, CellID: cell, Name: "x", CreatedAt: base.Add(at), UpdatedAt: base.Add(at),
+			}))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectRegistryEntry(context.Background(), id) })
+			return id
+		}
+		first := put(0, cellID, true)
+		claimed := put(time.Second, cellID, true)
+		require.NoError(t, d.stmts.ClaimProjectRegistryEntry(ctx, claimed, "team_x", base.Add(time.Hour)))
+		second := put(2*time.Second, cellID, true)
+		put(3*time.Second, cellID, false)        // held by no row here: a project of this cell kept elsewhere
+		put(4*time.Second, "o"+cellID[1:], true) // another cell's
+		put(48*time.Hour, cellID, true)          // created after the cutoff
+
+		cutoff := base.Add(24 * time.Hour)
+		ids := func(projects []domain.UnclaimedProject) []string {
+			out := make([]string, len(projects))
+			for i, p := range projects {
+				out[i] = p.ProjectID
+			}
+			return out
+		}
+		got, err := d.stmts.ListUnclaimedProjects(ctx, cellID, cutoff, domain.UnclaimedProject{}, 10)
+		require.NoError(t, err)
+		assert.Equal(t, []string{first, second}, ids(got))
+		require.Len(t, got, 2)
+		assert.True(t, base.Equal(got[0].CreatedAt), "%s is not %s", got[0].CreatedAt, base)
+
+		page, err := d.stmts.ListUnclaimedProjects(ctx, cellID, cutoff, domain.UnclaimedProject{}, 1)
+		require.NoError(t, err)
+		assert.Equal(t, []string{first}, ids(page))
+		page, err = d.stmts.ListUnclaimedProjects(ctx, cellID, cutoff, page[0], 1)
+		require.NoError(t, err)
+		assert.Equal(t, []string{second}, ids(page), "the next page starts after the cursor")
+		page, err = d.stmts.ListUnclaimedProjects(ctx, cellID, cutoff, page[0], 1)
+		require.NoError(t, err)
+		assert.Empty(t, page)
+
+		none, err := d.stmts.ListUnclaimedProjects(ctx, cellID, base, domain.UnclaimedProject{}, 10)
+		require.NoError(t, err)
+		assert.Empty(t, none, "nothing created before the cutoff")
 	})
 }

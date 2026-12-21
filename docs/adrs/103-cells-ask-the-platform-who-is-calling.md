@@ -387,7 +387,12 @@ These decisions replace the parts of §1 to §10 they contradict.
   for a person who is signed in, else the cell nearest the client. The
   cell mints the id, writes the project and answers with its secret,
   which never leaves the cell. An anonymous project stays unclaimed and is
-  deleted when ADR 046's 14-day window closes. For a person who is signed
+  deleted when ADR 046's 14-day window closes. Before it deletes, the cell
+  asks the platform which team holds its projects it believes unclaimed
+  (`POST /_cp/v1/projects/holders`, signed): a claim the platform recorded
+  but whose answer the cell lost is recorded on the cell instead, and while
+  the platform cannot answer nothing is deleted. The cell asks on every run
+  of the job, so it also learns of such a claim within the job's period. For a person who is signed
   in, the cell completes the claim on the platform in the same request; a
   claim that is refused or cannot reach the platform leaves the project
   unclaimed, and the answer says so. The platform learns of a project at

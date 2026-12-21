@@ -1059,7 +1059,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err := enrollBuiltinCell(ctx, cfg, cells, cellKeys, platform); err != nil {
 			return nil, err
 		}
-		client, err := startCell(ctx, cfg.Cell.ID, inMemoryPlatformURL, cellKeys, cphttp.InMemoryTransport(platformSide), serviceDBPool, jobsEngine)
+		client, err := startCell(ctx, cfg.Cell, inMemoryPlatformURL, cellKeys, cphttp.InMemoryTransport(platformSide), serviceDBPool, jobsEngine)
 		if err != nil {
 			return nil, err
 		}
@@ -1081,7 +1081,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err := cphttp.Join(ctx, nil, cfg.Cell.PlatformURL, cfg.Cell.ID, cfg.Cell.JoinToken, cellKeys); err != nil {
 			return nil, fmt.Errorf("join the platform at %s as cell %s: %w", cfg.Cell.PlatformURL, cfg.Cell.ID, err)
 		}
-		client, err := startCell(ctx, cfg.Cell.ID, cfg.Cell.PlatformURL, cellKeys, nil, serviceDBPool, jobsEngine)
+		client, err := startCell(ctx, cfg.Cell, cfg.Cell.PlatformURL, cellKeys, nil, serviceDBPool, jobsEngine)
 		if err != nil {
 			return nil, err
 		}
@@ -1450,6 +1450,13 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("session.gc.enabled", sessionsGCDef.Enabled)
 	v.SetDefault("session.gc.period", sessionsGCDef.Period)
 	v.SetDefault("session.gc.batch_size", sessionsGCDef.BatchSize)
+	// The cell.unclaimed_deletion job of a cell (ADR 046, amendment of
+	// 2026-12-16): unclaimed projects go 14 days after their creation.
+	unclaimedDef := service.DefaultUnclaimedDeletionConfig()
+	v.SetDefault("cell.unclaimed_deletion.window", unclaimedDef.Window)
+	v.SetDefault("cell.unclaimed_deletion.period", unclaimedDef.Period)
+	v.SetDefault("cell.unclaimed_deletion.batch_size", unclaimedDef.BatchSize)
+	v.SetDefault("cell.unclaimed_deletion.dry_run", unclaimedDef.DryRun)
 	// Empty means "no platform project unless bootstrap_project opts in"; the
 	// Console then signs in to the deployment's first-created non-platform
 	// project (Console ADR 0004 §2). The only other value is the built-in

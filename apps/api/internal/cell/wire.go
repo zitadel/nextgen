@@ -17,6 +17,7 @@ const (
 	PathProjectSummary  = "/_cp/v1/projects/{project_id}/summary"
 	PathProjectDeletion = "/_cp/v1/projects/{project_id}/deletion"
 	PathEvents          = "/_cp/v1/events"
+	PathProjectHolders  = "/_cp/v1/projects/holders"
 	PathCellState       = "/_cp/v1/cells/state"
 )
 
@@ -91,6 +92,31 @@ type ProjectDeletion struct {
 	ProjectID string    `json:"project_id"`
 	DeletedAt time.Time `json:"deleted_at"`
 }
+
+// ProjectHoldersRequest asks the platform which team holds each of the
+// calling cell's projects ProjectIDs names, at most MaxProjectHolders: the
+// cell checks a project it believes unclaimed before it deletes it, and
+// learns of a claim whose answer it lost (ADR 103 §11).
+type ProjectHoldersRequest struct {
+	ProjectIDs []string `json:"project_ids"`
+}
+
+// ProjectHoldersResponse lists a holder for each project of the request a
+// team holds on the platform; a project it does not list nobody holds.
+type ProjectHoldersResponse struct {
+	Holders []ProjectHolder `json:"holders"`
+}
+
+// ProjectHolder is the team that holds a project, and since when: what a
+// claim's completion answers.
+type ProjectHolder struct {
+	ProjectID string    `json:"project_id"`
+	TeamID    string    `json:"team_id"`
+	ClaimedAt time.Time `json:"claimed_at"`
+}
+
+// MaxProjectHolders is the most projects one holders question names.
+const MaxProjectHolders = 100
 
 // Event is one request.api event of a platform person, which belongs to
 // the person's home project on the platform (ADR 103 §4). It carries the

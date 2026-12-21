@@ -29138,6 +29138,35 @@
         }
       }
     },
+    "project.expired": {
+      "post": {
+        "operationId": "projectExpired",
+        "summary": "project.expired",
+        "description": "Nobody claimed the project within its claim window, and the cell that\nholds it deleted it. The actor type is system. Only a deployment with\ncells deletes an unclaimed project.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/project-expired-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "project.updated": {
       "post": {
         "operationId": "projectUpdated",
@@ -35478,6 +35507,11 @@
           "claimed": {
             "type": "boolean",
             "description": "Whether a team holds the project: `true` when `team_id` names it.\n`false` for a project created without a credential, and for a\nperson's project whose claim the platform refused or could not be\nreached for; claim it with `createProjectClaim`\n(`POST /projects/{project_id}/claim/init`) and its project secret.\n"
+          },
+          "claim_deadline": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the project's claim window closes, 14 days after `created_at`:\nset only when `claimed` is `false`. After it the project can no longer\nbe claimed, and in a deployment with cells the cell that holds it\ndeletes it. `getProjectClaimWindow`\n(`GET /projects/{project_id}/claim/window`) reports the same instant as\n`expires_at`.\n"
           }
         }
       },
@@ -45281,6 +45315,46 @@
           }
         ]
       },
+      "project-expired-payload": {
+        "title": "ProjectExpiredPayload",
+        "type": "object",
+        "description": "Payload for `project.expired` events.",
+        "required": [
+          "claim_deadline"
+        ],
+        "properties": {
+          "claim_deadline": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the project's claim window closed, 14 days after it was created."
+          }
+        }
+      },
+      "project-expired-event": {
+        "title": "ProjectExpiredEvent",
+        "description": "An event of type project.expired, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "project.expired"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/project-expired-payload"
+              }
+            }
+          }
+        ]
+      },
       "project-updated-event": {
         "title": "ProjectUpdatedEvent",
         "description": "An event of type project.updated, with the shared event fields and its own payload.\n",
@@ -46271,6 +46345,9 @@
             "$ref": "#/components/schemas/project-deleted-event"
           },
           {
+            "$ref": "#/components/schemas/project-expired-event"
+          },
+          {
             "$ref": "#/components/schemas/project-updated-event"
           },
           {
@@ -46390,6 +46467,7 @@
             "preview.removed": "#/components/schemas/preview-removed-event",
             "project.created": "#/components/schemas/project-created-event",
             "project.deleted": "#/components/schemas/project-deleted-event",
+            "project.expired": "#/components/schemas/project-expired-event",
             "project.updated": "#/components/schemas/project-updated-event",
             "release.created": "#/components/schemas/release-created-event",
             "release.revoked": "#/components/schemas/release-revoked-event",
