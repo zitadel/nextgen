@@ -20,12 +20,17 @@ import (
 // method. The state machine threads the challenge id between the two via
 // [State.PendingChallenge].
 type AuthAttemptService interface {
-	Start(ctx context.Context, in CreateAttemptInput) (attemptID string, err error)
-	// Usable reports whether the attempt still takes submissions: it has
-	// neither expired nor been handed off.
+	// Start creates the attempt the flow runs on. sessionUserID is the user
+	// the attempt carries from its session when that user is active and of
+	// in.UserSchemaURL; it is empty otherwise, and always when
+	// in.UserSchemaURL is.
+	Start(ctx context.Context, in CreateAttemptInput) (attemptID, sessionUserID string, err error)
+	// Usable reports whether the attempt still takes submissions: it exists,
+	// has not expired and has not been handed off.
 	Usable(ctx context.Context, projectID, attemptID string) (bool, error)
 	// Completed reports whether the attempt has proven who the person is: it
-	// is usable, and a handoff of it would succeed.
+	// is usable, and a handoff of it would succeed. It returns
+	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
@@ -43,6 +48,10 @@ type AuthAttemptService interface {
 	// Handoff mints the single-use token the client exchanges for a
 	// session. Called by the state machine on the terminal step.
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
+	// PasskeyEnrollmentNeedsPasskeyCheck reports whether a passkey enrollment
+	// on the attempt waits for a passkey check with user verification: the
+	// attempt proved its user, who has a passkey, and holds no such check.
+	PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 }
 
 // CreateAttemptInput is the bootstrap input to
@@ -56,6 +65,9 @@ type CreateAttemptInput struct {
 	SessionID      *string
 	NewSession     bool
 	RequiredChecks []domain.AuthCheckType
+	// UserSchemaURL is the schema the flow signs in. Set, Start reports the
+	// session's user when they are of it.
+	UserSchemaURL string
 }
 
 // SubmitIdentifierInput names the submitted identifier field
@@ -114,12 +126,15 @@ func (PasskeyChallengeParams) CheckType() domain.AuthCheckType {
 // UserID is the stable WebAuthn user handle (empty on a fresh sign-up: the
 // attempt service mints a provisional one); Username and DisplayName are
 // browser-visible labels when the flow has a collected identifier.
+// UserSchemaURL is the flow's user schema revision, which can raise the
+// ceremony's user verification under mfa_enabled.
 type PasskeyRegistrationChallengeParams struct {
-	UserID      string
-	Username    string
-	DisplayName string
-	RPID        string
-	RPOrigins   []string
+	UserID        string
+	Username      string
+	DisplayName   string
+	RPID          string
+	RPOrigins     []string
+	UserSchemaURL string
 }
 
 func (PasskeyRegistrationChallengeParams) CheckType() domain.AuthCheckType {

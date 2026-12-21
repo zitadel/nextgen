@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getAuth, ZitadelProvider } from "@zitadel/sdk-next/server";
 
-import { DEMO_PROJECT_ID } from "../project";
+import { DEMO_PROJECT_ID } from "@/project";
 
 export const metadata: Metadata = {
   title: "Zitadel Auth Demo",

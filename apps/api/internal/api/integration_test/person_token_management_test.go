@@ -74,7 +74,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		t.Parallel()
 		session, _ := personWithPersonalTeam(t)
 		bearer := harness.AccessToken(t, session, helpers.EndpointAudience,
-			"variable.write", "schema.write", "session.read", "session.delete", "idp.write", "application.write", "release.write", "user.set_password", "team.delete",
+			"variable.write", "schema.write", "session.read", "session.delete", "connection.write", "application.write", "release.write", "user.set_password", "team.delete",
 			"project.write")
 		client, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil).Connect(t.Context(),
 			&sdk.StreamableClientTransport{
@@ -91,7 +91,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		}
 		for _, name := range []string{
 			"setVariables", "deleteVariable", "publishSchema", "querySessions", "getSession", "revokeSession",
-			"publishIdp", "publishApplication", "rotateApplicationClientSecret", "createRelease",
+			"publishConnection", "publishApplication", "rotateApplicationClientSecret", "createRelease",
 			"setUserPassword", "deactivateTeam",
 		} {
 			assert.True(t, names[name], name)

@@ -1,0 +1,23 @@
+---
+title: Remix hooks
+description: Every Remix hook in @zitadel/sdk-remix, one page per hook.
+---
+
+Each hook takes the component's `handle` as its first argument, because Remix components have no hooks of their own. Call the hook in the component's setup scope, and read its result in the render function.
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`useSession(handle)`](/docs/sdks/remix/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`useUser(handle)`](/docs/sdks/remix/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+| [`useMyProfile(handle)`](/docs/sdks/remix/hooks/use-my-profile) | `status`, `data`, `error`, `refresh()` | An account page that shows the user's profile. |
+| [`useMyUserSchema(handle)`](/docs/sdks/remix/hooks/use-my-user-schema) | `status`, `data`, `error`, `refresh()` | A profile form that follows the user's schema. |
+| [`useMySessionDetails(handle)`](/docs/sdks/remix/hooks/use-my-session-details) | `status`, `data`, `error`, `refresh()` | A page that shows how and when the user signed in. |
+| [`useMySessions(handle)`](/docs/sdks/remix/hooks/use-my-sessions) | `status`, `data`, `error`, `refresh()` | A list of the devices the user is signed in on. |
+| [`useMyPasskeys(handle)`](/docs/sdks/remix/hooks/use-my-passkeys) | `status`, `data`, `error`, `refresh()` | A security page that lists the user's passkeys. |
+| [`useMyIdentityLinks(handle)`](/docs/sdks/remix/hooks/use-my-identity-links) | `status`, `data`, `error`, `refresh()` | A page that lists the accounts the user signs in with, such as Google. |
+| [`useMyConsents(handle)`](/docs/sdks/remix/hooks/use-my-consents) | `status`, `data`, `error`, `refresh()` | A privacy page that lists the apps the user granted access to. |
+| [`useMyPasswordState(handle)`](/docs/sdks/remix/hooks/use-my-password-state) | `status`, `data`, `error`, `refresh()` | A security page that offers to set or change the password. |
+| [`useMyAccessTokens(handle)`](/docs/sdks/remix/hooks/use-my-access-tokens) | `status`, `data`, `error`, `refresh()` | A developer settings page that lists the user's tokens. |
+| [`useMyTeams(handle)`](/docs/sdks/remix/hooks/use-my-teams) | `status`, `data`, `error`, `refresh()` | A menu or page that lists the user's teams. |
+
+Import them from `@zitadel/sdk-remix`. [Session, user and account hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

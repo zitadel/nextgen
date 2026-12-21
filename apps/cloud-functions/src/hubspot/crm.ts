@@ -1,4 +1,4 @@
-import type { Crm, CrmRequest } from "../ports";
+import type { Crm, CrmRequest } from "@/ports";
 import {
   type HubspotSettings,
   type Subscription,

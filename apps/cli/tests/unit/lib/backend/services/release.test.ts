@@ -13,7 +13,7 @@ import { PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const INPUT = {
-  bundle: { schemas: [], flow_definitions: [], idps: [] },
+  bundle: { schemas: [], flow_definitions: [], connections: [] },
   git_dirty: false,
 };
 

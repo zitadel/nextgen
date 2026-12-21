@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-import { useTheme } from "../../theme";
+import { useTheme } from "@/theme";
 
 /**
  * The app-wide toaster.

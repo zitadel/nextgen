@@ -18,6 +18,10 @@
         "ZitadelMiddlewareOptions",
         "ZitadelProvider",
         "getAuth",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "createProxy",
         "useAuth",
         "useAuthContext",
@@ -33,6 +37,10 @@
       },
       "extras": [
         "ZitadelAuthOptions",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "ZitadelProvider"
       ]
     },
