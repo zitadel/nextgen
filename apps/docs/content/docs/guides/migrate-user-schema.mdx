@@ -16,7 +16,7 @@ to check progress.
 - **The CLI and a project from `project create`.** Run
   `npx @zitadel/cli@latest doctor` to check the project state
   ([Deploy](/docs/guides/deploy#before-you-start) lists what the CLI reads).
-- **The target revision's ID.** Read it from
+- **The target revision's ID.** Read `revision_id` from
   `zitadel schema list --filter object_type=equals:<objectType>`, as the table
   in [Three revisions to tell apart](#three-revisions-to-tell-apart) shows.
 - **The user's ID.** Find users with `zitadel user list`
@@ -48,14 +48,19 @@ migration is in progress.
 
 ## Three revisions to tell apart
 
-| Revision               | What it is                                                      | Where to read it                                                     |
-|------------------------|-----------------------------------------------------------------|----------------------------------------------------------------------|
-| The newest             | The most recently created revision of the schema                | `zitadel schema list --filter object_type=equals:<objectType>`      |
-| The one a release pins | The revision new registrations use while that release is served | `zitadel release get <release_id>`, `zitadel deployment list --live` |
-| A user's own           | The revision the user's attributes are validated against        | `schema` on the user: `zitadel user get <user_id>`                  |
+| Revision               | What it is                                                      | Where to read it                                                                  |
+|------------------------|-----------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| The newest             | The most recently created revision of the schema                | `revision_id` in `zitadel schema list --filter object_type=equals:<objectType>`  |
+| The one a release pins | The revision new registrations use while that release is served | `zitadel release get <release_id>`, `zitadel deployment list --live`              |
+| A user's own           | The revision the user's attributes are validated against        | `schema` on the user: `zitadel user get <user_id>`                               |
 
 The newest revision is not automatically the one in use: a revision you released
 but didn't deploy takes no registrations.
+
+A schema keeps one `id` across its revisions, and each revision has its own
+`revision_id`. `zitadel schema list` shows each schema once, at its newest
+revision. To list every revision of one schema, newest first, run
+`zitadel api listSchemaRevisions <schema id>`.
 
 ## What a migration supports
 
