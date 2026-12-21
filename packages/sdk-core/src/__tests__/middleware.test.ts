@@ -1,4 +1,9 @@
 import { createSign, generateKeyPairSync } from "node:crypto";
+import {
+  DOT_SEGMENT_PATHS,
+  HOSTILE_PATHS,
+  LOCAL_PATHS,
+} from "@zitadel/vitest-config/hostile-paths";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -2240,6 +2245,18 @@ describe("the middleware module's imports", () => {
 });
 
 describe("assertLoginPath", () => {
+  it.each(LOCAL_PATHS)("accepts the shared safe path for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).not.toThrow();
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile value for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
+  it.each(DOT_SEGMENT_PATHS)("refuses %s, which needs no origin to judge", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
   it.each(["/login", "/app/login", "/login?theme=dark"])("accepts %s", (loginPath) => {
     expect(() => assertLoginPath(loginPath)).not.toThrow();
   });
@@ -2469,6 +2486,12 @@ describe("decideEnsureUnauthenticated", () => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
+    expect(() => {
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo });
+    }).toThrow("redirectTo must be a relative path");
   });
 
   it("refuses a hostile redirectTo", () => {

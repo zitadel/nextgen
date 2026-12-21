@@ -1,3 +1,5 @@
+import { resolveLocalPath } from "@zitadel/api/runtime/redirect";
+
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
@@ -67,10 +69,7 @@ export function sameOriginPath(url: URL, origin: string): string | undefined {
  * `value` as a path on `page`'s origin, or `undefined` when it is anything else.
  */
 function pathOn(value: string, page: string): string | undefined {
-  if (!value.startsWith("/") || !URL.canParse(value, page)) {
-    return undefined;
-  }
-  return sameOriginPath(new URL(value, page), new URL(page).origin);
+  return resolveLocalPath(value, page);
 }
 
 /**

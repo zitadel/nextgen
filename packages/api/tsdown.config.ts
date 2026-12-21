@@ -20,6 +20,7 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   entry: {
     "runtime/base-url": "src/runtime/base-url.ts",
+    "runtime/redirect": "src/runtime/redirect.ts",
     "runtime/client": "src/runtime/client.ts",
     "runtime/fetch": "src/runtime/fetch.ts",
     "runtime/paging": "src/runtime/paging.ts",

@@ -1,3 +1,8 @@
+import {
+  DOT_SEGMENT_PATHS,
+  HOSTILE_PATHS,
+  LOCAL_PATHS,
+} from "@zitadel/vitest-config/hostile-paths";
 import { describe, expect, it } from "vitest";
 
 import { sameOriginPath, signIn } from "../session.js";
@@ -80,6 +85,44 @@ describe("signIn()", () => {
 
     expect(location.href).toBe("https://app.example.com/login");
   });
+
+  onPage.for(HOSTILE_PATHS.map(([, value]) => value).filter((value) => value !== ""))(
+    "refuses the shared hostile redirectTo %j and stays on the page",
+    (redirectTo, { location }) => {
+      expect(() => {
+        signIn({ redirectTo });
+      }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+      expect(location.href).toBe(PAGE);
+    },
+  );
+
+  onPage.for(HOSTILE_PATHS.map(([, value]) => value).filter((value) => value !== ""))(
+    "refuses the shared hostile loginPath %j and stays on the page",
+    (loginPath, { location }) => {
+      expect(() => {
+        signIn({ loginPath });
+      }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+      expect(location.href).toBe(PAGE);
+    },
+  );
+
+  onPage.for(DOT_SEGMENT_PATHS.map(([, value, resolved]) => ({ value, resolved })))(
+    "collapses the dot segments of redirectTo %j",
+    ({ value, resolved }, { location }) => {
+      signIn({ redirectTo: value });
+
+      expect(new URL(location.href).searchParams.get("next")).toBe(resolved);
+    },
+  );
+
+  onPage.for(LOCAL_PATHS.map(([, value, resolved]) => ({ value, resolved })))(
+    "sends the shared safe path %j through redirectTo",
+    ({ value, resolved }, { location }) => {
+      signIn({ redirectTo: value });
+
+      expect(new URL(location.href).searchParams.get("next")).toBe(resolved);
+    },
+  );
 
   onPage.for([
     "reports",

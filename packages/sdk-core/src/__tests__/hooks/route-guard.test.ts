@@ -1,3 +1,4 @@
+import { DOT_SEGMENT_PATHS, HOSTILE_PATHS } from "@zitadel/vitest-config/hostile-paths";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/api/config";
@@ -329,28 +330,38 @@ describe("guardRoute() after a redirect of the same chain", () => {
 });
 
 describe("guardRoute() with a loginPath or redirectTo that is not a router path", () => {
-  it.each([
-    "https://auth.example/login",
-    "//auth.example/login",
-    "/\\evil.example",
-    "login",
-    "/\t/evil.example",
-    "/.//evil.example",
-  ])("signedIn refuses loginPath %s", async (loginPath) => {
-    await answeredWith(null);
+  it.each(HOSTILE_PATHS)(
+    "signedIn refuses the shared hostile loginPath for %s",
+    async (_name, loginPath) => {
+      await answeredWith(null);
 
-    await expect(
-      guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-  });
+      await expect(
+        guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    },
+  );
 
-  it("signedOut refuses a redirectTo that is a full URL", async () => {
-    await answeredWith(SIGNED_IN);
+  it.each(DOT_SEGMENT_PATHS)(
+    "signedIn refuses a loginPath with %s",
+    async (_name, loginPath) => {
+      await answeredWith(null);
 
-    await expect(
-      guardRoute("signedOut", { options: { redirectTo: "https://evil.example/" }, url: "/login" }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-  });
+      await expect(
+        guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    },
+  );
+
+  it.each(HOSTILE_PATHS)(
+    "signedOut refuses the shared hostile redirectTo for %s",
+    async (_name, redirectTo) => {
+      await answeredWith(SIGNED_IN);
+
+      await expect(
+        guardRoute("signedOut", { options: { redirectTo }, url: "/login" }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    },
+  );
 });
 
 describe("guardRoute() under hash routing", () => {

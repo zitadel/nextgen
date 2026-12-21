@@ -1,3 +1,8 @@
+import {
+  DOT_SEGMENT_PATHS,
+  HOSTILE_PATHS,
+  LOCAL_PATHS,
+} from "@zitadel/vitest-config/hostile-paths";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { returnPathFromLocation, safeReturnPath } from "./return-path.js";
@@ -13,6 +18,18 @@ describe("safeReturnPath", () => {
     ["/%2F%2Fevil.example", "/%2F%2Fevil.example"],
   ])("returns %j as %j", (value, path) => {
     expect(safeReturnPath(value, PAGE)).toBe(path);
+  });
+
+  it.each(LOCAL_PATHS)("returns the shared local path for %s", (_name, value, resolved) => {
+    expect(safeReturnPath(value, PAGE)).toBe(resolved);
+  });
+
+  it.each(DOT_SEGMENT_PATHS)("collapses %s", (_name, value, resolved) => {
+    expect(safeReturnPath(value, PAGE)).toBe(resolved);
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile value for %s", (_name, value) => {
+    expect(safeReturnPath(value, PAGE)).toBeUndefined();
   });
 
   it.each([
