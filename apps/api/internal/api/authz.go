@@ -681,6 +681,9 @@ func projectCheckRequest(scope ScopeContext, projectID string, op accessOp, rsi 
 		TeamID:        scope.TeamID,
 		// Set only for a session homed in the platform project (ADR 075).
 		PlatformProjectID: scope.PlatformProjectID,
+		// Set only for a platform principal on its path's project (ADR 103
+		// §3); a check of any other project ignores it.
+		Grants: scope.Grants,
 	}
 	if rsi != nil {
 		req.ResourceID = rsi.ResourceID
@@ -737,17 +740,31 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 			dec, path = objectDec, objectPath
 		}
 	}
-	if path == resolver.PathPlatformAdmin {
-		markPlatformAdmin(ctx, scope)
-	}
+	markAuthorization(ctx, scope, path)
 	return dec, nil
 }
 
 // markPlatformAdmin records on the request's events that the platform
 // operator relation, not a grant on the project, authorized it (ADR 075 §5).
 func markPlatformAdmin(ctx context.Context, scope ScopeContext) {
+	markAuthorization(ctx, scope, resolver.PathPlatformAdmin)
+}
+
+// markAuthorization records on the request's events the path that
+// authorized it, when its events record that path (resolver.Path.Recorded):
+// the platform admin path (ADR 075 §5), or the path of a platform
+// principal's grant on the project (ADR 103 §3). The platform admin path,
+// once recorded, stays: a request it authorized once says so whatever
+// another check of it went through.
+func markAuthorization(ctx context.Context, scope ScopeContext, path resolver.Path) {
+	if !path.Recorded() {
+		return
+	}
+	if marked := audit.AuthorizationFromContext(ctx); marked != nil && marked.Path == domain.EventAuthorizationPathPlatformAdmin {
+		return
+	}
 	audit.MarkAuthorization(ctx, domain.EventAuthorizationMetadata{
-		Path:               resolver.PathPlatformAdmin.String(),
+		Path:               path.String(),
 		ActorHomeProjectID: scope.ProjectID,
 	})
 }

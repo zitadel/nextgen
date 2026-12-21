@@ -399,6 +399,12 @@ These decisions replace the parts of §1 to §10 they contradict.
   Google Cloud, and `cmd/cloud-router` carries §8's static routing rule.
 - **Self-hosted cells are not part of the prototype.** `all` stays the
   default and its behavior is unchanged apart from the project id's shape.
+- **A grant may name a scope.** §3's rows are `(relation, path,
+  expires_at)` with an optional scope: a team or a resource of the
+  project, and its id. No operation gives a platform person a role on one
+  team or resource of a project, but the schema and the resolver allow
+  it, so the grant set carries it and a cell answers such a grant as `all`
+  does.
 
 ## Consequences
 

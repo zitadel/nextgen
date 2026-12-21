@@ -11039,6 +11039,12 @@ func (s *EventMetadataAuthorization) Validate() error {
 
 func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
+	case "direct":
+		return nil
+	case "team":
+		return nil
+	case "owning_team":
+		return nil
 	case "platform_admin":
 		return nil
 	case "owning_team_recovery":

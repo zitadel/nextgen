@@ -1489,6 +1489,15 @@ type AuthzResolverStatements interface {
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
+	// CheckAuthzGrants answers a check from its grant set
+	// (domain.AuthzCheckParams.GrantSet, ADR 103 §3): the path of the live
+	// grant that allows, in ADR 075 §3's order, or "" when none does or the
+	// params carry no grant set for their project.
+	CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error)
+	// GetAuthzGrantSet reads what a user holds on a project, reduced to
+	// relations of the project (domain.AuthzGrantSet): the answer the platform
+	// gives a cell about a platform principal.
+	GetAuthzGrantSet(ctx context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error)
 }
 
 // JobStatements persists queued jobs and periodic schedules (ADR 065).

@@ -14,6 +14,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
@@ -38,6 +39,10 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
+	// authority answers who a platform credential is and what it holds on
+	// the path's project (ADR 103 §3). Nil verifies platform credentials
+	// here and lets every check read the platform's rows itself.
+	authority cell.PlatformAuthority
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -80,6 +85,21 @@ func (s *SecurityHandler) WithPersonalAccessTokens(verifier PersonalAccessTokenV
 	return s
 }
 
+// WithPlatformAuthority asks authority about every platform credential
+// (ADR 103 §3): its answer is the request's principal, and its grant set is
+// what the resolver's checks of the path's project read for it.
+func (s *SecurityHandler) WithPlatformAuthority(authority cell.PlatformAuthority) *SecurityHandler {
+	s.authority = authority
+	return s
+}
+
+// WithLocalPlatformAuthority asks a [LocalPlatformAuthority] that answers
+// from pool with this handler's own verifiers: the `all` server, which holds
+// the platform's rows.
+func (s *SecurityHandler) WithLocalPlatformAuthority(pool service.Statementer[service.AllStatements]) *SecurityHandler {
+	return s.WithPlatformAuthority(NewLocalPlatformAuthority(s, pool))
+}
+
 // credentialSorter sorts the credentials this handler is sent (ADR 103 §5):
 // the platform project's, and the issuer of the access tokens it takes.
 func (s SecurityHandler) credentialSorter() credentialSorter {
@@ -114,6 +134,9 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	kind, err := s.classifyCredential(ctx, t.Token)
 	if err != nil {
 		return nil, err
+	}
+	if s.authority != nil && kind.platform() {
+		return s.handlePlatformBearer(ctx, operationName, t, kind)
 	}
 	switch kind {
 	case credentialPlatformPAT:
@@ -369,6 +392,9 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	case err != nil && !(holdsSessionToProject(operationName) && errors.Is(err, domain.ErrAuthProjectMismatch())):
 		return nil, err
 	}
+	if s.authority != nil && err == nil && kind == credentialPlatformSealed {
+		return s.handlePlatformSessionCookie(ctx, operationName, t)
+	}
 	var (
 		token         *domain.Token
 		sessionStatus *service.SessionTokenStatus
@@ -428,6 +454,9 @@ type verifiedBearer struct {
 	secret      *domain.Token
 	accessToken *service.AccessToken
 	pat         *domain.Token
+	// platform is the platform's answer about the bearer, when a
+	// [cell.PlatformAuthority] was asked.
+	platform *platformAuthorization
 }
 
 func withVerifiedBearer(ctx context.Context, v *verifiedBearer) context.Context {
@@ -1048,6 +1077,12 @@ type ScopeContext struct {
 	// has no ceiling of this kind.
 	Ceiling []string
 	Limited bool
+	// Grants is what a platform principal holds on the project its request's
+	// path names, as the platform answered (ADR 103 §3). The resolver's checks
+	// of that project read it in place of the platform's rows; nil for every
+	// other credential, and on a path that names no project or the platform
+	// project.
+	Grants *domain.AuthzGrantSet
 }
 
 func WithScopeContext(ctx context.Context, scopeCtx ScopeContext) context.Context {

@@ -16,7 +16,7 @@ import (
 // TestAuthzCheckSessionUser pins the implied session.user tuple (ADR 094 §2):
 // the session's own user, active in the session's project, and nobody else.
 func TestAuthzCheckSessionUser(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 		alice := newPrincipalUser(t, d.stmts, projectID, schemaURL, "user_su_alice_"+uniqueSuffix(t))
@@ -45,7 +45,7 @@ func TestAuthzCheckSessionUser(t *testing.T) {
 // TestAuthzSessionAssignmentsAreRefused holds escalation path 7 of ADR 094 in
 // every dialect: no assignment names a session.
 func TestAuthzSessionAssignmentsAreRefused(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 		mallory := newPrincipalUser(t, d.stmts, projectID, schemaURL, "user_su_mallory_"+uniqueSuffix(t))
 		a := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, mallory,
@@ -60,7 +60,7 @@ func TestAuthzSessionAssignmentsAreRefused(t *testing.T) {
 // platform admin, the project secret and a stranger, and holds each answer
 // and its foothold to the oracle.
 func TestAuthzResolver_SessionOracleAgreement(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
 		persisted, err := d.stmts.LoadCatalogMutations(ctx, domain.SystemCatalogID)
 		require.NoError(t, err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -39,6 +40,12 @@ type Request struct {
 	// adds the platform admin path, which applies only to a user homed
 	// there; empty leaves it out.
 	PlatformProjectID string
+	// Grants is what a platform principal holds on a project, as the
+	// platform answered (ADR 103 §3). A check of that project answers from
+	// it and the project's own rows, and reads none of the platform's: the
+	// principal's status, team memberships and team roles, the holding team,
+	// the platform admin path. A check of any other project ignores it.
+	Grants *domain.AuthzGrantSet
 }
 
 // ListRequest is the public ListObjects input (L4 / oracle helper).
@@ -60,6 +67,7 @@ type memoKey struct {
 	ResourceTeamID    string
 	HomeProjectID     string
 	PlatformProjectID string
+	Grants            *domain.AuthzGrantSet
 }
 
 // platformAdminKey is the request-scoped cache key for platform operator
@@ -159,6 +167,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 		ResourceTeamID:    req.ResourceTeamID,
 		HomeProjectID:     req.HomeProjectID,
 		PlatformProjectID: req.PlatformProjectID,
+		Grants:            req.Grants,
 	}
 	if o, ok := r.getMemo(key); ok {
 		return o.decision, o.path, nil
@@ -174,6 +183,14 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 	}
 
 	params := checkParams(req)
+	if params.GrantSet() != nil {
+		o, err := checkGrants(ctx, stmts, params)
+		if err != nil {
+			return DecisionUnspecified, PathNone, err
+		}
+		r.setMemo(key, o)
+		return o.decision, o.path, nil
+	}
 	eligible := params.PlatformAdminEligible()
 	var (
 		pk            platformAdminKey
@@ -232,7 +249,13 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 	if req.ObjectType == domain.AuthzObjectTypeSession && req.ResourceID == "" {
 		return nil, nil, fmt.Errorf("resolver: session id is required")
 	}
-	if req.ResourceID != "" || req.PrincipalType == domain.AuthzPrincipalTypeSKTeam {
+	if req.ResourceID != "" || req.PrincipalType == domain.AuthzPrincipalTypeSKTeam || req.Grants != nil {
+		// A grant set's project is checked alone, for the path that allows
+		// it; it is one project of the request's (its path's), so the others
+		// still share a statement.
+		if req.Grants != nil && req.ResourceID == "" && req.PrincipalType != domain.AuthzPrincipalTypeSKTeam {
+			return r.checkProjectsWithGrants(ctx, stmts, req, projectIDs)
+		}
 		for i, projectID := range projectIDs {
 			one := req
 			one.ProjectID = projectID
@@ -278,6 +301,66 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 		}
 	}
 	return decisions, paths, nil
+}
+
+// checkProjectsWithGrants is CheckProjects for a request carrying a grant
+// set: the grant set's project through CheckPath, every other one in one
+// statement as without it.
+func (r *Resolver) checkProjectsWithGrants(ctx context.Context, stmts service.AuthzResolverStatements, req Request, projectIDs []string) ([]Decision, []Path, error) {
+	decisions := make([]Decision, len(projectIDs))
+	paths := make([]Path, len(projectIDs))
+	var rest []string
+	var restAt []int
+	for i, projectID := range projectIDs {
+		if projectID != req.Grants.ProjectID {
+			rest = append(rest, projectID)
+			restAt = append(restAt, i)
+			continue
+		}
+		one := req
+		one.ProjectID = projectID
+		d, p, err := r.CheckPath(ctx, stmts, one)
+		if err != nil {
+			return nil, nil, err
+		}
+		decisions[i], paths[i] = d, p
+	}
+	if len(rest) == 0 {
+		return decisions, paths, nil
+	}
+	others := req
+	others.Grants = nil
+	d, p, err := r.CheckProjects(ctx, stmts, others, rest)
+	if err != nil {
+		return nil, nil, err
+	}
+	for j, i := range restAt {
+		decisions[i], paths[i] = d[j], p[j]
+	}
+	return decisions, paths, nil
+}
+
+// checkGrants answers a check from its grant set (ADR 103 §3): the
+// project-scoped closure over the live grants, the path the strongest one
+// that allows takes (a path on the project before the platform admin path,
+// ADR 075 §3), and the foothold the grants give. An inactive principal
+// holds nothing, as without a grant set.
+func checkGrants(ctx context.Context, stmts service.AuthzResolverStatements, params domain.AuthzCheckParams) (outcome, error) {
+	set := params.GrantSet()
+	if !set.Active {
+		return outcome{decision: DecisionNotFound}, nil
+	}
+	grantPath, err := stmts.CheckAuthzGrants(ctx, params)
+	if err != nil {
+		return outcome{}, err
+	}
+	if grantPath != "" {
+		return outcome{decision: DecisionAllow, path: PathOfGrant(grantPath)}, nil
+	}
+	if params.GrantFoothold(set.Live(time.Now())) {
+		return outcome{decision: DecisionForbidden}, nil
+	}
+	return outcome{decision: DecisionNotFound}, nil
 }
 
 // PlatformAdmin reports whether req's principal holds ObjectType.Relation on
@@ -390,6 +473,7 @@ func checkParams(req Request) domain.AuthzCheckParams {
 		ResourceID:             req.ResourceID,
 		ResourceTeamID:         req.ResourceTeamID,
 		PlatformProjectID:      req.PlatformProjectID,
+		Grants:                 req.Grants,
 	}
 	if req.PrincipalType == domain.AuthzPrincipalTypeSKTeam {
 		p.ConstraintTeamID = req.TeamID
