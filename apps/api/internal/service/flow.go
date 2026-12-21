@@ -127,6 +127,7 @@ func NewFlowService(
 	builtinBases domain.BuiltinSchemaBases,
 	protection SignupProtection,
 	clients RequestClients,
+	requirements *AuthenticationPolicy,
 ) FlowService {
 	return &flowService{
 		protection:   protection,
@@ -134,6 +135,7 @@ func NewFlowService(
 		stateMachine: stateMachine,
 		builtinBases: builtinBases,
 		clients:      clients,
+		requirements: requirements,
 	}
 }
 
@@ -146,6 +148,9 @@ type flowService struct {
 	// builtinBases resolves a definition's user schema given as a built-in
 	// schema's `$id` under whichever base the project stores it.
 	builtinBases domain.BuiltinSchemaBases
+	// requirements decides whether a session may answer an authorization
+	// request without a sign-in.
+	requirements *AuthenticationPolicy
 }
 
 var _ FlowService = (*flowService)(nil)
@@ -305,7 +310,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin && req.AuthRequest.ClientIdentityAssured &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
 			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
-			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), s.requirements, req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
 			if err != nil {
 				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
 			}
@@ -341,11 +346,12 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 
 // sessionMayAnswer reports whether the browser's session may answer request
 // without a sign-in: it is active and signed in to an active user, who last
-// proved a credential within the request's max_age. `prompt=login` is a
+// proved a credential within the request's max_age, and its checks meet the
+// serving release's authentication policy (ADR 097 §4.1). `prompt=login` is a
 // max_age of 0, which no session meets. The user must be one the flow's
 // definition signs in, of its user schema (userSchemaURL), and the one the
 // request's login_hint names, when it names one.
-func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, browser BrowserSession, userSchemaURL string, now time.Time) (bool, error) {
+func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *AuthenticationPolicy, request *domain.AuthRequest, browser BrowserSession, userSchemaURL string, now time.Time) (bool, error) {
 	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
 	if errors.Is(err, domain.ErrSessionNotFound()) {
 		return false, nil
@@ -370,6 +376,20 @@ func sessionMayAnswer(ctx context.Context, stmts AllStatements, request *domain.
 		if now.Sub(signedInAt) > *request.MaxAge {
 			return false, nil
 		}
+	}
+	checks := make([]domain.AuthCheck, len(session.Factors))
+	for i, factor := range session.Factors {
+		checks[i] = factor
+	}
+	// true writes the decision as an event (ADR 097 §4). Nothing else
+	// evaluates the policy for a session reuse, so without the event nobody
+	// can see why the person had to sign in again.
+	// This runs on every session reuse. Limit the event volume with
+	// events.policy.decisions, not here: with its default, deny, only a
+	// session that fails the policy writes an event.
+	decision, err := requirements.Check(ctx, request.ProjectID, browser.UserID, checks, true)
+	if err != nil || !decision.Allow {
+		return false, err
 	}
 	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
 	if err != nil || user == nil {
