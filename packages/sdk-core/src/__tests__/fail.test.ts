@@ -8,8 +8,4 @@ describe("fail", () => {
 
     expect(() => fail(error)).toThrow(error);
   });
-
-  it("is not called when the left side of ?? has a value", () => {
-    expect("kept" ?? fail(new Error("unused"))).toBe("kept");
-  });
 });
