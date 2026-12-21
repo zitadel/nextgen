@@ -1,0 +1,15 @@
+title: InvitationCreatedUserActivationPayload
+description: |
+  An `invitation.created` payload for a `user_activation` invitation.
+allOf:
+  - $ref: invitation-created-common-payload.yaml
+  - type: object
+    required:
+      - type
+      - user_activation
+    properties:
+      type:
+        type: string
+        const: user_activation
+      user_activation:
+        $ref: ../../invitations/invitation-user-activation-payload.yaml

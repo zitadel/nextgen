@@ -39,7 +39,7 @@ post:
           schema:
             $ref: invitation-lookup-response.yaml
     '400':
-      $ref: ../../../components/responses/bad-request-response.yaml
+      $ref: errors/lookupInvitation-bad-request.yaml
       description: The request body was not acceptable.
     '401':
       $ref: ../../../components/responses/unauthorized-response.yaml

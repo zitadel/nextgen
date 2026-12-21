@@ -36,7 +36,8 @@
   project secret's `project.write` stands for every scope, so it is shown
   them all. A call that
   deletes, revokes, rolls back or deploys is sent only after the person at the
-  client confirmed that exact call, except `cancelInvitation` (§6).
+  client confirmed that exact call, except `cancelInvitation` and
+  `cancelPlatformInvitation` (§6).
 - **The credential decides, not what an operation answers.** An operation
   that returns a credential is a tool whose description says so (amended
   2026-12-02).
@@ -425,11 +426,13 @@ replaces what a project serves as a rollback does, and so is
 sets one can sign in as that user.
 
 - One destructive operation is sent without the question, by the owner's
-  decision of 2026-12-02: `cancelInvitation`, marked `x-zitadel-unasked`. It
-  ends an invitation's link, and a client that cannot answer the question
-  must still be able to end one that leaked (§4, Risks). Its tool still
-  carries the protocol's destructive hint, so a client can ask its own user.
-  Which operations are unasked is a decision a test names one by one.
+  decision of 2026-12-02: `cancelInvitation`, marked `x-zitadel-unasked`.
+  `cancelPlatformInvitation` carries the same mark, as the platform's own
+  cancel. Either ends an invitation's link, and a client that cannot answer
+  the question must still be able to end one that leaked (§4, Risks). Its
+  tool still carries the protocol's destructive hint, so a client can ask
+  its own user. Which operations are unasked is a decision a test names one
+  by one.
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
@@ -826,8 +829,8 @@ to, without a separate install.
   differs:
   - A claim link ends by itself after ten minutes.
   - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
-    which the endpoint sends without its question (§6), so every client can
-    end one.
+    or `cancelPlatformInvitation` on the platform, which the endpoint sends
+    without its question (§6), so every client can end one.
   - A client secret is replaced with `rotateApplicationClientSecret`
     (amended 2026-12-02, open question 9), which the endpoint asks the
     person about first, as a destructive call. `previous_secrets: revoke`

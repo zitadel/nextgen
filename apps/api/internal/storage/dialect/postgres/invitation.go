@@ -30,6 +30,11 @@ const (
 		` WHERE project_id = $1 AND id = $2 AND status <> 'accepted'`
 	countPendingInvitationsStmt = `SELECT count(*) FROM zitadel_nextgen.invitations` +
 		` WHERE project_id = $1 AND status = 'pending' AND expires_at > $2`
+	// Uses idx_invitations_project_type_user (project_id, type, payload->>'user_id').
+	hasPendingUserActivationStmt = `SELECT EXISTS (` +
+		`SELECT 1 FROM zitadel_nextgen.invitations` +
+		` WHERE project_id = $1 AND type = 'user_activation' AND status = 'pending'` +
+		` AND expires_at > $3 AND payload->>'user_id' = $2)`
 )
 
 type invitationStatements struct{ statement }
@@ -128,6 +133,15 @@ func (s invitationStatements) CountPendingInvitations(ctx context.Context, proje
 		return 0, wrapError(err)
 	}
 	return count, nil
+}
+
+// HasPendingUserActivation implements [service.InvitationStatements].
+func (s invitationStatements) HasPendingUserActivation(ctx context.Context, projectID, userID string, now time.Time) (bool, error) {
+	var found bool
+	if err := s.client.QueryRow(ctx, hasPendingUserActivationStmt, projectID, userID, now).Scan(&found); err != nil {
+		return false, wrapError(err)
+	}
+	return found, nil
 }
 
 func (s invitationStatements) queryOne(ctx context.Context, sql string, args ...any) (*domain.Invitation, error) {

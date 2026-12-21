@@ -38,6 +38,11 @@ func MarshalPayload(entity *domain.Invitation) ([]byte, error) {
 			return nil, domain.ErrInternal(fmt.Errorf("project_member invitation %q has no relation", entity.ID))
 		}
 		return json.Marshal(entity.ProjectMember)
+	case domain.InvitationTypeUserActivation:
+		if entity.UserActivation == nil || entity.UserActivation.UserID == "" {
+			return nil, domain.ErrInternal(fmt.Errorf("user_activation invitation %q has no user_id", entity.ID))
+		}
+		return json.Marshal(entity.UserActivation)
 	default:
 		return nil, domain.ErrInternal(fmt.Errorf("unknown invitation type %q", entity.Type))
 	}
@@ -83,6 +88,11 @@ func ToDomain(row Row) (*domain.Invitation, error) {
 	case domain.InvitationTypeProjectMember:
 		entity.ProjectMember = new(domain.InvitationProjectMember)
 		if err := json.Unmarshal(row.Payload, entity.ProjectMember); err != nil {
+			return nil, fmt.Errorf("invitation %q: decode payload: %w", row.ID, err)
+		}
+	case domain.InvitationTypeUserActivation:
+		entity.UserActivation = new(domain.InvitationUserActivation)
+		if err := json.Unmarshal(row.Payload, entity.UserActivation); err != nil {
 			return nil, fmt.Errorf("invitation %q: decode payload: %w", row.ID, err)
 		}
 	default:

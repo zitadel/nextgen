@@ -117,6 +117,10 @@ type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
 
+type CancelPlatformInvitationRes interface {
+	cancelPlatformInvitationRes()
+}
+
 type ClaimChallengeCreatedRes interface {
 	claimChallengeCreatedRes()
 }
@@ -219,6 +223,10 @@ type CreatePlatformDeploymentRes interface {
 
 type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
+}
+
+type CreatePlatformInvitationRes interface {
+	createPlatformInvitationRes()
 }
 
 type CreatePlatformReleaseRes interface {
@@ -529,6 +537,10 @@ type GetPlatformFlowStepRes interface {
 	getPlatformFlowStepRes()
 }
 
+type GetPlatformInvitationRes interface {
+	getPlatformInvitationRes()
+}
+
 type GetPlatformOAuthSettingsRes interface {
 	getPlatformOAuthSettingsRes()
 }
@@ -751,6 +763,10 @@ type ListPlatformEventsRes interface {
 
 type ListPlatformFlowDefinitionsRes interface {
 	listPlatformFlowDefinitionsRes()
+}
+
+type ListPlatformInvitationsRes interface {
+	listPlatformInvitationsRes()
 }
 
 type ListPlatformPoliciesRes interface {

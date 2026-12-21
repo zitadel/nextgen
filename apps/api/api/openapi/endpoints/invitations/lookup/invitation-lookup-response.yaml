@@ -2,6 +2,8 @@ title: LookupInvitationResponse
 description: |
   Lean invitation view for the signed-in accept page. Discriminate on `type`.
   Unknown and finished tokens answer the same opaque `404`.
+  `user_activation` invitations are not returned: redeem them in the login
+  flow (`inv.redeem_via_flow`).
 oneOf:
   - $ref: invitation-lookup-project-member-response.yaml
   - $ref: invitation-lookup-team-member-response.yaml

@@ -777,9 +777,10 @@ Recorded here for the roles ADR, which is not written yet:
   `createInvitation` with `replaces_invitation_id` deletes the original, so
   it also asks `grant.delete`, and `grant.read` when it carries the
   original's metadata over.
-- **`cancelInvitation`** is not asked about before it runs: cancelling is
-  how a leaked invitation link is ended, and a client that cannot answer
-  the endpoint's question must be able to end one (zitadel/nextgen#3542).
+- **`cancelInvitation`** and **`cancelPlatformInvitation`** are not asked
+  about before they run: cancelling is how a leaked invitation link is
+  ended, and a client that cannot answer the endpoint's question must be
+  able to end one (zitadel/nextgen#3542).
 - **A leaked client secret** is replaced through a dedicated rotate
   operation, `rotateApplicationClientSecret`, built in its own change. It
   asks `application.write` of a token and the editor relation on the

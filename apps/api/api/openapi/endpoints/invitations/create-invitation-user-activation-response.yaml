@@ -1,0 +1,17 @@
+title: CreateUserActivationInvitationResponse
+description: |
+  The created user-activation invitation and its one-shot link. Only this
+  response returns the link; later reads never include it.
+allOf:
+  - $ref: invitation-user-activation.yaml
+  - type: object
+    required:
+      - link
+    properties:
+      link:
+        type: string
+        description: |
+          The browser URL to share. It opens the project's invitation login
+          page with `purpose=invite` and carries the redeem token in the
+          fragment. Only this create or replace response returns it.
+        example: http://localhost:3000/login?purpose=invite#token=dGhpc2lzYXRva2Vu
