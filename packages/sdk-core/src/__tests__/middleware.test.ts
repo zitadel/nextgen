@@ -30,6 +30,27 @@ import {
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
 
+const LOCAL_PATHS: [string, string, string][] = [
+  [
+    "a path with a query and a fragment",
+    "/admin/users?tab=roles#top",
+    "/admin/users?tab=roles#top",
+  ],
+  ["the root", "/", "/"],
+];
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
   return new Headers(entries);
@@ -2223,13 +2244,13 @@ describe("resolveSession", () => {
 });
 
 describe("the middleware module's imports", () => {
-  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+  it("takes nothing from @zitadel/api but its dependency-free base-url and localpath modules", () => {
     const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
     const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
       return match[1];
     });
 
-    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url", "@zitadel/api/runtime/localpath"]);
   });
 
   it("does not import the config module, which loads the generated API client", () => {
@@ -2240,6 +2261,18 @@ describe("the middleware module's imports", () => {
 });
 
 describe("assertLoginPath", () => {
+  it.each(LOCAL_PATHS)("accepts the shared safe path for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).not.toThrow();
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile value for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
+  it.each(DOT_SEGMENT_PATHS)("refuses %s, which needs no origin to judge", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
   it.each(["/login", "/app/login", "/login?theme=dark"])("accepts %s", (loginPath) => {
     expect(() => assertLoginPath(loginPath)).not.toThrow();
   });
@@ -2285,6 +2318,24 @@ describe("decideEnsureAuthenticated", () => {
       action: "redirect",
       to: "/login?next=%2Freports%3Ftab%3Dopen",
     });
+  });
+
+  it("keeps the fragment of the loginPath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { loginPath: "/login#sso" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports#sso" });
+  });
+
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%2F%2F2024" });
   });
 
   it("puts the pageUrl option in next instead of the request URL", () => {
@@ -2436,6 +2487,31 @@ describe("decideEnsureUnauthenticated", () => {
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
 
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("stays on a request path that starts with two slashes and carries a pending sign-in", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?flow=abc` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("keeps the fragment of the redirectTo path", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home#top" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home#top" });
+  });
+
   it("stays when the pageUrl option carries a pending sign-in", () => {
     expect(
       decideEnsureUnauthenticated(
@@ -2469,6 +2545,12 @@ describe("decideEnsureUnauthenticated", () => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
+    expect(() => {
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo });
+    }).toThrow("redirectTo must be a relative path");
   });
 
   it("refuses a hostile redirectTo", () => {

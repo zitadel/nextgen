@@ -610,6 +610,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
+  auth.factor.passkey.enrollment_refused:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-enrollment_refused.yaml
   auth.factor.passkey.removed:
     $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
   auth.factor.passkey.renamed:
