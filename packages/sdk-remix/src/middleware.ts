@@ -599,7 +599,7 @@ export function ensureAuthenticated(
 ): ZitadelAuthState {
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.get(UNDECIDED_KEY), url: event.url },
-    { loginPath: options.loginPath ?? event.get(LOGIN_PATH_KEY) },
+    { loginPath: options.loginPath ?? event.get(LOGIN_PATH_KEY), pageUrl: options.pageUrl },
   );
   if (decision.action === "redirect") {
     throw redirect(decision.to, 303);

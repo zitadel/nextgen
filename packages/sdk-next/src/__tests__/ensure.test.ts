@@ -83,6 +83,28 @@ describe("ensureAuthenticated", { timeout: 30_000 }, () => {
     });
   });
 
+  it("puts the pageUrl option in next instead of the request URL", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/_serverFn/abc");
+    const { ensureAuthenticated } = await importAuth();
+    expect(
+      await thrown(() => ensureAuthenticated({ ...OPTIONS, pageUrl: "/reports?tab=open" })),
+    ).toMatchObject({
+      digest: expect.stringContaining("/login?next=%2Freports%3Ftab%3Dopen"),
+    });
+  });
+
+  it("uses only the path and query of the pageUrl option", async () => {
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/_serverFn/abc");
+    const { ensureAuthenticated } = await importAuth();
+    expect(
+      await thrown(() =>
+        ensureAuthenticated({ ...OPTIONS, pageUrl: "https://other.example/reports?tab=open" }),
+      ),
+    ).toMatchObject({
+      digest: expect.stringContaining("/login?next=%2Freports%3Ftab%3Dopen"),
+    });
+  });
+
   it("does not redirect when the session could not be judged", async ({ mock }) => {
     mock.refuseNextSessionRead(500, { error: "boom" });
     requestHeaders.set("x-zitadel-auth-token", sessionToken());
@@ -120,5 +142,24 @@ describe("ensureUnauthenticated", { timeout: 30_000 }, () => {
     requestHeaders.set("x-zitadel-request-url", "https://app.example.com/login");
     const { ensureUnauthenticated } = await importAuth();
     expect(await thrown(() => ensureUnauthenticated(OPTIONS))).toBeUndefined();
+  });
+
+  it("stays when the pageUrl option carries a pending sign-in", async () => {
+    applySession({
+      project_id: PROJECT,
+      user_id: "user-1",
+      user: {
+        user_id: "user-1",
+        identifier: "bob@example.com",
+        identifier_property: "email",
+        display: "Bob",
+      },
+    });
+    requestHeaders.set("x-zitadel-auth-token", sessionToken());
+    requestHeaders.set("x-zitadel-request-url", "https://app.example.com/login");
+    const { ensureUnauthenticated } = await importAuth();
+    expect(
+      await thrown(() => ensureUnauthenticated({ ...OPTIONS, pageUrl: "/login?flow=abc" })),
+    ).toBeUndefined();
   });
 });

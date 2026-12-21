@@ -2579,6 +2579,17 @@ export interface ZitadelEnsureAuthenticatedOptions {
    * @defaultValue `"/login"`
    */
   readonly loginPath?: string;
+
+  /**
+   * The page that the visitor asked for, when the URL of the request is not it.
+   *
+   * A server function that a client-side navigation calls runs at its own URL, so the guard would
+   * put that URL in `next`. Pass the page as a path with its query, or as a URL; only its path and
+   * query are used, so a URL of another site changes nothing.
+   *
+   * @defaultValue The URL of the request.
+   */
+  readonly pageUrl?: string | URL;
 }
 
 /**
@@ -2591,6 +2602,17 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * @defaultValue `"/"`
    */
   readonly redirectTo?: string;
+
+  /**
+   * The page that the visitor asked for, when the URL of the request is not it.
+   *
+   * A server function that a client-side navigation calls runs at its own URL, so the guard would
+   * put that URL in `next`. Pass the page as a path with its query, or as a URL; only its path and
+   * query are used, so a URL of another site changes nothing.
+   *
+   * @defaultValue The URL of the request.
+   */
+  readonly pageUrl?: string | URL;
 }
 
 /**
@@ -2660,8 +2682,8 @@ export function decideEnsureAuthenticated(
   if (input.undecided === true) {
     return { action: "unavailable" };
   }
-  const login = loginRedirectUrl(loginPath, input.url);
-  const requested = new URL(input.url);
+  const requested = new URL(options.pageUrl ?? input.url, input.url);
+  const login = loginRedirectUrl(loginPath, requested);
   if (withoutTrailingSlash(requested.pathname) === withoutTrailingSlash(login.pathname)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
@@ -2694,7 +2716,7 @@ export function decideEnsureUnauthenticated(
 ): ZitadelEnsureDecision {
   const redirectTo = options.redirectTo ?? "/";
   assertLoginPath(redirectTo);
-  const requested = new URL(input.url);
+  const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }

@@ -59,6 +59,26 @@ describe("ensureAuthenticated", () => {
     ).toMatchObject({ status: 303, location: "/sign-in?next=%2Freports" });
   });
 
+  it("puts the pageUrl option in next instead of the request URL", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {
+          pageUrl: "/reports?tab=open",
+        });
+      }),
+    ).toMatchObject({ status: 303, location: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("uses only the path and query of the pageUrl option", () => {
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(requestEvent("/_serverFn/abc", SIGNED_OUT), {
+          pageUrl: "https://other.example/reports?tab=open",
+        });
+      }),
+    ).toMatchObject({ status: 303, location: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
   it("does not redirect when the session could not be judged", () => {
     expect(
       thrown(() => {
@@ -81,6 +101,14 @@ describe("ensureUnauthenticated", () => {
     expect(
       thrown(() => {
         ensureUnauthenticated(requestEvent("/login", SIGNED_OUT));
+      }),
+    ).toBeUndefined();
+  });
+
+  it("stays when the pageUrl option carries a pending sign-in", () => {
+    expect(
+      thrown(() => {
+        ensureUnauthenticated(requestEvent("/login", SIGNED_IN), { pageUrl: "/login?flow=abc" });
       }),
     ).toBeUndefined();
   });

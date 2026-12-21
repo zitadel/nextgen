@@ -2279,6 +2279,33 @@ describe("decideEnsureAuthenticated", () => {
     });
   });
 
+  it("puts the pageUrl option in next instead of the request URL", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("uses only the path and query of the pageUrl option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "https://other.example/reports?tab=open" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("refuses a pageUrl option that is the login page", () => {
+    expect(() => {
+      return decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/login" },
+      );
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD" }));
+  });
+
   it("honors a custom login path", () => {
     expect(
       decideEnsureAuthenticated(
@@ -2328,6 +2355,15 @@ describe("decideEnsureUnauthenticated", () => {
     },
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
+
+  it("stays when the pageUrl option carries a pending sign-in", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/login?flow=abc" },
+      ),
+    ).toEqual({ action: "open", auth: signedIn });
+  });
 
   it("redirects a signed-in visitor to the default page", () => {
     expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({

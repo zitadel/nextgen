@@ -633,7 +633,7 @@ export function ensureAuthenticated(
   assertRequestPage(event);
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
-    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath },
+    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath, pageUrl: options.pageUrl },
   );
   if (decision.action === "redirect") {
     return { redirect: new Response(null, { status: 303, headers: { location: decision.to } }) };

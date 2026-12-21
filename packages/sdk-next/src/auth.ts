@@ -291,7 +291,7 @@ export async function ensureAuthenticated(
   const { auth, undecided } = await readAuth(options);
   const decision = decideEnsureAuthenticated(
     { auth, undecided, url: await requestUrl() },
-    { loginPath: options.loginPath ?? (await requestLoginPath()) },
+    { loginPath: options.loginPath ?? (await requestLoginPath()), pageUrl: options.pageUrl },
   );
   if (decision.action === "redirect") {
     const { redirect } = await import("next/navigation");
@@ -334,7 +334,7 @@ export async function ensureUnauthenticated(
   const { auth, undecided } = await readAuth(options);
   const decision = decideEnsureUnauthenticated(
     { auth, undecided, url: await requestUrl() },
-    { redirectTo: options.redirectTo },
+    { redirectTo: options.redirectTo, pageUrl: options.pageUrl },
   );
   if (decision.action === "redirect") {
     const { redirect } = await import("next/navigation");

@@ -64,6 +64,30 @@ describe("ensureAuthenticated", () => {
     });
   });
 
+  it("puts the pageUrl option in next instead of the request URL", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "/reports?tab=open",
+      });
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location: "/login?next=%2Freports%3Ftab%3Dopen",
+    });
+  });
+
+  it("uses only the path and query of the pageUrl option", () => {
+    const response = thrown(() => {
+      return ensureAuthenticated(requestContext("/_serverFn/abc", SIGNED_OUT), {
+        pageUrl: "https://other.example/reports?tab=open",
+      });
+    }) as Response;
+    expect({ status: response.status, location: response.headers.get("location") }).toEqual({
+      status: 303,
+      location: "/login?next=%2Freports%3Ftab%3Dopen",
+    });
+  });
+
   it("does not redirect when the session could not be judged", () => {
     const response = thrown(() => {
       return ensureAuthenticated(requestContext("/reports", SIGNED_OUT, true));
@@ -87,6 +111,14 @@ describe("ensureUnauthenticated", () => {
     expect(
       thrown(() => {
         ensureUnauthenticated(requestContext("/login", SIGNED_OUT));
+      }),
+    ).toBeUndefined();
+  });
+
+  it("stays when the pageUrl option carries a pending sign-in", () => {
+    expect(
+      thrown(() => {
+        ensureUnauthenticated(requestContext("/login", SIGNED_IN), { pageUrl: "/login?flow=abc" });
       }),
     ).toBeUndefined();
   });

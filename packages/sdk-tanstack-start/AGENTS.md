@@ -15,7 +15,8 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 
 ## Guards on client-side navigation
 
-- **Do not add a `url` option or any workaround for `next` in a server function.** On a client-side navigation the
-  server function runs at `/_serverFn/<id>`, so `ensureAuthenticated(context)` puts that URL in `next`.
+- **A server function runs at `/_serverFn/<id>` on a client-side navigation,** so `ensureAuthenticated(context)` would put
+  that URL in `next`. Pass the page as the `pageUrl` option; every SDK has the same option and behavior, so add no
+  TanStack-only code for it.
 - **A page guard is the `beforeLoad` pattern** (a server function that reads `getAuth`, then `redirect` with
-  `location.publicHref`), which gives the right `next` on both a hard load and a click. Keep the guard identical in every SDK.
+  `location.publicHref`), which gives the right `next` on a hard load and on a click.

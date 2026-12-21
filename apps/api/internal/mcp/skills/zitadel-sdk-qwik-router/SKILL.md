@@ -76,7 +76,7 @@ export const useAuthLoader = routeLoader$((ev) => {
 });
 ```
 
-`ensureAuthenticated(ev)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(ev)` for reading the state without stopping the request.
+`ensureAuthenticated(ev)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(ev)` for reading the state without stopping the request.
 
 `protectedRoutes` only guards full page loads. To keep a route from rendering at
 all without a session, export a loader like this one from the route itself —

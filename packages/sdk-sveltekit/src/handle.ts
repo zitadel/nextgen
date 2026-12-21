@@ -630,7 +630,7 @@ export function ensureAuthenticated(
 ): ZitadelAuthState {
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
-    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath },
+    { loginPath: options.loginPath ?? event.locals.zitadelLoginPath, pageUrl: options.pageUrl },
   );
   if (decision.action === "redirect") {
     redirect(303, decision.to);
