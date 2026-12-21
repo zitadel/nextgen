@@ -26,6 +26,13 @@ function isSinglySlashed(value: string): boolean {
 }
 
 /**
+ * A pathname without the slashes at its end.
+ */
+function withoutTrailingSlashes(pathname: string): string {
+  return pathname.replace(/\/+$/, "");
+}
+
+/**
  * Splits a path into its pathname, its query (with the `?`) and its fragment (with the `#`).
  */
 function split(path: string): [pathname: string, query: string, hash: string] {
@@ -177,6 +184,24 @@ export class LocalPath {
    */
   get pathname(): string {
     return split(this.#path)[0];
+  }
+
+  /**
+   * The query parameters of the path, as a copy.
+   */
+  get query(): URLSearchParams {
+    return new URLSearchParams(split(this.#path)[1]);
+  }
+
+  /**
+   * Whether `other` is the same page, ignoring the query, the fragment and trailing slashes, so
+   * `/app/` and `/app?tab=1` are the same page as `/app`.
+   *
+   * @param other - The path to compare with.
+   * @returns `true` when both name the same page.
+   */
+  isRoute(other: LocalPath): boolean {
+    return withoutTrailingSlashes(this.pathname) === withoutTrailingSlashes(other.pathname);
   }
 
   /**

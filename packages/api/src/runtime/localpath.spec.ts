@@ -129,6 +129,35 @@ describe("LocalPath#withNext", () => {
   });
 });
 
+describe("LocalPath#query", () => {
+  it("reads the query parameters", () => {
+    expect(LocalPath.parse("/login?flow=f1&a=2#x")?.query.get("flow")).toBe("f1");
+  });
+
+  it("is empty without a query", () => {
+    expect(LocalPath.parse("/login")?.query.size).toBe(0);
+  });
+});
+
+describe("LocalPath#isRoute", () => {
+  it.each([
+    ["/app", "/app/"],
+    ["/app/", "/app"],
+    ["/app?tab=1", "/app#top"],
+    ["/", "/"],
+  ])("sees %s and %s as the same page", (left, right) => {
+    expect(LocalPath.parse(left)?.isRoute(LocalPath.parse(right) as LocalPath)).toBe(true);
+  });
+
+  it.each([
+    ["/app", "/apps"],
+    ["/app", "/app/x"],
+    ["/", "/app"],
+  ])("sees %s and %s as different pages", (left, right) => {
+    expect(LocalPath.parse(left)?.isRoute(LocalPath.parse(right) as LocalPath)).toBe(false);
+  });
+});
+
 describe("LocalPath#on", () => {
   it("puts the path on the origin of the base", () => {
     expect(LocalPath.parse("/login?a=1")?.on("http://localhost:3000/x").href).toBe(
