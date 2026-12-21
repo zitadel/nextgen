@@ -140,6 +140,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyAccessTokens`](/docs/sdks/qwik-router/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/qwik-router/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 
+`useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
+
 ## Serving under a base path
 
 If the app is served under a base path such as `/base`, the framework rejects the proxy path `/__nextgen`, because it lies outside the base. Serve the proxy under the base instead: set `proxyPath` to `/base/__nextgen` in the request handler and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `postSignInUrl` and `postSignOutUrl`. The two `proxyPath` values must match.
