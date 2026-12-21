@@ -353,6 +353,19 @@ the sidebar.
 > D44's section for the platform. The team list has no heading row: the way
 > out of a team is the team switcher's `All teams` (Console ADR 0005 §2).
 
+> **Amendment (2026-12-14, Account settings):** `/account` and `/settings`
+> with anything beneath it are one context, Account settings, which the
+> account menu opens (`view: "settings"`). Its list is Profile, the platform
+> project's Settings pages for someone who may act on it, then the add-on's,
+> under a `Back to app` row in place of D29's heading. That row leads to the
+> last location outside Account settings, kept per person for the tab, and to
+> `/` when it was opened directly. The context has no top bar, logo, search,
+> collapse toggle or account row; its sidebar is the rail below 1024px and
+> extended from there, whatever the person chose elsewhere. The account menu
+> is Personal account (the person's sign-in name, which opens Profile), the
+> Account settings pages an add-on marks `accountMenu`, Theme, Documentation
+> and Sign out. This replaces D42's profile drawn with the root's list.
+
 ## Consequences
 
 - **One canonical router.** `main.tsx` renders the factory from `router.tsx`;

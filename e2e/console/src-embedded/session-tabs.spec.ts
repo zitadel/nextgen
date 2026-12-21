@@ -27,7 +27,7 @@ type Person = { email: string; password: string };
 async function switchTo(page: Page, person: Person): Promise<void> {
   await page.goto("/ui/console/");
   await page.getByRole("button", { name: /^Account:/ }).click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/ui\/console\/login/);
   await completeLogin(page, person, EMBEDDED_LOGIN_URL);
 }

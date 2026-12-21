@@ -69,14 +69,17 @@ export interface AddonScreenProps<Data> {
 export interface AddonNav {
   label: string;
   /**
-   * `settings` lists it under Settings, after Profile; `account` above every
-   * project, between Projects and Settings; `portal` beside the project's screens.
+   * `settings` lists it in Account settings, after Profile and the platform
+   * project's own pages; `account` above every project, between Projects and
+   * Settings; `portal` beside the project's screens.
    */
   view: "portal" | "account" | "settings";
-  /** Its place in that list; the console's own entries start at 1, and the account list's Settings is 9. */
+  /** Its place in that list; Profile is 0, the console's other entries start at 1, and the account list's Settings is 9. */
   order: number;
   /** A Lucide icon, or a component of the same shape. */
   icon: ComponentType<{ size?: number | string; className?: string; "aria-hidden"?: boolean }>;
+  /** For a `settings` page: a row of the account menu too, under the person's own. */
+  accountMenu?: boolean;
 }
 
 /** The page the console shows, as the add-on's `Root` is told it. */

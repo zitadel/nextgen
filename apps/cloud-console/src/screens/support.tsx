@@ -41,7 +41,7 @@ import { screen } from "./screen";
  */
 export const supportScreen = screen({
   path: "/settings/support",
-  nav: { label: "Support", view: "settings", order: 3, icon: LifeBuoy },
+  nav: { label: "Support", view: "settings", order: 3, icon: LifeBuoy, accountMenu: true },
   load: () => whenLive(cloudGet<TicketList>("/support/tickets")),
   Screen: SupportScreen,
 });

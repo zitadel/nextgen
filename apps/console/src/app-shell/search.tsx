@@ -52,7 +52,7 @@ import {
   useSettingsListItems,
 } from "./use-nav-items";
 import { PLATFORM } from "./root-name";
-import { SETTINGS_PATH } from "./user-menu";
+import { ACCOUNT_PATH, SETTINGS_PATH } from "./user-menu";
 
 /**
  * Console search: the sidebar's trigger and the "Go to" palette it opens (⌘K /
@@ -517,7 +517,6 @@ function SearchPalette({
     });
 
     // The Settings row is a list, not a page: its pages stand in for it.
-    // Profile is the account menu's, apart from Settings (D42).
     const profile: RankedResult[] = matches(PROFILE)
       ? [
           {
@@ -527,7 +526,9 @@ function SearchPalette({
             description: where(rootPlace),
             inProject: false,
             kind: KIND.account,
-            go: close(() => void navigate({ to: "/account", search: { project: platformAccess } })),
+            go: close(
+              () => void navigate({ to: ACCOUNT_PATH, search: { project: platformAccess } }),
+            ),
           },
         ]
       : [];
@@ -537,7 +538,11 @@ function SearchPalette({
         { description: where(rootPlace), inProject: false, kind: KIND.account },
       ),
       ...profile,
-      ...navResults(settings, { list: "Settings", inProject: false, kind: KIND.account }),
+      ...navResults(
+        // Profile is the row above, under its own name.
+        settings.filter((item) => item.to !== ACCOUNT_PATH),
+        { list: "Settings", inProject: false, kind: KIND.account },
+      ),
     ];
 
     if (!q) {

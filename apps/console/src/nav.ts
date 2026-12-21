@@ -20,9 +20,9 @@ export type NavIcon = ComponentType<{
  * time from the same route tree, so an entry has to say which: `portal` is
  * the selected project's screens, `account` what sits above every project
  * (Projects, and Settings; the sidebar lists the project's among them,
- * `accountListItems`), `settings` the pages Settings opens (the person's
- * profile, what an add-on adds beside it): the root settings, the platform
- * project's. `project-settings` is the pages the selected project's own
+ * `accountListItems`), `settings` the pages of Account settings (the person's
+ * profile, what an add-on adds beside it; the sidebar lists the platform
+ * project's own Settings pages among them, `useSettingsListItems`). `project-settings` is the pages the selected project's own
  * Settings opens (General, Members, D40), which differ from the root's.
  *
  * `events` is the list Events opens, in place of the project's (D30). No route
@@ -43,6 +43,8 @@ export interface NavMeta {
   order: number;
   /** Sidebar glyph (matches the design system's Lucide icon set). */
   icon: NavIcon;
+  /** An Account settings page that is a row of the account menu too. */
+  accountMenu?: boolean;
 }
 
 declare module "@tanstack/react-router" {

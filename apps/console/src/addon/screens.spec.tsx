@@ -59,11 +59,11 @@ describe("an add-on's screens", () => {
 
   it("list themselves in the view their entry names", async () => {
     await renderAt("/settings/invoices");
-    const nav = await screen.findByRole("navigation", { name: "Settings" });
+    const nav = await screen.findByRole("navigation", { name: "Account settings" });
     const links = within(nav).getAllByRole("link");
-    // Under the list's heading. No platform project here, so the add-on's page
-    // is the list's only one (D42): the profile is the account menu's.
-    expect(links.map((link) => link.textContent)).toEqual(["Settings", "Invoices"]);
+    // After the person's Profile. No platform project here, so the add-on's
+    // page is the only other one (D42).
+    expect(links.map((link) => link.textContent)).toEqual(["Profile", "Invoices"]);
   });
 });
 
