@@ -1218,7 +1218,10 @@
                     "type": "object",
                     "properties": {
                         "enabled": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         },
                         "origins": {
                             "type": "array"
@@ -1232,7 +1235,10 @@
                     "type": "object",
                     "properties": {
                         "enabled": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         }
                     }
                 },
@@ -1316,17 +1322,241 @@
                         }
                     }
                 },
+                "events": {
+                    "type": "object",
+                    "properties": {
+                        "export": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                },
+                                "interval": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "policy": {
+                            "type": "object",
+                            "properties": {
+                                "decisions": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "request": {
+                            "type": "object",
+                            "properties": {
+                                "flushWait": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "retention": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                },
+                                "interval": {
+                                    "type": "string"
+                                },
+                                "triggerSecretRef": {
+                                    "type": "object",
+                                    "properties": {
+                                        "key": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    }
+                                },
+                                "window": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "httpclient": {
+                    "type": "object",
+                    "properties": {
+                        "allowHttpsDowngrade": {
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
+                        },
+                        "allowList": {
+                            "type": "array"
+                        },
+                        "denyList": {
+                            "type": "array"
+                        },
+                        "maxBodySize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "maxRedirects": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "timeout": {
+                            "type": "string"
+                        }
+                    }
+                },
                 "idleTimeout": {
                     "type": "string"
+                },
+                "instrumentation": {
+                    "type": "object",
+                    "properties": {
+                        "idleFlush": {
+                            "type": "string"
+                        },
+                        "serviceName": {
+                            "type": "string"
+                        },
+                        "trace": {
+                            "type": "object",
+                            "properties": {
+                                "fraction": {
+                                    "type": [
+                                        "null",
+                                        "number"
+                                    ]
+                                },
+                                "trustRemoteSpans": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "jobs": {
+                    "type": "object",
+                    "properties": {
+                        "backoffCap": {
+                            "type": "string"
+                        },
+                        "concurrency": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "heartbeatInterval": {
+                            "type": "string"
+                        },
+                        "leaseBy": {
+                            "type": "string"
+                        },
+                        "leaseDuration": {
+                            "type": "string"
+                        },
+                        "maxAttempts": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "pollInterval": {
+                            "type": "string"
+                        },
+                        "retain": {
+                            "type": "string"
+                        },
+                        "takeBatchSize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "triggerSecretRef": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "keys": {
+                    "type": "object",
+                    "properties": {
+                        "crypterLruCacheSize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "publicSigningKeyLruCacheSize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "signingKeyLruCacheSize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        }
+                    }
                 },
                 "logging": {
                     "type": "object",
                     "properties": {
+                        "addSource": {
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
+                        },
+                        "errors": {
+                            "type": "object",
+                            "properties": {
+                                "reportLocation": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                },
+                                "stackTrace": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                }
+                            }
+                        },
                         "format": {
                             "type": "string"
                         },
                         "level": {
                             "type": "string"
+                        },
+                        "streams": {
+                            "type": "array"
                         }
                     }
                 },
@@ -1348,7 +1578,10 @@
                     "type": "object",
                     "properties": {
                         "enabled": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         }
                     }
                 },
@@ -1359,13 +1592,22 @@
                             "type": "array"
                         },
                         "clientDocuments": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         },
                         "consentSkip": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         },
                         "enabled": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         },
                         "firstPartyClients": {
                             "type": "array"
@@ -1375,11 +1617,73 @@
                         }
                     }
                 },
+                "origins": {
+                    "type": "object",
+                    "properties": {
+                        "sharedHosts": {
+                            "type": "object"
+                        }
+                    }
+                },
+                "passwordHasher": {
+                    "type": "object",
+                    "properties": {
+                        "concurrency": {
+                            "type": "object",
+                            "properties": {
+                                "maxOperations": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                },
+                                "maxWait": {
+                                    "type": "string"
+                                },
+                                "memoryBudget": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                }
+                            }
+                        },
+                        "hasher": {
+                            "type": "object",
+                            "properties": {
+                                "algorithm": {
+                                    "type": "string"
+                                },
+                                "memory": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                },
+                                "threads": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                },
+                                "time": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
                 "personalAccessTokens": {
                     "type": "object",
                     "properties": {
                         "enabled": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         }
                     }
                 },
@@ -1387,7 +1691,10 @@
                     "type": "object",
                     "properties": {
                         "bootstrapProject": {
-                            "type": "null"
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
                         },
                         "operators": {
                             "type": "array"
@@ -1406,11 +1713,79 @@
                 "requestIdHeader": {
                     "type": "string"
                 },
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "builtinPublicBase": {
+                            "type": "string"
+                        },
+                        "lruCacheSize": {
+                            "type": [
+                                "null",
+                                "integer"
+                            ]
+                        },
+                        "resolveTimeout": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "servicePing": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "null",
+                                "boolean"
+                            ]
+                        },
+                        "interval": {
+                            "type": "string"
+                        },
+                        "mixpanelEndpoint": {
+                            "type": "string"
+                        },
+                        "mixpanelTokenRef": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "vercelEndpoint": {
+                            "type": "string"
+                        }
+                    }
+                },
                 "session": {
                     "type": "object",
                     "properties": {
                         "defaultTtl": {
                             "type": "string"
+                        },
+                        "gc": {
+                            "type": "object",
+                            "properties": {
+                                "batchSize": {
+                                    "type": [
+                                        "null",
+                                        "integer"
+                                    ]
+                                },
+                                "enabled": {
+                                    "type": [
+                                        "null",
+                                        "boolean"
+                                    ]
+                                },
+                                "period": {
+                                    "type": "string"
+                                }
+                            }
                         },
                         "maxTtl": {
                             "type": "string"
@@ -1418,7 +1793,10 @@
                     }
                 },
                 "trustedProxyHops": {
-                    "type": "null"
+                    "type": [
+                        "null",
+                        "integer"
+                    ]
                 },
                 "userFiles": {
                     "type": "object"

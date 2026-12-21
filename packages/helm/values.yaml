@@ -44,6 +44,7 @@ zitadel:
   # Number of X-Forwarded-For entries the proxies in front append, counted from
   # the right. Unset, the first entry is taken, for an edge that overwrites the
   # header. A Google load balancer appends two: set 2.
+  # @schema type:[null,integer]
   trustedProxyHops: null
   # Header a proxy sets to its own request ID (such as x-vercel-id). Only behind
   # a proxy that overwrites it.
@@ -56,6 +57,7 @@ zitadel:
   # server's default applies (the comment names it).
   console:
     # Serve the embedded console (default true).
+    # @schema type:[null,boolean]
     enabled: null
     # Path it is served at (default /ui/console).
     path: ""
@@ -63,10 +65,12 @@ zitadel:
     origins: []
   consoleAnalytics:
     # Let the console send page views to Zitadel's product analytics (default true).
+    # @schema type:[null,boolean]
     enabled: null
   platform:
     # Create the platform project when the server seeds (default false). Without
     # a platform project the console signs in to the first project created.
+    # @schema type:[null,boolean]
     bootstrapProject: null
     projectId: ""
     # Users, by id, who administer every project.
@@ -75,27 +79,41 @@ zitadel:
     rootUserId: ""
   oauth:
     # Mount the OAuth 2.0 authorization server (default false).
+    # @schema type:[null,boolean]
     enabled: null
     # How long a verifier may cache a project's JWKS (default 5m).
     jwksMaxAge: ""
     # Admit clients that present a client ID metadata document (default true).
+    # @schema type:[null,boolean]
     clientDocuments: null
     # Narrow which hosts those documents may be served from (default: any).
     clientDocumentHosts: []
     # Let a remembered consent skip the consent step (default true).
+    # @schema type:[null,boolean]
     consentSkip: null
     # Clients of the platform issuer that are asked no consent, by client ID.
     firstPartyClients: []
   personalAccessTokens:
     # Let people create personal access tokens (default false).
+    # @schema type:[null,boolean]
     enabled: null
   mcp:
     # Serve the MCP endpoint (default true).
+    # @schema type:[null,boolean]
     enabled: null
   session:
     # Default and maximum session lifetime, such as 24h and 720h.
     defaultTtl: ""
     maxTtl: ""
+    gc:
+      # Delete expired sessions (default true).
+      # @schema type:[null,boolean]
+      enabled: null
+      # How often the cleanup runs (default 1m).
+      period: ""
+      # Sessions deleted per run (default 100).
+      # @schema type:[null,integer]
+      batchSize: null
   # Platform settings: set through NEXTGEN_* environment variables, which
   # outrank the configuration file.
   logging:
@@ -103,7 +121,155 @@ zitadel:
     level: ""
     # text or json (default text). json suits a log collector.
     format: ""
+    # Add the source file to each line (default true).
+    # @schema type:[null,boolean]
+    addSource: null
+    # Which log streams are written (default: runtime, ready, request, service, storage).
+    streams: []
+    errors:
+      # Add the code location to an error (default true).
+      # @schema type:[null,boolean]
+      reportLocation: null
+      # Add a stack trace to an error (default false).
+      # @schema type:[null,boolean]
+      stackTrace: null
 
+  # Server settings below are written to the config file only when set; unset,
+  # the server's own default applies (each comment names it). Every key is the
+  # server's snake_case key in camelCase.
+  passwordHasher:
+    hasher:
+      # argon2id, bcrypt, scrypt, pbkdf2 and others (default argon2id).
+      algorithm: ""
+      # Argon2 iterations (default 3).
+      # @schema type:[null,integer]
+      time: null
+      # Argon2 memory in KiB (default 65536).
+      # @schema type:[null,integer]
+      memory: null
+      # Argon2 parallelism (default 4).
+      # @schema type:[null,integer]
+      threads: null
+    concurrency:
+      # Hashes that run at once (default: one per CPU the process may use).
+      # @schema type:[null,integer]
+      maxOperations: null
+      # Bytes shared by every running hash (default: derived from the memory limit).
+      # @schema type:[null,integer]
+      memoryBudget: null
+      # How long a hash waits for a slot before it fails, such as 5s.
+      maxWait: ""
+  schema:
+    # Cached JSON schemas (default 1000).
+    # @schema type:[null,integer]
+    lruCacheSize: null
+    # Base URL of the built-in schemas.
+    builtinPublicBase: ""
+    # How long resolving a schema may take, such as 10s.
+    resolveTimeout: ""
+  keys:
+    # Cached entries of each key cache (default 1000).
+    # @schema type:[null,integer]
+    crypterLruCacheSize: null
+    # @schema type:[null,integer]
+    signingKeyLruCacheSize: null
+    # @schema type:[null,integer]
+    publicSigningKeyLruCacheSize: null
+  # The hardened client for fetches of URLs a user can supply.
+  httpclient:
+    # Largest body it reads, in bytes (default 1048576).
+    # @schema type:[null,integer]
+    maxBodySize: null
+    # Request timeout, such as 10s (default 10s).
+    timeout: ""
+    # Redirects it follows (default 5).
+    # @schema type:[null,integer]
+    maxRedirects: null
+    # Allow a redirect from HTTPS to HTTP (default false).
+    # @schema type:[null,boolean]
+    allowHttpsDowngrade: null
+    # Address ranges it refuses (default: private, loopback and link-local ranges).
+    denyList: []
+    # Address ranges it allows despite the deny list (default: none).
+    allowList: []
+  origins:
+    # Hosts that several projects share, by host name, each with a pattern.
+    sharedHosts: {}
+  jobs:
+    # Workers that run background jobs (default 1).
+    # @schema type:[null,integer]
+    concurrency: null
+    # How often a worker looks for work, such as 1s (default 1s).
+    pollInterval: ""
+    # Jobs taken per poll (default 1).
+    # @schema type:[null,integer]
+    takeBatchSize: null
+    # How long a worker holds a job before another may take it (default 30s).
+    leaseDuration: ""
+    # How often a worker renews its lease (default 10s).
+    heartbeatInterval: ""
+    # Attempts before a job is given up (default 5).
+    # @schema type:[null,integer]
+    maxAttempts: null
+    # Longest wait between attempts (default 1h).
+    backoffCap: ""
+    # How long finished jobs are kept (default 168h).
+    retain: ""
+    # Who takes leases (default engine).
+    leaseBy: ""
+    # Secret that authorizes the job trigger endpoint, from an existing Secret.
+    triggerSecretRef:
+      name: ""
+      key: "trigger-secret"
+  events:
+    request:
+      # How long the request log waits before it flushes (default 0).
+      flushWait: ""
+    retention:
+      # Delete events older than window (default true).
+      # @schema type:[null,boolean]
+      enabled: null
+      # Age after which events are deleted (default 720h).
+      window: ""
+      # How often the deletion runs (default 1h).
+      interval: ""
+      # Secret that authorizes the retention trigger endpoint, from an existing Secret.
+      triggerSecretRef:
+        name: ""
+        key: "trigger-secret"
+    export:
+      # Export events to the audit shipper (default false).
+      # @schema type:[null,boolean]
+      enabled: null
+      # How often events are exported (default 5s).
+      interval: ""
+    policy:
+      # Which policy decisions are recorded as events: deny or all (default deny).
+      decisions: ""
+  servicePing:
+    # Report the version and database dialect to the product analytics (default false).
+    # @schema type:[null,boolean]
+    enabled: null
+    vercelEndpoint: ""
+    mixpanelEndpoint: ""
+    # How often it reports (default 24h).
+    interval: ""
+    # Mixpanel token, from an existing Secret.
+    mixpanelTokenRef:
+      name: ""
+      key: "mixpanel-token"
+  instrumentation:
+    # Name that spans and logs carry (default Zitadel).
+    serviceName: ""
+    # How long the exporters wait before they flush when idle.
+    idleFlush: ""
+    trace:
+      # Fraction of requests that are traced, 0 to 1 (default 1).
+      # @schema type:[null,number]
+      fraction: null
+      # Trust the sampling decision of an incoming trace (default false).
+      # @schema type:[null,boolean]
+      trustRemoteSpans: null
   # Any other server setting, in the server's own snake_case keys (see
   # docs/operations/nextgen.example.yaml). It is merged over everything above.
   # The database connection is not set here: the chart passes it through the

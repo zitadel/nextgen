@@ -151,6 +151,9 @@ spec:
           {{- end }}
           env:
             {{- include "zitadel.platformEnv" . | nindent 12 }}
+            {{- with (include "zitadel.secretRefEnv" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- include "zitadel.dsnEnv" . | nindent 12 }}
             {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
             - name: PGPASSWORD

@@ -463,9 +463,52 @@ not written, so the server's own default applies.
 {{- if not (kindIs "invalid" $z.personalAccessTokens.enabled) }}{{ $_ := set $config "personal_access_tokens" (dict "enabled" $z.personalAccessTokens.enabled) }}{{ end -}}
 {{- if not (kindIs "invalid" $z.mcp.enabled) }}{{ $_ := set $config "mcp" (dict "enabled" $z.mcp.enabled) }}{{ end -}}
 {{- if not (kindIs "invalid" $z.consoleAnalytics.enabled) }}{{ $_ := set $config "console" (dict "analytics" (dict "enabled" $z.consoleAnalytics.enabled)) }}{{ end -}}
-{{- $session := dict -}}
-{{- with $z.session.defaultTtl }}{{ $_ := set $session "default_ttl" . }}{{ end -}}
-{{- with $z.session.maxTtl }}{{ $_ := set $session "max_ttl" . }}{{ end -}}
-{{- if $session }}{{ $_ := set $config "session" $session }}{{ end -}}
+{{- range $key := list "session" "passwordHasher" "schema" "keys" "httpclient" "origins" "jobs" "events" "servicePing" }}
+{{- $c := include "zitadel.compact" (get $z $key) | fromJson }}
+{{- if hasKey $c "v" }}{{ $_ := set $config ($key | snakecase) (get $c "v") }}{{ end }}
+{{- end }}
+{{- $inst := include "zitadel.compact" (dict "serviceName" $z.instrumentation.serviceName "idleFlush" $z.instrumentation.idleFlush "trace" $z.instrumentation.trace "log" (omit $z.logging "level" "format")) | fromJson }}
+{{- if hasKey $inst "v" }}{{ $_ := set $config "instrumentation" (get $inst "v") }}{{ end }}
 {{- toYaml (mustMergeOverwrite $config (deepCopy $z.config)) }}
+{{- end }}
+
+{{/*
+Compact a value for the config file: a map keeps only its set keys, written in
+snake_case (a key ending in Ref is left out); null, an empty string, an empty
+list and an empty map count as unset. The result is {"v": value}, or {} when
+nothing is set.
+*/}}
+{{- define "zitadel.compact" -}}
+{{- $v := . -}}
+{{- if kindIs "map" $v }}
+{{- $out := dict }}
+{{- range $k, $x := $v }}
+{{- if not (hasSuffix "Ref" $k) }}
+{{- $c := include "zitadel.compact" $x | fromJson }}
+{{- if hasKey $c "v" }}{{ $_ := set $out ($k | snakecase) (get $c "v") }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if $out }}{{ dict "v" $out | toJson }}{{ else }}{}{{ end }}
+{{- else if or (kindIs "slice" $v) (kindIs "string" $v) }}
+{{- if $v }}{{ dict "v" $v | toJson }}{{ else }}{}{{ end }}
+{{- else if kindIs "invalid" $v }}{}
+{{- else }}{{ dict "v" $v | toJson }}
+{{- end }}
+{{- end }}
+
+{{/*
+Environment variables for the secrets the server reads from the environment,
+each from an existing Secret: a setting stays out of the ConfigMap.
+*/}}
+{{- define "zitadel.secretRefEnv" -}}
+{{- $z := .Values.zitadel -}}
+{{- range $item := list (dict "env" "NEXTGEN_JOBS_TRIGGER_SECRET" "ref" $z.jobs.triggerSecretRef) (dict "env" "NEXTGEN_EVENTS_RETENTION_TRIGGER_SECRET" "ref" $z.events.retention.triggerSecretRef) (dict "env" "NEXTGEN_SERVICE_PING_MIXPANEL_TOKEN" "ref" $z.servicePing.mixpanelTokenRef) }}
+{{- if $item.ref.name }}
+- name: {{ $item.env }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $item.ref.name }}
+      key: {{ $item.ref.key }}
+{{- end }}
+{{- end }}
 {{- end }}

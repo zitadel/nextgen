@@ -50,6 +50,23 @@ func TestConfigMapMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "named-server-settings",
+			setValues: map[string]string{
+				"zitadel.jobs.maxAttempts":               "3",
+				"zitadel.httpclient.allowHttpsDowngrade": "true",
+				"zitadel.session.gc.enabled":             "false",
+				"zitadel.passwordHasher.hasher.memory":   "32768",
+			},
+			zitadel: &assert.ConfigMapAssertion{
+				Data: assert.Matching[map[string]string](gomega.And(
+					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("max_attempts: 3")),
+					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("allow_https_downgrade: true")),
+					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("memory: 32768")),
+					gomega.HaveKeyWithValue("nextgen.yaml", gomega.ContainSubstring("enabled: false")),
+				)),
+			},
+		},
+		{
 			name: "common-labels",
 			setValues: map[string]string{
 				"commonLabels.team": "platform",

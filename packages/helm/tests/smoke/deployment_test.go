@@ -864,6 +864,36 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "secret-refs-as-env",
+			setValues: map[string]string{
+				"zitadel.jobs.triggerSecretRef.name":        "job-secret",
+				"zitadel.servicePing.mixpanelTokenRef.name": "mixpanel",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Name: assert.Some("zitadel"),
+									Env: assert.Matching[[]assert.EnvVarAssertion](gomega.And(
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_JOBS_TRIGGER_SECRET")),
+											gomega.HaveField("ValueFrom.SecretKeyRef.Name", gomega.Equal("job-secret")),
+										)),
+										gomega.ContainElement(gomega.And(
+											gomega.HaveField("Name", gomega.Equal("NEXTGEN_SERVICE_PING_MIXPANEL_TOKEN")),
+											gomega.HaveField("ValueFrom.SecretKeyRef.Name", gomega.Equal("mixpanel")),
+										)),
+									)),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "postgres-dsn-ref",
 			setValues: map[string]string{
 				"zitadel.database.host":        "",
