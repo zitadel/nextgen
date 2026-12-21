@@ -3775,7 +3775,7 @@
     {
       "id": "project create",
       "group": "Project settings",
-      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nWith ZITADEL_TOKEN set to a personal access token that holds project.write, the project is created as its owner and belongs to their personal team at once; the token goes only to a server named with --server, or to the cloud. Without it, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
       "args": [],
       "flags": [
         {
@@ -3829,6 +3829,11 @@
           "type": "boolean"
         },
         {
+          "name": "anonymous",
+          "description": "Create the project with no owner, to claim it later, instead of as you with ZITADEL_TOKEN or the sign-in login kept.",
+          "type": "boolean"
+        },
+        {
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
@@ -3848,8 +3853,8 @@
           "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
         },
         {
-          "command": "project create --origin http://localhost:3000 --json",
-          "description": "With ZITADEL_TOKEN set to a personal access token that holds project.write, the project belongs to its owner's personal team at once:"
+          "command": "project create --origin http://localhost:3000 --anonymous",
+          "description": "Create the project with no owner, to claim it later, even when you are signed in:"
         }
       ]
     },

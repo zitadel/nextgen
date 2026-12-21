@@ -33,7 +33,7 @@ import { FileExistsError } from "@/lib/zitadel";
 import { CommandGroups } from "@/cli/commands/groups";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { type Admitted, BaseCommand, type CommandResult, nonBlankString } from "@/cli/core";
-import { explicitPersonToken } from "@/cli/core/credentials";
+import { type PersonToken, personTokenAt } from "@/cli/core/credentials";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { reads, type Refused } from "@/cli/core/flags";
 import { Previewable } from "@/cli/core/previewable";
@@ -55,38 +55,42 @@ const ORIGIN = {
   },
 } as const satisfies Refused<string>;
 
-/** How a create is refused whose `ZITADEL_TOKEN` the server does not take. */
+/** How a create is refused whose person's token the server does not take. */
 const OWNER_TOKEN_REJECTED_REFUSAL = {
   code: "E_AUTH",
-  message: "{server} did not accept ZITADEL_TOKEN, so no project was created",
-  hint: "ZITADEL_TOKEN must be a personal access token, or an access token, that {server} issued and that has not expired or been revoked. Set it to one, or unset it to create the project with no owner and claim it later.",
-  details: { server: "{server}" },
+  message: "{server} did not accept {credential}, so no project was created",
+  hint: "The project is created as you with ZITADEL_TOKEN, else with your `zitadel login` sign-in. Set ZITADEL_TOKEN to a personal access token {server} issued, or sign in again with `zitadel login` in a terminal; pass --anonymous to create the project with no owner and claim it later.",
+  details: { server: "{server}", credential: "{credential}" },
+  next: ["{retry}"],
 } as const satisfies Refusal;
 
-/** How a create is refused whose `ZITADEL_TOKEN` lacks the scope that creates a project. */
+/** How a create is refused whose person's token lacks the scope that creates a project. */
 const OWNER_SCOPE_REFUSAL = {
   code: "E_AUTH",
-  message: "ZITADEL_TOKEN does not hold the project.write scope, so {server} created no project",
-  hint: "Set ZITADEL_TOKEN to a personal access token that holds it, as `zitadel personal-access-token create --name <name> --scope project.write` creates, or unset it to create the project with no owner and claim it later.",
-  details: { server: "{server}", scope: "project.write" },
+  message: "{credential} does not hold the project.write scope, so {server} created no project",
+  hint: "Pass --anonymous to create the project with no owner and claim it later, or set ZITADEL_TOKEN to a personal access token that holds project.write, as `zitadel personal-access-token create --name <name> --scope project.write` creates.",
+  details: { server: "{server}", credential: "{credential}", scope: "project.write" },
+  next: ["{retry}"],
 } as const satisfies Refusal;
 
-/** How a create is refused whose `ZITADEL_TOKEN` names a person with no personal team yet. */
+/** How a create is refused whose person has no personal team yet. */
 const OWNER_WITHOUT_TEAM_REFUSAL = {
   code: "E_AUTH",
   message:
-    "The person ZITADEL_TOKEN belongs to has no personal team on {server} yet, so no project was created",
-  hint: "A project created with ZITADEL_TOKEN belongs to its owner's personal team, which their next sign-in to {server} provisions. Sign in to its console once, then run the command again, or unset ZITADEL_TOKEN to create the project with no owner and claim it later.",
-  details: { server: "{server}" },
+    "The person {credential} belongs to has no personal team on {server} yet, so no project was created",
+  hint: "A project created as a person belongs to their personal team, which their next sign-in to {server}'s console provisions. Sign in to it once, then run the command again, or pass --anonymous to create the project with no owner and claim it later.",
+  details: { server: "{server}", credential: "{credential}" },
+  next: ["{retry}"],
 } as const satisfies Refusal;
 
-/** How a create is refused whose `ZITADEL_TOKEN` names a person whose personal team is not active. */
+/** How a create is refused whose person's personal team is not active. */
 const OWNER_TEAM_INACTIVE_REFUSAL = {
   code: "E_AUTH",
   message:
-    "The personal team of the person ZITADEL_TOKEN belongs to is not active on {server}, so no project was created",
-  hint: "A project created with ZITADEL_TOKEN belongs to its owner's personal team. Their membership in it was removed, suspended or never accepted, and signing in again does not restore it: ask an administrator of {server}, or unset ZITADEL_TOKEN to create the project with no owner and claim it later.",
-  details: { server: "{server}" },
+    "The personal team of the person {credential} belongs to is not active on {server}, so no project was created",
+  hint: "A project created as a person belongs to their personal team. Their membership in it was removed, suspended or never accepted, and signing in again does not restore it: ask an administrator of {server}, or pass --anonymous to create the project with no owner and claim it later.",
+  details: { server: "{server}", credential: "{credential}" },
+  next: ["{retry}"],
 } as const satisfies Refusal;
 
 /** How a folder that already holds a project is refused. */
@@ -138,7 +142,7 @@ const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"] as 
  */
 export default class ProjectCreate extends Telemetered(Previewable(ServerCommand(BaseCommand))) {
   static override description =
-    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nWith ZITADEL_TOKEN set to a personal access token that holds project.write, the project is created as its owner and belongs to their personal team at once; the token goes only to a server named with --server, or to the cloud. Without it, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.";
+    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 1;
 
@@ -147,8 +151,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     "<%= config.bin %> project create --name shop --origin http://localhost:5173 --preset passkey-first --server local",
     {
       description:
-        "With ZITADEL_TOKEN set to a personal access token that holds project.write, the project belongs to its owner's personal team at once:",
-      command: "<%= config.bin %> project create --origin http://localhost:3000 --json",
+        "Create the project with no owner, to claim it later, even when you are signed in:",
+      command: "<%= config.bin %> project create --origin http://localhost:3000 --anonymous",
     },
   ];
   static override flags = relatedFlags(
@@ -180,6 +184,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         description:
           "Replace the ZITADEL_ values the env files already hold, which name another project.",
       }),
+      anonymous: Flags.boolean({
+        description:
+          "Create the project with no owner, to claim it later, instead of as you with ZITADEL_TOKEN or the sign-in login kept.",
+      }),
     },
     { origin: { required: true } },
   );
@@ -195,7 +203,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   protected async preview({ flags }: Admitted<typeof ProjectCreate>): Promise<CommandResult> {
     const project = Project.at(this.folder);
     await this.refuseLinked(project);
-    this.ownerToken();
+    await this.ownerToken(flags.anonymous);
     await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
@@ -231,12 +239,12 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const project = Project.at(this.folder);
     const server = this.meta.source ?? "";
     await this.refuseLinked(project);
-    const token = this.ownerToken();
+    const owner = await this.ownerToken(flags.anonymous);
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
 
     const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, server);
-    const created = await this.projects(baseUrl, token)
+    const created = await this.projects(baseUrl, owner?.token)
       .create({
         name: this.nameOf(flags),
         origins: flags.origin.map((pattern) => {
@@ -244,8 +252,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         }),
         seed_defaults: false,
       })
-      .catch((error: unknown) => {
-        throw token === undefined ? error : this.refusedAsOwner(error, server);
+      .catch(async (error: unknown) => {
+        throw owner === undefined ? error : await this.refusedAsOwner(error, server, owner);
       });
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
 
@@ -317,17 +325,26 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
 
   /**
    * The person's token the project is created with, so that their personal
-   * team owns it from the start: `ZITADEL_TOKEN`, and never the sign-in
-   * `zitadel login` kept, which would turn the anonymous create a person
-   * relies on into one that needs `project.write`. The run's server is
-   * `--server` or the cloud, which both take the token.
+   * team owns it from the start: the shared rule every command that acts as
+   * you follows, `ZITADEL_TOKEN` else the sign-in `zitadel login` kept
+   * ({@link personTokenAt}). The run's server is `--server` or the cloud,
+   * which both take `ZITADEL_TOKEN`.
    *
+   * @param anonymous - Whether `--anonymous` asked for no owner.
    * @returns The token, or undefined to create the project with no owner.
-   * @throws {ZitadelError} `E_CREDENTIAL_MISSING` when the token is held back from the server.
+   * @throws {ZitadelError} `E_CREDENTIAL_MISSING` when `ZITADEL_TOKEN` is held
+   *   back from the server and nobody signed in there.
    */
-  private ownerToken(): string | undefined {
+  private async ownerToken(anonymous: boolean): Promise<PersonToken | undefined> {
+    if (anonymous) {
+      return undefined;
+    }
     const server = this.meta.source ?? "";
-    return explicitPersonToken(this.env, server, this.meta.serverFlag ? "--server" : undefined);
+    return personTokenAt(server, this.meta.serverFlag ? "--server" : undefined, {
+      env: this.env,
+      signal: this.signal,
+      dryRun: this.meta.dryRun,
+    });
   }
 
   /**
@@ -349,30 +366,42 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   }
 
   /**
-   * A create the server refused as the person `ZITADEL_TOKEN` names, as the
-   * refusal that says what about the token or its owner is missing; any
-   * other failure as it is.
+   * A create the server refused as the person, as the refusal that says what
+   * about the credential or its owner is missing, offering the same run with
+   * `--anonymous`; any other failure as it is.
    *
    * @param error - What the create failed with.
    * @param server - The server it was sent to.
+   * @param owner - The person's token the create was sent with.
    * @returns The error to end the run with.
    */
-  private refusedAsOwner(error: unknown, server: string): unknown {
-    if (error instanceof UnauthorizedError) {
-      return refusalError(OWNER_TOKEN_REJECTED_REFUSAL, { server });
-    }
-    if (!(error instanceof BackendError) || error.status !== 403) {
+  private async refusedAsOwner(
+    error: unknown,
+    server: string,
+    owner: PersonToken,
+  ): Promise<unknown> {
+    const forbidden = error instanceof BackendError && error.status === 403;
+    const code = forbidden ? error.serverCode : undefined;
+    if (
+      !(error instanceof UnauthorizedError) &&
+      code !== "auth.scope_insufficient" &&
+      code !== "claim.no_personal_team" &&
+      code !== "claim.personal_team_not_active"
+    ) {
       return error;
     }
-    switch (error.serverCode) {
+    const credential = owner.via === "ZITADEL_TOKEN" ? "ZITADEL_TOKEN" : "your sign-in";
+    const retry = await this.again("project:create", { with: { anonymous: true } });
+    if (error instanceof UnauthorizedError) {
+      return refusalError(OWNER_TOKEN_REJECTED_REFUSAL, { server, credential }, { retry });
+    }
+    switch (code) {
       case "auth.scope_insufficient":
-        return refusalError(OWNER_SCOPE_REFUSAL, { server });
+        return refusalError(OWNER_SCOPE_REFUSAL, { server, credential }, { retry });
       case "claim.no_personal_team":
-        return refusalError(OWNER_WITHOUT_TEAM_REFUSAL, { server });
-      case "claim.personal_team_not_active":
-        return refusalError(OWNER_TEAM_INACTIVE_REFUSAL, { server });
+        return refusalError(OWNER_WITHOUT_TEAM_REFUSAL, { server, credential }, { retry });
       default:
-        return error;
+        return refusalError(OWNER_TEAM_INACTIVE_REFUSAL, { server, credential }, { retry });
     }
   }
 

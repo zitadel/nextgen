@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { explicitPersonToken, givenPersonToken } from "@/cli/core/credentials";
+import { givenPersonToken, personTokenAt } from "@/cli/core/credentials";
 import { Environment } from "@/lib/environment";
 import { ZitadelError } from "@/lib/errors";
-import { thrownBy } from "@tests/helpers/thrown-value";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { aSignIn } from "@tests/helpers/sign-in";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 describe("givenPersonToken", () => {
   const env = { ZITADEL_TOKEN: " zpat_given " };
@@ -33,24 +38,53 @@ describe("givenPersonToken", () => {
   });
 });
 
-describe("explicitPersonToken", () => {
+describe("personTokenAt", () => {
   const SERVER = "https://evil.example";
-  const env = { ZITADEL_TOKEN: "zpat_given" };
+  /** A config directory nobody signed in from. */
+  const NO_CONFIG = { XDG_CONFIG_HOME: join(tmpdir(), "person-token-none", String(process.pid)) };
+
+  /**
+   * The person's token for a run with `env`.
+   *
+   * @param env - The process environment.
+   * @param source - Where the server came from.
+   * @returns What {@link personTokenAt} answers.
+   */
+  function tokenFor(env: NodeJS.ProcessEnv, source: string | undefined) {
+    return personTokenAt(SERVER, source, { env, signal: new AbortController().signal });
+  }
 
   it.each([
     ["the default server", undefined],
     ["a server --server names", "--server"],
-  ])("gives ZITADEL_TOKEN for %s", (_case, source) => {
-    expect(explicitPersonToken(env, SERVER, source)).toBe("zpat_given");
+  ])("gives ZITADEL_TOKEN for %s", async (_case, source) => {
+    await expect(tokenFor({ ...NO_CONFIG, ZITADEL_TOKEN: "zpat_given" }, source)).resolves.toEqual({
+      token: "zpat_given",
+      via: "ZITADEL_TOKEN",
+    });
   });
 
-  it("gives nothing when ZITADEL_TOKEN is unset", () => {
-    expect(explicitPersonToken({}, SERVER, ".env.development.local")).toBeUndefined();
+  it("gives the sign-in zitadel login kept when ZITADEL_TOKEN is unset", async () => {
+    const configHome = await mkdtemp(join(tmpdir(), "person-token-"));
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: configHome }) ?? configHome;
+    await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());
+
+    await expect(tokenFor({ XDG_CONFIG_HOME: configHome }, "--server")).resolves.toEqual({
+      token: "person_1",
+      via: "sign-in",
+    });
   });
 
-  it("refuses a token held back from a server only a folder file names, rather than give nothing", () => {
-    const refusal = thrownBy(() => {
-      return explicitPersonToken(env, SERVER, ".env.development.local");
+  it("gives nothing when ZITADEL_TOKEN is unset and nobody signed in", async () => {
+    await expect(tokenFor(NO_CONFIG, ".env.development.local")).resolves.toBeUndefined();
+  });
+
+  it("refuses a token held back from a server only a folder file names, rather than give nothing", async () => {
+    const refusal = await tokenFor(
+      { ...NO_CONFIG, ZITADEL_TOKEN: "zpat_given" },
+      ".env.development.local",
+    ).catch((error: unknown) => {
+      return error;
     });
 
     expect(refusal).toBeInstanceOf(ZitadelError);

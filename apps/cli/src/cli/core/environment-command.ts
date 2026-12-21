@@ -5,14 +5,8 @@ import { DefaultProject } from "@/lib/default-project";
 import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
-import { SignIn } from "@/lib/sign-in";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
-import {
-  CREDENTIALS,
-  type CredentialKind,
-  givenPersonToken,
-  refuseGivenTokenTo,
-} from "./credentials";
+import { CREDENTIALS, type CredentialKind, personTokenAt } from "./credentials";
 import { EFFECT } from "./effect";
 import { environmentFlags } from "./environment-flags";
 import { byName } from "@/lib/names";
@@ -430,21 +424,12 @@ export abstract class EnvironmentCommand extends BaseCommand {
    * @throws {ZitadelError} When `ZITADEL_TOKEN` was held back and nobody signed in there.
    */
   protected async personToken(server: string, source?: string): Promise<string | undefined> {
-    const given = givenPersonToken(this.env, source);
-    if (given.token !== undefined) {
-      return given.token;
-    }
-    const signIn = SignIn.findAt(server, { env: this.env, signal: this.signal });
-    const token =
-      signIn === undefined
-        ? undefined
-        : this.meta.dryRun
-          ? (await signIn.stored())?.access_token
-          : await signIn.accessToken();
-    if (token === undefined && given.withheld && source !== undefined) {
-      refuseGivenTokenTo(server, source);
-    }
-    return token;
+    const found = await personTokenAt(server, source, {
+      env: this.env,
+      signal: this.signal,
+      dryRun: this.meta.dryRun,
+    });
+    return found?.token;
   }
 }
 

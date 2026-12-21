@@ -193,8 +193,8 @@ connected to it always reads the ones that match the server.
   names a server, these commands use the server `zitadel project use` chose,
   else the cloud; every other command that acts as you uses the cloud. Some operations take only a project secret (claim, `queryProjects`):
   as the person they fail with `E_AUTH`, and signing in again does not help.
-  `project create` acts as the person with `ZITADEL_TOKEN` alone, never the
-  sign-in (see *Creating a project*).
+  `project create` acts as the person the same way, unless `--anonymous`
+  asks for a project with no owner (see *Creating a project*).
   `zitadel login` needs a browser: a person runs it in a terminal, and you
   never do. Telemetry's `credential` dimension says `person` for such a run.
 - **The project chosen with `zitadel project use`.** `zitadel project use
@@ -945,11 +945,11 @@ never the secret: keep it that way, and never read `.zitadel/secret` or the
 `.env*` files into the conversation. `--public-prefix` (`NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `VITE_` or `PUBLIC_`) also writes the project id and the
 publishable key under the names the framework exposes to browser code. It
-refuses a folder that already holds a project. With `ZITADEL_TOKEN` set, the
-token's owner's personal team owns the project at once (`data.team_id`);
-otherwise, on a local server that hosts the platform, it attaches the project
-to the local admin's team (`data.team_id`). Either way there is nothing to
-claim.
+refuses a folder that already holds a project. It creates the project as you,
+with `ZITADEL_TOKEN` else the `zitadel login` sign-in, so your personal team
+owns it at once (`data.team_id`). With neither, or with `--anonymous`, on a
+local server that hosts the platform, it attaches the project to the local
+admin's team (`data.team_id`). Either way there is nothing to claim.
 
 The project serves no sign-in until its first `deploy` publishes `.zitadel/`.
 Commit first: a release records the commit it was built from and `deploy`
@@ -1393,20 +1393,22 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
   sign-in is refused until you run the `deploy` in `data.next_commands`, then
   `claim` to keep the project.
-- With `ZITADEL_TOKEN` set to a personal access token that holds
-  `project.write`, the project is created as the token's owner: their
-  personal team owns it from the start, `data.team_id` names it, it is
-  recorded in `.zitadel/secret`, and no `claim` is suggested. The token goes
-  only to the server `--server` names, or to the cloud. Only `ZITADEL_TOKEN`
-  does this: a sign-in `zitadel login` kept is not used, so without the
-  variable the project is created with no owner, as before. A token the
-  server refuses fails the run with `E_AUTH` before anything is created, each
-  with its own message: a token it does not accept, one without
-  `project.write`, an owner with no personal team yet (their next sign-in
-  makes one), or an owner whose personal team is not active. Unset
-  `ZITADEL_TOKEN` to create the project with no owner instead.
-- Without `ZITADEL_TOKEN`, on a local server that `zitadel start` started in
-  this directory or a parent, the project is attached to the local admin's team:
+- The project is created as you, as every command that acts as you is:
+  with `ZITADEL_TOKEN`, else with the sign-in `zitadel login` kept for the
+  server. `ZITADEL_TOKEN` goes only to the server `--server` names, or to the
+  cloud. Your personal team owns the project from the start, `data.team_id`
+  names it, it is recorded in `.zitadel/secret`, and no `claim` is
+  suggested. The credential needs `project.write`: the sign-in's consent page
+  ticks only reads, so a person ticks it there, or uses a personal access
+  token that holds it. A credential the server refuses fails the run with
+  `E_AUTH` before anything is created, each with its own message: one it does
+  not accept, one without `project.write`, an owner with no personal team yet
+  (their next sign-in makes one), or an owner whose personal team is not
+  active. Each offers the same command with `--anonymous`.
+- `--anonymous`, or a run with neither `ZITADEL_TOKEN` nor a sign-in, creates
+  the project with no owner, to claim later: use it when the project is for
+  someone else to claim. On a local server that `zitadel start` started in
+  this directory or a parent, such a project is attached to the local admin's team:
   `data.team_id` names the team and no `claim` is suggested. Without that
   admin, or when attaching fails, the project is still created, a warning
   says why, and `claim` stays the way to own it.
@@ -1442,8 +1444,10 @@ The worked setup for an app is
 
 ## Claiming a project
 
-A project on a hosted server stays temporary until a person claims it, within
-14 days of `project create`. Claiming signs that person in with their own Zitadel
+A project created with no owner (`project create --anonymous`, or with
+neither `ZITADEL_TOKEN` nor a sign-in) on a hosted server stays temporary
+until a person claims it, within 14 days of `project create`; one created as
+you is yours already. Claiming signs that person in with their own Zitadel
 account in a browser, so it is their step: hand them the link, and never open
 it yourself. Plain `claim` waits for the browser step and prints nothing on
 stdout until it ends, so run `claim --no-wait --non-interactive --json`

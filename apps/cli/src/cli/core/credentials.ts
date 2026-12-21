@@ -1,4 +1,5 @@
 import { Environment, type EnvironmentKey } from "@/lib/environment";
+import { SignIn } from "@/lib/sign-in";
 
 import { type Refusal, refusalError } from "./refusal";
 
@@ -81,29 +82,47 @@ export function refuseGivenTokenTo(server: string, source: string): never {
   throw refusalError(GIVEN_TOKEN_NOT_FOR_A_FOLDER_SERVER_REFUSAL, { server, source });
 }
 
+/** A person's token, and where it came from. */
+export interface PersonToken {
+  /** The token. */
+  token: string;
+  /** `ZITADEL_TOKEN`, or the sign-in `zitadel login` kept. */
+  via: "ZITADEL_TOKEN" | "sign-in";
+}
+
 /**
- * The token a run was given in `ZITADEL_TOKEN`, for a command that acts as
- * the person only when it is given one, and as nobody otherwise:
- * `project create`, whose project the person's team then owns. The sign-in
- * `zitadel login` kept is not read, so a person who signed in once does not
- * turn every later anonymous create into theirs. A token held back from a
- * server only a file in the folder names is refused, never replaced by
- * acting as nobody, so a run never quietly does less than it was asked.
+ * The person's token at `server`: `ZITADEL_TOKEN`, else the sign-in
+ * `zitadel login` kept. `ZITADEL_TOKEN` goes only to a server named on the
+ * command line, in the process environment or with `zitadel project use`,
+ * never to one only a file in the folder names; the sign-in is kept per
+ * server and goes to its own. A dry run sends nothing, so it takes the
+ * sign-in's token as it was stored rather than refresh it; a machine with no
+ * config directory has nobody signed in.
  *
- * @param env - The process environment.
- * @param server - The server.
- * @param source - Where the server came from; undefined when nothing named it (the cloud).
- * @returns The token, or undefined when none was given.
- * @throws {ZitadelError} `E_CREDENTIAL_MISSING` when one was given but held back.
+ * @param server - The server, as the environment names it.
+ * @param source - Where the server came from; undefined when nothing named it.
+ * @param run - The run's environment, abort signal and whether it is a dry run.
+ * @returns The token, or undefined when there is neither.
+ * @throws {ZitadelError} When `ZITADEL_TOKEN` was held back and nobody signed in there.
  */
-export function explicitPersonToken(
-  env: NodeJS.ProcessEnv,
+export async function personTokenAt(
   server: string,
   source: string | undefined,
-): string | undefined {
-  const given = givenPersonToken(env, source);
-  if (given.withheld && source !== undefined) {
+  run: { env: NodeJS.ProcessEnv; signal: AbortSignal; dryRun?: boolean },
+): Promise<PersonToken | undefined> {
+  const given = givenPersonToken(run.env, source);
+  if (given.token !== undefined) {
+    return { token: given.token, via: "ZITADEL_TOKEN" };
+  }
+  const signIn = SignIn.findAt(server, { env: run.env, signal: run.signal });
+  const token =
+    signIn === undefined
+      ? undefined
+      : run.dryRun === true
+        ? (await signIn.stored())?.access_token
+        : await signIn.accessToken();
+  if (token === undefined && given.withheld && source !== undefined) {
     refuseGivenTokenTo(server, source);
   }
-  return given.token;
+  return token === undefined ? undefined : { token, via: "sign-in" };
 }

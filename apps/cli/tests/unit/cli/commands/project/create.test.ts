@@ -876,7 +876,56 @@ describe("project create", () => {
     );
   });
 
-  describe("without ZITADEL_TOKEN", () => {
+  describe("with a sign-in zitadel login kept", () => {
+    it("creates the project with the sign-in", async ({ dir, other, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(authorizations).toEqual(["Bearer person_1"]);
+    });
+
+    it("answers the personal team that owns the project", async ({ dir, other, server }) => {
+      aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope.data.team_id).toBe(PERSONAL_TEAM);
+    });
+
+    it("prefers ZITADEL_TOKEN to the sign-in", async ({ dir, other, server }) => {
+      const authorizations = aServerCreatingOwnedProjects(server);
+      await aSignInKeptAt(other, SERVER);
+
+      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other, ZITADEL_TOKEN: PERSON_TOKEN });
+
+      expect(authorizations).toEqual([`Bearer ${PERSON_TOKEN}`]);
+    });
+
+    it("says the sign-in lacks the scope, and offers --anonymous", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingOwnedProjects(server, {
+        refusal: { status: 403, code: "auth.scope_insufficient" },
+      });
+      await aSignInKeptAt(other, SERVER);
+
+      const { envelope } = await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_AUTH",
+        message: `your sign-in does not hold the project.write scope, so ${SERVER} created no project`,
+      });
+      expect(JSON.stringify(envelope)).toContain("--anonymous");
+    });
+  });
+
+  describe("with neither", () => {
     it("creates the project with no credential", async ({ dir, server }) => {
       const authorizations = aServerCreatingOwnedProjects(server);
 
@@ -884,8 +933,10 @@ describe("project create", () => {
 
       expect(authorizations).toEqual([null]);
     });
+  });
 
-    it("creates the project with no credential, though a sign-in is kept for the server", async ({
+  describe("with --anonymous", () => {
+    it("creates the project with no credential, though ZITADEL_TOKEN is set and a sign-in kept", async ({
       dir,
       other,
       server,
@@ -893,9 +944,22 @@ describe("project create", () => {
       const authorizations = aServerCreatingOwnedProjects(server);
       await aSignInKeptAt(other, SERVER);
 
-      await createOn(SERVER, dir, [], { XDG_CONFIG_HOME: other });
+      await createOn(SERVER, dir, ["--anonymous"], {
+        XDG_CONFIG_HOME: other,
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
 
       expect(authorizations).toEqual([null]);
+    });
+
+    it("leaves the project to claim", async ({ dir, server }) => {
+      aServerCreatingOwnedProjects(server);
+
+      const { envelope } = await createOn(SERVER, dir, ["--anonymous"], {
+        ZITADEL_TOKEN: PERSON_TOKEN,
+      });
+
+      expect(envelope.data.team_id).toBeUndefined();
     });
   });
 
