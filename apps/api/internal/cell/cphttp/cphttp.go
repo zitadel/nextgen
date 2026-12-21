@@ -9,7 +9,8 @@
 // error envelope's code; any other failure is the platform's fault, which the
 // client never turns into a refusal (internal/AGENTS.md, Errors): it is
 // platform.unavailable, 503 with Retry-After. [Handler] alone serves
-// /_cp/v1/authorize unsigned, for tests and the in-memory transport.
+// /_cp/v1/authorize unsigned, for tests. A platform's built-in cell asks it
+// through [InMemoryTransport], signed as a remote cell asks.
 //
 // A [Client] made [WithCache] keeps the platform's answers as ADR 103 §6
 // says (cache.go), and its calls for the claim, a project's summary and

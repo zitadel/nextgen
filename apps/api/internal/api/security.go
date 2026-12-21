@@ -43,6 +43,10 @@ type SecurityHandler struct {
 	// the path's project (ADR 103 §3). Nil verifies platform credentials
 	// here and lets every check read the platform's rows itself.
 	authority cell.PlatformAuthority
+	// platformIssuer is the `iss` of the platform's access tokens, for a
+	// server that sorts them but has no verifier of its own: a remote cell,
+	// which asks its authority about each one (ADR 103 §5).
+	platformIssuer string
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -77,6 +81,15 @@ func (s *SecurityHandler) WithAccessTokens(verifier service.AccessTokenVerifier,
 	return s
 }
 
+// WithPlatformIssuer names the issuer of the platform's access tokens on a
+// server that takes them without verifying them itself: a remote cell, whose
+// authority verifies each one. A verifier set with [WithAccessTokens] names
+// its own issuer and wins.
+func (s *SecurityHandler) WithPlatformIssuer(issuer string) *SecurityHandler {
+	s.platformIssuer = issuer
+	return s
+}
+
 // WithPersonalAccessTokens lets the API take a personal access token
 // (ADR 095), which verifier checks. Only the platform project's people hold
 // one, so it takes none without a platform project.
@@ -103,7 +116,7 @@ func (s *SecurityHandler) WithLocalPlatformAuthority(pool service.Statementer[se
 // credentialSorter sorts the credentials this handler is sent (ADR 103 §5):
 // the platform project's, and the issuer of the access tokens it takes.
 func (s SecurityHandler) credentialSorter() credentialSorter {
-	sorter := credentialSorter{platformProjectID: s.platformProjectID}
+	sorter := credentialSorter{platformProjectID: s.platformProjectID, platformIssuer: s.platformIssuer}
 	if s.accessTokens != nil {
 		sorter.platformIssuer = s.accessTokens.Issuer()
 	}

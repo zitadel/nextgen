@@ -40,6 +40,8 @@ get:
       $ref: ../../components/responses/bad-request-response.yaml
     '404':
       $ref: errors/listCells-not-found.yaml
+    '421':
+      $ref: ../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -105,6 +107,8 @@ post:
       $ref: errors/createCell-not-found.yaml
     '409':
       $ref: errors/createCell-conflict.yaml
+    '421':
+      $ref: ../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

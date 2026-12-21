@@ -321,6 +321,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -407,6 +410,9 @@
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -489,6 +495,9 @@
           "404": {
             "$ref": "#/components/responses/getUser-not-found",
             "description": "No user has this ID, or `team_id` is set and the user is not an active\nmember of that team.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -580,6 +589,9 @@
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -650,6 +662,9 @@
             "$ref": "#/components/responses/deleteUser-conflict",
             "description": "The user is the last active admin of a project's team\n(`proj.last_owner`). Make another member the team's admin, then retry.\n`details.details.project_ids` names the projects.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -716,6 +731,9 @@
           "404": {
             "$ref": "#/components/responses/revokeUserConsents-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -800,6 +818,9 @@
             "$ref": "#/components/responses/listUserIdentityLinks-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -883,6 +904,9 @@
             "$ref": "#/components/responses/listUserPasskeys-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -962,6 +986,9 @@
           "404": {
             "$ref": "#/components/responses/deleteUserPasskey-not-found",
             "description": "No user, or no passkey of the user, was found for the provided IDs."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1049,6 +1076,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -1141,6 +1171,9 @@
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
@@ -1231,6 +1264,9 @@
           "404": {
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -1323,6 +1359,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -1423,6 +1462,9 @@
             "$ref": "#/components/responses/listUserTeams-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -1502,6 +1544,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1596,6 +1641,9 @@
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -1686,6 +1734,9 @@
           "404": {
             "$ref": "#/components/responses/listMyConsents-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -1746,6 +1797,9 @@
           "403": {
             "$ref": "#/components/responses/revokeMyConsents-forbidden",
             "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1822,6 +1876,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1913,6 +1970,9 @@
           "404": {
             "$ref": "#/components/responses/listMyIdentityLinks-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -1979,6 +2039,9 @@
           },
           "409": {
             "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2070,6 +2133,9 @@
           "404": {
             "$ref": "#/components/responses/listMyPasskeys-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2148,6 +2214,9 @@
             "$ref": "#/components/responses/deleteMyPasskey-conflict",
             "description": "`att.unmet_authentication_requirements`: the passkey is the user's only\none, or the attempt that `auth_attempt_id` names does not prove the\nremoval.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2224,6 +2293,9 @@
           },
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2316,6 +2388,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2399,6 +2474,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -2485,6 +2563,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2583,6 +2664,9 @@
             "$ref": "#/components/responses/createMyPersonalAccessToken-forbidden",
             "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: sign in again,\nthen repeat the request. The `reason` in the error's details says\nwhy: `sign_in_too_old`, the session's last sign-in is longer ago than\n`max_age_seconds`; or `password_set_after_sign_in`, the session the\ncookie or the access token belongs to signed in before the person's\ncurrent password was set.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-internal-server-error"
           },
@@ -2661,6 +2745,9 @@
             "$ref": "#/components/responses/listMyPersonalAccessTokens-forbidden",
             "description": "The token was not issued with `personal_access_token.read`, or the\ncredential belongs to no person who can hold one.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2729,6 +2816,9 @@
           "404": {
             "$ref": "#/components/responses/revokeMyPersonalAccessToken-not-found",
             "description": "The caller has no personal access token with this ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2835,6 +2925,9 @@
             "$ref": "#/components/responses/listMyProjects-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ncustomer project, not to the platform project.\n\n`auth.scope_insufficient`: the token was not issued with `project.read`.\nAsk the person for it.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -2903,6 +2996,9 @@
           "404": {
             "$ref": "#/components/responses/listPlatformAdmins-not-found",
             "description": "The deployment has no platform project."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2989,6 +3085,9 @@
             "$ref": "#/components/responses/createPlatformAdmin-conflict",
             "description": "The user is not active."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3052,6 +3151,9 @@
           "409": {
             "$ref": "#/components/responses/deletePlatformAdmin-conflict",
             "description": "Configuration names this platform admin."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3119,6 +3221,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listCells-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3194,6 +3299,9 @@
           "409": {
             "$ref": "#/components/responses/createCell-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3268,6 +3376,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getPlatformTeamRole-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3356,6 +3467,9 @@
           "409": {
             "$ref": "#/components/responses/setPlatformTeamRole-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3425,6 +3539,9 @@
           },
           "409": {
             "$ref": "#/components/responses/deletePlatformTeamRole-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3516,6 +3633,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3602,6 +3722,9 @@
           "403": {
             "$ref": "#/components/responses/listMySessions-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `session.read`.\nAsk the person for it.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3692,6 +3815,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listMyTeams-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3785,6 +3911,9 @@
           "409": {
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
@@ -3921,6 +4050,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
@@ -4070,6 +4202,9 @@
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
@@ -4166,6 +4301,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -4235,6 +4373,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getAuthAttempt-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -4318,6 +4459,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -4409,6 +4553,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -4504,6 +4651,9 @@
             "$ref": "#/components/responses/createAuthAttemptHandoff-conflict",
             "description": "The attempt is not complete (`att.not_completed`), or its verified\nfactors do not meet the `authentication` policy\n(`att.unmet_authentication_requirements`). Verify another factor, one\nof `required_factors` for the latter, then call again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -4575,6 +4725,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createProject-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -4662,6 +4815,9 @@
           "404": {
             "$ref": "#/components/responses/queryProjects-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -4744,6 +4900,9 @@
             "$ref": "#/components/responses/getProject-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -4825,6 +4984,9 @@
           "404": {
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -4925,6 +5087,9 @@
             "$ref": "#/components/responses/listProjectMembers-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5020,6 +5185,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5137,6 +5305,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests: the client polled too many times in a given amount\nof time. Poll less often.\n",
@@ -5294,6 +5465,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "Too many requests. Completion is rate-limited so a guessed\n`challenge_id` cannot be brute-forced. Wait and retry.\n",
             "content": {
@@ -5361,6 +5535,9 @@
           "404": {
             "$ref": "#/components/responses/getProjectClaimWindow-not-found",
             "description": "No such project, or the challenge does not belong to it. One response\nfor both: a caller without a valid challenge learns nothing about\nwhether the project exists.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests. Wait and retry.",
@@ -5449,6 +5626,9 @@
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5532,6 +5712,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5627,6 +5810,9 @@
           "404": {
             "$ref": "#/components/responses/listProjectPreviews-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5705,6 +5891,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5787,6 +5976,9 @@
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
           },
@@ -5868,6 +6060,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5963,6 +6158,9 @@
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
           },
@@ -6035,6 +6233,9 @@
           "404": {
             "$ref": "#/components/responses/getSession-not-found",
             "description": "Session not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6111,6 +6312,9 @@
           },
           "404": {
             "$ref": "#/components/responses/revokeSession-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6218,6 +6422,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -6286,6 +6493,9 @@
           },
           "404": {
             "$ref": "#/components/responses/revokeMySession-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6377,6 +6587,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6643,6 +6856,9 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -6765,6 +6981,9 @@
           "404": {
             "$ref": "#/components/responses/listSchemas-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -6840,6 +7059,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getSchema-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7500,6 +7722,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -7628,6 +7853,9 @@
           "404": {
             "$ref": "#/components/responses/listFlowDefinitions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -7700,6 +7928,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getFlowDefinition-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7788,6 +8019,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -7885,6 +8119,9 @@
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -7970,6 +8207,9 @@
             "$ref": "#/components/responses/getTeam-not-found",
             "description": "Team not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8037,6 +8277,9 @@
           "409": {
             "$ref": "#/components/responses/deactivateTeam-conflict",
             "description": "The team still owns a project and cannot be deactivated."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8127,6 +8370,9 @@
           "409": {
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8219,6 +8465,9 @@
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8295,6 +8544,9 @@
           "409": {
             "$ref": "#/components/responses/deleteTeamMembership-conflict",
             "description": "The user is the last active member of a team that owns a project."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8390,6 +8642,9 @@
             "$ref": "#/components/responses/search-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8466,6 +8721,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8570,6 +8828,9 @@
           "404": {
             "$ref": "#/components/responses/listBranding-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8644,6 +8905,9 @@
             "$ref": "#/components/responses/getBranding-not-found",
             "description": "No branding revision was found with the given ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8716,6 +8980,9 @@
           "404": {
             "$ref": "#/components/responses/getOAuthSettings-not-found",
             "description": "No OAuth settings revision was found with the given ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -9043,6 +9310,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -9282,6 +9552,9 @@
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -9402,6 +9675,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getConnection-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -9573,6 +9849,9 @@
           "404": {
             "$ref": "#/components/responses/listConnectionRevisions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -9692,6 +9971,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getConnectionRevision-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -9931,6 +10213,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -10142,6 +10427,9 @@
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -10249,6 +10537,9 @@
           "404": {
             "$ref": "#/components/responses/getApplication-not-found",
             "description": "No application with this ID exists in the given project\n(`app.not_found`).\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10369,6 +10660,9 @@
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -10476,6 +10770,9 @@
             "$ref": "#/components/responses/getApplicationRevision-not-found",
             "description": "No revision with this ID exists in the given project\n(`app.not_found`).\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -10580,6 +10877,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listPolicies-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10707,6 +11007,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10906,6 +11209,9 @@
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -10978,6 +11284,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getPolicy-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11057,6 +11366,9 @@
           "404": {
             "$ref": "#/components/responses/listPolicyRevisions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -11128,6 +11440,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getPolicyRevision-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11339,6 +11654,9 @@
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -11503,6 +11821,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listReleases-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11882,6 +12203,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -12047,6 +12371,9 @@
           "404": {
             "$ref": "#/components/responses/getRelease-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12195,6 +12522,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12285,6 +12615,9 @@
           "409": {
             "$ref": "#/components/responses/createRoleAssignment-conflict",
             "description": "An unrevoked role assignment with this principal and role already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing role assignment first if you need to replace it.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -12381,6 +12714,9 @@
           "404": {
             "$ref": "#/components/responses/queryRoleAssignments-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12470,6 +12806,9 @@
             "$ref": "#/components/responses/getRoleAssignment-not-found",
             "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12536,6 +12875,9 @@
           "404": {
             "$ref": "#/components/responses/deleteRoleAssignment-not-found",
             "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12620,6 +12962,9 @@
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12692,6 +13037,9 @@
           "404": {
             "$ref": "#/components/responses/getDelegation-not-found",
             "description": "Delegation not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12766,6 +13114,9 @@
           "404": {
             "$ref": "#/components/responses/revokeDelegation-not-found",
             "description": "Delegation not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12892,6 +13243,9 @@
           "409": {
             "$ref": "#/components/responses/createInvitation-conflict",
             "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/createInvitation-internal-server-error"
@@ -13021,6 +13375,9 @@
             "$ref": "#/components/responses/listInvitations-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13099,6 +13456,9 @@
           "404": {
             "$ref": "#/components/responses/lookupInvitation-not-found",
             "description": "Unknown or finished invitation token."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13183,6 +13543,9 @@
             "$ref": "#/components/responses/acceptInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13266,6 +13629,9 @@
             "$ref": "#/components/responses/rejectInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`); the\ninvitation stays pending.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13342,6 +13708,9 @@
             "$ref": "#/components/responses/getInvitation-not-found",
             "description": "Invitation or project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13409,6 +13778,9 @@
           "404": {
             "$ref": "#/components/responses/cancelInvitation-not-found",
             "description": "Invitation or project not found, or the invitation was accepted.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13679,6 +14051,9 @@
           "404": {
             "$ref": "#/components/responses/listEvents-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13755,6 +14130,9 @@
             "$ref": "#/components/responses/getEvent-not-found",
             "description": "No event was found for the given project and ID, or the project is not claimed yet."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13827,6 +14205,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listVariables-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13921,6 +14302,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -13997,6 +14381,9 @@
           "404": {
             "$ref": "#/components/responses/getVariable-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -14060,6 +14447,9 @@
           },
           "404": {
             "$ref": "#/components/responses/deleteVariable-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -14358,6 +14748,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -14672,6 +15065,9 @@
           "404": {
             "$ref": "#/components/responses/listDeployments-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -14773,6 +15169,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getDeployment-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -14956,6 +15355,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
           },
@@ -15026,6 +15428,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listDeploymentVariables-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15127,6 +15532,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -15209,6 +15617,9 @@
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -15289,6 +15700,9 @@
           "404": {
             "$ref": "#/components/responses/getUser-not-found",
             "description": "No user has this ID, or `team_id` is set and the user is not an active\nmember of that team.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15378,6 +15792,9 @@
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -15446,6 +15863,9 @@
             "$ref": "#/components/responses/deleteUser-conflict",
             "description": "The user is the last active admin of a project's team\n(`proj.last_owner`). Make another member the team's admin, then retry.\n`details.details.project_ids` names the projects.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -15510,6 +15930,9 @@
           "404": {
             "$ref": "#/components/responses/revokeUserConsents-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -15592,6 +16015,9 @@
             "$ref": "#/components/responses/listUserIdentityLinks-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -15673,6 +16099,9 @@
             "$ref": "#/components/responses/listUserPasskeys-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -15750,6 +16179,9 @@
           "404": {
             "$ref": "#/components/responses/deleteUserPasskey-not-found",
             "description": "No user, or no passkey of the user, was found for the provided IDs."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15835,6 +16267,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -15925,6 +16360,9 @@
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
@@ -16013,6 +16451,9 @@
           "404": {
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -16103,6 +16544,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -16201,6 +16645,9 @@
             "$ref": "#/components/responses/listUserTeams-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -16276,6 +16723,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16366,6 +16816,9 @@
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16454,6 +16907,9 @@
           "404": {
             "$ref": "#/components/responses/listMyConsents-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16510,6 +16966,9 @@
           "403": {
             "$ref": "#/components/responses/revokeMyConsents-forbidden",
             "description": "The session belongs to a different project than `project_id`, or the\nrequest did not carry the session's CSRF token.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16584,6 +17043,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16673,6 +17135,9 @@
           "404": {
             "$ref": "#/components/responses/listMyIdentityLinks-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16737,6 +17202,9 @@
           },
           "409": {
             "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16826,6 +17294,9 @@
           "404": {
             "$ref": "#/components/responses/listMyPasskeys-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16902,6 +17373,9 @@
             "$ref": "#/components/responses/deleteMyPasskey-conflict",
             "description": "`att.unmet_authentication_requirements`: the passkey is the user's only\none, or the attempt that `auth_attempt_id` names does not prove the\nremoval.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16976,6 +17450,9 @@
           },
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17066,6 +17543,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17148,6 +17628,9 @@
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
           },
@@ -17229,6 +17712,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17316,6 +17802,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17400,6 +17889,9 @@
           "403": {
             "$ref": "#/components/responses/listMySessions-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `session.read`.\nAsk the person for it.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17488,6 +17980,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listMyTeams-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17579,6 +18074,9 @@
           "409": {
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
@@ -17713,6 +18211,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
@@ -17860,6 +18361,9 @@
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
@@ -17952,6 +18456,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -18019,6 +18526,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getAuthAttempt-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18100,6 +18610,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18189,6 +18702,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -18282,6 +18798,9 @@
             "$ref": "#/components/responses/createAuthAttemptHandoff-conflict",
             "description": "The attempt is not complete (`att.not_completed`), or its verified\nfactors do not meet the `authentication` policy\n(`att.unmet_authentication_requirements`). Verify another factor, one\nof `required_factors` for the latter, then call again.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18348,6 +18867,9 @@
           "404": {
             "$ref": "#/components/responses/getProject-not-found",
             "description": "Project not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18425,6 +18947,9 @@
           "404": {
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18504,6 +19029,9 @@
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18582,6 +19110,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18674,6 +19205,9 @@
           "404": {
             "$ref": "#/components/responses/listProjectPreviews-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18747,6 +19281,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18825,6 +19362,9 @@
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
           },
@@ -18902,6 +19442,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18995,6 +19538,9 @@
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
           },
@@ -19065,6 +19611,9 @@
           "404": {
             "$ref": "#/components/responses/getSession-not-found",
             "description": "Session not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19139,6 +19688,9 @@
           },
           "404": {
             "$ref": "#/components/responses/revokeSession-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19242,6 +19794,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -19306,6 +19861,9 @@
           },
           "404": {
             "$ref": "#/components/responses/revokeMySession-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19393,6 +19951,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19657,6 +20218,9 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -19776,6 +20340,9 @@
           "404": {
             "$ref": "#/components/responses/listSchemas-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -19848,6 +20415,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getSchema-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20504,6 +21074,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -20629,6 +21202,9 @@
           "404": {
             "$ref": "#/components/responses/listFlowDefinitions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -20698,6 +21274,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getFlowDefinition-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20782,6 +21361,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -20875,6 +21457,9 @@
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -20958,6 +21543,9 @@
             "$ref": "#/components/responses/getTeam-not-found",
             "description": "Team not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21023,6 +21611,9 @@
           "409": {
             "$ref": "#/components/responses/deactivateTeam-conflict",
             "description": "The team still owns a project and cannot be deactivated."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21111,6 +21702,9 @@
           "409": {
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21201,6 +21795,9 @@
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21276,6 +21873,9 @@
             "$ref": "#/components/responses/deleteTeamMembership-conflict",
             "description": "The user is the last active member of a team that owns a project."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21348,6 +21948,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21449,6 +22052,9 @@
           "404": {
             "$ref": "#/components/responses/listBranding-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21520,6 +22126,9 @@
             "$ref": "#/components/responses/getBranding-not-found",
             "description": "No branding revision was found with the given ID."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21590,6 +22199,9 @@
           "404": {
             "$ref": "#/components/responses/getOAuthSettings-not-found",
             "description": "No OAuth settings revision was found with the given ID."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21912,6 +22524,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22146,6 +22761,9 @@
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22263,6 +22881,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getConnection-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -22432,6 +23053,9 @@
           "404": {
             "$ref": "#/components/responses/listConnectionRevisions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22549,6 +23173,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getConnectionRevision-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -22786,6 +23413,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -22992,6 +23622,9 @@
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23096,6 +23729,9 @@
           "404": {
             "$ref": "#/components/responses/getApplication-not-found",
             "description": "No application with this ID exists in the given project\n(`app.not_found`).\n"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23214,6 +23850,9 @@
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23319,6 +23958,9 @@
             "$ref": "#/components/responses/getApplicationRevision-not-found",
             "description": "No revision with this ID exists in the given project\n(`app.not_found`).\n"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23420,6 +24062,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listPolicies-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23543,6 +24188,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23738,6 +24386,9 @@
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23807,6 +24458,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getPolicy-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23884,6 +24538,9 @@
           "404": {
             "$ref": "#/components/responses/listPolicyRevisions-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23953,6 +24610,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getPolicyRevision-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24160,6 +24820,9 @@
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -24321,6 +24984,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listReleases-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24695,6 +25361,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -24857,6 +25526,9 @@
           "404": {
             "$ref": "#/components/responses/getRelease-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25002,6 +25674,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25080,6 +25755,9 @@
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25149,6 +25827,9 @@
           "404": {
             "$ref": "#/components/responses/getDelegation-not-found",
             "description": "Delegation not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -25220,6 +25901,9 @@
           "404": {
             "$ref": "#/components/responses/revokeDelegation-not-found",
             "description": "Delegation not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -25487,6 +26171,9 @@
           "404": {
             "$ref": "#/components/responses/listEvents-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25560,6 +26247,9 @@
             "$ref": "#/components/responses/getEvent-not-found",
             "description": "No event was found for the given project and ID, or the project is not claimed yet."
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25629,6 +26319,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listVariables-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -25720,6 +26413,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -25793,6 +26489,9 @@
           "404": {
             "$ref": "#/components/responses/getVariable-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25853,6 +26552,9 @@
           },
           "404": {
             "$ref": "#/components/responses/deleteVariable-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -26146,6 +26848,9 @@
                 }
               }
             }
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -26457,6 +27162,9 @@
           "404": {
             "$ref": "#/components/responses/listDeployments-not-found"
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -26555,6 +27263,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getDeployment-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -26735,6 +27446,9 @@
               }
             }
           },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
           },
@@ -26802,6 +27516,9 @@
           },
           "404": {
             "$ref": "#/components/responses/listDeploymentVariables-not-found"
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -29633,6 +30350,26 @@
               "code": {
                 "type": "string",
                 "const": "user.already_exists"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "cell-misdirected": {
+        "description": "The request reached a server that does not serve it: send it where its details say.\n\nError code: cell.misdirected\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "cell.misdirected"
               }
             },
             "required": [
@@ -46547,6 +47284,13 @@
           "message": "a user already exists with the given unique attributes"
         }
       },
+      "cell-misdirected": {
+        "summary": "cell.misdirected",
+        "value": {
+          "code": "cell.misdirected",
+          "message": "The request reached a server that does not serve it: send it where its details say."
+        }
+      },
       "not_implemented": {
         "summary": "not_implemented",
         "value": {
@@ -48021,6 +48765,31 @@
             "examples": {
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "misdirected-request-response": {
+        "description": "Misdirected Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/cell-misdirected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "cell.misdirected": "#/components/schemas/cell-misdirected"
+                }
+              }
+            },
+            "examples": {
+              "cell.misdirected": {
+                "$ref": "#/components/examples/cell-misdirected"
               }
             }
           }

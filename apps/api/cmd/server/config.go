@@ -52,18 +52,59 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+	// Role is what the server is in a deployment (ADR 103 §1): NEXTGEN_ROLE.
+	Role Role `mapstructure:"role"`
 	// Cell names the server's cell (ADR 103 §11): NEXTGEN_CELL_ID.
 	Cell CellConfig `mapstructure:"cell"`
 }
+
+// Role is what a server serves (ADR 103 §1).
+type Role string
+
+const (
+	// RoleAll serves everything from one database, the platform and every
+	// project: a self-hosted server. The default.
+	RoleAll Role = "all"
+	// RolePlatform serves the platform's paths (its people, the list of
+	// their projects, a project's access, the MCP endpoint, the console's
+	// sign-in and the cells' calls under /_cp/v1), and runs a built-in cell,
+	// cell.id, beside it in the same process and database, which asks the
+	// platform over the same signed contract as a remote cell, in memory.
+	RolePlatform Role = "platform"
+	// RoleCell serves the projects of its cell, cell.id, from a database of
+	// its own, and asks the platform at cell.platform_url about the
+	// platform's people.
+	RoleCell Role = "cell"
+)
+
+// DefaultBuiltinCellID is the built-in cell of a platform whose cell.id names
+// none (ADR 103 §10).
+const DefaultBuiltinCellID = "eu1"
+
+// defaultBuiltinCellJurisdiction is the jurisdiction the platform records
+// its built-in cell under when cell.jurisdiction names none.
+const defaultBuiltinCellJurisdiction = "eu"
 
 // CellConfig names the cell a server is. Every server has one, an `all`
 // server included: every project id it mints names it (proj_<cell>_<ulid>),
 // and its database remembers it from the first start on.
 type CellConfig struct {
 	// ID is the cell's id: a lowercase letter, then one to fifteen lowercase
-	// letters or digits. domain.DefaultCellID when unset. A server refuses to
+	// letters or digits. domain.DefaultCellID when unset, or, for a platform,
+	// DefaultBuiltinCellID: the id of its built-in cell. A server refuses to
 	// start on a database another cell's server started first.
 	ID string `mapstructure:"id"`
+	// Jurisdiction is the jurisdiction a platform records its built-in cell
+	// under; "eu" when unset. Only a platform reads it.
+	Jurisdiction string `mapstructure:"jurisdiction"`
+	// PlatformURL is where a cell reaches the platform: scheme and host,
+	// such as https://platform.internal. A cell needs it; nothing else reads
+	// it.
+	PlatformURL string `mapstructure:"platform_url"`
+	// JoinToken is the one-time token a platform admin got when adding the
+	// cell (POST /api/v1/platform/cells). A cell joins with it at its first
+	// start and keeps its key in its database, so a later start needs none.
+	JoinToken string `mapstructure:"join_token"`
 }
 
 // Validate refuses an id that is not a cell id: `_` separates the parts of a
@@ -73,6 +114,33 @@ func (c CellConfig) Validate() error {
 		return fmt.Errorf("cell.id (NEXTGEN_CELL_ID) %q is not a cell id: a lowercase letter, then 1 to 15 lowercase letters or digits", c.ID)
 	}
 	return nil
+}
+
+// validateRole holds the configuration to what its role can serve with.
+func (c Config) validateRole() error {
+	switch c.Role {
+	case RoleAll:
+		return nil
+	case RolePlatform:
+		if c.Platform.ResolvedProjectID() != domain.PlatformProjectID {
+			return errors.New("role platform (NEXTGEN_ROLE) needs the platform project: set platform.bootstrap_project")
+		}
+		if c.Cell.Jurisdiction != "" {
+			if _, err := domain.NewCell(c.Cell.ID, c.Cell.Jurisdiction, "https://cell.invalid", time.Now()); err != nil {
+				return fmt.Errorf("cell.jurisdiction (NEXTGEN_CELL_JURISDICTION) %q: a jurisdiction is 2 to 8 lowercase letters, such as eu", c.Cell.Jurisdiction)
+			}
+		}
+		return nil
+	case RoleCell:
+		if _, err := domain.NormalizeCellURL(c.Cell.PlatformURL); err != nil {
+			return fmt.Errorf("role cell (NEXTGEN_ROLE) needs cell.platform_url (NEXTGEN_CELL_PLATFORM_URL), the platform's URL with scheme and host and no path, got %q", c.Cell.PlatformURL)
+		}
+		if c.Platform.ResolvedProjectID() != "" || len(c.Platform.Admins()) > 0 {
+			return errors.New("role cell (NEXTGEN_ROLE) holds no platform project: leave platform.bootstrap_project, platform.project_id, platform.operators and platform.root_user_id unset; the platform has them")
+		}
+		return nil
+	}
+	return fmt.Errorf("role (NEXTGEN_ROLE) %q is none of %q, %q and %q", c.Role, RoleAll, RolePlatform, RoleCell)
 }
 
 // ConsoleConfig configures the embedded console.
@@ -350,6 +418,7 @@ func (c Config) Validate() error {
 		c.Jobs.Validate,
 		c.OAuth.Validate,
 		c.Cell.Validate,
+		c.validateRole,
 	} {
 		if err := validate(); err != nil {
 			return err

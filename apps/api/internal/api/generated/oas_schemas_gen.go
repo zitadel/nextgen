@@ -20039,6 +20039,59 @@ func (s *CellKeyPayload) SetRetireAfter(val OptDateTime) {
 	s.RetireAfter = val
 }
 
+// Merged schema.
+// Ref: #
+type CellMisdirected struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptCellMisdirectedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *CellMisdirected) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CellMisdirected) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *CellMisdirected) GetDetails() OptCellMisdirectedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *CellMisdirected) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CellMisdirected) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *CellMisdirected) SetDetails(val OptCellMisdirectedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type CellMisdirectedDetails map[string]jx.Raw
+
+func (s *CellMisdirectedDetails) init() CellMisdirectedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // `pending`: added, and not joined yet. `active`: joined; new projects go to it. `draining`: serves
 // its projects, and takes no new ones. `retired`: the platform refuses its calls.
 type CellState string
@@ -69950,6 +70003,287 @@ func NewInvNotFoundLookupInvitationNotFound(v InvNotFound) LookupInvitationNotFo
 
 func (*LookupInvitationNotFound) lookupInvitationRes() {}
 
+// MisdirectedRequestResponse represents sum type.
+type MisdirectedRequestResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type            MisdirectedRequestResponseType
+	CellMisdirected CellMisdirected
+}
+
+// MisdirectedRequestResponseType is oneOf type of MisdirectedRequestResponse.
+type MisdirectedRequestResponseType string
+
+// Possible values for MisdirectedRequestResponseType.
+const (
+	CellMisdirectedMisdirectedRequestResponse MisdirectedRequestResponseType = "cell.misdirected"
+)
+
+// IsCellMisdirected reports whether MisdirectedRequestResponse is CellMisdirected.
+func (s MisdirectedRequestResponse) IsCellMisdirected() bool {
+	return s.Type == CellMisdirectedMisdirectedRequestResponse
+}
+
+// SetCellMisdirected sets MisdirectedRequestResponse to CellMisdirected.
+func (s *MisdirectedRequestResponse) SetCellMisdirected(v CellMisdirected) {
+	s.Type = CellMisdirectedMisdirectedRequestResponse
+	s.CellMisdirected = v
+}
+
+// GetCellMisdirected returns CellMisdirected and true boolean if MisdirectedRequestResponse is CellMisdirected.
+func (s MisdirectedRequestResponse) GetCellMisdirected() (v CellMisdirected, ok bool) {
+	if !s.IsCellMisdirected() {
+		return v, false
+	}
+	return s.CellMisdirected, true
+}
+
+// NewCellMisdirectedMisdirectedRequestResponse returns new MisdirectedRequestResponse from CellMisdirected.
+func NewCellMisdirectedMisdirectedRequestResponse(v CellMisdirected) MisdirectedRequestResponse {
+	var s MisdirectedRequestResponse
+	s.SetCellMisdirected(v)
+	return s
+}
+
+func (*MisdirectedRequestResponse) acceptInvitationRes()                        {}
+func (*MisdirectedRequestResponse) addPlatformOriginRes()                       {}
+func (*MisdirectedRequestResponse) addProjectOriginRes()                        {}
+func (*MisdirectedRequestResponse) buildPlatformReleaseRes()                    {}
+func (*MisdirectedRequestResponse) buildReleaseRes()                            {}
+func (*MisdirectedRequestResponse) cancelInvitationRes()                        {}
+func (*MisdirectedRequestResponse) completeMyPasskeyRegistrationRes()           {}
+func (*MisdirectedRequestResponse) completeMyPlatformPasskeyRegistrationRes()   {}
+func (*MisdirectedRequestResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*MisdirectedRequestResponse) completeProjectClaimRes()                    {}
+func (*MisdirectedRequestResponse) completeUserPasskeyRegistrationRes()         {}
+func (*MisdirectedRequestResponse) createAuthAttemptChallengeRes()              {}
+func (*MisdirectedRequestResponse) createAuthAttemptHandoffRes()                {}
+func (*MisdirectedRequestResponse) createAuthAttemptRes()                       {}
+func (*MisdirectedRequestResponse) createCellRes()                              {}
+func (*MisdirectedRequestResponse) createDeploymentRes()                        {}
+func (*MisdirectedRequestResponse) createFlowRes()                              {}
+func (*MisdirectedRequestResponse) createInvitationRes()                        {}
+func (*MisdirectedRequestResponse) createMyPasskeyRegistrationRes()             {}
+func (*MisdirectedRequestResponse) createMyPersonalAccessTokenRes()             {}
+func (*MisdirectedRequestResponse) createMyPlatformPasskeyRegistrationRes()     {}
+func (*MisdirectedRequestResponse) createPlatformAdminRes()                     {}
+func (*MisdirectedRequestResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*MisdirectedRequestResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*MisdirectedRequestResponse) createPlatformAuthAttemptRes()               {}
+func (*MisdirectedRequestResponse) createPlatformDeploymentRes()                {}
+func (*MisdirectedRequestResponse) createPlatformFlowRes()                      {}
+func (*MisdirectedRequestResponse) createPlatformReleaseRes()                   {}
+func (*MisdirectedRequestResponse) createPlatformSessionRes()                   {}
+func (*MisdirectedRequestResponse) createPlatformTeamMembershipRes()            {}
+func (*MisdirectedRequestResponse) createPlatformTeamRes()                      {}
+func (*MisdirectedRequestResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*MisdirectedRequestResponse) createPlatformUserRes()                      {}
+func (*MisdirectedRequestResponse) createProjectClaimRes()                      {}
+func (*MisdirectedRequestResponse) createProjectRes()                           {}
+func (*MisdirectedRequestResponse) createReleaseRes()                           {}
+func (*MisdirectedRequestResponse) createRoleAssignmentRes()                    {}
+func (*MisdirectedRequestResponse) createSessionRes()                           {}
+func (*MisdirectedRequestResponse) createTeamMembershipRes()                    {}
+func (*MisdirectedRequestResponse) createTeamRes()                              {}
+func (*MisdirectedRequestResponse) createUserPasskeyRegistrationRes()           {}
+func (*MisdirectedRequestResponse) createUserRes()                              {}
+func (*MisdirectedRequestResponse) deactivatePlatformTeamRes()                  {}
+func (*MisdirectedRequestResponse) deactivateTeamRes()                          {}
+func (*MisdirectedRequestResponse) deleteMyIdentityLinkRes()                    {}
+func (*MisdirectedRequestResponse) deleteMyPasskeyRes()                         {}
+func (*MisdirectedRequestResponse) deleteMyPlatformIdentityLinkRes()            {}
+func (*MisdirectedRequestResponse) deleteMyPlatformPasskeyRes()                 {}
+func (*MisdirectedRequestResponse) deletePlatformAdminRes()                     {}
+func (*MisdirectedRequestResponse) deletePlatformTeamMembershipRes()            {}
+func (*MisdirectedRequestResponse) deletePlatformTeamRoleRes()                  {}
+func (*MisdirectedRequestResponse) deletePlatformUserPasskeyRes()               {}
+func (*MisdirectedRequestResponse) deletePlatformUserRes()                      {}
+func (*MisdirectedRequestResponse) deletePlatformVariableRes()                  {}
+func (*MisdirectedRequestResponse) deleteRoleAssignmentRes()                    {}
+func (*MisdirectedRequestResponse) deleteTeamMembershipRes()                    {}
+func (*MisdirectedRequestResponse) deleteUserPasskeyRes()                       {}
+func (*MisdirectedRequestResponse) deleteUserRes()                              {}
+func (*MisdirectedRequestResponse) deleteVariableRes()                          {}
+func (*MisdirectedRequestResponse) evaluatePlatformPolicyRes()                  {}
+func (*MisdirectedRequestResponse) evaluatePolicyRes()                          {}
+func (*MisdirectedRequestResponse) exchangeHandoffRes()                         {}
+func (*MisdirectedRequestResponse) exchangePlatformHandoffRes()                 {}
+func (*MisdirectedRequestResponse) getApplicationRes()                          {}
+func (*MisdirectedRequestResponse) getApplicationRevisionRes()                  {}
+func (*MisdirectedRequestResponse) getAuthAttemptRes()                          {}
+func (*MisdirectedRequestResponse) getBrandingRes()                             {}
+func (*MisdirectedRequestResponse) getConnectionRes()                           {}
+func (*MisdirectedRequestResponse) getConnectionRevisionRes()                   {}
+func (*MisdirectedRequestResponse) getDelegationRes()                           {}
+func (*MisdirectedRequestResponse) getDeploymentRes()                           {}
+func (*MisdirectedRequestResponse) getEventRes()                                {}
+func (*MisdirectedRequestResponse) getFlowDefinitionRes()                       {}
+func (*MisdirectedRequestResponse) getFlowStepRes()                             {}
+func (*MisdirectedRequestResponse) getInvitationRes()                           {}
+func (*MisdirectedRequestResponse) getMyPasswordStateRes()                      {}
+func (*MisdirectedRequestResponse) getMyPlatformPasswordStateRes()              {}
+func (*MisdirectedRequestResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*MisdirectedRequestResponse) getMyPlatformSessionRes()                    {}
+func (*MisdirectedRequestResponse) getMyPlatformUserRes()                       {}
+func (*MisdirectedRequestResponse) getMyPlatformUserSchemaRes()                 {}
+func (*MisdirectedRequestResponse) getMySessionCsrfTokenRes()                   {}
+func (*MisdirectedRequestResponse) getMySessionRes()                            {}
+func (*MisdirectedRequestResponse) getMyUserRes()                               {}
+func (*MisdirectedRequestResponse) getMyUserSchemaRes()                         {}
+func (*MisdirectedRequestResponse) getOAuthSettingsRes()                        {}
+func (*MisdirectedRequestResponse) getPlatformApplicationRes()                  {}
+func (*MisdirectedRequestResponse) getPlatformApplicationRevisionRes()          {}
+func (*MisdirectedRequestResponse) getPlatformAuthAttemptRes()                  {}
+func (*MisdirectedRequestResponse) getPlatformBrandingRes()                     {}
+func (*MisdirectedRequestResponse) getPlatformConnectionRes()                   {}
+func (*MisdirectedRequestResponse) getPlatformConnectionRevisionRes()           {}
+func (*MisdirectedRequestResponse) getPlatformDelegationRes()                   {}
+func (*MisdirectedRequestResponse) getPlatformDeploymentRes()                   {}
+func (*MisdirectedRequestResponse) getPlatformEventRes()                        {}
+func (*MisdirectedRequestResponse) getPlatformFlowDefinitionRes()               {}
+func (*MisdirectedRequestResponse) getPlatformFlowStepRes()                     {}
+func (*MisdirectedRequestResponse) getPlatformOAuthSettingsRes()                {}
+func (*MisdirectedRequestResponse) getPlatformPolicyRes()                       {}
+func (*MisdirectedRequestResponse) getPlatformPolicyRevisionRes()               {}
+func (*MisdirectedRequestResponse) getPlatformReleaseRes()                      {}
+func (*MisdirectedRequestResponse) getPlatformRes()                             {}
+func (*MisdirectedRequestResponse) getPlatformSchemaRes()                       {}
+func (*MisdirectedRequestResponse) getPlatformSessionRes()                      {}
+func (*MisdirectedRequestResponse) getPlatformTeamRes()                         {}
+func (*MisdirectedRequestResponse) getPlatformTeamRoleRes()                     {}
+func (*MisdirectedRequestResponse) getPlatformUserPasswordStateRes()            {}
+func (*MisdirectedRequestResponse) getPlatformUserRes()                         {}
+func (*MisdirectedRequestResponse) getPlatformVariableRes()                     {}
+func (*MisdirectedRequestResponse) getPolicyRes()                               {}
+func (*MisdirectedRequestResponse) getPolicyRevisionRes()                       {}
+func (*MisdirectedRequestResponse) getProjectClaimStatusRes()                   {}
+func (*MisdirectedRequestResponse) getProjectClaimWindowRes()                   {}
+func (*MisdirectedRequestResponse) getProjectRes()                              {}
+func (*MisdirectedRequestResponse) getReleaseRes()                              {}
+func (*MisdirectedRequestResponse) getRoleAssignmentRes()                       {}
+func (*MisdirectedRequestResponse) getSchemaRes()                               {}
+func (*MisdirectedRequestResponse) getSessionRes()                              {}
+func (*MisdirectedRequestResponse) getTeamRes()                                 {}
+func (*MisdirectedRequestResponse) getUserPasswordStateRes()                    {}
+func (*MisdirectedRequestResponse) getUserRes()                                 {}
+func (*MisdirectedRequestResponse) getVariableRes()                             {}
+func (*MisdirectedRequestResponse) listBrandingRes()                            {}
+func (*MisdirectedRequestResponse) listCellsRes()                               {}
+func (*MisdirectedRequestResponse) listConnectionRevisionsRes()                 {}
+func (*MisdirectedRequestResponse) listDeploymentVariablesRes()                 {}
+func (*MisdirectedRequestResponse) listDeploymentsRes()                         {}
+func (*MisdirectedRequestResponse) listEventsRes()                              {}
+func (*MisdirectedRequestResponse) listFlowDefinitionsRes()                     {}
+func (*MisdirectedRequestResponse) listInvitationsRes()                         {}
+func (*MisdirectedRequestResponse) listMyConsentsRes()                          {}
+func (*MisdirectedRequestResponse) listMyIdentityLinksRes()                     {}
+func (*MisdirectedRequestResponse) listMyPasskeysRes()                          {}
+func (*MisdirectedRequestResponse) listMyPersonalAccessTokensRes()              {}
+func (*MisdirectedRequestResponse) listMyPlatformConsentsRes()                  {}
+func (*MisdirectedRequestResponse) listMyPlatformIdentityLinksRes()             {}
+func (*MisdirectedRequestResponse) listMyPlatformPasskeysRes()                  {}
+func (*MisdirectedRequestResponse) listMyPlatformSessionsRes()                  {}
+func (*MisdirectedRequestResponse) listMyPlatformTeamsRes()                     {}
+func (*MisdirectedRequestResponse) listMyProjectsRes()                          {}
+func (*MisdirectedRequestResponse) listMySessionsRes()                          {}
+func (*MisdirectedRequestResponse) listMyTeamsRes()                             {}
+func (*MisdirectedRequestResponse) listPlatformAdminsRes()                      {}
+func (*MisdirectedRequestResponse) listPlatformBrandingRes()                    {}
+func (*MisdirectedRequestResponse) listPlatformConnectionRevisionsRes()         {}
+func (*MisdirectedRequestResponse) listPlatformDeploymentVariablesRes()         {}
+func (*MisdirectedRequestResponse) listPlatformDeploymentsRes()                 {}
+func (*MisdirectedRequestResponse) listPlatformEventsRes()                      {}
+func (*MisdirectedRequestResponse) listPlatformFlowDefinitionsRes()             {}
+func (*MisdirectedRequestResponse) listPlatformPoliciesRes()                    {}
+func (*MisdirectedRequestResponse) listPlatformPolicyRevisionsRes()             {}
+func (*MisdirectedRequestResponse) listPlatformPreviewsRes()                    {}
+func (*MisdirectedRequestResponse) listPlatformReleasesRes()                    {}
+func (*MisdirectedRequestResponse) listPlatformSchemasRes()                     {}
+func (*MisdirectedRequestResponse) listPlatformUserIdentityLinksRes()           {}
+func (*MisdirectedRequestResponse) listPlatformUserPasskeysRes()                {}
+func (*MisdirectedRequestResponse) listPlatformUserTeamsRes()                   {}
+func (*MisdirectedRequestResponse) listPlatformVariablesRes()                   {}
+func (*MisdirectedRequestResponse) listPoliciesRes()                            {}
+func (*MisdirectedRequestResponse) listPolicyRevisionsRes()                     {}
+func (*MisdirectedRequestResponse) listProjectMembersRes()                      {}
+func (*MisdirectedRequestResponse) listProjectPreviewsRes()                     {}
+func (*MisdirectedRequestResponse) listReleasesRes()                            {}
+func (*MisdirectedRequestResponse) listSchemasRes()                             {}
+func (*MisdirectedRequestResponse) listUserIdentityLinksRes()                   {}
+func (*MisdirectedRequestResponse) listUserPasskeysRes()                        {}
+func (*MisdirectedRequestResponse) listUserTeamsRes()                           {}
+func (*MisdirectedRequestResponse) listVariablesRes()                           {}
+func (*MisdirectedRequestResponse) lookupInvitationRes()                        {}
+func (*MisdirectedRequestResponse) publishApplicationRes()                      {}
+func (*MisdirectedRequestResponse) publishBrandingRes()                         {}
+func (*MisdirectedRequestResponse) publishConnectionRes()                       {}
+func (*MisdirectedRequestResponse) publishFlowDefinitionRes()                   {}
+func (*MisdirectedRequestResponse) publishPlatformApplicationRes()              {}
+func (*MisdirectedRequestResponse) publishPlatformBrandingRes()                 {}
+func (*MisdirectedRequestResponse) publishPlatformConnectionRes()               {}
+func (*MisdirectedRequestResponse) publishPlatformFlowDefinitionRes()           {}
+func (*MisdirectedRequestResponse) publishPlatformPolicyRes()                   {}
+func (*MisdirectedRequestResponse) publishPlatformSchemaRes()                   {}
+func (*MisdirectedRequestResponse) publishPolicyRes()                           {}
+func (*MisdirectedRequestResponse) publishSchemaRes()                           {}
+func (*MisdirectedRequestResponse) queryApplicationsRes()                       {}
+func (*MisdirectedRequestResponse) queryConnectionsRes()                        {}
+func (*MisdirectedRequestResponse) queryDelegationsRes()                        {}
+func (*MisdirectedRequestResponse) queryPlatformApplicationsRes()               {}
+func (*MisdirectedRequestResponse) queryPlatformConnectionsRes()                {}
+func (*MisdirectedRequestResponse) queryPlatformDelegationsRes()                {}
+func (*MisdirectedRequestResponse) queryPlatformSessionsRes()                   {}
+func (*MisdirectedRequestResponse) queryPlatformTeamsRes()                      {}
+func (*MisdirectedRequestResponse) queryPlatformUsersRes()                      {}
+func (*MisdirectedRequestResponse) queryProjectsRes()                           {}
+func (*MisdirectedRequestResponse) queryRoleAssignmentsRes()                    {}
+func (*MisdirectedRequestResponse) querySessionsRes()                           {}
+func (*MisdirectedRequestResponse) queryTeamsRes()                              {}
+func (*MisdirectedRequestResponse) queryUsersRes()                              {}
+func (*MisdirectedRequestResponse) rejectInvitationRes()                        {}
+func (*MisdirectedRequestResponse) removePlatformOriginRes()                    {}
+func (*MisdirectedRequestResponse) removePlatformPreviewRes()                   {}
+func (*MisdirectedRequestResponse) removeProjectOriginRes()                     {}
+func (*MisdirectedRequestResponse) removeProjectPreviewRes()                    {}
+func (*MisdirectedRequestResponse) revokeDelegationRes()                        {}
+func (*MisdirectedRequestResponse) revokeMyConsentRes()                         {}
+func (*MisdirectedRequestResponse) revokeMyConsentsRes()                        {}
+func (*MisdirectedRequestResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*MisdirectedRequestResponse) revokeMyPlatformConsentRes()                 {}
+func (*MisdirectedRequestResponse) revokeMyPlatformConsentsRes()                {}
+func (*MisdirectedRequestResponse) revokeMyPlatformSessionRes()                 {}
+func (*MisdirectedRequestResponse) revokeMySessionRes()                         {}
+func (*MisdirectedRequestResponse) revokePlatformDelegationRes()                {}
+func (*MisdirectedRequestResponse) revokePlatformReleaseRes()                   {}
+func (*MisdirectedRequestResponse) revokePlatformSessionRes()                   {}
+func (*MisdirectedRequestResponse) revokePlatformUserConsentsRes()              {}
+func (*MisdirectedRequestResponse) revokeReleaseRes()                           {}
+func (*MisdirectedRequestResponse) revokeSessionRes()                           {}
+func (*MisdirectedRequestResponse) revokeUserConsentsRes()                      {}
+func (*MisdirectedRequestResponse) rollbackDeploymentRes()                      {}
+func (*MisdirectedRequestResponse) rollbackPlatformDeploymentRes()              {}
+func (*MisdirectedRequestResponse) rotateApplicationClientSecretRes()           {}
+func (*MisdirectedRequestResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*MisdirectedRequestResponse) searchRes()                                  {}
+func (*MisdirectedRequestResponse) setPlatformTeamRoleRes()                     {}
+func (*MisdirectedRequestResponse) setPlatformUserPasswordRes()                 {}
+func (*MisdirectedRequestResponse) setPlatformVariablesRes()                    {}
+func (*MisdirectedRequestResponse) setUserPasswordRes()                         {}
+func (*MisdirectedRequestResponse) setVariablesRes()                            {}
+func (*MisdirectedRequestResponse) submitFlowStepRes()                          {}
+func (*MisdirectedRequestResponse) submitPlatformFlowStepRes()                  {}
+func (*MisdirectedRequestResponse) updateMyPasskeyRes()                         {}
+func (*MisdirectedRequestResponse) updateMyPlatformPasskeyRes()                 {}
+func (*MisdirectedRequestResponse) updateMyPlatformUserRes()                    {}
+func (*MisdirectedRequestResponse) updateMyUserRes()                            {}
+func (*MisdirectedRequestResponse) updatePlatformRes()                          {}
+func (*MisdirectedRequestResponse) updatePlatformTeamRes()                      {}
+func (*MisdirectedRequestResponse) updatePlatformUserRes()                      {}
+func (*MisdirectedRequestResponse) updateProjectRes()                           {}
+func (*MisdirectedRequestResponse) updateTeamRes()                              {}
+func (*MisdirectedRequestResponse) updateUserRes()                              {}
+func (*MisdirectedRequestResponse) verifyAuthAttemptChallengeRes()              {}
+func (*MisdirectedRequestResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+
 // A project the signed-in person can act on, as the platform records it: its name, origins and times,
 // and the team that holds it.
 // Ref: #
@@ -74758,6 +75092,52 @@ func (o OptCellKeyAddedEventDelegationType) Get() (v CellKeyAddedEventDelegation
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCellKeyAddedEventDelegationType) Or(d CellKeyAddedEventDelegationType) CellKeyAddedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellMisdirectedDetails returns new OptCellMisdirectedDetails with value set to v.
+func NewOptCellMisdirectedDetails(v CellMisdirectedDetails) OptCellMisdirectedDetails {
+	return OptCellMisdirectedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellMisdirectedDetails is optional CellMisdirectedDetails.
+type OptCellMisdirectedDetails struct {
+	Value CellMisdirectedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptCellMisdirectedDetails was set.
+func (o OptCellMisdirectedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellMisdirectedDetails) Reset() {
+	var v CellMisdirectedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellMisdirectedDetails) SetTo(v CellMisdirectedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellMisdirectedDetails) Get() (v CellMisdirectedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellMisdirectedDetails) Or(d CellMisdirectedDetails) CellMisdirectedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
