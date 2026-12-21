@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.4.4](https://img.shields.io/badge/Version-0.4.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.4.5](https://img.shields.io/badge/Version-0.4.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -213,7 +213,11 @@ all the required keys, or they can reference separate secrets.
 ## Uninstalling the Chart
 
 `helm uninstall` removes everything the chart renders except the master key
-Secret, which the chart keeps on purpose. With `migrationMode=job`, Helm hooks
+Secret and, in standalone mode, the SQLite data claim, which the chart keeps on
+purpose: the data and the key belong together. To delete the data too, delete
+the claim (`kubectl delete pvc <release>-zitadel-data`) and the master key
+Secret together, or set `persistence.annotations.helm\.sh/resource-policy=null`
+before you uninstall. With `migrationMode=job`, Helm hooks
 also stay behind: the jobs, ConfigMap, Secrets and ServiceAccount. To remove
 them, which also deletes the master key Secret, so back it up first:
 
@@ -424,7 +428,7 @@ Kubernetes: `>= 1.30.0-0`
 | pdb.minAvailable | string | `""` |  |
 | pdb.unhealthyPodEvictionPolicy | string | `""` |  |
 | persistence.accessModes[0] | string | `"ReadWriteOnce"` |  |
-| persistence.annotations | object | `{}` |  |
+| persistence.annotations."helm.sh/resource-policy" | string | `"keep"` |  |
 | persistence.dataSource | object | `{}` |  |
 | persistence.dataSourceRef | object | `{}` |  |
 | persistence.existingClaim | string | `""` |  |

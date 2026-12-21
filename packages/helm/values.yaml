@@ -370,7 +370,11 @@ persistence:
   dataSource: {}
   dataSourceRef: {}
   labels: {}
-  annotations: {}
+  # The claim holds the SQLite database, which the kept master key Secret
+  # unwraps, so uninstall keeps both. Set the policy to null to let helm
+  # uninstall delete the claim.
+  annotations:
+    helm.sh/resource-policy: keep
 
 ## @section TLS
 

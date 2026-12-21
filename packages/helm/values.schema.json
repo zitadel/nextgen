@@ -855,7 +855,12 @@
                     }
                 },
                 "annotations": {
-                    "type": "object"
+                    "type": "object",
+                    "properties": {
+                        "helm.sh/resource-policy": {
+                            "type": "string"
+                        }
+                    }
                 },
                 "dataSource": {
                     "type": "object"
