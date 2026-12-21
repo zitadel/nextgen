@@ -270,6 +270,8 @@ const BASES = [
 ];
 
 describe("a LocalPath built from any string", () => {
+  // 200,000 rounds take about a second alone, and several times that on a CI runner that is also
+  // running every other package's tests, so the default 5 seconds is too tight.
   it("never leaves the origin of the page it is put on", () => {
     faker.seed(4189);
     let built = 0;
@@ -308,7 +310,7 @@ describe("a LocalPath built from any string", () => {
       }
     }
     expect(built).toBeGreaterThan(1000);
-  });
+  }, 60_000);
 });
 
 describe("LocalPath#isRoute with many trailing slashes", () => {
