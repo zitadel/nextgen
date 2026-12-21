@@ -35,6 +35,20 @@ describe("self-scoped operations", () => {
     },
   );
 
+  it.each([
+    ["updateMyUser"],
+    ["updateMyPasskey"],
+    ["deleteMyPasskey"],
+    ["createMyPasskeyRegistration"],
+    ["completeMyPasskeyRegistration"],
+    ["revokeMyConsent"],
+    ["revokeMyPersonalAccessToken"],
+    ["revokeSession"],
+    ["getMySessionCsrfToken"],
+  ])("%s, which an account action calls, is in the operation table", (id) => {
+    expect(operations.map((entry) => entry.id)).toContain(id);
+  });
+
   it("exposes a store for every read in the list", () => {
     expect(Object.keys(selfStores).sort()).toEqual([...selfReadOperations].sort());
   });

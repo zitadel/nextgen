@@ -228,6 +228,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyAccessTokens`](/docs/sdks/next/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/next/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 
+`useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
+
 ## Check that sign-in works
 
 1. Run `npm run dev`. The app reads the environment that `project create` wrote to `.env.local`.

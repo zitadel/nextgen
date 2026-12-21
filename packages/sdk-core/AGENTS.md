@@ -58,6 +58,20 @@ A store is one shared browser read, like `sessionStore`: a `create<Name>Store()`
 - **Arrange an SDK test's answer with `applySession(...)` and `refresh()`,** never by resetting the
   store, and give each test file one configured project, since `configureZitadel()` is write-once.
 
+## Adding an action
+
+An action is a write that a `useMy<Resource>` hook returns beside `refresh`, such as `remove(id)`.
+
+- **Define it once in `src/resources/actions.ts`,** as a function of `passkeyActions()` or its siblings, and
+  list it in `ZitadelResourceActions` and the `ACTIONS` table of `src/hooks/resource-binding.ts`; a
+  framework only spreads `binding.actions` and never adds logic.
+- **Run every write through `write()`:** it refuses a server and a missing project, sends the session's
+  CSRF token, turns a failure into a `ZitadelRuntimeError` and reads again the stores that the write changes.
+- **Name what a write changes** in the list you pass to `write()`, so a hook of another kind that shows the
+  same data, such as the sessions after a passkey is removed, reads again too.
+- **Document each new code on `ZitadelRuntimeError`,** and add the operation to the operation-table test in
+  `me.test.ts`.
+
 Known limits of every resource hook, from
 [ADR 090](../../docs/adrs/090-sdk-public-api-standard.md#known-limits):
 

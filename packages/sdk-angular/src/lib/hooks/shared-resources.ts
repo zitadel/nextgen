@@ -45,7 +45,7 @@ export function boundResource<S extends object, A extends object>(
   refresh: () => Promise<S>,
   actions: A,
 ): BoundResource<S, A> {
-  const result = { ...actions, refresh } as BoundResource<S, A>;
+  const result = { refresh, ...actions } as BoundResource<S, A>;
   for (const key of fields) {
     Object.defineProperty(result, key, {
       enumerable: true,

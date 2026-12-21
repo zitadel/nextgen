@@ -3,20 +3,46 @@
  * server's JSON, run `navigator.credentials.create()` or `get()`, and serialize the answer to the
  * JSON the API takes.
  *
- * The `zl-passkey` element and the account actions of the SDKs share it, so the two cannot differ.
+ * The `add()` action of `useMyPasskeys()` uses it, and `src/session.ts` does not export it.
  *
  * @module
  */
-import { base64UrlToBuffer, bufferToBase64Url } from "../internal/base64url.js";
+
+/**
+ * Encodes an `ArrayBuffer` as base64url, without padding.
+ *
+ * @param buffer - The bytes.
+ * @returns The base64url text.
+ */
+function bufferToBase64Url(buffer: ArrayBuffer): string {
+  const binary = Array.from(new Uint8Array(buffer), (byte) => String.fromCharCode(byte)).join("");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+}
+
+/**
+ * Decodes base64url text to an `ArrayBuffer`.
+ *
+ * @param base64url - The base64url text, with or without padding.
+ * @returns The bytes.
+ */
+function base64UrlToBuffer(base64url: string): ArrayBuffer {
+  const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)).buffer;
+}
 
 /**
  * The server's WebAuthn options, as JSON with base64url binary fields.
+ *
+ * @internal
  */
 export type ZitadelPasskeyOptions = Readonly<Record<string, unknown>>;
 
 /**
  * A serialized `PublicKeyCredential`, in the JSON shape of the API's `passkey-proof` schema. Every
  * binary field is base64url, without padding.
+ *
+ * @internal
  */
 export interface ZitadelPasskeyProof {
   /**
@@ -77,13 +103,7 @@ function decodeCredentialDescriptors(
  * @returns The new credential, or `null` when the browser returned none.
  * @throws The browser's `DOMException` when the user dismisses or the ceremony times out.
  *
- * @example
- * ```ts
- * import { createPasskeyCredential, serializePasskeyCredential } from "@zitadel/components/webauthn";
- *
- * const credential = await createPasskeyCredential(options);
- * const proof = credential ? serializePasskeyCredential(credential) : null;
- * ```
+ * @internal
  */
 export async function createPasskeyCredential(
   options: ZitadelPasskeyOptions,
@@ -117,49 +137,12 @@ export async function createPasskeyCredential(
 }
 
 /**
- * Runs the sign-in ceremony: `navigator.credentials.get()` with the server's options.
- *
- * @param options - The server's request options, as JSON.
- * @param signal - Aborts the ceremony.
- * @returns The credential, or `null` when the browser returned none.
- * @throws The browser's `DOMException` when the user dismisses or the ceremony times out.
- *
- * @example
- * ```ts
- * import { getPasskeyCredential } from "@zitadel/components/webauthn";
- *
- * const credential = await getPasskeyCredential(options);
- * ```
- */
-export async function getPasskeyCredential(
-  options: ZitadelPasskeyOptions,
-  signal?: AbortSignal,
-): Promise<PublicKeyCredential | null> {
-  const publicKeyOptions: PublicKeyCredentialRequestOptions = {
-    challenge: base64UrlToBuffer(options.challenge as string),
-    rpId: options.rpId as string | undefined,
-    timeout: options.timeout as number | undefined,
-    userVerification: options.userVerification as UserVerificationRequirement | undefined,
-    allowCredentials: decodeCredentialDescriptors(
-      options.allowCredentials as Array<Record<string, unknown>> | undefined,
-    ),
-  };
-  const result = await navigator.credentials.get({ publicKey: publicKeyOptions, signal });
-  return result as PublicKeyCredential | null;
-}
-
-/**
  * Serializes a `PublicKeyCredential` to the JSON the API takes. Every `ArrayBuffer` becomes base64url.
  *
  * @param credential - The credential a ceremony returned.
  * @returns The proof to send to the API.
  *
- * @example
- * ```ts
- * import { serializePasskeyCredential } from "@zitadel/components/webauthn";
- *
- * const proof = serializePasskeyCredential(credential);
- * ```
+ * @internal
  */
 export function serializePasskeyCredential(credential: PublicKeyCredential): ZitadelPasskeyProof {
   const response = credential.response;

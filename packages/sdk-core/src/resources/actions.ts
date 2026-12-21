@@ -1,12 +1,12 @@
 import { SessNotFoundError } from "@zitadel/api/generated/errors";
 import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
-import { createPasskeyCredential, serializePasskeyCredential } from "@zitadel/components/webauthn";
 
-import { getApi, getZitadelConfig, type ZitadelApi } from "../config.js";
+import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "../config.js";
 import { sessionStore } from "../hooks/session-store.js";
 import { onPage } from "../hooks/store.js";
 import { ZitadelRuntimeError } from "../runtime-error.js";
-import { refreshSelfStores } from "./me.js";
+import { refreshSelfStores, SELF_READ_INIT } from "./me.js";
+import { createPasskeyCredential, serializePasskeyCredential } from "./passkey-ceremony.js";
 
 /**
  * The header the session-bound CSRF token travels in. Every write of a signed-in user carries it.
@@ -185,6 +185,20 @@ interface WriteContext {
 }
 
 /**
+ * Refuses an account action that runs on a server, before anything is sent.
+ *
+ * @throws `ZitadelRuntimeError` with `E_ZITADEL_NO_BROWSER`.
+ */
+function needBrowser(): void {
+  if (!onPage()) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_NO_BROWSER",
+      "An account action changes the browser's own account; on a server, call the API with your own credentials.",
+    );
+  }
+}
+
+/**
  * Runs one write of the signed-in user. It reads the session's CSRF token, runs the write with the
  * session cookie and the token, reads again the stores of the kinds the write changes, and turns a
  * failure into a `ZitadelRuntimeError`.
@@ -198,12 +212,7 @@ async function write<T>(
   refreshes: Parameters<typeof refreshSelfStores>[0],
   run: (context: WriteContext) => Promise<T>,
 ): Promise<T> {
-  if (!onPage()) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_NO_BROWSER",
-      "An account action changes the browser's own account; on a server, call the API with your own credentials.",
-    );
-  }
+  needBrowser();
   const project = getZitadelConfig();
   if (!project?.projectId) {
     throw new ZitadelRuntimeError(
@@ -211,34 +220,58 @@ async function write<T>(
       "No project id is known: call configureZitadel() before an account action.",
     );
   }
-  const api = getApi(project);
-  let result: T;
-  try {
-    const { csrf_token } = await api.getMySessionCsrfToken(project.projectId, {
-      credentials: "include",
-    });
-    result = await run({
-      api,
-      projectId: project.projectId,
-      init: { credentials: "include", headers: { [CSRF_HEADER]: csrf_token } },
-    });
-  } catch (error) {
-    if (error instanceof ZitadelRuntimeError) {
-      throw error;
-    }
-    if (error instanceof HttpUnauthorizedError) {
-      throw new ZitadelRuntimeError("E_ZITADEL_ACTION_UNAUTHENTICATED", "Nobody is signed in.", {
-        cause: error,
-      });
-    }
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_ACTION_FAILED",
-      "The change was refused or could not be sent. Please try again.",
-      { cause: error },
-    );
-  }
+  const result = await attempt(project, run);
   await refreshSelfStores(refreshes);
   return result;
+}
+
+/**
+ * Runs one write with the session's CSRF token, and turns every failure into the
+ * `ZitadelRuntimeError` the actions document.
+ *
+ * @param project - The configured project, with its id.
+ * @param run - The write.
+ * @returns What the write answered.
+ * @throws `ZitadelRuntimeError`.
+ */
+async function attempt<T>(
+  project: ZitadelProject,
+  run: (context: WriteContext) => Promise<T>,
+): Promise<T> {
+  const { projectId } = project;
+  try {
+    const api = getApi(project);
+    const { csrf_token } = await api.getMySessionCsrfToken(projectId, SELF_READ_INIT);
+    return await run({
+      api,
+      projectId,
+      init: { ...SELF_READ_INIT, headers: { [CSRF_HEADER]: csrf_token } },
+    });
+  } catch (error) {
+    throw failure(error);
+  }
+}
+
+/**
+ * Maps what a write rejected with to the error an action throws. An error of the SDK passes through.
+ *
+ * @param error - What the write rejected with.
+ * @returns The error to throw.
+ */
+function failure(error: unknown): ZitadelRuntimeError {
+  if (error instanceof ZitadelRuntimeError) {
+    return error;
+  }
+  if (error instanceof HttpUnauthorizedError) {
+    return new ZitadelRuntimeError("E_ZITADEL_ACTION_UNAUTHENTICATED", "Nobody is signed in.", {
+      cause: error,
+    });
+  }
+  return new ZitadelRuntimeError(
+    "E_ZITADEL_ACTION_FAILED",
+    "The change was refused or could not be sent. Please try again.",
+    { cause: error },
+  );
 }
 
 /**
@@ -258,6 +291,45 @@ function needText(name: string, value: string): void {
 }
 
 /**
+ * Refuses a browser that cannot run a passkey ceremony, before anything is sent.
+ *
+ * @throws `ZitadelRuntimeError` with `E_ZITADEL_PASSKEY_CEREMONY_FAILED`.
+ */
+function needPasskeySupport(): void {
+  if (typeof PublicKeyCredential === "undefined") {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
+      "This browser does not support passkeys.",
+    );
+  }
+}
+
+/**
+ * Runs the browser's passkey ceremony for the options the server gave.
+ *
+ * @param options - The server's creation options.
+ * @returns The new credential.
+ * @throws `ZitadelRuntimeError` with `E_ZITADEL_PASSKEY_CEREMONY_FAILED` when the browser stops the
+ * ceremony or returns nothing.
+ */
+async function createCredential(options: Record<string, unknown>): Promise<PublicKeyCredential> {
+  const credential = await createPasskeyCredential(options).catch((cause: unknown) => {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
+      "The passkey was not created. The browser stopped the ceremony.",
+      { cause },
+    );
+  });
+  if (!credential) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
+      "The passkey was not created. The browser returned no credential.",
+    );
+  }
+  return credential;
+}
+
+/**
  * Builds the actions of `useMyPasskeys()`.
  *
  * @returns The actions.
@@ -271,13 +343,9 @@ export function passkeyActions(): ZitadelPasskeyActions {
       if (options.name !== undefined) {
         needText("name", options.name);
       }
+      needBrowser();
+      needPasskeySupport();
       return write(["listMyPasskeys"], async ({ api, projectId, init }) => {
-        if (typeof PublicKeyCredential === "undefined") {
-          throw new ZitadelRuntimeError(
-            "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-            "This browser does not support passkeys.",
-          );
-        }
         const registration = await api.createMyPasskeyRegistration(
           projectId,
           {
@@ -287,24 +355,7 @@ export function passkeyActions(): ZitadelPasskeyActions {
           },
           init,
         );
-        let credential: PublicKeyCredential | null;
-        try {
-          credential = await createPasskeyCredential(
-            registration.options as Record<string, unknown>,
-          );
-        } catch (error) {
-          throw new ZitadelRuntimeError(
-            "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-            "The passkey was not created. The browser stopped the ceremony.",
-            { cause: error },
-          );
-        }
-        if (!credential) {
-          throw new ZitadelRuntimeError(
-            "E_ZITADEL_PASSKEY_CEREMONY_FAILED",
-            "The passkey was not created. The browser returned no credential.",
-          );
-        }
+        const credential = await createCredential(registration.options as Record<string, unknown>);
         return api.completeMyPasskeyRegistration(
           projectId,
           registration.registration_id,

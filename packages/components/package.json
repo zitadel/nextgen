@@ -74,10 +74,6 @@
       "types": "./dist/session.d.mts",
       "import": "./dist/session.mjs"
     },
-    "./webauthn": {
-      "types": "./dist/webauthn.d.mts",
-      "import": "./dist/webauthn.mjs"
-    },
     "./tokens": {
       "types": "./dist/tokens/index.d.mts",
       "import": "./dist/tokens/index.mjs"

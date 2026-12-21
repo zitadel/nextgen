@@ -123,10 +123,10 @@ class MissingConfigurationError extends Error {
 }
 
 /**
- * The request options of every self-scoped read. The session cookie is sent even when `proxyPath`
+ * The request options of every self-scoped read and write. The session cookie is sent even when `proxyPath`
  * is an absolute URL on another origin.
  */
-const SELF_READ_INIT: RequestInit = { credentials: "include" };
+export const SELF_READ_INIT: RequestInit = { credentials: "include" };
 
 /**
  * The snapshot of every account read before any answer, which is also what a server renders.

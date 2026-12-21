@@ -64,7 +64,7 @@ function bindStore<S extends object, A extends object>(
     Object.assign(state, snapshot);
   });
   const fields = shallowReadonly(state);
-  const result = { ...binding.actions, refresh: binding.refresh } as BoundResource<S, A>;
+  const result = { refresh: binding.refresh, ...binding.actions } as BoundResource<S, A>;
   for (const key of binding.fields) {
     Object.defineProperty(result, key, {
       enumerable: true,
