@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signIn } from "../session.js";
+import { signIn, type ZitadelSignInOptions } from "../session.js";
 
 const LOCAL_PATHS: [string, string, string][] = [
   [
@@ -220,7 +220,7 @@ describe("signIn() options", () => {
     ["an account name with a NUL", { accountName: "ada\u0000" }],
   ] as const)("refuses %s and stays on the page", ([, options], { location }) => {
     expect(() => {
-      signIn({ ...options });
+      signIn({ ...options } as ZitadelSignInOptions);
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
     expect(location.href).toBe(PAGE);
   });

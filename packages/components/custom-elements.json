@@ -10525,7 +10525,38 @@
                 "text": "CreateFlowBodyPurpose"
               },
               "default": "\"login\"",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` other than the default `login` counts as set, and wins over the page's\n`flow_purpose` query parameter.",
               "attribute": "purpose"
+            },
+            {
+              "kind": "field",
+              "name": "flowPurpose",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `register`. Sent as the `purpose` of the flow.\n\nWithout it, the page's `flow_purpose` query parameter is used when it names a known purpose, and\na value that is not one is ignored. The attribute wins over the query parameter.",
+              "attribute": "flow-purpose"
+            },
+            {
+              "kind": "field",
+              "name": "accountName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the identifier field, sent as `hint.login_name`. At most 254\ncharacters and no control character, or the server refuses the flow.\n\nThe page's `account_name` query parameter is used when this is empty, and it is ignored when it\nis not acceptable; the attribute wins. The element never submits it for the visitor and never\nlooks the account up, and the login hint of an authorization request takes its place. It is\nvisible in the URL and carries no secret.",
+              "attribute": "account-name"
+            },
+            {
+              "kind": "field",
+              "name": "teamId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to, sent as `hint.team_id`. Without it, the page's `team_id`\nquery parameter is used; the attribute wins.",
+              "attribute": "team-id"
             },
             {
               "kind": "field",
@@ -11015,6 +11046,17 @@
                   "text": "Promise<void>"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "signInOptions",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{\n    flowPurpose: CreateFlowBodyPurpose;\n    accountName: string;\n    teamId: string;\n  }"
+                }
+              },
+              "description": "The purpose, account name and team to start the flow with. An attribute that is set wins over\nthe page's query parameter, and a query value that is not acceptable is ignored, so a crafted\nlink cannot fail the page. `purpose` is the older name of `flowPurpose`, and counts when it is\nnot the default."
             },
             {
               "kind": "method",
@@ -11886,7 +11928,35 @@
                 "text": "CreateFlowBodyPurpose"
               },
               "default": "\"login\"",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` other than the default `login` counts as set, and wins over the page's\n`flow_purpose` query parameter.",
               "fieldName": "purpose"
+            },
+            {
+              "name": "flow-purpose",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `register`. Sent as the `purpose` of the flow.\n\nWithout it, the page's `flow_purpose` query parameter is used when it names a known purpose, and\na value that is not one is ignored. The attribute wins over the query parameter.",
+              "fieldName": "flowPurpose"
+            },
+            {
+              "name": "account-name",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the identifier field, sent as `hint.login_name`. At most 254\ncharacters and no control character, or the server refuses the flow.\n\nThe page's `account_name` query parameter is used when this is empty, and it is ignored when it\nis not acceptable; the attribute wins. The element never submits it for the visitor and never\nlooks the account up, and the login hint of an authorization request takes its place. It is\nvisible in the URL and carries no secret.",
+              "fieldName": "accountName"
+            },
+            {
+              "name": "team-id",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to, sent as `hint.team_id`. Without it, the page's `team_id`\nquery parameter is used; the attribute wins.",
+              "fieldName": "teamId"
             },
             {
               "name": "flow-name",
