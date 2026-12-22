@@ -1,24 +1,73 @@
 ---
 title: Sign in
-description: Sign people in and up from a login your app draws itself, with one call from your server.
+description: Sign people in and up from a login your app draws itself, with calls from your server.
 ---
 
 Your app draws the login, in any language. Your server sends what the person
-typed, and Zitadel applies the project's rules and answers with a session or
-with what is still missing.
+typed. Zitadel applies the project's rules and answers with a session or with
+what is still missing. You need no stored login flow for this.
 
-A sign-in runs in this order:
+These calls need the project's secret key, so make them from your server, never
+from the browser.
 
-1. Start the sign-in. With the right password and no second factor, this call
-   returns the session.
+## Sign someone in
+
+1. Call `createSignIn` with the identifier and the password. With the right
+   password and no second factor, the answer holds the session.
 2. If `state` is `in_progress`, `missing` lists what this person still has to
    prove, and `passkey` holds the prompt for the browser.
-3. Send the browser's answer to continue the sign-in. Repeat until `state` is
-   `done`.
+3. Send the browser's answer to `verifySignIn`. Repeat until `state` is `done`.
 
-A sign-up creates the account and signs the person in with one call. The
-[sign-up policy](/docs/concepts/policies) decides whether sign-up is open and
-which challenge it asks for. Keep the session token in an `HttpOnly` cookie, and
-see [Sessions](/docs/reference/api/sessions) for reading and ending it.
+To know what to draw before the person types anything, call `createSignIn` with
+only the `origin`. `allowed` lists the methods your project offers, and
+`passkey` holds a prompt that works for any person.
+
+## Run the passkey prompt
+
+`passkey.action` says which browser function to call. Pass it
+`passkey.options`, and send the result to your server as JSON:
+
+```js
+const { action, options } = passkey;
+const credential =
+  action === "create"
+    ? await navigator.credentials.create({
+        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+      })
+    : await navigator.credentials.get({
+        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+      });
+const answer = credential.toJSON();
+```
+
+`create` sets up a new passkey. You get it when the project requires a second
+factor that the person does not have yet, or during a sign-up without a
+password.
+
+## Sign someone up
+
+1. Call `createSignUp` with only the `origin`. The answer says what your page
+   has to show: the methods in `allowed`, and the `captcha` to solve. If
+   sign-up is closed, the call returns `403` with `sign_up.closed`.
+2. Solve the captcha in the browser. For `zitadel_pow`, the built-in proof of
+   work, pass `captcha.challenge` to `solveSignupPow` from
+   `@zitadel/components`. For `turnstile`, show your Cloudflare Turnstile
+   widget.
+3. Call `createSignUp` again with the `attempt_id`, the new user's
+   `attributes`, the solved `captcha` and a `password`. The answer is that of a
+   sign-in: the new user is signed in.
+4. To sign up with a passkey only, leave out `password`. The answer asks for a
+   new passkey, and `verifySignIn` creates the user together with it.
+
+A solved captcha is good for one try. After a refused sign-up, start again at
+step 1.
+
+The [sign-up policy](/docs/concepts/policies) decides whether sign-up is open
+and which captcha it asks for.
+
+## Keep the session
+
+Keep `session_token` in an `HttpOnly` cookie. See
+[Sessions](/docs/reference/api/sessions) for reading and ending the session.
 
 <Operations />
