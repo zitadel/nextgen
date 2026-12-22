@@ -77,6 +77,7 @@ func (i *FlowSSORedirectIssuer) Issue(ctx context.Context, in flowengine.IssueSS
 		State:        state.State,
 		Nonce:        state.OIDCNonce,
 		PKCEVerifier: state.PKCEVerifier,
+		MaxAge:       in.MaxAge,
 	})
 	if err != nil {
 		return flowengine.SSORedirectOutput{}, err

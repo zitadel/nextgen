@@ -3,6 +3,7 @@ package idp
 import (
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -18,6 +19,10 @@ type AuthorizeRequest struct {
 	Nonce string
 	// PKCEVerifier is read only when the connection enables PKCE.
 	PKCEVerifier string
+	// MaxAge is the max_age in seconds the server asks of the provider; nil
+	// asks for none. 0 asks the provider to authenticate the user again. A
+	// smaller max_age in the connection's static parameters is sent instead.
+	MaxAge *int
 }
 
 // AuthorizeRedirect is the authorize URL to send the browser to, and what
@@ -61,7 +66,9 @@ var reservedAuthorizeParameters = []string{
 // sets every protocol parameter itself: client_id, redirect_uri,
 // response_type=code, scope, state, nonce, and an S256 code challenge when
 // PKCE is enabled. The connection's static parameters follow, minus the
-// reserved keys.
+// reserved keys. Of the request's max_age and one in the static parameters,
+// the smaller is sent: neither the server nor the connection loosens the
+// other.
 func NewAuthorizeRedirect(c *OIDCClient, req AuthorizeRequest) (AuthorizeRedirect, error) {
 	if req.State == "" {
 		return AuthorizeRedirect{}, domain.ErrInternal(errors.New("authorize request: state is empty"))
@@ -83,11 +90,23 @@ func NewAuthorizeRedirect(c *OIDCClient, req AuthorizeRequest) (AuthorizeRedirec
 		redirect.PKCEVerifier = req.PKCEVerifier
 		opts = append(opts, rp.WithCodeChallenge(oidc.NewSHACodeChallenge(req.PKCEVerifier)))
 	}
+	maxAge := req.MaxAge
 	for key, value := range c.conn.OIDC.StaticAuthorizeParameters {
 		if slices.Contains(reservedAuthorizeParameters, key) {
 			continue
 		}
+		if key == "max_age" && maxAge != nil {
+			// A static value that is no number of seconds cannot be compared,
+			// so the request's goes out.
+			if static, err := strconv.Atoi(value); err == nil && static >= 0 && static < *maxAge {
+				maxAge = &static
+			}
+			continue
+		}
 		opts = append(opts, rp.AuthURLOpt(rp.WithURLParam(key, value)))
+	}
+	if maxAge != nil {
+		opts = append(opts, rp.AuthURLOpt(rp.WithURLParam("max_age", strconv.Itoa(*maxAge))))
 	}
 	redirect.URL = rp.AuthURL(req.State, c.party, opts...)
 	return redirect, nil

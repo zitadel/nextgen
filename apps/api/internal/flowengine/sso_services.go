@@ -150,6 +150,9 @@ type IssueSSORedirectInput struct {
 	AttemptID    string
 	ProviderSlug string
 	domain.FlowSSOReturn
+	// MaxAge is the max_age in seconds sent to the provider; nil sends none.
+	// 0 asks the provider to authenticate the user again.
+	MaxAge *int
 }
 
 // SSORedirectOutput is the authorize URL and the nonce the handler sets
