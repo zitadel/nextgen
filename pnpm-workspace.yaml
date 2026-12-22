@@ -10,8 +10,6 @@ packages:
   # tools/bench, tools/oidc-mock) carry no code the workspace installs; they
   # are packages so the task runner can address their tasks (see turbo.json).
   - "tools/*"
-  # Proof of concept: an app that draws its own login (examples/login-poc).
-  - "examples/login-poc/next"
 
 catalog:
   "@arethetypeswrong/cli": ^0.18.5
