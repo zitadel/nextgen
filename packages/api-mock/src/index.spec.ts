@@ -79,6 +79,52 @@ afterEach(() => {
 });
 
 describe("setupMockHandlers", () => {
+  test.each(["login", "register"] as const)(
+    "pre-fills the email field from hint.login_name on the %s flow",
+    async (purpose) => {
+      const start = await createFlow(client, PROJECT_ID, {
+        purpose,
+        hint: { login_name: "ada@example.com", team_id: "team-1" },
+      });
+
+      expect(start.step.fields?.find((field) => field.name === "email")?.value).toBe(
+        "ada@example.com",
+      );
+    },
+  );
+
+  test("stops pre-filling the email field once the caller submitted an identifier", async () => {
+    const start = await createFlow(client, PROJECT_ID, {
+      purpose: "login",
+      hint: { login_name: "ada@example.com" },
+    });
+    const password = await submitFlowStep(client, PROJECT_ID, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "bob@example.com" },
+    });
+    const back = await submitFlowStep(client, PROJECT_ID, start.id, {
+      session_token: password.session_token,
+      action: "back",
+      fields: {},
+    });
+
+    expect(back.step.name).toBe("identifier");
+    expect(back.step.fields?.find((field) => field.name === "email")?.value).not.toBe(
+      "ada@example.com",
+    );
+  });
+
+  test("leaves the email field empty without a hint, and a new flow forgets the hint", async () => {
+    await createFlow(client, PROJECT_ID, {
+      purpose: "login",
+      hint: { login_name: "ada@example.com" },
+    });
+    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
+
+    expect(start.step.fields?.find((field) => field.name === "email")?.value).toBeUndefined();
+  });
+
   test("a one-shot submit refusal preserves the current step for retry", async () => {
     const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
     const password = await submitFlowStep(client, PROJECT_ID, start.id, {

@@ -26,6 +26,7 @@ import {
   serializeSessionCookie,
   serverSessionCookieName,
   sessionCookieName,
+  type ZitadelEnsureAuthenticatedOptions,
   type ZitadelProxiedRequest,
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
@@ -49,6 +50,16 @@ const HOSTILE_PATHS: [string, string][] = [
   ["a tab between the slashes", "/\t/evil.example"],
   ["a dot segment that collapses to two slashes", "/.//evil.example"],
   ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`. A value that starts with `secret-` must
+ * not reach the error message.
+ */
+const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
+  ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+  ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
 /** The upstream response headers for one proxied call. */
@@ -2347,6 +2358,53 @@ describe("decideEnsureAuthenticated", () => {
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+    });
+  });
+
+  it("adds nothing to the redirect for an omitted sign-in option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: undefined, flowPurpose: undefined, teamId: undefined },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
+  });
+
+  it.each(REFUSED_OPTIONS)("refuses %s without echoing it", (_name, options) => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(
+      expect.objectContaining({
+        code: "E_ZITADEL_NAVIGATION_REFUSED",
+        message: expect.stringMatching(/^ensureAuthenticated\(\) refused to navigate: /),
+      }),
+    );
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-/) }));
+  });
+
+  it("opens the page for a signed-in visitor even when an option is not acceptable", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedIn, url: `${APP}/reports` },
+        {
+          accountName: "ada\n",
+          teamId: "t".repeat(129),
+        },
+      ),
+    ).toEqual({ action: "open", auth: signedIn });
+  });
+
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
     expect(
       decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, { loginPath: "/登录" }),
@@ -2521,6 +2579,15 @@ describe("decideEnsureUnauthenticated", () => {
     ).toEqual({ action: "open", auth: signedIn });
   });
 
+  it.each(["flow_purpose=foo", "flow_purpose=login", "flow_purpose=register"])(
+    "redirects a signed-in visitor when the purpose needs no signed-in visitor: %s",
+    (query) => {
+      expect(
+        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+      ).toBe("redirect");
+    },
+  );
+
   it("redirects a signed-in visitor to the default page", () => {
     expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
       action: "redirect",
@@ -2541,7 +2608,13 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
+  it.each([
+    "auth_request=abc",
+    "flow=abc",
+    "flow_purpose=reauth",
+    "flow_purpose=link_account",
+    "flow_purpose=profiling",
+  ])("keeps a pending sign-in open: %s", (query) => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");

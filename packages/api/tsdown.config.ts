@@ -21,6 +21,7 @@ export default defineConfig({
   entry: {
     "runtime/base-url": "src/runtime/base-url.ts",
     "runtime/localpath": "src/runtime/localpath.ts",
+    "runtime/sign-in-options": "src/runtime/sign-in-options.ts",
     "runtime/client": "src/runtime/client.ts",
     "runtime/fetch": "src/runtime/fetch.ts",
     "runtime/paging": "src/runtime/paging.ts",

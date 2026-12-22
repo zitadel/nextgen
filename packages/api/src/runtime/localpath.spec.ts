@@ -154,6 +154,36 @@ describe("LocalPath.next", () => {
   });
 });
 
+describe("LocalPath#withParams", () => {
+  it("sets the parameters that have a value", () => {
+    expect(
+      LocalPath.parse("/login")
+        ?.withParams({ team_id: "t1", account_name: undefined, flow_purpose: "" })
+        .toString(),
+    ).toBe("/login?team_id=t1");
+  });
+
+  it("keeps the query and the fragment of the path and replaces a parameter it has", () => {
+    expect(
+      LocalPath.parse("/login?theme=dark&team_id=old#top")
+        ?.withParams({ team_id: "t1" })
+        .toString(),
+    ).toBe("/login?theme=dark&team_id=t1#top");
+  });
+
+  it("keeps the raw query text when no parameter has a value", () => {
+    expect(LocalPath.parse("/login?sig=a%20b")?.withParams({ team_id: undefined }).toString()).toBe(
+      "/login?sig=a%20b",
+    );
+  });
+
+  it("leaves the path as it is when no parameter has a value", () => {
+    expect(LocalPath.parse("/login#top")?.withParams({ team_id: undefined }).toString()).toBe(
+      "/login#top",
+    );
+  });
+});
+
 describe("LocalPath#withNext", () => {
   const login = LocalPath.parse("/login");
   const reports = LocalPath.of("/reports?tab=open", PAGE);
