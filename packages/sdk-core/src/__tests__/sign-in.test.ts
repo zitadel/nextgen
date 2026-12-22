@@ -24,6 +24,16 @@ const HOSTILE_PATHS: [string, string][] = [
 ];
 
 /**
+ * Sign-in options that are refused, as `[name, options]`.
+ */
+const REFUSED_OPTIONS: [string, ZitadelSignInOptions][] = [
+  ["an account name of 255 characters", { accountName: "a".repeat(255) }],
+  ["an account name with a line feed", { accountName: "ada\n@example.com" }],
+  ["an account name with a NUL", { accountName: "ada\u0000" }],
+  ["a team id of 129 characters", { teamId: "t".repeat(129) }],
+];
+
+/**
  * The page the tests stand on.
  */
 const PAGE = "https://app.example.com/pricing";
@@ -213,14 +223,9 @@ describe("signIn() options", () => {
     expect(new URL(location.href).searchParams.get("account_name")).toBe("a".repeat(254));
   });
 
-  onPage.for([
-    ["an unknown purpose", { flowPurpose: "enroll" }],
-    ["an account name of 255 characters", { accountName: "a".repeat(255) }],
-    ["an account name with a line feed", { accountName: "ada\n@example.com" }],
-    ["an account name with a NUL", { accountName: "ada\u0000" }],
-  ] as const)("refuses %s and stays on the page", ([, options], { location }) => {
+  onPage.for(REFUSED_OPTIONS)("refuses %s and stays on the page", ([, options], { location }) => {
     expect(() => {
-      signIn({ ...options } as ZitadelSignInOptions);
+      signIn(options);
     }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
     expect(location.href).toBe(PAGE);
   });

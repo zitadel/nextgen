@@ -578,8 +578,7 @@ export function getConnection(
  *   the context an action receives.
  * @param options - The sign-in page, and the account name, screen and team to open it with. They go
  *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
- *   URL that `signIn()` builds. It defaults to the `loginPath` of the middleware, and an explicit
- *   value wins over it.
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {Response} A `303` redirect to the sign-in page, or a `503` answer with
  *   `ENSURE_UNAVAILABLE_TEXT` when the session could not be judged.
@@ -605,12 +604,8 @@ export function ensureAuthenticated(
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.get(UNDECIDED_KEY), url: event.url },
     {
+      ...options,
       loginPath: options.loginPath ?? event.get(LOGIN_PATH_KEY),
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
-      accountName: options.accountName,
-      flowPurpose: options.flowPurpose,
-      teamId: options.teamId,
     },
   );
   if (decision.action === "redirect") {
@@ -626,9 +621,10 @@ export function ensureAuthenticated(
  * Stops a signed-in request inside a page, endpoint or action of a sign-in page.
  *
  * A signed-in visitor is redirected with `303` to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
- * A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor
- * and a session that could not be judged all stay. The stop is a thrown `Response`, as
- * {@link ensureAuthenticated} describes, so it is caught by the middleware on the same routes.
+ * A request with a sign-in pending (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+ * `reauth` or `link_account`), a signed-out visitor and a session that could not be judged all stay.
+ * The stop is a thrown `Response`, as {@link ensureAuthenticated} describes, so it is caught by the
+ * middleware on the same routes.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
  *

@@ -280,7 +280,8 @@ async function load(
  *   with hash routing, when `loginPath` is not a router path, and when the sign-in route is behind
  *   the guard.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose or `accountName` is too long or holds a control character.
+ *   purpose, `accountName` is too long or holds a control character, or `teamId` is too long or
+ *   holds a control character.
  * @example
  * ```tsx
  * import { signedIn } from "@zitadel/sdk-react";
@@ -311,7 +312,7 @@ export function signedIn(
  * the redirect leads back to the guarded page, the page opens. Everyone else gets the page,
  * including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request`, `flow` or `flow_purpose`, because the sign-in component has a request
+ * URL carries `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because the sign-in component has a request
  * to answer.
  *
  * @param options - Where a signed-in visitor goes.

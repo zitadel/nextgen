@@ -144,7 +144,8 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * came from. A sign-in route that is itself behind this guard, directly or through a route's
  * `redirectTo`, does not open: the guard cancels the navigation and reports the mistake to
  * Angular's `ErrorHandler`. It does not throw there, because the router leaves the error of a
- * navigation that follows a redirect as an unhandled promise rejection. When the read
+ * navigation that follows a redirect as an unhandled promise rejection. An option that is not
+ * acceptable is reported the same way, with `E_ZITADEL_NAVIGATION_REFUSED`. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out, and a visitor who was signed in before the reads
  * started to fail keeps the route. Handle it with the router's
@@ -165,8 +166,6 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose or `accountName` is too long or holds a control character.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";
@@ -222,7 +221,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
  * page, for example through a route's `redirectTo`, the page opens. Everyone else gets the
  * page, including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request`, `flow` or `flow_purpose`, because the sign-in component has a request
+ * URL carries `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because the sign-in component has a request
  * to answer.
  *
  * @param options - Where a signed-in visitor goes.

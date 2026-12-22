@@ -605,7 +605,7 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
  * @param options - The sign-in page, and the account name, screen and team to open it with. They go
  *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
- *   URL that `signIn()` builds. It defaults to the `loginPath` of the middleware.
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
@@ -640,12 +640,8 @@ export function ensureAuthenticated(
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
     {
+      ...options,
       loginPath: options.loginPath ?? event.locals.zitadelLoginPath,
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
-      accountName: options.accountName,
-      flowPurpose: options.flowPurpose,
-      teamId: options.teamId,
     },
   );
   if (decision.action === "redirect") {
@@ -663,8 +659,9 @@ export function ensureAuthenticated(
  * Stops a signed-in request inside a sign-in page, and lets a signed-out one stay.
  *
  * A signed-in visitor gets a `303` response whose `Location` is {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
- * A request with a sign-in pending (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor
- * and a session that could not be judged all stay, and the function returns `undefined`.
+ * A request with a sign-in pending (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+ * `reauth` or `link_account`), a signed-out visitor and a session that could not be judged all stay,
+ * and the function returns `undefined`.
  *
  * As with {@link ensureAuthenticated}, the response is returned under the field `redirect` rather than thrown,
  * because Astro cannot throw a redirect out of a page. The caller returns `redirect` when it is present.

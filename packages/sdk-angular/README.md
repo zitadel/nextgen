@@ -299,7 +299,7 @@ export const routes: Routes = [
 
 | Session | `signedIn({ loginPath, accountName, flowPurpose, teamId })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
-| Signed in | Opens the route. | Reads the session again, then redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request`, `flow` or `flow_purpose`, or if the redirect leads back to it. |
+| Signed in | Opens the route. | Reads the session again, then redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, or if the redirect leads back to it. |
 | Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there if it has a `postSignInUrl` and the flow finishes on the page. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 

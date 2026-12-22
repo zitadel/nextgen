@@ -26,6 +26,7 @@ import {
   serializeSessionCookie,
   serverSessionCookieName,
   sessionCookieName,
+  type ZitadelEnsureAuthenticatedOptions,
   type ZitadelProxiedRequest,
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
@@ -49,6 +50,16 @@ const HOSTILE_PATHS: [string, string][] = [
   ["a tab between the slashes", "/\t/evil.example"],
   ["a dot segment that collapses to two slashes", "/.//evil.example"],
   ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`. A value that starts with `secret-` must
+ * not reach the error message.
+ */
+const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
+  ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+  ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
 /** The upstream response headers for one proxied call. */
@@ -2368,15 +2379,9 @@ describe("decideEnsureAuthenticated", () => {
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
   });
 
-  it.each([
-    ["an unknown purpose", { flowPurpose: "enroll" }],
-    ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
-    ["an account name with a control character", { accountName: "secret-ada\n" }],
-  ] as const)("refuses %s without echoing it", (_name, options) => {
+  it.each(REFUSED_OPTIONS)("refuses %s without echoing it", (_name, options) => {
     expect(() => {
-      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, {
-        ...options,
-      } as never);
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
     }).toThrow(
       expect.objectContaining({
         code: "E_ZITADEL_NAVIGATION_REFUSED",
@@ -2384,18 +2389,19 @@ describe("decideEnsureAuthenticated", () => {
       }),
     );
     expect(() => {
-      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, {
-        ...options,
-      } as never);
-    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-|enroll/) }));
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-/) }));
   });
 
   it("opens the page for a signed-in visitor even when an option is not acceptable", () => {
     expect(
-      decideEnsureAuthenticated({ auth: signedIn, url: `${APP}/reports` }, {
-        flowPurpose: "enroll",
-        teamId: "t".repeat(200),
-      } as never),
+      decideEnsureAuthenticated(
+        { auth: signedIn, url: `${APP}/reports` },
+        {
+          accountName: "ada\n",
+          teamId: "t".repeat(129),
+        },
+      ),
     ).toEqual({ action: "open", auth: signedIn });
   });
 

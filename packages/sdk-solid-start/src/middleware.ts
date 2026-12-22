@@ -623,7 +623,7 @@ export function getAuth(event: ZitadelSolidFetchEvent): ZitadelAuthResult {
  * @param event - The current SolidStart request event.
  * @param options - The sign-in page, and the account name, screen and team to open it with. They go
  *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
- *   URL that `signIn()` builds. It defaults to the `loginPath` of the middleware.
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {Response} A `303` redirect to the sign-in page, or a `503` when the session could not be judged.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
@@ -650,12 +650,8 @@ export function ensureAuthenticated(
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.request.url },
     {
+      ...options,
       loginPath: options.loginPath ?? event.locals.zitadelLoginPath,
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
-      accountName: options.accountName,
-      flowPurpose: options.flowPurpose,
-      teamId: options.teamId,
     },
   );
   if (decision.action === "redirect") {
@@ -673,8 +669,8 @@ export function ensureAuthenticated(
  * A signed-in visitor is redirected to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. The redirect
  * is thrown as a Web `Response` with status `303`, set explicitly rather than the framework's default
  * `302`, for the same reason as {@link ensureAuthenticated}. A request with a sign-in pending
- * (`auth_request`, `flow` or `flow_purpose`), a signed-out visitor and a session that could not be
- * judged all stay.
+ * (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a
+ * signed-out visitor and a session that could not be judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
  *

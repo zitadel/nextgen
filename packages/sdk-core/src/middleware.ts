@@ -2668,9 +2668,9 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * look for a pending sign-in (`auth_request`, `flow` or `flow_purpose`) in that URL. Pass the
-   * page as a path with
-   * its query, or as an `http` or `https` URL; only its path and query are used.
+   * look for a pending sign-in (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+   * `reauth` or `link_account`) in that URL. Pass the page as a path with its query, or as an
+   * `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
    */

@@ -38,7 +38,7 @@ export interface ZitadelLoginPageOptions {
    * @defaultValue unset, the field starts empty
    * @example "ada@example.com"
    */
-  accountName?: string;
+  readonly accountName?: string;
 
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
@@ -46,10 +46,10 @@ export interface ZitadelLoginPageOptions {
    * It must be one of the known purposes. The server may add purposes, so a purpose it does not
    * know is refused here and ignored on the login page.
    *
-   * @defaultValue `"login"`
+   * @defaultValue unset, nothing is sent and the login page's own purpose applies
    * @example "register"
    */
-  flowPurpose?: ZitadelFlowPurpose;
+  readonly flowPurpose?: ZitadelFlowPurpose;
 
   /**
    * The team to scope the sign-in to. At most 128 characters and no control character.
@@ -57,7 +57,7 @@ export interface ZitadelLoginPageOptions {
    * @defaultValue unset, the sign-in is not scoped to a team
    * @example "team-1"
    */
-  teamId?: string;
+  readonly teamId?: string;
 }
 
 /**
