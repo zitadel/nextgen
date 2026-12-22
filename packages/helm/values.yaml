@@ -315,8 +315,8 @@ zitadel:
     configMapName: ""
 
   ## @subsection Database
-  # With no host, dsnRef, config.database.postgres or DATABASE_URL in
-  # env, the server runs standalone: one
+  # With no host, dsnRef, config.database.postgres or NEXTGEN_DATABASE_POSTGRES
+  # in env, the server runs standalone: one
   # replica keeps its data in a SQLite file on the persistence volume, and the
   # migrate and seed jobs do not run. Set one of these to use PostgreSQL.
   # @schema additionalProperties: false
@@ -387,7 +387,7 @@ persistence:
 
 ## @section Environment variables
 
-# Variables for the server and the setup jobs, such as DATABASE_URL.
+# Variables for the server and the setup jobs.
 # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
 env: []
 # - name: OTEL_EXPORTER_OTLP_ENDPOINT

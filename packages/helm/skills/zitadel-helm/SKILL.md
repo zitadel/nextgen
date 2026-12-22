@@ -19,7 +19,7 @@ mistakes to avoid.
 
 - SQLite is the default. It runs one pod with a PersistentVolumeClaim and the
   `Recreate` strategy. Use it to try Zitadel, not for production.
-- A `DATABASE_URL` in `env` also selects PostgreSQL. One inside
+- A `NEXTGEN_DATABASE_POSTGRES` in `env` also selects PostgreSQL. One inside
   `extraEnvVarsSecret` does not: the chart cannot see its name.
 - PostgreSQL is for production. Set `zitadel.database.dsnRef`, or set the host
   with `passwordRef`. `zitadel.database` rejects unknown keys, so a misspelled

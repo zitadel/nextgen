@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.5.6](https://img.shields.io/badge/Version-0.5.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.5.7](https://img.shields.io/badge/Version-0.5.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -117,7 +117,7 @@ pods still serving an older release keep working on a newer schema.
 
 ## Configuring PostgreSQL
 
-Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `DATABASE_URL` in `env` (not through `extraEnvVarsSecret`), to use PostgreSQL
+Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `NEXTGEN_DATABASE_POSTGRES` in `env` (not through `extraEnvVarsSecret`), to use PostgreSQL
 instead of SQLite. With `dsnRef`, name a Secret that holds the full DSN, for
 example `postgres://user:password@host:5432/zitadel?sslmode=require`, and the
 chart passes it to the server as is. With `host`, the chart assembles the
