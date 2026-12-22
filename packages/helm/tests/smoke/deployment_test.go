@@ -1298,19 +1298,27 @@ func TestDeploymentMatrix(t *testing.T) {
 	}
 }
 
+// The alias has to come after DATABASE_URL, or $(DATABASE_URL) stays literal.
 func TestDatabaseURLReachesTheServer(t *testing.T) {
 	t.Parallel()
 
-	out := helm.RenderTemplate(
-		t,
-		&helm.Options{SetValues: map[string]string{
-			"container.extraEnvVars[0].name":  "DATABASE_URL",
-			"container.extraEnvVars[0].value": "postgres://db/zitadel",
-		}},
-		setup.ChartPath(t),
-		"r",
-		[]string{"templates/deployment.yaml"},
-	)
+	for _, template := range []string{"deployment.yaml", "job_migrate.yaml", "job_seed.yaml"} {
+		t.Run(template, func(t *testing.T) {
+			t.Parallel()
 
-	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`name: NEXTGEN_DATABASE_POSTGRES`))
+			out := helm.RenderTemplate(
+				t,
+				&helm.Options{SetValues: map[string]string{
+					"migrationMode":                   "job",
+					"container.extraEnvVars[0].name":  "DATABASE_URL",
+					"container.extraEnvVars[0].value": "postgres://db/zitadel",
+				}},
+				setup.ChartPath(t),
+				"r",
+				[]string{"templates/" + template},
+			)
+
+			gomega.NewWithT(t).Expect(out).To(gomega.MatchRegexp(`(?s)name: DATABASE_URL.*name: NEXTGEN_DATABASE_POSTGRES\s+value: "\$\(DATABASE_URL\)"`))
+		})
+	}
 }

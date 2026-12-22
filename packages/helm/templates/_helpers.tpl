@@ -239,17 +239,6 @@ the Secret the chart builds out of the host fields. Nothing for SQLite.
     secretKeyRef:
       name: {{ include "zitadel.dbSecretName" . }}
       key: dsn
-{{- else if not (hasKey (.Values.zitadel.config.database | default dict) "postgres") }}
-{{- /* A DATABASE_URL among the extra variables reaches the server under the name it reads. */}}
-{{- $names := list }}
-{{- range .Values.container.extraEnvVars }}{{ $names = append $names .name }}{{ end }}
-{{- if not (has "NEXTGEN_DATABASE_POSTGRES" $names) }}
-{{- range .Values.container.extraEnvVars }}
-{{- if eq .name "DATABASE_URL" }}
-{{ tpl (toYaml (list (set (deepCopy .) "name" "NEXTGEN_DATABASE_POSTGRES"))) $ }}
-{{- end }}
-{{- end }}
-{{- end }}
 {{- end }}
 {{- end }}
 

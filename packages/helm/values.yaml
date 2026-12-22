@@ -805,6 +805,7 @@ serviceAccount:
 
 pdb:
   create: false
+  # With minAvailable and maxUnavailable both empty, maxUnavailable is 1.
   annotations: {}
   labels: {}
   # @schema type:[null,integer,string]

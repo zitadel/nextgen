@@ -65,7 +65,7 @@ func TestSQLiteSettingsKeepTheDataVolume(t *testing.T) {
 	out := helm.RenderTemplate(
 		t,
 		&helm.Options{SetValues: map[string]string{
-			"zitadel.config.database.sqlite.busy_timeout": "5s",
+			"zitadel.config.database.sqlite.path": "/var/lib/zitadel/nextgen-data/zitadel.db",
 		}},
 		setup.ChartPath(t),
 		"r",
