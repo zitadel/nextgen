@@ -1,5 +1,9 @@
-import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
+
+import { http, HttpResponse, passthrough } from "msw";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { CSRF_HEADER, SessionCsrf } from "./csrf";
 import { server } from "@/test/msw";
@@ -98,6 +102,31 @@ describe("SessionCsrf.fetch header", () => {
     await sessionCsrf("tok").csrf.fetch(new Request(`${API}/x`, { method: "POST" }));
 
     expect(sent).toEqual(["tok"]);
+  });
+
+  // Over a socket: MSW repeats a redirected request as a GET without its body.
+  it("keeps the method, body and token across a 307 on the API's origin", async () => {
+    const seen: unknown[] = [];
+    const redirecting = createServer(async (req, res) => {
+      const body = await text(req);
+      seen.push([req.method, req.url, req.headers[CSRF_HEADER.toLowerCase()], body]);
+      const location = "/projects?residency=us1";
+      res.writeHead(req.url === location ? 201 : 307, { location }).end();
+    });
+    await new Promise<void>((resolve) => redirecting.listen(0, "127.0.0.1", resolve));
+    onTestFinished(() => void redirecting.close());
+    const origin = `http://127.0.0.1:${(redirecting.address() as AddressInfo).port}`;
+    server.use(http.all(`${origin}/*`, () => passthrough()));
+    const csrf = new SessionCsrf(origin);
+    csrf.remember("tok");
+
+    const res = await csrf.fetch(`${origin}/projects`, { method: "POST", body: "{}" });
+
+    expect(res.status).toBe(201);
+    expect(seen).toEqual([
+      ["POST", "/projects", "tok", "{}"],
+      ["POST", "/projects?residency=us1", "tok", "{}"],
+    ]);
   });
 
   it("keeps a header the caller set itself", async () => {
