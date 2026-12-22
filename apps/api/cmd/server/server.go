@@ -844,6 +844,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
+			// A client that signs DPoP proofs gets tokens bound to its key.
+			Proofs:      service.NewDPoPProofService(serviceDBPool),
+			ProofWindow: cfg.OAuth.DPoPProofWindow,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued

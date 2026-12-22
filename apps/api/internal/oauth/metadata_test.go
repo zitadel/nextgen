@@ -139,6 +139,7 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"grant_types_supported": ["authorization_code", "refresh_token"],
 		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"code_challenge_methods_supported": ["S256"],
+		"dpop_signing_alg_values_supported": ["ES256", "EdDSA"],
 		"revocation_endpoint": "https://api.example.com/oauth/proj_123/revoke",
 		"revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"authorization_response_iss_parameter_supported": true
@@ -337,11 +338,12 @@ func TestMetadataCORS(t *testing.T) {
 		"X-Forwarded-Proto":              "https",
 		"Origin":                         "https://spa.example.com",
 		"Access-Control-Request-Method":  http.MethodGet,
-		"Access-Control-Request-Headers": "authorization",
+		"Access-Control-Request-Headers": "authorization,dpop",
 	}
 	rec = send(t, mux, http.MethodOptions, metadataPath+"/oauth/proj_123", "app.example.com", preflight)
 	assert.Equal(t, http.StatusNoContent, rec.Code)
 	assert.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
 	assert.Contains(t, strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers")), "authorization")
+	assert.Contains(t, strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers")), "dpop")
 	assert.Empty(t, rec.Header().Get("Access-Control-Allow-Credentials"))
 }

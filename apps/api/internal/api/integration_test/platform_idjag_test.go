@@ -22,6 +22,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	platformbootstrap "github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -282,7 +283,7 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		}
 		return c
 	}
-	trade := func(t *testing.T, assertion string, form url.Values) (*http.Response, map[string]any) {
+	trade := func(t *testing.T, assertion string, form url.Values, proofs ...string) (*http.Response, map[string]any) {
 		t.Helper()
 		values := url.Values{
 			"grant_type": {"urn:ietf:params:oauth:grant-type:jwt-bearer"},
@@ -292,7 +293,7 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		for k, v := range form {
 			values[k] = v
 		}
-		return platformToken(t, values)
+		return platformToken(t, values, proofs...)
 	}
 	token := func(t *testing.T, set map[string]any, form url.Values) (*http.Response, map[string]any) {
 		t.Helper()
@@ -317,6 +318,14 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		resp, body := trade(t, assertion, nil)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
 		assert.Equal(t, "invalid_grant", body["error"], body)
+	})
+
+	t.Run("for a key the client proves", func(t *testing.T) {
+		key := dpoptest.NewKey(t)
+		resp, body := trade(t, idp.Sign(t, "oauth-id-jag+jwt", claims(nil)), nil, key.Proof(t, http.MethodPost, issuer+"/token", ""))
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		assert.Equal(t, "DPoP", body["token_type"])
+		assert.Equal(t, map[string]any{"jkt": key.Thumbprint}, accessTokenClaimsOf(t, body["access_token"].(string))["cnf"])
 	})
 
 	t.Run("a URL below the endpoint is the endpoint", func(t *testing.T) {
@@ -369,12 +378,14 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 }
 
 // platformToken posts form to the platform issuer's token endpoint, at the
-// server's public base, as a client that authenticates with nothing.
-func platformToken(t *testing.T, form url.Values) (*http.Response, map[string]any) {
+// server's public base, with the DPoP proofs given, as a client that
+// authenticates with nothing.
+func platformToken(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/token", strings.NewReader(form.Encode()))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header["Dpop"] = proofs
 	for k, v := range forwarded(t, helpers.ConsoleOrigin, "") {
 		req.Header.Set(k, v)
 	}

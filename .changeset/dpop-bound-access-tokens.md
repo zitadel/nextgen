@@ -2,4 +2,4 @@
 "@zitadel/server": minor
 ---
 
-The API and the MCP endpoint take an access token that is bound to a client's key only beside a DPoP proof of that key ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), so a leaked one is of no use on its own; the token endpoint does not issue such tokens yet. See [`oauth.dpop_proof_window`](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md#oauth).
+An OAuth client that sends DPoP proofs ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) gets tokens bound to its key, which the token endpoint, the API and the MCP endpoint refuse from anyone else. See [Bind tokens to a client's key](https://preview.zitadel.com/docs/guides/enable-oauth#bind-tokens-to-a-clients-key).

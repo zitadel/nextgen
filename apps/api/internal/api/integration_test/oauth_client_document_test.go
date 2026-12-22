@@ -60,14 +60,15 @@ func (c documentClient) authorize(t *testing.T, change map[string]string) (*http
 	return browser(t, http.MethodGet, "/oauth/"+c.f.project.ID+"/authorize?"+query.Encode(), nil)
 }
 
-// token posts form to the token endpoint with the client's ID and nothing
-// that authenticates it.
-func (c documentClient) token(t *testing.T, form url.Values) (*http.Response, map[string]any) {
+// token posts form to the token endpoint with the client's ID, the DPoP proofs
+// given, and nothing that authenticates it.
+func (c documentClient) token(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
 	t.Helper()
 	form.Set("client_id", c.clientID)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+c.f.project.ID+"/token", strings.NewReader(form.Encode()))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header["Dpop"] = proofs
 	//egress:allow integration-test harness talking to the server under test
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
