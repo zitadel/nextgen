@@ -5,7 +5,6 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/auth-project_mismatch.yaml'
-        - $ref: '../../../components/schemas/errors/flow-proof_invalid.yaml'
         - $ref: '../../../components/schemas/errors/proj-mismatch.yaml'
         - $ref: '../../../components/schemas/errors/proj-origin_not_allowed.yaml'
         - $ref: '../../../components/schemas/errors/proj-preview_not_live.yaml'
@@ -16,7 +15,6 @@ content:
         propertyName: code
         mapping:
           auth.project_mismatch: '../../../components/schemas/errors/auth-project_mismatch.yaml'
-          flow.proof_invalid: '../../../components/schemas/errors/flow-proof_invalid.yaml'
           proj.mismatch: '../../../components/schemas/errors/proj-mismatch.yaml'
           proj.origin_not_allowed: '../../../components/schemas/errors/proj-origin_not_allowed.yaml'
           proj.preview_not_live: '../../../components/schemas/errors/proj-preview_not_live.yaml'
@@ -26,8 +24,6 @@ content:
     examples:
       auth.project_mismatch:
         $ref: '../../../components/examples/errors/auth-project_mismatch.yaml'
-      flow.proof_invalid:
-        $ref: '../../../components/examples/errors/flow-proof_invalid.yaml'
       proj.mismatch:
         $ref: '../../../components/examples/errors/proj-mismatch.yaml'
       proj.origin_not_allowed:

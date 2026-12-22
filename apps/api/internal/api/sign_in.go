@@ -65,16 +65,21 @@ func (h Handler) CreateSignUp(ctx context.Context, req *api.CreateSignUpRequest,
 	if err != nil {
 		return nil, err
 	}
-	attributes, err := convertUsingJson[map[string]any](req.Attributes)
-	if err != nil {
-		return nil, err
+	var attributes map[string]any
+	if entered, ok := req.Attributes.Get(); ok {
+		converted, err := convertUsingJson[map[string]any](entered)
+		if err != nil {
+			return nil, err
+		}
+		attributes = *converted
 	}
 	result, err := h.signInService.SignUp(ctx, service.SignUpInput{
 		ProjectID:  string(params.ProjectID),
 		Origin:     origin,
 		Schema:     req.Schema.Or(""),
-		Attributes: *attributes,
-		Password:   req.Password,
+		AttemptID:  string(req.AttemptID.Or("")),
+		Attributes: attributes,
+		Password:   req.Password.Or(""),
 		Captcha:    req.Captcha.Or(""),
 		ClientIP:   req.Client.Value.IP.Or(""),
 	})
@@ -124,6 +129,13 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, result *serv
 			Action:  api.SignInResponsePasskeyAction(passkey.Action),
 			Options: options,
 		})
+	}
+	if captcha := result.Captcha; captcha != nil {
+		shown := api.SignInResponseCaptcha{Provider: api.SignInResponseCaptchaProvider(captcha.Provider)}
+		if captcha.Challenge != nil {
+			shown.Challenge = api.NewOptPowChallenge(powChallengeToAPI(captcha.Challenge))
+		}
+		out.Captcha = api.NewOptSignInResponseCaptcha(shown)
 	}
 	if result.Session == nil {
 		return out, nil

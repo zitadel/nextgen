@@ -34469,6 +34469,7 @@ type CreateSignInInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSignInInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
 	TknInvalid              TknInvalid
@@ -34483,6 +34484,7 @@ type CreateSignInInternalServerErrorType string
 // Possible values for CreateSignInInternalServerErrorType.
 const (
 	EncKeyDecryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundCreateSignInInternalServerError          CreateSignInInternalServerErrorType = "enc_key.not_found"
 	InternalCreateSignInInternalServerError                CreateSignInInternalServerErrorType = "internal"
 	TknInvalidCreateSignInInternalServerError              CreateSignInInternalServerErrorType = "tkn.invalid"
@@ -34494,6 +34496,11 @@ const (
 // IsEncKeyDecryptFailed reports whether CreateSignInInternalServerError is EncKeyDecryptFailed.
 func (s CreateSignInInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateSignInInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether CreateSignInInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignInInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateSignInInternalServerError
 }
 
 // IsEncKeyNotFound reports whether CreateSignInInternalServerError is EncKeyNotFound.
@@ -34544,6 +34551,27 @@ func (s CreateSignInInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecry
 func NewEncKeyDecryptFailedCreateSignInInternalServerError(v EncKeyDecryptFailed) CreateSignInInternalServerError {
 	var s CreateSignInInternalServerError
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateSignInInternalServerError to EncKeyEncryptFailed.
+func (s *CreateSignInInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateSignInInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateSignInInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignInInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateSignInInternalServerError(v EncKeyEncryptFailed) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetEncKeyEncryptFailed(v)
 	return s
 }
 
@@ -35570,7 +35598,6 @@ type CreateSignUpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateSignUpForbiddenType
 	AuthProjectMismatch    AuthProjectMismatch
-	FlowProofInvalid       FlowProofInvalid
 	ProjMismatch           ProjMismatch
 	ProjOriginNotAllowed   ProjOriginNotAllowed
 	ProjPreviewNotLive     ProjPreviewNotLive
@@ -35585,7 +35612,6 @@ type CreateSignUpForbiddenType string
 // Possible values for CreateSignUpForbiddenType.
 const (
 	AuthProjectMismatchCreateSignUpForbidden    CreateSignUpForbiddenType = "auth.project_mismatch"
-	FlowProofInvalidCreateSignUpForbidden       CreateSignUpForbiddenType = "flow.proof_invalid"
 	ProjMismatchCreateSignUpForbidden           CreateSignUpForbiddenType = "proj.mismatch"
 	ProjOriginNotAllowedCreateSignUpForbidden   CreateSignUpForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveCreateSignUpForbidden     CreateSignUpForbiddenType = "proj.preview_not_live"
@@ -35597,11 +35623,6 @@ const (
 // IsAuthProjectMismatch reports whether CreateSignUpForbidden is AuthProjectMismatch.
 func (s CreateSignUpForbidden) IsAuthProjectMismatch() bool {
 	return s.Type == AuthProjectMismatchCreateSignUpForbidden
-}
-
-// IsFlowProofInvalid reports whether CreateSignUpForbidden is FlowProofInvalid.
-func (s CreateSignUpForbidden) IsFlowProofInvalid() bool {
-	return s.Type == FlowProofInvalidCreateSignUpForbidden
 }
 
 // IsProjMismatch reports whether CreateSignUpForbidden is ProjMismatch.
@@ -35652,27 +35673,6 @@ func (s CreateSignUpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, 
 func NewAuthProjectMismatchCreateSignUpForbidden(v AuthProjectMismatch) CreateSignUpForbidden {
 	var s CreateSignUpForbidden
 	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetFlowProofInvalid sets CreateSignUpForbidden to FlowProofInvalid.
-func (s *CreateSignUpForbidden) SetFlowProofInvalid(v FlowProofInvalid) {
-	s.Type = FlowProofInvalidCreateSignUpForbidden
-	s.FlowProofInvalid = v
-}
-
-// GetFlowProofInvalid returns FlowProofInvalid and true boolean if CreateSignUpForbidden is FlowProofInvalid.
-func (s CreateSignUpForbidden) GetFlowProofInvalid() (v FlowProofInvalid, ok bool) {
-	if !s.IsFlowProofInvalid() {
-		return v, false
-	}
-	return s.FlowProofInvalid, true
-}
-
-// NewFlowProofInvalidCreateSignUpForbidden returns new CreateSignUpForbidden from FlowProofInvalid.
-func NewFlowProofInvalidCreateSignUpForbidden(v FlowProofInvalid) CreateSignUpForbidden {
-	var s CreateSignUpForbidden
-	s.SetFlowProofInvalid(v)
 	return s
 }
 
@@ -35809,8 +35809,10 @@ type CreateSignUpInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSignUpInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
 	VarDecryptionFailed     VarDecryptionFailed
+	FlowIntegrity           FlowIntegrity
 	Internal                Internal
 	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
@@ -35824,8 +35826,10 @@ type CreateSignUpInternalServerErrorType string
 // Possible values for CreateSignUpInternalServerErrorType.
 const (
 	EncKeyDecryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundCreateSignUpInternalServerError          CreateSignUpInternalServerErrorType = "enc_key.not_found"
 	VarDecryptionFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "var.decryption_failed"
+	FlowIntegrityCreateSignUpInternalServerError           CreateSignUpInternalServerErrorType = "flow.integrity"
 	InternalCreateSignUpInternalServerError                CreateSignUpInternalServerErrorType = "internal"
 	TknInvalidCreateSignUpInternalServerError              CreateSignUpInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateSignUpInternalServerError         CreateSignUpInternalServerErrorType = "tkn.invalid_tknid"
@@ -35838,6 +35842,11 @@ func (s CreateSignUpInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateSignUpInternalServerError
 }
 
+// IsEncKeyEncryptFailed reports whether CreateSignUpInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignUpInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateSignUpInternalServerError
+}
+
 // IsEncKeyNotFound reports whether CreateSignUpInternalServerError is EncKeyNotFound.
 func (s CreateSignUpInternalServerError) IsEncKeyNotFound() bool {
 	return s.Type == EncKeyNotFoundCreateSignUpInternalServerError
@@ -35846,6 +35855,11 @@ func (s CreateSignUpInternalServerError) IsEncKeyNotFound() bool {
 // IsVarDecryptionFailed reports whether CreateSignUpInternalServerError is VarDecryptionFailed.
 func (s CreateSignUpInternalServerError) IsVarDecryptionFailed() bool {
 	return s.Type == VarDecryptionFailedCreateSignUpInternalServerError
+}
+
+// IsFlowIntegrity reports whether CreateSignUpInternalServerError is FlowIntegrity.
+func (s CreateSignUpInternalServerError) IsFlowIntegrity() bool {
+	return s.Type == FlowIntegrityCreateSignUpInternalServerError
 }
 
 // IsInternal reports whether CreateSignUpInternalServerError is Internal.
@@ -35894,6 +35908,27 @@ func NewEncKeyDecryptFailedCreateSignUpInternalServerError(v EncKeyDecryptFailed
 	return s
 }
 
+// SetEncKeyEncryptFailed sets CreateSignUpInternalServerError to EncKeyEncryptFailed.
+func (s *CreateSignUpInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateSignUpInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateSignUpInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignUpInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateSignUpInternalServerError(v EncKeyEncryptFailed) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
 // SetEncKeyNotFound sets CreateSignUpInternalServerError to EncKeyNotFound.
 func (s *CreateSignUpInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
 	s.Type = EncKeyNotFoundCreateSignUpInternalServerError
@@ -35933,6 +35968,27 @@ func (s CreateSignUpInternalServerError) GetVarDecryptionFailed() (v VarDecrypti
 func NewVarDecryptionFailedCreateSignUpInternalServerError(v VarDecryptionFailed) CreateSignUpInternalServerError {
 	var s CreateSignUpInternalServerError
 	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetFlowIntegrity sets CreateSignUpInternalServerError to FlowIntegrity.
+func (s *CreateSignUpInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
+	s.Type = FlowIntegrityCreateSignUpInternalServerError
+	s.FlowIntegrity = v
+}
+
+// GetFlowIntegrity returns FlowIntegrity and true boolean if CreateSignUpInternalServerError is FlowIntegrity.
+func (s CreateSignUpInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
+	if !s.IsFlowIntegrity() {
+		return v, false
+	}
+	return s.FlowIntegrity, true
+}
+
+// NewFlowIntegrityCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from FlowIntegrity.
+func NewFlowIntegrityCreateSignUpInternalServerError(v FlowIntegrity) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetFlowIntegrity(v)
 	return s
 }
 
@@ -36194,19 +36250,23 @@ func NewUserNotFoundCreateSignUpNotFound(v UserNotFound) CreateSignUpNotFound {
 
 func (*CreateSignUpNotFound) createSignUpRes() {}
 
-// A stranger creating an account on your own sign-up page.
+// A stranger creating an account on your own sign-up page. Without `attributes` it asks what the page
+// has to show.
 // Ref: #
 type CreateSignUpRequest struct {
 	Origin AppOrigin       `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	// The name of the user schema. Leave it out when the project has one.
 	Schema OptString `json:"schema"`
-	// The user's content, checked against the project's user schema.
-	Attributes CreateSignUpRequestAttributes `json:"attributes"`
-	// The password the person chose. Keep it out of your logs.
-	Password string `json:"password"`
-	// The token of the captcha widget on your page. Zitadel checks it with the provider the `sign_up`
-	// policy names.
+	// The `attempt_id` of the answer that named the captcha. The built-in `zitadel_pow` captcha needs it.
+	AttemptID OptAttemptID `json:"attempt_id"`
+	// The user's content, checked against the project's user schema. Leave it out to ask what the page has
+	// to show.
+	Attributes OptCreateSignUpRequestAttributes `json:"attributes"`
+	// The password the person chose. Leave it out to sign up with a passkey. Keep it out of your logs.
+	Password OptString `json:"password"`
+	// What solving the captcha on your page gave: the widget's token, or the proof for the built-in
+	// `zitadel_pow` challenge.
 	Captcha OptString `json:"captcha"`
 }
 
@@ -36225,13 +36285,18 @@ func (s *CreateSignUpRequest) GetSchema() OptString {
 	return s.Schema
 }
 
+// GetAttemptID returns the value of AttemptID.
+func (s *CreateSignUpRequest) GetAttemptID() OptAttemptID {
+	return s.AttemptID
+}
+
 // GetAttributes returns the value of Attributes.
-func (s *CreateSignUpRequest) GetAttributes() CreateSignUpRequestAttributes {
+func (s *CreateSignUpRequest) GetAttributes() OptCreateSignUpRequestAttributes {
 	return s.Attributes
 }
 
 // GetPassword returns the value of Password.
-func (s *CreateSignUpRequest) GetPassword() string {
+func (s *CreateSignUpRequest) GetPassword() OptString {
 	return s.Password
 }
 
@@ -36255,13 +36320,18 @@ func (s *CreateSignUpRequest) SetSchema(val OptString) {
 	s.Schema = val
 }
 
+// SetAttemptID sets the value of AttemptID.
+func (s *CreateSignUpRequest) SetAttemptID(val OptAttemptID) {
+	s.AttemptID = val
+}
+
 // SetAttributes sets the value of Attributes.
-func (s *CreateSignUpRequest) SetAttributes(val CreateSignUpRequestAttributes) {
+func (s *CreateSignUpRequest) SetAttributes(val OptCreateSignUpRequestAttributes) {
 	s.Attributes = val
 }
 
 // SetPassword sets the value of Password.
-func (s *CreateSignUpRequest) SetPassword(val string) {
+func (s *CreateSignUpRequest) SetPassword(val OptString) {
 	s.Password = val
 }
 
@@ -36270,7 +36340,8 @@ func (s *CreateSignUpRequest) SetCaptcha(val OptString) {
 	s.Captcha = val
 }
 
-// The user's content, checked against the project's user schema.
+// The user's content, checked against the project's user schema. Leave it out to ask what the page has
+// to show.
 type CreateSignUpRequestAttributes map[string]jx.Raw
 
 func (s *CreateSignUpRequestAttributes) init() CreateSignUpRequestAttributes {
@@ -36286,6 +36357,7 @@ func (s *CreateSignUpRequestAttributes) init() CreateSignUpRequestAttributes {
 type CreateSignUpTooManyRequests struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSignUpTooManyRequestsType
+	FlowRateLimited         FlowRateLimited
 	UserPasswordHashingBusy UserPasswordHashingBusy
 }
 
@@ -36294,12 +36366,39 @@ type CreateSignUpTooManyRequestsType string
 
 // Possible values for CreateSignUpTooManyRequestsType.
 const (
+	FlowRateLimitedCreateSignUpTooManyRequests         CreateSignUpTooManyRequestsType = "flow.rate_limited"
 	UserPasswordHashingBusyCreateSignUpTooManyRequests CreateSignUpTooManyRequestsType = "user.password_hashing_busy"
 )
+
+// IsFlowRateLimited reports whether CreateSignUpTooManyRequests is FlowRateLimited.
+func (s CreateSignUpTooManyRequests) IsFlowRateLimited() bool {
+	return s.Type == FlowRateLimitedCreateSignUpTooManyRequests
+}
 
 // IsUserPasswordHashingBusy reports whether CreateSignUpTooManyRequests is UserPasswordHashingBusy.
 func (s CreateSignUpTooManyRequests) IsUserPasswordHashingBusy() bool {
 	return s.Type == UserPasswordHashingBusyCreateSignUpTooManyRequests
+}
+
+// SetFlowRateLimited sets CreateSignUpTooManyRequests to FlowRateLimited.
+func (s *CreateSignUpTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
+	s.Type = FlowRateLimitedCreateSignUpTooManyRequests
+	s.FlowRateLimited = v
+}
+
+// GetFlowRateLimited returns FlowRateLimited and true boolean if CreateSignUpTooManyRequests is FlowRateLimited.
+func (s CreateSignUpTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
+	if !s.IsFlowRateLimited() {
+		return v, false
+	}
+	return s.FlowRateLimited, true
+}
+
+// NewFlowRateLimitedCreateSignUpTooManyRequests returns new CreateSignUpTooManyRequests from FlowRateLimited.
+func NewFlowRateLimitedCreateSignUpTooManyRequests(v FlowRateLimited) CreateSignUpTooManyRequests {
+	var s CreateSignUpTooManyRequests
+	s.SetFlowRateLimited(v)
+	return s
 }
 
 // SetUserPasswordHashingBusy sets CreateSignUpTooManyRequests to UserPasswordHashingBusy.
@@ -76043,6 +76142,52 @@ func (o OptCreateSessionRequestUserAgent) Or(d CreateSessionRequestUserAgent) Cr
 	return d
 }
 
+// NewOptCreateSignUpRequestAttributes returns new OptCreateSignUpRequestAttributes with value set to v.
+func NewOptCreateSignUpRequestAttributes(v CreateSignUpRequestAttributes) OptCreateSignUpRequestAttributes {
+	return OptCreateSignUpRequestAttributes{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateSignUpRequestAttributes is optional CreateSignUpRequestAttributes.
+type OptCreateSignUpRequestAttributes struct {
+	Value CreateSignUpRequestAttributes
+	Set   bool
+}
+
+// IsSet returns true if OptCreateSignUpRequestAttributes was set.
+func (o OptCreateSignUpRequestAttributes) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateSignUpRequestAttributes) Reset() {
+	var v CreateSignUpRequestAttributes
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateSignUpRequestAttributes) SetTo(v CreateSignUpRequestAttributes) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateSignUpRequestAttributes) Get() (v CreateSignUpRequestAttributes, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateSignUpRequestAttributes) Or(d CreateSignUpRequestAttributes) CreateSignUpRequestAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDateTime returns new OptDateTime with value set to v.
 func NewOptDateTime(v time.Time) OptDateTime {
 	return OptDateTime{
@@ -93335,6 +93480,52 @@ func (o OptSignInRefusedDetails) Or(d SignInRefusedDetails) SignInRefusedDetails
 	return d
 }
 
+// NewOptSignInResponseCaptcha returns new OptSignInResponseCaptcha with value set to v.
+func NewOptSignInResponseCaptcha(v SignInResponseCaptcha) OptSignInResponseCaptcha {
+	return OptSignInResponseCaptcha{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseCaptcha is optional SignInResponseCaptcha.
+type OptSignInResponseCaptcha struct {
+	Value SignInResponseCaptcha
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseCaptcha was set.
+func (o OptSignInResponseCaptcha) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseCaptcha) Reset() {
+	var v SignInResponseCaptcha
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseCaptcha) SetTo(v SignInResponseCaptcha) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseCaptcha) Get() (v SignInResponseCaptcha, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCaptcha {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInResponsePasskey returns new OptSignInResponsePasskey with value set to v.
 func NewOptSignInResponsePasskey(v SignInResponsePasskey) OptSignInResponsePasskey {
 	return OptSignInResponsePasskey{
@@ -102480,9 +102671,9 @@ func (s *PolicyUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 // A short-lived, single-use signup challenge scoped to this project and flow. For
 // pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with PBKDF2-HMAC-SHA256 (5000
 // iterations), password nonce || uint32_be(counter), and the supplied salt. Match the first 16 derived
-// bytes to key_prefix. Submit gate_proofs.signup_pow as a JSON string containing protocol,
-// challenge_id and derived_key (the full 32 bytes in lowercase hex). The proof is spent before the
-// user is created (for a password, before it is hashed), even if user creation fails.
+// bytes to key_prefix. Submit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string
+// containing protocol, challenge_id and derived_key (the full 32 bytes in lowercase hex). The proof is
+// spent before the user is created (for a password, before it is hashed), even if user creation fails.
 // Ref: #
 type PowChallenge struct {
 	Protocol    string    `json:"protocol"`
@@ -126137,6 +126328,9 @@ type SignInResponse struct {
 	// A passkey prompt that takes the sign-in further. Hand `options` to the browser and send its answer
 	// to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
 	Passkey OptSignInResponsePasskey `json:"passkey"`
+	// What the person has to solve before `createSignUp` creates their account. Set only when you asked
+	// what the sign-up page has to show.
+	Captcha OptSignInResponseCaptcha `json:"captcha"`
 	Session OptSessionResponse       `json:"session"`
 	// The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
 	SessionToken OptString `json:"session_token"`
@@ -126167,6 +126361,11 @@ func (s *SignInResponse) GetMissing() []SignInMethod {
 // GetPasskey returns the value of Passkey.
 func (s *SignInResponse) GetPasskey() OptSignInResponsePasskey {
 	return s.Passkey
+}
+
+// GetCaptcha returns the value of Captcha.
+func (s *SignInResponse) GetCaptcha() OptSignInResponseCaptcha {
+	return s.Captcha
 }
 
 // GetSession returns the value of Session.
@@ -126209,6 +126408,11 @@ func (s *SignInResponse) SetPasskey(val OptSignInResponsePasskey) {
 	s.Passkey = val
 }
 
+// SetCaptcha sets the value of Captcha.
+func (s *SignInResponse) SetCaptcha(val OptSignInResponseCaptcha) {
+	s.Captcha = val
+}
+
 // SetSession sets the value of Session.
 func (s *SignInResponse) SetSession(val OptSessionResponse) {
 	s.Session = val
@@ -126228,11 +126432,86 @@ func (*SignInResponse) createSignInRes() {}
 func (*SignInResponse) createSignUpRes() {}
 func (*SignInResponse) verifySignInRes() {}
 
+// What the person has to solve before `createSignUp` creates their account. Set only when you asked
+// what the sign-up page has to show.
+type SignInResponseCaptcha struct {
+	// `turnstile` is a Cloudflare Turnstile widget with your own site key. `zitadel_pow` is built in: the
+	// browser solves `challenge` without showing anything, for example with `solveSignupPow` of
+	// `@zitadel/components`.
+	Provider  SignInResponseCaptchaProvider `json:"provider"`
+	Challenge OptPowChallenge               `json:"challenge"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *SignInResponseCaptcha) GetProvider() SignInResponseCaptchaProvider {
+	return s.Provider
+}
+
+// GetChallenge returns the value of Challenge.
+func (s *SignInResponseCaptcha) GetChallenge() OptPowChallenge {
+	return s.Challenge
+}
+
+// SetProvider sets the value of Provider.
+func (s *SignInResponseCaptcha) SetProvider(val SignInResponseCaptchaProvider) {
+	s.Provider = val
+}
+
+// SetChallenge sets the value of Challenge.
+func (s *SignInResponseCaptcha) SetChallenge(val OptPowChallenge) {
+	s.Challenge = val
+}
+
+// `turnstile` is a Cloudflare Turnstile widget with your own site key. `zitadel_pow` is built in: the
+// browser solves `challenge` without showing anything, for example with `solveSignupPow` of
+// `@zitadel/components`.
+type SignInResponseCaptchaProvider string
+
+const (
+	SignInResponseCaptchaProviderZitadelPow SignInResponseCaptchaProvider = "zitadel_pow"
+	SignInResponseCaptchaProviderTurnstile  SignInResponseCaptchaProvider = "turnstile"
+)
+
+// AllValues returns all SignInResponseCaptchaProvider values.
+func (SignInResponseCaptchaProvider) AllValues() []SignInResponseCaptchaProvider {
+	return []SignInResponseCaptchaProvider{
+		SignInResponseCaptchaProviderZitadelPow,
+		SignInResponseCaptchaProviderTurnstile,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInResponseCaptchaProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInResponseCaptchaProviderZitadelPow:
+		return []byte(s), nil
+	case SignInResponseCaptchaProviderTurnstile:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
+	switch SignInResponseCaptchaProvider(data) {
+	case SignInResponseCaptchaProviderZitadelPow:
+		*s = SignInResponseCaptchaProviderZitadelPow
+		return nil
+	case SignInResponseCaptchaProviderTurnstile:
+		*s = SignInResponseCaptchaProviderTurnstile
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // A passkey prompt that takes the sign-in further. Hand `options` to the browser and send its answer
 // to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
 type SignInResponsePasskey struct {
-	// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, because
-	// the project requires a second factor and the person has none: `navigator.credentials.create`.
+	// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, for a
+	// sign-up without a password or because the project requires a second factor and the person has none:
+	// `navigator.credentials.create`.
 	Action SignInResponsePasskeyAction `json:"action"`
 	// The options in the WebAuthn JSON form that `PublicKeyCredential.parseRequestOptionsFromJSON` and
 	// `parseCreationOptionsFromJSON` read.
@@ -126259,8 +126538,9 @@ func (s *SignInResponsePasskey) SetOptions(val SignInResponsePasskeyOptions) {
 	s.Options = val
 }
 
-// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, because
-// the project requires a second factor and the person has none: `navigator.credentials.create`.
+// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, for a
+// sign-up without a password or because the project requires a second factor and the person has none:
+// `navigator.credentials.create`.
 type SignInResponsePasskeyAction string
 
 const (
@@ -141943,6 +142223,7 @@ type VerifySignInInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    VerifySignInInternalServerErrorType
 	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
 	Internal                Internal
 	TknInvalid              TknInvalid
@@ -141957,6 +142238,7 @@ type VerifySignInInternalServerErrorType string
 // Possible values for VerifySignInInternalServerErrorType.
 const (
 	EncKeyDecryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundVerifySignInInternalServerError          VerifySignInInternalServerErrorType = "enc_key.not_found"
 	InternalVerifySignInInternalServerError                VerifySignInInternalServerErrorType = "internal"
 	TknInvalidVerifySignInInternalServerError              VerifySignInInternalServerErrorType = "tkn.invalid"
@@ -141968,6 +142250,11 @@ const (
 // IsEncKeyDecryptFailed reports whether VerifySignInInternalServerError is EncKeyDecryptFailed.
 func (s VerifySignInInternalServerError) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedVerifySignInInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether VerifySignInInternalServerError is EncKeyEncryptFailed.
+func (s VerifySignInInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedVerifySignInInternalServerError
 }
 
 // IsEncKeyNotFound reports whether VerifySignInInternalServerError is EncKeyNotFound.
@@ -142018,6 +142305,27 @@ func (s VerifySignInInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecry
 func NewEncKeyDecryptFailedVerifySignInInternalServerError(v EncKeyDecryptFailed) VerifySignInInternalServerError {
 	var s VerifySignInInternalServerError
 	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets VerifySignInInternalServerError to EncKeyEncryptFailed.
+func (s *VerifySignInInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedVerifySignInInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if VerifySignInInternalServerError is EncKeyEncryptFailed.
+func (s VerifySignInInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedVerifySignInInternalServerError(v EncKeyEncryptFailed) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetEncKeyEncryptFailed(v)
 	return s
 }
 

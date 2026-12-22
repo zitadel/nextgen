@@ -44,16 +44,17 @@ func (h *Harness) newSignInService(t testing.TB) service.SignInService {
 		_ = json.NewEncoder(w).Encode(answer)
 	}))
 	return service.NewSignInService(service.SignInDeps{
-		DB:        h.EnsureServiceDB(t),
-		Attempts:  h.EnsureAuthAttemptService(t),
-		Sessions:  h.EnsureSessionService(t),
-		Users:     h.EnsureUserService(t),
-		Schemas:   h.EnsureSchemaStore(t),
-		Hashers:   h.EnsureProjectHashers(t),
-		Passwords: h.EnsurePasswordPolicy(t),
-		SignUps:   h.EnsureUserCreatePolicy(t),
-		Variables: h.EnsureVariableService(t),
-		Keys:      h.EnsureKeyService(t),
-		Turnstile: service.NewTurnstileVerifier(provider.Client(), provider.URL),
+		DB:          h.EnsureServiceDB(t),
+		Attempts:    h.EnsureAuthAttemptService(t),
+		Sessions:    h.EnsureSessionService(t),
+		Users:       h.EnsureUserService(t),
+		Schemas:     h.EnsureSchemaStore(t),
+		Hashers:     h.EnsureProjectHashers(t),
+		Passwords:   h.EnsurePasswordPolicy(t),
+		SignUps:     h.EnsureUserCreatePolicy(t),
+		ProofOfWork: service.NewSignupProtection(h.EnsureServiceDB(t), h.EnsureKeyService(t), h.EnsureUserCreatePolicy(t)),
+		Variables:   h.EnsureVariableService(t),
+		Keys:        h.EnsureKeyService(t),
+		Turnstile:   service.NewTurnstileVerifier(provider.Client(), provider.URL),
 	})
 }

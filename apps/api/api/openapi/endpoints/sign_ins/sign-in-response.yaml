@@ -51,8 +51,9 @@ properties:
           - create
         description: |
           `get` asks for a passkey the person has: `navigator.credentials.get`.
-          `create` sets one up, because the project requires a second factor and
-          the person has none: `navigator.credentials.create`.
+          `create` sets one up, for a sign-up without a password or because the
+          project requires a second factor and the person has none:
+          `navigator.credentials.create`.
       options:
         type: object
         additionalProperties: true
@@ -60,6 +61,27 @@ properties:
           The options in the WebAuthn JSON form that
           `PublicKeyCredential.parseRequestOptionsFromJSON` and
           `parseCreationOptionsFromJSON` read.
+  captcha:
+    title: SignUpCaptcha
+    type: object
+    description: |
+      What the person has to solve before `createSignUp` creates their account.
+      Set only when you asked what the sign-up page has to show.
+    required:
+      - provider
+    properties:
+      provider:
+        type: string
+        enum:
+          - zitadel_pow
+          - turnstile
+        description: |
+          `turnstile` is a Cloudflare Turnstile widget with your own site key.
+          `zitadel_pow` is built in: the browser solves `challenge` without
+          showing anything, for example with `solveSignupPow` of
+          `@zitadel/components`.
+      challenge:
+        $ref: ../../components/flows/pow-challenge.yaml
   session:
     $ref: ../sessions/session-response.yaml
   session_token:

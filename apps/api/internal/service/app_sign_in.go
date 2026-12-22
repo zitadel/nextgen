@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 // The methods a sign-in names to the application.
@@ -49,10 +51,17 @@ type SignUpInput struct {
 	ProjectID string
 	Origin    string
 	// Schema is the user schema's name; empty when the project has one.
-	Schema     string
+	Schema string
+	// AttemptID names the answer that said what to show. The built-in captcha
+	// is bound to it; with the application's own, it may be empty.
+	AttemptID string
+	// Attributes are the new user's. Without them nothing is created: the
+	// answer says what the sign-up page has to show.
 	Attributes map[string]any
-	Password   string
-	// Captcha is the token of the widget the application showed.
+	// Password is empty for an account that has a passkey only.
+	Password string
+	// Captcha is the token of the widget the application showed, or the proof
+	// for the built-in one.
 	Captcha string
 	// ClientIP is the visitor's address, passed on to the captcha provider.
 	ClientIP string
@@ -62,6 +71,13 @@ type SignUpInput struct {
 type SignInPasskey struct {
 	Action  string
 	Options json.RawMessage
+}
+
+// SignUpCaptcha is what a sign-up has to solve before it creates an account.
+type SignUpCaptcha struct {
+	Provider string
+	// Challenge is what the browser solves for the built-in provider.
+	Challenge *pow.PublicChallenge
 }
 
 // SignInResult is where a sign-in stands. The application shows what is
@@ -76,6 +92,8 @@ type SignInResult struct {
 	// check of the person succeeded.
 	Missing []string
 	Passkey *SignInPasskey
+	// Captcha is set for a sign-up that asked what to show.
+	Captcha *SignUpCaptcha
 	// Session is set when the sign-in is done.
 	Session *domain.Session
 }
@@ -92,8 +110,10 @@ type SignInService interface {
 	// Verify applies a further proof to the sign-in in progress with this id.
 	Verify(ctx context.Context, id string, in SignInInput) (*SignInResult, error)
 	// SignUp creates the account and signs its owner in. The cheap checks
-	// come before the captcha token is spent, and the token before the
-	// password is hashed.
+	// come before the captcha is spent, and the captcha before the password
+	// is hashed and before the answer tells whether an account exists.
+	// Without a password, the account is created with its passkey, by the
+	// Verify that brings it.
 	SignUp(ctx context.Context, in SignUpInput) (*SignInResult, error)
 }
 
@@ -106,6 +126,7 @@ type signInService struct {
 	hashers   ProjectHasherResolver
 	passwords PasswordGate
 	signUps   *UserCreatePolicy
+	pow       SignupProtection
 	variables VariableService
 	keys      KeyService
 	turnstile *TurnstileVerifier
@@ -123,9 +144,11 @@ type SignInDeps struct {
 	Hashers   ProjectHasherResolver
 	Passwords PasswordGate
 	SignUps   *UserCreatePolicy
-	Variables VariableService
-	Keys      KeyService
-	Turnstile *TurnstileVerifier
+	// ProofOfWork issues and checks the built-in captcha.
+	ProofOfWork SignupProtection
+	Variables   VariableService
+	Keys        KeyService
+	Turnstile   *TurnstileVerifier
 }
 
 func NewSignInService(deps SignInDeps) SignInService {
@@ -138,6 +161,7 @@ func NewSignInService(deps SignInDeps) SignInService {
 		hashers:   deps.Hashers,
 		passwords: deps.Passwords,
 		signUps:   deps.SignUps,
+		pow:       deps.ProofOfWork,
 		variables: deps.Variables,
 		keys:      deps.Keys,
 		turnstile: deps.Turnstile,
@@ -182,7 +206,7 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 	ctx, end := startSpan(ctx, "SignInService.SignUp")
 	defer end(&err)
 
-	challenge, err := s.signUps.OpenChallenge(ctx, in.ProjectID)
+	captcha, err := s.signUps.OpenChallenge(ctx, in.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,33 +218,44 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(schema.methods, SignInMethodPassword) {
-		return nil, domain.ErrSignInMethodNotAllowed()
-	}
-	if _, err := s.passwords.CheckPassword(ctx, SetPasswordInput{ProjectID: in.ProjectID, Password: in.Password, EarlyCheck: true}); err != nil {
-		return nil, err
-	}
-	if err := s.solveCaptcha(ctx, in, challenge); err != nil {
-		return nil, err
+	if in.Attributes == nil {
+		return s.describeSignUp(ctx, in.ProjectID, schema, captcha)
 	}
 
-	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID})
-	if err != nil {
-		return nil, err
+	withPasskey := in.Password == "" && slices.Contains(schema.methods, SignInMethodPasskey)
+	if !withPasskey {
+		if !slices.Contains(schema.methods, SignInMethodPassword) {
+			return nil, domain.ErrSignInMethodNotAllowed()
+		}
+		if _, err := s.passwords.CheckPassword(ctx, SetPasswordInput{ProjectID: in.ProjectID, Password: in.Password, EarlyCheck: true}); err != nil {
+			return nil, err
+		}
 	}
 	userID, err := s.db.Statements().NewManagedID(string(domain.PrefixUser))
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to mint a user id")
 	}
+	newUser := NewCreateUserAction(CreateUserInput{
+		ProjectID:  in.ProjectID,
+		SchemaURL:  schema.id,
+		Attributes: in.Attributes,
+		ID:         userID,
+	}, s.schemas)
+	if err := newUser.Prepare(ctx); err != nil {
+		return nil, err
+	}
+	attempt, err := s.solvedSignUp(ctx, in, captcha)
+	if err != nil {
+		return nil, err
+	}
+	if withPasskey {
+		return s.signUpWithPasskey(ctx, in, attempt, schema, newUser)
+	}
+
 	// One transaction: an account never exists without its password, and the
 	// sign-in holds the password its owner just chose.
 	err = s.users.ApplyActions(ctx,
-		NewCreateUserAction(CreateUserInput{
-			ProjectID:  in.ProjectID,
-			SchemaURL:  schema.id,
-			Attributes: in.Attributes,
-			ID:         userID,
-		}, s.schemas),
+		newUser,
 		NewSetUserPasswordAction(SetPasswordInput{
 			ProjectID: in.ProjectID,
 			UserID:    userID,
@@ -238,16 +273,142 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 		},
 	)
 	if err != nil {
-		if unique, ok := errors.AsType[*database.UniqueError](err); ok {
-			emitUserCreateFailedBestEffort(ctx, s.db.Statements(), in.ProjectID, unique)
-		}
-		return nil, err
+		return nil, explainUserConflict(ctx, s.db.Statements(), newUser.CreateUser, err)
 	}
 	attempt, err = s.attempts.GetByID(ctx, in.ProjectID, attempt.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.advance(ctx, SignInInput{ProjectID: in.ProjectID, Origin: in.Origin}, attempt, allowedMethods(schemas))
+	return s.advance(ctx, SignInInput{ProjectID: in.ProjectID, Origin: in.Origin}, attempt, schema.methods)
+}
+
+// describeSignUp answers what a sign-up page has to show, before anybody
+// entered anything.
+func (s *signInService) describeSignUp(ctx context.Context, projectID string, schema signInSchema, captcha string) (*SignInResult, error) {
+	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: projectID})
+	if err != nil {
+		return nil, err
+	}
+	result := &SignInResult{
+		ID:        attempt.ID,
+		ExpiresAt: attempt.ExpiresAt(),
+		Allowed:   schema.methods,
+		Captcha:   &SignUpCaptcha{Provider: captcha},
+	}
+	if captcha == domain.SignupGateProvider {
+		// The attempt is new, so its budget of challenges is not used up.
+		result.Captcha.Challenge, err = s.pow.Challenge(ctx, signUpChallengeState(attempt))
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to issue the captcha")
+		}
+	}
+	return result, nil
+}
+
+// signUpAttempt is the attempt a sign-up continues, or a new one.
+func (s *signInService) signUpAttempt(ctx context.Context, in SignUpInput) (*domain.AuthAttempt, error) {
+	if in.AttemptID == "" {
+		return s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID})
+	}
+	attempt, err := s.attempts.GetByID(ctx, in.ProjectID, in.AttemptID)
+	if err != nil {
+		return nil, err
+	}
+	if attempt.Internal {
+		return nil, domain.ErrAuthAttemptNotFound()
+	}
+	if attempt.IsExpired() || attempt.IsHandedOff() || attempt.ResolvedUserID() != "" {
+		return nil, domain.ErrAuthAttemptInvalidState()
+	}
+	return attempt, nil
+}
+
+// solvedSignUp is the attempt of a sign-up whose captcha is solved. A visitor
+// who did not solve it leaves no new attempt behind.
+func (s *signInService) solvedSignUp(ctx context.Context, in SignUpInput, captcha string) (*domain.AuthAttempt, error) {
+	if in.AttemptID == "" {
+		if err := s.solveCaptcha(ctx, in, nil, captcha); err != nil {
+			return nil, err
+		}
+		return s.signUpAttempt(ctx, in)
+	}
+	attempt, err := s.signUpAttempt(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return attempt, s.solveCaptcha(ctx, in, attempt, captcha)
+}
+
+// signUpWithPasskey asks for the passkey the new account signs in with. The
+// account waits on the attempt until then, so nobody has one without a way to
+// sign in.
+func (s *signInService) signUpWithPasskey(ctx context.Context, in SignUpInput, attempt *domain.AuthAttempt, schema signInSchema, newUser *CreateUserAction) (*SignInResult, error) {
+	user := newUser.CreateUser
+	// Asked before the browser stores a passkey that no account would match.
+	taken, err := listConflictingUniqueAttributes(ctx, s.db.Statements(), user.ProjectID, user.ID, user.Attributes,
+		user.Attributes.UniqueTeamScopes(nil, user.AttributeTeamScope()))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to look up unique attributes in the database")
+	}
+	if len(taken) > 0 {
+		return nil, domain.ErrUserAlreadyExists().WithDetails(domain.UserAttributesDetails{Keys: taken})
+	}
+	ref := domain.ResolveUserRef(&domain.User{Attributes: user.Attributes.Attributes()}, newUser.schemaJSON)
+	return s.askNewPasskey(ctx, in.Origin, attempt, schema.methods, waitingUser{
+		SchemaURL:   user.SchemaURL,
+		Attributes:  in.Attributes,
+		Username:    ref.Identifier,
+		DisplayName: ref.Display,
+	})
+}
+
+// waitingUser is the account a sign-up creates once its passkey exists.
+type waitingUser struct {
+	SchemaURL   string
+	Attributes  map[string]any
+	Username    string
+	DisplayName string
+}
+
+// askNewPasskey asks the browser to set up the waiting account's passkey.
+func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, allowed []string, user waitingUser) (*SignInResult, error) {
+	origin, err := url.Parse(rawOrigin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
+	plain, err := json.Marshal(user)
+	if err != nil {
+		return nil, domain.ErrInternal(err)
+	}
+	crypter, err := s.keys.GetProjectCrypter(ctx, attempt.ProjectID, domain.EncryptionKeyPurposeSecret)
+	if err != nil {
+		return nil, err
+	}
+	sealed, err := crypter.Encrypt(string(plain))
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to encrypt the waiting account")
+	}
+	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt(), Allowed: allowed, Missing: []string{SignInMethodPasskey}}
+	result.Passkey, err = s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{
+		Username:      user.Username,
+		DisplayName:   user.DisplayName,
+		UserSchemaURL: user.SchemaURL,
+		RPID:          origin.Hostname(),
+		RPOrigins:     []url.URL{*origin},
+		WaitingUser:   sealed,
+	})
+	return result, err
+}
+
+func (s *signInService) openWaitingUser(ctx context.Context, sealed string) (user waitingUser, err error) {
+	plain, err := decrypterOfWritingKey(ctx, s.keys).Decrypt(sealed)
+	if err != nil {
+		return user, domain.ErrInternal(err).WithMessage("failed to decrypt the waiting account")
+	}
+	if err := json.Unmarshal([]byte(plain), &user); err != nil {
+		return user, domain.ErrInternal(err).WithMessage("failed to read the waiting account")
+	}
+	return user, nil
 }
 
 // prove checks the proof against the attempt and answers where that leaves
@@ -295,14 +456,25 @@ func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthA
 }
 
 // provePasskey answers the ceremony the sign-in last asked for: a passkey the
-// person has, or the one they were asked to set up.
+// person has, or the one they were asked to set up. The credential says which,
+// because a person who was first offered to sign in with a passkey may set up
+// their first one in the same sign-in.
 func (s *signInService) provePasskey(ctx context.Context, attempt *domain.AuthAttempt, credential []byte) (*domain.AuthAttempt, error) {
-	var proof Proof = PasskeyProof{AssertionResponse: credential}
-	challenge, ok := attempt.ChallengeByType(domain.AuthCheckTypePasskey)
-	if !ok {
-		proof = PasskeyRegistrationProof{AttestationResponse: credential}
-		challenge, ok = attempt.ChallengeByType(domain.AuthCheckTypePasskeyRegistration)
+	var browser struct {
+		Response struct {
+			AttestationObject string `json:"attestationObject"`
+		} `json:"response"`
 	}
+	if err := json.Unmarshal(credential, &browser); err != nil {
+		return nil, domain.ErrRequestInvalid().WithParent(err)
+	}
+	var proof Proof = PasskeyProof{AssertionResponse: credential}
+	check := domain.AuthCheckTypePasskey
+	if browser.Response.AttestationObject != "" {
+		proof = PasskeyRegistrationProof{AttestationResponse: credential, CreateUser: s.waitingUserFactory(attempt)}
+		check = domain.AuthCheckTypePasskeyRegistration
+	}
+	challenge, ok := attempt.ChallengeByType(check)
 	if !ok {
 		return nil, domain.ErrAuthAttemptStaleChallenge()
 	}
@@ -312,6 +484,31 @@ func (s *signInService) provePasskey(ctx context.Context, attempt *domain.AuthAt
 		ChallengeID: challenge.GetID(),
 		Proof:       proof,
 	})
+}
+
+// waitingUserFactory creates the account that waits on the attempt, together
+// with its passkey. It is nil when none waits.
+func (s *signInService) waitingUserFactory(attempt *domain.AuthAttempt) func(context.Context, string) ([]UserAction, error) {
+	sealed := attempt.WaitingUser()
+	if sealed == "" {
+		return nil
+	}
+	return func(ctx context.Context, userID string) ([]UserAction, error) {
+		// Sign-up may have closed since the captcha was solved.
+		if _, err := s.signUps.OpenChallenge(ctx, attempt.ProjectID); err != nil {
+			return nil, err
+		}
+		user, err := s.openWaitingUser(ctx, sealed)
+		if err != nil {
+			return nil, err
+		}
+		return []UserAction{NewCreateUserAction(CreateUserInput{
+			ProjectID:  attempt.ProjectID,
+			SchemaURL:  user.SchemaURL,
+			Attributes: user.Attributes,
+			ID:         userID,
+		}, s.schemas)}, nil
+	}
 }
 
 // answer issues a challenge and answers it at once: the application's server
@@ -354,13 +551,21 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 		return result, err
 	}
 
+	if sealed := attempt.WaitingUser(); sealed != "" {
+		user, err := s.openWaitingUser(ctx, sealed)
+		if err != nil {
+			return nil, err
+		}
+		return s.askNewPasskey(ctx, in.Origin, attempt, allowed, user)
+	}
+
 	origin, err := url.Parse(in.Origin)
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
 	}
 	// Before a first check the person has proven nothing, so the answer is
 	// the same for everyone.
-	action := SignInPasskeyGet
+	var ceremony Challenge = PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
 	if attempt.RequirementsUnmet {
 		methods, err := s.attempts.ListCompletingMethods(ctx, attempt)
 		if err != nil {
@@ -373,7 +578,7 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 			// Nothing the person has set up is enough: they set up a passkey
 			// now, which counts for this sign-in.
 			result.Missing = []string{SignInMethodPasskey}
-			action = SignInPasskeyCreate
+			ceremony = PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
 		}
 		if !slices.Contains(result.Missing, SignInMethodPasskey) {
 			return result, nil
@@ -382,25 +587,24 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	if !slices.Contains(allowed, SignInMethodPasskey) {
 		return result, nil
 	}
-	result.Passkey, err = s.passkeyCeremony(ctx, attempt, action, *origin)
+	result.Passkey, err = s.passkeyCeremony(ctx, attempt, ceremony)
 	return result, err
 }
 
-func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.AuthAttempt, action string, origin url.URL) (*SignInPasskey, error) {
-	var challenge Challenge = PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}}
-	if action == SignInPasskeyCreate {
-		challenge = PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}}
-	}
+// passkeyCeremony issues the challenge and answers what the browser does with it.
+func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.AuthAttempt, challenge Challenge) (*SignInPasskey, error) {
 	issued, err := s.attempts.IssueChallenge(ctx, IssueChallengeInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID, Challenge: challenge})
 	if err != nil {
 		return nil, err
 	}
 	check, _ := issued.ChallengeByType(challenge.ChallengeCheckType())
 	var options []byte
+	action := SignInPasskeyGet
 	switch check := check.(type) {
 	case *domain.AuthChallengePasskey:
 		options, err = domain.BuildPasskeyRequestOptions(check)
 	case *domain.AuthChallengePasskeyRegistration:
+		action = SignInPasskeyCreate
 		options, err = domain.BuildPasskeyCreationOptions(check)
 	default:
 		err = errors.New("passkey challenge missing after issue")
@@ -411,12 +615,46 @@ func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.Aut
 	return &SignInPasskey{Action: action, Options: options}, nil
 }
 
-// solveCaptcha has the provider of the project's sign_up policy check the
-// token, then lets the policy decide on the solved challenge.
-func (s *signInService) solveCaptcha(ctx context.Context, in SignUpInput, challenge string) error {
-	if challenge != ChallengeTurnstile {
-		return domain.ErrSignUpCaptchaNotConfigured().WithMessage("The project's sign_up policy asks for the challenge " + challenge + ", which this call cannot check. Set it to " + ChallengeTurnstile + ".")
+// signUpChallengeState names the attempt as the one the built-in captcha
+// belongs to, where a flow names itself.
+func signUpChallengeState(attempt *domain.AuthAttempt) *flowengine.State {
+	return &flowengine.State{ProjectID: attempt.ProjectID, ID: attempt.ID}
+}
+
+// solveCaptcha has the provider the project's sign_up policy names check the
+// captcha, and lets the policy decide on the solved one. The attempt is nil
+// for a sign-up that did not ask what to show first.
+func (s *signInService) solveCaptcha(ctx context.Context, in SignUpInput, attempt *domain.AuthAttempt, captcha string) error {
+	switch captcha {
+	case domain.SignupGateProvider:
+		if attempt == nil {
+			return domain.ErrSignUpCaptchaRefused(errors.New("no attempt_id")).
+				WithMessage("The captcha was not solved. Call createSignUp without attributes first, and send its attempt_id with the solved challenge.")
+		}
+		return signUpProofError(s.pow.Consume(ctx, signUpChallengeState(attempt), in.Captcha))
+	case ChallengeTurnstile:
+		return s.solveTurnstile(ctx, in)
+	default:
+		return domain.ErrInternal(fmt.Errorf("no verifier for the sign-up challenge %q", captcha))
 	}
+}
+
+// signUpProofError answers the guard's refusals in the words of a sign-up. A
+// used-up budget is the attempt's own, so a new captcha helps there too.
+func signUpProofError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrFlowProofInvalid()), errors.Is(err, domain.ErrFlowRateLimited()):
+		return domain.ErrSignUpCaptchaRefused(err)
+	case errors.Is(err, domain.ErrSignUpClosed()):
+		return domain.ErrSignUpClosed()
+	default:
+		return domain.ErrInternal(err).WithMessage("failed to check the captcha")
+	}
+}
+
+func (s *signInService) solveTurnstile(ctx context.Context, in SignUpInput) error {
 	secret, err := secretVariable(ctx, s.variables, decrypterOfWritingKey(ctx, s.keys), in.ProjectID, sealedDeploymentID(ctx), TurnstileSecretVariable)
 	if err != nil {
 		return err
@@ -427,7 +665,7 @@ func (s *signInService) solveCaptcha(ctx context.Context, in SignUpInput, challe
 	if err := s.turnstile.Verify(ctx, secret, in.Captcha, in.ClientIP); err != nil {
 		return err
 	}
-	return s.signUps.CheckSolved(ctx, in.ProjectID, challenge)
+	return signUpProofError(s.signUps.CheckSolved(ctx, in.ProjectID, ChallengeTurnstile))
 }
 
 // signInSchema is a user schema the live release pins.

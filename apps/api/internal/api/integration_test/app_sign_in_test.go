@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
@@ -12,8 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 	api "go.zitadel.com/zitadel/v5/api"
 
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/crypto/pow"
+	"github.com/zitadel/nextgen/internal/crypto/pow/powtest"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 // TestAppSignIn covers the calls an application's own server makes for a login
@@ -52,13 +57,87 @@ func TestAppSignIn(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(false)})
 		app.refused(t, app.signUp(t, email, password, ""), "sign_up.closed")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "sign_up.closed")
 	})
 
-	t.Run("a second factor is set up at sign-up and asked for at sign-in", func(t *testing.T) {
+	t.Run("the built-in captcha is solved for the sign-up that asked", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		page := app.askSignUp(t)
+		assert.Equal(t, []api.SignInMethod{api.SignInMethodPassword, api.SignInMethodPasskey}, page.Allowed)
+		assert.Empty(t, page.Missing)
+		proof := api.NewOptString(solveCaptcha(t, page))
+		signUp := func(attempt api.AttemptID, email string) *api.CreateSignUpRequest {
+			req := &api.CreateSignUpRequest{Attributes: signUpEmail(email), Password: api.NewOptString(password), Captcha: proof}
+			if attempt != "" {
+				req.AttemptID = api.NewOptAttemptID(attempt)
+			}
+			return req
+		}
+
+		app.refused(t, app.createSignUp(t, signUp("", email)), "sign_up.captcha_refused")
+		app.refused(t, app.createSignUp(t, signUp(app.askSignUp(t).AttemptID, email)), "sign_up.captcha_refused")
+		// What the person can correct costs no captcha.
+		app.refused(t, app.createSignUp(t, signUp(page.AttemptID, "not an email")), "req.invalid")
+		app.done(t, app.createSignUp(t, signUp(page.AttemptID, email)))
+		app.refused(t, app.createSignUp(t, signUp(page.AttemptID, "eve@example.com")), "att.not_found")
+		app.done(t, app.signIn(t, email, password))
+
+		next := app.askSignUp(t)
+		again := signUp(next.AttemptID, email)
+		again.Captcha = api.NewOptString(solveCaptcha(t, next))
+		app.refused(t, app.createSignUp(t, again), "user.already_exists")
+	})
+
+	t.Run("a passkey alone makes an account", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, publishPasskeyOnly)
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		page := app.askSignUp(t)
+		assert.Equal(t, []api.SignInMethod{api.SignInMethodPasskey}, page.Allowed)
+		signUp := &api.CreateSignUpRequest{
+			AttemptID:  api.NewOptAttemptID(page.AttemptID),
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}
+		app.refused(t, app.createSignUp(t, signUp), "sign_in.method_not_allowed")
+		signUp.Password = api.OptString{}
+		step := app.missingPasskey(t, app.createSignUp(t, signUp), api.SignInResponsePasskeyActionCreate)
+		assert.Contains(t, helpers.MustMarshal(t, step.Passkey.Value.Options), email, "the browser names the passkey after the account")
+		// Without a passkey there is no account yet.
+		app.refused(t, app.signIn(t, email, password), "sign_in.method_not_allowed")
+		assert.Empty(t, app.users(t, email))
+
+		// The person closed the prompt and tries again.
+		step = app.missingPasskey(t, app.verify(t, step.AttemptID, ""), api.SignInResponsePasskeyActionCreate)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		require.NoError(t, err)
+		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		assert.Len(t, app.users(t, email), 1)
+		authenticator.AddCredential(credential)
+
+		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+		start := res.(*api.SignInResponse)
+		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Passkey.Value.Options))
+		require.NoError(t, err)
+		authenticator.Options.UserHandle = []byte(app.users(t, email)[0])
+		app.done(t, app.verify(t, start.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
+
+		// A taken login name is refused before the browser stores a passkey.
+		page = app.askSignUp(t)
+		signUp.AttemptID, signUp.Captcha = api.NewOptAttemptID(page.AttemptID), api.NewOptString(solveCaptcha(t, page))
+		app.refused(t, app.createSignUp(t, signUp), "user.already_exists")
+	})
+
+	t.Run("a second factor needs no stored flow", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{
 			Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeTurnstile),
-		}, publishMFAEnabled)
+		}, publishMFAPolicies)
 		app.setCaptchaSecret(t)
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
@@ -74,6 +153,35 @@ func TestAppSignIn(t *testing.T) {
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
 	})
+
+	t.Run("a second factor is set up in a sign-in that first offered a passkey", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		page := app.askSignUp(t)
+		app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  api.NewOptAttemptID(page.AttemptID),
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}))
+		publishMFAPolicies(t, app.project)
+		deployPrimary(t, app.project.ID)
+
+		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+		start := res.(*api.SignInResponse)
+		require.Equal(t, api.SignInResponsePasskeyActionGet, start.Passkey.Value.Action)
+		res2, err := app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{
+			Origin: api.AppOrigin(app.origin), Identifier: api.NewOptString(email), Password: api.NewOptString(password),
+		}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: start.AttemptID})
+		require.NoError(t, err)
+		step := app.missingPasskey(t, res2, api.SignInResponsePasskeyActionCreate)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		require.NoError(t, err)
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
+	})
 }
 
 // loginApp is the server of an application that draws its own login.
@@ -85,7 +193,8 @@ type loginApp struct {
 
 func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*testing.T, *domain.Project)) *loginApp {
 	t.Helper()
-	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	// Without the default content, so the project has no stored flow.
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 	require.NoError(t, err)
 	app := &loginApp{project: project, origin: "https://shop.example.com"}
 	_, err = harness.EnsureProjectService(t).AddOrigin(t.Context(), project.ID, domain.Origin{Pattern: app.origin, Kind: domain.OriginKindPrimary})
@@ -93,6 +202,7 @@ func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*tes
 	app.client, err = helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, app.client, project)
+	publishUserSchema(t, project, true)
 	for _, p := range publish {
 		p(t, project)
 	}
@@ -121,14 +231,27 @@ func (a *loginApp) setCaptchaSecret(t *testing.T) {
 
 func (a *loginApp) signUp(t *testing.T, email, password, captcha string) any {
 	t.Helper()
-	req := &api.CreateSignUpRequest{
-		Origin:     api.AppOrigin(a.origin),
-		Attributes: api.CreateSignUpRequestAttributes{"email": jx.Raw(`"` + email + `"`)},
-		Password:   password,
-	}
+	req := &api.CreateSignUpRequest{Attributes: signUpEmail(email), Password: api.NewOptString(password)}
 	if captcha != "" {
 		req.Captcha = api.NewOptString(captcha)
 	}
+	return a.createSignUp(t, req)
+}
+
+// askSignUp asks what the sign-up page has to show.
+func (a *loginApp) askSignUp(t *testing.T) *api.SignInResponse {
+	t.Helper()
+	res := a.createSignUp(t, &api.CreateSignUpRequest{})
+	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+	page := res.(*api.SignInResponse)
+	assert.Equal(t, api.SignInResponseStateInProgress, page.State)
+	assert.False(t, page.SessionToken.Set)
+	return page
+}
+
+func (a *loginApp) createSignUp(t *testing.T, req *api.CreateSignUpRequest) any {
+	t.Helper()
+	req.Origin = api.AppOrigin(a.origin)
 	res, err := a.client.CreateSignUp(t.Context(), req, api.CreateSignUpParams{ProjectID: api.ProjectID(a.project.ID)})
 	require.NoError(t, err)
 	return res
@@ -146,8 +269,10 @@ func (a *loginApp) signIn(t *testing.T, email, password string) any {
 func (a *loginApp) verify(t *testing.T, attempt api.AttemptID, credential string) any {
 	t.Helper()
 	req := &api.VerifySignInRequest{Origin: api.AppOrigin(a.origin)}
-	req.Passkey.Set = true
-	require.NoError(t, json.Unmarshal([]byte(credential), &req.Passkey.Value))
+	if credential != "" {
+		req.Passkey.Set = true
+		require.NoError(t, json.Unmarshal([]byte(credential), &req.Passkey.Value))
+	}
 	res, err := a.client.VerifySignIn(t.Context(), req, api.VerifySignInParams{ProjectID: api.ProjectID(a.project.ID), AttemptID: attempt})
 	require.NoError(t, err)
 	return res
@@ -181,4 +306,48 @@ func (a *loginApp) refused(t *testing.T, res any, code string) {
 	body := helpers.MustMarshal(t, res)
 	require.NoError(t, json.Unmarshal([]byte(body), &problem), body)
 	assert.Equal(t, code, problem.Code, body)
+}
+
+// users are the ids of the project's users with this email.
+func (a *loginApp) users(t *testing.T, email string) []string {
+	t.Helper()
+	page, err := harness.EnsureUserService(t).ListUsers(service.WithAuthzListUnrestricted(t.Context()), service.ListUsersInput{ProjectID: a.project.ID})
+	require.NoError(t, err)
+	var ids []string
+	for _, user := range page.Items {
+		if user.Ref.Identifier == email {
+			ids = append(ids, user.ID)
+		}
+	}
+	return ids
+}
+
+// publishPasskeyOnly turns passwords off in the project's user schema.
+func publishPasskeyOnly(t *testing.T, project *domain.Project) {
+	t.Helper()
+	publishUserSchema(t, project, false)
+}
+
+func publishUserSchema(t *testing.T, project *domain.Project, passwords bool) {
+	t.Helper()
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
+	doc["x-auth-methods"] = map[string]any{"password": map[string]any{"enabled": passwords}, "passkey": map[string]any{"enabled": true}}
+	doc["$id"] = fmt.Sprintf("https://shop.example.com/schemas/human-user-passwords-%t.json", passwords)
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	harness.CreateUserSchema(t, project, string(raw))
+}
+
+func signUpEmail(email string) api.OptCreateSignUpRequestAttributes {
+	return api.NewOptCreateSignUpRequestAttributes(api.CreateSignUpRequestAttributes{"email": jx.Raw(`"` + email + `"`)})
+}
+
+// solveCaptcha solves the built-in captcha as the visitor's browser does.
+func solveCaptcha(t *testing.T, page *api.SignInResponse) string {
+	t.Helper()
+	require.Equal(t, api.SignInResponseCaptchaProviderZitadelPow, page.Captcha.Value.Provider)
+	c, ok := page.Captcha.Value.Challenge.Get()
+	require.True(t, ok)
+	return powtest.Solve(t, &pow.PublicChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt})
 }

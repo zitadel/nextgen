@@ -4061,7 +4061,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Continue a sign-in with the next proof",
-        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the `passkey` options the sign-in returned last.\n",
+        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the `passkey` options the sign-in returned last. For a sign-up\nwithout a password, that answer creates the account. Without a proof, it\nanswers where the sign-in stands, with fresh `passkey` options.\n",
         "tags": [
           "Sign In"
         ],
@@ -4148,7 +4148,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an account from your own sign-up page",
-        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nThe project's `sign_up` policy applies: whether sign-up is open, and which\ncaptcha your page must show. You own the widget and its account, and Zitadel\nchecks the token with the provider, before it creates anything. A closed\nsign-up answers `403` with `sign_up.closed`, a captcha that was not solved\n`403` with `sign_up.captcha_refused`: a token is good for one try, so show\nthe captcha again.\n\nCall it from your server with the project secret.\n",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `allowed` methods and the\n`captcha`. Then send what the person entered, with the `attempt_id` of that\nanswer.\n\nWith a `password`, this call creates the account. Without one, it answers a\n`passkey` prompt, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
         "tags": [
           "Sign In"
         ],
@@ -32684,7 +32684,7 @@
           "key_prefix",
           "expires_at"
         ],
-        "description": "A short-lived, single-use signup challenge scoped to this project and flow.\nFor pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with\nPBKDF2-HMAC-SHA256 (5000 iterations), password nonce || uint32_be(counter),\nand the supplied salt. Match the first 16 derived bytes to key_prefix.\nSubmit gate_proofs.signup_pow as a JSON string containing protocol,\nchallenge_id and derived_key (the full 32 bytes in lowercase hex).\nThe proof is spent before the user is created (for a password, before it\nis hashed), even if user creation fails.\n",
+        "description": "A short-lived, single-use signup challenge scoped to this project and flow.\nFor pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with\nPBKDF2-HMAC-SHA256 (5000 iterations), password nonce || uint32_be(counter),\nand the supplied salt. Match the first 16 derived bytes to key_prefix.\nSubmit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string\ncontaining protocol, challenge_id and derived_key (the full 32 bytes in\nlowercase hex).\nThe proof is spent before the user is created (for a password, before it\nis hashed), even if user creation fails.\n",
         "properties": {
           "protocol": {
             "type": "string",
@@ -34168,12 +34168,33 @@
                   "get",
                   "create"
                 ],
-                "description": "`get` asks for a passkey the person has: `navigator.credentials.get`.\n`create` sets one up, because the project requires a second factor and\nthe person has none: `navigator.credentials.create`.\n"
+                "description": "`get` asks for a passkey the person has: `navigator.credentials.get`.\n`create` sets one up, for a sign-up without a password or because the\nproject requires a second factor and the person has none:\n`navigator.credentials.create`.\n"
               },
               "options": {
                 "type": "object",
                 "additionalProperties": true,
                 "description": "The options in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read.\n"
+              }
+            }
+          },
+          "captcha": {
+            "title": "SignUpCaptcha",
+            "type": "object",
+            "description": "What the person has to solve before `createSignUp` creates their account.\nSet only when you asked what the sign-up page has to show.\n",
+            "required": [
+              "provider"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "zitadel_pow",
+                  "turnstile"
+                ],
+                "description": "`turnstile` is a Cloudflare Turnstile widget with your own site key.\n`zitadel_pow` is built in: the browser solves `challenge` without\nshowing anything, for example with `solveSignupPow` of\n`@zitadel/components`.\n"
+              },
+              "challenge": {
+                "$ref": "#/components/schemas/pow-challenge"
               }
             }
           },
@@ -34411,11 +34432,9 @@
         "title": "CreateSignUpRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "A stranger creating an account on your own sign-up page.",
+        "description": "A stranger creating an account on your own sign-up page. Without\n`attributes` it asks what the page has to show.\n",
         "required": [
-          "origin",
-          "attributes",
-          "password"
+          "origin"
         ],
         "properties": {
           "origin": {
@@ -34430,20 +34449,24 @@
             "maxLength": 200,
             "description": "The name of the user schema. Leave it out when the project has one."
           },
+          "attempt_id": {
+            "$ref": "#/components/schemas/attempt-id",
+            "description": "The `attempt_id` of the answer that named the captcha. The built-in\n`zitadel_pow` captcha needs it.\n"
+          },
           "attributes": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The user's content, checked against the project's user schema."
+            "description": "The user's content, checked against the project's user schema. Leave it out\nto ask what the page has to show.\n"
           },
           "password": {
             "type": "string",
             "maxLength": 1024,
-            "description": "The password the person chose. Keep it out of your logs."
+            "description": "The password the person chose. Leave it out to sign up with a passkey.\nKeep it out of your logs.\n"
           },
           "captcha": {
             "type": "string",
             "maxLength": 4096,
-            "description": "The token of the captcha widget on your page. Zitadel checks it with the\nprovider the `sign_up` policy names.\n"
+            "description": "What solving the captcha on your page gave: the widget's token, or the\nproof for the built-in `zitadel_pow` challenge.\n"
           }
         }
       },
@@ -47161,6 +47184,13 @@
           "message": "The project's captcha is not set up."
         }
       },
+      "flow-rate_limited": {
+        "summary": "flow.rate_limited",
+        "value": {
+          "code": "flow.rate_limited",
+          "message": "signup request limit reached; retry after one minute"
+        }
+      },
       "var-decryption_failed": {
         "summary": "var.decryption_failed",
         "value": {
@@ -53267,6 +53297,9 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
@@ -53289,6 +53322,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
@@ -53301,6 +53335,9 @@
             "examples": {
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
               "enc_key.not_found": {
                 "$ref": "#/components/examples/enc_key-not_found"
@@ -53648,6 +53685,9 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
@@ -53670,6 +53710,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
@@ -53682,6 +53723,9 @@
             "examples": {
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
               "enc_key.not_found": {
                 "$ref": "#/components/examples/enc_key-not_found"
@@ -53810,9 +53854,6 @@
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
-                  "$ref": "#/components/schemas/flow-proof_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/proj-mismatch"
                 },
                 {
@@ -53835,7 +53876,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
@@ -53848,9 +53888,6 @@
             "examples": {
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
-              },
-              "flow.proof_invalid": {
-                "$ref": "#/components/examples/flow-proof_invalid"
               },
               "proj.mismatch": {
                 "$ref": "#/components/examples/proj-mismatch"
@@ -54029,17 +54066,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/flow-rate_limited"
+                },
+                {
                   "$ref": "#/components/schemas/user-password_hashing_busy"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "flow.rate_limited": "#/components/schemas/flow-rate_limited",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
                 }
               }
             },
             "examples": {
+              "flow.rate_limited": {
+                "$ref": "#/components/examples/flow-rate_limited"
+              },
               "user.password_hashing_busy": {
                 "$ref": "#/components/examples/user-password_hashing_busy"
               }
@@ -54057,10 +54101,16 @@
                   "$ref": "#/components/schemas/enc_key-decrypt_failed"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -54082,8 +54132,10 @@
                 "propertyName": "code",
                 "mapping": {
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "flow.integrity": "#/components/schemas/flow-integrity",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
@@ -54096,11 +54148,17 @@
               "enc_key.decrypt_failed": {
                 "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
               "enc_key.not_found": {
                 "$ref": "#/components/examples/enc_key-not_found"
               },
               "var.decryption_failed": {
                 "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "flow.integrity": {
+                "$ref": "#/components/examples/flow-integrity"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"

@@ -6,7 +6,9 @@ post:
   summary: Continue a sign-in with the next proof
   description: |
     Checks the next proof of a sign-in in progress: a password, or the browser's
-    answer to the `passkey` options the sign-in returned last.
+    answer to the `passkey` options the sign-in returned last. For a sign-up
+    without a password, that answer creates the account. Without a proof, it
+    answers where the sign-in stands, with fresh `passkey` options.
   tags:
     - Sign In
   security:

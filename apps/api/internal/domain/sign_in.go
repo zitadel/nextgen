@@ -33,8 +33,8 @@ func ErrSignUpCaptchaRefused(parent error) Error {
 }
 
 // ErrSignUpCaptchaNotConfigured reports a project whose sign_up policy asks
-// for a captcha this call cannot check: another challenge than the ones it
-// supports, or a provider without its secret key.
+// for a captcha that cannot be checked, because its provider's secret key is
+// missing or wrong.
 func ErrSignUpCaptchaNotConfigured() Error {
 	return newError(PrefixSignUp.ErrorCodePrefix("captcha_not_configured"), "The project's captcha is not set up.", nil, nil)
 }

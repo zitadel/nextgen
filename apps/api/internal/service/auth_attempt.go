@@ -302,6 +302,9 @@ type PasskeyRegistrationChallenge struct {
 	UserSchemaURL string
 	RPID          string
 	RPOrigins     []url.URL
+	// WaitingUser is kept on a provisional challenge for the caller that
+	// verifies it; see [domain.AuthChallengePasskeyRegistration].
+	WaitingUser string
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -1158,7 +1161,9 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 			// server fault.
 			return nil, domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("invalid relying-party configuration")
 		}
-		return attempt.SetPasskeyRegistrationChallenge(registrationChallenge, provisional), nil
+		check := attempt.SetPasskeyRegistrationChallenge(registrationChallenge, provisional)
+		check.WaitingUser = typ.WaitingUser
+		return check, nil
 
 	default:
 		return nil, domain.ErrAuthAttemptInvalidRequest()

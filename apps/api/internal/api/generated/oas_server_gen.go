@@ -1134,10 +1134,18 @@ type Handler interface {
 	// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
 	// your application already knows.
 	//
-	// The project's `sign_up` policy applies: whether sign-up is open, and which captcha your page must
-	// show. You own the widget and its account, and Zitadel checks the token with the provider, before it
-	// creates anything. A closed sign-up answers `403` with `sign_up.closed`, a captcha that was not
-	// solved `403` with `sign_up.captcha_refused`: a token is good for one try, so show the captcha again.
+	// Call it without `attributes` before you draw the page. It creates no account and answers what the
+	// project asks for: the `allowed` methods and the `captcha`. Then send what the person entered, with
+	// the `attempt_id` of that answer.
+	//
+	// With a `password`, this call creates the account. Without one, it answers a `passkey` prompt, and
+	// `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account together with the passkey
+	// the person set up.
+	//
+	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+	// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+	// `sign_up.captcha_refused`.
 	//
 	// Call it from your server with the project secret.
 	//
@@ -4999,7 +5007,8 @@ type Handler interface {
 	// VerifySignIn implements verifySignIn operation.
 	//
 	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the `passkey`
-	// options the sign-in returned last.
+	// options the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `passkey` options.
 	//
 	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 	VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)

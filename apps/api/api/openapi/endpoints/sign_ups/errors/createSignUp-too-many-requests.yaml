@@ -4,11 +4,15 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/flow-rate_limited.yaml'
         - $ref: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
       discriminator:
         propertyName: code
         mapping:
+          flow.rate_limited: '../../../components/schemas/errors/flow-rate_limited.yaml'
           user.password_hashing_busy: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
     examples:
+      flow.rate_limited:
+        $ref: '../../../components/examples/errors/flow-rate_limited.yaml'
       user.password_hashing_busy:
         $ref: '../../../components/examples/errors/user-password_hashing_busy.yaml'

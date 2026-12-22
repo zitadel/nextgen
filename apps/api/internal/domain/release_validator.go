@@ -60,7 +60,49 @@ func ValidateRelease(content ReleaseContent) error {
 	if err := validateReleaseFlowDefinitions(content, documents); err != nil {
 		return err
 	}
+	if err := validateReleaseSignUpChallenge(content); err != nil {
+		return err
+	}
 	return validateReleaseMFA(content, documents)
+}
+
+// validateReleaseSignUpChallenge refuses a flow that signs people up beside a
+// sign_up policy with the application's own captcha. Only a sign-up page the
+// application draws can show that one, so the flow's sign-up would fail for
+// every visitor.
+func validateReleaseSignUpChallenge(content ReleaseContent) error {
+	for _, policy := range content.Policies {
+		if policy.Name != PolicySignUp {
+			continue
+		}
+		var config struct {
+			Challenge string `json:"challenge"`
+		}
+		if err := json.Unmarshal(policy.Config, &config); err != nil {
+			return ErrInternal(err).WithMessage("failed to decode policy config")
+		}
+		if config.Challenge == "" || config.Challenge == SignupGateProvider {
+			continue
+		}
+		for _, flow := range content.FlowDefinitions {
+			if flowSignsUp(flow) {
+				return ErrReleaseInvalid(fmt.Sprintf("remove the flow definition, or set challenge to %s in the sign_up policy, because a flow cannot show the %s captcha", SignupGateProvider, config.Challenge), nil).
+					WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
+			}
+		}
+	}
+	return nil
+}
+
+// flowSignsUp reports whether a step of the flow creates a user that has to
+// spend the sign-up proof: with its fields, or with a passkey.
+func flowSignsUp(flow *FlowDefinition) bool {
+	_, registers := flow.Purposes[FlowDefinitionPurposeRegister]
+	return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool {
+		return step.OnSuccessSpec().SpendsSignupProof || registers && slices.ContainsFunc(step.Actions, func(action FlowStepAction) bool {
+			return action.Kind == FlowActionKindPasskeyRegister
+		})
+	})
 }
 
 // validateReleaseReferencesClosed requires every handle a revision names to
@@ -295,7 +337,7 @@ func validateReleaseMFAFlow(flow *FlowDefinition) error {
 		}
 		// A purpose that reaches only end steps lets nobody in.
 		if !found && len(counted) > 0 {
-			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enabled: true needs it",
+			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enabled: true needs it, or remove the flow definition if your application draws its own login",
 				need.kind, need.purpose, strings.Join(counted, ", ")), nil).
 				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
 		}

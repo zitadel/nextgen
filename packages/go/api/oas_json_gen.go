@@ -55550,6 +55550,22 @@ func (s CreateSignInInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyEncryptFailedCreateSignInInternalServerError:
+		e.FieldStart("code")
+		e.Str("enc_key.encrypt_failed")
+		{
+			s := s.EncKeyEncryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyNotFoundCreateSignInInternalServerError:
 		e.FieldStart("code")
 		e.Str("enc_key.not_found")
@@ -55675,6 +55691,9 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateSignInInternalServerError
 					found = true
+				case "enc_key.encrypt_failed":
+					s.Type = EncKeyEncryptFailedCreateSignInInternalServerError
+					found = true
 				case "enc_key.not_found":
 					s.Type = EncKeyNotFoundCreateSignInInternalServerError
 					found = true
@@ -55709,6 +55728,10 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case EncKeyDecryptFailedCreateSignInInternalServerError:
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyEncryptFailedCreateSignInInternalServerError:
+		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyNotFoundCreateSignInInternalServerError:
@@ -56840,22 +56863,6 @@ func (s CreateSignUpForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case FlowProofInvalidCreateSignUpForbidden:
-		e.FieldStart("code")
-		e.Str("flow.proof_invalid")
-		{
-			s := s.FlowProofInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case ProjMismatchCreateSignUpForbidden:
 		e.FieldStart("code")
 		e.Str("proj.mismatch")
@@ -56981,9 +56988,6 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchCreateSignUpForbidden
 					found = true
-				case "flow.proof_invalid":
-					s.Type = FlowProofInvalidCreateSignUpForbidden
-					found = true
 				case "proj.mismatch":
 					s.Type = ProjMismatchCreateSignUpForbidden
 					found = true
@@ -57018,10 +57022,6 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthProjectMismatchCreateSignUpForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
-			return err
-		}
-	case FlowProofInvalidCreateSignUpForbidden:
-		if err := s.FlowProofInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjMismatchCreateSignUpForbidden:
@@ -57092,6 +57092,22 @@ func (s CreateSignUpInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyEncryptFailedCreateSignUpInternalServerError:
+		e.FieldStart("code")
+		e.Str("enc_key.encrypt_failed")
+		{
+			s := s.EncKeyEncryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyNotFoundCreateSignUpInternalServerError:
 		e.FieldStart("code")
 		e.Str("enc_key.not_found")
@@ -57113,6 +57129,22 @@ func (s CreateSignUpInternalServerError) encodeFields(e *jx.Encoder) {
 		e.Str("var.decryption_failed")
 		{
 			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowIntegrityCreateSignUpInternalServerError:
+		e.FieldStart("code")
+		e.Str("flow.integrity")
+		{
+			s := s.FlowIntegrity
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -57233,11 +57265,17 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateSignUpInternalServerError
 					found = true
+				case "enc_key.encrypt_failed":
+					s.Type = EncKeyEncryptFailedCreateSignUpInternalServerError
+					found = true
 				case "enc_key.not_found":
 					s.Type = EncKeyNotFoundCreateSignUpInternalServerError
 					found = true
 				case "var.decryption_failed":
 					s.Type = VarDecryptionFailedCreateSignUpInternalServerError
+					found = true
+				case "flow.integrity":
+					s.Type = FlowIntegrityCreateSignUpInternalServerError
 					found = true
 				case "internal":
 					s.Type = InternalCreateSignUpInternalServerError
@@ -57272,12 +57310,20 @@ func (s *CreateSignUpInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyEncryptFailedCreateSignUpInternalServerError:
+		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyNotFoundCreateSignUpInternalServerError:
 		if err := s.EncKeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	case VarDecryptionFailedCreateSignUpInternalServerError:
 		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case FlowIntegrityCreateSignUpInternalServerError:
+		if err := s.FlowIntegrity.Decode(d); err != nil {
 			return err
 		}
 	case InternalCreateSignUpInternalServerError:
@@ -57528,12 +57574,22 @@ func (s *CreateSignUpRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		e.FieldStart("attributes")
-		s.Attributes.Encode(e)
+		if s.AttemptID.Set {
+			e.FieldStart("attempt_id")
+			s.AttemptID.Encode(e)
+		}
 	}
 	{
-		e.FieldStart("password")
-		e.Str(s.Password)
+		if s.Attributes.Set {
+			e.FieldStart("attributes")
+			s.Attributes.Encode(e)
+		}
+	}
+	{
+		if s.Password.Set {
+			e.FieldStart("password")
+			s.Password.Encode(e)
+		}
 	}
 	{
 		if s.Captcha.Set {
@@ -57543,13 +57599,14 @@ func (s *CreateSignUpRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateSignUpRequest = [6]string{
+var jsonFieldsNameOfCreateSignUpRequest = [7]string{
 	0: "origin",
 	1: "client",
 	2: "schema",
-	3: "attributes",
-	4: "password",
-	5: "captcha",
+	3: "attempt_id",
+	4: "attributes",
+	5: "password",
+	6: "captcha",
 }
 
 // Decode decodes CreateSignUpRequest from json.
@@ -57591,9 +57648,19 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"schema\"")
 			}
-		case "attributes":
-			requiredBitSet[0] |= 1 << 3
+		case "attempt_id":
 			if err := func() error {
+				s.AttemptID.Reset()
+				if err := s.AttemptID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"attempt_id\"")
+			}
+		case "attributes":
+			if err := func() error {
+				s.Attributes.Reset()
 				if err := s.Attributes.Decode(d); err != nil {
 					return err
 				}
@@ -57602,11 +57669,9 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"attributes\"")
 			}
 		case "password":
-			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
-				v, err := d.Str()
-				s.Password = string(v)
-				if err != nil {
+				s.Password.Reset()
+				if err := s.Password.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -57633,7 +57698,7 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011001,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -57746,6 +57811,22 @@ func (s CreateSignUpTooManyRequests) Encode(e *jx.Encoder) {
 
 func (s CreateSignUpTooManyRequests) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case FlowRateLimitedCreateSignUpTooManyRequests:
+		e.FieldStart("code")
+		e.Str("flow.rate_limited")
+		{
+			s := s.FlowRateLimited
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserPasswordHashingBusyCreateSignUpTooManyRequests:
 		e.FieldStart("code")
 		e.Str("user.password_hashing_busy")
@@ -57788,6 +57869,9 @@ func (s *CreateSignUpTooManyRequests) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "flow.rate_limited":
+					s.Type = FlowRateLimitedCreateSignUpTooManyRequests
+					found = true
 				case "user.password_hashing_busy":
 					s.Type = UserPasswordHashingBusyCreateSignUpTooManyRequests
 					found = true
@@ -57805,6 +57889,10 @@ func (s *CreateSignUpTooManyRequests) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case FlowRateLimitedCreateSignUpTooManyRequests:
+		if err := s.FlowRateLimited.Decode(d); err != nil {
+			return err
+		}
 	case UserPasswordHashingBusyCreateSignUpTooManyRequests:
 		if err := s.UserPasswordHashingBusy.Decode(d); err != nil {
 			return err
@@ -126591,6 +126679,40 @@ func (s *OptCreateSessionRequestUserAgent) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CreateSignUpRequestAttributes as json.
+func (o OptCreateSignUpRequestAttributes) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CreateSignUpRequestAttributes from json.
+func (o *OptCreateSignUpRequestAttributes) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCreateSignUpRequestAttributes to nil")
+	}
+	o.Set = true
+	o.Value = make(CreateSignUpRequestAttributes)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCreateSignUpRequestAttributes) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCreateSignUpRequestAttributes) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes time.Time as json.
 func (o OptDateTime) Encode(e *jx.Encoder, format func(*jx.Encoder, time.Time)) {
 	if !o.Set {
@@ -138694,6 +138816,39 @@ func (s OptSignInRefusedDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptSignInRefusedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignInResponseCaptcha as json.
+func (o OptSignInResponseCaptcha) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SignInResponseCaptcha from json.
+func (o *OptSignInResponseCaptcha) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSignInResponseCaptcha to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSignInResponseCaptcha) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSignInResponseCaptcha) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -195238,6 +195393,12 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Captcha.Set {
+			e.FieldStart("captcha")
+			s.Captcha.Encode(e)
+		}
+	}
+	{
 		if s.Session.Set {
 			e.FieldStart("session")
 			s.Session.Encode(e)
@@ -195255,15 +195416,16 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSignInResponse = [8]string{
+var jsonFieldsNameOfSignInResponse = [9]string{
 	0: "attempt_id",
 	1: "state",
 	2: "allowed",
 	3: "missing",
 	4: "passkey",
-	5: "session",
-	6: "session_token",
-	7: "expires_at",
+	5: "captcha",
+	6: "session",
+	7: "session_token",
+	8: "expires_at",
 }
 
 // Decode decodes SignInResponse from json.
@@ -195271,7 +195433,7 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode SignInResponse to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -195341,6 +195503,16 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"passkey\"")
 			}
+		case "captcha":
+			if err := func() error {
+				s.Captcha.Reset()
+				if err := s.Captcha.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"captcha\"")
+			}
 		case "session":
 			if err := func() error {
 				s.Session.Reset()
@@ -195362,7 +195534,7 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"session_token\"")
 			}
 		case "expires_at":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ExpiresAt = v
@@ -195382,8 +195554,9 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b10001111,
+	for i, mask := range [2]uint8{
+		0b00001111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -195425,6 +195598,157 @@ func (s *SignInResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SignInResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SignInResponseCaptcha) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SignInResponseCaptcha) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("provider")
+		s.Provider.Encode(e)
+	}
+	{
+		if s.Challenge.Set {
+			e.FieldStart("challenge")
+			s.Challenge.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSignInResponseCaptcha = [2]string{
+	0: "provider",
+	1: "challenge",
+}
+
+// Decode decodes SignInResponseCaptcha from json.
+func (s *SignInResponseCaptcha) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInResponseCaptcha to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "provider":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Provider.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"provider\"")
+			}
+		case "challenge":
+			if err := func() error {
+				s.Challenge.Reset()
+				if err := s.Challenge.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"challenge\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SignInResponseCaptcha")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSignInResponseCaptcha) {
+					name = jsonFieldsNameOfSignInResponseCaptcha[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SignInResponseCaptcha) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInResponseCaptcha) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignInResponseCaptchaProvider as json.
+func (s SignInResponseCaptchaProvider) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SignInResponseCaptchaProvider from json.
+func (s *SignInResponseCaptchaProvider) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInResponseCaptchaProvider to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SignInResponseCaptchaProvider(v) {
+	case SignInResponseCaptchaProviderZitadelPow:
+		*s = SignInResponseCaptchaProviderZitadelPow
+	case SignInResponseCaptchaProviderTurnstile:
+		*s = SignInResponseCaptchaProviderTurnstile
+	default:
+		*s = SignInResponseCaptchaProvider(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SignInResponseCaptchaProvider) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInResponseCaptchaProvider) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -222039,6 +222363,22 @@ func (s VerifySignInInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyEncryptFailedVerifySignInInternalServerError:
+		e.FieldStart("code")
+		e.Str("enc_key.encrypt_failed")
+		{
+			s := s.EncKeyEncryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyNotFoundVerifySignInInternalServerError:
 		e.FieldStart("code")
 		e.Str("enc_key.not_found")
@@ -222164,6 +222504,9 @@ func (s *VerifySignInInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedVerifySignInInternalServerError
 					found = true
+				case "enc_key.encrypt_failed":
+					s.Type = EncKeyEncryptFailedVerifySignInInternalServerError
+					found = true
 				case "enc_key.not_found":
 					s.Type = EncKeyNotFoundVerifySignInInternalServerError
 					found = true
@@ -222198,6 +222541,10 @@ func (s *VerifySignInInternalServerError) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case EncKeyDecryptFailedVerifySignInInternalServerError:
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyEncryptFailedVerifySignInInternalServerError:
+		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyNotFoundVerifySignInInternalServerError:
