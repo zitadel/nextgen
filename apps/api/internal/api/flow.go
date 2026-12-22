@@ -331,14 +331,19 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// redirect URI and the Strict flow cookie.
 	// Only the action selects the branch: a provider id on another action
 	// goes through to the engine, which refuses it as an invalid action.
-	if req.Action == domain.FlowActionSSO {
-		if requestOrigin == "" {
-			return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
-		}
-		rawTarget, ok := req.ReturnTarget.Get()
-		if !ok {
-			return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
-		}
+	//
+	// Any other action may carry a return_target as well: the engine sends
+	// the user to the provider they last left for when the action needs their
+	// sign-in there to be recent. A flow that made no such trip has no
+	// callback route, and the target is checked and dropped.
+	rawTarget, hasTarget := req.ReturnTarget.Get()
+	if req.Action == domain.FlowActionSSO && requestOrigin == "" {
+		return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
+	}
+	if req.Action == domain.FlowActionSSO && !hasTarget {
+		return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
+	}
+	if hasTarget {
 		// Parsed here, not by the generated decoder: a request-URI parse
 		// leaves a fragment in the path, and a hash-routed page needs it
 		// back as a fragment. ParseRedirectTarget is the one place that
@@ -356,9 +361,14 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		// The engine refuses a missing provider or one the step does not
 		// offer, so the URI is never issued for a slug outside the flow.
 		slug, _ := req.SSOProviderID.Get()
-		submitReq.SSOReturn = &domain.FlowSSOReturn{
-			RedirectURI:  requestOrigin + IDPCallbackPath(slug),
-			ReturnTarget: returnTarget.String(),
+		if req.Action != domain.FlowActionSSO {
+			slug = state.SSOProviderID
+		}
+		if slug != "" {
+			submitReq.SSOReturn = &domain.FlowSSOReturn{
+				RedirectURI:  requestOrigin + IDPCallbackPath(slug),
+				ReturnTarget: returnTarget.String(),
+			}
 		}
 	}
 

@@ -128,6 +128,13 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(parked.ErrorKey, nil))
 		return result, true, err
 	}
+	// The trip the engine sent the flow's user on proves that user only: an
+	// identity linked to another user, or to none, binds and creates nothing.
+	staysOnStep := !ssoAuthenticatedRoutes(currentStep)
+	if staysOnStep && state.SSOReauth && (parked.Link == nil || parked.Link.UserID != state.CollectedData.UserID) {
+		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOAccountMismatch, nil))
+		return result, true, err
+	}
 	if parked.Link == nil && parked.CreationDisabled {
 		// The identity has no account and will not get one. The row stays
 		// parked, so a failed render or seal re-runs this branch and shows the
@@ -169,8 +176,10 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 
 	// The bind cannot be undone, so it runs only when the outcome can route:
 	// a stored definition is validated only on write. Otherwise the step
-	// shows the provider as unavailable, and the row stays parked.
-	if !ssoAuthenticatedRoutes(currentStep) {
+	// shows the provider as unavailable, and the row stays parked. The return
+	// of the trip the engine sent the flow's user on needs no route: it is
+	// that user's new sign-in, and the step shows again.
+	if staysOnStep && !state.SSOReauth {
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOUnavailable, nil))
 		return result, true, err
 	}
@@ -183,11 +192,25 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		LinkID:       parked.Link.LinkID,
 		AuthTime:     parked.AuthTime,
 	})
+	if staysOnStep && errors.Is(err, domain.ErrSSOStateInvalid()) {
+		// A concurrent render bound this sign-in, or a new trip replaced it.
+		// There is no handoff to retry: the step shows.
+		return StepResult{}, false, nil
+	}
 	if errors.Is(err, domain.ErrSSOStateInvalid()) {
 		return r.resolveStaleSSOBind(pc, resolvedFields, loadInput)
 	}
 	if err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: bind sso identity: %w", err)
+	}
+	if staysOnStep {
+		state.SSOProviderID, state.SSOReauth = "", false
+		step, err := r.renderStep(ctx, def, state)
+		if err != nil {
+			return StepResult{}, false, err
+		}
+		state.IssuedAt = r.now()
+		return StepResult{State: state, Step: step}, true, nil
 	}
 	return r.retrySSOHandoff(pc, resolvedFields, parked.Link.UserID, false)
 }
@@ -632,8 +655,8 @@ func userAlreadyExistsRoutes(step *domain.FlowDefinitionStep) bool {
 }
 
 // processSSO starts an external sign-in with a provider the step offers
-// and emits the redirect step. The flow state is left as it is: the user
-// is still on this step until the resolution after the callback routes it.
+// and emits the redirect step. The user is still on this step until the
+// resolution after the callback routes it.
 // IssuedAt is refreshed like on every submit, so the flow cookie's
 // window restarts at this submission.
 func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
@@ -647,6 +670,13 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	if in.SSOReturn == nil {
 		return StepResult{}, fmt.Errorf("%w: sso return params missing", domain.ErrFlowIntegrity())
 	}
+	return r.redirectToSSOProvider(pc, in.SSOProvider.ID, *in.SSOReturn, nil)
+}
+
+// redirectToSSOProvider issues the redirect to the provider slug names and
+// emits the redirect step. maxAge is the max_age the provider is sent; a trip
+// with one is the engine's, for the flow's user to sign in again.
+func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn domain.FlowSSOReturn, maxAge *int) (StepResult, error) {
 	// Leaving for the provider abandons any pending ceremony; without this
 	// the stale challenge re-attaches on the next render (the mismatch
 	// cleanup in [takeInputs] never runs on this path).
@@ -654,13 +684,14 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	out, err := r.ssoRedirects.Issue(pc.ctx, IssueSSORedirectInput{
 		ProjectID:     pc.state.ProjectID,
 		AttemptID:     pc.state.AuthAttemptID,
-		ProviderSlug:  in.SSOProvider.ID,
-		FlowSSOReturn: *in.SSOReturn,
+		ProviderSlug:  slug,
+		FlowSSOReturn: ssoReturn,
+		MaxAge:        maxAge,
 	})
 	switch {
 	case errors.Is(err, domain.ErrIDPConnectionNotFound()):
 		// The render dropped the slug, so the client never offered it.
-		return StepResult{}, fmt.Errorf("%w: sso provider %q on step %q has no connection", domain.ErrFlowInvalidAction(), in.SSOProvider.ID, pc.currentStep.Name)
+		return StepResult{}, fmt.Errorf("%w: sso provider %q on step %q has no connection", domain.ErrFlowInvalidAction(), slug, pc.currentStep.Name)
 	case errors.Is(err, domain.ErrFlowSSOUnavailable(nil)):
 		resolved, resolveErr := r.resolveInputs(pc)
 		if resolveErr != nil {
@@ -670,6 +701,7 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	case err != nil:
 		return StepResult{}, err
 	}
+	pc.state.SSOProviderID, pc.state.SSOReauth = slug, maxAge != nil
 	pc.state.IssuedAt = r.now()
 	return StepResult{
 		State: pc.state,

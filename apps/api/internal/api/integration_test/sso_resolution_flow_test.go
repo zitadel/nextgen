@@ -309,7 +309,15 @@ func TestSSOResolutionPasskeyEnrollmentNeedsRecentSignIn(t *testing.T) {
 		"an auth_time before the attempt": time.Now().Add(-time.Hour),
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+			// Static endpoints: the redirect is built without a discovery fetch.
+			connection := helpers.OIDCConnection("google")
+			oidcConn := connection.Oidc.Value
+			oidcConn.AuthorizationEndpoint = api.NewOptString("https://accounts.example.test/authorize")
+			oidcConn.TokenEndpoint = api.NewOptString("https://accounts.example.test/token")
+			oidcConn.UserinfoEndpoint = api.NewOptString("https://accounts.example.test/userinfo")
+			oidcConn.JwksURI = api.NewOptString("https://accounts.example.test/keys")
+			connection.Oidc = api.NewOptConnectionOidc(oidcConn)
+			f := newSSOResolutionFixture(t, connection)
 			definition := ssoLoginFlowDefinition(defaultSchemaURL())
 			definition.Name = "sso-enroll-recent"
 			definition.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("enroll")}
@@ -355,6 +363,36 @@ func TestSSOResolutionPasskeyEnrollmentNeedsRecentSignIn(t *testing.T) {
 			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
 			require.NoError(t, json.Unmarshal(refusals[0].Payload, &payload))
 			assert.Equal(t, domain.PasskeyEnrollmentRefusedExternalSignInNotRecent, payload.Reason)
+
+			// With a return page the same submission sends the user to the
+			// provider again. The sign-in above was parked without the trip
+			// the engine records, so the state gets it here.
+			state := openFlowState(t, f.project.ID, flow.zflow)
+			state.SSOProviderID = "google"
+			flow.zflow = sealFlowState(t, state)
+			submitEnroll := func() api.SubmitFlowStepRes {
+				resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{
+					Action:       "passkey_register",
+					ReturnTarget: api.NewOptString(origin.String() + "/login?flow=" + flow.id),
+				}, api.SubmitFlowStepParams{ProjectID: f.projectID(), FlowID: flow.id, Origin: api.NewOptURI(*origin)})
+				require.NoError(t, err)
+				require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+				flow.zflow = mustExtractZflow(t, resp.(*api.FlowResponseHeaders).SetCookie)
+				return resp
+			}
+			redirected := submitEnroll().(*api.FlowResponseHeaders).Response.Step
+			require.Equal(t, flowengine.StepNameSSORedirect, redirected.Name)
+			require.True(t, redirected.RedirectURL.IsSet())
+			assert.Equal(t, "0", redirected.RedirectURL.Value.Query().Get("max_age"))
+			assert.Equal(t, origin.String()+"/__nextgen/idp/google/callback", redirected.RedirectURL.Value.Query().Get("redirect_uri"))
+
+			// The user returns with a new sign-in: the step shows again, and
+			// the enrollment is allowed.
+			parkSSOResultAt(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-1", emailClaims(), map[string]bool{"email": true}, time.Now())
+			returned := advance(t, &flow, f.getStep(t, flow))
+			assert.Equal(t, "enroll", returned.Step.Name)
+			assert.False(t, returned.Step.Error.Set)
+			assert.True(t, submitEnroll().(*api.FlowResponseHeaders).Response.Step.Challenge.Set, "a registration challenge is issued")
 		})
 	}
 }

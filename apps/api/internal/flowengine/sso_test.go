@@ -54,6 +54,7 @@ func TestFlowStateMachine_Process_SSO_EmitsRedirectStep(t *testing.T) {
 	w := newFlowTestWorld(t)
 	def := ssoStepDefinition()
 	state := startSSOStepFlow(t, w, def)
+	state.SSOReauth = true
 	// Picking a provider abandons a ceremony the step had pending.
 	state.PendingChallenge = &flowengine.PendingChallenge{ID: "ch-1", Method: flowengine.ChallengeMethodPasskey}
 
@@ -84,6 +85,8 @@ func TestFlowStateMachine_Process_SSO_EmitsRedirectStep(t *testing.T) {
 	assert.Empty(t, result.Step.Actions)
 	assert.Equal(t, "nonce-1", result.SSOBindingNonce)
 	assert.Equal(t, "credentials", result.State.CurrentStep, "the flow waits on the step the provider was picked from")
+	assert.Equal(t, "google", result.State.SSOProviderID)
+	assert.False(t, result.State.SSOReauth, "a trip the user chose is not the engine's")
 	assert.Equal(t, time.Unix(1700000000, 0).UTC(), result.State.IssuedAt, "the re-sealed cookie starts a fresh window for the external leg")
 	assert.Nil(t, result.State.PendingChallenge, "the abandoned ceremony is dropped")
 	assert.Nil(t, result.Step.Challenge, "a cleared challenge is not rendered")
@@ -1077,6 +1080,83 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionDoesNotBind(t *testing.T
 			assert.Equal(t, flowengine.StepErrorSSOUnavailable, *result.Step.Error)
 			assert.Empty(t, result.State.CollectedData.UserID)
 			assert.Equal(t, "ch-1", result.State.SSOResolvedCheckID)
+		})
+	}
+}
+
+// On a step that cannot route the outcome, the return of the trip the engine
+// sent the flow's user on is that user's new sign-in: it is bound and the step
+// shows again. A sign-in of another user, or one the engine did not ask for,
+// binds nothing.
+func TestFlowStateMachine_Render_SSOUnroutableTransitionBindsOnlyTheReauth(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		flowUser string
+		noReauth bool
+		unlinked bool
+		errorKey string
+		bindErr  error
+		wantBind bool
+		// wantNoError is a step shown without an error and without a reseal.
+		wantNoError bool
+		wantError   string
+	}{
+		{name: "the flow's user", flowUser: "user-1", wantBind: true},
+		{name: "an identity of another user", flowUser: "user-2", wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "an identity of no user", flowUser: "user-1", unlinked: true, wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "a sign-in the user cancelled", flowUser: "user-1", unlinked: true, errorKey: flowengine.StepErrorSSOCancelled, wantError: flowengine.StepErrorSSOCancelled},
+		{name: "a trip the engine did not ask for", flowUser: "user-1", noReauth: true, wantError: flowengine.StepErrorSSOUnavailable},
+		{name: "a concurrent render bound it first", flowUser: "user-1", wantBind: true, bindErr: domain.ErrSSOStateInvalid(), wantNoError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, def, state := ssoRenderWorld(t)
+			setSSOAuthenticatedTransition(def, nil)
+			state.CollectedData.UserID = tt.flowUser
+			state.SSOProviderID, state.SSOReauth = "google", !tt.noReauth
+			parked := linkedParked()
+			if tt.unlinked {
+				// The engine's trip creates no user, whatever the connection allows.
+				parked.Link, parked.CreationDisabled = nil, true
+			}
+			parked.ErrorKey = tt.errorKey
+			w.expectParked(parked, nil)
+			w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).Times(0)
+			if tt.wantBind {
+				w.ssoIdentities.EXPECT().BindLinked(gomock.Any(), flowengine.SSOBindInput{
+					ProjectID:    testProjectID,
+					AttemptID:    "att-1",
+					CheckID:      "ch-1",
+					UserID:       "user-1",
+					ConnectionID: "idp-1",
+					LinkID:       "idplink-1",
+					AuthTime:     ssoAuthTime,
+				}).Return(tt.bindErr)
+			}
+
+			result, err := w.sm.Render(t.Context(), served(def), state)
+			require.NoError(t, err)
+			assert.Equal(t, "credentials", result.Step.Name)
+			assert.Equal(t, tt.flowUser, result.State.CollectedData.UserID)
+			if tt.wantNoError {
+				assert.Nil(t, result.Step.Error)
+				assert.False(t, result.Reseal, "the cookie of the render that bound it stays")
+				return
+			}
+			assert.Equal(t, "ch-1", result.State.SSOResolvedCheckID)
+			assert.True(t, result.Reseal)
+			if !tt.wantBind {
+				require.NotNil(t, result.Step.Error)
+				assert.Equal(t, tt.wantError, *result.Step.Error)
+				assert.Equal(t, "google", result.State.SSOProviderID, "the user can go to the provider again")
+				return
+			}
+			assert.Nil(t, result.Step.Error)
+			assert.Empty(t, result.State.SSOProviderID, "the user is sent to the provider once")
+			assert.False(t, result.State.SSOReauth)
+			assert.Equal(t, time.Unix(1700000000, 0).UTC(), result.State.IssuedAt, "the re-sealed cookie starts a fresh window")
 		})
 	}
 }

@@ -140,6 +140,13 @@ type State struct {
 	// so a reload never resolves the same result twice. The id is re-minted on
 	// every SSO state issue, so a new provider round trip always resolves.
 	SSOResolvedCheckID string `json:",omitempty"`
+
+	// SSOProviderID is the provider the user last left for. A passkey
+	// enrollment refused because the external sign-in is not recent sends the
+	// user there again, and SSOReauth marks that trip: its return is bound on
+	// the step the user left. That bind clears both, so it happens once.
+	SSOProviderID string `json:",omitempty"`
+	SSOReauth     bool   `json:",omitempty"`
 }
 
 // PendingChallenge records the server-issued challenge the next

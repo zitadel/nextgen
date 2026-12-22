@@ -49006,9 +49006,8 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -49019,6 +49018,20 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // reference has it filled from the project's variables. A provider the server cannot start a sign-in
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
+//
+// A submission of another action may carry `return_target` too. The server uses it when the action
+// needs the user's external sign-in to be recent: a passkey enrollment by a user whose only sign-in in
+// the flow is an external one, where the provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
+//     request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return, a step without an `sso_authenticated` transition is shown again, and the user
+//     submits the action again. A return with an identity that is not linked to the user shows that
+//     step with `error.sso_account_mismatch`.
+//   - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
+//   - Without `return_target`, in a flow with no external sign-in, or when the sign-in after the return
+//     is not recent either, the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
 // `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
@@ -49248,9 +49261,8 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -49261,6 +49273,20 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // reference has it filled from the project's variables. A provider the server cannot start a sign-in
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
+//
+// A submission of another action may carry `return_target` too. The server uses it when the action
+// needs the user's external sign-in to be recent: a passkey enrollment by a user whose only sign-in in
+// the flow is an external one, where the provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
+//     request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return, a step without an `sso_authenticated` transition is shown again, and the user
+//     submits the action again. A return with an identity that is not linked to the user shows that
+//     step with `error.sso_account_mismatch`.
+//   - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
+//   - Without `return_target`, in a flow with no external sign-in, or when the sign-in after the return
+//     is not recent either, the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
 // `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that

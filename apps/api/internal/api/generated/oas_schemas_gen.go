@@ -49143,9 +49143,10 @@ type FlowSubmitRequest struct {
 	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
 	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
 	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". An absolute URL; the server parses it and keeps a fragment, so a hash-routed
-	// page returns to its route. Its origin must equal the request origin; any other origin is rejected
-	// and no sign-in is started.
+	// when `action` is "sso", optional on any other action (see External sign-in on the submit operation).
+	// An absolute URL; the server parses it and keeps a fragment, so a hash-routed page returns to its
+	// route. Its origin must equal the request origin; any other origin is rejected and no sign-in is
+	// started.
 	ReturnTarget OptString `json:"return_target"`
 }
 

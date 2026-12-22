@@ -55,7 +55,7 @@ post:
     `sso_providers` returns the server-emitted `sso-redirect` step, whose
     `redirect_url` the frontend navigates to.
 
-    - The flow state does not change, but its cookie is re-sealed like on
+    - The flow stays on its step, but its cookie is re-sealed like on
       every response, so its ten-minute window restarts at this submission;
       the external sign-in and the return must complete within it.
     - A second `Set-Cookie` line carries the browser-binding cookie the
@@ -70,6 +70,27 @@ post:
     variables. A provider the server cannot start a sign-in with, including a
     reference with no variable behind it, re-renders the step with
     `error.sso_unavailable`.
+
+    A submission of another action may carry `return_target` too. The server
+    uses it when the action needs the user's external sign-in to be recent:
+    a passkey enrollment by a user whose only sign-in in the flow is an
+    external one, where the provider did not report an authentication during
+    the flow.
+
+    - The response is the `sso-redirect` step for the provider the user last
+      left for. The authorize request carries `max_age=0`, so the provider
+      authenticates the user again.
+    - After the return, a step without an `sso_authenticated` transition is
+      shown again, and the user submits the action again. A return with an
+      identity that is not linked to the user shows that step with
+      `error.sso_account_mismatch`.
+    - A step with an `sso_authenticated` transition handles the return as it
+      does after action `sso`.
+    - Without `return_target`, in a flow with no external sign-in, or when
+      the sign-in after the return is not recent either, the step is returned
+      with `error.unmet_authentication_requirements`.
+    - A provider the server cannot start a sign-in with returns the step with
+      `error.sso_unavailable`.
 
     The release the flow started under can hold an `authentication` policy,
     for example with `mfa_enforced`. When an action would complete the flow
@@ -111,8 +132,8 @@ post:
       description: |
         Standard browser `Origin` header. When a step issues a passkey
         challenge, the server derives the WebAuthn relying-party ID and the
-        allowed origin from this value. An sso submission is bound to it as
-        well: `return_target` must be on this origin, and the callback route
+        allowed origin from this value. A `return_target` is bound to it as
+        well: it must be on this origin, and the callback route
         is built under it (see External sign-in above). Browsers send it
         automatically on the fetch POST; no client action is required.
       schema:
@@ -161,8 +182,9 @@ post:
         - An error, when the request was refused before the step could take
           it. It sets no `Set-Cookie`, so the flow cookie stays as it was:
           `req.invalid` for a field that
-          does not decode, or an sso submission whose `return_target` is
-          missing, does not parse or is not on the request's `Origin`;
+          does not decode, an sso submission without `return_target`, or a
+          `return_target` that does not parse or is not on the request's
+          `Origin`;
           `flow.invalid_action` for an action the step does not offer;
           `flow.consent_scopes_invalid` for a consent `accept` whose
           `fields.scopes` the request did not ask for, that grants no API
