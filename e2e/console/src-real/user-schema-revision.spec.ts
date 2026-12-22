@@ -47,11 +47,11 @@ test("opens a user's URI schema revision from the user detail screen", async ({
   const panel = page.getByRole("tabpanel");
   expect(
     await panel.getByRole("link", { name: title, exact: true }).getAttribute("href"),
-  ).toContain(`/schemas/${encodeURIComponent(schema.revision_id)}`);
+  ).toContain(`/schemas/revisions/${encodeURIComponent(schema.revision_id)}`);
   await panel.getByRole("link", { name: schema.revision_id }).click();
 
   await expect(page).toHaveURL((url) =>
-    url.pathname.endsWith(`/schemas/${encodeURIComponent(schema.revision_id)}`),
+    url.pathname.endsWith(`/schemas/revisions/${encodeURIComponent(schema.revision_id)}`),
   );
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   // The revision picker lists the schema's own history, this one revision,
