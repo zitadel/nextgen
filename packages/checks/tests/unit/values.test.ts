@@ -3,7 +3,7 @@ import { createHash, createPublicKey, pbkdf2Sync, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { SoftwareAuthenticator } from "../../src/authenticator";
-import { solveSignupPow } from "../../src/pow";
+import { solveSignupPow } from "../../src/flow/pow";
 import { Persona, generate, makePassword } from "../../src/values";
 
 describe("generate", () => {

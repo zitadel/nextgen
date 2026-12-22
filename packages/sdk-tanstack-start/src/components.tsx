@@ -176,7 +176,7 @@ function clientOnly<P, R>(Component: Widget<P, R>, displayName: string): Widget<
  * const project = configureZitadel({ projectId: "demo", proxyPath: "/__nextgen" });
  *
  * export function LoginPage() {
- *   return <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />;
+ *   return <ZitadelLogin project={project} postSignInUrl="/admin" />;
  * }
  * ```
  */

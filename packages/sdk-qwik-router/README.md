@@ -70,14 +70,15 @@ export const onRequest = [createZitadelOnRequest({ /* … */ }), myOnRequest];
 
 ```ts
 import { routeLoader$ } from '@qwik.dev/router';
-import { getAuth } from '@zitadel/sdk-qwik-router/server';
+import { ensureAuthenticated } from '@zitadel/sdk-qwik-router/server';
 
 export const useAuthLoader = routeLoader$((ev) => {
-  const auth = getAuth(ev);
-  if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
-  return { userId: auth.session.userId };
+  const { session } = ensureAuthenticated(ev);
+  return { userId: session.userId };
 });
 ```
+
+`ensureAuthenticated` returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or scope it to one team, pass `accountName` (at most 254 characters and no control or bidirectional control character), `flowPurpose` (one of `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`) or `teamId` (at most 128 characters and no control or bidirectional control character), such as `ensureAuthenticated(ev, { accountName: "ada@example.com", flowPurpose: "register" })`. They go to the login page as `account_name`, `flow_purpose` and `team_id`, next to `next`, and an omitted option adds nothing. A bad `flowPurpose`, `accountName` or `teamId` throws `E_ZITADEL_NAVIGATION_REFUSED`, and its message never holds the account name. `<zitadel-login>` pre-fills the field and never submits the account name for the user. The account name shows in the URL, in server logs and in browser history; it carries no secret and the server never trusts it, so pass an address and never a password or token. When the session cannot be judged yet, it answers `503` and never redirects. Use `getAuth(ev)` where you only need to read the state. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 handler redirects before anything renders. Do not rely on it for client-side
@@ -88,19 +89,18 @@ pressed.
 
 To keep a route from rendering at all without a session, export a loader like
 the one above from the route itself. Qwik Router runs a route's `routeLoader$` on
-the server for a `<Link>` navigation too, so its redirect sends the visitor to
+the server for a `<Link>` navigation too, so its guard sends the visitor to
 `/login` before the route renders:
 
 ```tsx
 // src/routes/profile/index.tsx
 import { component$ } from '@qwik.dev/core';
 import { routeLoader$ } from '@qwik.dev/router';
-import { getAuth } from '@zitadel/sdk-qwik-router/server';
+import { ensureAuthenticated } from '@zitadel/sdk-qwik-router/server';
 
 export const useSessionState = routeLoader$((ev) => {
-  const auth = getAuth(ev);
-  if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
-  return { userId: auth.session.userId };
+  const { session } = ensureAuthenticated(ev);
+  return { userId: session.userId };
 });
 
 export default component$(() => {
@@ -121,7 +121,7 @@ import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik-router/compone
 const project = configureZitadel({ projectId: 'demo', proxyPath: '/__nextgen' });
 
 export default component$(() => {
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />;
+  return <ZitadelLogin project={project} postSignInUrl="/admin" />;
 });
 ```
 
@@ -183,6 +183,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | `protectedRoutes`   | `string[]`           | `[]`                         | Paths requiring a valid session. Trailing `*` matches sub-paths      |
 | `ignoredRoutes`     | `string[]`           | `[]`                         | Paths skipped entirely — no JWT check. Trailing `*` matches sub-paths |
 | `loginPath`         | `string`             | `"/login"`                   | Where to redirect unauthenticated users                              |
+| `signInOptions`     | `object`             | unset                        | The `ensureAuthenticated()` options, for the redirect                |
 | `allowedAlgorithms` | `string[]`           | `["RS256", "ES256"]`         | JWT `alg` values to accept                                           |
 | `allowedTokenTypes` | `string[]`           | `["JWT", "at+JWT"]`          | Accepted `typ` header values (case-insensitive)                     |
 | `clockSkewMs`       | `number`             | `5000`                       | Clock skew tolerance in ms for `exp`, `nbf`, `iat`                  |
@@ -254,6 +255,8 @@ await signOut({ redirectTo: "/" });
 ```
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
+
+`signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` also puts `accountName`, `flowPurpose` and `teamId` on the login URL as the `account_name`, `flow_purpose` and `team_id` query parameters, next to `next`. Omitted options add nothing. An invalid `flowPurpose`, `accountName` or `teamId` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", flowPurpose: "register" })` goes to `/login?account_name=ada%40example.com&flow_purpose=register`.
 
 `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event, unless the page still showed that user: then the event fires once. Unless `redirectTo` leaves the page, the session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 

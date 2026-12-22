@@ -71,6 +71,13 @@ export type {
  */
 export { signIn, signOut } from "@zitadel/sdk-core/session";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
+
+/*
+ * The route guards. They read the session in the browser and decide what the router shows.
+ */
+export { signedIn, signedOut } from "./router/guards.js";
+export type { ZitadelSignedInOptions, ZitadelSignedOutOptions } from "@zitadel/sdk-core/session";
+
 export { useSession } from "./hooks/session.js";
 export {
   useMyProfile,
@@ -343,15 +350,16 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
- * The attributes `purpose`, `flow-name`, `resume-flow-id`, `post-sign-in-url`, `project-id`,
- * `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang`, `suppress-header`,
- * `suppress-password-toggle` and `force-post-sign-in-url` are written into server markup, because
- * the widget starts its first flow when it upgrades, before React hydrates. Passing them only as
- * properties would start a default flow first and then restart it. An unset or empty
- * `resumeFlowId` and `postSignInUrl` write no attribute, a `false` flag writes none, and an empty
- * `proxyPath` is written as `/`. Because React 19 does not apply an object property while it
- * hydrates a server-rendered custom element, pass `projectId` and `proxyPath` as strings on a
- * server-rendered page and keep the handle for a client-side app.
+ * The attributes `purpose`, `flow-purpose`, `account-name`, `team-id`, `flow-name`,
+ * `resume-flow-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
+ * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
+ * `force-post-sign-in-url` are written into server markup, because the widget starts its first
+ * flow when it upgrades, before React hydrates. Passing them only as properties would start a
+ * default flow first and then restart it. An unset or empty `resumeFlowId` and `postSignInUrl`
+ * write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
+ * Because React 19 does not apply an object property while it hydrates a server-rendered custom
+ * element, pass `projectId` and `proxyPath` as strings on a server-rendered page and keep the
+ * handle for a client-side app.
  *
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.
@@ -379,7 +387,7 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * const project = configureZitadel({ projectId: "296547382910273", proxyPath: "/__nextgen" });
  *
  * export function LoginPage() {
- *   return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+ *   return <ZitadelLogin project={project} postSignInUrl="/" />;
  * }
  * ```
  *
@@ -418,7 +426,7 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         locales={props.locales}
         previewState={props.previewState}
         previewSuccessStep={props.previewSuccessStep}
-        purpose={purpose ?? "login"}
+        purpose={purpose}
         variant={props.variant}
         theme={props.theme}
         lang={props.lang}
@@ -426,6 +434,9 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
         force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
         flow-name={props.flowName}
+        flow-purpose={props.flowPurpose}
+        account-name={props.accountName}
+        team-id={props.teamId}
         {...projectAttributes(props)}
         resume-flow-id={resumeFlowId || undefined}
         post-sign-in-url={postSignInUrl || undefined}

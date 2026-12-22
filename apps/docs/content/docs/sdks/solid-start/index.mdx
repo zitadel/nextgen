@@ -81,7 +81,6 @@ export default function Login() {
     <ZitadelLogin
       projectId={import.meta.env.VITE_ZITADEL_PROJECT_ID}
       proxyPath="/__nextgen"
-      purpose="login"
       postSignInUrl="/profile"
     />
   );
@@ -97,6 +96,27 @@ export default function Login() {
 </Steps>
 
 Nitro loads `.env` and `.env.local` into `process.env` in development, so the middleware finds `ZITADEL_URL`, `ZITADEL_PROJECT_SECRET`, and `ZITADEL_PROJECT_ID` there. Only `VITE_`-prefixed variables reach the browser.
+
+## Guard a route
+
+To keep a page or server function from running without a session, call `ensureAuthenticated(getRequestEvent()!)` instead of checking `getAuth` by hand. It returns the signed-in state, so `session` needs no null check:
+
+```ts
+import { getRequestEvent } from "solid-js/web";
+import { ensureAuthenticated } from "@zitadel/sdk-solid-start/server";
+
+export function loadReports() {
+  "use server";
+  const { session } = ensureAuthenticated(getRequestEvent()!);
+  return { userId: session.userId };
+}
+```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. `accountName`, `flowPurpose` and `teamId` pre-fill the sign-in page or scope it to a team; they go to the login page the way `signIn()` sends them, and the README has the rules. When the session cannot be judged yet, it answers `503` and never redirects.
+
+The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
+
+`ensureUnauthenticated(getRequestEvent()!, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged. A plain API route (`src/routes/x.ts`) is not covered: SolidStart's server (h3) turns any thrown non-`Error` value into a `500`, so a thrown redirect or `503` is never sent. In an API route, read `getAuth` and answer with a returned `Response` yourself.
 
 ## Read the signed-in user's data on the server
 
@@ -138,6 +158,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/solid-start/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/solid-start/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/solid-start/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+
+`useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
 
 ## Serving under a base path
 

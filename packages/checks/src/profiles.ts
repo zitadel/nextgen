@@ -1,4 +1,4 @@
-import type { Holds } from "./journey";
+import type { Holds } from "./login";
 import type { CheckStatus } from "./rules";
 
 /** The credentials a configuration lets a user come to hold. */

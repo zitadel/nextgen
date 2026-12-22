@@ -10,7 +10,7 @@
  * as its explanation and gets no fix.
  */
 
-import type { Credential, StuckStep } from "./journey";
+import type { Credential, StuckStep } from "./login";
 import { MFA_REFUSAL } from "./rules";
 
 /** What a failed or unverified check means, and what would fix it. */

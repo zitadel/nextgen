@@ -17,19 +17,20 @@ export {
   type CheckResult,
 } from "./checks";
 export { SoftwareAuthenticator } from "./authenticator";
+export { walkFlow } from "./flow/walk";
 export type { CheckName } from "./catalog";
 export { ConfigurationError, externalReferencedFiles } from "./configuration";
 export { IdpDouble } from "./idp";
 export { listChecks, type ListedCheck, type ListOptions } from "./list";
 export {
   Person,
-  walk,
+  type CheckTarget,
   type Credential,
   type Holds,
   type JourneyIntent,
   type JourneyResult,
   type StuckStep,
-} from "./journey";
+} from "./login";
 export type { Profile } from "./profiles";
 export type { CheckPromise, Outcome } from "./promises";
 export { formatReport } from "./report";

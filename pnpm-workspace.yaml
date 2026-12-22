@@ -150,6 +150,7 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   react-markdown: ^10.1.0
+  react-router: ^8.5.5
   remark: ^15.0.1
   remark-gfm: ^4.0.1
   rosie-skills: ^0.8.5
@@ -181,6 +182,8 @@ catalog:
   vite-plugin-web-components-hmr: ^0.1.3
   vitest: ^4.1.12
   vue: ^3.5.47
+  vue-router: ^5.7.5
+  vue-router-4: npm:vue-router@^4.5.1
   vue-tsc: ^3.3.13
   workflow: ^5.4.0
   xstate: ^5.33.4
@@ -233,10 +236,6 @@ overrides:
   "@angular/build>vite": "^8.3.3"
   "@microsoft/api-extractor>typescript": "^6.0.3"
   "web-component-analyzer>typescript": "^6.0.3"
-  # tsconfck peers on typescript ^5; the Qwik Router conformance fixture's
-  # vite-tsconfig-paths brings it, and strictPeerDependencies fails any
-  # install that re-resolves without this.
-  "tsconfck>typescript": "^6.0.3"
   "@angular/build>rolldown": "^1.2.12"
   "unrun>rolldown": "^1.2.12"
   # Only @vercel/nft uses node-pre-gyp, for binding lookup. Its unused CLI

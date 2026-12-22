@@ -1,30 +1,12 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
+import type { CheckTarget } from "../login";
+import type { AskedField } from "../values";
+
 /**
  * The wire shape of a flow response, as far as the outcome checks read it.
  * Kept loose on purpose: the checks branch only on what the server renders.
  */
-export interface FlowField {
-  name: string;
-  type: string;
-  required?: boolean;
-  value?: unknown;
-  read_only?: boolean;
-  /**
-   * The autofill tokens the server puts on the field. On a password field,
-   * `current-password` means the value is checked against the one the person
-   * has, and `new-password` that it becomes theirs.
-   */
-  autocomplete?: string;
-  validation?: {
-    format?: string;
-    min_length?: number;
-    max_length?: number;
-    enum?: unknown[];
-    const?: unknown;
-  };
-}
-
 export interface FlowAction {
   name: string;
   kind: string;
@@ -38,7 +20,7 @@ export interface FlowStep {
   notice?: string | null;
   complete?: string;
   redirect_url?: string;
-  fields: FlowField[];
+  fields: AskedField[];
   actions: FlowAction[];
   gates: Record<string, { kind: string; provider: string; challenge?: PowChallenge }>;
   sso_providers?: { id: string; name: string }[];
@@ -70,16 +52,6 @@ export interface SubmitInput {
   return_target?: string;
 }
 
-export interface DriverTarget {
-  baseUrl: string;
-  projectId: string;
-  projectSecret: string;
-  /** The app origin a browser would send; it must be on the project's allowlist. */
-  origin: string;
-  /** Stops every request when the run is cancelled. */
-  signal?: AbortSignal;
-}
-
 /**
  * Drives one flow over the Flow API the way `<zitadel-login>` does, minus the
  * rendering: a one-cookie jar keeps the sealed `_zflow_` cookie, plus the SSO
@@ -90,9 +62,9 @@ export class FlowDriver {
   private readonly cookies = new Map<string, string>();
   flowId = "";
 
-  readonly target: DriverTarget;
+  readonly target: CheckTarget;
 
-  constructor(target: DriverTarget) {
+  constructor(target: CheckTarget) {
     this.target = target;
   }
 

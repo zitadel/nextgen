@@ -101,7 +101,7 @@ func TestTokenStatements_List_CursorNilExpiresAt(t *testing.T) {
 				UserID:     userID,
 				Type:       domain.TokenTypePersonalAccessToken,
 				ExpiresAt:  nil,
-				SecretHash: domain.HashSecret(uniqueSuffix(t)),
+				SecretHash: domain.HashOf(uniqueSuffix(t)),
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			require.NotEmpty(t, tok.TokenID)
@@ -373,7 +373,7 @@ func TestTokenStatements_PersonalAccessToken(t *testing.T) {
 				Name:       name,
 				Scope:      []string{"project.read"},
 				ExpiresAt:  &exp,
-				SecretHash: domain.HashSecret(name),
+				SecretHash: domain.HashOf(name),
 				ClientID:   "client_cli",
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
@@ -386,7 +386,7 @@ func TestTokenStatements_PersonalAccessToken(t *testing.T) {
 		got, err := d.stmts.GetTokenByID(t.Context(), projectID, first.TokenID)
 		require.NoError(t, err)
 		assert.Equal(t, "Deploy from CI", got.Name)
-		assert.Equal(t, domain.HashSecret("Deploy from CI"), got.SecretHash)
+		assert.Equal(t, domain.HashOf("Deploy from CI"), got.SecretHash)
 		assert.Equal(t, "client_cli", got.ClientID)
 		assert.Equal(t, domain.TokenTypePersonalAccessToken, got.Type)
 		assert.Equal(t, owner, got.UserID)
@@ -458,7 +458,7 @@ func TestTokenStatements_DeletePersonalAccessTokensByUserID(t *testing.T) {
 				Name:       "CI",
 				Scope:      []string{"user.read"},
 				ExpiresAt:  &expiresAt,
-				SecretHash: domain.HashSecret(uniqueSuffix(t)),
+				SecretHash: domain.HashOf(uniqueSuffix(t)),
 			}
 			require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 			t.Cleanup(func() { _, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tok.TokenID) })

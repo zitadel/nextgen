@@ -167,7 +167,7 @@ func TestInvitationService_Create(t *testing.T) {
 
 		token, ok := strings.CutPrefix(got.Link, invitationConsole+"/invitations/accept#token=")
 		require.True(t, ok, got.Link)
-		assert.Equal(t, domain.HashSecret(token), written.TokenHash)
+		assert.Equal(t, domain.HashOf(token), written.TokenHash)
 		assert.Equal(t, "editor", written.ProjectMember.Relation)
 		assert.NotEmpty(t, written.JourneyID)
 		assert.WithinDuration(t, time.Now().Add(domain.InvitationExpiration), written.ExpiresAt, time.Minute)

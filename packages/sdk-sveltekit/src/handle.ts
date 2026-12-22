@@ -1,6 +1,9 @@
-import type { RequestEvent } from "@sveltejs/kit";
+import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -10,6 +13,11 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -23,6 +31,7 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty record where there is no `process`.
@@ -83,6 +92,21 @@ declare global {
        * turns the missing case into a signed-out result.
        */
       zitadelAuth?: ZitadelAuthResult;
+      /**
+       * Whether the backend gave no verdict on the session of the current request.
+       *
+       * The hook writes it beside {@link Locals.zitadelAuth}. {@link ensureAuthenticated} reads it so
+       * it never sends a visitor who may be signed in to the login page.
+       */
+      zitadelUndecided?: boolean;
+      /**
+       * The sign-in page the hook redirects a signed-out visitor to, as resolved from `loginPath`.
+       *
+       * The hook writes it beside {@link Locals.zitadelAuth}. {@link ensureAuthenticated} reads it
+       * when its own options set no `loginPath`, so a page guard sends the visitor to the same page
+       * as `protectedRoutes`. It is `undefined` where the hook did not run, and the default then applies.
+       */
+      zitadelLoginPath?: string;
       /**
        * The backend and the project the hook judged the session of the current request by.
        *
@@ -267,6 +291,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The relative path that a signed-out visitor to a protected route is redirected to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -297,7 +325,7 @@ async function handleAuth(
   resolve: (event: RequestEvent) => Promise<Response> | Response,
   opts: AuthHandlerOptions,
 ): Promise<Response> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = event.url;
 
   const authHeader = event.request.headers.get("authorization");
@@ -318,6 +346,8 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelUndecided = undecided;
+  event.locals.zitadelLoginPath = loginPath;
   event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
@@ -333,7 +363,9 @@ async function handleAuth(
   // anonymous one, whose sign-in may still complete, or one of another project)
   // keeps its cookie, and so does one the backend gave no verdict on.
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, event.url).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, event.url, signInOptions).toString(),
+    });
     for (const cookie of sessionCookies) {
       headers.append("set-cookie", serializeSessionCookie(cookie));
     }
@@ -483,6 +515,7 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -495,6 +528,7 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async ({ event, resolve }) => {
     const { pathname } = event.url;
@@ -524,6 +558,7 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -570,4 +605,92 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
  */
 export function getAuth(event: RequestEvent): ZitadelAuthResult {
   return event.locals.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * Stops a signed-out request inside a load function, endpoint or action, and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected with `303` to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. When the
+ * session could not be judged it answers `503` and never redirects.
+ *
+ * The sign-in page is the `loginPath` given here. When this option is not set, it defaults to the
+ * loginPath of the middleware, so a page guard sends the visitor to the same page as `protectedRoutes`.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed out, so it is
+ * called ensureAuthenticated, and it is synchronous because the hook has already read the session.
+ *
+ * @param event - The current SvelteKit request event.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
+ * @example
+ * ```ts
+ * import { ensureAuthenticated } from "@zitadel/sdk-sveltekit/server";
+ *
+ * export const load = (event) => {
+ *   const { session } = ensureAuthenticated(event);
+ *   return { userId: session.userId };
+ * };
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: RequestEvent,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    {
+      ...options,
+      loginPath: options.loginPath ?? event.locals.zitadelLoginPath,
+    },
+  );
+  if (decision.action === "redirect") {
+    redirect(303, decision.to);
+  }
+  if (decision.action === "unavailable") {
+    error(ENSURE_UNAVAILABLE_STATUS, ENSURE_UNAVAILABLE_TEXT);
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a load function, endpoint or action of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `303` to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
+ * A request with a sign-in pending (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+ * `reauth` or `link_account`), a signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed in.
+ *
+ * @param event - The current SvelteKit request event.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @example
+ * ```ts
+ * import { ensureUnauthenticated } from "@zitadel/sdk-sveltekit/server";
+ *
+ * export const load = (event) => {
+ *   ensureUnauthenticated(event);
+ * };
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: RequestEvent,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
+    options,
+  );
+  if (decision.action === "redirect") {
+    redirect(303, decision.to);
+  }
 }

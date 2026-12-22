@@ -43,7 +43,11 @@ it. An empty list means the user has no such method yet. Let them create a
 passkey in a login step after the password, as the `password-passkey` preset
 does ([Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys)).
 
-A sign-in follows the policy of the release it started under. A token refresh
+A sign-in follows the policy of the release it started under. A session that
+already exists answers an authorization request without a sign-in only when
+its checks meet the policy of the release that serves the request. Otherwise
+the login page shows the sign-in step, as for a browser without a session.
+The server does not end the session. A token refresh
 and a session read do not evaluate the policy yet. You can
 [test](/docs/guides/test-policies#test-the-authentication-policy) what the
 policy decides.

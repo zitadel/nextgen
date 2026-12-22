@@ -1,5 +1,9 @@
+import { redirect } from "@tanstack/react-router";
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelProxyRoute,
   ZitadelMiddlewareOptions,
   ZitadelServerConnection,
@@ -8,6 +12,12 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
+  ZitadelRuntimeError,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -21,6 +31,11 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
+
+/**
+ * The sign-in page a signed-out visitor is sent to when no `loginPath` is configured.
+ */
+const DEFAULT_LOGIN_PATH = "/login";
 
 /**
  * The environment, read defensively.
@@ -97,6 +112,14 @@ export type ZitadelRequestResult =
        * Attach it to the router context.
        */
       readonly auth: ZitadelAuthResult;
+      /**
+       * Whether the backend gave no verdict on the session.
+       *
+       * It is present and `true` only when the session could not be judged on a route that is not
+       * protected, so {@link ensureAuthenticated} can answer `503` instead of redirecting. Absent
+       * otherwise.
+       */
+      readonly undecided?: boolean;
       /**
        * The `Set-Cookie` values the response to this request must carry.
        *
@@ -370,7 +393,8 @@ export async function handleZitadelRequest(
     proxyPath = "/__nextgen",
     protectedRoutes = [],
     ignoredRoutes = [],
-    loginPath = "/login",
+    loginPath = DEFAULT_LOGIN_PATH,
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -384,6 +408,7 @@ export async function handleZitadelRequest(
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   const url2 = new URL(request.url);
   const { pathname } = url2;
@@ -461,7 +486,9 @@ export async function handleZitadelRequest(
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, url2).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, url2, signInOptions).toString(),
+    });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }
@@ -474,6 +501,7 @@ export async function handleZitadelRequest(
   return {
     type: "continue",
     auth,
+    ...(undecided ? { undecided: true } : {}),
     ...(setCookies.length > 0 ? { setCookies } : {}),
   };
 }
@@ -532,6 +560,27 @@ const CONTEXT_KEY = "zitadelAuth";
 const CONNECTION_CONTEXT_KEY = "zitadelConnection";
 
 /**
+ * The key under which the flag that the backend gave no verdict on the session is placed on the
+ * router context, beside the auth result, so {@link ensureAuthenticated} can answer `503` instead
+ * of redirecting.
+ */
+const UNDECIDED_CONTEXT_KEY = "zitadelUndecided";
+
+/**
+ * The key under which the sign-in page of the middleware is placed on the router context, beside
+ * the auth result, so {@link ensureAuthenticated} sends a signed-out visitor to the same page when
+ * it is called without a `loginPath` of its own.
+ */
+const LOGIN_PATH_CONTEXT_KEY = "zitadelLoginPath";
+
+/**
+ * The key under which the full URL of the request is placed on the router context, beside the auth
+ * result, so {@link ensureAuthenticated} and {@link ensureUnauthenticated} can build the sign-in
+ * redirect from the same request the session was judged on.
+ */
+const REQUEST_URL_CONTEXT_KEY = "zitadelRequestUrl";
+
+/**
  * Resolves the backend and the project that {@link handleZitadelRequest} judges a session by.
  *
  * The project is `options.projectId`, else `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID`.
@@ -556,7 +605,10 @@ function requestConnection(options: ZitadelRequestOptions): ZitadelServerConnect
  * `src/start.ts`. It wraps {@link handleZitadelRequest}: a proxy, redirect or refusal decision
  * is returned as the response, and a `continue` decision calls `next` with the result under the
  * `zitadelAuth` context key, so loaders and server functions read it with {@link getAuth}, and
- * the backend and project it was judged by under `zitadelConnection`, which `getMe` reads. When
+ * the backend and project it was judged by under `zitadelConnection`, which `getMe` reads. It also
+ * places the undecided flag under `zitadelUndecided` and the request URL under `zitadelRequestUrl`,
+ * which {@link ensureAuthenticated} and {@link ensureUnauthenticated} read. It also places the sign-in
+ * page under `zitadelLoginPath`, which {@link ensureAuthenticated} reads as its default. When
  * the decision carries cookies to set, the handler copies the downstream response (its headers
  * may be immutable), appends them, and marks it `Cache-Control: private, no-store` so no shared
  * cache keeps them. The login redirect and the cookie rules are those of
@@ -604,6 +656,9 @@ export function createZitadelRequestMiddleware(
         context: {
           [CONTEXT_KEY]: decision.auth,
           [CONNECTION_CONTEXT_KEY]: requestConnection(options),
+          [UNDECIDED_CONTEXT_KEY]: decision.undecided === true,
+          [LOGIN_PATH_CONTEXT_KEY]: options.loginPath ?? DEFAULT_LOGIN_PATH,
+          [REQUEST_URL_CONTEXT_KEY]: request.url,
         },
       });
       if (!decision.setCookies?.length) {
@@ -656,4 +711,174 @@ export function getAuth(
   context: { readonly zitadelAuth?: ZitadelAuthResult } | undefined,
 ): ZitadelAuthResult {
   return context?.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * The context that {@link ensureAuthenticated} and {@link ensureUnauthenticated} read: the auth
+ * result, the undecided flag, the sign-in page and the request URL that the request middleware
+ * placed on it.
+ */
+interface ZitadelEnsureContext {
+  /**
+   * The auth result that the middleware computed for the request.
+   */
+  readonly zitadelAuth?: ZitadelAuthResult;
+  /**
+   * Whether the backend gave no verdict on the session, so the page answers `503`.
+   */
+  readonly zitadelUndecided?: boolean;
+  /**
+   * The sign-in page of the middleware, which {@link ensureAuthenticated} uses when it is called
+   * without a `loginPath` of its own.
+   */
+  readonly zitadelLoginPath?: string;
+  /**
+   * The full URL of the request, which the sign-in redirect is built from.
+   */
+  readonly zitadelRequestUrl?: string;
+}
+
+/**
+ * Reads the request URL that the request middleware placed on the context.
+ *
+ * @param context - The context the ensure functions receive, or `undefined`.
+ * @returns The full URL of the request.
+ * @throws Error when the context carries no request URL, which means
+ *   {@link createZitadelRequestMiddleware} is not registered for the request.
+ */
+function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
+  if (context?.zitadelRequestUrl === undefined) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_ENSURE_REQUEST_URL_MISSING",
+      "ensureAuthenticated() and ensureUnauthenticated() need createZitadelRequestMiddleware() to be registered in start.ts, because the request URL is read from the context it sets.",
+    );
+  }
+  return context.zitadelRequestUrl;
+}
+
+/**
+ * Stops a signed-out request inside a server function or route guard, and returns the signed-in
+ * state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. That
+ * option wins when it is set; otherwise the sign-in page defaults to the `loginPath` of the
+ * middleware, and to `/login` when the middleware has none. The
+ * redirect is a TanStack Router redirect thrown with its explicit `href`, so its query string is
+ * kept exactly, and it carries status `303`, which TanStack Router lets you choose. A `303` makes
+ * the sign-in follow-up a `GET` even when the request was a `POST`. When the session could not be
+ * judged it throws a `503` `Response` and never redirects, the same answer as a protected
+ * route in the request middleware.
+ *
+ * It takes the same context as {@link getAuth}, and it needs the request middleware registered
+ * with {@link createZitadelRequestMiddleware}, because the request URL and the undecided flag come
+ * from that middleware. Throwing stops the request, so call it before any work the visitor must not
+ * reach.
+ *
+ * Naming: Takes the framework's own request context and stops the request when the visitor is
+ * signed out, so it is called ensureAuthenticated, and it is synchronous because the request
+ * middleware has already read the session.
+ *
+ * @param context - The context a server function or route guard receives, or `undefined`.
+ * The visited URL is the one the request middleware saw. A call from a server function that the browser
+ * invokes during client-side navigation sees the `/_serverFn/` URL of that call, not the page, so `next` and the
+ * pending sign-in check are only right on a full page load. Call it from a route's server `beforeLoad` or a loader.
+ *
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws A TanStack Router redirect (status `303`) to the sign-in page when the visitor is signed out.
+ * @throws A `503` `Response` when the session could not be judged.
+ * @throws Error when the context carries no request URL, see {@link createZitadelRequestMiddleware}.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
+ *   sign-in path itself, because the redirect would loop.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
+ *
+ * @example
+ * ```ts
+ * import { createServerFn } from "@tanstack/react-start";
+ * import { ensureAuthenticated } from "@zitadel/sdk-tanstack-start/server";
+ *
+ * export const getReports = createServerFn().handler(({ context }) => {
+ *   const { session } = ensureAuthenticated(context);
+ *   return loadReports(session.userId);
+ * });
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  context: ZitadelEnsureContext | undefined,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    {
+      auth: getAuth(context),
+      undecided: context?.zitadelUndecided,
+      url: requestUrlOf(context),
+    },
+    {
+      ...options,
+      loginPath: options.loginPath ?? context?.zitadelLoginPath,
+    },
+  );
+  if (decision.action === "redirect") {
+    throw redirect({ href: decision.to, statusCode: 303 });
+  }
+  if (decision.action === "unavailable") {
+    throw new Response(ENSURE_UNAVAILABLE_TEXT, { status: ENSURE_UNAVAILABLE_STATUS });
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a server function or route guard of a sign-in page, and
+ * returns otherwise.
+ *
+ * A signed-in visitor is redirected to {@link ZitadelEnsureUnauthenticatedOptions.redirectTo} with
+ * a TanStack Router redirect thrown with its explicit `href` and status `303`, the same as
+ * {@link ensureAuthenticated}. A request with a sign-in pending (`auth_request`, `flow`, or a
+ * `flow_purpose` of `profiling`, `reauth` or `link_account`), a signed-out visitor and a session
+ * that could not be judged all stay.
+ *
+ * It takes the same context as {@link getAuth} and needs the request middleware, see
+ * {@link ensureAuthenticated}.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
+ * in, so it is called ensureUnauthenticated.
+ *
+ * @param context - The context a server function or route guard receives, or `undefined`.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws A TanStack Router redirect (status `303`) to `redirectTo` when the visitor is signed in.
+ * @throws Error when the context carries no request URL, see {@link createZitadelRequestMiddleware}.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * import { createServerFn } from "@tanstack/react-start";
+ * import { ensureUnauthenticated } from "@zitadel/sdk-tanstack-start/server";
+ *
+ * export const checkSignedOut = createServerFn().handler(({ context }) => {
+ *   ensureUnauthenticated(context, { redirectTo: "/home" });
+ * });
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  context: ZitadelEnsureContext | undefined,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    {
+      auth: getAuth(context),
+      undecided: context?.zitadelUndecided,
+      url: requestUrlOf(context),
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    throw redirect({ href: decision.to, statusCode: 303 });
+  }
 }
