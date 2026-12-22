@@ -198,19 +198,6 @@ const RESIDENCY_UNKNOWN_REFUSAL = {
   details: { residency: "{residency}", cells: "{cells}" },
 } as const satisfies Refusal;
 
-/**
- * How a create without `--residency` is refused that the server sent to the
- * cell of the team's default residency: the address picks the cell nearest
- * to you, which cannot read the team's default, so the run names the cell.
- */
-const DEFAULT_RESIDENCY_REFUSAL = {
-  code: "E_VALIDATION",
-  message: "Your team keeps its projects in the cell {cell}, so the project belongs there",
-  hint: "Run the command again with --residency {cell}, or with another cell the server lists. Nothing was created.",
-  details: { cell: "{cell}" },
-  next: ["{retry}"],
-} as const satisfies Refusal;
-
 /** How a create is refused that reached a cell other than the one that makes the project. */
 const RESIDENCY_MISDIRECTED_REFUSAL = {
   code: "E_VALIDATION",
@@ -424,7 +411,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         placement?.residency,
       )
       .catch(async (error: unknown) => {
-        const misdirected = await this.misdirected(error, server, placement?.residency);
+        const misdirected = this.misdirected(error, server);
         throw misdirected !== error || owner === undefined
           ? misdirected
           : await this.refusedAsOwner(error, server, owner);
@@ -601,21 +588,16 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
 
   /**
    * A create the server answered `421 cell.misdirected`, as the refusal that
-   * names the cell the project belongs in: without `--residency`, the cell of
-   * the team's default, which the same run with `--residency` reaches; with
-   * it, a cell the run's address does not route to. Any other failure as it
-   * is.
+   * names the cell the project belongs in: one the run's address does not
+   * route to. Without `--residency` the server redirects the create to the
+   * cell of the team's default instead, and the request follows it. Any
+   * other failure as it is.
    *
    * @param error - What the create failed with.
    * @param server - The server it was sent to.
-   * @param residency - The cell `--residency` named, if any.
    * @returns The error to end the run with.
    */
-  private async misdirected(
-    error: unknown,
-    server: string,
-    residency: string | undefined,
-  ): Promise<unknown> {
+  private misdirected(error: unknown, server: string): unknown {
     if (!(error instanceof BackendError) || error.serverCode !== "cell.misdirected") {
       return error;
     }
@@ -624,10 +606,6 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const details = (error.body as { details?: { details?: { cell_id?: unknown } } } | undefined)
       ?.details?.details;
     const named = typeof details?.cell_id === "string" ? details.cell_id : undefined;
-    if (residency === undefined && named !== undefined) {
-      const retry = await this.again("project:create", { with: { residency: named } });
-      return refusalError(DEFAULT_RESIDENCY_REFUSAL, { cell: named }, { retry });
-    }
     return refusalError(RESIDENCY_MISDIRECTED_REFUSAL, { cell: named ?? "another cell", server });
   }
 
