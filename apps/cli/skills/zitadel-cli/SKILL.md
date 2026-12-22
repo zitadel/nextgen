@@ -1135,6 +1135,14 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   Under `--runtime docker` localhost is the container, so the provider is not
   reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `start` ignores `NEXTGEN_SERVER_TLS_*` from `.env.local` and `.env`, so a local
+  runtime serves plain HTTP on its own loopback port. With `--runtime binary`, a
+  `NEXTGEN_SERVER_TLS_*` variable, or `TLS_CERT_FILE` or `TLS_KEY_FILE`, exported
+  in the shell still reaches the server:
+  with a certificate and key it also serves HTTPS on `:8443` on every interface,
+  and with `NEXTGEN_SERVER_TLS_PLAIN_DISABLED=true` it serves no plain port, so
+  `start` fails. Leave them unset for a local runtime. `--runtime docker` forwards
+  no shell variable.
   `connection remove google` removes a provider; a custom one
   is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
