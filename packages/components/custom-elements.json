@@ -10532,7 +10532,7 @@
               "kind": "field",
               "name": "flowPurpose",
               "type": {
-                "text": "string"
+                "text": "CreateFlowBodyPurpose | \"\""
               },
               "default": "\"\"",
               "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are\nset. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,\nthe server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter\nthat is not a known purpose is ignored. A value set here is sent as it is, without a check, and\nthe server refuses a purpose that it does not know.",
@@ -10555,7 +10555,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The team to scope the sign-in to.\n\nWhen unset, the `team_id` query parameter of the page is used.",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
               "attribute": "team-id"
             },
             {
@@ -11046,51 +11046,6 @@
                   "text": "Promise<void>"
                 }
               }
-            },
-            {
-              "kind": "method",
-              "name": "acceptable",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The attribute value."
-                },
-                {
-                  "name": "check",
-                  "type": {
-                    "text": "(text: string) => boolean"
-                  },
-                  "description": "Whether the value is acceptable."
-                },
-                {
-                  "name": "attribute",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The attribute name, for the warning."
-                }
-              ],
-              "description": "Check an attribute value, and drop it with a warning that never holds the value."
-            },
-            {
-              "kind": "method",
-              "name": "signInOptions",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "The purpose, account name and team to start the flow with. An attribute that is set wins over\nthe page's query parameter, and a query value that is not acceptable is ignored, so a crafted\nlink cannot fail the page. An attribute value is checked the same way, and one that is not acceptable is ignored with a warning. `purpose` is the\nolder name of `flowPurpose`, and counts when it is not the default `login`."
             },
             {
               "kind": "method",
@@ -11968,7 +11923,7 @@
             {
               "name": "flow-purpose",
               "type": {
-                "text": "string"
+                "text": "CreateFlowBodyPurpose | \"\""
               },
               "default": "\"\"",
               "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are\nset. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,\nthe server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter\nthat is not a known purpose is ignored. A value set here is sent as it is, without a check, and\nthe server refuses a purpose that it does not know.",
@@ -11989,7 +11944,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The team to scope the sign-in to.\n\nWhen unset, the `team_id` query parameter of the page is used.",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
               "fieldName": "teamId"
             },
             {

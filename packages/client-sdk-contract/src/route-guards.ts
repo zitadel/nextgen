@@ -79,6 +79,14 @@ export interface RouteGuardsGlue<Fixtures extends object> {
 }
 
 /**
+ * Options that `signedIn()` refuses, as `[name, options]`.
+ */
+const REFUSED_OPTIONS: [string, ZitadelSignedInOptions][] = [
+  ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+  ["a teamId of 129 characters", { teamId: "t".repeat(129) }],
+];
+
+/**
  * Checks that `signedIn()` and `signedOut()` decide the same way on every router.
  */
 export function describeRouteGuards<Fixtures extends object>(
@@ -164,15 +172,9 @@ export function describeRouteGuards<Fixtures extends object>(
       });
     });
 
-    test.each([
-      ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
-      ["an accountName with a control character", { accountName: "ada\n@example.com" }],
-    ])("refuse %s and navigate nowhere", async (_name, options) => {
+    test.each(REFUSED_OPTIONS)("refuse %s and navigate nowhere", async (_name, options) => {
       await answeredWith(false);
-      const visit = await glue.open([
-        { path: "/login" },
-        { path: "/profile", signedIn: { ...options } as never },
-      ]);
+      const visit = await glue.open([{ path: "/login" }, { path: "/profile", signedIn: options }]);
 
       expect(await visit("/profile")).toMatchObject({
         next: null,

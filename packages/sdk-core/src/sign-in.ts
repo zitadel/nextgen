@@ -75,8 +75,8 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  * `flow_purpose` and `team_id` query parameters, next to `next`; an omitted one adds nothing.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
  * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin,
- * `flowPurpose` is not a known purpose, or `accountName` has more than 254 characters or a control
- * character. Nothing is navigated then.
+ * `flowPurpose` is not a known purpose, `accountName` has more than 254 characters or a control character, or `teamId`
+ * has more than 128 characters or a control character. Nothing is navigated then.
  *
  * @example
  * ```ts

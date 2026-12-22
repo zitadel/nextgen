@@ -38,7 +38,7 @@ export interface ZitadelLoginPageOptions {
    * @defaultValue unset, the field starts empty
    * @example "ada@example.com"
    */
-  accountName?: string;
+  readonly accountName?: string;
 
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
@@ -46,10 +46,10 @@ export interface ZitadelLoginPageOptions {
    * It must be one of the known purposes. The server may add purposes, so a purpose it does not
    * know is refused here and ignored on the login page.
    *
-   * @defaultValue `"login"`
+   * @defaultValue unset, nothing is sent and the login page's own purpose applies
    * @example "register"
    */
-  flowPurpose?: ZitadelFlowPurpose;
+  readonly flowPurpose?: ZitadelFlowPurpose;
 
   /**
    * The team to scope the sign-in to. At most 128 characters and no control character.
@@ -57,7 +57,7 @@ export interface ZitadelLoginPageOptions {
    * @defaultValue unset, the sign-in is not scoped to a team
    * @example "team-1"
    */
-  teamId?: string;
+  readonly teamId?: string;
 }
 
 /**
@@ -71,7 +71,8 @@ export interface ZitadelLoginPageOptions {
  * @param caller - The name of the function that refuses a bad option, such as `"signIn()"`.
  * @returns The login page with the options set.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, or `accountName` is longer than 254 characters or holds a control character. The message
+ * purpose, `accountName` is longer than 254 characters or holds a control character, or `teamId`
+ * is longer than 128 characters or holds a control character. The message
  * never holds the value.
  *
  * @example
@@ -91,7 +92,7 @@ export function withLoginPageOptions(
   if (problem !== undefined) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
-      `${caller} refused to navigate: ${problem}`,
+      `${caller} refused to navigate: ${problem.message}`,
     );
   }
   return login.withParams({

@@ -135,7 +135,7 @@ A signed-out visitor is redirected with `303` to `loginPath` (default: the `logi
 
 The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
 
-`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow` or `flow_purpose` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+`ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 ## Component events
 

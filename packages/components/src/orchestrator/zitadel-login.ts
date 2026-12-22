@@ -13,6 +13,7 @@ import {
   FlowCookieExpiredError,
   FlowdefNotFoundError,
   FlowdefPurposeMismatchError,
+  FlowInvalidPurposeError,
   FlowProofInvalidError,
   FlowRateLimitedError,
   FlowRestartRequiredError,
@@ -31,6 +32,7 @@ import {
 } from "@zitadel/api/runtime/fetch";
 import {
   isAccountName,
+  isFlowPurpose,
   isTeamId,
   signInOptionsFromQuery,
   type SignInOptions,
@@ -209,6 +211,85 @@ function signInOptionsFromLocation(): SignInOptions {
 }
 
 /**
+ * The value of an attribute when it is acceptable. Any other value is dropped with a warning that
+ * names the attribute and never holds the value.
+ *
+ * @param value - The attribute value.
+ * @param check - Whether a value is acceptable.
+ * @param attribute - The attribute name, for the warning.
+ * @returns The value when it is acceptable or empty, otherwise an empty string.
+ */
+function acceptableAttribute(
+  value: string,
+  check: (text: string) => boolean,
+  attribute: string,
+): string {
+  if (!value || check(value)) {
+    return value;
+  }
+  console.warn(`[zitadel-login] the ${attribute} attribute is not acceptable and is ignored.`);
+  return "";
+}
+
+/**
+ * The sign-in options a flow starts with, once the attributes and the page's query are combined.
+ */
+interface StartOptions {
+  /**
+   * The purpose to start the flow with.
+   */
+  readonly flowPurpose: CreateFlowBodyPurpose;
+
+  /**
+   * Whether the purpose comes from the page's query and not from an attribute.
+   */
+  readonly purposeFromUrl: boolean;
+
+  /**
+   * The account name to pre-fill, or an empty string when none is set.
+   */
+  readonly accountName: string;
+
+  /**
+   * The team to scope the sign-in to, or an empty string when none is set.
+   */
+  readonly teamId: string;
+}
+
+/**
+ * Combine the attributes of the element with the options of the page's query. An attribute that is
+ * set wins over the query parameter of the same meaning.
+ *
+ * An `account-name` or `team-id` attribute that is not acceptable is ignored with a warning, and the
+ * query parameter applies. The `flow-purpose` and `purpose` attributes are sent as they are, without
+ * a check. `purpose` is the older name of `flow-purpose`, and wins over the query only when it is
+ * not the default `login`.
+ *
+ * @param attributes - The values the element holds.
+ * @param query - The options the page's query carries, without the ones that are not acceptable.
+ * @returns The purpose to start with, which is the element's `purpose` when nothing else sets one,
+ *   whether that purpose comes from the query, and the account name and the team id, each empty when
+ *   none is set.
+ */
+function resolveStartOptions(
+  attributes: Pick<ZitadelLogin, "purpose" | "flowPurpose" | "accountName" | "teamId">,
+  query: SignInOptions,
+): StartOptions {
+  const explicit =
+    attributes.flowPurpose || (attributes.purpose !== "login" ? attributes.purpose : "");
+  const linked = query.flowPurpose && isFlowPurpose(query.flowPurpose) ? query.flowPurpose : "";
+  return {
+    flowPurpose: explicit || linked || attributes.purpose,
+    purposeFromUrl: !explicit && linked !== "",
+    accountName:
+      acceptableAttribute(attributes.accountName, isAccountName, "account-name") ||
+      query.accountName ||
+      "",
+    teamId: acceptableAttribute(attributes.teamId, isTeamId, "team-id") || query.teamId || "",
+  };
+}
+
+/**
  * The provider a new flow asks the page to start without a click
  * (`step.sso_hint`), when Claude's or ChatGPT's connector sign-up sent the
  * person here. Claimed once per authorization request in this tab: a person
@@ -297,6 +378,25 @@ function apiErrorFields(error: unknown): string[] {
   const details = (error.body as { details?: { details?: { fields?: unknown } } } | null)?.details;
   const fields = details?.details?.fields;
   return Array.isArray(fields) ? fields.filter((field) => typeof field === "string") : [];
+}
+
+/**
+ * Whether the server refused to start a flow because of the purpose of the request, so that another
+ * purpose can start one. A missing flow definition counts only when the request names none, because
+ * otherwise the name is what the server did not find.
+ *
+ * @param error - The error the flow start failed with.
+ * @param request - The request the server refused.
+ * @returns `true` for a refusal of the purpose, `false` for every other error.
+ */
+function isPurposeRefusal(error: unknown, request: CreateFlowBody): boolean {
+  if (error instanceof FlowInvalidPurposeError || error instanceof FlowdefPurposeMismatchError) {
+    return true;
+  }
+  if (error instanceof FlowdefNotFoundError) {
+    return !request.flow_definition_name;
+  }
+  return error instanceof ReqInvalidError && apiErrorFields(error).includes("purpose");
 }
 
 /** Where a `<zitadel-login>` gets its project id, for errors about it. */
@@ -416,7 +516,8 @@ export class ZitadelLogin extends ZitadelSurface {
    * @defaultValue unset, so {@link purpose} applies
    * @example "register"
    */
-  @property({ type: String, attribute: "flow-purpose" }) accessor flowPurpose = "";
+  @property({ type: String, attribute: "flow-purpose" })
+  accessor flowPurpose: CreateFlowBodyPurpose | "" = "";
 
   /**
    * The account name to pre-fill in the sign-in field, such as an email address.
@@ -433,7 +534,8 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * The team to scope the sign-in to.
    *
-   * When unset, the `team_id` query parameter of the page is used.
+   * It must have at most 128 characters and no control character. When unset, the `team_id` query
+   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
    *
    * @example "team-1"
    */
@@ -1221,7 +1323,7 @@ export class ZitadelLogin extends ZitadelSurface {
       if (!wire) {
         const projectId = cfg.projectId;
         const authRequest = authRequestFromLocation();
-        const options = this.signInOptions();
+        const options = resolveStartOptions(this, signInOptionsFromLocation());
         const request: CreateFlowBody = {
           purpose: options.flowPurpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
@@ -1235,26 +1337,22 @@ export class ZitadelLogin extends ZitadelSurface {
               }
             : {}),
         };
-        wire = await apiStartFlow(client, cfg, request).catch(async (error: unknown) => {
-          if (
-            !options.purposeFromUrl ||
-            request.purpose === this.purpose ||
-            !(error instanceof HttpClientError) ||
-            (error.status !== 400 && error.status !== 404)
-          ) {
+        const fallback: CreateFlowBody = { ...request, purpose: this.purpose };
+        const canFallBack = options.purposeFromUrl && request.purpose !== fallback.purpose;
+        wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
+          if (!canFallBack || !isPurposeRefusal(error, request)) {
             throw describeStartError(error, projectId, request);
           }
           // A purpose that only a link asked for must never take the sign-in page down: a
-          // project may have no flow for it, so start the page's own purpose instead. Only a
-          // refusal of the purpose (400 or 404) can mean that: the page's own purpose, a network
-          // failure, a sign-in or rate-limit refusal and a server error are reported as they are.
+          // project may have no flow for it, so start the page's own purpose instead. Every
+          // other error is reported as it is.
           console.warn(
-            `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${this.purpose}".`,
+            `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${fallback.purpose}".`,
           );
-          const fallback: CreateFlowBody = { ...request, purpose: this.purpose };
-          return apiStartFlow(client, cfg, fallback).catch((failure: unknown) => {
-            throw describeStartError(failure, projectId, fallback);
-          });
+          return undefined;
+        });
+        wire ??= await apiStartFlow(client, cfg, fallback).catch((error: unknown) => {
+          throw describeStartError(error, projectId, fallback);
         });
         // A flow started over after a refusal shows why instead.
         if (!this.restarting && !this.preview) {
@@ -1283,50 +1381,6 @@ export class ZitadelLogin extends ZitadelSurface {
     if (hinted && this.response?.step.sso_providers?.some((p) => p.id === hinted)) {
       void this.submit(SSO_ACTION, undefined, hinted);
     }
-  }
-
-  /**
-   * Check an attribute value, and drop it with a warning that never holds the value.
-   *
-   * @param value - The attribute value.
-   * @param check - Whether the value is acceptable.
-   * @param attribute - The attribute name, for the warning.
-   * @returns The value when it is acceptable or empty, otherwise an empty string.
-   */
-  private acceptable(value: string, check: (text: string) => boolean, attribute: string): string {
-    if (!value || check(value)) {
-      return value;
-    }
-    console.warn(`[zitadel-login] the ${attribute} attribute is not acceptable and is ignored.`);
-    return "";
-  }
-
-  /**
-   * The purpose, account name and team to start the flow with. An attribute that is set wins over
-   * the page's query parameter, and a query value that is not acceptable is ignored, so a crafted
-   * link cannot fail the page. An attribute value is checked the same way, and one that is not acceptable is ignored with a warning. `purpose` is the
-   * older name of `flowPurpose`, and counts when it is not the default `login`.
-   *
-   * @returns The purpose, account name and team id, each empty when none is set.
-   */
-  private signInOptions(): {
-    flowPurpose: CreateFlowBodyPurpose;
-    purposeFromUrl: boolean;
-    accountName: string;
-    teamId: string;
-  } {
-    const fromUrl = signInOptionsFromLocation();
-    const explicit = this.flowPurpose || (this.purpose !== "login" ? this.purpose : "");
-    const flowPurpose = explicit || fromUrl.flowPurpose || this.purpose;
-    return {
-      flowPurpose: flowPurpose as CreateFlowBodyPurpose,
-      purposeFromUrl: !explicit && Boolean(fromUrl.flowPurpose),
-      accountName:
-        this.acceptable(this.accountName, isAccountName, "account-name") ||
-        fromUrl.accountName ||
-        "",
-      teamId: this.acceptable(this.teamId, isTeamId, "team-id") || fromUrl.teamId || "",
-    };
   }
 
   /**

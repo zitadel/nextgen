@@ -149,7 +149,7 @@ if ("redirect" in guard) {
 
 The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
 
-`ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page. It returns `{ redirect }` for a signed-in visitor, which goes to `redirectTo` (default `/`), and `undefined` otherwise. A visitor with a sign-in pending, an `auth_request`, `flow` or `flow_purpose` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+`ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page. It returns `{ redirect }` for a signed-in visitor, which goes to `redirectTo` (default `/`), and `undefined` otherwise. A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 Use `getAuth` where you only need to read the state without stopping the request.
 

@@ -2702,9 +2702,9 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * look for a pending sign-in (`auth_request`, `flow` or `flow_purpose`) in that URL. Pass the
-   * page as a path with
-   * its query, or as an `http` or `https` URL; only its path and query are used.
+   * look for a pending sign-in (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+   * `reauth` or `link_account`) in that URL. Pass the page as a path with its query, or as an
+   * `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
    */
@@ -2761,7 +2761,8 @@ export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthR
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  * sign-in path itself, because the redirect would loop.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, or `accountName` has more than 254 characters or a control character.
+ * purpose, `accountName` has more than 254 characters or a control character, or `teamId`
+ * has more than 128 characters or a control character.
  * @throws When `loginPath` is not a relative path that starts with a single `/`.
  *
  * @example
