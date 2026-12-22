@@ -56,7 +56,7 @@ func conflictSchemaDocument(schemaID string) []byte {
     }`, schemaID, conflictSchemaBase)
 }
 
-// A unique violation on json_schemas can come from either of the table's two
+// A unique violation on json_schema_revisions can come from either of the table's two
 // unique constraints, and only Postgres says which. CreateSchema reads the URL
 // back to tell them apart, so the two answers hang on what that read finds.
 func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
@@ -98,7 +98,7 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			svc, statements, pool := newMockedSchemaServiceWithPool(t, validator)
 			pool.EXPECT().
 				Transaction(gomock.Any(), gomock.Any()).
-				Return(database.NewUniqueError("json_schemas", "", errors.New("duplicate key")))
+				Return(database.NewUniqueError("json_schema_revisions", "", errors.New("duplicate key")))
 			statements.EXPECT().
 				GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
 				Return(tc.found, tc.findErr)

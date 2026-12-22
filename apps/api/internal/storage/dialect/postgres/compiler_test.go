@@ -16,7 +16,7 @@ import (
 
 const testProjectQuery = "SELECT id, created_at, updated_at FROM zitadel_nextgen.projects"
 
-const testFlowDefinitionQuery = "SELECT project_id, id, name FROM zitadel_nextgen.flow_definitions"
+const testFlowDefinitionQuery = "SELECT f.project_id, f.id, f.name FROM zitadel_nextgen.flow_definitions f"
 
 func compileFilterOnly[F ~uint8, T any](t *testing.T, filter database.Filter[F], schema database.Schema[F, T]) (string, []any) {
 	t.Helper()
@@ -114,7 +114,7 @@ func TestCompileReadStringContains(t *testing.T) {
 		Filter: database.StringContains(database.Col(domain.FlowDefinitionFieldName), "login"),
 	})
 
-	assert.Contains(t, sql, "WHERE name LIKE '%' || $1 || '%'")
+	assert.Contains(t, sql, "WHERE f.name LIKE '%' || $1 || '%'")
 	require.Len(t, args, 1)
 	assert.Equal(t, "login", args[0])
 }
@@ -126,7 +126,7 @@ func TestCompileReadStringEqualFold(t *testing.T) {
 		Filter: database.StringEqualFold(database.Col(domain.FlowDefinitionFieldName), "Login"),
 	})
 
-	assert.Contains(t, sql, "WHERE LOWER(name) = LOWER($1)")
+	assert.Contains(t, sql, "WHERE LOWER(f.name) = LOWER($1)")
 	require.Len(t, args, 1)
 	assert.Equal(t, "Login", args[0])
 }
@@ -138,7 +138,7 @@ func TestCompileArrayContains(t *testing.T) {
 		database.ArrayContains(database.Col(domain.FlowDefinitionFieldPurposes), "login"),
 		flowdefinition.Schema,
 	)
-	assert.Equal(t, "$1::zitadel_nextgen.flow_definition_purposes = ANY(purposes)", sql)
+	assert.Equal(t, "$1::zitadel_nextgen.flow_definition_purposes = ANY(r.purposes)", sql)
 	require.Len(t, args, 1)
 	assert.Equal(t, "login", args[0])
 }
@@ -431,37 +431,37 @@ func TestCompileStringFilter(t *testing.T) {
 		{
 			name:    "equal",
 			filter:  database.StringEqual(col, "login"),
-			wantSQL: "name = $1",
+			wantSQL: "f.name = $1",
 			wantArg: "login",
 		},
 		{
 			name:    "starts with",
 			filter:  database.StringStartsWith(col, "acme"),
-			wantSQL: "name LIKE $1 || '%'",
+			wantSQL: "f.name LIKE $1 || '%'",
 			wantArg: "acme",
 		},
 		{
 			name:    "contains",
 			filter:  database.StringContains(col, "login"),
-			wantSQL: "name LIKE '%' || $1 || '%'",
+			wantSQL: "f.name LIKE '%' || $1 || '%'",
 			wantArg: "login",
 		},
 		{
 			name:    "ends with",
 			filter:  database.StringEndsWith(col, "suffix"),
-			wantSQL: "name LIKE '%' || $1",
+			wantSQL: "f.name LIKE '%' || $1",
 			wantArg: "suffix",
 		},
 		{
 			name:    "equal fold",
 			filter:  database.StringEqualFold(col, "Login"),
-			wantSQL: "LOWER(name) = LOWER($1)",
+			wantSQL: "LOWER(f.name) = LOWER($1)",
 			wantArg: "Login",
 		},
 		{
 			name:    "starts with fold",
 			filter:  database.StringStartsWithFold(col, "Acme"),
-			wantSQL: "LOWER(name) LIKE LOWER($1 || '%')",
+			wantSQL: "LOWER(f.name) LIKE LOWER($1 || '%')",
 			wantArg: "Acme",
 		},
 		{
@@ -469,19 +469,19 @@ func TestCompileStringFilter(t *testing.T) {
 			// because Go's ToLower and the database's LOWER disagree on non-ASCII.
 			name:    "contains fold",
 			filter:  database.StringContainsFold(col, "Übung"),
-			wantSQL: "LOWER(name) LIKE LOWER('%' || $1 || '%')",
+			wantSQL: "LOWER(f.name) LIKE LOWER('%' || $1 || '%')",
 			wantArg: "Übung",
 		},
 		{
 			name:    "ends with fold",
 			filter:  database.StringEndsWithFold(col, "Suffix"),
-			wantSQL: "LOWER(name) LIKE LOWER('%' || $1)",
+			wantSQL: "LOWER(f.name) LIKE LOWER('%' || $1)",
 			wantArg: "Suffix",
 		},
 		{
 			name:    "contains fold escapes wildcards",
 			filter:  database.StringContainsFold(col, `100%`),
-			wantSQL: "LOWER(name) LIKE LOWER('%' || $1 || '%')",
+			wantSQL: "LOWER(f.name) LIKE LOWER('%' || $1 || '%')",
 			wantArg: `100\%`,
 		},
 	}
@@ -735,7 +735,7 @@ func TestCompileCompareFilterNilLeadingValue(t *testing.T) {
 }
 
 // Latest mode adds one WHERE conjunct and nothing else: the statement stays a
-// plain single-table SELECT, so the keyset predicate, the authz predicate,
+// plain join of schema and revision, so the keyset predicate, the authz predicate,
 // ORDER BY and LIMIT all keep applying to it unchanged.
 func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 	t.Parallel()
@@ -756,14 +756,14 @@ func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 	ctx := service.WithAuthzListUnrestricted(context.Background())
 
 	var compiler statementCompiler
-	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "zitadel_nextgen.json_schemas", "url"))
+	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "s", "id"))
 	assert.NotContains(t, compiler.String(), "NOT EXISTS", "all mode is the default")
 
 	compiler.Reset()
-	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "zitadel_nextgen.json_schemas", "url", latestJSONSchemaRevision))
+	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "s", "id", latestJSONSchemaRevision))
 	sql := compiler.String()
 
-	assert.Contains(t, sql, "project_id = $1 AND NOT EXISTS (", "the anti-join is ANDed onto the caller's filter")
-	assert.Contains(t, sql, "ORDER BY created_at DESC, url DESC")
+	assert.Contains(t, sql, "s.project_id = $1 AND NOT EXISTS (", "the anti-join is ANDed onto the caller's filter")
+	assert.Contains(t, sql, "ORDER BY r.created_at DESC, r.id DESC")
 	assert.Contains(t, sql, "LIMIT $2", "the anti-join binds no argument of its own")
 }

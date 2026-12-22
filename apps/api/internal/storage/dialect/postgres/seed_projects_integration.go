@@ -44,7 +44,7 @@ func HardDeleteTeam(ctx context.Context, pool database.Pool, projectID, teamID s
 	return err
 }
 
-// InsertJSONSchemaAt inserts a json_schemas row at an exact created_at.
+// InsertJSONSchemaAt inserts a json_schema_revisions row at an exact created_at.
 // CreateJSONSchema never accepts a caller-supplied created_at, so a test that
 // needs two revisions to collide has to write the row itself.
 func InsertJSONSchemaAt(ctx context.Context, pool database.Pool, projectID, url string, objectType *string, createdAt time.Time) error {
@@ -53,13 +53,16 @@ func InsertJSONSchemaAt(ctx context.Context, pool database.Pool, projectID, url 
 		return fmt.Errorf("postgres.InsertJSONSchemaAt: expected *Pool, got %T", pool)
 	}
 	_, err := p.pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.json_schemas (project_id, url, object_type, kind, created_at, payload) VALUES ($1, $2, $3, $4, $5, '{}')`,
+		`WITH resource AS (INSERT INTO zitadel_nextgen.json_schemas (project_id, id, object_type) VALUES ($1, $2, $3)`+
+			` ON CONFLICT (project_id, object_type) WHERE object_type IS NOT NULL DO UPDATE SET object_type = EXCLUDED.object_type RETURNING id)`+
+			` INSERT INTO zitadel_nextgen.json_schema_revisions (project_id, id, schema_id, kind, created_at, payload)`+
+			` SELECT $1, $2, resource.id, $4, $5, '{}' FROM resource`,
 		projectID, url, objectType, domain.JSONSchemaKindUnknown.String(), createdAt,
 	)
 	return wrapError(err)
 }
 
-// InsertFlowDefinitionAt inserts a flow_definitions row at an exact created_at.
+// InsertFlowDefinitionAt inserts a flow_definition_revisions row at an exact created_at.
 // CreateFlowDefinition never accepts a caller-supplied created_at, so a test
 // that needs two revisions to collide has to write the row itself.
 func InsertFlowDefinitionAt(ctx context.Context, pool database.Pool, projectID, id, name string, createdAt time.Time) error {
@@ -68,14 +71,16 @@ func InsertFlowDefinitionAt(ctx context.Context, pool database.Pool, projectID, 
 		return fmt.Errorf("postgres.InsertFlowDefinitionAt: expected *Pool, got %T", pool)
 	}
 	_, err := p.pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.flow_definitions (project_id, id, name, schema_version, purposes, definition, created_at, updated_at) `+
-			`VALUES ($1, $2, $3, '1.0.0', '{}'`+purposeArrCast+`, '{}', $4, $4)`,
+		`WITH resource AS (INSERT INTO zitadel_nextgen.flow_definitions (project_id, id, name) VALUES ($1, $2, $3)`+
+			` ON CONFLICT (project_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id)`+
+			` INSERT INTO zitadel_nextgen.flow_definition_revisions (project_id, id, flow_definition_id, schema_version, purposes, definition, created_at, updated_at)`+
+			` SELECT $1, $2, resource.id, '1.0.0', '{}'`+purposeArrCast+`, '{}', $4, $4 FROM resource`,
 		projectID, id, name, createdAt,
 	)
 	return wrapError(err)
 }
 
-// InsertBrandingAt inserts a branding row at an exact created_at, as a revision
+// InsertBrandingAt inserts a branding_revisions row at an exact created_at, as a revision
 // of the project's branding.
 func InsertBrandingAt(ctx context.Context, pool database.Pool, projectID, id string, createdAt time.Time) error {
 	p, ok := pool.(*Pool)
@@ -83,7 +88,10 @@ func InsertBrandingAt(ctx context.Context, pool database.Pool, projectID, id str
 		return fmt.Errorf("postgres.InsertBrandingAt: expected *Pool, got %T", pool)
 	}
 	_, err := p.pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.branding (project_id, id, definition, created_at) VALUES ($1, $2, '{}', $3)`,
+		`WITH resource AS (INSERT INTO zitadel_nextgen.branding (project_id, id) VALUES ($1, $2)`+
+			` ON CONFLICT (project_id) DO UPDATE SET project_id = EXCLUDED.project_id RETURNING id)`+
+			` INSERT INTO zitadel_nextgen.branding_revisions (project_id, id, branding_id, definition, created_at)`+
+			` SELECT $1, $2, resource.id, '{}', $3 FROM resource`,
 		projectID, id, createdAt,
 	)
 	return wrapError(err)

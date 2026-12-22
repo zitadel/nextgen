@@ -1,84 +1,236 @@
 -- +goose Up
--- The resource each flow definition, schema and branding row is a revision
--- of. See the postgres peer (000083_resource_ids.sql). SQLite runs no server
--- beside its migration, so it needs no triggers.
+-- Flow definitions, schemas and branding take a resource table and a
+-- revision table; see the postgres peer (000083_resource_ids.sql). SQLite
+-- cannot add a composite foreign key to a table, so the rows are copied.
 
-ALTER TABLE flow_definitions ADD COLUMN flow_definition_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE json_schemas ADD COLUMN schema_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE branding ADD COLUMN branding_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE flow_definitions RENAME TO flow_definitions_carried;
+ALTER TABLE json_schemas RENAME TO json_schemas_carried;
+ALTER TABLE branding RENAME TO branding_carried;
 
-UPDATE flow_definitions
-SET flow_definition_id = (
-    SELECT o.id FROM flow_definitions o
-    WHERE o.project_id = flow_definitions.project_id AND o.name = flow_definitions.name
-    ORDER BY o.created_at, o.id
-    LIMIT 1
+CREATE TABLE flow_definitions (
+    project_id  TEXT    NOT NULL,
+    id          TEXT    NOT NULL,
+    name        TEXT    NOT NULL,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_flow_definitions_id CHECK (id <> ''),
+    CONSTRAINT chk_flow_definitions_name CHECK (name <> ''),
+    CONSTRAINT fk_flow_definitions_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
 );
 
-UPDATE json_schemas
-SET schema_id = COALESCE((
-    SELECT o.url FROM json_schemas o
-    WHERE o.project_id = json_schemas.project_id AND o.object_type = json_schemas.object_type
-    ORDER BY o.created_at, o.url
-    LIMIT 1
-), url);
+CREATE TABLE flow_definition_revisions (
+    project_id          TEXT    NOT NULL,
+    id                  TEXT    NOT NULL,
+    flow_definition_id  TEXT    NOT NULL,
+    schema_version      TEXT    NOT NULL,
+    purposes            TEXT    NOT NULL,
+    definition          TEXT    NOT NULL,
+    created_at          INTEGER NOT NULL,
+    updated_at          INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_flow_definition_revisions_id CHECK (id <> ''),
+    CONSTRAINT fk_flow_definition_revisions_flow_definition
+        FOREIGN KEY (project_id, flow_definition_id)
+        REFERENCES flow_definitions (project_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE json_schemas (
+    project_id   TEXT    NOT NULL,
+    id           TEXT    NOT NULL,
+    object_type  TEXT,
+    created_at   INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_json_schemas_id CHECK (id <> ''),
+    CONSTRAINT fk_json_schemas_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+
+CREATE TABLE json_schema_revisions (
+    project_id  TEXT    NOT NULL,
+    id          TEXT    NOT NULL,
+    schema_id   TEXT    NOT NULL,
+    kind        TEXT    NOT NULL,
+    payload     TEXT    NOT NULL,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_json_schema_revisions_id CHECK (id <> ''),
+    CONSTRAINT fk_json_schema_revisions_schema
+        FOREIGN KEY (project_id, schema_id)
+        REFERENCES json_schemas (project_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE branding (
+    project_id  TEXT    NOT NULL,
+    id          TEXT    NOT NULL,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_branding_id CHECK (id <> ''),
+    CONSTRAINT fk_branding_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+
+CREATE TABLE branding_revisions (
+    project_id   TEXT    NOT NULL,
+    id           TEXT    NOT NULL,
+    branding_id  TEXT    NOT NULL,
+    definition   TEXT,
+    created_at   INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT chk_branding_revisions_id CHECK (id <> ''),
+    CONSTRAINT fk_branding_revisions_branding
+        FOREIGN KEY (project_id, branding_id)
+        REFERENCES branding (project_id, id) ON DELETE CASCADE
+);
+
+-- The oldest revision of each handle gives the resource its id.
+INSERT INTO flow_definitions (project_id, id, name, created_at)
+SELECT project_id, id, name, created_at
+FROM (
+    SELECT project_id, id, name, created_at,
+        row_number() OVER (PARTITION BY project_id, name ORDER BY created_at, id) AS place
+    FROM flow_definitions_carried
+)
+WHERE place = 1;
+
+INSERT INTO json_schemas (project_id, id, object_type, created_at)
+SELECT project_id, url, object_type, created_at
+FROM (
+    SELECT project_id, url, object_type, created_at,
+        row_number() OVER (PARTITION BY project_id, object_type ORDER BY created_at, url) AS place
+    FROM json_schemas_carried
+)
+WHERE place = 1 OR object_type IS NULL;
+
+INSERT INTO branding (project_id, id, created_at)
+SELECT project_id, id, created_at
+FROM (
+    SELECT project_id, id, created_at,
+        row_number() OVER (PARTITION BY project_id ORDER BY created_at, id) AS place
+    FROM branding_carried
+)
+WHERE place = 1;
+
+-- See the postgres migration.
+CREATE UNIQUE INDEX uq_flow_definitions_project_name
+    ON flow_definitions (project_id, name);
+CREATE UNIQUE INDEX uq_json_schemas_project_object_type
+    ON json_schemas (project_id, object_type)
+    WHERE object_type IS NOT NULL;
+CREATE UNIQUE INDEX uq_branding_project
+    ON branding (project_id);
+
+INSERT INTO flow_definition_revisions
+    (project_id, id, flow_definition_id, schema_version, purposes, definition, created_at, updated_at)
+SELECT c.project_id, c.id, f.id, c.schema_version, c.purposes, c.definition, c.created_at, c.updated_at
+FROM flow_definitions_carried c
+JOIN flow_definitions f ON f.project_id = c.project_id AND f.name = c.name;
+
+INSERT INTO json_schema_revisions (project_id, id, schema_id, kind, payload, created_at)
+SELECT c.project_id, c.url, COALESCE(s.id, c.url), c.kind, c.payload, c.created_at
+FROM json_schemas_carried c
+LEFT JOIN json_schemas s ON s.project_id = c.project_id AND s.object_type = c.object_type;
 
 -- In (created_at, id) order, each branding row lands at least a nanosecond
 -- after the one before it.
-UPDATE branding
-SET created_at = t.spaced
+INSERT INTO branding_revisions (project_id, id, branding_id, definition, created_at)
+SELECT c.project_id, c.id, b.id, c.definition,
+    MAX(c.created_at - c.place) OVER (
+        PARTITION BY c.project_id ORDER BY c.created_at, c.id ROWS UNBOUNDED PRECEDING
+    ) + c.place
 FROM (
-    SELECT project_id, id,
-        MAX(created_at - place) OVER (
-            PARTITION BY project_id ORDER BY created_at, id ROWS UNBOUNDED PRECEDING
-        ) + place AS spaced
-    FROM (
-        SELECT project_id, id, created_at,
-            row_number() OVER (PARTITION BY project_id ORDER BY created_at, id) AS place
-        FROM branding
-    ) AS ranked
-) AS t
-WHERE t.project_id = branding.project_id AND t.id = branding.id AND t.spaced <> branding.created_at;
+    SELECT project_id, id, definition, created_at,
+        row_number() OVER (PARTITION BY project_id ORDER BY created_at, id) AS place
+    FROM branding_carried
+) AS c
+JOIN branding b ON b.project_id = c.project_id;
 
-UPDATE branding
-SET branding_id = (
-    SELECT o.id FROM branding o
-    WHERE o.project_id = branding.project_id
-    ORDER BY o.created_at, o.id
-    LIMIT 1
-);
+CREATE UNIQUE INDEX uq_flow_definition_revisions_flow_definition_created_at
+    ON flow_definition_revisions (project_id, flow_definition_id, created_at);
+CREATE UNIQUE INDEX uq_json_schema_revisions_schema_created_at
+    ON json_schema_revisions (project_id, schema_id, created_at);
+CREATE UNIQUE INDEX uq_branding_revisions_branding_created_at
+    ON branding_revisions (project_id, branding_id, created_at);
+
+DROP TABLE branding_carried;
+DROP TABLE json_schemas_carried;
+DROP TABLE flow_definitions_carried;
+
+-- Search answers with the resource, not with its newest revision.
+UPDATE search_entries
+SET resource_id = r.flow_definition_id
+FROM flow_definition_revisions AS r
+WHERE search_entries.resource_kind = 'flow_definition'
+  AND r.project_id = search_entries.project_id AND r.id = search_entries.resource_id;
 
 UPDATE search_entries
-SET resource_id = (
-    SELECT f.flow_definition_id FROM flow_definitions f
-    WHERE f.project_id = search_entries.project_id AND f.id = search_entries.resource_id
-)
-WHERE resource_kind = 'flow_definition' AND EXISTS (
-    SELECT 1 FROM flow_definitions f
-    WHERE f.project_id = search_entries.project_id AND f.id = search_entries.resource_id
-);
-
-UPDATE search_entries
-SET resource_id = (
-    SELECT s.schema_id FROM json_schemas s
-    WHERE s.project_id = search_entries.project_id AND s.url = search_entries.resource_id
-)
-WHERE resource_kind = 'schema' AND EXISTS (
-    SELECT 1 FROM json_schemas s
-    WHERE s.project_id = search_entries.project_id AND s.url = search_entries.resource_id
-);
-
-CREATE UNIQUE INDEX idx_flow_definitions_resource_revision
-    ON flow_definitions (project_id, flow_definition_id, created_at);
-CREATE UNIQUE INDEX idx_json_schemas_resource_revision
-    ON json_schemas (project_id, schema_id, created_at);
-CREATE UNIQUE INDEX idx_branding_resource_revision
-    ON branding (project_id, branding_id, created_at);
+SET resource_id = r.schema_id
+FROM json_schema_revisions AS r
+WHERE search_entries.resource_kind = 'schema'
+  AND r.project_id = search_entries.project_id AND r.id = search_entries.resource_id;
 
 -- +goose Down
-DROP INDEX IF EXISTS idx_branding_resource_revision;
-DROP INDEX IF EXISTS idx_json_schemas_resource_revision;
-DROP INDEX IF EXISTS idx_flow_definitions_resource_revision;
-ALTER TABLE branding DROP COLUMN branding_id;
-ALTER TABLE json_schemas DROP COLUMN schema_id;
-ALTER TABLE flow_definitions DROP COLUMN flow_definition_id;
+ALTER TABLE flow_definitions RENAME TO flow_definition_resources;
+ALTER TABLE json_schemas RENAME TO json_schema_resources;
+ALTER TABLE branding RENAME TO branding_resources;
+
+CREATE TABLE flow_definitions (
+    project_id      TEXT    NOT NULL,
+    id              TEXT    NOT NULL,
+    name            TEXT    NOT NULL,
+    schema_version  TEXT    NOT NULL,
+    purposes        TEXT    NOT NULL,
+    definition      TEXT    NOT NULL,
+    created_at      INTEGER NOT NULL,
+    updated_at      INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT fk_flow_definitions_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+INSERT INTO flow_definitions
+    (project_id, id, name, schema_version, purposes, definition, created_at, updated_at)
+SELECT r.project_id, r.id, f.name, r.schema_version, r.purposes, r.definition, r.created_at, r.updated_at
+FROM flow_definition_revisions r
+JOIN flow_definition_resources f ON f.project_id = r.project_id AND f.id = r.flow_definition_id;
+
+CREATE TABLE json_schemas (
+    project_id  TEXT    NOT NULL,
+    url         TEXT    NOT NULL,
+    object_type TEXT,
+    kind        TEXT    NOT NULL,
+    created_at  INTEGER NOT NULL,
+    payload     TEXT    NOT NULL,
+    PRIMARY KEY (project_id, url),
+    CONSTRAINT fk_json_schemas_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+INSERT INTO json_schemas (project_id, url, object_type, kind, created_at, payload)
+SELECT r.project_id, r.id, s.object_type, r.kind, r.created_at, r.payload
+FROM json_schema_revisions r
+JOIN json_schema_resources s ON s.project_id = r.project_id AND s.id = r.schema_id;
+
+CREATE TABLE branding (
+    project_id  TEXT    NOT NULL,
+    id          TEXT    NOT NULL,
+    definition  TEXT,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (project_id, id),
+    CONSTRAINT fk_branding_project
+        FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+INSERT INTO branding (project_id, id, definition, created_at)
+SELECT project_id, id, definition, created_at FROM branding_revisions;
+
+DROP TABLE branding_revisions;
+DROP TABLE json_schema_revisions;
+DROP TABLE flow_definition_revisions;
+DROP TABLE branding_resources;
+DROP TABLE json_schema_resources;
+DROP TABLE flow_definition_resources;
+
+CREATE UNIQUE INDEX idx_flow_definitions_name_revision
+    ON flow_definitions (project_id, name, created_at);
+CREATE UNIQUE INDEX idx_json_schemas_object_type_revision
+    ON json_schemas (project_id, object_type, created_at);
+CREATE INDEX idx_branding_project_created_at
+    ON branding (project_id, created_at DESC, id DESC);

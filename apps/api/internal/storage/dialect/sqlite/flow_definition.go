@@ -13,27 +13,35 @@ import (
 )
 
 const (
-	// createFlowDefinitionStmt appends a revision; see the postgres peer.
-	createFlowDefinitionStmt = `INSERT INTO flow_definitions
-(project_id, id, flow_definition_id, name, schema_version, purposes, definition, created_at, updated_at)
-VALUES (?1, ?2, COALESCE(NULLIF(?3, ''), (SELECT o.flow_definition_id FROM flow_definitions o
- WHERE o.project_id = ?1 AND o.name = ?4 ORDER BY o.created_at DESC LIMIT 1), ?10), ?4, ?5, ?6, ?7, ?8, ?9)
-RETURNING flow_definition_id, created_at, updated_at`
+	// createFlowDefinitionStmt takes the flow definition of the name, or starts
+	// it; see the postgres peer.
+	createFlowDefinitionStmt = `INSERT INTO flow_definitions (project_id, id, name, created_at)` +
+		` VALUES (?, ?, ?, ?) ON CONFLICT (project_id, name) DO UPDATE SET name = excluded.name RETURNING id`
 
-	deleteFlowDefinitionStmt = `DELETE FROM flow_definitions WHERE project_id = ? AND id = ? RETURNING flow_definition_id, name`
+	createFlowDefinitionRevisionStmt = `INSERT INTO flow_definition_revisions ` +
+		`(project_id, id, flow_definition_id, schema_version, purposes, definition, created_at, updated_at) ` +
+		`VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 
-	flowDefinitionQuery = `SELECT project_id, flow_definition_id, id, name, schema_version, definition, created_at, updated_at
-FROM flow_definitions`
+	deleteFlowDefinitionStmt = `DELETE FROM flow_definitions WHERE project_id = ? AND id = ?`
 
-	// newestFlowDefinitionStmt is one descent of the resource revision index.
-	newestFlowDefinitionStmt = flowDefinitionQuery + ` WHERE project_id = ? AND flow_definition_id = ? ORDER BY created_at DESC LIMIT 1`
+	deleteFlowDefinitionRevisionStmt = `DELETE FROM flow_definition_revisions WHERE project_id = ? AND id = ?`
+
+	flowDefinitionQuery = `SELECT f.project_id, f.id, r.id, f.name, r.schema_version, r.definition, r.created_at, r.updated_at
+FROM flow_definitions f
+JOIN flow_definition_revisions r
+  ON r.project_id = f.project_id AND r.flow_definition_id = f.id`
+
+	flowDefinitionRevisionStmt = flowDefinitionQuery + ` WHERE f.project_id = ? AND r.id = ?`
+
+	// newestFlowDefinitionStmt is one descent of the revision index.
+	newestFlowDefinitionStmt = flowDefinitionQuery + ` WHERE f.project_id = ? AND f.id = ? ORDER BY r.created_at DESC LIMIT 1`
 
 	// latestFlowDefinitionRevision keeps only the newest revision of each flow definition;
 	// see the postgres peer.
-	latestFlowDefinitionRevision = `NOT EXISTS (SELECT 1 FROM flow_definitions AS newer` +
-		` WHERE newer.project_id = flow_definitions.project_id` +
-		` AND newer.flow_definition_id = flow_definitions.flow_definition_id` +
-		` AND newer.created_at > flow_definitions.created_at)`
+	latestFlowDefinitionRevision = `NOT EXISTS (SELECT 1 FROM flow_definition_revisions AS newer` +
+		` WHERE newer.project_id = r.project_id` +
+		` AND newer.flow_definition_id = r.flow_definition_id` +
+		` AND newer.created_at > r.created_at)`
 )
 
 type flowDefinitionStatements struct{ statement }
@@ -47,8 +55,8 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixFlowDefinitionRevision); err != nil {
 		return err
 	}
-	var mintedID string
-	if err := ensureManagedID(&mintedID, domain.PrefixFlowDefinition); err != nil {
+	id := entity.ID
+	if err := ensureManagedID(&id, domain.PrefixFlowDefinition); err != nil {
 		return err
 	}
 	content, err := flowdefinition.Marshal(entity)
@@ -63,14 +71,20 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	if err != nil {
 		return wrapError(err)
 	}
-	now := nowUnixNano()
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := scanFlowDefinitionTimestamps(entity, tx.QueryRow(ctx, createFlowDefinitionStmt,
-			entity.ProjectID, entity.RevisionID, entity.ID, entity.Name, entity.SchemaVersion,
-			purposes, defStr, now, now, mintedID,
-		)); err != nil {
-			return err
+		// Stamped inside the transaction, so revision order follows
+		// transaction order.
+		now := nowUnixNano()
+		if err := tx.QueryRow(ctx, createFlowDefinitionStmt, entity.ProjectID, id, entity.Name, now).Scan(&entity.ID); err != nil {
+			return wrapError(err)
 		}
+		if _, err := tx.Exec(ctx, createFlowDefinitionRevisionStmt,
+			entity.ProjectID, entity.RevisionID, entity.ID, entity.SchemaVersion,
+			purposes, defStr, now, now,
+		); err != nil {
+			return wrapError(err)
+		}
+		entity.CreatedAt, entity.UpdatedAt = timeFromUnixNano(now), timeFromUnixNano(now)
 		rsi := newResourceScopeStatements(tx)
 		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindFlowDefinition, entity.ProjectID, entity.ID)); err != nil {
 			return err
@@ -103,16 +117,6 @@ func (f flowDefinitionStatements) GetFlowDefinitionRevision(ctx context.Context,
 	return def, nil
 }
 
-func scanFlowDefinitionTimestamps(entity *domain.FlowDefinition, row *sql.Row) error {
-	var createdNano, updatedNano int64
-	if err := row.Scan(&entity.ID, &createdNano, &updatedNano); err != nil {
-		return wrapError(err)
-	}
-	entity.CreatedAt = timeFromUnixNano(createdNano)
-	entity.UpdatedAt = timeFromUnixNano(updatedNano)
-	return nil
-}
-
 // GetFlowDefinition implements [service.FlowDefinitionStatements].
 func (f flowDefinitionStatements) GetFlowDefinition(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error) {
 	rows, err := f.client.Query(ctx, newestFlowDefinitionStmt, projectID, id)
@@ -139,7 +143,7 @@ func (f flowDefinitionStatements) ListFlowDefinitions(ctx context.Context, filte
 		}
 
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, flowDefinitionQuery, opts, flowdefinition.Schema, "flow_definitions", "flow_definition_id", conjuncts...); err != nil {
+		if err := compileList(ctx, &compiler, flowDefinitionQuery, opts, flowdefinition.Schema, "f", "id", conjuncts...); err != nil {
 			return nil, err
 		}
 		rows, err := f.client.Query(ctx, compiler.String(), compiler.args...)
@@ -162,14 +166,17 @@ func (f flowDefinitionStatements) ListFlowDefinitions(ctx context.Context, filte
 // DeleteFlowDefinitionRevision implements [service.FlowDefinitionStatements].
 func (f flowDefinitionStatements) DeleteFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) error {
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
-		var id, name string
-		if err := tx.QueryRow(ctx, deleteFlowDefinitionStmt, projectID, revisionID).Scan(&id, &name); err != nil {
+		deleted, err := f.flowDefinitionRevision(ctx, tx, projectID, revisionID)
+		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
 			return wrapError(err)
 		}
-		rows, err := tx.Query(ctx, newestFlowDefinitionStmt, projectID, id)
+		if _, err := tx.Exec(ctx, deleteFlowDefinitionRevisionStmt, projectID, revisionID); err != nil {
+			return wrapError(err)
+		}
+		rows, err := tx.Query(ctx, newestFlowDefinitionStmt, projectID, deleted.ID)
 		if err != nil {
 			return wrapError(err)
 		}
@@ -182,12 +189,24 @@ func (f flowDefinitionStatements) DeleteFlowDefinitionRevision(ctx context.Conte
 			// The search entry follows the newest revision left.
 			return writeSearchEntry(ctx, tx, domain.FlowDefinitionSearchEntry(newest[0]))
 		}
+		if _, err := tx.Exec(ctx, deleteFlowDefinitionStmt, projectID, deleted.ID); err != nil {
+			return wrapError(err)
+		}
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindFlowDefinition, projectID, id); err != nil {
+		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindFlowDefinition, projectID, deleted.ID); err != nil {
 			return err
 		}
-		return deleteSearchEntry(ctx, tx, projectID, domain.ResourceKindFlowDefinition, name)
+		return deleteSearchEntry(ctx, tx, projectID, domain.ResourceKindFlowDefinition, deleted.Name)
 	})
+}
+
+func (f flowDefinitionStatements) flowDefinitionRevision(ctx context.Context, tx queryExecutor, projectID, revisionID string) (*domain.FlowDefinition, error) {
+	rows, err := tx.Query(ctx, flowDefinitionRevisionStmt, projectID, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectExactlyOneRow(rows, f.scanFlowDefinition)
 }
 
 func (f flowDefinitionStatements) scanFlowDefinition(rows *sql.Rows) (*domain.FlowDefinition, error) {

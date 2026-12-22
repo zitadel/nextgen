@@ -172,10 +172,11 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 	})
 }
 
-// classifyCreateConflict tells the two unique constraints on json_schemas apart.
+// classifyCreateConflict tells the two unique constraints on
+// json_schema_revisions apart.
 // Only Postgres reports which one a violation came from, so the URL is read back
 // instead: a row under it means the `$id` was taken, and its absence means the
-// insert lost the (object_type, created_at) race. An inconclusive read keeps the
+// insert lost the (schema_id, created_at) race. An inconclusive read keeps the
 // broader of the two answers.
 func (s *SchemaService) classifyCreateConflict(ctx context.Context, projectID, schemaURL string, cause error) error {
 	_, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, projectID, schemaURL)

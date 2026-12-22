@@ -31,7 +31,8 @@ type SchemaSQL struct {
 // The two search fields name the columns a search read joins in (see
 // search.go), so they sort and resume such a read and nothing else.
 func NewSchema(dialect SchemaSQL) database.Schema[domain.UserField, domain.User] {
-	usersTable, jsonSchemasTable := dialect.TablePrefix+"users", dialect.TablePrefix+"json_schemas"
+	usersTable := dialect.TablePrefix + "users"
+	jsonSchemasTable, jsonSchemaRevisionsTable := dialect.TablePrefix+"json_schemas", dialect.TablePrefix+"json_schema_revisions"
 	return database.NewSchema(map[domain.UserField]database.FieldBinding[domain.User]{
 		domain.UserFieldProjectID: {
 			SQLName:  "project_id",
@@ -70,8 +71,9 @@ func NewSchema(dialect SchemaSQL) database.Schema[domain.UserField, domain.User]
 			Coerce:   database.CoerceTime,
 		},
 		domain.UserFieldSchemaObjectType: {
-			SQLName: `COALESCE((SELECT s.object_type FROM ` + jsonSchemasTable + ` s` +
-				` WHERE s.project_id = ` + usersTable + `.project_id AND s.url = ` + usersTable + `.schema_url), '')`,
+			SQLName: `COALESCE((SELECT s.object_type FROM ` + jsonSchemaRevisionsTable + ` r` +
+				` JOIN ` + jsonSchemasTable + ` s ON s.project_id = r.project_id AND s.id = r.schema_id` +
+				` WHERE r.project_id = ` + usersTable + `.project_id AND r.id = ` + usersTable + `.schema_url), '')`,
 			Computed: true,
 		},
 		domain.UserFieldSearchText: {

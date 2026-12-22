@@ -10,10 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Rows stored before 000070 take the id of the oldest row of their handle as
-// their resource id, a schema without an object type is its own resource,
-// branding revisions of one instant are moved apart without meeting the next,
-// and search answers with the resource.
+// See the postgres peer.
 func TestResourceIDsBackfill(t *testing.T) {
 	ctx := context.Background()
 	dsn := FileURI(filepath.ToSlash(filepath.Join(t.TempDir(), "backfill.db")))
@@ -64,12 +61,25 @@ func TestResourceIDsBackfill(t *testing.T) {
 	_, err = p.UpTo(ctx, 70)
 	require.NoError(t, err)
 
+	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_other|register"},
+		pairs(`SELECT id || '|' || name FROM flow_definitions`))
+	assert.ElementsMatch(t, []string{"s_old|human", "s_ref|"},
+		pairs(`SELECT id || '|' || COALESCE(object_type, '') FROM json_schemas`))
+	assert.Equal(t, []string{"b_1"}, pairs(`SELECT id FROM branding`))
 	assert.ElementsMatch(t, []string{"f_old|f_old", "f_new|f_old", "f_other|f_other"},
-		pairs(`SELECT id || '|' || flow_definition_id FROM flow_definitions WHERE project_id = 'p'`))
+		pairs(`SELECT id || '|' || flow_definition_id FROM flow_definition_revisions WHERE project_id = 'p'`))
 	assert.ElementsMatch(t, []string{"s_old|s_old", "s_new|s_old", "s_ref|s_ref"},
-		pairs(`SELECT url || '|' || schema_id FROM json_schemas WHERE project_id = 'p'`))
+		pairs(`SELECT id || '|' || schema_id FROM json_schema_revisions WHERE project_id = 'p'`))
 	assert.Equal(t, []string{"b_1|b_1|10", "b_2|b_1|11", "b_3|b_1|12", "b_5|b_1|20"},
-		pairs(`SELECT id || '|' || branding_id || '|' || created_at FROM branding WHERE project_id = 'p' ORDER BY created_at`))
+		pairs(`SELECT id || '|' || branding_id || '|' || created_at FROM branding_revisions WHERE project_id = 'p' ORDER BY created_at`))
 	assert.ElementsMatch(t, []string{"flow_definition|f_old", "schema|s_old"},
 		pairs(`SELECT resource_kind || '|' || resource_id FROM search_entries WHERE project_id = 'p'`))
+
+	_, err = p.DownTo(ctx, 69)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_new|sign-in", "f_other|register"},
+		pairs(`SELECT id || '|' || name FROM flow_definitions`))
+	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|"},
+		pairs(`SELECT url || '|' || COALESCE(object_type, '') FROM json_schemas`))
+	assert.Len(t, pairs(`SELECT id FROM branding`), 4)
 }

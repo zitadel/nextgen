@@ -12,14 +12,21 @@ import (
 )
 
 const (
-	// createBrandingStmt appends a revision; see the postgres peer.
-	createBrandingStmt = `INSERT INTO branding (project_id, id, branding_id, definition, created_at)
-VALUES (?1, ?2, COALESCE(NULLIF(?3, ''), (SELECT o.branding_id FROM branding o
- WHERE o.project_id = ?1 ORDER BY o.created_at DESC LIMIT 1), ?6), ?4, ?5)
-RETURNING branding_id, created_at`
-	brandingQuery = `SELECT project_id, branding_id, id, created_at, definition FROM branding`
-	// newestBrandingStmt is one descent of the resource revision index.
-	newestBrandingStmt = brandingQuery + ` WHERE project_id = ? AND branding_id = ? ORDER BY created_at DESC LIMIT 1`
+	// createBrandingStmt takes the project's branding, or starts it; see the
+	// postgres peer.
+	createBrandingStmt = `INSERT INTO branding (project_id, id, created_at)` +
+		` VALUES (?, ?, ?) ON CONFLICT (project_id) DO UPDATE SET project_id = excluded.project_id RETURNING id`
+
+	createBrandingRevisionStmt = `INSERT INTO branding_revisions (project_id, id, branding_id, definition, created_at)` +
+		` VALUES (?, ?, ?, ?, ?)`
+
+	brandingQuery = `SELECT b.project_id, b.id, r.id, r.created_at, r.definition
+FROM branding b
+JOIN branding_revisions r
+  ON r.project_id = b.project_id AND r.branding_id = b.id`
+
+	// newestBrandingStmt is one descent of the revision index.
+	newestBrandingStmt = brandingQuery + ` WHERE b.project_id = ? AND b.id = ? ORDER BY r.created_at DESC LIMIT 1`
 )
 
 type brandingStatements struct{ statement }
@@ -33,8 +40,8 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixBrandingRevision); err != nil {
 		return err
 	}
-	var mintedID string
-	if err := ensureManagedID(&mintedID, domain.PrefixBranding); err != nil {
+	id := entity.ID
+	if err := ensureManagedID(&id, domain.PrefixBranding); err != nil {
 		return err
 	}
 	raw, err := branding.Marshal(entity)
@@ -45,13 +52,16 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 	if len(raw) > 0 {
 		defArg = string(raw)
 	}
-	now := nowUnixNano()
 	return withTransaction(ctx, b.client, func(ctx context.Context, tx queryExecutor) error {
-		var createdNano int64
-		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.RevisionID, entity.ID, defArg, now, mintedID).Scan(&entity.ID, &createdNano); err != nil {
+		// Stamped inside the transaction; see CreateFlowDefinition.
+		now := nowUnixNano()
+		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, id, now).Scan(&entity.ID); err != nil {
 			return wrapError(err)
 		}
-		entity.CreatedAt = timeFromUnixNano(createdNano)
+		if _, err := tx.Exec(ctx, createBrandingRevisionStmt, entity.ProjectID, entity.RevisionID, entity.ID, defArg, now); err != nil {
+			return wrapError(err)
+		}
+		entity.CreatedAt = timeFromUnixNano(now)
 		rsi := newResourceScopeStatements(tx)
 		return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindBranding, entity.ProjectID, entity.ID))
 	})
@@ -99,7 +109,7 @@ func (b brandingStatements) ListBrandings(ctx context.Context, filter *database.
 	items, nextCursor, err := pagination.Page(filter.Pagination, branding.Schema, func(limit uint32) ([]*domain.Branding, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, brandingQuery, filter, branding.Schema, "branding", "branding_id"); err != nil {
+		if err := compileList(ctx, &compiler, brandingQuery, filter, branding.Schema, "b", "id"); err != nil {
 			return nil, err
 		}
 		rows, err := b.client.Query(ctx, compiler.String(), compiler.args...)

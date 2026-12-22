@@ -14,14 +14,23 @@ import (
 )
 
 const (
-	// createBrandingStmt appends a revision. Without a given branding id ($3)
-	// it joins the project's branding, else takes the minted one ($5).
-	createBrandingStmt = `INSERT INTO zitadel_nextgen.branding (project_id, id, branding_id, definition)` +
-		` VALUES ($1, $2, COALESCE(NULLIF($3, ''), (SELECT o.branding_id FROM zitadel_nextgen.branding o` +
-		` WHERE o.project_id = $1 ORDER BY o.created_at DESC LIMIT 1), $5), $4) RETURNING branding_id, created_at`
-	brandingQuery = `SELECT project_id, branding_id, id, created_at, definition FROM zitadel_nextgen.branding`
-	// newestBrandingStmt is one descent of idx_branding_resource_revision.
-	newestBrandingStmt = brandingQuery + ` WHERE project_id = $1 AND branding_id = $2 ORDER BY created_at DESC LIMIT 1`
+	// createBrandingStmt takes the project's branding, or starts it; see
+	// createFlowDefinitionStmt.
+	createBrandingStmt = `INSERT INTO zitadel_nextgen.branding (project_id, id)` +
+		` VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET project_id = EXCLUDED.project_id RETURNING id`
+
+	// clock_timestamp() for the reason createFlowDefinitionRevisionStmt gives.
+	createBrandingRevisionStmt = `INSERT INTO zitadel_nextgen.branding_revisions (project_id, id, branding_id, definition, created_at)` +
+		` VALUES ($1, $2, $3, $4, clock_timestamp()) RETURNING created_at`
+
+	brandingQuery = `SELECT b.project_id, b.id, r.id, r.created_at, r.definition
+FROM zitadel_nextgen.branding b
+JOIN zitadel_nextgen.branding_revisions r
+  ON r.project_id = b.project_id AND r.branding_id = b.id`
+
+	// newestBrandingStmt is one descent of
+	// uq_branding_revisions_branding_created_at.
+	newestBrandingStmt = brandingQuery + ` WHERE b.project_id = $1 AND b.id = $2 ORDER BY r.created_at DESC LIMIT 1`
 )
 
 type brandingStatements struct{ statement }
@@ -37,8 +46,8 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixBrandingRevision); err != nil {
 		return err
 	}
-	var mintedID string
-	if err := ensureManagedID(&mintedID, domain.PrefixBranding); err != nil {
+	id := entity.ID
+	if err := ensureManagedID(&id, domain.PrefixBranding); err != nil {
 		return err
 	}
 	definition, err := branding.Marshal(entity)
@@ -46,13 +55,11 @@ func (b brandingStatements) CreateBranding(ctx context.Context, entity *domain.B
 		return err
 	}
 	return withTransaction(ctx, b.client, func(ctx context.Context, tx queryExecutor) error {
-		if entity.ID == "" {
-			if err := lockRevisionHandle(ctx, tx, "brnd", entity.ProjectID, ""); err != nil {
-				return err
-			}
+		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, id).Scan(&entity.ID); err != nil {
+			return wrapError(err)
 		}
-		if err := tx.QueryRow(ctx, createBrandingStmt, entity.ProjectID, entity.RevisionID, entity.ID, definition, mintedID).
-			Scan(&entity.ID, &entity.CreatedAt); err != nil {
+		if err := tx.QueryRow(ctx, createBrandingRevisionStmt, entity.ProjectID, entity.RevisionID, entity.ID, definition).
+			Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}
 		rsi := newResourceScopeStatements(tx)
@@ -101,7 +108,7 @@ func (b brandingStatements) ListBrandings(ctx context.Context, filter *database.
 	items, nextCursor, err := pagination.Page(filter.Pagination, branding.Schema, func(limit uint32) ([]*domain.Branding, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, brandingQuery, filter, branding.Schema, "zitadel_nextgen.branding", "branding_id"); err != nil {
+		if err := compileList(ctx, &compiler, brandingQuery, filter, branding.Schema, "b", "id"); err != nil {
 			return nil, err
 		}
 

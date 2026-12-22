@@ -34,6 +34,8 @@ JSON Schema is the validation mechanism. The server resolves schemas per instanc
 
 When users are created or updated over the API, the request body includes a **`$schema`** property: a URL string that references a JSON Schema **already registered** for the instance (a row in `json_schemas`, same URL as the `url` column).
 
+> Amended by [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md#7-the-newest-revision): the row is a revision in `json_schema_revisions`, and `users.schema_url` references its `id`.
+
 The API value maps to the persisted user header: `users.schema_url` references `json_schemas (instance_id, url)` (see database migration). It is the same identifier, not a parallel field.
 
 ### 2. Immutability and URL-based versioning

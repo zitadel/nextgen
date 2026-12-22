@@ -11,12 +11,17 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 )
 
-// createJSONSchemaStmt appends a revision to the given schema ($3), else to the
-// newest one of its object type, else to a new one ($7).
-const createJSONSchemaStmt = `INSERT INTO zitadel_nextgen.json_schemas (project_id, url, schema_id, object_type, kind, payload)` +
-	` VALUES ($1, $2, COALESCE(NULLIF($3, ''), (SELECT o.schema_id FROM zitadel_nextgen.json_schemas o` +
-	` WHERE o.project_id = $1 AND o.object_type = $4 ORDER BY o.created_at DESC LIMIT 1), $7), $4, $5, $6)` +
-	` RETURNING project_id, url, schema_id, object_type, kind, created_at, payload`
+const (
+	// createJSONSchemaStmt takes the schema of the object type, or starts it;
+	// see createFlowDefinitionStmt. A NULL object type always starts one.
+	createJSONSchemaStmt = `INSERT INTO zitadel_nextgen.json_schemas (project_id, id, object_type)` +
+		` VALUES ($1, $2, $3) ON CONFLICT (project_id, object_type) WHERE object_type IS NOT NULL` +
+		` DO UPDATE SET object_type = EXCLUDED.object_type RETURNING id`
+
+	// clock_timestamp() for the reason createFlowDefinitionRevisionStmt gives.
+	createJSONSchemaRevisionStmt = `INSERT INTO zitadel_nextgen.json_schema_revisions (project_id, id, schema_id, kind, payload, created_at)` +
+		` VALUES ($1, $2, $3, $4, $5, clock_timestamp()) RETURNING created_at, payload`
+)
 
 type jsonSchemaStatements struct{ statement }
 
@@ -31,26 +36,18 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 	if err := ensureManagedID(&schema.RevisionID, domain.PrefixJSONSchemaRevision); err != nil {
 		return err
 	}
-	var mintedID string
-	if err := ensureManagedID(&mintedID, domain.PrefixJSONSchema); err != nil {
+	id := schema.ID
+	if err := ensureManagedID(&id, domain.PrefixJSONSchema); err != nil {
 		return err
 	}
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
-		if schema.ID == "" && schema.ObjectType != nil {
-			if err := lockRevisionHandle(ctx, tx, "sch", schema.ProjectID, *schema.ObjectType); err != nil {
-				return err
-			}
-		}
-		var kind string
-		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, schema.RevisionID, schema.ID, schema.ObjectType, schema.Kind.String(), schema.Schema, mintedID).
-			Scan(&schema.ProjectID, &schema.RevisionID, &schema.ID, &schema.ObjectType, &kind, &schema.CreatedAt, &schema.Schema); err != nil {
+		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, id, schema.ObjectType).Scan(&schema.ID); err != nil {
 			return wrapError(err)
 		}
-		parsedKind, err := domain.JSONSchemaKindString(kind)
-		if err != nil {
+		if err := tx.QueryRow(ctx, createJSONSchemaRevisionStmt, schema.ProjectID, schema.RevisionID, schema.ID, schema.Kind.String(), schema.Schema).
+			Scan(&schema.CreatedAt, &schema.Schema); err != nil {
 			return wrapError(err)
 		}
-		schema.Kind = parsedKind
 		rsi := newResourceScopeStatements(tx)
 		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.ID)); err != nil {
 			return err
@@ -64,15 +61,22 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 	})
 }
 
-const deleteJSONSchemaRevisionStmt = `DELETE FROM zitadel_nextgen.json_schemas WHERE project_id = $1 AND url = $2 RETURNING project_id, url, schema_id, object_type, kind, created_at, payload`
+const deleteJSONSchemaStmt = `DELETE FROM zitadel_nextgen.json_schemas WHERE project_id = $1 AND id = $2`
 
-// newestJSONSchemaStmt is one descent of idx_json_schemas_resource_revision.
-const newestJSONSchemaStmt = jsonSchemaQuery + ` WHERE project_id = $1 AND schema_id = $2 ORDER BY created_at DESC LIMIT 1`
+const deleteJSONSchemaRevisionStmt = `DELETE FROM zitadel_nextgen.json_schema_revisions WHERE project_id = $1 AND id = $2`
+
+// lockJSONSchemaRevisionStmt reads a revision and holds its schema; see
+// lockFlowDefinitionRevisionStmt.
+const lockJSONSchemaRevisionStmt = jsonSchemaQuery + ` WHERE s.project_id = $1 AND r.id = $2 FOR UPDATE OF s`
+
+// newestJSONSchemaStmt is one descent of
+// uq_json_schema_revisions_schema_created_at.
+const newestJSONSchemaStmt = jsonSchemaQuery + ` WHERE s.project_id = $1 AND s.id = $2 ORDER BY r.created_at DESC LIMIT 1`
 
 // DeleteJSONSchemaRevision implements [service.JSONSchemaStatements].
 func (js jsonSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, projectID, revisionID string) error {
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
-		rows, err := tx.Query(ctx, deleteJSONSchemaRevisionStmt, projectID, revisionID)
+		rows, err := tx.Query(ctx, lockJSONSchemaRevisionStmt, projectID, revisionID)
 		if err != nil {
 			return wrapError(err)
 		}
@@ -82,6 +86,9 @@ func (js jsonSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, pro
 		}
 		if len(deleted) == 0 {
 			return nil
+		}
+		if _, err := tx.Exec(ctx, deleteJSONSchemaRevisionStmt, projectID, revisionID); err != nil {
+			return wrapError(err)
 		}
 		rows, err = tx.Query(ctx, newestJSONSchemaStmt, projectID, deleted[0].ID)
 		if err != nil {
@@ -98,6 +105,9 @@ func (js jsonSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, pro
 			}
 			return nil
 		}
+		if _, err := tx.Exec(ctx, deleteJSONSchemaStmt, projectID, deleted[0].ID); err != nil {
+			return wrapError(err)
+		}
 		rsi := newResourceScopeStatements(tx)
 		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSchema, projectID, deleted[0].ID); err != nil {
 			return err
@@ -109,24 +119,33 @@ func (js jsonSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, pro
 	})
 }
 
-const jsonSchemaQuery = "SELECT project_id, url, schema_id, object_type, kind, created_at, payload FROM zitadel_nextgen.json_schemas"
+const (
+	jsonSchemaColumns = `SELECT s.project_id, r.id, s.id, s.object_type, r.kind, r.created_at, r.payload`
 
-const listUserSchemaRevisionIDsStmt = `SELECT r.url
-FROM zitadel_nextgen.json_schemas target
-JOIN zitadel_nextgen.json_schemas r
+	jsonSchemaTables = `
+FROM zitadel_nextgen.json_schemas s
+JOIN zitadel_nextgen.json_schema_revisions r
+  ON r.project_id = s.project_id AND r.schema_id = s.id`
+
+	jsonSchemaQuery = jsonSchemaColumns + jsonSchemaTables
+)
+
+const listUserSchemaRevisionIDsStmt = `SELECT r.id
+FROM zitadel_nextgen.json_schema_revisions target
+JOIN zitadel_nextgen.json_schema_revisions r
   ON r.project_id = target.project_id
  AND r.kind = 'user-schema'
  AND r.schema_id = target.schema_id
 WHERE target.project_id = $1
-  AND target.url = $2
-ORDER BY r.created_at, r.url`
+  AND target.id = $2
+ORDER BY r.created_at, r.id`
 
 // jsonSchemaInUseQuery is jsonSchemaQuery plus whether any user is on the row's
 // revision. The EXISTS is one probe of idx_users_schema_url per listed row, so
 // its cost follows the page, not the user count, and it adds no rows.
-const jsonSchemaInUseQuery = "SELECT project_id, url, schema_id, object_type, kind, created_at, payload," +
-	" EXISTS (SELECT 1 FROM zitadel_nextgen.users u WHERE u.project_id = zitadel_nextgen.json_schemas.project_id AND u.schema_url = zitadel_nextgen.json_schemas.url)" +
-	" FROM zitadel_nextgen.json_schemas"
+const jsonSchemaInUseQuery = jsonSchemaColumns +
+	`, EXISTS (SELECT 1 FROM zitadel_nextgen.users u WHERE u.project_id = r.project_id AND u.schema_url = r.id)` +
+	jsonSchemaTables
 
 // latestJSONSchemaRevision keeps only the newest revision of each schema.
 //
@@ -138,10 +157,10 @@ const jsonSchemaInUseQuery = "SELECT project_id, url, schema_id, object_type, ki
 // Which revision is current is a property of the schema, not of the reader,
 // and returning a replaced revision as the current one would have callers
 // write against a schema their peers have already moved off.
-const latestJSONSchemaRevision = `NOT EXISTS (SELECT 1 FROM zitadel_nextgen.json_schemas newer` +
-	` WHERE newer.project_id = zitadel_nextgen.json_schemas.project_id` +
-	` AND newer.schema_id = zitadel_nextgen.json_schemas.schema_id` +
-	` AND newer.created_at > zitadel_nextgen.json_schemas.created_at)`
+const latestJSONSchemaRevision = `NOT EXISTS (SELECT 1 FROM zitadel_nextgen.json_schema_revisions newer` +
+	` WHERE newer.project_id = r.project_id` +
+	` AND newer.schema_id = r.schema_id` +
+	` AND newer.created_at > r.created_at)`
 
 // GetJSONSchemaRevision implements [service.JSONSchemaStatements].
 func (js jsonSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
@@ -210,7 +229,7 @@ func (js jsonSchemaStatements) ListJSONSchemas(ctx context.Context, filter *data
 		}
 
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, query, filter, jsonSchemaSchema, "zitadel_nextgen.json_schemas", "schema_id", conjuncts...); err != nil {
+		if err := compileList(ctx, &compiler, query, filter, jsonSchemaSchema, "s", "id", conjuncts...); err != nil {
 			return nil, err
 		}
 
@@ -260,33 +279,33 @@ var _ service.JSONSchemaStatements = (*jsonSchemaStatements)(nil)
 
 var jsonSchemaSchema = database.NewSchema(map[domain.JSONSchemaField]database.FieldBinding[domain.JSONSchema]{
 	domain.JSONSchemaFieldProjectID: {
-		SQLName:  "project_id",
+		SQLName:  "s.project_id",
 		Accessor: func(s *domain.JSONSchema) any { return s.ProjectID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldRevisionID: {
-		SQLName:  "url",
+		SQLName:  "r.id",
 		Accessor: func(s *domain.JSONSchema) any { return s.RevisionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldID: {
-		SQLName:  "schema_id",
+		SQLName:  "s.id",
 		Accessor: func(s *domain.JSONSchema) any { return s.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldObjectType: {
-		SQLName:  "object_type",
+		SQLName:  "s.object_type",
 		Accessor: func(s *domain.JSONSchema) any { return database.NullableValue(s.ObjectType) },
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},
 	domain.JSONSchemaFieldCreatedAt: {
-		SQLName:  "created_at",
+		SQLName:  "r.created_at",
 		Accessor: func(s *domain.JSONSchema) any { return s.CreatedAt },
 		Coerce:   database.CoerceTime,
 	},
 	domain.JSONSchemaFieldKind: {
-		SQLName:  "kind",
+		SQLName:  "r.kind",
 		Accessor: func(s *domain.JSONSchema) any { return s.Kind.String() },
 		Coerce:   database.CoerceString,
 	},

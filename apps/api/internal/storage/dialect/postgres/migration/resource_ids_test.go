@@ -9,11 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Rows stored before 000083 take the id of the oldest row of their handle as
-// their resource id, a schema without an object type is its own resource,
+// Rows stored before 000083 become the revisions, under the id of the oldest
+// row of their handle; a schema without an object type is its own resource,
 // branding revisions of one instant are moved apart without meeting the next,
-// search answers with the resource, and the server still running beside the migration keeps writing
-// rows that get their resource id the same way.
+// and search answers with the resource. The way down keeps every revision.
 func TestResourceIDsBackfill(t *testing.T) {
 	ctx := t.Context()
 	db := roundTripDB(t)
@@ -53,6 +52,7 @@ func TestResourceIDsBackfill(t *testing.T) {
 		VALUES ('p', 's_old', 'human', 'user-schema', '2026-01-01', '{"title":"Human"}'),
 		       ('p', 's_new', 'human', 'user-schema', '2026-01-02', '{"title":"Human"}'),
 		       ('p', 's_ref', NULL, 'unknown', '2026-01-02', '{}')`)
+	exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('p', 'u', 's_new')`)
 	exec(`INSERT INTO zitadel_nextgen.branding (project_id, id, definition, created_at)
 		VALUES ('p', 'b_1', '{}', '2026-01-01Z'), ('p', 'b_2', '{}', '2026-01-01Z'),
 		       ('p', 'b_3', '{}', '2026-01-01 00:00:00.000001Z'), ('p', 'b_5', '{}', '2026-01-02Z')`)
@@ -63,30 +63,39 @@ func TestResourceIDsBackfill(t *testing.T) {
 	_, err = p.UpTo(ctx, 83)
 	require.NoError(t, err)
 
+	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_other|register"},
+		pairs(`SELECT id || '|' || name FROM zitadel_nextgen.flow_definitions`))
+	assert.ElementsMatch(t, []string{"s_old|human", "s_ref|"},
+		pairs(`SELECT id || '|' || COALESCE(object_type, '') FROM zitadel_nextgen.json_schemas`))
+	assert.Equal(t, []string{"b_1"}, pairs(`SELECT id FROM zitadel_nextgen.branding`))
 	assert.ElementsMatch(t, []string{"f_old|f_old", "f_new|f_old", "f_other|f_other"},
-		pairs(`SELECT id || '|' || flow_definition_id FROM zitadel_nextgen.flow_definitions WHERE project_id = 'p'`))
+		pairs(`SELECT id || '|' || flow_definition_id FROM zitadel_nextgen.flow_definition_revisions WHERE project_id = 'p'`))
 	assert.ElementsMatch(t, []string{"s_old|s_old", "s_new|s_old", "s_ref|s_ref"},
-		pairs(`SELECT url || '|' || schema_id FROM zitadel_nextgen.json_schemas WHERE project_id = 'p'`))
+		pairs(`SELECT id || '|' || schema_id FROM zitadel_nextgen.json_schema_revisions WHERE project_id = 'p'`))
 	assert.Equal(t, []string{"b_1|b_1", "b_2|b_1", "b_3|b_1", "b_5|b_1"},
-		pairs(`SELECT id || '|' || branding_id FROM zitadel_nextgen.branding WHERE project_id = 'p' ORDER BY created_at`))
+		pairs(`SELECT id || '|' || branding_id FROM zitadel_nextgen.branding_revisions WHERE project_id = 'p' ORDER BY created_at`))
 	assert.Equal(t, []string{
 		"b_1|2026-01-01 00:00:00", "b_2|2026-01-01 00:00:00.000001",
 		"b_3|2026-01-01 00:00:00.000002", "b_5|2026-01-02 00:00:00",
 	},
-		pairs(`SELECT id || '|' || (created_at AT TIME ZONE 'UTC')::text FROM zitadel_nextgen.branding WHERE project_id = 'p' ORDER BY created_at`))
+		pairs(`SELECT id || '|' || (created_at AT TIME ZONE 'UTC')::text FROM zitadel_nextgen.branding_revisions WHERE project_id = 'p' ORDER BY created_at`))
 	assert.ElementsMatch(t, []string{"flow_definition|f_old", "schema|s_old"},
 		pairs(`SELECT resource_kind || '|' || resource_id FROM zitadel_nextgen.search_entries WHERE project_id = 'p'`))
 
-	// The previous server's inserts name no resource id.
-	exec(flowRow, "f_newer", "sign-in", "2026-01-03")
-	exec(flowRow, "f_first", "recovery", "2026-01-03")
-	exec(`INSERT INTO zitadel_nextgen.json_schemas (project_id, url, object_type, kind, created_at, payload)
-		VALUES ('p', 's_newer', 'human', 'user-schema', '2026-01-03', '{}'), ('p', 's_lone', NULL, 'unknown', '2026-01-03', '{}')`)
-	exec(`INSERT INTO zitadel_nextgen.branding (project_id, id, definition, created_at) VALUES ('p', 'b_4', '{}', '2026-01-03')`)
-	assert.ElementsMatch(t, []string{"f_newer|f_old", "f_first|f_first"},
-		pairs(`SELECT id || '|' || flow_definition_id FROM zitadel_nextgen.flow_definitions WHERE project_id = 'p' AND created_at = '2026-01-03'`))
-	assert.ElementsMatch(t, []string{"s_newer|s_old", "s_lone|s_lone"},
-		pairs(`SELECT url || '|' || schema_id FROM zitadel_nextgen.json_schemas WHERE project_id = 'p' AND created_at = '2026-01-03'`))
-	assert.Equal(t, []string{"b_4|b_1"},
-		pairs(`SELECT id || '|' || branding_id FROM zitadel_nextgen.branding WHERE project_id = 'p' AND created_at = '2026-01-03'`))
+	// The user stays on the revision, and the foreign key still covers it.
+	assert.Equal(t, []string{"u|s_new|s_old"},
+		pairs(`SELECT u.id || '|' || r.id || '|' || r.schema_id FROM zitadel_nextgen.users u
+			JOIN zitadel_nextgen.json_schema_revisions r ON r.project_id = u.project_id AND r.id = u.schema_url`))
+	_, err = db.ExecContext(ctx, `DELETE FROM zitadel_nextgen.json_schema_revisions WHERE id = 's_new'`)
+	require.Error(t, err)
+
+	_, err = p.DownTo(ctx, 82)
+	require.NoError(t, err)
+	// The alias keeps these texts apart from the ones above, whose cached
+	// plans the rename outdated.
+	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_new|sign-in", "f_other|register"},
+		pairs(`SELECT id || '|' || name AS carried FROM zitadel_nextgen.flow_definitions`))
+	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|"},
+		pairs(`SELECT url || '|' || COALESCE(object_type, '') FROM zitadel_nextgen.json_schemas`))
+	assert.Len(t, pairs(`SELECT id AS carried FROM zitadel_nextgen.branding`), 4)
 }

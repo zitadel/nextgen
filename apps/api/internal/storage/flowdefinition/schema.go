@@ -24,42 +24,42 @@ func ParsePurposeKey(s string) (domain.FlowDefinitionPurpose, error) {
 // column and is handled by Marshal/ToDomain — not as list Schema columns.
 var Schema = database.NewSchema(map[domain.FlowDefinitionField]database.FieldBinding[domain.FlowDefinition]{
 	domain.FlowDefinitionFieldProjectID: {
-		SQLName:  "project_id",
+		SQLName:  "f.project_id",
 		Accessor: func(d *domain.FlowDefinition) any { return d.ProjectID },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldRevisionID: {
-		SQLName:  "id",
+		SQLName:  "r.id",
 		Accessor: func(d *domain.FlowDefinition) any { return d.RevisionID },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldID: {
-		SQLName:  "flow_definition_id",
+		SQLName:  "f.id",
 		Accessor: func(d *domain.FlowDefinition) any { return d.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldName: {
-		SQLName:  "name",
+		SQLName:  "f.name",
 		Accessor: func(d *domain.FlowDefinition) any { return d.Name },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldSchemaVersion: {
-		SQLName:  "schema_version",
+		SQLName:  "r.schema_version",
 		Accessor: func(d *domain.FlowDefinition) any { return d.SchemaVersion },
 		Coerce:   database.CoerceString,
 	},
 	domain.FlowDefinitionFieldCreatedAt: {
-		SQLName:  "created_at",
+		SQLName:  "r.created_at",
 		Accessor: func(d *domain.FlowDefinition) any { return d.CreatedAt },
 		Coerce:   database.CoerceTime,
 	},
 	domain.FlowDefinitionFieldUpdatedAt: {
-		SQLName:  "updated_at",
+		SQLName:  "r.updated_at",
 		Accessor: func(d *domain.FlowDefinition) any { return d.UpdatedAt },
 		Coerce:   database.CoerceTime,
 	},
 	domain.FlowDefinitionFieldPurposes: {
-		SQLName:   "purposes",
+		SQLName:   "r.purposes",
 		Accessor:  func(d *domain.FlowDefinition) any { return d.Purposes },
 		Coerce:    database.CoerceEnumKeyMapAsAny[domain.FlowDefinitionPurpose, string](ParsePurposeKey),
 		ParamCast: "::zitadel_nextgen.flow_definition_purposes",

@@ -17,23 +17,35 @@ import (
 const (
 	purposeArrCast = "::zitadel_nextgen.flow_definition_purposes[]"
 
-	// createFlowDefinitionStmt appends a revision. Without a given resource id
-	// ($3) it joins the resource of the newest revision of the same name, else
-	// takes the minted one ($8).
-	createFlowDefinitionStmt = `INSERT INTO zitadel_nextgen.flow_definitions ` +
-		`(project_id, id, flow_definition_id, name, schema_version, purposes, definition, created_at, updated_at) ` +
-		`VALUES ($1, $2, COALESCE(NULLIF($3, ''), (SELECT o.flow_definition_id FROM zitadel_nextgen.flow_definitions o` +
-		` WHERE o.project_id = $1 AND o.name = $4 ORDER BY o.created_at DESC LIMIT 1), $8),` +
-		` $4, $5, $6` + purposeArrCast + `, $7, NOW(), NOW()) RETURNING flow_definition_id, created_at, updated_at`
+	// createFlowDefinitionStmt takes the flow definition of the name, or starts
+	// it. The conflict update holds the row until the transaction ends, so a
+	// second publish of the name waits and then follows the first.
+	createFlowDefinitionStmt = `INSERT INTO zitadel_nextgen.flow_definitions (project_id, id, name)` +
+		` VALUES ($1, $2, $3) ON CONFLICT (project_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id`
 
-	deleteFlowDefinitionStmt = `DELETE FROM zitadel_nextgen.flow_definitions WHERE project_id = $1 AND id = $2 RETURNING flow_definition_id, name`
+	// clock_timestamp() rather than now(), so the publish that waited is the
+	// newer one (ADR 063 section 7).
+	createFlowDefinitionRevisionStmt = `INSERT INTO zitadel_nextgen.flow_definition_revisions ` +
+		`(project_id, id, flow_definition_id, schema_version, purposes, definition, created_at, updated_at) ` +
+		`SELECT $1, $2, $3, $4, $5` + purposeArrCast + `, $6::jsonb, stamp, stamp FROM clock_timestamp() AS stamp ` +
+		`RETURNING created_at, updated_at`
 
-	flowDefinitionQuery = `SELECT project_id, flow_definition_id, id, name, schema_version, definition, created_at, updated_at ` +
-		`FROM zitadel_nextgen.flow_definitions`
+	deleteFlowDefinitionStmt = `DELETE FROM zitadel_nextgen.flow_definitions WHERE project_id = $1 AND id = $2`
+
+	deleteFlowDefinitionRevisionStmt = `DELETE FROM zitadel_nextgen.flow_definition_revisions WHERE project_id = $1 AND id = $2`
+
+	flowDefinitionQuery = `SELECT f.project_id, f.id, r.id, f.name, r.schema_version, r.definition, r.created_at, r.updated_at
+FROM zitadel_nextgen.flow_definitions f
+JOIN zitadel_nextgen.flow_definition_revisions r
+  ON r.project_id = f.project_id AND r.flow_definition_id = f.id`
+
+	// lockFlowDefinitionRevisionStmt reads a revision and holds its flow
+	// definition, so no publish adds a revision while a delete looks for one.
+	lockFlowDefinitionRevisionStmt = flowDefinitionQuery + ` WHERE f.project_id = $1 AND r.id = $2 FOR UPDATE OF f`
 
 	// newestFlowDefinitionStmt is one descent of
-	// idx_flow_definitions_resource_revision.
-	newestFlowDefinitionStmt = flowDefinitionQuery + ` WHERE project_id = $1 AND flow_definition_id = $2 ORDER BY created_at DESC LIMIT 1`
+	// uq_flow_definition_revisions_flow_definition_created_at.
+	newestFlowDefinitionStmt = flowDefinitionQuery + ` WHERE f.project_id = $1 AND f.id = $2 ORDER BY r.created_at DESC LIMIT 1`
 
 	// latestFlowDefinitionRevision keeps only the newest revision of each flow definition.
 	//
@@ -44,10 +56,10 @@ const (
 	// the newest revision that exists rather than the newest the caller may
 	// read. Which revision is current is a property of the flow, not of the
 	// reader.
-	latestFlowDefinitionRevision = `NOT EXISTS (SELECT 1 FROM zitadel_nextgen.flow_definitions newer` +
-		` WHERE newer.project_id = zitadel_nextgen.flow_definitions.project_id` +
-		` AND newer.flow_definition_id = zitadel_nextgen.flow_definitions.flow_definition_id` +
-		` AND newer.created_at > zitadel_nextgen.flow_definitions.created_at)`
+	latestFlowDefinitionRevision = `NOT EXISTS (SELECT 1 FROM zitadel_nextgen.flow_definition_revisions newer` +
+		` WHERE newer.project_id = r.project_id` +
+		` AND newer.flow_definition_id = r.flow_definition_id` +
+		` AND newer.created_at > r.created_at)`
 )
 
 type flowDefinitionStatements struct{ statement }
@@ -63,8 +75,8 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixFlowDefinitionRevision); err != nil {
 		return err
 	}
-	var mintedID string
-	if err := ensureManagedID(&mintedID, domain.PrefixFlowDefinition); err != nil {
+	id := entity.ID
+	if err := ensureManagedID(&id, domain.PrefixFlowDefinition); err != nil {
 		return err
 	}
 	content, err := flowdefinition.Marshal(entity)
@@ -73,21 +85,17 @@ func (f flowDefinitionStatements) CreateFlowDefinition(ctx context.Context, enti
 	}
 	purposes := flowdefinition.PurposeStrings(entity)
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
-		if entity.ID == "" {
-			if err := lockRevisionHandle(ctx, tx, "flowdef", entity.ProjectID, entity.Name); err != nil {
-				return err
-			}
+		if err := tx.QueryRow(ctx, createFlowDefinitionStmt, entity.ProjectID, id, entity.Name).Scan(&entity.ID); err != nil {
+			return wrapError(err)
 		}
-		if err := tx.QueryRow(ctx, createFlowDefinitionStmt,
+		if err := tx.QueryRow(ctx, createFlowDefinitionRevisionStmt,
 			entity.ProjectID,
 			entity.RevisionID,
 			entity.ID,
-			entity.Name,
 			entity.SchemaVersion,
 			purposes,
 			content,
-			mintedID,
-		).Scan(&entity.ID, &entity.CreatedAt, &entity.UpdatedAt); err != nil {
+		).Scan(&entity.CreatedAt, &entity.UpdatedAt); err != nil {
 			return wrapError(err)
 		}
 		rsi := newResourceScopeStatements(tx)
@@ -147,7 +155,7 @@ func (f flowDefinitionStatements) ListFlowDefinitions(ctx context.Context, filte
 		}
 
 		var compiler statementCompiler
-		err := compileList(ctx, &compiler, flowDefinitionQuery, opts, flowdefinition.Schema, "zitadel_nextgen.flow_definitions", "flow_definition_id", conjuncts...)
+		err := compileList(ctx, &compiler, flowDefinitionQuery, opts, flowdefinition.Schema, "f", "id", conjuncts...)
 		if err != nil {
 			return nil, err
 		}
@@ -175,14 +183,21 @@ func (f flowDefinitionStatements) ListFlowDefinitions(ctx context.Context, filte
 // DeleteFlowDefinitionRevision implements [service.FlowDefinitionStatements].
 func (f flowDefinitionStatements) DeleteFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) error {
 	return withTransaction(ctx, f.client, func(ctx context.Context, tx queryExecutor) error {
-		var id, name string
-		if err := tx.QueryRow(ctx, deleteFlowDefinitionStmt, projectID, revisionID).Scan(&id, &name); err != nil {
+		rows, err := tx.Query(ctx, lockFlowDefinitionRevisionStmt, projectID, revisionID)
+		if err != nil {
+			return wrapError(err)
+		}
+		deleted, err := pgx.CollectExactlyOneRow(rows, f.scanFlowDefinition)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
 			return wrapError(err)
 		}
-		rows, err := tx.Query(ctx, newestFlowDefinitionStmt, projectID, id)
+		if _, err := tx.Exec(ctx, deleteFlowDefinitionRevisionStmt, projectID, revisionID); err != nil {
+			return wrapError(err)
+		}
+		rows, err = tx.Query(ctx, newestFlowDefinitionStmt, projectID, deleted.ID)
 		if err != nil {
 			return wrapError(err)
 		}
@@ -194,11 +209,14 @@ func (f flowDefinitionStatements) DeleteFlowDefinitionRevision(ctx context.Conte
 			// The search entry follows the newest revision left.
 			return writeSearchEntry(ctx, tx, domain.FlowDefinitionSearchEntry(newest[0]))
 		}
+		if _, err := tx.Exec(ctx, deleteFlowDefinitionStmt, projectID, deleted.ID); err != nil {
+			return wrapError(err)
+		}
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindFlowDefinition, projectID, id); err != nil {
+		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindFlowDefinition, projectID, deleted.ID); err != nil {
 			return err
 		}
-		return deleteSearchEntry(ctx, tx, projectID, domain.ResourceKindFlowDefinition, name)
+		return deleteSearchEntry(ctx, tx, projectID, domain.ResourceKindFlowDefinition, deleted.Name)
 	})
 }
 

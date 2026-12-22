@@ -72,14 +72,14 @@ type dialect struct {
 	pool             service.Pool
 	seedTiedProjects func(ctx context.Context, ids []string, createdAt time.Time) error
 	hardDeleteTeam   func(ctx context.Context, projectID, teamID string) error
-	// insertJSONSchemaAt writes a json_schemas row at an exact created_at, which
+	// insertJSONSchemaAt writes a json_schema_revisions row at an exact created_at, which
 	// CreateJSONSchema never accepts from a caller: Postgres and Spanner default
 	// the column in the database, SQLite stamps it in Go.
 	insertJSONSchemaAt func(ctx context.Context, projectID, url string, objectType *string, createdAt time.Time) error
-	// insertFlowDefinitionAt is the flow_definitions equivalent, for the same
+	// insertFlowDefinitionAt is the flow_definition_revisions equivalent, for the same
 	// reason: tied created_at collisions can only be staged with a raw write.
 	insertFlowDefinitionAt func(ctx context.Context, projectID, id, name string, createdAt time.Time) error
-	// insertBrandingAt is the branding equivalent.
+	// insertBrandingAt is the branding_revisions equivalent.
 	insertBrandingAt func(ctx context.Context, projectID, id string, createdAt time.Time) error
 	// insertUserPasswordAt writes a user_passwords row at an exact created_at,
 	// which SetUserPassword never accepts from a caller: it stages a newest

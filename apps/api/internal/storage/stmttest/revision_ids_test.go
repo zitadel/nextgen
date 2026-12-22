@@ -178,6 +178,39 @@ func TestBrandingStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 	})
 }
 
+// Deleting one of two revisions keeps the resource; deleting the last frees
+// its handle, so the next publish starts another resource.
+func TestRevisionStatements_DeletingTheLastRevisionFreesTheHandle(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		projectID := ensureProject(t, d.stmts)
+		handle := "freed-" + uniqueSuffix(t)
+
+		t.Run("flow definition", func(t *testing.T) {
+			v1 := createFlowDefinitionRevision(t, d.stmts, projectID, "", handle)
+			v2 := createFlowDefinitionRevision(t, d.stmts, projectID, "", handle)
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(ctx, projectID, v2.RevisionID))
+			v3 := createFlowDefinitionRevision(t, d.stmts, projectID, "", handle)
+			assert.Equal(t, v1.ID, v3.ID)
+
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(ctx, projectID, v1.RevisionID))
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(ctx, projectID, v3.RevisionID))
+			assert.NotEqual(t, v1.ID, createFlowDefinitionRevision(t, d.stmts, projectID, "", handle).ID)
+		})
+		t.Run("schema", func(t *testing.T) {
+			v1 := createJSONSchemaRevision(t, d.stmts, projectID, "", &handle)
+			v2 := createJSONSchemaRevision(t, d.stmts, projectID, "", &handle)
+			require.NoError(t, d.stmts.DeleteJSONSchemaRevision(ctx, projectID, v2.RevisionID))
+			v3 := createJSONSchemaRevision(t, d.stmts, projectID, "", &handle)
+			assert.Equal(t, v1.ID, v3.ID)
+
+			require.NoError(t, d.stmts.DeleteJSONSchemaRevision(ctx, projectID, v1.RevisionID))
+			require.NoError(t, d.stmts.DeleteJSONSchemaRevision(ctx, projectID, v3.RevisionID))
+			assert.NotEqual(t, v1.ID, createJSONSchemaRevision(t, d.stmts, projectID, "", &handle).ID)
+		})
+	})
+}
+
 // TestRevisionStatements_ConcurrentFirstPublishJoinsOneResource holds the
 // first publish of a handle open while a second one runs: the second must
 // join the first's resource, not mint one of its own.

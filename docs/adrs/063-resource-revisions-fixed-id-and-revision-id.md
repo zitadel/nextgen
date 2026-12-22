@@ -151,31 +151,32 @@ Prefix tokens are domain constants registered per ADR 047.
 
 ### 7. The newest revision
 
-Each kind stores one row per revision in one table. A row carries the
-resource `id`, the `revision_id`, the handle, the content and `created_at`.
-The newest revision of a resource is the row with the greatest `created_at`
-among the rows that share its `id`. Nothing records it separately. A write
-appends a row and never updates one.
+Each kind has two tables. The resource table holds one row per resource: its
+`id`, its handle and `created_at`. The revision table holds one row per
+revision: the `revision_id`, the resource `id` it references, the content and
+`created_at`. A unique index on the project and the handle makes concurrent
+first publishes of one handle join one resource. The newest revision of a
+resource is its revision row with the greatest `created_at`. Nothing records
+it separately. A write appends a revision row and never updates one.
 
 Two revisions of one resource with the same `created_at` have no newest, so
-each kind rules that out with a unique index on
-`(project_id, id, created_at)`. A second write in the same instant fails
-instead of one of the two being picked at random. Schemas and flow
-definitions have this index today, keyed on the handle rather than `id`.
-Their migrations move it to `id`.
+each kind rules that out with a unique index on the project, the resource
+`id` and `created_at` of the revision table. A second write in the same
+instant fails instead of one of the two being picked at random.
 
-The list and the get find the newest revision with an anti-join: a row is
-newest if no row with the same `id` has a greater `created_at`. The
-revisions list is the same table filtered by `id` and sorted by `created_at`
-descending. Connections use the same shape.
+The list and the get join the two tables and find the newest revision with an
+anti-join: a revision is newest if no revision of the same resource has a
+greater `created_at`. The revisions list is the same join filtered by the
+resource `id` and sorted by `created_at` descending. Every revisioned kind
+uses this shape except OAuth settings, which have no resource `id`.
 
 ## Migration
 
 Connections already have the two ids. The three older kinds should adopt this
-as well. Each migration is its own ticket. Each adds a `revision_id` column
-and a fixed `id` to its table, adds the two revision routes for its kind,
-switches the existence check at release creation from get-by-id to a lookup
-by `revision_id`, and has that lookup record the resource `id` on the
+as well. Each migration is its own ticket. Each turns its table into the
+revision table, adds the resource table, adds the two revision routes for its
+kind, switches the existence check at release creation from get-by-id to a
+lookup by `revision_id`, and has that lookup record the resource `id` on the
 pointer. The first migration adds the `id` field to the pointer. Until a
 kind migrates, its pointers carry no `id`:
 
@@ -225,9 +226,9 @@ The migrations carry existing schemas, flow definitions and branding:
 - A carried revision id keeps the resource prefix, so a `sch_`, `flowdef_` or
   `brnd_` value may be either kind of id. Ids are opaque: nothing branches on
   the prefix.
-- Grants and search entries recorded on the oldest revision's id keep
-  matching the resource. One recorded on a later revision's id matches
-  nothing.
+- Grants recorded on the oldest revision's id keep matching the resource.
+  One recorded on a later revision's id matches nothing. Search entries move
+  to the resource's id.
 
 ## Consequences
 
@@ -237,9 +238,8 @@ The migrations carry existing schemas, flow definitions and branding:
   entry per kind.
 - Every list and get computes the newest revision with the anti-join. The
   more revisions a resource has, the more rows that check reads.
-- The handle is stored on every revision row. No constraint stops two rows
-  with the same `id` from carrying different handles. The code keeps them
-  equal.
+- The handle is stored once, on the resource row, so two revisions of one
+  resource cannot carry different handles.
 - Two revises of one resource at the same time both succeed. The one with
   the later `created_at` is the newest. The other caller also gets a success
   response, and nothing in it says its revision was superseded at once. A
