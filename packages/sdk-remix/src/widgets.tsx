@@ -165,6 +165,9 @@ export function ZitadelLogin(handle: Handle<ZitadelLoginProps>) {
         locales={onClient(props.locales)}
         purpose={props.purpose ?? "login"}
         flow-name={props.flowName}
+        flow-purpose={props.flowPurpose}
+        account-name={props.accountName}
+        team-id={props.teamId}
         post-sign-in-url={props.postSignInUrl || undefined}
         resume-flow-id={props.resumeFlowId || undefined}
         mix={[

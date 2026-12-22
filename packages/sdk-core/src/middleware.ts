@@ -19,6 +19,13 @@ import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
 import { fail } from "./fail.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
+import {
+  type ZitadelLoginPageOptions,
+  assertSignInOptions,
+  withLoginPageOptions,
+} from "./sign-in-options.js";
+
+export { assertSignInOptions };
 
 export { ZitadelRuntimeError };
 
@@ -162,9 +169,17 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * The result is on the origin of the request, and the widget follows `next` only when it is a plain
  * path on its own origin, so the redirect cannot be turned into an open redirect.
  *
+ * The sign-in options go on the login page beside `next`, as `ensureAuthenticated()` puts them.
+ * They are checked here too, though `assertSignInOptions()` has already refused a bad value when
+ * the middleware was created.
+ *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param requestUrl - The full URL of the signed-out request.
+ * @param options - The sign-in options to put on the login page.
  * @returns The URL to redirect to, on the origin of the request.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, or `accountName` or `teamId` is too long or holds a control character. The message never
+ * holds the value.
  *
  * @example
  * ```ts
@@ -172,11 +187,17 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * // "https://app.example.com/login?next=%2Freports%3Ftab%3Dopen"
  * ```
  */
-export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): URL {
+export function loginRedirectUrl(
+  loginPath: string,
+  requestUrl: string | URL,
+  options: ZitadelLoginPageOptions = {},
+): URL {
   // A copy made from the whole URL, never the caller's `search`: SvelteKit
   // makes `search` throw on the request event's URL while it prerenders.
   const requested = new URL(requestUrl);
-  return assertLoginPath(loginPath).withNext(LocalPath.at(requested)).on(requested);
+  return withLoginPageOptions(assertLoginPath(loginPath), options, "protectedRoutes")
+    .withNext(LocalPath.at(requested))
+    .on(requested);
 }
 
 /**
@@ -1687,6 +1708,20 @@ export interface ZitadelMiddlewareOptions {
   loginPath?: string;
 
   /**
+   * The sign-in options to put on the login page when a visitor of a protected route is sent there.
+   *
+   * They are the options of `ensureAuthenticated()`, set once for every route in
+   * {@link ZitadelMiddlewareOptions.protectedRoutes}: the account name to pre-fill, the screen to
+   * open and the team to scope the sign-in to. They shape only the redirect of a signed-out
+   * visitor. A value that is not acceptable is refused with `E_ZITADEL_NAVIGATION_REFUSED` when the
+   * middleware is created; the message never holds the value.
+   *
+   * @defaultValue `{}`, the redirect carries only `next`
+   * @example { teamId: "team-1" }
+   */
+  signInOptions?: ZitadelLoginPageOptions;
+
+  /**
    * A local PEM public key for offline JWT verification.
    *
    * It is reserved for future use and has no effect today: JWTs are verified against the JWKS of
@@ -2596,10 +2631,14 @@ export interface ZitadelEnsureInput {
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-sveltekit/server";
  *
- * const { session } = ensureAuthenticated(event, { loginPath: "/sign-in", basePath: "/app" });
+ * const { session } = ensureAuthenticated(event, {
+ *   loginPath: "/sign-in",
+ *   basePath: "/app",
+ *   flowPurpose: "register",
+ * });
  * ```
  */
-export interface ZitadelEnsureAuthenticatedOptions {
+export interface ZitadelEnsureAuthenticatedOptions extends ZitadelLoginPageOptions {
   /**
    * The sign-in page that a signed-out visitor is sent to, a path that starts with a single `/`.
    *
@@ -2663,8 +2702,9 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * look for a pending sign-in (`auth_request` or `flow`) in that URL. Pass the page as a path with
-   * its query, or as an `http` or `https` URL; only its path and query are used.
+   * look for a pending sign-in (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+   * `reauth` or `link_account`) in that URL. Pass the page as a path with its query, or as an
+   * `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
    */
@@ -2714,10 +2754,15 @@ export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthR
  * redirected.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
- * @param options - The sign-in page.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ * on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ * URL that `signIn()` builds.
  * @returns The decision; `open` carries the signed-in state.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  * sign-in path itself, because the redirect would loop.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ * has more than 128 characters or a control or bidirectional control character.
  * @throws When `loginPath` is not a relative path that starts with a single `/`.
  *
  * @example
@@ -2755,7 +2800,7 @@ export function decideEnsureAuthenticated(
     return { action: "unavailable" };
   }
   const page = LocalPath.at(requested);
-  const login = loginRoute.withNext(page);
+  const login = withLoginPageOptions(loginRoute, options, "ensureAuthenticated()").withNext(page);
   if (login.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
@@ -2768,8 +2813,9 @@ export function decideEnsureAuthenticated(
 /**
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
- * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request` or
- * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`,
+ * `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a signed-out visitor and
+ * a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.

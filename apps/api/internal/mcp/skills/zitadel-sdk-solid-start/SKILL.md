@@ -100,7 +100,7 @@ signed-in state, so `session` needs no null check. A signed-out visitor goes to
 `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be
 judged yet answers `503` and never redirects. `ensureUnauthenticated(getRequestEvent()!, { redirectTo })`
 is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`),
-and a sign-in pending through `auth_request` or `flow` stays.
+and a sign-in pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` stays.
 A plain API route (`src/routes/x.ts`) is not covered: SolidStart's server turns any thrown
 non-`Error` value into a `500`, so a thrown redirect or `503` is never sent. In an API route, read
 `getAuth` and answer with a returned `Response` yourself.

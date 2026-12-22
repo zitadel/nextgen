@@ -73,7 +73,10 @@ const Base = defineComponent({
      */
     proxyPath: { type: String, default: undefined },
     /**
-     * The purpose of the flow to start.
+     * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
+     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. The default
+     * is `login`, and it does not override the page's `flow_purpose` query parameter; any other
+     * `purpose` does.
      *
      * Use `"login"` for a sign-in page and the other purposes for registration or recovery pages.
      * The flow starts when the widget mounts, so changing the value later does not restart it.
@@ -151,6 +154,43 @@ const Base = defineComponent({
      * {@link ZitadelLoginProps.purpose}.
      */
     flowName: { type: String, default: undefined },
+    /**
+     * The screen to open, such as `"register"` for the sign-up screen.
+     *
+     * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
+     * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the
+     * page is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()`
+     * guards set; a value of that parameter that is not a known purpose is ignored. A value set
+     * here is sent as it is, without a check, and the server refuses a purpose that it does not
+     * know.
+     *
+     * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
+     * @example "register"
+     */
+    flowPurpose: {
+      type: String as PropType<ZitadelFlowPurpose>,
+      default: undefined,
+    },
+    /**
+     * The account name to pre-fill in the sign-in field, such as an email address.
+     *
+     * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
+     * the user and never looks it up, and the login hint of an authorization request takes its place.
+     * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
+     * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
+     *
+     * @example "ada@example.com"
+     */
+    accountName: { type: String, default: undefined },
+    /**
+     * The team to scope the sign-in to.
+     *
+     * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
+     * parameter of the page is used. A value that is not acceptable is ignored with a warning.
+     *
+     * @example "team-1"
+     */
+    teamId: { type: String, default: undefined },
     /**
      * The layout of the widget: `"widget"` or `"page"`.
      *
@@ -316,6 +356,9 @@ const Base = defineComponent({
         // dictionaries, not Vue's reactive proxy.
         locales: props.locales === undefined ? undefined : toRaw(props.locales),
         "flow-name": props.flowName,
+        "flow-purpose": props.flowPurpose,
+        "account-name": props.accountName,
+        "team-id": props.teamId,
         // A string prop with a default is bound as an attribute (the "^" prefix on
         // the client, see `forceAttr`): Vue assigns an unset property as "", which
         // the element cannot tell from an intended empty string, while an unset

@@ -10525,7 +10525,38 @@
                 "text": "CreateFlowBodyPurpose"
               },
               "default": "\"login\"",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nThe default is `login`, and it does not override the page's `flow_purpose` query parameter; any\nother `purpose` does.",
               "attribute": "purpose"
+            },
+            {
+              "kind": "field",
+              "name": "flowPurpose",
+              "type": {
+                "text": "CreateFlowBodyPurpose | \"\""
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
+              "attribute": "flow-purpose"
+            },
+            {
+              "kind": "field",
+              "name": "accountName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "attribute": "account-name"
+            },
+            {
+              "kind": "field",
+              "name": "teamId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "attribute": "team-id"
             },
             {
               "kind": "field",
@@ -11886,7 +11917,35 @@
                 "text": "CreateFlowBodyPurpose"
               },
               "default": "\"login\"",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nThe default is `login`, and it does not override the page's `flow_purpose` query parameter; any\nother `purpose` does.",
               "fieldName": "purpose"
+            },
+            {
+              "name": "flow-purpose",
+              "type": {
+                "text": "CreateFlowBodyPurpose | \"\""
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
+              "fieldName": "flowPurpose"
+            },
+            {
+              "name": "account-name",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "fieldName": "accountName"
+            },
+            {
+              "name": "team-id",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "fieldName": "teamId"
             },
             {
               "name": "flow-name",
