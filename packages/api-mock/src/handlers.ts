@@ -939,6 +939,10 @@ export function setupMockHandlers(
           ssoIdentities.link(provider, linkEmail);
         }
       }
+      // The caller typed an identifier, so the hint no longer pre-fills it, as on the engine.
+      if (submitted.email) {
+        loginHint = undefined;
+      }
       actor.send({
         type: "SUBMIT",
         action: body.action,

@@ -123,6 +123,28 @@ describe("setupMockHandlers", () => {
     },
   );
 
+  test("stops pre-filling the email field once the caller submitted an identifier", async () => {
+    const start = await createFlow(client, PROJECT_ID, {
+      purpose: "login",
+      hint: { login_name: "ada@example.com" },
+    });
+    const password = await submitFlowStep(client, PROJECT_ID, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "bob@example.com" },
+    });
+    const back = await submitFlowStep(client, PROJECT_ID, start.id, {
+      session_token: password.session_token,
+      action: "back",
+      fields: {},
+    });
+
+    expect(back.step.name).toBe("identifier");
+    expect(back.step.fields?.find((field) => field.name === "email")?.value).not.toBe(
+      "ada@example.com",
+    );
+  });
+
   test("leaves the email field empty without a hint, and a new flow forgets the hint", async () => {
     await createFlow(client, PROJECT_ID, {
       purpose: "login",
