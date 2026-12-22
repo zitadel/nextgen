@@ -1,0 +1,24 @@
+---
+title: Sign in
+description: Sign people in and up from a login your app draws itself, with one call from your server.
+---
+
+Your app draws the login, in any language. Your server sends what the person
+typed, and Zitadel applies the project's rules and answers with a session or
+with what is still missing.
+
+A sign-in runs in this order:
+
+1. Start the sign-in. With the right password and no second factor, this call
+   returns the session.
+2. If `state` is `in_progress`, `missing` lists what this person still has to
+   prove, and `passkey` holds the prompt for the browser.
+3. Send the browser's answer to continue the sign-in. Repeat until `state` is
+   `done`.
+
+A sign-up creates the account and signs the person in with one call. The
+[sign-up policy](/docs/concepts/policies) decides whether sign-up is open and
+which challenge it asks for. Keep the session token in an `HttpOnly` cookie, and
+see [Sessions](/docs/reference/api/sessions) for reading and ending it.
+
+<Operations />
