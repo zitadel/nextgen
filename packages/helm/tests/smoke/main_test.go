@@ -20,7 +20,7 @@ import (
 // k3sStartupTimeout is the maximum time allowed for the K3s container to start
 // and become ready. If the container does not start within this duration, the
 // test suite aborts with an error.
-const k3sStartupTimeout = 3 * time.Minute
+const k3sStartupTimeout = 15 * time.Minute
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))

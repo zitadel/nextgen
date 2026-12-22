@@ -162,7 +162,7 @@ Volume that holds the master key as the file master-key.jwk.
 - name: masterkey
   secret:
     secretName: {{ include "zitadel.masterkeySecretName" . }}
-    defaultMode: 256
+    defaultMode: {{ ternary 256 292 .Values.pod.securityContext.enabled }}
     items:
       - key: {{ include "zitadel.masterkeySecretKey" . }}
         path: master-key.jwk
@@ -740,7 +740,7 @@ its owner and fsGroup only.
           items:
             - key: {{ .key }}
               path: tls.key
-              mode: 256
+              mode: {{ ternary 256 292 $.Values.pod.securityContext.enabled }}
       {{- end }}
       {{- end }}
 {{- end }}

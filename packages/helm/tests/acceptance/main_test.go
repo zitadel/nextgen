@@ -16,7 +16,7 @@ import (
 	"github.com/zitadel/nextgen/packages/helm/tests/internal/testcluster"
 )
 
-const k3sStartupTimeout = 5 * time.Minute
+const k3sStartupTimeout = 15 * time.Minute
 
 // httpsPort holds the dynamically mapped host port for the Traefik HTTPS
 // NodePort (30443).

@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "zitadel.fullname" . }}-migrate
+  name: {{ include "zitadel.fullname" . | trunc 55 | trimSuffix "-" }}-migrate
   namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.migrate.labels" . | nindent 4 }}

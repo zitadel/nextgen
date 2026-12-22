@@ -65,6 +65,17 @@ func Start(ctx context.Context) (*Cluster, error) {
 		return nil, err
 	}
 
+	// A branch image built on the host is loaded into the cluster, so the tests
+	// need no registry: TEST_IMAGE_LOCAL names it as TEST_IMAGE_REPOSITORY and
+	// TEST_IMAGE_TAG.
+	if os.Getenv("TEST_IMAGE_LOCAL") != "" {
+		image := os.Getenv("TEST_IMAGE_REPOSITORY") + ":" + os.Getenv("TEST_IMAGE_TAG")
+		if err := container.LoadImages(ctx, image); err != nil {
+			_ = container.Terminate(context.Background())
+			return nil, fmt.Errorf("load %s into the cluster: %w", image, err)
+		}
+	}
+
 	kubeconfig, err := container.GetKubeConfig(ctx)
 	if err != nil {
 		_ = container.Terminate(context.Background())

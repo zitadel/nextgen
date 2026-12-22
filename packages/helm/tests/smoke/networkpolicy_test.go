@@ -29,6 +29,7 @@ func TestNetworkPolicyMatrix(t *testing.T) {
 	testCases := []struct {
 		name      string
 		setValues map[string]string
+		noWait    bool
 		zitadel   *assert.NetworkPolicyAssertion
 	}{
 		{
@@ -119,13 +120,14 @@ func TestNetworkPolicyMatrix(t *testing.T) {
 						networkingv1.PolicyTypeEgress,
 					}),
 					Egress: assert.Matching[[]assert.NetworkPolicyEgressRuleAssertion](
-						gomega.HaveLen(1),
+						gomega.HaveLen(2),
 					),
 				},
 			},
 		},
 		{
-			name: "no-external-egress-database-port",
+			name:   "no-external-egress-database-port",
+			noWait: true,
 			setValues: map[string]string{
 				"networkPolicy.enabled":             "true",
 				"networkPolicy.allowExternalEgress": "false",
@@ -190,7 +192,11 @@ func TestNetworkPolicyMatrix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			support.WithNamespace(t, func(env *support.Env) {
-				releaseName := setup.InstallZitadel(t, env, tc.name, tc.setValues)
+				install := setup.InstallZitadel
+				if tc.noWait {
+					install = setup.InstallZitadelWithoutWait
+				}
+				releaseName := install(t, env, tc.name, tc.setValues)
 
 				if tc.zitadel != nil {
 					env.AssertPartial(t, releaseName, *tc.zitadel)

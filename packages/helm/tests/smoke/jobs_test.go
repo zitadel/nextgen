@@ -1,8 +1,11 @@
 package smoke_test_test
 
 import (
+	"regexp"
+	"strings"
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
 	"github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 
@@ -359,5 +362,28 @@ func TestSetupJobMatrix(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+func TestJobNamesFitTheLimit(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{
+			"migrationMode":         "job",
+			"zitadel.database.host": "db",
+		}},
+		setup.ChartPath(t),
+		strings.Repeat("a", 53),
+		[]string{"templates/job_migrate.yaml", "templates/job_seed.yaml"},
+	)
+
+	names := regexp.MustCompile(`(?m)^  name: (\S+)$`).FindAllStringSubmatch(out, -1)
+
+	g := gomega.NewWithT(t)
+	g.Expect(names).To(gomega.HaveLen(2))
+	for _, name := range names {
+		g.Expect(len(name[1])).To(gomega.BeNumerically("<=", 63))
 	}
 }

@@ -194,6 +194,8 @@ spec:
           {{- if .Values.container.args }}
           args: {{- toYaml .Values.container.args | nindent 12 }}
           {{- end }}
+          {{- else if .Values.container.args }}
+          args: {{- toYaml .Values.container.args | nindent 12 }}
           {{- else }}
           args:
             - server

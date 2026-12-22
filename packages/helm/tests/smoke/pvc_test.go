@@ -20,7 +20,7 @@ func TestPersistentVolumeClaimMatrix(t *testing.T) {
 	}{
 		{
 			name:      "default-keeps-data-on-uninstall",
-			setValues: map[string]string{},
+			setValues: map[string]string{"zitadel.database.host": ""},
 			claim: &assert.PersistentVolumeClaimAssertion{
 				ObjectMeta: assert.ObjectMetaAssertion{
 					Annotations: assert.Matching[map[string]string](
@@ -32,6 +32,7 @@ func TestPersistentVolumeClaimMatrix(t *testing.T) {
 		{
 			name: "annotation-can-be-removed",
 			setValues: map[string]string{
+				"zitadel.database.host":                             "",
 				"persistence.annotations.helm\\.sh/resource-policy": "null",
 			},
 			claim: &assert.PersistentVolumeClaimAssertion{

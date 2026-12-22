@@ -10,6 +10,9 @@
 {{- if and .Values.zitadel.database.password .Values.zitadel.database.dsnRef.name }}
 {{- fail "zitadel.database.password has no effect with zitadel.database.dsnRef: put the password in the connection string Secret" }}
 {{- end }}
+{{- if and .Values.zitadel.database.password (not .Values.zitadel.database.host) }}
+{{- fail "zitadel.database.password needs zitadel.database.host: otherwise set zitadel.database.passwordRef" }}
+{{- end }}
 {{- if ne (empty .Values.zitadel.database.tls.clientCertRef.name) (empty .Values.zitadel.database.tls.clientKeyRef.name) }}
 {{- fail "set zitadel.database.tls.clientCertRef and zitadel.database.tls.clientKeyRef together: a client certificate needs its key" }}
 {{- end }}

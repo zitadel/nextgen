@@ -21,6 +21,10 @@ import (
 
 const pullSecretName = "regcred"
 
+// installTimeout is shorter than the go test timeout, so a failed install is
+// reported, with its logs, before the test run stops.
+const installTimeout = "10m"
+
 // ChartPath returns the absolute path to the Zitadel Helm chart.
 func ChartPath(t *testing.T) string {
 	t.Helper()
@@ -38,6 +42,35 @@ func ChartPath(t *testing.T) string {
 func InstallZitadel(t *testing.T, env *testsupport.Env, testName string, setValues map[string]string) string {
 	t.Helper()
 
+	return install(t, env, testName, setValues, []string{"--install", "--wait", "--timeout", installTimeout})
+}
+
+// InstallZitadelWithoutWait installs the chart like InstallZitadel but does not
+// wait for the pods. Use it for a case that names things which do not exist,
+// such as a Secret or a registry, so only the created objects can be checked.
+//
+// @param t the running test.
+// @param env the test's namespace and clients.
+// @param testName the case name, used in the release name.
+// @param setValues values set on top of the common ones.
+// @return the release name.
+func InstallZitadelWithoutWait(t *testing.T, env *testsupport.Env, testName string, setValues map[string]string) string {
+	t.Helper()
+
+	return install(t, env, testName, setValues, []string{"--install", "--timeout", installTimeout})
+}
+
+// install runs the shared install with the given helm upgrade arguments.
+//
+// @param t the running test.
+// @param env the test's namespace and clients.
+// @param testName the case name, used in the release name.
+// @param setValues values set on top of the common ones.
+// @param upgradeArgs the extra arguments for helm upgrade.
+// @return the release name.
+func install(t *testing.T, env *testsupport.Env, testName string, setValues map[string]string, upgradeArgs []string) string {
+	t.Helper()
+
 	chartPath := ChartPath(t)
 
 	env.Logger.Logf(t, "namespace %q created; installing PostgreSQL…", env.Namespace)
@@ -45,6 +78,9 @@ func InstallZitadel(t *testing.T, env *testsupport.Env, testName string, setValu
 
 	commonSetValues := map[string]string{
 		"zitadel.database.host": fmt.Sprintf("db-postgresql.%s.svc", env.Namespace),
+		// CI builds the server image without the console, and these tests only
+		// need the server to serve.
+		"zitadel.console.enabled": "false",
 	}
 
 	if repo := os.Getenv("TEST_IMAGE_REPOSITORY"); repo != "" {
@@ -72,12 +108,12 @@ func InstallZitadel(t *testing.T, env *testsupport.Env, testName string, setValu
 		KubectlOptions: env.Kube,
 		SetValues:      mergedSetValues,
 		ExtraArgs: map[string][]string{
-			"upgrade": {"--install", "--wait", "--timeout", "30m"},
+			"upgrade": upgradeArgs,
 		},
 	}
 
 	if err := helm.UpgradeE(t, helmOptions, chartPath, releaseName); err != nil {
-		dumpSetupAndInitJobLogs(t, env, releaseName)
+		dumpNamespace(t, env)
 		require.NoError(t, err)
 	}
 
@@ -117,64 +153,32 @@ func createPullSecret(t *testing.T, env *testsupport.Env, server, username, pass
 	env.Logger.Logf(t, "created image pull secret %q for %s", pullSecretName, server)
 }
 
-// dumpSetupAndInitJobLogs writes pod descriptions, container logs, and
-// namespace events for the init and setup jobs to the test log.
-func dumpSetupAndInitJobLogs(t *testing.T, env *testsupport.Env, releaseName string) {
+// dumpNamespace writes every pod's description and container logs, and the
+// namespace events, to the test log. Each test has its own namespace, so no
+// resource name has to be guessed.
+//
+// @param t the running test.
+// @param env the test's namespace and clients.
+func dumpNamespace(t *testing.T, env *testsupport.Env) {
 	namespace := env.Kube.Namespace
-	jobNames := []string{fmt.Sprintf("%s-setup", releaseName), fmt.Sprintf("%s-init", releaseName)}
-
-	for _, jobName := range jobNames {
-		labelSelector := fmt.Sprintf("job-name=%s", jobName)
-		pods := listPods(t, env, labelSelector)
-
-		if len(pods) == 0 {
-			env.Logger.Logf(t, "---- no pods found for job %s ----", jobName)
+	kubectl := func(args ...string) {
+		out, err := k8s.RunKubectlAndGetOutputE(t, env.Kube, args...)
+		if err != nil {
+			env.Logger.Logf(t, "warn: kubectl %v: %v", args, err)
 		}
-
-		for _, pod := range pods {
-			describeOutput, _ := k8s.RunKubectlAndGetOutputE(
-				t, env.Kube,
-				"describe", "pod", pod.Name, "-n", namespace,
-			)
-			env.Logger.Logf(t, "---- describe: pod=%s ----\n%s\n---- end describe ----", pod.Name, describeOutput)
-
-			for _, container := range pod.Spec.Containers {
-				logOutput, _ := k8s.RunKubectlAndGetOutputE(
-					t,
-					env.Kube,
-					"logs",
-					pod.Name, "-n", namespace, "-c", container.Name, "--tail=500",
-				)
-				env.Logger.Logf(t, "---- logs: pod=%s container=%s ----\n%s\n---- end logs ----", pod.Name, container.Name, logOutput)
-			}
-			for _, initContainer := range pod.Spec.InitContainers {
-				logOutput, _ := k8s.RunKubectlAndGetOutputE(
-					t,
-					env.Kube,
-					"logs",
-					pod.Name, "-n", namespace, "-c", initContainer.Name, "--tail=500",
-				)
-				env.Logger.Logf(t, "---- logs: pod=%s initContainer=%s ----\n%s\n---- end logs ----", pod.Name, initContainer.Name, logOutput)
-			}
-		}
+		env.Logger.Logf(t, "---- kubectl %v ----\n%s\n---- end ----", args, out)
 	}
 
-	eventsOutput, _ := k8s.RunKubectlAndGetOutputE(
-		t, env.Kube,
-		"get", "events", "-n", namespace, "--sort-by=.lastTimestamp",
-	)
-	env.Logger.Logf(t, "---- events: namespace=%s ----\n%s\n---- end events ----", namespace, eventsOutput)
-}
-
-// listPods returns pods matching the given label selector, or nil on error.
-func listPods(t *testing.T, env *testsupport.Env, labelSelector string) []corev1.Pod {
-	podList, err := env.Client.CoreV1().Pods(env.Kube.Namespace).List(
-		env.Ctx,
-		metav1.ListOptions{LabelSelector: labelSelector},
-	)
+	pods, err := env.Client.CoreV1().Pods(namespace).List(env.Ctx, metav1.ListOptions{})
 	if err != nil {
-		env.Logger.Logf(t, "warn: list pods selector=%q: %v", labelSelector, err)
-		return nil
+		env.Logger.Logf(t, "warn: list pods: %v", err)
+		pods = &corev1.PodList{}
 	}
-	return podList.Items
+
+	for _, pod := range pods.Items {
+		kubectl("describe", "pod", pod.Name, "-n", namespace)
+		kubectl("logs", pod.Name, "-n", namespace, "--all-containers", "--prefix", "--tail=500")
+	}
+
+	kubectl("get", "events", "-n", namespace, "--sort-by=.lastTimestamp")
 }

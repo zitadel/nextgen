@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "zitadel.fullname" . }}-seed
+  name: {{ include "zitadel.fullname" . | trunc 58 | trimSuffix "-" }}-seed
   namespace: {{ (include "zitadel.namespace" $) }}
   labels:
     {{- include "zitadel.seed.labels" . | nindent 4 }}

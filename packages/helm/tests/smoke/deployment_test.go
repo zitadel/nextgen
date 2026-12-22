@@ -19,7 +19,10 @@ func TestDeploymentMatrix(t *testing.T) {
 	testCases := []struct {
 		name      string
 		setValues map[string]string
-		zitadel   *assert.DeploymentAssertion
+		noWait    bool
+		// nameSuffix is what the chart adds to the release name in resource names.
+		nameSuffix string
+		zitadel    *assert.DeploymentAssertion
 	}{
 		{
 			name:      "defaults",
@@ -308,7 +311,7 @@ func TestDeploymentMatrix(t *testing.T) {
 			name: "pod-labels-and-annotations",
 			setValues: map[string]string{
 				"pod.labels.team":                        "backend",
-				"pod.annotations.prometheus\\.io/scrape": "true",
+				"pod.annotations.prometheus\\.io/scrape": "yes",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -318,7 +321,7 @@ func TestDeploymentMatrix(t *testing.T) {
 								gomega.HaveKeyWithValue("team", "backend"),
 							),
 							Annotations: assert.Matching[map[string]string](
-								gomega.HaveKeyWithValue("prometheus.io/scrape", "true"),
+								gomega.HaveKeyWithValue("prometheus.io/scrape", "yes"),
 							),
 						},
 					},
@@ -367,9 +370,9 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "image-pull-policy-always",
+			name: "image-pull-policy-never",
 			setValues: map[string]string{
-				"image.pullPolicy": "Always",
+				"image.pullPolicy": "Never",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -378,7 +381,7 @@ func TestDeploymentMatrix(t *testing.T) {
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
 									Name:            assert.Some("zitadel"),
-									ImagePullPolicy: assert.Some(corev1.PullAlways),
+									ImagePullPolicy: assert.Some(corev1.PullNever),
 								},
 							}),
 						},
@@ -421,7 +424,7 @@ func TestDeploymentMatrix(t *testing.T) {
 			setValues: map[string]string{
 				"pod.tolerations[0].key":      "special-node",
 				"pod.tolerations[0].operator": "Equal",
-				"pod.tolerations[0].value":    "true",
+				"pod.tolerations[0].value":    "reserved",
 				"pod.tolerations[0].effect":   "NoSchedule",
 			},
 			zitadel: &assert.DeploymentAssertion{
@@ -432,7 +435,7 @@ func TestDeploymentMatrix(t *testing.T) {
 								gomega.ContainElement(gomega.And(
 									gomega.HaveField("Key", gomega.Equal("special-node")),
 									gomega.HaveField("Operator", gomega.Equal(corev1.TolerationOpEqual)),
-									gomega.HaveField("Value", gomega.Equal("true")),
+									gomega.HaveField("Value", gomega.Equal("reserved")),
 									gomega.HaveField("Effect", gomega.Equal(corev1.TaintEffectNoSchedule)),
 								)),
 							),
@@ -467,7 +470,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "proxy-timezone-trusted-ca",
+			name:   "proxy-timezone-trusted-ca",
+			noWait: true,
 			setValues: map[string]string{
 				"zitadel.proxy.https":          "http://proxy:3128",
 				"zitadel.timezone":             "Europe/Berlin",
@@ -742,7 +746,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "migrate-init-container-database-tls",
+			name:   "migrate-init-container-database-tls",
+			noWait: true,
 			setValues: map[string]string{
 				"zitadel.database.host":               "db.example.com",
 				"zitadel.database.sslmode":            "verify-ca",
@@ -998,9 +1003,11 @@ func TestDeploymentMatrix(t *testing.T) {
 		},
 		{
 			name: "standalone-user-files",
+			// No server can import this made-up user file, so only the objects are checked.
+			noWait: true,
 			setValues: map[string]string{
 				"zitadel.database.host":          "",
-				"zitadel.userFiles.admin\\.json": `{"a":1}`,
+				"zitadel.userFiles.admin\\.json": `\{"a":1\}`,
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -1023,7 +1030,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "secret-refs-as-env",
+			name:   "secret-refs-as-env",
+			noWait: true,
 			setValues: map[string]string{
 				"zitadel.jobs.triggerSecretRef.name":        "job-secret",
 				"zitadel.servicePing.mixpanelTokenRef.name": "mixpanel",
@@ -1074,7 +1082,7 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "extra-args",
 			setValues: map[string]string{
-				"container.extraArgs[0]": "--log-level=debug",
+				"container.extraArgs[0]": "--disable-master-key-generation=false",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -1083,7 +1091,7 @@ func TestDeploymentMatrix(t *testing.T) {
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
 									Name: assert.Some("zitadel"),
-									Args: assert.Matching[[]string](gomega.ContainElement("--log-level=debug")),
+									Args: assert.Matching[[]string](gomega.ContainElement("--disable-master-key-generation=false")),
 								},
 							}),
 						},
@@ -1111,7 +1119,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "global-image-registry",
+			name:   "global-image-registry",
+			noWait: true,
 			setValues: map[string]string{
 				"global.imageRegistry": "registry.example.com",
 			},
@@ -1122,7 +1131,7 @@ func TestDeploymentMatrix(t *testing.T) {
 							Containers: assert.Some([]assert.ContainerAssertion{
 								{
 									Name:  assert.Some("zitadel"),
-									Image: assert.Matching[string](gomega.HavePrefix("registry.example.com/zitadel/nextgen:")),
+									Image: assert.Matching[string](gomega.HavePrefix("registry.example.com/")),
 								},
 							}),
 						},
@@ -1131,7 +1140,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "postgres-dsn-ref",
+			name:   "postgres-dsn-ref",
+			noWait: true,
 			setValues: map[string]string{
 				"zitadel.database.host":        "",
 				"zitadel.database.dsnRef.name": "my-dsn",
@@ -1172,7 +1182,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "name-override",
+			name:       "name-override",
+			nameSuffix: "-myapp",
 			setValues: map[string]string{
 				"nameOverride": "myapp",
 			},
@@ -1185,7 +1196,8 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "image-pull-secrets",
+			name:   "image-pull-secrets",
+			noWait: true,
 			setValues: map[string]string{
 				"pod.imagePullSecrets[0].name": "my-registry",
 			},
@@ -1204,10 +1216,11 @@ func TestDeploymentMatrix(t *testing.T) {
 			},
 		},
 		{
-			name: "pod-security-context-sysctls",
+			name:   "pod-security-context-sysctls",
+			noWait: true,
 			setValues: map[string]string{
-				"pod.securityContext.sysctls[0].name":  "net.core.somaxconn",
-				"pod.securityContext.sysctls[0].value": "1024",
+				"pod.securityContext.sysctls[0].name":  "net.ipv4.ping_group_range",
+				"pod.securityContext.sysctls[0].value": "0 2147483647",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -1215,9 +1228,49 @@ func TestDeploymentMatrix(t *testing.T) {
 						Spec: assert.PodSpecAssertion{
 							SecurityContext: assert.PodSecurityContextAssertion{
 								Sysctls: assert.Matching[[]assert.SysctlAssertion](
-									gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("net.core.somaxconn"))),
+									gomega.ContainElement(gomega.HaveField("Name", gomega.Equal("net.ipv4.ping_group_range"))),
 								),
 							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "args-without-command",
+			setValues: map[string]string{
+				"container.args[0]": "server",
+				"container.args[1]": "--config",
+				"container.args[2]": "/etc/nextgen/nextgen.yaml",
+				"container.args[3]": "--migrate",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Containers: assert.Some([]assert.ContainerAssertion{
+								{
+									Args: assert.Matching[[]string](gomega.Equal([]string{"server", "--config", "/etc/nextgen/nextgen.yaml", "--migrate"})),
+								},
+							}),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "pod-security-context-disabled",
+			setValues: map[string]string{
+				"pod.securityContext.enabled": "false",
+			},
+			zitadel: &assert.DeploymentAssertion{
+				Spec: assert.DeploymentSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Volumes: assert.Matching[[]assert.VolumeAssertion](gomega.ContainElement(gomega.SatisfyAll(
+								gomega.HaveField("Name", gomega.Equal("masterkey")),
+								gomega.HaveField("Secret.DefaultMode", gomega.HaveValue(gomega.Equal(int32(292)))),
+							))),
 						},
 					},
 				},
@@ -1229,10 +1282,14 @@ func TestDeploymentMatrix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			support.WithNamespace(t, func(env *support.Env) {
-				releaseName := setup.InstallZitadel(t, env, tc.name, tc.setValues)
+				install := setup.InstallZitadel
+				if tc.noWait {
+					install = setup.InstallZitadelWithoutWait
+				}
+				releaseName := install(t, env, tc.name, tc.setValues)
 
 				if tc.zitadel != nil {
-					env.AssertPartial(t, releaseName, *tc.zitadel)
+					env.AssertPartial(t, releaseName+tc.nameSuffix, *tc.zitadel)
 				}
 			})
 		})

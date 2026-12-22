@@ -29,6 +29,13 @@ func TestConfigMapRefusals(t *testing.T) {
 			message: "zitadel.database.password has no effect with zitadel.database.dsnRef",
 		},
 		{
+			name: "password-without-host",
+			setValues: map[string]string{
+				"zitadel.database.password": "pw",
+			},
+			message: "zitadel.database.password needs zitadel.database.host",
+		},
+		{
 			name: "client-cert-without-key",
 			setValues: map[string]string{
 				"zitadel.database.host":                   "db",
@@ -312,6 +319,32 @@ func TestImmutableObjectNames(t *testing.T) {
 			g.Expect(again).To(gomega.Equal(first))
 			g.Expect(second).To(gomega.HavePrefix(tc.prefix))
 			g.Expect(second).NotTo(gomega.Equal(first))
+		})
+	}
+}
+
+func TestKeyFilesAreReadableWithoutFsGroup(t *testing.T) {
+	t.Parallel()
+
+	for enabled, mode := range map[string]string{"true": "mode: 256", "false": "mode: 292"} {
+		t.Run(enabled, func(t *testing.T) {
+			t.Parallel()
+
+			out := helm.RenderTemplate(
+				t,
+				&helm.Options{SetValues: map[string]string{
+					"pod.securityContext.enabled":             enabled,
+					"zitadel.database.host":                   "db",
+					"zitadel.database.sslmode":                "require",
+					"zitadel.database.tls.clientCertRef.name": "certs",
+					"zitadel.database.tls.clientKeyRef.name":  "certs",
+				}},
+				setup.ChartPath(t),
+				"keys",
+				[]string{"templates/deployment.yaml"},
+			)
+
+			gomega.NewWithT(t).Expect(out).To(gomega.MatchRegexp(`path: tls\.key\s+` + mode))
 		})
 	}
 }
