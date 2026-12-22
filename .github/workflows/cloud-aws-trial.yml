@@ -53,10 +53,8 @@ jobs:
         working-directory: deploy/cloud/aws
         run: |
           tofu fmt -check
-          tofu init -input=false -backend=false
+          tofu init -input=false -backend=false -lockfile=readonly
           tofu validate
-          tofu providers lock -platform=linux_arm64 -platform=linux_amd64 -platform=darwin_arm64
-          cat .terraform.lock.hcl
 
       - name: Build what the images hold
         uses: ./.github/actions/cloud-images

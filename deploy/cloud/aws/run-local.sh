@@ -6,8 +6,7 @@
 #   SERVER_IMAGE=... CLOUD_FUNCTIONS_IMAGE=... DOCS_IMAGE=... WEBSITE_IMAGE=... \
 #     ADMIN_PASSWORD=... deploy/cloud/aws/run-local.sh
 #
-# Needs Docker on Linux and the workspace's node dependencies. The containers
-# are named trial-*.
+# Needs Docker on Linux and Node. The containers are named trial-*.
 set -euo pipefail
 umask 077
 
@@ -21,7 +20,17 @@ docker run -d --name trial-postgres --network host \
 until docker exec trial-postgres pg_isready -q -h 127.0.0.1; do sleep 1; done
 
 # The server's secrets, as database.tf makes them.
-node "$here/../../../apps/cloud/admin-document.mjs" --email admin@zitadel.com --out "$out" >/dev/null
+node --input-type=module - "$here/../../../packages/config/bootstrap-user.mjs" >"$out/admin-user.json" <<'EOF'
+const { bootstrapUserDocument } = await import(process.argv[2]);
+const admin = bootstrapUserDocument({
+  project_id: "proj_platform",
+  schema_url: "https://zitadel.com/schemas/v1/default-human-user.json",
+  user_id: "user_platformadmin",
+  email: "admin@zitadel.com",
+  password: process.env.ADMIN_PASSWORD,
+});
+console.log(JSON.stringify(admin));
+EOF
 database=postgres://postgres:local@127.0.0.1:5432/postgres?sslmode=disable
 key="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
 cat >"$out/secrets" <<EOF
