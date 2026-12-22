@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
@@ -124,6 +126,31 @@ func unique(prefix string) string {
 	return prefix + " " + time.Now().Format("150405.000000000")
 }
 
+// callTool calls a tool of server's MCP endpoint as an MCP client holding
+// bearer does.
+func callTool(t *testing.T, server *httptest.Server, bearer, tool string, arguments map[string]any) *sdk.CallToolResult {
+	t.Helper()
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   server.URL + mcp.Path,
+		HTTPClient: &http.Client{Transport: bearerTransport(bearer)},
+	}, nil)
+	require.NoError(t, err)
+	defer session.Close()
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: tool, Arguments: arguments})
+	require.NoError(t, err)
+	return result
+}
+
+// bearerTransport sends its token with every request.
+type bearerTransport string
+
+func (token bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(token))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
 // ADR 103 §11: a project is created in a cell and held on the platform. An
 // anonymous create stays in the cell the client reached, unclaimed, and is
 // claimed later; a person's create goes to the residency they name, or their
@@ -156,6 +183,24 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		"NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED": "true",
 	})
 	ada := signUp(t, platform)
+	// A redirected create is checked as answered: these two servers have no
+	// router before them that would route the request it repeats.
+	for _, server := range []*httptest.Server{platformServer, us1Server} {
+		server.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	projectsOf := func(t *testing.T, server *app, name string) []*domain.Project {
+		t.Helper()
+		projects, err := server.db.Statements().ListProjects(ctx, &database.ListOptions[domain.ProjectField]{
+			Filter: database.Equal(database.Col(domain.ProjectFieldName), name),
+			Pagination: database.Page[domain.ProjectField]{
+				OrderBy: database.OrderBy[domain.ProjectField]{
+					Columns: []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
+				},
+			},
+		})
+		require.NoError(t, err)
+		return projects.Items
+	}
 
 	create := func(t *testing.T, server *httptest.Server, bearer, query string) answer {
 		t.Helper()
@@ -254,10 +299,14 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 
 	t.Run("a person's create without a residency goes to their team's default", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
-		got := create(t, us1Server, token, "")
-		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
-		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "eu1"}, got.misdirectedTo(),
+		name := unique("redirected")
+		got := call(t, us1Server, http.MethodPost, "/api/v1/projects?trace=1", token, `{"name":"`+name+`","seed_defaults":false}`)
+		assert.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=eu1&trace=1", got.location,
 			"a team that names none has the built-in cell")
+		assert.Empty(t, projectsOf(t, us1, name), "nothing is created before the redirect")
+		got = call(t, us1Server, http.MethodPost, got.location, token, `{"name":"`+name+`","seed_defaults":false}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, "the request it repeats is never redirected again")
 		got = create(t, platformServer, token, "")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
@@ -275,16 +324,82 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		// while; a new token is asked about afresh.
 		token, _ = ada.pat(t, platform)
 		got = create(t, platformServer, token, "")
-		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
-		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, got.misdirectedTo())
+		assert.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=us1", got.location)
 		got = create(t, us1Server, token, "")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
 		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
 
+		// An MCP tool calls the API of the server it is on, where no redirect
+		// can be followed: the answer says so, and what it says holds.
+		name = unique("a tool's project")
+		result := callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name}})
+		assert.True(t, result.IsError)
+		said, _ := result.StructuredContent.(map[string]any)
+		assert.Equal(t, "us1", said["residency"], said)
+		assert.Equal(t, "/api/v1/projects?residency=us1", said["location"], said)
+		assert.Contains(t, said["message"], "Nothing was created", said)
+		assert.Empty(t, projectsOf(t, platform, name))
+		assert.Empty(t, projectsOf(t, us1, name))
+		result = callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name}, "residency": "us1"})
+		assert.True(t, result.IsError)
+		said, _ = result.StructuredContent.(map[string]any)
+		assert.Equal(t, json.Number("421"), said["status"], "naming the residency creates nothing here either: %v", said)
+		assert.Empty(t, projectsOf(t, platform, name))
+
 		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
 		require.Equal(t, http.StatusOK, set.status, set.body)
 		assert.Nil(t, set.body["default_residency"])
+	})
+
+	t.Run("a create that names a team goes to that team's default, refused first when the team is", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		// The creator of a platform team is its first admin.
+		made := withCookie(t, platformServer, http.MethodPost, "/api/v1/platform/teams", ada.cookie, `{"name":"`+unique("US Admins")+`"}`)
+		require.Equal(t, http.StatusCreated, made.status, made.body)
+		team := made.body["id"].(string)
+		set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+team, token, `{"default_residency":"us1"}`)
+		require.Equal(t, http.StatusOK, set.status, set.body)
+		inTeam := func(server *httptest.Server, bearer, path, name, teamID string) answer {
+			return call(t, server, http.MethodPost, path, bearer, `{"name":"`+name+`","seed_defaults":false,"team_id":"`+teamID+`"}`)
+		}
+
+		token, _ = ada.pat(t, platform)
+		name := unique("for a team")
+		got := inTeam(platformServer, token, "/api/v1/projects", name, team)
+		require.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=us1", got.location, "the team's default, not the personal team's eu1")
+		assert.Empty(t, projectsOf(t, platform, name), "nothing is created before the redirect")
+
+		got = inTeam(us1Server, token, got.location, name, team)
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, team, got.body["team_id"])
+		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
+
+		// The MCP endpoint reads the team's default too.
+		name = unique("a tool's team project")
+		result := callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name, "team_id": team}})
+		assert.True(t, result.IsError)
+		said, _ := result.StructuredContent.(map[string]any)
+		assert.Equal(t, "us1", said["residency"], said)
+		assert.Empty(t, projectsOf(t, platform, name))
+
+		// us1 is not the personal team's default, so a redirect would hide
+		// the refusal.
+		got = inTeam(us1Server, token, "/api/v1/projects", unique("refused"), "team_unknown")
+		assert.Equal(t, http.StatusNotFound, got.status, got.body)
+		assert.Equal(t, domain.ErrTeamNotFound().Code, got.body["code"])
+
+		grace := signUp(t, platform)
+		joined := withCookie(t, platformServer, http.MethodPost, "/api/v1/platform/teams/"+team+"/memberships", ada.cookie, `{"user_id":"`+grace.userID+`"}`)
+		require.Equal(t, http.StatusCreated, joined.status, joined.body)
+		role := withCookie(t, platformServer, http.MethodPut, "/api/v1/platform/teams/"+team+"/memberships/"+grace.userID+"/role", ada.cookie, `{"role":"viewer"}`)
+		require.Equal(t, http.StatusOK, role.status, role.body)
+		token, _ = grace.pat(t, platform)
+		got = inTeam(platformServer, token, "/api/v1/projects", unique("refused"), team)
+		assert.Equal(t, http.StatusForbidden, got.status, got.body)
+		assert.Equal(t, domain.ErrTeamAdminRequired().Code, got.body["code"])
 	})
 
 	t.Run("a project's search is served by its cell at the project's path", func(t *testing.T) {
@@ -432,16 +547,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		name := unique("refused")
 		got = call(t, us1Server, http.MethodPost, "/api/v1/projects?residency=us1", token, `{"name":"`+name+`","seed_defaults":false}`)
 		assert.Equal(t, http.StatusUnauthorized, got.status, got.body)
-		projects, err := us1.db.Statements().ListProjects(ctx, &database.ListOptions[domain.ProjectField]{
-			Filter: database.Equal(database.Col(domain.ProjectFieldName), name),
-			Pagination: database.Page[domain.ProjectField]{
-				OrderBy: database.OrderBy[domain.ProjectField]{
-					Columns: []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
-				},
-			},
-		})
-		require.NoError(t, err)
-		assert.Empty(t, projects.Items, "the project was not kept")
+		assert.Empty(t, projectsOf(t, us1, name), "the project was not kept")
 	})
 
 	// notClaimedThere is the person's project the platform could not be

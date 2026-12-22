@@ -129,9 +129,9 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 
 // The router cannot know a person's team default (it routes a create by its
 // query and the client's region alone, deploy/cells/README.md rule 6), so a
-// signed-in create that names no residency reaches eu1, which answers 421
-// naming the team's default; the client resends there. The console hands
-// the CLI the default as `--residency` instead (PR 10).
+// signed-in create that names no residency reaches eu1, which redirects it
+// (307) to the same path with the team's default as `?residency=`; the router
+// sends that to us1.
 test.describe("a signed-in create without a residency ends in the team's default cell, us1", () => {
   test.beforeAll(async () => {
     const team = expectStatus(
@@ -141,21 +141,83 @@ test.describe("a signed-in create without a residency ends in the team's default
     expect(team.body.default_residency, `the bootstrap's default: ${team.describe}`).toBe("us1");
   });
 
-  test("an API client follows the 421 to the cell it names", async () => {
+  test("an API client is redirected to the cell", async () => {
     const body = { name: unique("e2e default") };
     const first = await call(stack.router, "POST", "/api/v1/projects", { bearer: pat, body });
-    expect(first.status, first.describe).toBe(421);
-    expect(first.body.code, first.describe).toBe("cell.misdirected");
-    const cell = misdirectedTo(first)?.cell_id;
-    expect(cell, first.describe).toBe("us1");
+    expect(first.status, first.describe).toBe(307);
+    const location = first.headers.get("location") ?? "";
+    expect(location, first.describe).toBe("/api/v1/projects?residency=us1");
 
-    const resent = expectStatus(
-      await call(stack.router, "POST", `/api/v1/projects?residency=${cell}`, { bearer: pat, body }),
+    const followed = expectStatus(
+      await call(stack.router, "POST", location, { bearer: pat, body }),
       201,
     );
-    expect(resent.body.id, resent.describe).toMatch(/^proj_us1_/);
-    expect(resent.body.claimed, resent.describe).toBe(true);
-    expect(resent.body.team_id, resent.describe).toBe(rootTeam);
+    expect(followed.body.id, followed.describe).toMatch(/^proj_us1_/);
+    expect(followed.body.claimed, followed.describe).toBe(true);
+    expect(followed.body.team_id, followed.describe).toBe(rootTeam);
+  });
+
+  // The endpoint calls the API in its own process, on the platform, so a tool
+  // follows no redirect and reaches no other cell.
+  test("createProject over MCP creates nothing and says where the project belongs", async () => {
+    const name = unique("e2e mcp default");
+    const createProject = async (args: Record<string, unknown>) => {
+      const answer = expectStatus(
+        await call(stack.router, "POST", "/api/v1/mcp", {
+          bearer: pat,
+          headers: { accept: "application/json, text/event-stream" },
+          body: {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "createProject", arguments: { body: { name }, ...args } },
+          },
+        }),
+        200,
+      );
+      return answer.body.result;
+    };
+
+    const answered = await createProject({});
+    expect(answered).toMatchObject({
+      isError: true,
+      structuredContent: {
+        status: 307,
+        residency: "us1",
+        location: "/api/v1/projects?residency=us1",
+        message: expect.stringContaining("Nothing was created"),
+      },
+    });
+    // What the answer says of a second call here holds.
+    const named = await createProject({ residency: "us1" });
+    expect(named).toMatchObject({ isError: true, structuredContent: { status: 421 } });
+
+    const mine = expectStatus(
+      await call(stack.router, "GET", "/api/v1/platform/users/me/projects", { session: root }),
+      200,
+    );
+    const names = mine.body.projects.map((project: { name: string }) => project.name);
+    expect(names, "neither call created it").not.toContain(name);
+  });
+
+  test("the CLI follows the redirect without --residency", async () => {
+    const envelope = await zitadel(
+      [
+        "project",
+        "create",
+        "--server",
+        stack.router,
+        "--name",
+        unique("e2e cli default"),
+        "--origin",
+        APP_ORIGIN,
+      ],
+      { ZITADEL_TOKEN: pat },
+    );
+    expect(envelope.status, envelope.transcript).toBe("ok");
+    expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
+    expect(envelope.data.region, envelope.transcript).toBe("us1");
+    expect(envelope.data.team_id, envelope.transcript).toBe(rootTeam);
   });
 
   test("the CLI creates in the residency the console's command names", async () => {
@@ -179,6 +241,73 @@ test.describe("a signed-in create without a residency ends in the team's default
     expect(envelope.data.region, envelope.transcript).toBe("us1");
     expect(envelope.data.team_id, envelope.transcript).toBe(rootTeam);
   });
+});
+
+test("the CLI creates a team's project in that team's default cell, us1, without --residency", async () => {
+  const name = unique("US Admins");
+  const team = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
+    201,
+  ).body.id;
+  // The root is a platform admin, whom creating a team does not make a member.
+  const { id: rootUser } = expectStatus(
+    await call(stack.router, "GET", "/api/v1/platform/users/me", { session: root }),
+    200,
+  ).body;
+  expectStatus(
+    await call(stack.router, "POST", `/api/v1/platform/teams/${team}/memberships`, {
+      session: root,
+      body: { user_id: rootUser },
+    }),
+    201,
+  );
+  expectStatus(
+    await call(stack.router, "PUT", `/api/v1/platform/teams/${team}/memberships/${rootUser}/role`, {
+      session: root,
+      body: { role: "admin" },
+    }),
+    200,
+  );
+  expectStatus(
+    await call(stack.router, "PATCH", `/api/v1/platform/teams/${team}`, {
+      session: root,
+      body: { default_residency: "us1" },
+    }),
+    200,
+  );
+  // A token of its own: a cell may keep its answer about the root's PAT from
+  // before the team existed (ANSWER_FOR_MS).
+  const { body: minted } = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/users/me/personal_access_tokens", {
+      session: root,
+      body: {
+        name: unique("e2e team"),
+        scopes: ["project.write", "team.read"],
+        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+    }),
+    201,
+  );
+
+  const envelope = await zitadel(
+    [
+      "project",
+      "create",
+      "--server",
+      stack.router,
+      "--team",
+      name,
+      "--name",
+      unique("e2e cli team"),
+      "--origin",
+      APP_ORIGIN,
+    ],
+    { ZITADEL_TOKEN: minted.token },
+  );
+  expect(envelope.status, envelope.transcript).toBe("ok");
+  expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
+  expect(envelope.data.region, envelope.transcript).toBe("us1");
+  expect(envelope.data.team_id, envelope.transcript).toBe(team);
 });
 
 test("one session and one personal access token work in both cells through the router", async () => {

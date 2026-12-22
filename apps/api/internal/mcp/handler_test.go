@@ -58,6 +58,8 @@ type fakeAPI struct {
 	sent   []sentRequest
 	status int
 	body   string
+	// location is the Location header it answers with, none when empty.
+	location string
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +74,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	})
 	f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
+	if f.location != "" {
+		w.Header().Set("Location", f.location)
+	}
 	w.WriteHeader(f.status)
 	_, _ = io.WriteString(w, f.body)
 }
@@ -687,6 +692,32 @@ func TestToolCallAnswersARefusedRequestAsAnErrorResult(t *testing.T) {
 	assert.True(t, result.IsError)
 	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, textOf(t, result))
 	assert.JSONEq(t, `{"status":404,"error":{"code":"user.not_found","message":"Gone."}}`, structuredOf(t, result))
+}
+
+// The API redirects a createProject to the cell of the team's default
+// residency (ADR 103 §11), which a call made in this process cannot reach.
+func TestToolCallSaysWhereARedirectedCreateBelongs(t *testing.T) {
+	t.Parallel()
+	const location = apiPrefix + "/projects?residency=us1"
+	api := &fakeAPI{status: http.StatusTemporaryRedirect, location: location}
+	session := newEndpoint(t, everyScope, api).connectWith(t, &person{}, platformPerson)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name:      "createProject",
+		Arguments: map[string]any{"body": map[string]any{"name": "Acme"}},
+	})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Len(t, api.requests(), 1, "the redirect is not followed")
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(textOf(t, result)), &got))
+	assert.EqualValues(t, http.StatusTemporaryRedirect, got["status"])
+	assert.Equal(t, "us1", got["residency"])
+	assert.Equal(t, location, got["location"])
+	assert.Contains(t, got["message"], "Nothing was created")
+	assert.Contains(t, got["message"], "again here with residency us1 is refused")
+	assert.Contains(t, got["hint"], "zitadel project create")
 }
 
 // An answer that is a JSON object is the result's structuredContent too, so

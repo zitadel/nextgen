@@ -834,14 +834,18 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// platform credential over the signed contract (ADR 103 §3); its
 	// authority is set once the platform it asks is built.
 	cellSecurity := securityHandler
-	if cfg.Role == RoleAll || cfg.Role == RolePlatform {
-		// This server holds the platform's rows, so it answers ADR 103 §3's
-		// question about every platform credential itself: the person, and
-		// what they hold on the path's project, which the resolver's checks
-		// read.
+	// A server that holds the platform's rows answers ADR 103 §3's question
+	// about every platform credential itself: the person, and what they hold
+	// on the path's project, which the resolver's checks read.
+	var platformAuthority *api.LocalPlatformAuthority
+	if cfg.Role == RoleAll {
 		securityHandler.WithLocalPlatformAuthority(serviceDBPool)
 	}
 	if cfg.Role == RolePlatform {
+		// The platform also says where a person creates a project, to its
+		// cells and to this side's own createProject, the MCP endpoint's.
+		platformAuthority = api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement(cfg.Cell.ID)
+		securityHandler.WithPlatformAuthority(platformAuthority)
 		cellSecurity = api.NewSecurityHandler(tokenService).WithPlatformProject(platformProjectID)
 	}
 	// Personal access tokens belong to the people of the reserved platform
@@ -1040,7 +1044,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	cellCalls := service.NewCellCallService(serviceDBPool, platformProjectID, cfg.Cell.ID)
 	if cfg.Role == RolePlatform {
 		mounts = append(mounts, mountCellCalls(cphttp.PlatformConfig{
-			Authority: api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement(cfg.Cell.ID),
+			Authority: platformAuthority,
 			Enroller:  cells,
 			Verifier:  &assertion.Verifier{Store: cells},
 			Cells:     cellCalls,

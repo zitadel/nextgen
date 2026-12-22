@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,9 +16,9 @@ import (
 )
 
 // ADR 103 §11: a cell creates a person's project only when its residency,
-// named or their team's default, is the cell's own; another cell's is 421
-// naming it, and one the platform does not offer (a draining cell included)
-// is 400.
+// named or their team's default, is the cell's own. Another cell's is 421
+// naming it when named, and a redirect there when it is the default; one the
+// platform does not offer (a draining cell included) is 400.
 func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 	t.Parallel()
 	us1 := CellPlacement{Self: "us1"}
@@ -29,7 +31,9 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 		residency string
 		named     bool
 		wantCell  string
-		wantCode  string
+		// wantElsewhere is the cell the create is redirected to.
+		wantElsewhere string
+		wantCode      string
 		// wantNamed is what the refusal names, "eu1, us1" when empty.
 		wantNamed string
 	}{
@@ -37,7 +41,7 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 		{name: "named, another cell", answer: answer("us1"), residency: "eu1", named: true, wantCell: "eu1"},
 		{name: "named, no cell the platform offers", answer: answer("us1"), residency: "ap1", named: true, wantCode: domain.ErrProjectResidencyUnknown().Code},
 		{name: "the team's default, this cell", answer: answer("us1")},
-		{name: "the team's default, another cell", answer: answer("eu1"), wantCell: "eu1"},
+		{name: "the team's default, another cell", answer: answer("eu1"), wantElsewhere: "eu1"},
 		{
 			name:      "the team's default, a cell that takes no new projects",
 			answer:    &cell.Answer{Principal: cell.Principal{DefaultResidency: "us1"}, Residencies: []string{"eu1"}},
@@ -64,6 +68,8 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 				de, ok := err.(domain.Error)
 				require.True(t, ok)
 				assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: tt.wantCell}, de.Details)
+			case tt.wantElsewhere != "":
+				assert.Equal(t, createElsewhere{cell: tt.wantElsewhere}, err)
 			case tt.wantCode != "":
 				de, ok := err.(domain.Error)
 				require.True(t, ok, "%v", err)
@@ -84,7 +90,7 @@ func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
 // default residency (the platform answers it already resolved, the built-in
 // cell for a team that names none), a named residency wins over it, and a
 // team the person may not have hold the project is refused as the platform
-// would refuse it, before the cell creates anything.
+// would refuse it, before the cell creates anything or redirects.
 func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
 	t.Parallel()
 	us1 := CellPlacement{Self: "us1"}
@@ -103,11 +109,12 @@ func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
 		name      string
 		teamID    string
 		residency string
-		wantCell  string
-		wantErr   error
+		// wantElsewhere is the cell the create is redirected to.
+		wantElsewhere string
+		wantErr       error
 	}{
 		{name: "the team's default, this cell, though the personal team's is another", teamID: "team_us_admins"},
-		{name: "the team's default, another cell", teamID: "team_eu", wantCell: "eu1"},
+		{name: "the team's default, another cell", teamID: "team_eu", wantElsewhere: "eu1"},
 		{name: "a named residency wins over the team's default", teamID: "team_eu", residency: "us1"},
 		{name: "a team the person belongs to without admin", teamID: "team_member", wantErr: domain.ErrTeamAdminRequired()},
 		{name: "a team the person cannot see", teamID: "team_other", wantErr: domain.ErrTeamNotFound()},
@@ -120,15 +127,28 @@ func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
 			switch {
 			case tt.wantErr != nil:
 				assert.ErrorIs(t, err, tt.wantErr)
-			case tt.wantCell != "":
-				require.ErrorIs(t, err, domain.ErrCellMisdirected())
-				de, ok := err.(domain.Error)
-				require.True(t, ok)
-				assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: tt.wantCell}, de.Details)
+			case tt.wantElsewhere != "":
+				assert.Equal(t, createElsewhere{cell: tt.wantElsewhere}, err)
 			default:
 				assert.NoError(t, err)
 			}
 		})
+	}
+}
+
+// The redirect of a create repeats its request, with the residency named: its
+// path under the API's prefix, no host, and the rest of its query.
+func TestARedirectedCreateKeepsItsQuery(t *testing.T) {
+	t.Parallel()
+	for query, want := range map[string]string{
+		"":                        "/api/v1/projects?residency=us1",
+		"?trace=a%26b&trace=c%20": "/api/v1/projects?residency=us1&trace=a%26b&trace=c+",
+	} {
+		var location string
+		withCreateQuery(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			location = createElsewhereResponse(r.Context(), "us1").Location
+		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/projects"+query, nil))
+		assert.Equal(t, want, location)
 	}
 }
 
