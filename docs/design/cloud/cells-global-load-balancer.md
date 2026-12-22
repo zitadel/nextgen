@@ -257,16 +257,16 @@ creates billable resources.
 
 1. `tofu apply` in `cells-trial/` with `cells.json` = platform + `us1`
    (`us-east4`).
-2. Create `us1` on the platform, store its join token in its secret, and
-   deploy both services.
+2. Deploy the platform, add `us1` on it from a platform admin's console
+   session, store its join token in its secret, and deploy `us1`.
 3. Run `pnpm e2e:cells` with `CELLS_URL` pointed at the load balancer.
-4. **Add `ap1`** (`asia-southeast1`): one list entry, `tofu apply`,
-   `zitadel platform cell` create, and deploy. Then run the e2e against ap1
-   too. This is the experiment: count the steps and the files touched.
+4. **Add `au1`** (`australia-southeast1`): one list entry, `tofu apply`,
+   the same console step for `au1`, and deploy. Then run the e2e against
+   au1 too. This is the experiment: count the steps and the files touched.
 5. `tofu destroy`.
 
-Done when the e2e passes through the load balancer for us1 and ap1, and
-adding ap1 touched only `cells.json` plus the join token.
+Done when the e2e passes through the load balancer for us1 and au1, and
+adding au1 touched only `cells.json` plus the join token.
 
 ### 7. Every request names its owner
 

@@ -13,8 +13,8 @@
 #     document (cells-<id>-root-user, a password hash; the password goes to
 #     ~/.zitadel/cloud/cells-trial/admin.json).
 # The second form stores the one-time join token the platform gave the
-# cell (zitadel platform cell create, or POST /api/v1/platform/cells), read
-# from stdin, as cells-<id>-join-token.
+# cell (POST /api/v1/platform/cells, from a platform admin's console
+# session: README.md, "Run it"), read from stdin, as cells-<id>-join-token.
 #
 # Needs gcloud signed in to the try-out's project (PROJECT, default
 # zitadel-cloud-preview) and, for the root account, the workspace's node
