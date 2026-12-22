@@ -117,7 +117,7 @@ declare module "solid-js" {
         /**
          * The account name to pre-fill in the sign-in field, such as an email address.
          *
-         * It must have at most 254 characters and no control character. The widget never submits it for
+         * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
          * the user and never looks it up, and the login hint of an authorization request takes its place.
          * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
          * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
@@ -128,7 +128,7 @@ declare module "solid-js" {
         /**
          * The team to scope the sign-in to.
          *
-         * It must have at most 128 characters and no control character. When unset, the `team_id` query
+         * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
          * parameter of the page is used. A value that is not acceptable is ignored with a warning.
          *
          * @example "team-1"

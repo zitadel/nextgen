@@ -82,7 +82,10 @@ export interface RouteGuardsGlue<Fixtures extends object> {
  * Options that `signedIn()` refuses, as `[name, options]`.
  */
 const REFUSED_OPTIONS: [string, ZitadelSignedInOptions][] = [
-  ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+  [
+    "an accountName with a control or bidirectional control character",
+    { accountName: "ada\n@example.com" },
+  ],
   ["a teamId of 129 characters", { teamId: "t".repeat(129) }],
 ];
 

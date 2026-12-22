@@ -10545,7 +10545,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
               "attribute": "account-name"
             },
             {
@@ -10555,7 +10555,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
               "attribute": "team-id"
             },
             {
@@ -11935,7 +11935,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
               "fieldName": "accountName"
             },
             {
@@ -11944,7 +11944,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
               "fieldName": "teamId"
             },
             {

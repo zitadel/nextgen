@@ -133,8 +133,8 @@ function outcome(
  *   with hash routing, when `loginPath` is not a router path, and when the sign-in route is behind the
  *   guard.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` is too long or holds a control character, or `teamId` is too long or
- *   holds a control character.
+ *   purpose, `accountName` is too long or holds a control or bidirectional control character, or `teamId` is too long or
+ *   holds a control or bidirectional control character.
  * @example
  * ```ts
  * import { signedIn } from "@zitadel/sdk-vue";

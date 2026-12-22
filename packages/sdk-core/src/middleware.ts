@@ -2727,8 +2727,8 @@ export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthR
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  * sign-in path itself, because the redirect would loop.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, `accountName` has more than 254 characters or a control character, or `teamId`
- * has more than 128 characters or a control character.
+ * purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ * has more than 128 characters or a control or bidirectional control character.
  * @throws When `loginPath` is not a relative path that starts with a single `/`.
  *
  * @example
@@ -2780,7 +2780,8 @@ export function decideEnsureAuthenticated(
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
  * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`,
- * `flow` or `flow_purpose`), a signed-out visitor and a session that could not be judged all stay.
+ * `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a signed-out visitor and
+ * a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.
