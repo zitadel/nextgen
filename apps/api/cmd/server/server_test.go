@@ -249,6 +249,8 @@ func TestLoadConfigTLSDefaultsAndEnvironment(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_TLS_CERT_FILE", "")
 	t.Setenv("NEXTGEN_SERVER_TLS_KEY_FILE", "")
 	t.Setenv("NEXTGEN_SERVER_TLS_MIN_VERSION", "")
+	t.Setenv("TLS_CERT_FILE", "")
+	t.Setenv("TLS_KEY_FILE", "")
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
@@ -268,6 +270,30 @@ func TestLoadConfigTLSDefaultsAndEnvironment(t *testing.T) {
 	assert.Equal(t, "/etc/tls/tls.crt", cfg.Server.TLS.CertFile)
 	assert.Equal(t, "/etc/tls/tls.key", cfg.Server.TLS.KeyFile)
 	assert.Equal(t, "1.3", cfg.Server.TLS.MinVersion)
+}
+
+// The unprefixed names many tools use are read when the prefixed ones are not
+// set, and the prefixed ones win when both are.
+func TestLoadConfigTLSUnprefixedEnvironment(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	t.Setenv("NEXTGEN_SERVER_TLS_CERT_FILE", "")
+	t.Setenv("NEXTGEN_SERVER_TLS_KEY_FILE", "")
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+	t.Setenv("TLS_CERT_FILE", "/run/tls/tls.crt")
+	t.Setenv("TLS_KEY_FILE", "/run/tls/tls.key")
+
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, "/run/tls/tls.crt", cfg.Server.TLS.CertFile)
+	assert.Equal(t, "/run/tls/tls.key", cfg.Server.TLS.KeyFile)
+
+	t.Setenv("NEXTGEN_SERVER_TLS_CERT_FILE", "/etc/tls/tls.crt")
+	t.Setenv("NEXTGEN_SERVER_TLS_KEY_FILE", "/etc/tls/tls.key")
+	cfg, err = loadConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, "/etc/tls/tls.crt", cfg.Server.TLS.CertFile)
+	assert.Equal(t, "/etc/tls/tls.key", cfg.Server.TLS.KeyFile)
 }
 
 // TestLoadConfigErrorDefaults pins the error capture defaults of ADR 030

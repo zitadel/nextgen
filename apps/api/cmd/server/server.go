@@ -1334,6 +1334,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Vercel, which pauses an idle instance.
 	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
 
+	// The names many tools use for a certificate and its key also work. The
+	// prefixed name is listed first, so it wins when both are set.
+	mustBindEnv(v, "server.tls.cert_file", "NEXTGEN_SERVER_TLS_CERT_FILE", "TLS_CERT_FILE")
+	mustBindEnv(v, "server.tls.key_file", "NEXTGEN_SERVER_TLS_KEY_FILE", "TLS_KEY_FILE")
+
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
 	// We need to bind all possible env keys of fields which use `mapstructure:",remain"` to ensure they are resolved from env vars.
@@ -1432,9 +1437,10 @@ func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
 
 // mustBindEnv panics on viper's documented "this can't fail in
 // normal use" BindEnv error path. Keeps the env wiring readable
-// without sprinkling error handling at every binding.
-func mustBindEnv(v *viper.Viper, key string) {
-	if err := v.BindEnv(key); err != nil {
+// without sprinkling error handling at every binding. With names, the
+// key reads those variables in order, as written and without the prefix.
+func mustBindEnv(v *viper.Viper, key string, names ...string) {
+	if err := v.BindEnv(append([]string{key}, names...)...); err != nil {
 		panic(fmt.Errorf("bind env %q: %w", key, err))
 	}
 }
