@@ -1012,7 +1012,7 @@ const PROJECT_RESOURCES = {
     idField: "id",
     idArg: "schema",
     idDescription: "schema id or object type (newest revision), or revision id",
-    columns: ["id", "schema.objectType", "schema.kind", "metadata.created_at"],
+    columns: ["id", "revision_id", "schema.objectType", "schema.kind", "metadata.created_at"],
     heading: "schema.objectType",
     detail: ["id", "revision_id", "schema.objectType", "schema.kind", "metadata.created_at"],
     list: list({
@@ -1092,7 +1092,7 @@ const PROJECT_RESOURCES = {
     idField: "id",
     idArg: "flow",
     idDescription: "flow definition id or flow name (newest revision)",
-    columns: ["id", "flow_definition.name", "created_at"],
+    columns: ["id", "revision_id", "flow_definition.name", "created_at"],
     heading: "flow_definition.name",
     detail: ["id", "revision_id", "flow_definition.name", "created_at", "updated_at"],
     list: list({

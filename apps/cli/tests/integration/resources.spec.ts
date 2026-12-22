@@ -406,6 +406,20 @@ describe("resources", () => {
         ]);
       });
 
+      it.each(["schema", "flow-definition", "branding"])(
+        "lists the revision id of a %s, which a user or a release names",
+        async (topic) => {
+          const app = await aSetUpApp();
+
+          const result = await app.run(["resources", "--json"]);
+
+          const { data } = app.envelopeOf<{ items: ResourceRow[] }>(result);
+          expect(data.items.find((row) => row.topic === topic)).toMatchObject({
+            columns: expect.arrayContaining(["id", "revision_id"]),
+          });
+        },
+      );
+
       it("describes a topic with nothing to filter by", async () => {
         const app = await aSetUpApp();
 
