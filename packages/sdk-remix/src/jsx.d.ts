@@ -31,17 +31,20 @@ declare global {
         "suppress-password-toggle"?: boolean;
         /**
          * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the
-         * same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set.
+         * same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. The default is
+         * `login`, and it does not override the page's `flow_purpose` query parameter; any other
+         * `purpose` does.
          */
         purpose?: ZitadelLogin["purpose"];
         /**
          * The screen to open, such as `"register"` for the sign-up screen.
          *
          * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
-         * set. When unset, the `flow_purpose` query parameter of the page is used, which
-         * `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value
-         * of that parameter that is not a known purpose is ignored. A value set here is sent as it
-         * is, without a check, and the server refuses a purpose that it does not know.
+         * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of
+         * the page is used, which `signIn()`, the server `ensureAuthenticated()` and the
+         * `signedIn()` guards set; a value of that parameter that is not a known purpose is
+         * ignored. A value set here is sent as it is, without a check, and the server refuses a
+         * purpose that it does not know.
          *
          * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
          * @example "register"
@@ -72,10 +75,11 @@ declare global {
          * The screen to open, such as `"register"` for the sign-up screen.
          *
          * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
-         * set. When unset, the `flow_purpose` query parameter of the page is used, which
-         * `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value
-         * of that parameter that is not a known purpose is ignored. A value set here is sent as it
-         * is, without a check, and the server refuses a purpose that it does not know.
+         * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of
+         * the page is used, which `signIn()`, the server `ensureAuthenticated()` and the
+         * `signedIn()` guards set; a value of that parameter that is not a known purpose is
+         * ignored. A value set here is sent as it is, without a check, and the server refuses a
+         * purpose that it does not know.
          *
          * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
          * @example "register"

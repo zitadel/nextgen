@@ -10535,7 +10535,7 @@
                 "text": "CreateFlowBodyPurpose | \"\""
               },
               "default": "\"\"",
-              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are\nset. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,\nthe server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter\nthat is not a known purpose is ignored. A value set here is sent as it is, without a check, and\nthe server refuses a purpose that it does not know.",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
               "attribute": "flow-purpose"
             },
             {
@@ -11926,7 +11926,7 @@
                 "text": "CreateFlowBodyPurpose | \"\""
               },
               "default": "\"\"",
-              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are\nset. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,\nthe server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter\nthat is not a known purpose is ignored. A value set here is sent as it is, without a check, and\nthe server refuses a purpose that it does not know.",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
               "fieldName": "flowPurpose"
             },
             {

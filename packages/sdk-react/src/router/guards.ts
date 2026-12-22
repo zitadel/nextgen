@@ -280,8 +280,9 @@ async function load(
  *   with hash routing, when `loginPath` is not a router path, and when the sign-in route is behind
  *   the guard.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` is too long or holds a control or bidirectional control character, or `teamId` is too long or
- *   holds a control or bidirectional control character.
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control
+ *   character, or `teamId` has more than 128 characters or a control or bidirectional control
+ *   character.
  * @example
  * ```tsx
  * import { signedIn } from "@zitadel/sdk-react";
@@ -308,12 +309,12 @@ export function signedIn(
  *
  * It waits for the session's answer and sends a signed-in visitor to
  * {@link ZitadelSignedOutOptions.redirectTo}. It does not read `next`, which belongs to the sign-in
- * widget. It reads the session again, so a session that ended or began since is seen. If
- * the redirect leads back to the guarded page, the page opens. Everyone else gets the page,
- * including when the read fails twice and during server rendering: a sign-in page must stay
- * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because the sign-in component has a request
- * to answer.
+ * widget. It reads the session again, so a session that ended or began since is seen. If the
+ * redirect leads back to the guarded page, the page opens. Everyone else gets the page, including
+ * when the read fails twice and during server rendering: a sign-in page must stay reachable when
+ * nobody can tell who is signed in. A signed-in visitor also gets the page when its URL carries
+ * `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because
+ * the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A loader that returns `null` to open the route, or a redirect response.

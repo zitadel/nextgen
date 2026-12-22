@@ -507,11 +507,11 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
    *
-   * It sets the same thing as {@link purpose}, and wins over it when both are
-   * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
-   * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter
-   * that is not a known purpose is ignored. A value set here is sent as it is, without a check, and
-   * the server refuses a purpose that it does not know.
+   * It sets the same thing as {@link purpose}, and wins over it when both are set. When unset, and
+   * `purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which
+   * `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that
+   * parameter that is not a known purpose is ignored. A value set here is sent as it is, without a
+   * check, and the server refuses a purpose that it does not know.
    *
    * @defaultValue unset, so {@link purpose} applies
    * @example "register"
