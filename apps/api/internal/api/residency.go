@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/url"
 	"slices"
 
 	slogctx "github.com/veqryn/slog-context"
 
+	"github.com/zitadel/nextgen/api/client"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/cell"
@@ -69,12 +72,14 @@ func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, 
 // project is created here, the cell the client reached, and stays unclaimed.
 // A person's project is created in the cell its residency names, or the
 // default residency of the team that will hold it: the team the create names
-// (ADR 054 §7), else their personal team; another cell answers 421 naming
-// it. This cell creates it, then completes the claim on the platform: a
-// credential the platform refuses drops the project and answers 401. A create
-// that names a team drops it on any failed claim, answering the failure,
-// since only this claim attaches the named team; without one, any other
-// failure keeps it unclaimed, to be claimed later with its secret.
+// (ADR 054 §7), else their personal team. Another cell creates nothing: it
+// answers a residency the request names 421 naming its cell, and a default
+// with [createElsewhere], which CreateProject sends the client on to. This
+// cell creates it, then completes the claim on the platform: a credential the
+// platform refuses drops the project and answers 401. A create that names a
+// team drops it on any failed claim, answering the failure, since only this
+// claim attaches the named team; without one, any other failure keeps it
+// unclaimed, to be claimed later with its secret.
 func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	residency, named := params.Residency.Get()
@@ -159,9 +164,12 @@ func (p CellPlacement) refuseClosed(ctx context.Context) error {
 // (teamID's, from answer.Principal.Teams, else the personal team's,
 // answer.Principal.DefaultResidency), that is not one of the cells the
 // platform takes new projects in (answer.Residencies: its active cells, so
-// not a draining one), or one of another cell, 421 naming it. A teamID the
-// person may not have hold a project is refused as the platform would refuse
-// it (domain.ChooseTeamToHold), whatever the residency.
+// not a draining one), or one of another cell. A named one is 421 naming its
+// cell: the request said where it goes and still came here, so sending it
+// again changes nothing. The team's default is [createElsewhere]: neither the
+// client nor the edge could know it. A teamID the person may not have hold a
+// project is refused as the platform would refuse it
+// (domain.ChooseTeamToHold), whatever the residency.
 func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, named bool, teamID string) error {
 	target := residency
 	if answer != nil {
@@ -186,7 +194,48 @@ func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, na
 	if target == "" || target == p.Self {
 		return nil
 	}
+	if !named {
+		return createElsewhere{cell: target}
+	}
 	return domain.ErrResidencyOfAnotherCell(target)
+}
+
+// createElsewhere is a create that names no residency and belongs in cell, the
+// default of the team that will hold the project. CreateProject answers it
+// with a redirect, so it never reaches a client as an error.
+type createElsewhere struct{ cell string }
+
+func (e createElsewhere) Error() string {
+	return "the project is created in the cell " + e.cell + ", its team's default residency"
+}
+
+// createQueryKey is the context key of the query a create was sent with.
+type createQueryKey struct{}
+
+// withCreateQuery keeps the query of a request for createElsewhereResponse:
+// the generated server hands the handler only the parameters the spec names.
+func withCreateQuery(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.RawQuery != "" {
+			r = r.WithContext(context.WithValue(r.Context(), createQueryKey{}, r.URL.Query()))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// createElsewhereResponse sends the client to the same create with its
+// residency named, which the edge routes to that cell (ADR 103 §11). 307 has
+// it repeat the POST with its body, and is not kept, since a team's default
+// can change. The Location names no host, so the client returns to the
+// address it used, with its credential. The request it repeats names a
+// residency, so a cell that cannot serve it answers 421 and never redirects.
+func createElsewhereResponse(ctx context.Context, cell string) *api.CreateProjectTemporaryRedirect {
+	query := url.Values{}
+	if sent, ok := ctx.Value(createQueryKey{}).(url.Values); ok {
+		query = sent
+	}
+	query.Set("residency", cell)
+	return &api.CreateProjectTemporaryRedirect{Location: client.PathPrefix + "/projects?" + query.Encode()}
 }
 
 // holdableTeams are the teams of the platform's answer as

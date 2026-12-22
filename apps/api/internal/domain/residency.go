@@ -80,7 +80,7 @@ func ErrProjectTeamAnonymous() Error {
 }
 
 // ErrResidencyOfAnotherCell is [ErrCellMisdirected] for a create whose
-// residency, named or the team's default, is cellID: that cell creates it.
+// named residency is cellID: that cell creates it.
 func ErrResidencyOfAnotherCell(cellID string) Error {
 	return ErrCellMisdirected().
 		WithMessage("The project belongs in the cell " + cellID + ", its residency. Send the request again with ?residency=" + cellID + " to the deployment's address, which routes it to that cell.").

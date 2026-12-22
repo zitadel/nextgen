@@ -254,8 +254,11 @@ regular expressions. So a project's cell is read from its id's prefix
    every cell marked `nearest`. The load balancer picks the nearest
    healthy one; the router picks the cell whose `jurisdiction` the
    client's `X-Client-Region` names (`us`), else the platform. A signed-in
-   person whose team's default names another cell gets
-   `421 cell.misdirected` naming it, and resends with `?residency=`.
+   person whose team's default names another cell gets a `307` to the same
+   path with `?residency=` naming it, which this rule then sends there. A
+   named residency that still reaches another cell is
+   `421 cell.misdirected`: the rule is wrong, and a redirect would only
+   repeat it.
 7. **Everything else** goes to the platform: `/platform/…`, `/mcp`,
    `/console/…`, probes, the OpenAPI document, `eu1` projects and their
    IdP callbacks, and ids that name an unknown cell or none, which the platform

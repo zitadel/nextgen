@@ -426,11 +426,26 @@ These decisions replace the parts of §1 to §10 they contradict.
   claim that is refused or cannot reach the platform leaves the project
   unclaimed, and the answer says so. The platform learns of a project at
   its claim, records it in the registry with its holding team, and checks
-  the team's limits there. A cell that receives a signed-in create
-  without a residency while the team's default names another cell
-  answers `421 cell.misdirected` naming that cell, and the client sends
-  it again with `?residency=` naming it: the edge cannot read a team's
-  default, so only the cell learns it.
+  the team's limits there.
+- **A create without a residency is redirected to its cell; a wrong cell
+  stays `421`** (amended 2026-12-22). A cell that receives a signed-in
+  create without a residency while the team's default names another cell
+  creates nothing and answers `307 Temporary Redirect`, with the same
+  request and `?residency=` naming that cell as its `Location`. Neither the
+  client nor the edge can know a team's default, only the cell learns it,
+  so the first request is no mistake and every client would have to build
+  the same second one. It is `307` because `301` and `302` may turn the
+  `POST` into a `GET`, and `308` is permanent while a team's default can
+  change. The `Location` names no host, so the client returns to the
+  address it used and keeps its credential. A request that does say where
+  it goes, by its residency or by the cell in a project id, and still
+  reaches another cell is `421 cell.misdirected`: the edge has a wrong rule
+  or the client used one cell's own address, a redirect would come back to
+  the same cell, and `421` lets it fail loudly. The redirected create names
+  its residency, so it can never be redirected twice. The MCP endpoint
+  calls the API in its own process and cannot reach another cell, so
+  `createProject` there answers that nothing was created and where the
+  project belongs.
 - **Every server-to-server call runs from a cell to the platform.** With
   create on the cell, the platform calls no cell (§7's `/_cell/v1` is not
   built); only cells sign, and only the platform verifies.

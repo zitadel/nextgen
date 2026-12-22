@@ -904,6 +904,8 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		// result says so with its status.
 		if fields != nil && recorded.succeeded() && len(body) > 0 {
 			result = cut(op, body, fields)
+		} else if cell, ok := recorded.createsIn(); ok {
+			result = createdElsewhere(cell, recorded.header.Get("Location"))
 		} else {
 			result = recorded.result()
 		}
@@ -1440,6 +1442,35 @@ func (r *recorder) Write(p []byte) (int, error) {
 // succeeded reports a 2xx answer, which an unwritten status is.
 func (r *recorder) succeeded() bool {
 	return r.status == 0 || (r.status >= 200 && r.status < 300)
+}
+
+// createsIn is the cell the API sends a createProject on to: the default
+// residency of the team that would own the project, another than the one that
+// answered (ADR 103 §11). It is the only redirect the API answers.
+func (r *recorder) createsIn() (cell string, ok bool) {
+	if r.status != http.StatusTemporaryRedirect {
+		return "", false
+	}
+	location, err := url.Parse(r.header.Get("Location"))
+	if err != nil {
+		return "", false
+	}
+	cell = location.Query().Get("residency")
+	return cell, cell != ""
+}
+
+// createdElsewhere is the answer to a createProject another cell serves. The
+// redirect is not followed: the request is made in this process, whose cell
+// the residency does not name, so the same call with residency would be
+// refused as misdirected. Only the deployment's address reaches that cell.
+func createdElsewhere(cell, location string) *sdk.CallToolResult {
+	return failure(map[string]any{
+		"status":    http.StatusTemporaryRedirect,
+		"message":   "Nothing was created: the team that would own the project keeps its projects in the cell " + cell + ", which this endpoint does not reach. Calling createProject again here with residency " + cell + " is refused too.",
+		"hint":      "Have the person run zitadel project create, signed in to this deployment: it creates the project in " + cell + ". Or have them send this request as POST to location on the deployment's address, with their token.",
+		"residency": cell,
+		"location":  location,
+	})
 }
 
 // result is the answer as a tool result: the response body as it came, or,
