@@ -76,16 +76,31 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   }
 }
 
+# With no task left the load balancer reports no count at all, not zero, and
+# an alarm on the count alone waits minutes for one.
 resource "aws_cloudwatch_metric_alarm" "down" {
   alarm_name          = "${local.name}-down"
   alarm_description   = "No task passes the load balancer's health check."
-  namespace           = "AWS/ApplicationELB"
-  metric_name         = "HealthyHostCount"
-  dimensions          = { LoadBalancer = aws_lb.trial.arn_suffix, TargetGroup = aws_lb_target_group.router.arn_suffix }
-  statistic           = "Maximum"
-  period              = 60
-  evaluation_periods  = 1
   comparison_operator = "LessThanThreshold"
   threshold           = 1
+  evaluation_periods  = 1
   treat_missing_data  = "breaching"
+
+  metric_query {
+    id          = "tasks"
+    expression  = "FILL(healthy, 0)"
+    label       = "Healthy tasks"
+    return_data = true
+  }
+
+  metric_query {
+    id = "healthy"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "HealthyHostCount"
+      dimensions  = { LoadBalancer = aws_lb.trial.arn_suffix, TargetGroup = aws_lb_target_group.router.arn_suffix }
+      period      = 60
+      stat        = "Maximum"
+    }
+  }
 }
