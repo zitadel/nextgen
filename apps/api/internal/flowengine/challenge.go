@@ -75,8 +75,9 @@ func (r *Runtime) issueChallenge(pc *processCtx, method string, resolved, fields
 		Params:    params,
 	})
 	if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
-		// An enrollment for a user who completed no check in this attempt:
-		// the step stays, so the user completes one and asks again.
+		// An enrollment for a user who completed no check that counts for it
+		// in this attempt: the step stays, so the user completes one and asks
+		// again.
 		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, err))
 	}
 	if err != nil {

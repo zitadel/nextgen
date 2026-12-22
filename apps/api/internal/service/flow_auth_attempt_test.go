@@ -267,6 +267,9 @@ func TestFlowAuthAttempts_PasskeyEnrollmentNeedsPasskeyCheck(t *testing.T) {
 		{name: "password, user with a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, passkeys: existing, readsKey: true, want: true},
 		{name: "password, user without a passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPassword{})}, readsKey: true},
 		{name: "user verified passkey", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true})}, passkeys: existing, readsKey: true},
+		// The sign-in did not prove the user, so no passkey is read and the
+		// step offers the registration, which is then refused.
+		{name: "external sign-in that is not recent", checks: []domain.AuthCheck{user, verified(&domain.AuthFactorSSO{LinkID: "l"})}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)

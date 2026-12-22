@@ -7780,7 +7780,9 @@ type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 	// unauthenticated visitor who only entered the user's identifier causes it too.
 	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-	// verification in the attempt.
+	// verification in the attempt. `external_sign_in_not_recent`: the user made no check in the attempt
+	// other than an external sign-in, and the provider did not report that the user authenticated there
+	// during the attempt.
 	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
 }
 
@@ -7807,12 +7809,15 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPass
 // Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 // unauthenticated visitor who only entered the user's identifier causes it too.
 // `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-// verification in the attempt.
+// verification in the attempt. `external_sign_in_not_recent`: the user made no check in the attempt
+// other than an external sign-in, and the provider did not report that the user authenticated there
+// during the attempt.
 type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
 
 const (
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck                 AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey   AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent AuthFactorPasskeyEnrollmentRefusedPayloadReason = "external_sign_in_not_recent"
 )
 
 // AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
@@ -7820,6 +7825,7 @@ func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorP
 	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent,
 	}
 }
 
@@ -7829,6 +7835,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, 
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
 		return []byte(s), nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7843,6 +7851,9 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []b
 		return nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

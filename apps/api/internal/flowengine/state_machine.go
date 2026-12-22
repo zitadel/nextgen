@@ -81,8 +81,8 @@ const (
 	// StepErrorUnmetAuthenticationRequirements reports an action that would
 	// complete the flow while the verified checks do not meet the
 	// authentication policy, or a passkey registration for an existing user
-	// who completed no check in the flow's attempt. The flow stays on the
-	// step of the action.
+	// who completed no check that counts for it in the flow's attempt. The
+	// flow stays on the step of the action.
 	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 

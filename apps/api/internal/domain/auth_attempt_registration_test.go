@@ -79,7 +79,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1", UserVerified: true},
-			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
+			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l", AuthTime: createdAt},
 		} {
 			t.Run(name, func(t *testing.T) {
 				credential.SetLastVerifiedAt(createdAt.Add(-time.Hour))
@@ -115,15 +115,17 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 	})
 
 	t.Run("every credential proves the user", func(t *testing.T) {
+		sso := &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l", AuthTime: time.Now()}
+		sso.SetLastVerifiedAt(sso.AuthTime)
 		for name, credential := range map[string]domain.AuthCheck{
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1"},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1"},
-			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
+			"sso":              sso,
 		} {
 			t.Run(name, func(t *testing.T) {
 				attempt := &domain.AuthAttempt{
-					ProjectID: "proj", ID: "att-1",
+					ProjectID: "proj", ID: "att-1", CreatedAt: sso.AuthTime,
 					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, credential},
 				}
 
@@ -171,7 +173,10 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 }
 
 // A user who has a passkey adds another only after a passkey check with user
-// verification in the attempt (ADR 097 §4.3, rule 1; the table of #3479).
+// verification in the attempt (ADR 097 §4.3, rule 1; the table of #3479). An
+// external sign-in counts only when it is recent or created the user (ADR 097
+// §4.5, rule 5; the table of #3481). The attempt is created a minute before
+// now.
 func TestAuthAttempt_PreparePasskeyRegistrationChallenge_UserWithPasskey(t *testing.T) {
 	now := time.Now()
 	verified := func(factor domain.AuthFactor, at time.Time) domain.AuthCheck {
@@ -239,16 +244,66 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge_UserWithPasskey(t *test
 			userHasPasskey: true,
 			wantReason:     domain.PasskeyEnrollmentRefusedNoCheck,
 		},
+		{
+			name:   "external sign-in with an auth_time in the attempt is allowed",
+			checks: []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-30 * time.Second)}, now)},
+		},
+		{
+			name:           "external sign-in with an auth_time within the clock difference before the attempt is allowed",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-119 * time.Second)}, now)},
+		},
+		{
+			name:       "external sign-in with an auth_time before the attempt is refused",
+			checks:     []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-121 * time.Second)}, now)},
+			wantReason: domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in with an auth_time before the attempt is refused on a session",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-121 * time.Second)}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in without an auth_time is refused",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l"}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in with an auth_time after the user's return is allowed",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(time.Hour)}, now)},
+		},
+		{
+			name:           "external sign-in that created the user is allowed without an auth_time",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", UserCreated: true}, now)},
+		},
+		{
+			name:           "a password after an external sign-in that is not recent is allowed",
+			sessionCreated: true,
+			checks: []domain.AuthCheck{
+				verified(&domain.AuthFactorSSO{LinkID: "l"}, now),
+				verified(&domain.AuthFactorPassword{}, now),
+			},
+		},
+		{
+			name:           "external sign-in that is not recent names no passkey",
+			userHasPasskey: true,
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l"}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			attempt := &domain.AuthAttempt{
-				ProjectID: "proj", ID: "att-1",
+				ProjectID: "proj", ID: "att-1", CreatedAt: now.Add(-time.Minute),
 				Checks: append([]domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}, tt.checks...),
 			}
 			if tt.sessionCreated {
 				attempt.SessionID = new("ses-1")
-				attempt.CreatedAt = now.Add(-time.Minute)
 			}
 
 			userID, _, err := attempt.PreparePasskeyRegistrationChallenge("", tt.userHasPasskey)
@@ -263,6 +318,15 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge_UserWithPasskey(t *test
 			assert.Equal(t, map[string]any{"reason": tt.wantReason}, refusal.Details)
 		})
 	}
+
+	t.Run("external sign-in in an attempt without its creation time is refused", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now}, now)},
+		}
+
+		assert.Equal(t, domain.PasskeyEnrollmentRefusedExternalSignInNotRecent, attempt.PasskeyEnrollmentRefusal(false))
+	})
 
 	t.Run("internal attempt enrols another passkey", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
