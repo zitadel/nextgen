@@ -5,7 +5,8 @@ for the projects, identities, registries, databases and load balancer;
 [`release/`](release/README.md) takes a component to staging or production;
 `image/` and `web/` build the images. Google runs the previews, staging and
 production (`preview.zitadel.com`); production deploys stay off until the
-repository variable `CLOUD_PRODUCTION` is `on`. These rules also cover the
+repository variable `CLOUD_PRODUCTION` is `on`. [`aws/`](aws/README.md) is a
+trial of the same cloud on AWS and part of none of them. These rules also cover the
 workflows that run this tree: `.github/workflows/cloud-*.yml`, `infra.yml`
 and `.github/actions/cloud-images/`.
 

@@ -575,8 +575,12 @@ func prepareMigration(extra []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
-			return nil, err
+		// Containers start one by one and stay up, so they can serve without a
+		// pooler: Aurora, for one, has a single address for every role.
+		if !inContainer() {
+			if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
+				return nil, err
+			}
 		}
 		// The function's own configuration, parsed here without writing
 		// anything: a missing database URL or a garbled master key would

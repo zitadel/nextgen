@@ -1,0 +1,53 @@
+{
+  "router": {
+    "image": "server",
+    "memory": 256,
+    "entryPoint": ["nextgen-router"],
+    "environment": {
+      "PORT": "8080",
+      "ROUTER_FORWARDED_PROTO": "https",
+      "ROUTER_SERVICES": "server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004"
+    }
+  },
+  "server": {
+    "image": "server",
+    "memory": 1024,
+    "secrets": [
+      "CLOUD_DATABASE_URL",
+      "CLOUD_MIGRATOR_DATABASE_URL",
+      "MASTER_KEY_PEM_B64",
+      "MASTER_KEY_ID",
+      "BOOTSTRAP_ADMIN_USER_JSON_B64"
+    ],
+    "environment": {
+      "PORT": "8081",
+      "NEXTGEN_ENV": "preview",
+      "CLOUD_MIGRATE_ON_START": "1",
+      "NEXTGEN_SERVER_TRUSTED_PROXY_HOPS": "3",
+      "NEXTGEN_SERVER_PUBLIC_BASE": "__URL__",
+      "NEXTGEN_SERVER_CONSOLE_ORIGINS": "__URL__",
+      "NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json"
+    }
+  },
+  "cloud-functions": {
+    "image": "cloud-functions",
+    "memory": 768,
+    "environment": {
+      "PORT": "5180",
+      "NEXTGEN_ENV": "preview",
+      "CLOUD_ZITADEL_URL": "http://127.0.0.1:8081",
+      "WORKFLOW_LOCAL_BASE_URL": "http://127.0.0.1:5180",
+      "WORKFLOW_LOCAL_DATA_DIR": "/tmp/workflow-data"
+    }
+  },
+  "docs": {
+    "image": "docs",
+    "memory": 1024,
+    "environment": { "PORT": "3003", "NEXTGEN_ENV": "preview" }
+  },
+  "website": {
+    "image": "website",
+    "memory": 768,
+    "environment": { "PORT": "3004", "NEXTGEN_ENV": "preview" }
+  }
+}

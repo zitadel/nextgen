@@ -1,0 +1,162 @@
+# The hosted cloud on AWS, tried out (deploy/cloud/aws/README.md): one bundle
+# of five containers, built from the trial's branch, in an AWS account of its
+# own. It never touches Google Cloud, Vercel or their data.
+#
+# Every push to the branch builds the images for ARM, runs the bundle on the
+# runner and checks it. With a role in ROLE_ARN it then deploys the same
+# images to AWS and runs the same checks on the CloudFront address.
+name: cloud-aws-trial
+
+on:
+  push:
+    branches: [claude/project-thread-2n1cly]
+
+permissions: {}
+
+# An apply is not cut off halfway.
+concurrency:
+  group: cloud-aws-trial
+  cancel-in-progress: false
+
+env:
+  # The bootstrap stack's output. Not secret: AWS checks the token, not the
+  # name. Empty means there is no account yet, and nothing deploys.
+  ROLE_ARN: ""
+  REGION: eu-central-1
+  # apply, or destroy to remove everything but the bootstrap stack.
+  ACTION: apply
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BRANCH: ${{ github.ref_name }}
+      COMMIT: ${{ github.sha }}
+      # Not the remote cache: other workflows fill it on x86, and the Next.js
+      # apps carry native modules.
+      TURBO_CACHE: local:rw
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.11
+          tofu_wrapper: false
+
+      - name: Check the infrastructure code
+        working-directory: deploy/cloud/aws
+        run: |
+          tofu fmt -check
+          tofu init -input=false -backend=false
+          tofu validate
+          tofu providers lock -platform=linux_arm64 -platform=linux_amd64 -platform=darwin_arm64
+          cat .terraform.lock.hcl
+
+      - name: Build what the images hold
+        uses: ./.github/actions/cloud-images
+        with:
+          commit: ${{ env.COMMIT }}
+          branch: ${{ env.BRANCH }}
+
+      - name: Build the images
+        run: |
+          docker build -t server-plain deploy/cloud/image
+          docker build -t server --build-arg SERVER_IMAGE=server-plain - <deploy/cloud/aws/Dockerfile
+          for app in cloud-functions docs website; do
+            docker build -t "$app" --build-arg "APP=$app" "$RUNNER_TEMP/web-$app"
+          done
+
+      - name: Run the bundle here and check it
+        env:
+          SERVER_IMAGE: server
+          CLOUD_FUNCTIONS_IMAGE: cloud-functions
+          DOCS_IMAGE: docs
+          WEBSITE_IMAGE: website
+        run: |
+          ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          export ADMIN_PASSWORD
+          deploy/cloud/aws/run-local.sh
+          deploy/cloud/aws/smoke.sh http://127.0.0.1:8080
+          docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
+
+      # This bundle holds seeded test data only.
+      - name: Explain a failed check
+        if: failure()
+        run: |
+          for name in $(docker ps -a --format '{{.Names}}' | grep '^trial-'); do
+            echo "::group::$name"
+            docker logs --tail 100 "$name" 2>&1
+            echo "::endgroup::"
+          done
+
+      - name: Sign in to AWS
+        if: env.ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.REGION }}
+
+      - name: Push the images
+        id: images
+        if: env.ROLE_ARN != ''
+        run: |
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          echo "bucket=nextgen-trial-state-$account" >>"$GITHUB_OUTPUT"
+          registry="$account.dkr.ecr.$REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          uris='{}'
+          for image in server cloud-functions docs website; do
+            tag="$registry/nextgen-trial:$image-$COMMIT"
+            docker tag "$image" "$tag"
+            docker push --quiet "$tag"
+            digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")"
+            uris="$(jq -c --arg image "$image" --arg uri "$digest" '.[$image] = $uri' <<<"$uris")"
+          done
+          echo "uris=$uris" >>"$GITHUB_OUTPUT"
+
+      - name: Apply the infrastructure
+        id: apply
+        if: env.ROLE_ARN != ''
+        working-directory: deploy/cloud/aws
+        env:
+          BUCKET: ${{ steps.images.outputs.bucket }}
+          TF_VAR_images: ${{ steps.images.outputs.uris }}
+          TF_IN_AUTOMATION: "1"
+        run: |
+          tofu init -input=false -lockfile=readonly -backend-config="bucket=$BUCKET"
+          tofu "$ACTION" -input=false -auto-approve
+          if [ "$ACTION" = apply ]; then
+            echo "url=$(tofu output -raw url)" >>"$GITHUB_OUTPUT"
+            echo "distribution=$(tofu output -raw distribution)" >>"$GITHUB_OUTPUT"
+          fi
+
+      # Pages stay in CloudFront as long as they say. Hashed files never
+      # change, so they stay too.
+      - name: Drop the last deploy's pages from CloudFront
+        if: steps.apply.outputs.url != ''
+        env:
+          DISTRIBUTION: ${{ steps.apply.outputs.distribution }}
+        run: |
+          id="$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" \
+            --paths '/' '/changelog*' '/docs*' --query Invalidation.Id --output text)"
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id"
+
+      # The containers' logs are in the log group nextgen-trial, not here:
+      # this log is public.
+      - name: Check the deployed bundle
+        if: steps.apply.outputs.url != ''
+        env:
+          URL: ${{ steps.apply.outputs.url }}
+        run: |
+          ADMIN_PASSWORD="$(aws secretsmanager get-secret-value --secret-id nextgen-trial/server \
+            --query SecretString --output text | jq -r .ADMIN_PASSWORD)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          export ADMIN_PASSWORD
+          echo "$URL" >>"$GITHUB_STEP_SUMMARY"
+          deploy/cloud/aws/smoke.sh "$URL"

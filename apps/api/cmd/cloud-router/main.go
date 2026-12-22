@@ -31,6 +31,10 @@
 //	ROUTER_CONFIG     the vercel.json to read (/etc/nextgen/vercel.json)
 //	ROUTER_SERVICES   service=URL pairs, comma-separated, such as
 //	                  server=http://127.0.0.1:8081,docs=http://127.0.0.1:3003
+//	ROUTER_FORWARDED_PROTO  the scheme browsers use (https), where the proxy
+//	                  in front takes plain HTTP from one that ends TLS and
+//	                  so names the wrong one; unset, X-Forwarded-Proto
+//	                  passes as it arrived
 //	GOOGLE_CLOUD_PROJECT  the project spans and metrics are filed under;
 //	                  unset, nothing is exported
 //	OTEL_*            OpenTelemetry's own variables (service name
@@ -38,6 +42,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -330,6 +335,7 @@ func (r *Router) serviceNames() []string {
 }
 
 func (r *Router) proxy(target *url.URL) http.Handler {
+	browserProto := os.Getenv("ROUTER_FORWARDED_PROTO")
 	return &httputil.ReverseProxy{
 		// A client span per request to a service, whose context the
 		// request carries on as traceparent.
@@ -345,7 +351,7 @@ func (r *Router) proxy(target *url.URL) http.Handler {
 			pr.Out.Host = pr.In.Host
 			pr.Out.Header["X-Forwarded-For"] = pr.In.Header["X-Forwarded-For"]
 			pr.SetXForwarded()
-			if proto := pr.In.Header.Get("X-Forwarded-Proto"); proto != "" {
+			if proto := cmp.Or(browserProto, pr.In.Header.Get("X-Forwarded-Proto")); proto != "" {
 				pr.Out.Header.Set("X-Forwarded-Proto", proto)
 			}
 		},

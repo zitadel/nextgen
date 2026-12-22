@@ -1,0 +1,89 @@
+# What the trial needs before its workflow can run: the state's bucket, the
+# image repository and the role that .github/workflows/cloud-aws-trial.yml
+# signs in to from GitHub, on the trial's branch only. One stack in an AWS
+# account that holds nothing else; README.md says how it is made and removed.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Zitadel cloud trial on AWS, first step (deploy/cloud/aws)
+
+Parameters:
+  Branch:
+    Type: String
+    Default: claude/project-thread-2n1cly
+    Description: The branch whose pushes may deploy.
+
+Resources:
+  State:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub nextgen-trial-state-${AWS::AccountId}
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # One repository for the four images, tagged <image>-<commit>. The task names
+  # them by digest.
+  Images:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextgen-trial
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules": [{"rulePriority": 1, "action": {"type": "expire"}, "selection":
+          {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 40}}]}
+
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  Deploy:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: nextgen-trial-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHub
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:zitadel/nextgen:ref:refs/heads/${Branch}
+      # Everything but IAM, and of IAM only the trial's own task role. That
+      # is wide, which is why the account must hold nothing else.
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/PowerUserAccess
+      Policies:
+        - PolicyName: task-role
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - iam:AttachRolePolicy
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:DeleteRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:ListRolePolicies
+                  - iam:PassRole
+                  - iam:PutRolePolicy
+                  - iam:TagRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/nextgen-trial-execution
+
+Outputs:
+  Role:
+    Value: !GetAtt Deploy.Arn

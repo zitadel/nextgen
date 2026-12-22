@@ -103,7 +103,8 @@ func parsePostgresURL(dsn string) (*url.URL, error) {
 // endpoint as its migrator URL, which is the direct port: a burst starts new
 // instances, every instance holds its own connections, and without the
 // pooler a burst exhausts the cluster's connection slots within seconds.
-// Instances that find none fail to start.
+// Instances that find none fail to start. A container deployment is not held
+// to it (prepareMigration).
 func checkServedThroughPooler(servingDSN, migratorDSN string) error {
 	serving, err := url.Parse(servingDSN)
 	if err != nil || servingDSN == "" {

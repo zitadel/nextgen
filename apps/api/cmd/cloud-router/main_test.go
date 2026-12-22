@@ -134,6 +134,26 @@ func TestRouterHonoursAHostCondition(t *testing.T) {
 	}
 }
 
+func TestRouterForwardsTheSchemeBrowsersUse(t *testing.T) {
+	for _, tc := range []struct{ configured, want string }{
+		{"", "http"},
+		{"https", "https"},
+	} {
+		t.Setenv("ROUTER_FORWARDED_PROTO", tc.configured)
+		router, err := newRouter(repoVercelJSON(t), map[string]*url.URL{"docs": backend(t, "docs")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "http://preview.example/docs", nil)
+		req.Header.Set("X-Forwarded-Proto", "http")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if got := rec.Body.String(); got != "docs /docs preview.example "+tc.want {
+			t.Errorf("ROUTER_FORWARDED_PROTO=%q: got %q, want scheme %s", tc.configured, got, tc.want)
+		}
+	}
+}
+
 func TestRouterAnswersNotFoundWithoutARoute(t *testing.T) {
 	router, err := newRouter([]byte(`{"rewrites": [{"source": "/api/(.*)", "destination": {"service": "server"}}]}`),
 		map[string]*url.URL{"server": backend(t, "server")})

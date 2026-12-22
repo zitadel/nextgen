@@ -10,6 +10,9 @@
 #     builds it without) and the router, which reads the vercel.json of the
 #     same commit.
 #
+# Everything is built for the runner's own architecture: the Next.js apps
+# carry native modules.
+#
 # Turborepo's cache is the caller's choice: it sets TURBO_CACHE, or sets up
 # the remote cache, before this runs.
 name: cloud-images
@@ -71,7 +74,7 @@ runs:
       env:
         CGO_ENABLED: "0"
         GOOS: linux
-        GOARCH: amd64
+        GOARCH: ${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
         COMMIT: ${{ inputs.commit }}
         BRANCH: ${{ inputs.branch }}
       run: |

@@ -1969,6 +1969,18 @@ func TestPrepareMigrationRefusesToServeThroughTheDirectPort(t *testing.T) {
 	}
 }
 
+func TestPrepareMigrationLetsAContainerServeThroughTheDirectPort(t *testing.T) {
+	stubEnsureDatabase(t)
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("NEXTGEN_ENV", "preview")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("CLOUD_DATABASE_URL", migratorURL)
+
+	_, err := prepareMigration(nil)
+	assert.NoError(t, err, "a cluster without a pooler has one address for migrating and serving")
+}
+
 func TestPrepareServerPreservesStringKeyIDs(t *testing.T) {
 	for _, id := range []string{"true", "0123", "null"} {
 		t.Run(id, func(t *testing.T) {
