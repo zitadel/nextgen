@@ -78,6 +78,7 @@ describe("bootstrapProject", () => {
       projectSecret: "secret_1",
       previewSecret: "preview_1",
       schemaId: "sch_1",
+      schemaRevisionId: "schrev_1",
       flowId: "flowdef_1",
     });
 

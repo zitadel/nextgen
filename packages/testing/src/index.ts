@@ -21,7 +21,7 @@ export function connectZitadel(handle: InstanceHandle): ConnectedZitadel {
       token: handle.projectSecret,
     }),
   );
-  const context = { projectId: handle.projectId, schemaId: handle.schemaId };
+  const context = { projectId: handle.projectId, schemaRevisionId: handle.schemaRevisionId };
   const connected: ConnectedZitadel = {
     handle,
     api,
@@ -79,6 +79,7 @@ export async function startLocalZitadel(
     projectId: bootstrapped.projectId,
     projectSecret: bootstrapped.projectSecret,
     schemaId: bootstrapped.schemaId,
+    schemaRevisionId: bootstrapped.schemaRevisionId,
     previewSecret: bootstrapped.previewSecret,
     appOrigin: options.appOrigins?.[0],
   };

@@ -117,7 +117,7 @@ test("shows each user's team on the Users screen with the session cookie", async
   // project. Proven through the console, not only the API: without it the
   // Users screen falls back to the unexpanded read and drops its Member of column,
   // while every Go test stays green.
-  const { projectId, schemaId } = zitadel.handle;
+  const { projectId, schemaRevisionId } = zitadel.handle;
   const team = await withErrorBody(
     zitadel.api.createTeam(projectId, { name: uniqueName("Support") }),
   );
@@ -126,7 +126,7 @@ test("shows each user's team on the Users screen with the session cookie", async
   await withErrorBody(
     zitadel.api.createUser(
       projectId,
-      { schema: schemaId, attributes: { email: member } },
+      { schema: schemaRevisionId, attributes: { email: member } },
       { team_id: team.id },
     ),
   );

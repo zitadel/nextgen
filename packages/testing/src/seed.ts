@@ -6,7 +6,7 @@ import type { Identity, SeededUser, SeedUserInput, SeedUsersTemplate } from "./t
 
 export interface SeedContext {
   projectId: string;
-  schemaId: string;
+  schemaRevisionId: string;
 }
 
 /**
@@ -25,7 +25,7 @@ export function identity(): Identity {
 
 /**
  * Create a user that can immediately complete the password login flow:
- * `POST /users` (the body carries `schema: <schema id>` and the schema-defined
+ * `POST /users` (the body carries `schema: <schema revision id>` and the schema-defined
  * content under `attributes`) followed by `PUT /users/{id}/password`.
  *
  * Defaults mint a unique email per call (email is x-unique per project), which
@@ -43,7 +43,7 @@ export async function seedUser(
   // never disagree with what was actually created, since a silently overridden
   // email would yield credentials that cannot log in.
   const { id } = await client.createUser(context.projectId, {
-    schema: context.schemaId,
+    schema: context.schemaRevisionId,
     attributes: { ...input.attributes, email },
   });
   await client.setUserPassword(context.projectId, id, { password });

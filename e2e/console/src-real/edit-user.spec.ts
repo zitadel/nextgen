@@ -29,7 +29,7 @@ test("saves a user's attributes and keeps them across a reload", async ({
   }));
   const email = seed.identity().email;
   const subject = await withErrorBody(
-    zitadel.api.createUser(projectId, { schema: schema.id, attributes: { email } }),
+    zitadel.api.createUser(projectId, { schema: schema.revision_id, attributes: { email } }),
   );
 
   const actor = await seed.user();

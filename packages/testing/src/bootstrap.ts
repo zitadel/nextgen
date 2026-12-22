@@ -25,6 +25,8 @@ export interface BootstrappedProject {
   /** The browser-plane credential the server issues with every project. */
   previewSecret: string;
   schemaId: string;
+  /** The revision a user created on the schema names in `schema`. */
+  schemaRevisionId: string;
   flowId: string;
 }
 
@@ -87,6 +89,7 @@ export async function bootstrapProject(
     projectSecret: project.project_secret,
     previewSecret: project.preview_secret,
     schemaId: schema.id,
+    schemaRevisionId: schema.revision_id,
     flowId: flow.id,
   };
 }

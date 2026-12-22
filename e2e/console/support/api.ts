@@ -107,7 +107,7 @@ type SchemaDocument = Awaited<ReturnType<ConnectedZitadel["api"]["getSchema"]>>[
 export async function createSchemaFromSeed(
   zitadel: ConnectedZitadel,
   overrides: Record<string, unknown> | ((template: SchemaDocument) => Record<string, unknown>) = {},
-): Promise<{ id: string }> {
+): Promise<{ id: string; revision_id: string }> {
   const { projectId, schemaId } = zitadel.handle;
   const { schema: template } = await zitadel.api.getSchema(projectId, schemaId);
   const extra = typeof overrides === "function" ? overrides(template) : overrides;
