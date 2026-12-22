@@ -201,7 +201,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     } catch (error) {
       if (
         error instanceof ZitadelRuntimeError &&
-        error.code === "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD"
+        (error.code === "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD" ||
+          error.code === "E_ZITADEL_NAVIGATION_REFUSED")
       ) {
         errors.handleError(error);
         return false;
