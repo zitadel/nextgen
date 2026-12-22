@@ -89,6 +89,15 @@ describe("setupMockHandlers", () => {
     },
   );
 
+  test("answers 400 for a value that is not a purpose", async () => {
+    await expect(
+      createFlow(client, PROJECT_ID, { purpose: "enroll" as never }),
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { code: "flow.invalid_purpose", message: 'unknown purpose "enroll"' },
+    });
+  });
+
   test("still records the refused start and keeps the flow it had", async () => {
     const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
     await createFlow(client, PROJECT_ID, { purpose: "reauth" }).catch(() => undefined);

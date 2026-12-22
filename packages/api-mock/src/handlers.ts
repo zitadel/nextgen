@@ -19,11 +19,11 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * vitest harness clears all five before each test.
  */
 import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
+import { CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
   CreateFlowBody,
-  CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
   SubmitFlowStepBody,
@@ -723,7 +723,14 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
-      // As on the engine: a purpose that no active flow definition serves starts nothing.
+      // As on the engine: a value that is no purpose at all is a 400, and a purpose that no
+      // active flow definition serves starts nothing.
+      if (!Object.values(CreateFlowBodyPurpose).includes(body.purpose)) {
+        return HttpResponse.json(
+          { code: "flow.invalid_purpose", message: `unknown purpose "${body.purpose}"` },
+          { status: 400 },
+        );
+      }
       if (!SERVED_PURPOSES.includes(body.purpose)) {
         return HttpResponse.json(
           { code: "flowdef.not_found", message: "flow definition: not found" },
