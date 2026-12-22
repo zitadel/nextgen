@@ -1008,9 +1008,12 @@ type Handler interface {
 	//
 	// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
 	// names the cell with `residency`, or their personal team's default residency is used, or the
-	// platform's built-in cell when it names none. A cell that is not that one answers
-	// `421 cell.misdirected` naming the right cell. A residency that names no cell a project can be
-	// created in is `400 proj.residency_unknown`, and one on a server without cells is
+	// platform's built-in cell when it names none. When a request without `residency` reaches another cell
+	// than that default, nothing is created and the answer is a `307` whose `Location` is this request
+	// with `residency` set: send it again there with the same method, body and credential, as an HTTP
+	// client that follows redirects does. When `residency` names another cell than the one the request
+	// reached, the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell
+	// a project can be created in is `400 proj.residency_unknown`, and one on a server without cells is
 	// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 	// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
 	// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project

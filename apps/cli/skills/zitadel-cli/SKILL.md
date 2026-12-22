@@ -1508,7 +1508,9 @@ with `E_CREDENTIAL_MISSING` and `next_commands` holding `login` when nobody is.
 The cell must be one the server lists, and a server without cells takes none
 (`E_VALIDATION`, nothing created). The project is created as that person and
 their team holds it at once, so `data.team_id` is set and there is nothing to
-claim.
+claim. Without `--residency`, a signed-in create goes to the default cell of
+the team that will own it, wherever the address leads, and needs no second
+run: read `data.region` for the cell it landed in.
 For a project on the hosted cloud, `status` and `doctor` read the owning team
 from `.zitadel/secret` alone and ask the server nothing: the server does not
 name a project's team to its secret. A project claimed from another machine

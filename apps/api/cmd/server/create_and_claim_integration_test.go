@@ -156,6 +156,24 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		"NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED": "true",
 	})
 	ada := signUp(t, platform)
+	// A redirected create is checked as answered: these two servers have no
+	// router before them that would route the request it repeats.
+	for _, server := range []*httptest.Server{platformServer, us1Server} {
+		server.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	projectsOf := func(t *testing.T, server *app, name string) []*domain.Project {
+		t.Helper()
+		projects, err := server.db.Statements().ListProjects(ctx, &database.ListOptions[domain.ProjectField]{
+			Filter: database.Equal(database.Col(domain.ProjectFieldName), name),
+			Pagination: database.Page[domain.ProjectField]{
+				OrderBy: database.OrderBy[domain.ProjectField]{
+					Columns: []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
+				},
+			},
+		})
+		require.NoError(t, err)
+		return projects.Items
+	}
 
 	create := func(t *testing.T, server *httptest.Server, bearer, query string) answer {
 		t.Helper()
@@ -254,10 +272,14 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 
 	t.Run("a person's create without a residency goes to their team's default", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
-		got := create(t, us1Server, token, "")
-		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
-		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "eu1"}, got.misdirectedTo(),
+		name := unique("redirected")
+		got := call(t, us1Server, http.MethodPost, "/api/v1/projects?trace=1", token, `{"name":"`+name+`","seed_defaults":false}`)
+		assert.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=eu1&trace=1", got.location,
 			"a team that names none has the built-in cell")
+		assert.Empty(t, projectsOf(t, us1, name), "nothing is created before the redirect")
+		got = call(t, us1Server, http.MethodPost, got.location, token, `{"name":"`+name+`","seed_defaults":false}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, "the request it repeats is never redirected again")
 		got = create(t, platformServer, token, "")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
@@ -275,8 +297,8 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		// while; a new token is asked about afresh.
 		token, _ = ada.pat(t, platform)
 		got = create(t, platformServer, token, "")
-		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
-		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, got.misdirectedTo())
+		assert.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=us1", got.location)
 		got = create(t, us1Server, token, "")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
@@ -423,16 +445,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		name := unique("refused")
 		got = call(t, us1Server, http.MethodPost, "/api/v1/projects?residency=us1", token, `{"name":"`+name+`","seed_defaults":false}`)
 		assert.Equal(t, http.StatusUnauthorized, got.status, got.body)
-		projects, err := us1.db.Statements().ListProjects(ctx, &database.ListOptions[domain.ProjectField]{
-			Filter: database.Equal(database.Col(domain.ProjectFieldName), name),
-			Pagination: database.Page[domain.ProjectField]{
-				OrderBy: database.OrderBy[domain.ProjectField]{
-					Columns: []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
-				},
-			},
-		})
-		require.NoError(t, err)
-		assert.Empty(t, projects.Items, "the project was not kept")
+		assert.Empty(t, projectsOf(t, us1, name), "the project was not kept")
 	})
 
 	// notClaimedThere is the person's project the platform could not be

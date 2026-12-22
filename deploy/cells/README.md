@@ -129,8 +129,10 @@ The first matching rule wins, in this order:
      (eu1, or the platform's `400 proj.residency_unknown`);
    - else an `X-Client-Region` of `us` (any case) goes to us1;
    - else the platform's eu1. A signed-in person whose team's default names
-     another cell gets `421 cell.misdirected` naming it, and resends with
-     `?residency=`.
+     another cell gets a `307` to the same path with `?residency=` naming
+     it, which the first rule then sends there. A named residency that
+     still reaches another cell is `421 cell.misdirected`: the rule is
+     wrong, and a redirect would only repeat it.
 6. **Everything else** goes to the platform: probes, the OpenAPI document,
    IdP callbacks, `eu1` projects, and ids that name an unknown cell or none,
    which the platform answers with `421` or `404`.
