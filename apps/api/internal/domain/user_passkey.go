@@ -93,7 +93,7 @@ var _ webauthn.User = (*webAuthNUser)(nil)
 
 // PasskeyUserVerificationUnderMFA is the user verification of a passkey
 // sign-in challenge when the release's authentication policy sets
-// mfa_enabled. document is the user schema, nil when it is not known.
+// mfa_enforced. document is the user schema, nil when it is not known.
 // A user of a schema without password has no other factor to add, so the
 // passkey has to verify the user. Anyone else is asked at least to prefer it.
 func PasskeyUserVerificationUnderMFA(requested string, document *jsonschema.Schema) (string, error) {

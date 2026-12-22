@@ -992,14 +992,14 @@ const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
  * server's `fromAPICompletedFactors` (internal/api/policy.go) and
  * `domain.FactorTypes` (internal/domain/auth_check.go). A password and a
  * passkey's user verification are knowledge, a passkey is possession, and
- * `mfa_enabled` asks for both. A refusal has the server's code for the handoff
+ * `mfa_enforced` asks for both. A refusal has the server's code for the handoff
  * only, as in `PolicyService.Evaluate` (internal/service/policy_evaluate.go).
  *
  * @returns The decision, or `null` for a check the server refuses with
  *   `req.invalid`: a passkey without a payload, or a payload of another method.
  */
 function evaluateAuthentication(
-  config: { mfa_enabled?: boolean | undefined },
+  config: { mfa_enforced?: boolean | undefined },
   operation: string,
   factors: readonly {
     method: string;
@@ -1023,7 +1023,7 @@ function evaluateAuthentication(
       knowledge ||= factor.payload.user_verified === true;
     }
   }
-  if (config.mfa_enabled !== true || (knowledge && possession)) {
+  if (config.mfa_enforced !== true || (knowledge && possession)) {
     return { allowed: true };
   }
   // Only the handoff refuses on the decision, so only it has a code. Without

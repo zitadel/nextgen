@@ -174,21 +174,42 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrUserNotFound())
 	})
 
-	t.Run("an email outside the connection's domains", func(t *testing.T) {
-		outside := "outside-" + helpers.RandString(6) + "@other.example.com"
-		other, err := domain.NewCreateAttribute("email", outside, domain.AttributeUniquenessProject)
+	// newUser makes a user of projectID with an email at emailDomain.
+	newUser := func(t *testing.T, projectID, emailDomain string) (userID, email string) {
+		t.Helper()
+		userID, email = "user_"+helpers.RandString(8), "other-"+strings.ToLower(helpers.RandString(6))+"@"+emailDomain
+		attribute, err := domain.NewCreateAttribute("email", email, domain.AttributeUniquenessProject)
 		require.NoError(t, err)
-		otherID := "user_" + helpers.RandString(8)
 		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-			ProjectID:  platform.ID,
+			ProjectID:  projectID,
 			SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-			ID:         otherID,
-			Attributes: domain.CreateAttributes{*other},
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*attribute},
 		}))
 		t.Cleanup(func() {
-			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, otherID)
+			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), projectID, userID)
 		})
-		_, err = grant(t, outside, helpers.RandString(16))
+		return userID, email
+	}
+
+	t.Run("the email of a user turned off", func(t *testing.T) {
+		userID, email := newUser(t, platform.ID, member.domain())
+		_, err := grant(t, email, helpers.RandString(16))
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), platform.ID, userID))
+		_, err = grant(t, email, helpers.RandString(16))
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("the email of another project's user", func(t *testing.T) {
+		_, email := newUser(t, project.ID, member.domain())
+		_, err := grant(t, email, helpers.RandString(16))
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("an email outside the connection's domains", func(t *testing.T) {
+		_, email := newUser(t, platform.ID, "other.example.com")
+		_, err := grant(t, email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user at another domain is not the issuer's to name")
 	})
 
@@ -313,20 +334,19 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		assert.Equal(t, "user.read project.read", accessTokenClaimsOf(t, body["access_token"].(string))["scope"])
 	})
 
+	// The refusals that need the database or the configured issuer; the
+	// flaws of an assertion itself are oauth's TestAssertionGrant tests.
 	for name, tc := range map[string]struct {
 		set   map[string]any
 		form  url.Values
 		error string
 	}{
-		"the API itself":              {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
-		"a customer issuer's aud":     {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
-		"an assertion for 10 min":     {set: map[string]any{"exp": time.Now().Add(10 * time.Minute).Unix()}, error: "invalid_grant"},
-		"another client's assertion":  {set: map[string]any{"client_id": "https://other.example/client.json"}, error: "invalid_grant"},
-		"an email no user has":        {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},
-		"an email at another domain":  {set: map[string]any{"email": member.email + ".other"}, error: "access_denied"},
-		"another connection's tenant": {set: map[string]any{"aud_tenant": "idp_other"}, error: "invalid_grant"},
-		"a scope that writes":         {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
-		"a scope no API has":          {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
+		"the API itself":             {form: url.Values{"resource": {helpers.APIAudience}}, error: "invalid_target"},
+		"a customer issuer's aud":    {set: map[string]any{"aud": issuer + "/proj_other"}, error: "invalid_grant"},
+		"an email no user has":       {set: map[string]any{"email": "nobody-" + helpers.RandString(6) + "@" + member.domain()}, error: "access_denied"},
+		"an email at another domain": {set: map[string]any{"email": member.email + ".other"}, error: "access_denied"},
+		"a scope that writes":        {set: map[string]any{"scope": "user.write"}, error: "invalid_scope"},
+		"a scope no API has":         {set: map[string]any{"scope": "no.such"}, error: "invalid_scope"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resp, body := token(t, tc.set, tc.form)
@@ -334,12 +354,6 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 			assert.Equal(t, tc.error, body["error"], body)
 		})
 	}
-
-	t.Run("a typ other than an ID-JAG's", func(t *testing.T) {
-		resp, body := trade(t, idp.Sign(t, "JWT", claims(nil)), nil)
-		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
-		assert.Equal(t, "invalid_grant", body["error"], body)
-	})
 
 	t.Run("the connection's own tenant", func(t *testing.T) {
 		resp, body := token(t, map[string]any{"aud_tenant": member.connectionID}, nil)

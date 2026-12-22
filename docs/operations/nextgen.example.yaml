@@ -39,6 +39,15 @@ server:
   # from the right; the caller's address is that entry. 0 takes the first,
   # for an edge that overwrites the header; 2 behind a Google load balancer.
   # trusted_proxy_hops: 0
+  # Serve HTTPS from the server itself. Set both files and it also listens on
+  # tls.address; the files are read again when they change, so a renewed
+  # certificate needs no restart (env: NEXTGEN_SERVER_TLS_CERT_FILE and so on).
+  # tls:
+  #   cert_file: /etc/tls/tls.crt
+  #   key_file: /etc/tls/tls.key
+  #   min_version: "1.2" # or "1.3"
+  #   address: ":8443"
+  #   plain_disabled: false # true serves HTTPS only
 
 # Optional. When omitted, the server uses SQLite at <data_dir>/zitadel.db.
 # Configure exactly one dialect to override the default:
