@@ -180,3 +180,9 @@ An origin the project does not admit is refused as the flow refuses it.
 
 `createAuthAttempt` authenticates with the project secret, so only a backend
 calls it, and it keeps following the newest primary deployment.
+
+## Amendment (2026-12-21, proposed): superseded by ADR 103
+
+[ADR 103](103-one-live-configuration-per-project.md) §1 proposes to supersede
+this ADR. With no release and no deployment, every request is served the
+project's live configuration.

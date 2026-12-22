@@ -295,3 +295,10 @@ open; it is not something to carry before there is a case for it.
 
 **Operating-system environment variables.** Out of scope by the issue: these are
 project data, set through Zitadel, read on the environment serving the request.
+
+## Amendment (2026-12-21, proposed): a variable has one value and no kind
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §5. A
+variable has one value per name. A changed value is served at once, and no
+deployment checks the names. The save that names a missing variable is
+refused, and a variable in use cannot be deleted.

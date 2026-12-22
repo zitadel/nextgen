@@ -216,3 +216,9 @@ Decided here or on the issues, implemented outside #1567:
 - **A git-like commit and ref layer:** not needed.
 - **A Go VCS library:** none is maintained and fits Postgres, SQLite and
   Spanner; go-git merges fast-forward only, Dolt is too heavy, lakeFS is BUSL.
+
+## Amendment (2026-12-21, proposed): superseded by ADR 103
+
+[ADR 103](103-one-live-configuration-per-project.md) §5 proposes to supersede
+this ADR. A variable has one value per name and no kind, nothing is frozen,
+and a changed value is served at once.

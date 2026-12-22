@@ -24,3 +24,10 @@ Agents work best when they can inspect and edit deterministic files. Humans work
 - Flow, schema, locale, and template files are reviewable.
 - Generated examples avoid fake providers or deprecated vocabulary.
 - Runtime data such as users, sessions, tokens, and audit events remains out of the repo.
+
+## Amendment (2026-12-21, proposed): `apply` comes back
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §2. `zitadel
+apply` publishes the `.zitadel` folder in one save, and `zitadel deploy` is
+removed. The release and the separate deployment step that ADR 035 put in
+place of `plan` and `apply` go away.

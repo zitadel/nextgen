@@ -470,3 +470,10 @@ Recorded here because §14 makes them the API's problem, not the CLI's:
 - Conventions must be adopted, not re-invented: a new resource that wants its
   own pagination, flag spelling, or error shape is a signal the API is wrong,
   not the CLI.
+
+## Amendment (2026-12-21, proposed): configuration resources are not shipped through a release
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §2. `zitadel
+apply` publishes configuration resources, and each kind keeps its publish
+call. The reason this ADR gives for `list` and `get` only, that a release is
+the one writer, no longer holds.

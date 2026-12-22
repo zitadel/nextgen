@@ -265,3 +265,8 @@ meta-schema accepts either the string or the reference, and the CLI replaces
 any `$file` reference with the file's content before upload and writes the
 published value back to the file. The on-disk layout and the round-trip are
 unchanged; only the key is.
+
+## Amendment (2026-12-21, proposed): branding is not resolved through a release
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md), which
+removes releases. The newest branding revision is served.

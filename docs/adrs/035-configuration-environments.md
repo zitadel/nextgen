@@ -616,3 +616,10 @@ rest are settled in the spike's design documents.
 
 The amendments of 2026-09-02 and 2026-09-11 above still apply to releases.
 What they say about environments goes with the entity.
+
+## Amendment (2026-12-21, proposed): releases and deployments are removed
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md). A save is
+live, and the newest revision of each resource is served. There is no release,
+no deployment and no rollback. A configuration change is previewed in another
+project (§7).

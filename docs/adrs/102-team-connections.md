@@ -370,3 +370,10 @@ explains each one.
 | Email unique per Team | One person would get two accounts (ADR 058). |
 | Linking after the person proves the existing account | Postponed as "Existing-account linking". |
 | A membership without a link for an existing email | It would give access to the Team because of an email that a provider run by a customer sent. |
+
+## Amendment (2026-12-21, proposed): every connection takes effect at once
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §8, which
+amends §1 and §5. With no release, §5 is true of every connection. A team
+connection is a connection that names a Team with `team_id`. `enabled` stays
+as §2 decides it.

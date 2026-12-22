@@ -183,3 +183,9 @@ deployment answers a pin while it is on the pin list of the newest deployment.
   record which release served each sign-in.
 - Pinning by content. Pinning a hash of the release's content instead of its
   ID would let the same app build work across projects.
+
+## Amendment (2026-12-21, proposed): superseded by ADR 103
+
+[ADR 103](103-one-live-configuration-per-project.md) proposes to supersede
+this ADR. With no release there is nothing to pin. Finishing a sign-in on the
+configuration it started with is left for later (§6).

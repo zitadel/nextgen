@@ -84,3 +84,9 @@ A caller with no `Origin`, and a console origin the project does not list, is
 served the project's newest primary deployment
 ([ADR 085](085-which-release-serves-a-request.md)). Any other origin still serves
 the newest deployment to it.
+
+## Amendment (2026-12-21, proposed): configuration does not vary by origin
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §7. A project
+serves one configuration to every origin. A preview URL is one more origin,
+and a configuration change is previewed in another project.

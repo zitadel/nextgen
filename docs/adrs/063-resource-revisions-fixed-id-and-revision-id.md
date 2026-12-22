@@ -255,3 +255,10 @@ that call returns not found. The client reads the row through
     needed
 
   The first migration ticket decides.
+
+## Amendment (2026-12-21, proposed): the `revision_id` is the lock, and no release pins it
+
+Proposed by [ADR 103](103-one-live-configuration-per-project.md) §3. With no
+release, nothing pins a revision. A write names the `revision_id` it replaces,
+and is refused when the newest revision is another one. The rule needs a
+`revision_id` on every kind of configuration resource.
