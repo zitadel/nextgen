@@ -143,6 +143,44 @@ SET resource_id = r.schema_id
 FROM zitadel_nextgen.json_schema_revisions r
 WHERE e.resource_kind = 'schema' AND r.project_id = e.project_id AND r.id = e.resource_id;
 
+-- Authorization looks a resource up under its own id, and the oldest revision
+-- may predate the index. The rows of the other revisions match nothing.
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'flow_definition', project_id, NULL
+FROM zitadel_nextgen.flow_definitions
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'schema', project_id, NULL
+FROM zitadel_nextgen.json_schemas
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'branding', project_id, NULL
+FROM zitadel_nextgen.branding
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'flow_definition' AND EXISTS (
+    SELECT 1 FROM zitadel_nextgen.flow_definition_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.flow_definition_id
+);
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'schema' AND EXISTS (
+    SELECT 1 FROM zitadel_nextgen.json_schema_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.schema_id
+);
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'branding' AND EXISTS (
+    SELECT 1 FROM zitadel_nextgen.branding_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.branding_id
+);
+
 -- The handle lives on the resource, and a project's delete reaches the
 -- revisions through it. Dropping the handle drops its index.
 ALTER TABLE zitadel_nextgen.flow_definition_revisions
@@ -180,6 +218,64 @@ CREATE UNIQUE INDEX uq_branding_revisions_branding_created_at
 DROP INDEX zitadel_nextgen.idx_branding_project_created_at;
 
 -- +goose Down
+-- The previous server finds each revision under its own id, and search
+-- answers with the newest one. A schema without an object type also keys its
+-- search entry by that id.
+UPDATE zitadel_nextgen.search_entries
+SET resource_id = r.id
+FROM (
+    SELECT project_id, id, flow_definition_id,
+        row_number() OVER (PARTITION BY project_id, flow_definition_id ORDER BY created_at DESC) AS place
+    FROM zitadel_nextgen.flow_definition_revisions
+) AS r
+WHERE search_entries.resource_kind = 'flow_definition' AND r.place = 1
+  AND r.project_id = search_entries.project_id AND r.flow_definition_id = search_entries.resource_id;
+
+UPDATE zitadel_nextgen.search_entries
+SET resource_id = r.id,
+    resource_key = CASE WHEN r.object_type IS NULL THEN r.id ELSE search_entries.resource_key END
+FROM (
+    SELECT r.project_id, r.id, r.schema_id, s.object_type,
+        row_number() OVER (PARTITION BY r.project_id, r.schema_id ORDER BY r.created_at DESC) AS place
+    FROM zitadel_nextgen.json_schema_revisions r
+    JOIN zitadel_nextgen.json_schemas s ON s.project_id = r.project_id AND s.id = r.schema_id
+) AS r
+WHERE search_entries.resource_kind = 'schema' AND r.place = 1
+  AND r.project_id = search_entries.project_id AND r.schema_id = search_entries.resource_id;
+
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'flow_definition', project_id, NULL
+FROM zitadel_nextgen.flow_definition_revisions
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'schema', project_id, NULL
+FROM zitadel_nextgen.json_schema_revisions
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+SELECT id, 'branding', project_id, NULL
+FROM zitadel_nextgen.branding_revisions
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'flow_definition' AND NOT EXISTS (
+    SELECT 1 FROM zitadel_nextgen.flow_definition_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'schema' AND NOT EXISTS (
+    SELECT 1 FROM zitadel_nextgen.json_schema_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
+DELETE FROM zitadel_nextgen.resource_scope_index
+WHERE resource_kind = 'branding' AND NOT EXISTS (
+    SELECT 1 FROM zitadel_nextgen.branding_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
 DROP INDEX zitadel_nextgen.uq_branding_revisions_branding_created_at;
 DROP INDEX zitadel_nextgen.uq_json_schema_revisions_schema_created_at;
 DROP INDEX zitadel_nextgen.uq_flow_definition_revisions_flow_definition_created_at;

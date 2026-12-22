@@ -142,6 +142,44 @@ func TestSchemaService_CreateSchemaReusesOwnID(t *testing.T) {
 	assert.Contains(t, string(inserted.Schema), schemaID)
 }
 
+// Only a missing row leaves the `$id` to the insert; any other failed read is
+// the answer, and nothing is inserted after it.
+func TestSchemaService_CreateSchemaReadsTheIDHolder(t *testing.T) {
+	t.Parallel()
+
+	const schemaID = conflictSchemaBase + "/conflict-user.json"
+	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
+	require.NoError(t, err)
+	input := service.CreateSchemaInput{ProjectID: "proj_a", Schema: conflictSchemaDocument(schemaID)}
+
+	t.Run("no row", func(t *testing.T) {
+		t.Parallel()
+		pool, statements := mockedBuildPool(t)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
+			Return(nil, database.NewNoRowFoundError(errors.New("no rows")))
+		stop := errors.New("stop after the insert")
+		statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, schema *domain.JSONSchema) error {
+				assert.Equal(t, schemaID, schema.RevisionID)
+				return stop
+			})
+
+		_, err := service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), input)
+		require.ErrorIs(t, err, stop)
+	})
+
+	t.Run("failed read", func(t *testing.T) {
+		t.Parallel()
+		pool, statements := mockedBuildPool(t)
+		cause := errors.New("boom")
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).Return(nil, cause)
+
+		_, err := service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), input)
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
+		require.ErrorIs(t, err, cause)
+	})
+}
+
 // A schema the meta-schema refuses is answered with the property path and the
 // keyword that failed in its details, not a bare "invalid request": the parent
 // error is never serialized, and the message stays fixed (ADR 030).

@@ -169,7 +169,121 @@ FROM json_schema_revisions AS r
 WHERE search_entries.resource_kind = 'schema'
   AND r.project_id = search_entries.project_id AND r.id = search_entries.resource_id;
 
+-- Authorization looks a resource up under its own id, and the oldest revision
+-- may predate the index. The rows of the other revisions match nothing.
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'flow_definition', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM flow_definitions
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'schema', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM json_schemas
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'branding', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM branding
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'flow_definition' AND EXISTS (
+    SELECT 1 FROM flow_definition_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.flow_definition_id
+);
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'schema' AND EXISTS (
+    SELECT 1 FROM json_schema_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.schema_id
+);
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'branding' AND EXISTS (
+    SELECT 1 FROM branding_revisions r
+    WHERE r.project_id = resource_scope_index.project_id
+      AND r.id = resource_scope_index.resource_id AND r.id <> r.branding_id
+);
+
 -- +goose Down
+-- The previous server finds each revision under its own id, and search
+-- answers with the newest one. A schema without an object type also keys its
+-- search entry by that id.
+UPDATE search_entries
+SET resource_id = r.id
+FROM (
+    SELECT project_id, id, flow_definition_id,
+        row_number() OVER (PARTITION BY project_id, flow_definition_id ORDER BY created_at DESC) AS place
+    FROM flow_definition_revisions
+) AS r
+WHERE search_entries.resource_kind = 'flow_definition' AND r.place = 1
+  AND r.project_id = search_entries.project_id AND r.flow_definition_id = search_entries.resource_id;
+
+UPDATE search_entries
+SET resource_id = r.id,
+    resource_key = CASE WHEN r.object_type IS NULL THEN r.id ELSE search_entries.resource_key END
+FROM (
+    SELECT r.project_id, r.id, r.schema_id, s.object_type,
+        row_number() OVER (PARTITION BY r.project_id, r.schema_id ORDER BY r.created_at DESC) AS place
+    FROM json_schema_revisions r
+    JOIN json_schemas s ON s.project_id = r.project_id AND s.id = r.schema_id
+) AS r
+WHERE search_entries.resource_kind = 'schema' AND r.place = 1
+  AND r.project_id = search_entries.project_id AND r.schema_id = search_entries.resource_id;
+
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'flow_definition', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM flow_definition_revisions
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'schema', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM json_schema_revisions
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, team_id, created_at, updated_at)
+SELECT id, 'branding', project_id, NULL,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000,
+    CAST(strftime('%s','now') AS INTEGER) * 1000000000
+FROM branding_revisions
+WHERE true
+ON CONFLICT (resource_kind, project_id, resource_id) DO NOTHING;
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'flow_definition' AND NOT EXISTS (
+    SELECT 1 FROM flow_definition_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'schema' AND NOT EXISTS (
+    SELECT 1 FROM json_schema_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
+DELETE FROM resource_scope_index
+WHERE resource_kind = 'branding' AND NOT EXISTS (
+    SELECT 1 FROM branding_revisions r
+    WHERE r.project_id = resource_scope_index.project_id AND r.id = resource_scope_index.resource_id
+);
+
 ALTER TABLE flow_definitions RENAME TO flow_definition_resources;
 ALTER TABLE json_schemas RENAME TO json_schema_resources;
 ALTER TABLE branding RENAME TO branding_resources;

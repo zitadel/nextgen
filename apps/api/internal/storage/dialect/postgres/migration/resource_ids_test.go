@@ -59,6 +59,9 @@ func TestResourceIDsBackfill(t *testing.T) {
 	exec(`INSERT INTO zitadel_nextgen.search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
 		VALUES ('p', 'flow_definition', 'sign-in', 'sign-in', 'f_new', true, 'sign-in'),
 		       ('p', 'schema', 'human', 'human', 's_new', true, 'Human')`)
+	// The oldest revisions of these handles predate the index.
+	exec(`INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id)
+		VALUES ('f_new', 'flow_definition', 'p'), ('s_new', 'schema', 'p'), ('b_5', 'branding', 'p')`)
 
 	_, err = p.UpTo(ctx, 83)
 	require.NoError(t, err)
@@ -89,13 +92,34 @@ func TestResourceIDsBackfill(t *testing.T) {
 	_, err = db.ExecContext(ctx, `DELETE FROM zitadel_nextgen.json_schema_revisions WHERE id = 's_new'`)
 	require.Error(t, err)
 
+	assert.ElementsMatch(t, []string{
+		"flow_definition|f_old", "flow_definition|f_other", "schema|s_old", "schema|s_ref", "branding|b_1",
+	},
+		pairs(`SELECT resource_kind || '|' || resource_id FROM zitadel_nextgen.resource_scope_index WHERE resource_kind IN ('flow_definition', 'schema', 'branding')`))
+
+	// Published after the way up: a resource whose id is no revision's.
+	exec(`INSERT INTO zitadel_nextgen.json_schemas (project_id, id) VALUES ('p', 's_late')`)
+	exec(`INSERT INTO zitadel_nextgen.json_schema_revisions (project_id, id, schema_id, kind, payload, created_at)
+		VALUES ('p', 's_late_1', 's_late', 'user-schema', '{"title":"Late"}', '2026-01-03')`)
+	exec(`INSERT INTO zitadel_nextgen.search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
+		VALUES ('p', 'schema', 'late', 's_late', 's_late', true, 'Late')`)
+	exec(`INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id) VALUES ('s_late', 'schema', 'p')`)
+
 	_, err = p.DownTo(ctx, 82)
 	require.NoError(t, err)
 	// The alias keeps these texts apart from the ones above, whose cached
 	// plans the rename outdated.
 	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_new|sign-in", "f_other|register"},
 		pairs(`SELECT id || '|' || name AS carried FROM zitadel_nextgen.flow_definitions`))
-	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|"},
+	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|", "s_late_1|"},
 		pairs(`SELECT url || '|' || COALESCE(object_type, '') FROM zitadel_nextgen.json_schemas`))
 	assert.Len(t, pairs(`SELECT id AS carried FROM zitadel_nextgen.branding`), 4)
+	assert.ElementsMatch(t, []string{"flow_definition|sign-in|f_new", "schema|human|s_new", "schema|s_late_1|s_late_1"},
+		pairs(`SELECT resource_kind || '|' || resource_key || '|' || resource_id FROM zitadel_nextgen.search_entries WHERE project_id = 'p'`))
+	assert.ElementsMatch(t, []string{
+		"flow_definition|f_old", "flow_definition|f_new", "flow_definition|f_other",
+		"schema|s_old", "schema|s_new", "schema|s_ref", "schema|s_late_1",
+		"branding|b_1", "branding|b_2", "branding|b_3", "branding|b_5",
+	},
+		pairs(`SELECT resource_kind || '|' || resource_id AS carried FROM zitadel_nextgen.resource_scope_index WHERE resource_kind IN ('flow_definition', 'schema', 'branding')`))
 }

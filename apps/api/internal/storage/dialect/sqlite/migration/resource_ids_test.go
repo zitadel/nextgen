@@ -57,6 +57,9 @@ func TestResourceIDsBackfill(t *testing.T) {
 	exec(`INSERT INTO search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
 		VALUES ('p', 'flow_definition', 'sign-in', 'sign-in', 'f_new', 1, 'sign-in'),
 		       ('p', 'schema', 'human', 'human', 's_new', 1, 'Human')`)
+	// The oldest revisions of these handles predate the index.
+	exec(`INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, created_at, updated_at)
+		VALUES ('f_new', 'flow_definition', 'p', 1, 1), ('s_new', 'schema', 'p', 1, 1), ('b_5', 'branding', 'p', 1, 1)`)
 
 	_, err = p.UpTo(ctx, 70)
 	require.NoError(t, err)
@@ -75,11 +78,32 @@ func TestResourceIDsBackfill(t *testing.T) {
 	assert.ElementsMatch(t, []string{"flow_definition|f_old", "schema|s_old"},
 		pairs(`SELECT resource_kind || '|' || resource_id FROM search_entries WHERE project_id = 'p'`))
 
+	assert.ElementsMatch(t, []string{
+		"flow_definition|f_old", "flow_definition|f_other", "schema|s_old", "schema|s_ref", "branding|b_1",
+	},
+		pairs(`SELECT resource_kind || '|' || resource_id FROM resource_scope_index WHERE resource_kind IN ('flow_definition', 'schema', 'branding')`))
+
+	// Published after the way up: a resource whose id is no revision's.
+	exec(`INSERT INTO json_schemas (project_id, id, created_at) VALUES ('p', 's_late', 3)`)
+	exec(`INSERT INTO json_schema_revisions (project_id, id, schema_id, kind, payload, created_at)
+		VALUES ('p', 's_late_1', 's_late', 'user-schema', '{"title":"Late"}', 3)`)
+	exec(`INSERT INTO search_entries (project_id, resource_kind, search_text, resource_key, resource_id, name_start, title)
+		VALUES ('p', 'schema', 'late', 's_late', 's_late', 1, 'Late')`)
+	exec(`INSERT INTO resource_scope_index (resource_id, resource_kind, project_id, created_at, updated_at) VALUES ('s_late', 'schema', 'p', 1, 1)`)
+
 	_, err = p.DownTo(ctx, 69)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"f_old|sign-in", "f_new|sign-in", "f_other|register"},
 		pairs(`SELECT id || '|' || name FROM flow_definitions`))
-	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|"},
+	assert.ElementsMatch(t, []string{"s_old|human", "s_new|human", "s_ref|", "s_late_1|"},
 		pairs(`SELECT url || '|' || COALESCE(object_type, '') FROM json_schemas`))
 	assert.Len(t, pairs(`SELECT id FROM branding`), 4)
+	assert.ElementsMatch(t, []string{"flow_definition|sign-in|f_new", "schema|human|s_new", "schema|s_late_1|s_late_1"},
+		pairs(`SELECT resource_kind || '|' || resource_key || '|' || resource_id FROM search_entries WHERE project_id = 'p'`))
+	assert.ElementsMatch(t, []string{
+		"flow_definition|f_old", "flow_definition|f_new", "flow_definition|f_other",
+		"schema|s_old", "schema|s_new", "schema|s_ref", "schema|s_late_1",
+		"branding|b_1", "branding|b_2", "branding|b_3", "branding|b_5",
+	},
+		pairs(`SELECT resource_kind || '|' || resource_id AS carried FROM resource_scope_index WHERE resource_kind IN ('flow_definition', 'schema', 'branding')`))
 }
