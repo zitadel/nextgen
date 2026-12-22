@@ -446,9 +446,6 @@ connection's `static_authorize_parameters`.
 
 ## Limits
 
-- **No passkey after a Google sign-in yet.** Google does not report when the
-  user authenticated, so a user who signs in only with Google can't add a
-  passkey.
 - **OpenID Connect only.** The CLI knows Google, Claude and ChatGPT by name.
   Any other provider
   needs `connection add oidc` and an issuer with OIDC discovery. A plain OAuth 2.0
