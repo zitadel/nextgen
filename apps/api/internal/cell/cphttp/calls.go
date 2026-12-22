@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -419,15 +421,48 @@ func projectPath(pattern, projectID string) string {
 	return strings.Replace(pattern, "{project_id}", projectID, 1)
 }
 
-// cellStateFor is how long a cell keeps the platform's answer about its own
-// state: a cell set draining stops taking new projects within it.
-const cellStateFor = 10 * time.Second
+// How long a cell keeps what the platform said, or did not say, about the
+// cell's own state.
+const (
+	// cellStateFor is how long an answer is used without asking again: a
+	// cell set draining stops taking new projects within it.
+	cellStateFor = 10 * time.Second
+	// cellStateFailedFor is how long a failure is repeated without asking
+	// again, so a platform that hangs does not hold up every create.
+	cellStateFailedFor = RefusalFor
+)
 
 // cellState is the platform's last answer about the cell itself.
 type cellState struct {
 	mu     sync.Mutex
 	answer *cell.CellStateResponse
 	at     time.Time
+	// failure is why the platform last could not answer; it is not asked
+	// again before retry.
+	failure error
+	retry   time.Time
+	flight  singleflight.Group
+}
+
+// last is the last answer, nil for none yet, and the last failure. due
+// reports whether the platform is to be asked at now.
+func (s *cellState) last(now time.Time) (answer *cell.CellStateResponse, failure error, due bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	due = !now.Before(s.retry) && (s.answer == nil || now.Sub(s.at) >= cellStateFor)
+	return s.answer, s.failure, due
+}
+
+func (s *cellState) answered(answer *cell.CellStateResponse, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answer, s.at = answer, at
+}
+
+func (s *cellState) failed(err error, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failure, s.retry = err, now.Add(cellStateFailedFor)
 }
 
 // TakesNewProjects reports whether the platform still has the cell take new
@@ -436,23 +471,52 @@ type cellState struct {
 // the platform cannot answer, the last answer stands, however old, and a
 // cell that never got one takes projects, as an outage of the platform
 // stops no create of a project nobody holds yet: takes is then true, and err
-// the platform's failure, for the caller to log. A platform that refuses the
-// cell's assertion (a retired cell) is a no.
+// the platform's failure, for the caller to log. The platform is not asked
+// again for [cellStateFailedFor] after a failure. A platform that refuses the
+// cell's assertion (a retired cell) is a no. Callers at the same time share
+// one question; one whose ctx ends stops waiting for it, as if the platform
+// could not answer.
 func (c *Client) TakesNewProjects(ctx context.Context) (takes bool, residencies []string, err error) {
-	c.state.mu.Lock()
-	defer c.state.mu.Unlock()
-	now := c.now()
-	if c.state.answer == nil || now.Sub(c.state.at) >= cellStateFor {
-		var answer cell.CellStateResponse
-		err := c.call(ctx, c.timeout, cell.PathCellState, struct{}{}, &answer)
-		switch refused, isCallError := errors.AsType[*CallError](err); {
-		case err == nil:
-			c.state.answer, c.state.at = &answer, now
-		case isCallError && refused.Status == http.StatusUnauthorized && refused.Code == cell.ErrCodeAssertionRefused:
-			return false, nil, nil
-		case c.state.answer == nil:
-			return true, nil, err
+	answer, failure, due := c.state.last(c.now())
+	if due {
+		// The caller that asks does not end the others' wait with its own
+		// request, the timeout does.
+		asked := context.WithoutCancel(ctx)
+		asking := c.state.flight.DoChan("", func() (any, error) { return c.askCellState(asked), nil })
+		select {
+		case done := <-asking:
+			if refused, _ := done.Val.(bool); refused {
+				return false, nil, nil
+			}
+			answer, failure, _ = c.state.last(c.now())
+		case <-ctx.Done():
+			failure = unavailable(context.Cause(ctx))
 		}
 	}
-	return c.state.answer.State == cell.CellActive, c.state.answer.Residencies, nil
+	if answer == nil {
+		return true, nil, failure
+	}
+	return answer.State == cell.CellActive, answer.Residencies, nil
+}
+
+// askCellState asks the platform about the cell itself and keeps its answer
+// or failure. It reports whether the platform refused the cell's assertion,
+// which is not kept.
+func (c *Client) askCellState(ctx context.Context) (refused bool) {
+	now := c.now()
+	if _, _, due := c.state.last(now); !due {
+		// Another caller's question ended since this one looked.
+		return false
+	}
+	var answer cell.CellStateResponse
+	err := c.call(ctx, c.timeout, cell.PathCellState, struct{}{}, &answer)
+	if refusal, ok := errors.AsType[*CallError](err); ok && refusal.Status == http.StatusUnauthorized && refusal.Code == cell.ErrCodeAssertionRefused {
+		return true
+	}
+	if err != nil {
+		c.state.failed(err, c.now())
+		return false
+	}
+	c.state.answered(&answer, now)
+	return false
 }

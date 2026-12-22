@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -72,6 +73,13 @@ func projectRoles(roles map[string]string) service.ProjectRoleCheck {
 	}
 }
 
+// expectInvitedProject has the platform's row and the registry's entry of the
+// invitation's project name it as given.
+func expectInvitedProject(s *servicemocks.MockAllStatements, row, registry string) {
+	s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: row}, nil)
+	s.EXPECT().GetProjectRegistryEntry(gomock.Any(), invitationProjectID).Return(&domain.ProjectRegistryEntry{ProjectID: invitationProjectID, Name: registry}, nil)
+}
+
 func TestInvitationService_Lookup(t *testing.T) {
 	t.Parallel()
 
@@ -80,7 +88,8 @@ func TestInvitationService_Lookup(t *testing.T) {
 		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
 		expectActiveUserPrincipal(s, "user_colleague")
 		expectInvitationByToken(s, pendingInvitation(new("user_admin")))
-		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		// The project was renamed after its claim wrote the platform's row.
+		expectInvitedProject(s, "Before the rename", "Acme")
 
 		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
 		require.NoError(t, err)
@@ -91,12 +100,48 @@ func TestInvitationService_Lookup(t *testing.T) {
 		assert.Empty(t, got.HeldRole, "a colleague without access can accept")
 	})
 
+	t.Run("a project the registry does not hold has its row's name", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingInvitation(nil))
+		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		s.EXPECT().GetProjectRegistryEntry(gomock.Any(), invitationProjectID).Return(nil, database.NewNoRowFoundError(nil))
+
+		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
+		require.NoError(t, err)
+		assert.Equal(t, "Acme", got.ProjectName)
+	})
+
+	t.Run("a registry that cannot be read is a failure", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingInvitation(nil))
+		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		s.EXPECT().GetProjectRegistryEntry(gomock.Any(), invitationProjectID).Return(nil, errors.New("connection lost"))
+
+		_, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
+	})
+
+	t.Run("a deleted project", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingInvitation(nil))
+		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(nil, database.NewNoRowFoundError(nil))
+
+		_, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
+		require.ErrorIs(t, err, domain.ErrInvitationNotFound())
+	})
+
 	t.Run("names the role a user with access already holds", func(t *testing.T) {
 		t.Parallel()
 		svc, s, _, _ := newMockedInvitationServiceChecking(t, grantPlatformProjID, projectRoles(map[string]string{"user_colleague": "editor"}))
 		expectActiveUserPrincipal(s, "user_colleague")
 		expectInvitationByToken(s, pendingInvitation(nil))
-		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		expectInvitedProject(s, "Acme", "Acme")
 
 		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
 		require.NoError(t, err)
@@ -108,7 +153,7 @@ func TestInvitationService_Lookup(t *testing.T) {
 		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
 		expectActiveUserPrincipal(s, "user_colleague")
 		expectInvitationByToken(s, pendingInvitation(new("user_gone")))
-		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		expectInvitedProject(s, "Acme", "Acme")
 
 		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
 		require.NoError(t, err)
@@ -120,7 +165,7 @@ func TestInvitationService_Lookup(t *testing.T) {
 		svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
 		expectActiveUserPrincipal(s, "user_colleague")
 		expectInvitationByToken(s, pendingInvitation(nil))
-		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		expectInvitedProject(s, "Acme", "Acme")
 
 		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
 		require.NoError(t, err)
@@ -152,7 +197,7 @@ func TestInvitationService_Lookup(t *testing.T) {
 		svc, s, refs := newMockedInvitationServiceWithRefs(t)
 		expectActiveUserPrincipal(s, "user_colleague")
 		expectInvitationByToken(s, pendingInvitation(new("user_local")))
-		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID, Name: "Acme"}, nil)
+		expectInvitedProject(s, "Acme", "Acme")
 
 		got, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
 		require.NoError(t, err)

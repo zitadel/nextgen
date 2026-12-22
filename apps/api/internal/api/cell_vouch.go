@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/ogen-go/ogen/uri"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/cell/assertion"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -110,6 +112,7 @@ func (f secretAccessForwarder) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		TokenType:        payload.Type.String(),
 		Scopes:           payload.Scope,
 		ExpiresAt:        payload.ExpiresAt,
+		ClientAddress:    httputil.ClientIP(r),
 	})
 	if err != nil {
 		fail(domain.ErrInternal(err))
@@ -182,9 +185,10 @@ type CellVouches struct {
 // its word for the secret it carries ([cell.VouchHeader]) as from that
 // secret, once it checked that the cell signed that very request and word,
 // that the project is placed on that cell, and that the word is for the
-// bearer the request carries, on one of the project's access paths. A
-// request with a word that fails any check is refused 401; one without a
-// word is served as it is.
+// bearer the request carries, on one of the project's access paths. The
+// client's address the word names is then the request's. A request with a
+// word that fails any check is refused 401; one without a word is served as
+// it is.
 func WithCellVouches(v CellVouches, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get(cell.VouchHeader)
@@ -262,6 +266,11 @@ func WithCellVouches(v CellVouches, next http.Handler) http.Handler {
 			ExpiresAt: vouch.ExpiresAt,
 		}
 		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: raw, secret: secret, vouchedBy: verified.CellID})
+		// A word without an address, or with something that is none, leaves
+		// the request the one it arrived from.
+		if net.ParseIP(vouch.ClientAddress) != nil {
+			ctx = middleware.WithVerifiedClientAddress(ctx, vouch.ClientAddress)
+		}
 		r = r.WithContext(ctx)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		next.ServeHTTP(w, r)

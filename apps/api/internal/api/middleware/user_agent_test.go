@@ -58,6 +58,19 @@ func TestWithUserAgentMiddleware(t *testing.T) {
 		require.Equal(t, "198.51.100.7", ua.IP)
 	})
 
+	t.Run("a verified client address goes before the request's own", func(t *testing.T) {
+		t.Parallel()
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.RemoteAddr = "198.51.100.7:54321"
+		r.Header.Set("X-Forwarded-For", "198.51.100.8")
+		r.Header.Set("User-Agent", "Mozilla/5.0 (test)")
+
+		ua, ok := capture(r.WithContext(middleware.WithVerifiedClientAddress(r.Context(), "203.0.113.9")))
+		require.True(t, ok)
+		require.Equal(t, "203.0.113.9", ua.IP)
+		require.Equal(t, "Mozilla/5.0 (test)", ua.Info["user_agent"])
+	})
+
 	t.Run("absent when neither ip nor user-agent is present", func(t *testing.T) {
 		t.Parallel()
 		r := httptest.NewRequest(http.MethodPost, "/", nil)

@@ -387,6 +387,15 @@ func (s *InvitationService) Lookup(ctx context.Context, token, userID string) (_
 		return nil, mapInvitationError(err, "failed to look up invitation")
 	}
 	found := &InvitationLookup{Invitation: entity, ProjectName: project.Name}
+	// The registry follows a rename; the row of a project another cell holds
+	// is a placeholder with the name it was claimed under. A project that is
+	// not in the registry has only its row.
+	entry, err := stmts.GetProjectRegistryEntry(ctx, entity.ProjectID)
+	if err == nil {
+		found.ProjectName = entry.Name
+	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+		return nil, mapInvitationError(err, "failed to look up invitation")
+	}
 	if entity.CreatedBy != nil {
 		refs, err := s.inviterRefs(ctx, entity.ProjectID, []string{*entity.CreatedBy})
 		if err != nil {
