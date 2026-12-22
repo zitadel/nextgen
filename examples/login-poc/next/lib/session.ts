@@ -1,5 +1,3 @@
-import "server-only";
-
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 

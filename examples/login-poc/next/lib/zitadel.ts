@@ -1,8 +1,6 @@
 // What the login needs of a Zitadel SDK for TypeScript: a handful of calls
 // over the generated client. An SDK would ship this file; nothing in it knows
 // about pages, React or cookies.
-import "server-only";
-
 import { ApiError } from "@zitadel/api/runtime/fetch";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 import {
