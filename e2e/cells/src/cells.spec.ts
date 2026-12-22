@@ -129,9 +129,9 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 
 // The router cannot know a person's team default (it routes a create by its
 // query and the client's region alone, deploy/cells/README.md rule 4), so a
-// signed-in create that names no residency reaches eu1, which answers 421
-// naming the team's default; the client resends there. The console hands
-// the CLI the default as `--residency` instead (PR 10).
+// signed-in create that names no residency reaches eu1, which redirects it
+// (307) to the same path with the team's default as `?residency=`; the router
+// sends that to us1.
 test.describe("a signed-in create without a residency ends in the team's default cell, us1", () => {
   test.beforeAll(async () => {
     const team = expectStatus(
@@ -141,21 +141,40 @@ test.describe("a signed-in create without a residency ends in the team's default
     expect(team.body.default_residency, `the bootstrap's default: ${team.describe}`).toBe("us1");
   });
 
-  test("an API client follows the 421 to the cell it names", async () => {
+  test("an API client is redirected to the cell", async () => {
     const body = { name: unique("e2e default") };
     const first = await call(stack.router, "POST", "/api/v1/projects", { bearer: pat, body });
-    expect(first.status, first.describe).toBe(421);
-    expect(first.body.code, first.describe).toBe("cell.misdirected");
-    const cell = misdirectedTo(first)?.cell_id;
-    expect(cell, first.describe).toBe("us1");
+    expect(first.status, first.describe).toBe(307);
+    const location = first.headers.get("location") ?? "";
+    expect(location, first.describe).toBe("/api/v1/projects?residency=us1");
 
-    const resent = expectStatus(
-      await call(stack.router, "POST", `/api/v1/projects?residency=${cell}`, { bearer: pat, body }),
+    const followed = expectStatus(
+      await call(stack.router, "POST", location, { bearer: pat, body }),
       201,
     );
-    expect(resent.body.id, resent.describe).toMatch(/^proj_us1_/);
-    expect(resent.body.claimed, resent.describe).toBe(true);
-    expect(resent.body.team_id, resent.describe).toBe(rootTeam);
+    expect(followed.body.id, followed.describe).toMatch(/^proj_us1_/);
+    expect(followed.body.claimed, followed.describe).toBe(true);
+    expect(followed.body.team_id, followed.describe).toBe(rootTeam);
+  });
+
+  test("the CLI follows the redirect without --residency", async () => {
+    const envelope = await zitadel(
+      [
+        "project",
+        "create",
+        "--server",
+        stack.router,
+        "--name",
+        unique("e2e cli default"),
+        "--origin",
+        APP_ORIGIN,
+      ],
+      { ZITADEL_TOKEN: pat },
+    );
+    expect(envelope.status, envelope.transcript).toBe("ok");
+    expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
+    expect(envelope.data.region, envelope.transcript).toBe("us1");
+    expect(envelope.data.team_id, envelope.transcript).toBe(rootTeam);
   });
 
   test("the CLI creates in the residency the console's command names", async () => {
