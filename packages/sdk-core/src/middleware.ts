@@ -170,7 +170,7 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * path on its own origin, so the redirect cannot be turned into an open redirect.
  *
  * The sign-in options go on the login page beside `next`, as `ensureAuthenticated()` puts them.
- * They are checked here too, though {@link assertSignInOptions} has already refused a bad value when
+ * They are checked here too, though `assertSignInOptions()` has already refused a bad value when
  * the middleware was created.
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
