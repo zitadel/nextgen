@@ -1,11 +1,159 @@
 package provider
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
+
+// TestProjectIsCreatedInItsTeamsCell creates a project whose team keeps its
+// projects in another cell. The API redirects the create there, and the
+// provider sends it again as it was: with the token, the user agent and the
+// body, and once more only.
+func TestProjectIsCreatedInItsTeamsCell(t *testing.T) {
+	const project = `"id":"proj_us1_1","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z"`
+	type request struct{ target, credential, userAgent, body string }
+	var creates []request
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answer := func(status int, body string) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}
+		if r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/projects/proj_us1_1") {
+			answer(http.StatusOK, `{`+project+`,"updated_at":"2026-12-22T08:00:00Z"}`)
+			return
+		}
+		if r.Method != http.MethodPost {
+			// Whose the token is: a person's, that may not read who.
+			answer(http.StatusForbidden, `{"code":"auth.scope_insufficient","message":"the token lacks user.read"}`)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		creates = append(creates, request{r.URL.RequestURI(), r.Header.Get("Authorization"), r.UserAgent(), string(body)})
+		if !r.URL.Query().Has("residency") {
+			w.Header().Set("Location", "/api/v1/projects?residency=us1")
+			w.WriteHeader(http.StatusTemporaryRedirect)
+			return
+		}
+		answer(http.StatusCreated, `{`+project+`,"project_secret":"secret","preview_secret":"preview","claimed":true}`)
+	}))
+	t.Cleanup(server.Close)
+
+	created := applyProject(t, server.URL, "header.payload.signature", "Acme")
+
+	if created["id"] != "proj_us1_1" || created["project_secret"] != "secret" {
+		t.Errorf("the state holds %v, want the project the other cell created", created)
+	}
+	if len(creates) != 2 {
+		t.Fatalf("the project was asked for %d times, want 2: %v", len(creates), creates)
+	}
+	if want := []string{"/api/v1/projects", "/api/v1/projects?residency=us1"}; !slices.Equal([]string{creates[0].target, creates[1].target}, want) {
+		t.Errorf("created at %q then %q, want %q", creates[0].target, creates[1].target, want)
+	}
+	creates[1].target = creates[0].target
+	if creates[0] != creates[1] {
+		t.Errorf("the redirected create is %+v, want it as it was: %+v", creates[1], creates[0])
+	}
+	if creates[0].credential != "Bearer header.payload.signature" || !strings.HasPrefix(creates[0].userAgent, "terraform-provider-zitadel/") || !strings.Contains(creates[0].body, `"Acme"`) {
+		t.Errorf("the create was sent as %+v", creates[0])
+	}
+}
+
+// applyProject creates a zitadel_project named name as Terraform's apply does,
+// through the provider's own server configured with url and token, and returns
+// the text attributes of the state it leaves.
+func applyProject(t *testing.T, url, token, name string) map[string]string {
+	t.Helper()
+	ctx := context.Background()
+	server, err := providerserver.NewProtocol6WithError(New("test")())()
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// object is a value of schema with attrs set, and null for the rest.
+	object := func(schema *tfprotov6.Schema, attrs map[string]any) *tfprotov6.DynamicValue {
+		t.Helper()
+		typ := schema.ValueType().(tftypes.Object)
+		values := map[string]tftypes.Value{}
+		for attr, attrType := range typ.AttributeTypes {
+			values[attr] = tftypes.NewValue(attrType, attrs[attr])
+		}
+		dynamic, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, values))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &dynamic
+	}
+	failOn := func(diagnostics []*tfprotov6.Diagnostic) {
+		t.Helper()
+		for _, d := range diagnostics {
+			if d.Severity == tfprotov6.DiagnosticSeverityError {
+				t.Fatalf("%s: %s", d.Summary, d.Detail)
+			}
+		}
+	}
+
+	configured, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{
+		Config: object(schemas.Provider, map[string]any{"url": url, "token": token}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOn(configured.Diagnostics)
+
+	schema := schemas.ResourceSchemas["zitadel_project"]
+	typ := schema.ValueType()
+	none, err := tfprotov6.NewDynamicValue(typ, tftypes.NewValue(typ, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := object(schema, map[string]any{"name": name})
+	planned, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
+		TypeName: "zitadel_project", PriorState: &none, ProposedNewState: config, Config: config,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOn(planned.Diagnostics)
+	applied, err := server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: "zitadel_project", PriorState: &none, PlannedState: planned.PlannedState, Config: config,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOn(applied.Diagnostics)
+
+	state, err := applied.NewState.Unmarshal(typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var attrs map[string]tftypes.Value
+	if err := state.As(&attrs); err != nil {
+		t.Fatal(err)
+	}
+	texts := map[string]string{}
+	for attr, value := range attrs {
+		var text string
+		if value.Type().Is(tftypes.String) && value.IsKnown() && !value.IsNull() && value.As(&text) == nil {
+			texts[attr] = text
+		}
+	}
+	return texts
+}
 
 // TestAccProject creates a project with a provider that holds no token, so
 // the provider manages the project with the secret its creation returned.
