@@ -14,6 +14,8 @@ export interface SessionCallbacksGlue<Fixtures extends object = object> {
   onSignedIn(callback: (session: Readonly<ZitadelClientSession>) => void): () => void;
   /** The SDK's own `onSignedOut`, as the app imports it. */
   onSignedOut(callback: () => void): () => void;
+  /** The SDK's own `signOut`, as the app imports it. */
+  signOut(): Promise<unknown>;
   /** Calls `configureZitadel()` for the project `session-components`, as the session component cases do. */
   configure(): void;
 }
@@ -60,6 +62,21 @@ export function describeSessionCallbacks<Fixtures extends object>(
 
       applySession(null);
       await store().refresh();
+      stop();
+
+      expect(count).toBe(1);
+    });
+
+    test("call onSignedOut once when signOut() ends the session", async () => {
+      glue.configure();
+      applySession(session);
+      await store().refresh();
+      let count = 0;
+      const stop = onSignedOut(() => {
+        count += 1;
+      });
+
+      await glue.signOut();
       stop();
 
       expect(count).toBe(1);

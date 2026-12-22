@@ -98,6 +98,9 @@ export class Session {
    */
   private keptEnded: SessionData | undefined;
 
+  /**
+   * The {@link onEnded} listeners.
+   */
   private readonly endings = new Set<() => void>();
 
   /**
@@ -328,6 +331,7 @@ export class Session {
       this.store.show(NOBODY);
     }
     if ((ended || foundGone) && !answerChanged) {
+      this.firing = true;
       for (const listener of [...this.endings]) {
         try {
           listener();
@@ -335,6 +339,7 @@ export class Session {
           console.error("[zitadel] a sign-out listener threw:", error);
         }
       }
+      this.firing = false;
     }
     if (redirectTo) {
       window.location.href = redirectTo;

@@ -25,10 +25,25 @@ export type ZitadelSessionTransition = "signed-in" | "signed-out";
  * a sign-in.
  */
 interface Watchers {
+  /**
+   * The signed-out callbacks.
+   */
   readonly out: Set<(snapshot: ZitadelSessionSnapshot) => void>;
+  /**
+   * The signed-in callbacks.
+   */
   readonly in: Set<(snapshot: ZitadelSessionSnapshot) => void>;
+  /**
+   * Releases the subscription and the listeners, or `null` while nothing listens.
+   */
   stop: (() => void) | null;
+  /**
+   * The last settled answer, or `null` before the first one.
+   */
   gate: ReturnType<typeof sessionGate>;
+  /**
+   * The user of the last settled answer.
+   */
   userId: string | null;
   /**
    * The user whose sign-out ended the page project's session while the store still shows them.
@@ -89,17 +104,20 @@ function callAll(
 /**
  * Calls `callback` when the session of the store changes from one settled answer to the other.
  *
- * The first settled answer only sets the starting point, so a page that loads signed in or signed
- * out calls nothing. A change from one user straight to another counts as a sign-out followed by a
- * sign-in: every signed-out callback runs first, while the snapshot already shows the new user, and then
- * every signed-in callback. A sign-out that this page starts and that then leaves the page, such as
- * `signOut({ redirectTo })`, is reported when the page project's own session ends, because the store keeps showing the user until
- * the page is gone. Nothing else ends it, so a widget of another project cannot trigger it. A first answer that follows a finished sign-in flow
- * counts as a sign-in when no answer was known before, such as after a failed first read. The leaving
- * sign-out is reported because the store keeps
- * showing the user until the page is gone. `loading` and `error` snapshots change nothing, and a failed
- * refresh keeps the last answer, so none of them calls anything either. A callback that throws is
- * reported with `console.error` and stops neither the other callbacks nor the store.
+ * The first settled answer only sets the starting point, so a page that loads signed in or signed out
+ * calls nothing. The one exception is a sign-in flow that finishes after the first read failed: the
+ * next answer then counts as a sign-in. `loading` and `error` snapshots change nothing.
+ *
+ * A change from one user straight to another counts as a sign-out followed by a sign-in: every
+ * signed-out callback runs first, while the snapshot already shows the new user, and then every
+ * signed-in callback.
+ *
+ * A sign-out that leaves the page is reported when the page project's own session ends, because the
+ * store keeps showing the user until the page is gone. The store's refreshing snapshots of that user
+ * are ignored. A finished read that shows the user again counts as a new sign-in.
+ *
+ * A callback that throws is reported with `console.error` and stops neither the other callbacks nor
+ * the store.
  *
  * @param store - The session store to watch.
  * @param transition - The change to listen for.
@@ -168,8 +186,7 @@ export function watchSessionTransition(
       callAll(mine.out, store.getSnapshot(), "onSignedOut");
     };
     const completing = (): void => {
-      mine.completed = mine.gate === null;
-      mine.ended = null;
+      mine.completed = mine.gate === null && store.getSnapshot().status === "error";
     };
     let release = ends(leaving);
     const configured = (): void => {
@@ -185,7 +202,12 @@ export function watchSessionTransition(
       }
       const before = mine.gate;
       const userId = snapshot.session?.userId ?? null;
-      if (mine.ended !== null && gate === "signed-in" && userId === mine.ended) {
+      const leftover =
+        snapshot.isRefreshing &&
+        gate === "signed-in" &&
+        mine.ended !== null &&
+        userId === mine.ended;
+      if (leftover) {
         return;
       }
       mine.ended = null;
@@ -227,8 +249,7 @@ export function watchSessionTransition(
 /**
  * Calls `callback` each time the user signs in while the page is open.
  *
- * It listens to the page's session store, so a sign-in is reported once however it happens: by
- * `signIn()` and the widgets, in another tab of the site, or by a session read that finds a user the
+ * It listens to the page's session store, so a sign-in is reported once however it happens: by the widgets, in another tab of the site, or by a session read that finds a user the
  * page did not show before. It is not called for a page that loads already signed in, nor while the
  * session is `loading` or in `error`. The callback receives the session as the store holds it. When one
  * user turns straight into another, `onSignedOut` runs first and then `onSignedIn`.

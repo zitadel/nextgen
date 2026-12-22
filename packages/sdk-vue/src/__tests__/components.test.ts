@@ -190,6 +190,7 @@ describeSessionCallbacks({
   store: sessionStore,
   onSignedIn: sdk.onSignedIn,
   onSignedOut: sdk.onSignedOut,
+  signOut: sdk.signOut,
   configure: () => {
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
   },

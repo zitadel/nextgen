@@ -38,6 +38,7 @@ import {
   configureZitadel,
   onSignedIn,
   onSignedOut,
+  signOut,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -170,6 +171,7 @@ describeSessionCallbacks({
   store: sessionStore,
   onSignedIn,
   onSignedOut,
+  signOut,
   configure: () => {
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
   },
