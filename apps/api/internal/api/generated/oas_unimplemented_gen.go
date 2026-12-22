@@ -1121,14 +1121,17 @@ func (UnimplementedHandler) CreatePlatformUserPasskeyRegistration(ctx context.Co
 // In a deployment with cells, the project is created in a cell and claimed on the platform. A person
 // names the cell with `residency`; without it the project goes to the default residency of the team
 // that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
-// cell when that team names none. A cell that is not that one answers `421 cell.misdirected` naming
-// the right cell. A residency that names no cell a project can be created in is
-// `400 proj.residency_unknown`, and one on a server without cells is `400 proj.residency_unsupported`.
-// When the platform refuses the person's credential, the project is not kept and the answer is `401`.
-// When the platform refuses the claim for another reason, or cannot be reached, a create that names
-// `team_id` is not kept either, and the answer is that failure, since a later claim could not attach
-// the named team; without `team_id` the project is kept unclaimed and `claimed` is `false`: claim it
-// later with its project secret.
+// cell when that team names none. When a request without `residency` reaches another cell than that
+// default, nothing is created and the answer is a `307` whose `Location` is this request with
+// `residency` set: send it again there with the same method, body and credential, as an HTTP client
+// that follows redirects does. When `residency` names another cell than the one the request reached,
+// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
+// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
+// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
+// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
+// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
+// `claimed` is `false`: claim it later with its project secret.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no

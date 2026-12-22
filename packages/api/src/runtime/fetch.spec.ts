@@ -1,5 +1,6 @@
 import { createServer as createHttpServer, type IncomingHttpHeaders } from "node:http";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { text } from "node:stream/consumers";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -129,6 +130,32 @@ describe("customFetch", () => {
     expect((error as Error).message).toBe(
       `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; the client and the server are likely different versions: a server older than this client does not serve the API under /api/v1, and a client older than the server can call a path the server has since moved`,
     );
+  });
+
+  // What a create without a residency is answered in a deployment with cells.
+  it("follows a 307 with the method, body and token it sent", async () => {
+    const seen: unknown[] = [];
+    const http = createHttpServer(async (req, res) => {
+      const body = await text(req);
+      seen.push([req.method, req.url, req.headers.authorization, req.headers["user-agent"], body]);
+      if (seen.length === 1) {
+        res.writeHead(307, { location: "/api/v1/projects?residency=us1" }).end();
+        return;
+      }
+      res.writeHead(201, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "proj_us1_1" }));
+    });
+    const base = await listening(http as unknown as Server);
+    const client = clientOf(base, { token: "a-token", userAgent: "agent/one" });
+    const body = JSON.stringify({ name: "Acme" });
+
+    const created = await send(client, "/projects", { method: "POST", body });
+
+    expect(created).toEqual({ id: "proj_us1_1" });
+    expect(seen).toEqual([
+      ["POST", "/api/v1/projects", "Bearer a-token", "agent/one", body],
+      ["POST", "/api/v1/projects?residency=us1", "Bearer a-token", "agent/one", body],
+    ]);
   });
 
   it("keeps the plain message for a resource that is not there", async () => {

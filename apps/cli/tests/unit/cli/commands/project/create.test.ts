@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { json } from "node:stream/consumers";
 import { parseEnv } from "node:util";
 
 import { HttpResponse, http } from "msw";
@@ -1654,29 +1655,55 @@ describe("project create", () => {
       expect(sent).toEqual([]);
     });
 
-    it("names the cell of the team's default when a create without --residency belongs there", async ({
+    // On a real socket: msw repeats a redirected request without its body.
+    it("follows the server to the cell of the team's default without --residency", async ({
       dir,
-      server,
+      serve,
     }) => {
-      aDeploymentWithCells(server, {
-        refusal: {
-          status: 421,
-          body: {
-            code: "cell.misdirected",
-            message: "The project belongs in the cell us1, its residency.",
-            details: { details: { served_by: "cell", cell_id: "us1" } },
-          },
-        },
+      const creates: Array<Record<string, unknown>> = [];
+      const url = await serve(async (req, res) => {
+        const answer = (status: number, body: unknown) => {
+          res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+        };
+        if (!req.url?.startsWith("/api/v1/projects") || req.url.endsWith("/evaluate")) {
+          answer(200, { residencies: CELLS });
+          return;
+        }
+        const body = (await json(req)) as Record<string, unknown>;
+        creates.push({ path: req.url, authorization: req.headers.authorization, body });
+        if (!req.url.includes("residency=")) {
+          res.writeHead(307, { location: "/api/v1/projects?residency=us1" }).end();
+          return;
+        }
+        answer(201, {
+          id: "proj_us1_01JZCELLPROJECT0000000000",
+          name: body.name,
+          project_secret: PROJECT_SECRET,
+          preview_secret: PREVIEW_SECRET,
+          origins: body.origins,
+          created_at: "2026-01-01T00:00:00.000Z",
+          claimed: true,
+          team_id: "team_mine",
+        });
       });
 
-      const { envelope } = await createOn(SERVER, dir, [], signedIn(dir));
+      const { envelope } = await createOn(url, dir, [], signedIn(dir));
 
+      const sent = {
+        authorization: `Bearer ${PERSON_TOKEN}`,
+        body: expect.objectContaining({
+          origins: [{ pattern: "http://localhost:3000", kind: "primary" }],
+        }),
+      };
+      expect(creates).toEqual([
+        { ...sent, path: "/api/v1/projects" },
+        { ...sent, path: "/api/v1/projects?residency=us1" },
+      ]);
+      expect(creates[1]?.body).toEqual(creates[0]?.body);
       expect(envelope).toMatchObject({
-        status: "error",
-        code: "E_VALIDATION",
-        message: "Your team keeps its projects in the cell us1, so the project belongs there",
+        status: "ok",
+        data: { region: "us1", team_id: "team_mine" },
       });
-      expect(JSON.stringify(envelope)).toContain("--residency us1");
     });
 
     it("creates nothing for a run nobody signed in for", async ({ dir, server }) => {
