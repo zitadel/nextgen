@@ -225,9 +225,13 @@ describe("the purpose attribute", () => {
     expect(await open("/login?flow_purpose=register")).toEqual({ purpose: "reauth" });
   });
 
-  it("set to login does not override the page's flow_purpose", async () => {
+  it("set to login wins over the page's flow_purpose", async () => {
     element.setAttribute("purpose", "login");
 
+    expect(await open("/login?flow_purpose=register")).toEqual({ purpose: "login" });
+  });
+
+  it("lets the page's flow_purpose decide when it is unset", async () => {
     expect(await open("/login?flow_purpose=register")).toEqual({ purpose: "register" });
   });
 

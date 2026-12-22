@@ -157,14 +157,14 @@ export class ZitadelLogin {
    * when {@link ZitadelLogin.resumeFlowId} resolves to an existing flow. It is written as
    * the `purpose` attribute.
    *
-   * @defaultValue "login"
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    *
    * @example
    * ```html
    * <zitadel-auth-login purpose="register" />
    * ```
    */
-  readonly purpose = input<ZitadelFlowPurpose | undefined>("login");
+  readonly purpose = input<ZitadelFlowPurpose | undefined>(undefined);
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
    *

@@ -93,6 +93,9 @@ type FieldAtom = HTMLElement & { formValue: string };
  */
 const SSO_ACTION = "sso";
 
+/** The purpose of a flow when neither `purpose`, `flow-purpose` nor the page's query names one. */
+const DEFAULT_PURPOSE: CreateFlowBodyPurpose = "login";
+
 /** Narrow a rendered named element to the `formValue` field-atom contract. */
 function isFieldAtom(el: Element): el is FieldAtom {
   return typeof (el as Partial<FieldAtom>).formValue === "string";
@@ -399,10 +402,12 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * What the visitor is doing, which selects the entry step of the flow. The older name of
    * {@link flowPurpose}: both set the same thing, and {@link flowPurpose} wins when both are set.
-   * The default is `login`, and it does not override the page's `flow_purpose` query parameter; any
-   * other `purpose` does.
+   * A `purpose` that is set, `login` included, wins over the page's `flow_purpose` query
+   * parameter. When it is unset, the parameter decides, and `login` applies when there is none.
+   *
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    */
-  @property({ type: String }) accessor purpose: CreateFlowBodyPurpose = "login";
+  @property({ type: String }) accessor purpose: CreateFlowBodyPurpose | undefined = undefined;
 
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
@@ -1238,7 +1243,7 @@ export class ZitadelLogin extends ZitadelSurface {
         wire = await apiStartFlow(client, cfg, request).catch(async (error: unknown) => {
           if (
             !options.purposeFromUrl ||
-            request.purpose === this.purpose ||
+            request.purpose === DEFAULT_PURPOSE ||
             !(error instanceof HttpClientError) ||
             (error.status !== 400 && error.status !== 404)
           ) {
@@ -1249,9 +1254,9 @@ export class ZitadelLogin extends ZitadelSurface {
           // refusal of the purpose (400 or 404) can mean that: the page's own purpose, a network
           // failure, a sign-in or rate-limit refusal and a server error are reported as they are.
           console.warn(
-            `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${this.purpose}".`,
+            `[zitadel-login] the flow_purpose "${request.purpose}" of the URL cannot start a flow; starting "${DEFAULT_PURPOSE}".`,
           );
-          const fallback: CreateFlowBody = { ...request, purpose: this.purpose };
+          const fallback: CreateFlowBody = { ...request, purpose: DEFAULT_PURPOSE };
           return apiStartFlow(client, cfg, fallback).catch((failure: unknown) => {
             throw describeStartError(failure, projectId, fallback);
           });
@@ -1316,8 +1321,8 @@ export class ZitadelLogin extends ZitadelSurface {
     teamId: string;
   } {
     const fromUrl = signInOptionsFromLocation();
-    const explicit = this.flowPurpose || (this.purpose !== "login" ? this.purpose : "");
-    const flowPurpose = explicit || fromUrl.flowPurpose || this.purpose;
+    const explicit = this.flowPurpose || this.purpose || "";
+    const flowPurpose = explicit || fromUrl.flowPurpose || DEFAULT_PURPOSE;
     return {
       flowPurpose: flowPurpose as CreateFlowBodyPurpose,
       purposeFromUrl: !explicit && Boolean(fromUrl.flowPurpose),

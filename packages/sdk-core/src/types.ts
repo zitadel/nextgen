@@ -577,9 +577,10 @@ export interface ZitadelLoginConfig {
   readonly suppressPasswordToggle?: boolean;
   /**
    * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
-   * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set.
+   * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. A purpose
+   * that is set, `login` included, wins over the page's `flow_purpose` query parameter.
    *
-   * @defaultValue "login"
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    */
   readonly purpose?: ZitadelFlowPurpose;
   /**

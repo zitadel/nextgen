@@ -79,11 +79,11 @@ const Base = defineComponent({
      * Use `"login"` for a sign-in page and the other purposes for registration or recovery pages.
      * The flow starts when the widget mounts, so changing the value later does not restart it.
      *
-     * @defaultValue "login"
+     * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
      */
     purpose: {
       type: String as PropType<ZitadelFlowPurpose>,
-      default: "login",
+      default: undefined,
     },
     /**
      * The address to navigate to after a completed sign-in.

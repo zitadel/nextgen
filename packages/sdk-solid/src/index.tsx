@@ -544,7 +544,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       prop:locales={props.locales}
       lang={props.lang}
       {...projectAttributes(props)}
-      purpose={props.purpose ?? "login"}
+      purpose={props.purpose}
       flow-name={props.flowName}
       flow-purpose={props.flowPurpose}
       account-name={props.accountName}

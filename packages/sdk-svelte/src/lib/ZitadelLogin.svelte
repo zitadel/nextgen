@@ -13,7 +13,7 @@
     project,
     projectId,
     proxyPath,
-    purpose = 'login',
+    purpose,
     flowName,
     flowPurpose,
     accountName,
