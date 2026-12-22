@@ -14,6 +14,7 @@ import type { EventHandler, H3Event } from "h3";
 import { useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -49,6 +50,7 @@ import {
 } from "h3";
 
 import { resolveProjectSecret, resolveUrl } from "../lib/settings";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -217,6 +219,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -231,6 +234,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const url = resolveUrl({ url: options.url });
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return defineEventHandler(async (event: H3Event) => {
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
@@ -269,6 +273,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -414,6 +419,10 @@ async function proxyRequest(
 interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
   readonly protectedRoutes: readonly string[];
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
   readonly pathname: string;
 }
 
@@ -431,7 +440,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  *   continue.
  */
 async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<string | undefined> {
-  const { protectedRoutes, loginPath, pathname, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, pathname, ...verification } = opts;
 
   const authHeader = getRequestHeader(event, "authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
@@ -472,7 +481,11 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    await sendRedirect(event, loginRedirectUrl(loginPath, getRequestURL(event)).toString(), 302);
+    await sendRedirect(
+      event,
+      loginRedirectUrl(loginPath, getRequestURL(event), signInOptions).toString(),
+      302,
+    );
   }
   return undefined;
 }

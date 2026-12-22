@@ -12,6 +12,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   ZitadelRuntimeError,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
@@ -393,6 +394,7 @@ export async function handleZitadelRequest(
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = DEFAULT_LOGIN_PATH,
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -406,6 +408,7 @@ export async function handleZitadelRequest(
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   const url2 = new URL(request.url);
   const { pathname } = url2;
@@ -483,7 +486,9 @@ export async function handleZitadelRequest(
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, url2).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, url2, signInOptions).toString(),
+    });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }

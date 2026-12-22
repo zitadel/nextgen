@@ -323,6 +323,41 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(location.searchParams.getAll("next")).toEqual(["/admin?tab=x"]);
     });
 
+    it("puts the sign-in options of the configuration beside next, the URL ensureAuthenticated() builds", async () => {
+      const served = await serve(
+        `${ORIGIN}/admin?tab=x`,
+        {},
+        {
+          ...OPTIONS,
+          signInOptions: {
+            accountName: "ada@example.com",
+            flowPurpose: "register",
+            teamId: "team-1",
+          },
+        },
+      );
+
+      expect(served.status).toBe(302);
+      const location = new URL(served.headers.get("location") ?? "", ORIGIN);
+      expect(location.pathname).toBe("/login");
+      expect(Object.fromEntries(location.searchParams)).toEqual({
+        account_name: "ada@example.com",
+        flow_purpose: "register",
+        team_id: "team-1",
+        next: "/admin?tab=x",
+      });
+    });
+
+    it.each([
+      ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+      ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+      ["a teamId with a control character", { teamId: "team\n1" }],
+    ])("refuses the redirect for %s", async (_name, signInOptions) => {
+      await expect(
+        serve(`${ORIGIN}/admin`, {}, { ...OPTIONS, signInOptions: signInOptions as never }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    });
+
     // Routers that canonicalise to a trailing slash request `/profile/`, which
     // must not slip past `protectedRoutes: ["/profile"]`.
     it("protected route requested with a trailing slash redirects to login", async () => {

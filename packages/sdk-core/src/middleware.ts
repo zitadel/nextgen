@@ -19,7 +19,13 @@ import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
 import { fail } from "./fail.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
-import { type ZitadelLoginPageOptions, withLoginPageOptions } from "./sign-in-options.js";
+import {
+  type ZitadelLoginPageOptions,
+  assertSignInOptions,
+  withLoginPageOptions,
+} from "./sign-in-options.js";
+
+export { assertSignInOptions };
 
 export { ZitadelRuntimeError };
 
@@ -163,9 +169,17 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * The result is on the origin of the request, and the widget follows `next` only when it is a plain
  * path on its own origin, so the redirect cannot be turned into an open redirect.
  *
+ * The sign-in options go on the login page beside `next`, as `ensureAuthenticated()` puts them.
+ * They are checked here too, though `assertSignInOptions()` has already refused a bad value when
+ * the middleware was created.
+ *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param requestUrl - The full URL of the signed-out request.
+ * @param options - The sign-in options to put on the login page.
  * @returns The URL to redirect to, on the origin of the request.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, or `accountName` or `teamId` is too long or holds a control character. The message never
+ * holds the value.
  *
  * @example
  * ```ts
@@ -173,11 +187,17 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * // "https://app.example.com/login?next=%2Freports%3Ftab%3Dopen"
  * ```
  */
-export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): URL {
+export function loginRedirectUrl(
+  loginPath: string,
+  requestUrl: string | URL,
+  options: ZitadelLoginPageOptions = {},
+): URL {
   // A copy made from the whole URL, never the caller's `search`: SvelteKit
   // makes `search` throw on the request event's URL while it prerenders.
   const requested = new URL(requestUrl);
-  return assertLoginPath(loginPath).withNext(LocalPath.at(requested)).on(requested);
+  return withLoginPageOptions(assertLoginPath(loginPath), options, "protectedRoutes")
+    .withNext(LocalPath.at(requested))
+    .on(requested);
 }
 
 /**
@@ -1686,6 +1706,20 @@ export interface ZitadelMiddlewareOptions {
    * @example "/sign-in"
    */
   loginPath?: string;
+
+  /**
+   * The sign-in options to put on the login page when a visitor of a protected route is sent there.
+   *
+   * They are the options of `ensureAuthenticated()`, set once for every route in
+   * {@link ZitadelMiddlewareOptions.protectedRoutes}: the account name to pre-fill, the screen to
+   * open and the team to scope the sign-in to. They shape only the redirect of a signed-out
+   * visitor. A value that is not acceptable is refused with `E_ZITADEL_NAVIGATION_REFUSED` when the
+   * middleware is created; the message never holds the value.
+   *
+   * @defaultValue `{}`, the redirect carries only `next`
+   * @example { teamId: "team-1" }
+   */
+  signInOptions?: ZitadelLoginPageOptions;
 
   /**
    * A local PEM public key for offline JWT verification.
