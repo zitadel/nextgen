@@ -147,11 +147,11 @@ func TestReloaderKeepsTheLastGoodCertificate(t *testing.T) {
 	// What a bad renewal can look like. The reloader refuses each one and
 	// keeps serving the certificate it has.
 	expiredCert, expiredKey := certstest.WriteExpired(t, t.TempDir(), "expired")
-	tests := map[string]func(p *pair){
-		"a file that is not a certificate": func(p *pair) {
+	tests := map[string]func(t *testing.T, p *pair){
+		"a file that is not a certificate": func(t *testing.T, p *pair) {
 			overwrite(t, p.certFile, []byte("not a certificate"), soon())
 		},
-		"a certificate that has expired": func(p *pair) {
+		"a certificate that has expired": func(t *testing.T, p *pair) {
 			p.replaceWith(expiredCert, expiredKey, soon())
 		},
 	}
@@ -160,7 +160,7 @@ func TestReloaderKeepsTheLastGoodCertificate(t *testing.T) {
 			t.Parallel()
 			p := newPair(t, "first")
 
-			breakIt(p)
+			breakIt(t, p)
 
 			assert.Equal(t, "first", p.served())
 		})
@@ -220,7 +220,7 @@ func TestReloaderServesACertificateThatIsNotValidYet(t *testing.T) {
 	assert.Equal(t, "soon", p.served())
 }
 
-func TestReloaderLoadsAPairWrittenDuringAFailedLoad(t *testing.T) {
+func TestReloaderLoadsAKeyThatLandsAfterAFailedLoad(t *testing.T) {
 	t.Parallel()
 	p := newPair(t, "first")
 	renewedCert, renewedKey := certstest.Write(t, t.TempDir(), "second")
@@ -234,7 +234,7 @@ func TestReloaderLoadsAPairWrittenDuringAFailedLoad(t *testing.T) {
 	require.Equal(t, "first", p.served())
 
 	// The key lands afterwards and is picked up, because the failed load kept
-	// the stamps it read at.
+	// the stamps it read at, so the key's change still counts.
 	overwrite(t, p.keyFile, renewedKeyPEM, time.Now().Add(2*time.Minute))
 
 	assert.Equal(t, "second", p.served())
