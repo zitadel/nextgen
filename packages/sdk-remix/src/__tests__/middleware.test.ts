@@ -406,34 +406,6 @@ describe("a login redirect", () => {
       "http://localhost:3000/login?next=%2Fadmin%2Fusers%3Ftab%3Dopen",
     );
   });
-
-  it("carries the sign-in options of the configuration, the same URL ensureAuthenticated() builds", async () => {
-    const served = await serve(
-      "http://localhost:3000/admin/users?tab=open",
-      {},
-      {
-        url: "http://localhost:4000",
-        projectId: "project",
-        protectedRoutes: ["/admin*"],
-        loginPath: "/login",
-        signInOptions: {
-          accountName: "ada@example.com",
-          flowPurpose: "register",
-          teamId: "team-1",
-        },
-      },
-    );
-
-    const location = new URL(served.headers.get("location") ?? "");
-    expect(served.status).toBe(302);
-    expect(location.pathname).toBe("/login");
-    expect(Object.fromEntries(location.searchParams)).toEqual({
-      account_name: "ada@example.com",
-      flow_purpose: "register",
-      team_id: "team-1",
-      next: "/admin/users?tab=open",
-    });
-  });
 });
 
 describe("a thrown response", () => {

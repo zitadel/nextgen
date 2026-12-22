@@ -30,7 +30,6 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
-import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The sign-in page a signed-out visitor is sent to when no `loginPath` is configured.

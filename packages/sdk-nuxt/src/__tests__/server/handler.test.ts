@@ -225,6 +225,16 @@ describe("middlewareOptions", () => {
     ).toEqual({ flowPurpose: "register", teamId: "team-1" });
   });
 
+  it("turns a number that Nitro parsed from an environment override back into its digits", () => {
+    expect(
+      middlewareOptions({ signInOptions: { accountName: 123456, teamId: 7 } }).signInOptions,
+    ).toEqual({ accountName: "123456", teamId: "7" });
+  });
+
+  it("drops a number too large to hold exactly", () => {
+    expect(middlewareOptions({ signInOptions: { teamId: 2 ** 60 } }).signInOptions).toBeUndefined();
+  });
+
   it.each([
     ["nothing", undefined],
     ["empty strings", { accountName: "", flowPurpose: "", teamId: "" }],
