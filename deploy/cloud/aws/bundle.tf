@@ -18,7 +18,9 @@ locals {
       ]
       portMappings = name == "router" ? [{ containerPort = 8080 }] : []
       # The load balancer asks the router for the server's /readyz, which
-      # says nothing about the others: each of those checks itself.
+      # says nothing about the other three. Each of those checks itself, and
+      # the router starts only once they pass: a task with a broken one never
+      # answers, so it gets no traffic and the deploy goes back.
       healthCheck = try({
         command     = concat(["CMD"], container.health)
         interval    = 10
@@ -26,6 +28,11 @@ locals {
         retries     = 3
         startPeriod = 60
       }, null)
+      startTimeout = can(container.health) ? 120 : null
+      dependsOn = [
+        for other, checked in local.bundle : { containerName = other, condition = "HEALTHY" }
+        if name == "router" && can(checked.health)
+      ]
     }
   ]
 }
