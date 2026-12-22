@@ -34676,6 +34676,23 @@ func (s *CreateProjectResponse) SetClaimDeadline(val OptDateTime) {
 
 func (*CreateProjectResponse) createProjectRes() {}
 
+// CreateProjectTemporaryRedirect is response for CreateProject operation.
+type CreateProjectTemporaryRedirect struct {
+	Location string
+}
+
+// GetLocation returns the value of Location.
+func (s *CreateProjectTemporaryRedirect) GetLocation() string {
+	return s.Location
+}
+
+// SetLocation sets the value of Location.
+func (s *CreateProjectTemporaryRedirect) SetLocation(val string) {
+	s.Location = val
+}
+
+func (*CreateProjectTemporaryRedirect) createProjectRes() {}
+
 // CreateReleaseBadRequest represents sum type.
 type CreateReleaseBadRequest struct {
 	// Type selects the active sum variant, switch on this field.

@@ -73,6 +73,8 @@ func startRoleWith(t *testing.T, env map[string]string, wrap func(http.Handler) 
 type answer struct {
 	status int
 	body   map[string]any
+	// location is the Location header, for a client that follows none.
+	location string
 }
 
 func (a answer) misdirectedTo() map[string]any {
@@ -96,7 +98,7 @@ func call(t *testing.T, server *httptest.Server, method, path, bearer, body stri
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
-	got := answer{status: resp.StatusCode}
+	got := answer{status: resp.StatusCode, location: resp.Header.Get("Location")}
 	_ = json.Unmarshal(raw, &got.body)
 	return got
 }
