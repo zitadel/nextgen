@@ -186,7 +186,7 @@ func userSignInMethods(ctx context.Context, stmts AllStatements, attempt *domain
 	if err != nil {
 		return false, false, signInReadFault(err, "failed to read the user of the passkey enrollment")
 	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, user.SchemaURL)
+	schema, err := stmts.GetJSONSchemaRevision(ctx, projectID, user.SchemaURL)
 	if err != nil {
 		return false, false, signInReadFault(err, "failed to read the schema of the user")
 	}
@@ -196,7 +196,7 @@ func userSignInMethods(ctx context.Context, stmts AllStatements, attempt *domain
 			return false, false, signInReadFault(err, "failed to read the release of the auth attempt")
 		}
 		if pin, ok := release.Pins(domain.ReleasePointerKindSchema)[*schema.ObjectType]; ok {
-			if schema, err = stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID); err != nil {
+			if schema, err = stmts.GetJSONSchemaRevision(ctx, projectID, pin.RevisionID); err != nil {
 				return false, false, signInReadFault(err, "failed to read the user schema the release pins")
 			}
 		}

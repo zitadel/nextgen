@@ -108,10 +108,10 @@ func ensureJSONSchema(ctx context.Context, pool service.StatementPool, projectID
 	// The placeholder document is empty, so it declares no kind and is not a
 	// user schema — listing by kind must not surface it.
 	schema := &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Kind:      domain.JSONSchemaKindUnknown,
-		Schema:    []byte("{}"),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Kind:       domain.JSONSchemaKindUnknown,
+		Schema:     []byte("{}"),
 	}
 	err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
 		if err := tx.Statements().CreateJSONSchema(ctx, schema); err != nil {
@@ -122,7 +122,7 @@ func ensureJSONSchema(ctx context.Context, pool service.StatementPool, projectID
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  schema.ProjectID,
 			EntityType: "json_schema",
-			EntityID:   schema.URL,
+			EntityID:   schema.ID,
 			Payload:    domain.SchemaCreatedPayloadSnapshot(schema),
 		})
 	})

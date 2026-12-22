@@ -45,6 +45,11 @@ const Created = z.object({
   id: z.string(),
 });
 
+/** What the platform answers a published schema with: the revision a user or a release names. */
+const PublishedRevision = z.object({
+  revision_id: z.string(),
+});
+
 /**
  * A Next.js app directory bound to a project through `.zitadel/secret`. It is
  * removed when the test ends.
@@ -85,6 +90,29 @@ async function aProjectWithPrimaryOrigin(name: string): Promise<{ id: string; se
   });
 
   return { id, secret };
+}
+
+/**
+ * Publishes a user schema of the project on the mock.
+ *
+ * @param project - The project's id and secret.
+ * @param objectType - The schema's object type.
+ * @returns The id of the revision published.
+ */
+async function publishedRevision(
+  project: { id: string; secret: string },
+  objectType: string,
+): Promise<string> {
+  const published = PublishedRevision.parse(
+    await callPlatform(`/projects/${project.id}/schemas`, project.secret, {
+      kind: "user-schema",
+      metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+      objectType,
+      "x-auth-methods": { password: { enabled: true } },
+    }),
+  );
+
+  return published.revision_id;
 }
 
 /**
@@ -132,21 +160,25 @@ async function createdDeployment(
 
 /**
  * A project on the mock with two deploys to one primary origin, its
- * directory, and the second deployment's id. The caller removes the directory.
+ * directory, the second deployment's id and the schema revision the first pins.
+ * The caller removes the directory.
  *
  * @param prefix - The project's name, and the prefix of its directory.
- * @returns The directory, and the id of the deployment a rollback would undo.
+ * @returns The directory, the id of the deployment a rollback would undo, and
+ * the schema revision it would restore.
  */
 export async function aProjectWithTwoDeploys(
   prefix: string,
-): Promise<{ cwd: string; undone: string }> {
+): Promise<{ cwd: string; undone: string; restored: string }> {
   const project = await aProjectWithPrimaryOrigin(prefix);
-  await createdDeployment(project, await createdRelease(project, "sch_a"), { targets: "primary" });
-  const undone = await createdDeployment(project, await createdRelease(project, "sch_b"), {
+  const restored = await publishedRevision(project, "customer");
+  const replacing = await publishedRevision(project, "employee");
+  await createdDeployment(project, await createdRelease(project, restored), { targets: "primary" });
+  const undone = await createdDeployment(project, await createdRelease(project, replacing), {
     targets: "primary",
   });
 
-  return { cwd: await aProjectDirectory(prefix, project), undone };
+  return { cwd: await aProjectDirectory(prefix, project), undone, restored };
 }
 
 /**
@@ -186,7 +218,7 @@ export async function aReleaseServedOn(
       kind: "preview",
     }),
   ]);
-  const releaseId = await createdRelease(project, "sch_a");
+  const releaseId = await createdRelease(project, await publishedRevision(project, "customer"));
   const deployments: Partial<Record<OriginKind, string>> = {};
   if (served.primary) {
     deployments.primary = await createdDeployment(project, releaseId, { targets: "primary" });
@@ -244,17 +276,10 @@ export async function aTeamWithOneMember(
   const { id, project_secret: secret } = CreatedProject.parse(
     await callPlatform("/projects", "", { name: prefix }),
   );
-  const schema = Created.parse(
-    await callPlatform(`/projects/${id}/schemas`, secret, {
-      kind: "user-schema",
-      metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-      objectType: prefix,
-      "x-auth-methods": { password: { enabled: true } },
-    }),
-  );
+  const schema = await publishedRevision({ id, secret }, prefix);
   const [user, team] = await Promise.all([
     callPlatform(`/projects/${id}/users`, secret, {
-      schema: schema.id,
+      schema,
       attributes: options.identified === false ? {} : { email: MEMBER_IDENTIFIER },
     }),
     callPlatform(`/projects/${id}/teams`, secret, { name: TEAM_NAME }),

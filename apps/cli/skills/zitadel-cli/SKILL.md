@@ -517,9 +517,17 @@ match on that property. Only string identifiers match, not a number or a
 boolean. Other attributes are not filterable.
 
 To find the users still on an older revision of a schema, filter on the
-schema's object type and exclude the newest revision's URL:
-`user list --filter schema_object_type=equals:<type> --filter
-schema=not_equals:<newest-url> --all --json`.
+schema's object type and exclude the newest revision's `revision_id` (a user's
+`schema` is a revision id): `user list --filter schema_object_type=equals:<type>
+--filter schema=not_equals:<newest-revision-id> --all --json`.
+
+A schema, a flow definition and the branding each keep one `id` across their
+revisions, and every revision has a `revision_id` of its own. `schema list`,
+`flow-definition list` and `branding list` show each once, at its newest
+revision; `get` takes the `id` (or the object type, or the flow name) and shows
+the newest revision. `schema get` also takes a `revision_id`, a schema URL
+among them, and shows that revision. A release pins revisions by `revision_id`. Treat both as
+opaque: never read meaning into an id's prefix.
 
 To find what happened to one user's account, whoever did it: `event list
 --filter user_id=<user-id> --json` returns the user's sign-ins with the

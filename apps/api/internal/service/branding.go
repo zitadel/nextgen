@@ -71,9 +71,13 @@ func (s *BrandingService) Create(ctx context.Context, input CreateBrandingInput)
 	if err := s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return s.createBranding(ctx, tx.Statements(), entity)
 	}); err != nil {
-		// The only integrity constraint reachable from user input is the FK to
-		// projects (the ULID primary key cannot realistically collide), so a
-		// violation means the referenced project does not exist.
+		// The ids are minted, so the only unique constraint a create can lose
+		// is (project_id, branding_id, created_at): another revision landed on
+		// the same instant. The other integrity constraint reachable from
+		// user input is the FK to projects.
+		if _, ok := errors.AsType[*database.UniqueError](err); ok {
+			return nil, domain.ErrBrandingRevisionConflict().WithParent(err)
+		}
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
 			return nil, domain.ErrBrandingInvalid("project does not exist", err)
 		}
@@ -110,10 +114,11 @@ func (s *BrandingService) createBranding(ctx context.Context, stmts AllStatement
 		EntityType: "branding",
 		EntityID:   entity.ID,
 		Payload: domain.BrandingPayload{
-			Layout:  entity.Layout,
-			LogoURL: entity.LogoURL,
-			FontURL: entity.Typography.FontURL,
-			HeroURL: entity.HeroURL,
+			Layout:     entity.Layout,
+			LogoURL:    entity.LogoURL,
+			FontURL:    entity.Typography.FontURL,
+			HeroURL:    entity.HeroURL,
+			RevisionID: entity.RevisionID,
 		},
 	})
 }
@@ -166,14 +171,29 @@ func latestBranding(ctx context.Context, stmts AllStatements, projectID string) 
 	return result.Items[0], nil
 }
 
-// Get returns a single revision by id. It answers from the revision cache
-// when the revision is there but never adds to it: management reads can name
-// any of a project's revisions, and filling the cache from them would let one
-// project crowd out the revisions other projects' flows pin.
+// Get returns the newest revision of a branding.
 func (s *BrandingService) Get(ctx context.Context, projectID, id string) (_ *domain.Branding, err error) {
 	ctx, end := startSpan(ctx, "BrandingService.Get")
 	defer end(&err)
-	return s.get(ctx, projectID, id, false)
+
+	entity, err := s.v2Pool.Statements().GetBranding(ctx, projectID, id)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, domain.ErrBrandingNotFound()
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to get branding from database")
+	}
+	return entity, nil
+}
+
+// GetRevision returns a single revision by id. It answers from the revision
+// cache when the revision is there but never adds to it: management reads can
+// name any of a project's revisions, and filling the cache from them would let
+// one project crowd out the revisions other projects' flows pin.
+func (s *BrandingService) GetRevision(ctx context.Context, projectID, revisionID string) (_ *domain.Branding, err error) {
+	ctx, end := startSpan(ctx, "BrandingService.GetRevision")
+	defer end(&err)
+	return s.get(ctx, projectID, revisionID, false)
 }
 
 // GetPinned is Get for the revision a release pins, and keeps it in the
@@ -190,7 +210,7 @@ func (s *BrandingService) get(ctx context.Context, projectID, id string, fill bo
 		return entity, nil
 	}
 
-	entity, err := s.v2Pool.Statements().GetBrandingByID(ctx, projectID, id)
+	entity, err := s.v2Pool.Statements().GetBrandingRevision(ctx, projectID, id)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrBrandingNotFound()
@@ -229,18 +249,45 @@ type ListBrandingInput struct {
 	Limit     int
 }
 
+type ListBrandingRevisionsInput struct {
+	ProjectID string
+	ID        string
+	PageToken string
+	Limit     int
+}
+
 type ListBrandingOutput struct {
 	Items         []*domain.Branding
 	NextPageToken string
 }
 
-// List returns a page of the project's revisions, newest first. Revisions
-// accumulate forever by design, so the list is read a page at a time.
+// List returns the project's branding, at its newest revision. A project has
+// at most one, so the list never has a next page.
 func (s *BrandingService) List(ctx context.Context, input ListBrandingInput) (_ *ListBrandingOutput, err error) {
 	ctx, end := startSpan(ctx, "BrandingService.List")
 	defer end(&err)
 
+	result, err := s.v2Pool.Statements().ListBrandings(ctx, branding.ListOptions(input.ProjectID, 1))
+	if err != nil {
+		return nil, mapListError(err, "failed to list branding")
+	}
+	return &ListBrandingOutput{Items: result.Items}, nil
+}
+
+// ListRevisions returns a page of a branding's revisions, newest first.
+// Revisions accumulate forever by design, so the list is read a page at a
+// time.
+func (s *BrandingService) ListRevisions(ctx context.Context, input ListBrandingRevisionsInput) (_ *ListBrandingOutput, err error) {
+	ctx, end := startSpan(ctx, "BrandingService.ListRevisions")
+	defer end(&err)
+
+	// The list answers an unknown branding with an empty page, so the lookup
+	// is what tells a miss from a history.
+	if _, err := s.Get(ctx, input.ProjectID, input.ID); err != nil {
+		return nil, err
+	}
 	opts := branding.ListOptions(input.ProjectID, uint32(normalizeLimit(input.Limit)))
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.BrandingFieldID), input.ID))
 	opts.Pagination.Cursor = []byte(input.PageToken)
 
 	result, err := s.v2Pool.Statements().ListBrandings(ctx, opts)

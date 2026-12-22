@@ -311,54 +311,68 @@ func TestBranding(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.BrandingRevisionResponse{}, rev2Resp, "create branding rev2: %s", helpers.MustMarshal(t, rev2Resp))
 		rev2 := rev2Resp.(*api.BrandingRevisionResponse)
-		require.NotEqual(t, rev1.ID, rev2.ID)
+		require.Equal(t, rev1.ID, rev2.ID, "a project has one branding")
+		require.NotEqual(t, rev1.RevisionID, rev2.RevisionID)
 
 		flowResp = createBrandingTestFlow(t, client, project.ID)
 		assert.Equal(t, api.BrandingLayoutCentered, flowResp.Branding.Value.Layout.Value)
 		assert.Equal(t, templateRev2, flowResp.Branding.Value.LiquidTemplate.Value)
 
-		t.Run("list returns revisions newest first", func(t *testing.T) {
+		t.Run("list returns the branding once, at its newest revision", func(t *testing.T) {
 			listResp, err := client.ListBranding(t.Context(), api.ListBrandingParams{
 				ProjectID: api.ProjectID(project.ID),
 			})
 			require.NoError(t, err)
 			require.IsType(t, &api.ListBrandingResponse{}, listResp, "list branding: %s", helpers.MustMarshal(t, listResp))
 			list := listResp.(*api.ListBrandingResponse)
-			require.Len(t, list.Branding, 2)
+			require.Len(t, list.Branding, 1)
 			assert.Equal(t, rev2.ID, list.Branding[0].ID)
-			assert.Equal(t, rev1.ID, list.Branding[1].ID)
-			assert.False(t, list.NextPageToken.Set, "expected no next_page_token when the page holds every revision")
+			assert.Equal(t, rev2.RevisionID, list.Branding[0].RevisionID)
+			assert.False(t, list.NextPageToken.Set)
 		})
 
-		t.Run("list pages through the revisions", func(t *testing.T) {
-			firstResp, err := client.ListBranding(t.Context(), api.ListBrandingParams{
-				ProjectID: api.ProjectID(project.ID),
-				Limit:     api.NewOptLimit(1),
+		t.Run("an older revision is read by its revision id", func(t *testing.T) {
+			resp, err := client.GetBrandingRevision(t.Context(), api.GetBrandingRevisionParams{
+				ProjectID:  api.ProjectID(project.ID),
+				RevisionID: rev1.RevisionID,
 			})
 			require.NoError(t, err)
-			require.IsType(t, &api.ListBrandingResponse{}, firstResp, "first page: %s", helpers.MustMarshal(t, firstResp))
-			first := firstResp.(*api.ListBrandingResponse)
-			require.Len(t, first.Branding, 1)
-			assert.Equal(t, rev2.ID, first.Branding[0].ID)
+			require.IsType(t, &api.BrandingRevisionResponse{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, templateRev1, resp.(*api.BrandingRevisionResponse).Branding.LiquidTemplate.Value)
+		})
+
+		t.Run("the revisions are listed newest first, a page at a time", func(t *testing.T) {
+			firstResp, err := client.ListBrandingRevisions(t.Context(), api.ListBrandingRevisionsParams{
+				ProjectID:  api.ProjectID(project.ID),
+				BrandingID: rev1.ID,
+				Limit:      api.NewOptLimit(1),
+			})
+			require.NoError(t, err)
+			require.IsType(t, &api.ListBrandingRevisionsResponse{}, firstResp, "first page: %s", helpers.MustMarshal(t, firstResp))
+			first := firstResp.(*api.ListBrandingRevisionsResponse)
+			require.Len(t, first.Revisions, 1)
+			assert.Equal(t, rev2.RevisionID, first.Revisions[0].RevisionID)
 			require.True(t, first.NextPageToken.Set, "expected a next_page_token on a short first page")
 
-			lastResp, err := client.ListBranding(t.Context(), api.ListBrandingParams{
-				ProjectID: api.ProjectID(project.ID),
-				Limit:     api.NewOptLimit(1),
-				PageToken: api.NewOptPageToken(first.NextPageToken.Value),
+			lastResp, err := client.ListBrandingRevisions(t.Context(), api.ListBrandingRevisionsParams{
+				ProjectID:  api.ProjectID(project.ID),
+				BrandingID: rev1.ID,
+				Limit:      api.NewOptLimit(1),
+				PageToken:  api.NewOptPageToken(first.NextPageToken.Value),
 			})
 			require.NoError(t, err)
-			require.IsType(t, &api.ListBrandingResponse{}, lastResp, "last page: %s", helpers.MustMarshal(t, lastResp))
-			last := lastResp.(*api.ListBrandingResponse)
-			require.Len(t, last.Branding, 1)
-			assert.Equal(t, rev1.ID, last.Branding[0].ID)
+			require.IsType(t, &api.ListBrandingRevisionsResponse{}, lastResp, "last page: %s", helpers.MustMarshal(t, lastResp))
+			last := lastResp.(*api.ListBrandingRevisionsResponse)
+			require.Len(t, last.Revisions, 1)
+			assert.Equal(t, rev1.RevisionID, last.Revisions[0].RevisionID)
 			assert.False(t, last.NextPageToken.Set, "expected no next_page_token on the final page")
 		})
 
-		t.Run("list refuses a page token it did not issue", func(t *testing.T) {
-			resp, err := client.ListBranding(t.Context(), api.ListBrandingParams{
-				ProjectID: api.ProjectID(project.ID),
-				PageToken: api.NewOptPageToken("not-a-cursor"),
+		t.Run("the revisions refuse a page token they did not issue", func(t *testing.T) {
+			resp, err := client.ListBrandingRevisions(t.Context(), api.ListBrandingRevisionsParams{
+				ProjectID:  api.ProjectID(project.ID),
+				BrandingID: rev1.ID,
+				PageToken:  api.NewOptPageToken("not-a-cursor"),
 			})
 			require.NoError(t, err)
 			require.IsType(t, &api.BadRequestResponse{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))

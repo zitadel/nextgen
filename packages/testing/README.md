@@ -291,7 +291,7 @@ const z = await startLocalZitadel({
   keep,          // keep the temp dir for debugging
 });
 
-z.handle;   // serializable: { baseUrl, projectId, projectSecret, schemaId, previewSecret?, platform? }
+z.handle;   // serializable: { baseUrl, projectId, projectSecret, schemaId, schemaRevisionId, previewSecret?, platform? }
 z.api;      // authenticated @zitadel/api client (bearer = projectSecret)
 z.appEnv;   // { ZITADEL_URL, NEXT_PUBLIC_ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET }
 await z.seedUser({ email?, password?, attributes? }); // → { id, email, password }

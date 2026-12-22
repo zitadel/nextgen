@@ -54,7 +54,7 @@ func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (ap
 	if err != nil {
 		return nil, err
 	}
-	schema, err := h.schemaService.GetSchema(ctx, projectID, string(params.TeamID.Value), params.SchemaID)
+	schema, err := h.schemaService.GetSchema(ctx, projectID, params.SchemaID)
 	if err != nil {
 		return nil, err
 	}
@@ -64,6 +64,63 @@ func (h *Handler) GetSchema(ctx context.Context, params api.GetSchemaParams) (ap
 		return nil, err
 	}
 	return apiSchema, nil
+}
+
+func (h *Handler) GetSchemaRevision(ctx context.Context, params api.GetSchemaRevisionParams) (api.GetSchemaRevisionRes, error) {
+	projectID := string(params.ProjectID)
+	schema, err := h.schemaService.GetSchemaRevision(ctx, projectID, params.RevisionID)
+	if err != nil {
+		// A miss answers as a revision outside the caller's scope does.
+		if accessErr := h.requireTargetAccess(ctx, projectID, params.RevisionID, schemaAccess, opRead); accessErr != nil {
+			return nil, accessErr
+		}
+		return nil, err
+	}
+	if _, err := h.requireResourceAccessInProject(ctx, projectID, schema.ID, schemaAccess, opRead); err != nil {
+		return nil, err
+	}
+	return domainSchemaToApiSchema(schema)
+}
+
+func (h *Handler) ListSchemaRevisions(ctx context.Context, params api.ListSchemaRevisionsParams) (api.ListSchemaRevisionsRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.SchemaID, schemaAccess, opRead)
+	if err != nil {
+		return nil, err
+	}
+	includeInUse := slices.Contains(params.Expand, api.SchemaExpandInUse)
+	if includeInUse {
+		if err := h.requireProjectAccess(ctx, projectID, schemaAccess, opRead); err != nil {
+			return nil, domain.ErrJSONSchemaPermissionDenied().
+				WithMessage("expanding a schema's in_use flag requires read on the whole project")
+		}
+		if err := h.requireInUseExpand(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// Every row is a revision of the schema the check above allowed.
+	ctx = service.WithAuthzListSkipOnce(ctx)
+	listed, err := h.schemaService.ListSchemaRevisions(ctx, service.ListSchemaRevisionsInput{
+		ProjectID:    projectID,
+		ID:           params.SchemaID,
+		IncludeInUse: includeInUse,
+		PageToken:    string(params.PageToken.Or("")),
+		Limit:        int(params.Limit.Or(0)),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := &api.ListSchemaRevisionsResponse{Revisions: make([]api.Schema, len(listed.Items))}
+	for i, schema := range listed.Items {
+		apiSchema, err := domainSchemaToApiSchema(schema)
+		if err != nil {
+			return nil, err
+		}
+		resp.Revisions[i] = *apiSchema
+	}
+	if listed.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
+	}
+	return resp, nil
 }
 
 func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams) (api.ListSchemasRes, error) {
@@ -81,15 +138,8 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 			return nil, domain.ErrJSONSchemaPermissionDenied().
 				WithMessage("expanding a schema's in_use flag requires read on the whole project")
 		}
-		if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
+		if err := h.requireInUseExpand(ctx); err != nil {
 			return nil, err
-		}
-		scopeCtx, _ := GetScopeContext(ctx)
-		if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
-			if err := requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
-				"expanding a schema's in_use flag requires user.read"); err != nil {
-				return nil, err
-			}
 		}
 	}
 
@@ -109,13 +159,12 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 		objectTypes = []string{objectType}
 	}
 	schemas, err := h.schemaService.ListSchemas(ctx, service.ListSchemasInput{
-		ProjectID:                   string(params.ProjectID),
-		ObjectTypes:                 objectTypes,
-		Kind:                        kind,
-		LatestRevisionPerObjectType: params.Revisions.Value == api.ListSchemasRevisionsLatest,
-		IncludeInUse:                includeInUse,
-		PageToken:                   string(params.PageToken.Value),
-		Limit:                       int(params.Limit.Value),
+		ProjectID:    string(params.ProjectID),
+		ObjectTypes:  objectTypes,
+		Kind:         kind,
+		IncludeInUse: includeInUse,
+		PageToken:    string(params.PageToken.Value),
+		Limit:        int(params.Limit.Value),
 	})
 	if err != nil {
 		return nil, err
@@ -136,6 +185,20 @@ func (h *Handler) ListSchemas(ctx context.Context, params api.ListSchemasParams)
 	return &resp, nil
 }
 
+// requireInUseExpand admits the in_use expand: it reads every user, so a token
+// needs user.read too.
+func (h *Handler) requireInUseExpand(ctx context.Context) error {
+	if err := requireExpandCeiling(ctx, "schema-expand", string(api.SchemaExpandInUse)); err != nil {
+		return err
+	}
+	scopeCtx, _ := GetScopeContext(ctx)
+	if scopeCtx.PrincipalType != domain.AuthzPrincipalTypeUser {
+		return requireExpandScope(ctx, "user.read", domain.ErrJSONSchemaPermissionDenied,
+			"expanding a schema's in_use flag requires user.read")
+	}
+	return nil
+}
+
 // domainSchemaToApiSchema wraps the stored customer-authored document in the
 // server-owned envelope; every schema read goes through it.
 func domainSchemaToApiSchema(schema *domain.JSONSchema) (*api.Schema, error) {
@@ -149,9 +212,8 @@ func domainSchemaToApiSchema(schema *domain.JSONSchema) (*api.Schema, error) {
 		metadata.InUse = api.NewOptBool(*schema.InUse)
 	}
 	return &api.Schema{
-		ID: schema.URL,
-		// A stored row is one revision with its own id, so the id is the revision's too.
-		RevisionID: schema.URL,
+		ID:         schema.ID,
+		RevisionID: schema.RevisionID,
 		Schema:     api.NewUserSchemaSchemaDocument(document),
 		Metadata:   metadata,
 	}, nil

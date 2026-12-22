@@ -26,7 +26,7 @@ func TestFlowStateMachine_Start_PreservesActionOrder(t *testing.T) {
 	show := domain.FlowStepCompleteShow
 	def := &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-order",
+		RevisionID: "def-order",
 		UserSchema: defaultSchemaURL,
 		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "step"},
 		Steps: []domain.FlowDefinitionStep{
@@ -69,7 +69,7 @@ func twoStepLoginDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-two-step-login",
+		RevisionID: "def-two-step-login",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "identifier",

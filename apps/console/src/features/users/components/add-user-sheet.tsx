@@ -90,6 +90,9 @@ export function AddUserSheet({
   );
 }
 
+/** A picker option with the revision a new user is created on. */
+type NewestSchema = SchemaOption & { revisionId: string };
+
 function AddUserForm({
   team,
   onCreated,
@@ -101,7 +104,7 @@ function AddUserForm({
 }) {
   const projectId = useRequiredProjectScope();
   const teamFieldId = useId();
-  const [schemas, setSchemas] = useState<SchemaOption[] | undefined>(undefined);
+  const [schemas, setSchemas] = useState<NewestSchema[] | undefined>(undefined);
   const [schemaId, setSchemaId] = useState<string | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
 
@@ -113,13 +116,14 @@ function AddUserForm({
         // something a new user should be created against, and offering the
         // same schema once per revision reads as duplicates.
         const options = (await fetchAllSchemas(projectId)).map(
-          ({ id, schema }) =>
+          ({ id, revisionId, schema }) =>
             ({
               id,
+              revisionId,
               schema,
               name: schemaDisplayName(schema, id),
               keywords: schemaPropertyNames(schema),
-            }) satisfies SchemaOption,
+            }) satisfies NewestSchema,
         );
         if (cancelled) return;
         setSchemas(options);
@@ -158,7 +162,7 @@ function AddUserForm({
     try {
       user = await api.createUser(
         projectId,
-        { schema: selected.id, attributes },
+        { schema: selected.revisionId, attributes },
         team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : undefined,
       );
     } catch (cause) {

@@ -6,7 +6,6 @@ import type { FlowDefinitionEntry } from "./model";
 export async function fetchAllFlows(projectId: string): Promise<FlowDefinitionEntry[]> {
   return readAllPages(async (pageToken) => {
     const page = await api.listFlowDefinitions(projectId, {
-      revisions: "latest",
       limit: 100,
       page_token: pageToken,
     });

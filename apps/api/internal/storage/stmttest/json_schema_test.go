@@ -19,12 +19,12 @@ import (
 func createJSONSchemaWithKind(t *testing.T, stmts service.AllStatements, projectID, url string, kind domain.JSONSchemaKind) {
 	t.Helper()
 	require.NoError(t, stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       url,
-		Kind:      kind,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  projectID,
+		RevisionID: url,
+		Kind:       kind,
+		Schema:     []byte(`{"type":"object"}`),
 	}))
-	t.Cleanup(func() { _ = stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
+	t.Cleanup(func() { _ = stmts.DeleteJSONSchemaRevision(context.Background(), projectID, url) })
 }
 
 // createJSONSchemaRevision writes one revision of objectType and returns it with
@@ -33,13 +33,13 @@ func createJSONSchemaRevision(t *testing.T, stmts service.AllStatements, project
 	t.Helper()
 	schema := &domain.JSONSchema{
 		ProjectID:  projectID,
-		URL:        url,
+		RevisionID: url,
 		ObjectType: objectType,
 		Kind:       domain.JSONSchemaKindUserSchema,
 		Schema:     []byte(`{"type":"object"}`),
 	}
 	require.NoError(t, stmts.CreateJSONSchema(t.Context(), schema))
-	t.Cleanup(func() { _ = stmts.DeleteJSONSchemaByID(context.Background(), projectID, url) })
+	t.Cleanup(func() { _ = stmts.DeleteJSONSchemaRevision(context.Background(), projectID, schema.RevisionID) })
 	return schema
 }
 
@@ -51,7 +51,7 @@ func listJSONSchemaURLs(t *testing.T, stmts service.AllStatements, projectID str
 	require.NoError(t, err)
 	urls := make([]string, 0, len(result.Items))
 	for _, item := range result.Items {
-		urls = append(urls, item.URL)
+		urls = append(urls, item.RevisionID)
 	}
 	slices.Sort(urls)
 	return urls
@@ -65,7 +65,7 @@ func TestJSONSchemaStatements_KindRoundTrips(t *testing.T) {
 		url := "https://example.com/schemas/kind-" + suffix
 		createJSONSchemaWithKind(t, d.stmts, projectID, url, domain.JSONSchemaKindUserSchema)
 
-		got, err := d.stmts.GetJSONSchemaByID(t.Context(), projectID, url)
+		got, err := d.stmts.GetJSONSchemaRevision(t.Context(), projectID, url)
 		require.NoError(t, err)
 		assert.Equal(t, domain.JSONSchemaKindUserSchema, got.Kind)
 	})
@@ -91,7 +91,7 @@ func TestJSONSchemaStatements_ListFilterByKind(t *testing.T) {
 
 		urls := make([]string, 0, len(result.Items))
 		for _, item := range result.Items {
-			urls = append(urls, item.URL)
+			urls = append(urls, item.RevisionID)
 		}
 		// An unparsed schema is excluded.
 		assert.Equal(t, []string{wanted}, urls)
@@ -119,12 +119,12 @@ func TestJSONSchemaStatements_ListLatestRevisionPerObjectType(t *testing.T) {
 			"revisions of one object type must not share a created_at")
 
 		all := listJSONSchemaURLs(t, d.stmts, projectID, service.JSONSchemaQueryOptions{})
-		assert.Equal(t, []string{businessV1.URL, consumerV1.URL, consumerV2.URL, orphan.URL}, all)
+		assert.Equal(t, []string{businessV1.RevisionID, consumerV1.RevisionID, consumerV2.RevisionID, orphan.RevisionID}, all)
 
 		latest := listJSONSchemaURLs(t, d.stmts, projectID, service.JSONSchemaQueryOptions{
-			LatestRevisionPerObjectType: true,
+			LatestRevision: true,
 		})
-		assert.Equal(t, []string{businessV1.URL, consumerV2.URL, orphan.URL}, latest)
+		assert.Equal(t, []string{businessV1.RevisionID, consumerV2.RevisionID, orphan.RevisionID}, latest)
 	})
 }
 
@@ -157,7 +157,7 @@ func TestJSONSchemaStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 
 		first := "https://example.com/schemas/" + suffix + "-first"
 		require.NoError(t, d.insertJSONSchemaAt(t.Context(), projectID, first, &objectType, tiedAt))
-		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, first) })
+		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, first) })
 
 		second := "https://example.com/schemas/" + suffix + "-second"
 		err := d.insertJSONSchemaAt(t.Context(), projectID, second, &objectType, tiedAt)
@@ -168,7 +168,7 @@ func TestJSONSchemaStatements_RejectsTiedRevisionTimestamps(t *testing.T) {
 		otherType := "untied-" + suffix
 		other := "https://example.com/schemas/" + suffix + "-other"
 		require.NoError(t, d.insertJSONSchemaAt(t.Context(), projectID, other, &otherType, tiedAt))
-		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, other) })
+		t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, other) })
 	})
 }
 
@@ -196,7 +196,7 @@ func TestJSONSchemaStatements_ListInUse(t *testing.T) {
 			require.NoError(t, err)
 			byURL := make(map[string]*bool, len(result.Items))
 			for _, item := range result.Items {
-				byURL[item.URL] = item.InUse
+				byURL[item.RevisionID] = item.InUse
 			}
 			return byURL
 		}
@@ -208,7 +208,7 @@ func TestJSONSchemaStatements_ListInUse(t *testing.T) {
 	})
 }
 
-func TestJSONSchemaStatements_ListUserSchemaRevisionURLs(t *testing.T) {
+func TestJSONSchemaStatements_ListUserSchemaRevisionIDs(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
 		projectID := ensureProject(t, d.stmts)
@@ -224,18 +224,20 @@ func TestJSONSchemaStatements_ListUserSchemaRevisionURLs(t *testing.T) {
 		createJSONSchemaRevision(t, d.stmts, projectID, staff, new("staff-user"))
 		createJSONSchemaRevision(t, d.stmts, projectID, untyped, nil)
 
-		urls, err := d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, v2)
+		urls, err := d.stmts.ListUserSchemaRevisionIDs(ctx, projectID, v2)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{v1, v2}, urls)
 
-		urls, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, staff)
+		urls, err = d.stmts.ListUserSchemaRevisionIDs(ctx, projectID, staff)
 		require.NoError(t, err)
 		assert.Equal(t, []string{staff}, urls)
 
-		_, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, untyped)
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		// A schema without an object type is a schema of its own.
+		urls, err = d.stmts.ListUserSchemaRevisionIDs(ctx, projectID, untyped)
+		require.NoError(t, err)
+		assert.Equal(t, []string{untyped}, urls)
 
-		_, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, base+"missing")
+		_, err = d.stmts.ListUserSchemaRevisionIDs(ctx, projectID, base+"missing")
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }

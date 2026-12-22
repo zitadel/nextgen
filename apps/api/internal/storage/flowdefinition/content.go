@@ -175,7 +175,7 @@ func PurposeStrings(def *domain.FlowDefinition) []string {
 
 // ToDomain converts scanned row columns plus definition JSON into the domain aggregate.
 func ToDomain(
-	projectID, id, name, schemaVersion string,
+	projectID, id, revisionID, name, schemaVersion string,
 	createdAt, updatedAt time.Time,
 	rawDefinition []byte,
 ) (*domain.FlowDefinition, error) {
@@ -185,7 +185,12 @@ func ToDomain(
 			return nil, err
 		}
 	}
-	return contentToDomain(projectID, id, name, schemaVersion, createdAt, updatedAt, content)
+	definition, err := contentToDomain(projectID, revisionID, name, schemaVersion, createdAt, updatedAt, content)
+	if err != nil {
+		return nil, err
+	}
+	definition.ID = id
+	return definition, nil
 }
 
 func contentToDomain(
@@ -216,7 +221,7 @@ func contentToDomain(
 
 	return &domain.FlowDefinition{
 		ProjectID:     projectID,
-		ID:            id,
+		RevisionID:    id,
 		Name:          name,
 		SchemaVersion: schemaVersion,
 		CreatedAt:     createdAt,

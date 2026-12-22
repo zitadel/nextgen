@@ -3209,9 +3209,9 @@ func (UnimplementedHandler) ListFlowDefinitionRevisions(ctx context.Context, par
 
 // ListFlowDefinitions implements listFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -3639,9 +3639,9 @@ func (UnimplementedHandler) ListPlatformFlowDefinitionRevisions(ctx context.Cont
 
 // ListPlatformFlowDefinitions implements listPlatformFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -3751,9 +3751,9 @@ func (UnimplementedHandler) ListPlatformSchemaRevisions(ctx context.Context, par
 
 // ListPlatformSchemas implements listPlatformSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
@@ -3949,9 +3949,9 @@ func (UnimplementedHandler) ListSchemaRevisions(ctx context.Context, params List
 
 // ListSchemas implements listSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //

@@ -28,10 +28,10 @@ test("opens a user's URI schema revision from the user detail screen", async ({
   const title = `Revision ${suffix}`;
   const uri = `https://e2e.test/schemas/${suffix}.json`;
   const schema = await createSchemaFromSeed(zitadel, { $id: uri, title });
-  expect(schema.id).toBe(uri);
+  expect(schema.revision_id).toBe(uri);
   const email = seed.identity().email;
   const user = await withErrorBody(
-    zitadel.api.createUser(projectId, { schema: schema.id, attributes: { email } }),
+    zitadel.api.createUser(projectId, { schema: schema.revision_id, attributes: { email } }),
   );
 
   const actor = await seed.user();
@@ -47,18 +47,18 @@ test("opens a user's URI schema revision from the user detail screen", async ({
   const panel = page.getByRole("tabpanel");
   expect(
     await panel.getByRole("link", { name: title, exact: true }).getAttribute("href"),
-  ).toContain(`/schemas/${encodeURIComponent(schema.id)}`);
-  await panel.getByRole("link", { name: schema.id }).click();
+  ).toContain(`/schemas/revisions/${encodeURIComponent(schema.revision_id)}`);
+  await panel.getByRole("link", { name: schema.revision_id }).click();
 
   await expect(page).toHaveURL((url) =>
-    url.pathname.endsWith(`/schemas/${encodeURIComponent(schema.id)}`),
+    url.pathname.endsWith(`/schemas/revisions/${encodeURIComponent(schema.revision_id)}`),
   );
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   // The revision picker lists the schema's own history, this one revision,
   // and marks it Latest; a URI id survives the round trip into the picker too,
   // shortened on the trigger and whole in the id's title.
   const picker = page.getByRole("combobox", { name: "Schema revision" });
-  await expect(picker.getByTitle(schema.id)).toBeVisible();
+  await expect(picker.getByTitle(schema.revision_id)).toBeVisible();
   await expect(picker).toContainText("Latest");
   await expectNoErrorBoundary(page);
 });

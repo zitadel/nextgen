@@ -53,7 +53,12 @@ const GOOGLE = connection("idp_google", "google", "Google");
 const GITHUB = connection("idp_github", "github", "GitHub");
 
 function schema(id: string, title: string, methods: object, createdAt = CREATED_AT) {
-  return { id, metadata: { created_at: createdAt }, schema: { title, "x-auth-methods": methods } };
+  return {
+    id,
+    revision_id: `${id}_rev`,
+    metadata: { created_at: createdAt },
+    schema: { title, "x-auth-methods": methods },
+  };
 }
 
 /** Lists `google` and a slug no connection has. */

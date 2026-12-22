@@ -25,6 +25,9 @@ import (
 
 const (
 	PrefixJSONSchema ResourcePrefix = "sch"
+	// PrefixJSONSchemaRevision namespaces the id of one saved revision of a
+	// schema, what users and releases pin.
+	PrefixJSONSchemaRevision ResourcePrefix = "schrev"
 )
 
 // JSONSchemaKind is the `kind` a stored schema document declares. It is the
@@ -101,8 +104,11 @@ type SchemaFetchDetails struct {
 var absoluteScheme = regexp.MustCompile(`^https?://`)
 
 type JSONSchema struct {
-	ProjectID  string
-	URL        string
+	ProjectID string
+	// ID names the schema across its revisions; RevisionID is the stored row,
+	// a minted id or the URL the revision was published under.
+	ID         string
+	RevisionID string
 	ObjectType *string
 	Kind       JSONSchemaKind
 	CreatedAt  time.Time
@@ -138,10 +144,11 @@ type JSONSchemaField uint8
 const (
 	JSONSchemaFieldUnspecified JSONSchemaField = iota
 	JSONSchemaFieldProjectID
-	JSONSchemaFieldURL
+	JSONSchemaFieldRevisionID
 	JSONSchemaFieldObjectType
 	JSONSchemaFieldCreatedAt
 	JSONSchemaFieldKind
+	JSONSchemaFieldID
 )
 
 func NewJSONSchema(projectID string, schemabs []byte) (_ *JSONSchema, err error) {
@@ -178,7 +185,7 @@ func NewJSONSchema(projectID string, schemabs []byte) (_ *JSONSchema, err error)
 
 	return &JSONSchema{
 		ProjectID:  projectID,
-		URL:        schemaID,
+		RevisionID: schemaID,
 		ObjectType: objectType,
 		Kind:       kind,
 		CreatedAt:  time.Now().UTC(),
@@ -196,7 +203,7 @@ func NewJSONSchema(projectID string, schemabs []byte) (_ *JSONSchema, err error)
 // Method names match the v2 statement surface so pool/tx statements satisfy
 // this interface without an adapter.
 type JSONSchemaStore interface {
-	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*JSONSchema, error)
+	GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*JSONSchema, error)
 	CreateJSONSchema(ctx context.Context, schema *JSONSchema) error
 }
 
@@ -525,10 +532,10 @@ func (r *JSONSchemaResolver) getFromDatabase(ctx context.Context, store JSONSche
 	// unset too. #812 routes this path through NewJSONSchema and settles how a
 	// $ref fragment differs from a root schema; until then the kind is unknown.
 	dbSchema = &JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Kind:      JSONSchemaKindUnknown,
-		Schema:    data,
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Kind:       JSONSchemaKindUnknown,
+		Schema:     data,
 	}
 	if err := store.CreateJSONSchema(ctx, dbSchema); err != nil {
 		return nil, err

@@ -41,6 +41,7 @@ import { Route as AuthedTeamsTeamIdRouteRouteImport } from './routes/_authed/tea
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
 import { Route as AuthedAuthenticationConnectionsConnectionIdRouteImport } from './routes/_authed/authentication/connections/$connectionId'
+import { Route as AuthedSchemasRevisionsRevisionIdRouteImport } from './routes/_authed/schemas/revisions/$revisionId'
 import { Route as AuthedTeamsTeamIdIndexRouteImport } from './routes/_authed/teams/$teamId/index'
 import { Route as AuthedTeamsTeamIdSettingsRouteImport } from './routes/_authed/teams/$teamId/settings'
 import { Route as AuthedTeamsTeamIdUsersRouteImport } from './routes/_authed/teams/$teamId/users'
@@ -209,6 +210,12 @@ const AuthedAuthenticationConnectionsConnectionIdRoute =
     path: '/authentication/connections/$connectionId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSchemasRevisionsRevisionIdRoute =
+  AuthedSchemasRevisionsRevisionIdRouteImport.update({
+    id: '/schemas/revisions/$revisionId',
+    path: '/schemas/revisions/$revisionId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedTeamsTeamIdIndexRoute = AuthedTeamsTeamIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -258,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/teams/': typeof AuthedTeamsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/schemas/revisions/$revisionId': typeof AuthedSchemasRevisionsRevisionIdRoute
   '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
@@ -291,6 +299,7 @@ export interface FileRoutesByTo {
   '/teams': typeof AuthedTeamsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/schemas/revisions/$revisionId': typeof AuthedSchemasRevisionsRevisionIdRoute
   '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId': typeof AuthedTeamsTeamIdIndexRoute
@@ -329,6 +338,7 @@ export interface FileRoutesById {
   '/_authed/teams/': typeof AuthedTeamsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
   '/_authed/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/_authed/schemas/revisions/$revisionId': typeof AuthedSchemasRevisionsRevisionIdRoute
   '/_authed/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/_authed/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/_authed/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/teams/'
     | '/users/'
     | '/authentication/connections/$connectionId'
+    | '/schemas/revisions/$revisionId'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
     | '/teams/$teamId/'
@@ -400,6 +411,7 @@ export interface FileRouteTypes {
     | '/teams'
     | '/users'
     | '/authentication/connections/$connectionId'
+    | '/schemas/revisions/$revisionId'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
     | '/teams/$teamId'
@@ -437,6 +449,7 @@ export interface FileRouteTypes {
     | '/_authed/teams/'
     | '/_authed/users/'
     | '/_authed/authentication/connections/$connectionId'
+    | '/_authed/schemas/revisions/$revisionId'
     | '/_authed/teams/$teamId/settings'
     | '/_authed/teams/$teamId/users'
     | '/_authed/teams/$teamId/'
@@ -675,6 +688,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAuthenticationConnectionsConnectionIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/schemas/revisions/$revisionId': {
+      id: '/_authed/schemas/revisions/$revisionId'
+      path: '/schemas/revisions/$revisionId'
+      fullPath: '/schemas/revisions/$revisionId'
+      preLoaderRoute: typeof AuthedSchemasRevisionsRevisionIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/teams/$teamId/': {
       id: '/_authed/teams/$teamId/'
       path: '/'
@@ -769,6 +789,7 @@ interface AuthedRouteChildren {
   AuthedTeamsIndexRoute: typeof AuthedTeamsIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
   AuthedAuthenticationConnectionsConnectionIdRoute: typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  AuthedSchemasRevisionsRevisionIdRoute: typeof AuthedSchemasRevisionsRevisionIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -797,6 +818,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,
   AuthedAuthenticationConnectionsConnectionIdRoute:
     AuthedAuthenticationConnectionsConnectionIdRoute,
+  AuthedSchemasRevisionsRevisionIdRoute: AuthedSchemasRevisionsRevisionIdRoute,
 }
 
 const AuthedRouteWithChildren =

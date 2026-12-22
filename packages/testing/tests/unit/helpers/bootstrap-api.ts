@@ -14,10 +14,10 @@ export function bootstrapHandlers(base: string) {
       ),
     ),
     http.post(`${base}/api/v1/projects/:projectId/schemas`, () =>
-      HttpResponse.json({ id: "sch_1" }, { status: 201 }),
+      HttpResponse.json({ id: "sch_1", revision_id: "schrev_1" }, { status: 201 }),
     ),
     http.post(`${base}/api/v1/projects/:projectId/flow_definitions`, () =>
-      HttpResponse.json({ id: "flowdef_1" }, { status: 201 }),
+      HttpResponse.json({ id: "flowdef_1", revision_id: "flowdefrev_1" }, { status: 201 }),
     ),
     http.post(`${base}/api/v1/projects/:projectId/releases`, () =>
       HttpResponse.json({ id: "rel_1" }, { status: 201 }),

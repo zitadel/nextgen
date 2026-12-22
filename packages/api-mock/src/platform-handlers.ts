@@ -109,6 +109,14 @@ import {
   ListDeploymentVariablesParams,
   GetFlowDefinitionParams,
   GetFlowDefinitionResponse,
+  GetFlowDefinitionRevisionParams,
+  GetFlowDefinitionRevisionResponse,
+  GetSchemaRevisionParams,
+  ListFlowDefinitionRevisionsParams,
+  ListFlowDefinitionRevisionsQueryParams,
+  ListFlowDefinitionRevisionsResponse,
+  ListSchemaRevisionsParams,
+  ListSchemaRevisionsQueryParams,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
   GetConnectionParams,
@@ -247,7 +255,10 @@ type ProjectRecord = {
  * `flow-definition-response` per the OpenAPI contract.
  */
 type FlowDefinitionRecord = {
+  /** The revision's id. */
   id: string;
+  /** The id the flow definition keeps across revisions. */
+  resourceId: string;
   projectId: string;
   createdAt: string;
   updatedAt: string;
@@ -262,7 +273,10 @@ type FlowDefinitionRecord = {
  * filterable by object_type).
  */
 type SchemaRecord = {
+  /** The revision's id. */
   id: string;
+  /** The id the schema keeps across revisions. */
+  resourceId: string;
   projectId: string;
   objectType?: string;
   createdAt: string;
@@ -691,7 +705,7 @@ function csrfRefusalFor(request: Request, csrf: string | undefined): Response | 
  */
 function flowResponse(r: FlowDefinitionRecord): GetFlowDefinition200 {
   return {
-    id: r.id,
+    id: r.resourceId,
     revision_id: r.id,
     project_id: r.projectId,
     flow_definition: {
@@ -707,26 +721,78 @@ function defaultHumanUserSchema(): GetSchema200Schema {
   return getDefaultHumanUserSchema();
 }
 
+/**
+ * A new project's default schema and flow, one in each shape the server can
+ * answer: the schema as one stored before revisions had ids of their own, whose
+ * id is also its oldest revision's, and the flow as one published since.
+ */
 function seedDefaultProjectResources(projectID: string, createdAt: string): void {
   const schemaId = `sch_${shortId()}`;
   const body = defaultHumanUserSchema();
   store.schemas.set(schemaId, {
     id: schemaId,
+    resourceId: schemaId,
     projectId: projectID,
     objectType: schemaObjectType(body),
     createdAt,
     seq: ++store.lastSeq,
     body,
   });
-  const id = `flowdef_${shortId()}`;
-  store.flowDefinitions.set(id, {
-    id,
-    projectId: projectID,
+  addFlowRevision(
+    projectID,
+    getDefaultLoginFlow() as unknown as Record<string, unknown>,
+    createdAt,
+  );
+}
+
+/**
+ * Appends a revision to the project's schema of that `objectType`, or starts
+ * one. A document without an `objectType` is a schema of its own.
+ */
+function addSchemaRevision(
+  projectId: string,
+  objectType: string | undefined,
+  body: GetSchema200Schema,
+): SchemaRecord {
+  const earlier =
+    objectType === undefined
+      ? undefined
+      : [...store.schemas.values()].find(
+          (r) => r.projectId === projectId && r.objectType === objectType,
+        );
+  const record: SchemaRecord = {
+    id: `schrev_${shortId()}`,
+    resourceId: earlier?.resourceId ?? `sch_${shortId()}`,
+    projectId,
+    objectType,
+    createdAt: nowIso(),
+    seq: ++store.lastSeq,
+    body,
+  };
+  store.schemas.set(record.id, record);
+  return record;
+}
+
+/** Appends a revision to the project's flow definition of that name, or starts one. */
+function addFlowRevision(
+  projectId: string,
+  body: Record<string, unknown>,
+  createdAt = nowIso(),
+): FlowDefinitionRecord {
+  const earlier = [...store.flowDefinitions.values()].find(
+    (r) => r.projectId === projectId && r.body.name === body.name,
+  );
+  const record: FlowDefinitionRecord = {
+    id: `flowdefrev_${shortId()}`,
+    resourceId: earlier?.resourceId ?? `flowdef_${shortId()}`,
+    projectId,
     createdAt,
     updatedAt: createdAt,
     seq: ++store.lastSeq,
-    body: getDefaultLoginFlow() as unknown as Record<string, unknown>,
-  });
+    body,
+  };
+  store.flowDefinitions.set(record.id, record);
+  return record;
 }
 
 function schemaObjectType(body: GetSchema200Schema): string | undefined {
@@ -1174,11 +1240,52 @@ function compareNewestFirst(
 }
 
 /**
- * `revisions=latest` keeps the newest revision of each `objectType`. Takes the
- * list already sorted newest-first, so the first record of an `objectType` is
- * the one to keep. A record without an `objectType` is a revision of nothing
- * and is kept rather than grouped — matching the server's anti-join, which
- * cannot correlate a NULL either.
+ * The query of a schema list. `expand` repeats (`expand=in_use&expand=…`) and is
+ * an array in the spec; queryRecord keeps only its last value.
+ */
+function schemaListQuery(request: Request): Record<string, unknown> {
+  const expand = new URL(request.url).searchParams.getAll("expand");
+  return { ...listQueryRecord(request), ...(expand.length === 0 ? {} : { expand }) };
+}
+
+/** The revisions of the schema id names, newest first. */
+function schemaRevisions(projectId: string, id: string): SchemaRecord[] {
+  return [...store.schemas.values()]
+    .filter((r) => r.projectId === projectId && r.resourceId === id)
+    .sort(compareNewestFirst);
+}
+
+/** The revisions of the flow definition id names, newest first. */
+function flowRevisions(projectId: string, id: string): FlowDefinitionRecord[] {
+  return [...store.flowDefinitions.values()]
+    .filter((r) => r.projectId === projectId && r.resourceId === id)
+    .sort(compareNewestFirst);
+}
+
+function schemaResponse(r: SchemaRecord): GetSchema200 {
+  return {
+    id: r.resourceId,
+    revision_id: r.id,
+    schema: r.body,
+    metadata: { created_at: r.createdAt },
+  };
+}
+
+/** {@link schemaResponse}, saying whether a user is on the revision when `expand` asks. */
+function schemaResponseWith(r: SchemaRecord, expand: readonly string[] | undefined): GetSchema200 {
+  const response = schemaResponse(r);
+  if (!expand?.includes("in_use")) {
+    return response;
+  }
+  const inUse = [...store.users.values()].some(
+    (user) => user.projectId === r.projectId && user.schema === r.id,
+  );
+  return { ...response, metadata: { ...response.metadata, in_use: inUse } };
+}
+
+/**
+ * The first record of each `objectType` in a newest-first list. A record
+ * without an `objectType` is kept: it is a schema of its own.
  */
 function latestSchemaRevisions(newestFirst: SchemaRecord[]): SchemaRecord[] {
   const seen = new Set<string>();
@@ -1204,9 +1311,7 @@ function flowServesPurpose(body: Record<string, unknown>, purpose: string): bool
 }
 
 /**
- * `revisions=latest` keeps the newest revision of each flow `name`. Takes the
- * list already sorted newest-first, so the first record of a name is the one
- * to keep — matching the server's anti-join on `(project_id, name)`.
+ * The first record of each flow `name` in a newest-first list.
  */
 function latestFlowRevisions(newestFirst: FlowDefinitionRecord[]): FlowDefinitionRecord[] {
   const seen = new Set<string>();
@@ -1247,7 +1352,9 @@ export type PlatformStoreSnapshot = {
   claimChallenges: number;
   claims: number;
   projectIds: string[];
+  /** Revision ids. */
   schemaIds: string[];
+  /** Revision ids. */
   flowDefinitionIds: string[];
   /** Connection slugs, which is what schemas and flows reference. */
   idpSlugs: string[];
@@ -1493,13 +1600,17 @@ function invalidFlowDefinitionResponse(
 
 /**
  * The newest revision of the schema a flow's `user_schema` names, as the
- * server resolves it: a schema id stands for its `objectType`.
+ * server resolves it: the id of a schema, or of one of
+ * its revisions, stands for its `objectType`.
  */
 function resolveUserSchema(projectId: string, ref: unknown): SchemaRecord | undefined {
   if (typeof ref !== "string") {
     return undefined;
   }
-  const objectType = store.schemas.get(ref)?.objectType ?? ref;
+  const named =
+    store.schemas.get(ref) ??
+    [...store.schemas.values()].find((r) => r.projectId === projectId && r.resourceId === ref);
+  const objectType = named?.objectType ?? ref;
   return [...store.schemas.values()]
     .filter((record) => record.projectId === projectId && record.objectType === objectType)
     .sort(compareNewestFirst)[0];
@@ -1570,18 +1681,9 @@ function materializeBundle(
         record.objectType === handle &&
         JSON.stringify(record.body) === JSON.stringify(resource),
     );
-    const id = existing?.id ?? `sch_${shortId()}`;
-    if (!existing) {
-      store.schemas.set(id, {
-        id,
-        projectId,
-        objectType: handle,
-        createdAt: nowIso(),
-        seq: ++store.lastSeq,
-        body: resource as unknown as GetSchema200Schema,
-      });
-    }
-    pointers.push({ kind: "schema", handle, revision_id: id });
+    const revision =
+      existing ?? addSchemaRevision(projectId, handle, resource as unknown as GetSchema200Schema);
+    pointers.push({ kind: "schema", handle, revision_id: revision.id });
   }
   for (const item of asArray(bundle.flow_definitions)) {
     const resource = isObject(item) ? item : {};
@@ -1592,19 +1694,8 @@ function materializeBundle(
         record.body.name === handle &&
         JSON.stringify(record.body) === JSON.stringify(resource),
     );
-    const id = existing?.id ?? `flowdef_${shortId()}`;
-    if (!existing) {
-      const createdAt = nowIso();
-      store.flowDefinitions.set(id, {
-        id,
-        projectId,
-        createdAt,
-        updatedAt: createdAt,
-        seq: ++store.lastSeq,
-        body: resource,
-      });
-    }
-    pointers.push({ kind: "flow_definition", handle, revision_id: id });
+    const revision = existing ?? addFlowRevision(projectId, resource);
+    pointers.push({ kind: "flow_definition", handle, revision_id: revision.id });
   }
   // A connection is resolved by its slug, as the service does: an unchanged
   // document reuses the revision it already has, a changed one revises the same
@@ -1852,6 +1943,21 @@ function pointerHandle(kind: string, revisionId: string): string {
     return "default";
   }
   return revisionId;
+}
+
+/**
+ * Whether the project holds the schema or flow revision a pointer names, so a
+ * resource's own id is refused as the server refuses it. The other kinds pass:
+ * the mock does not keep every revision of them.
+ */
+function holdsRevision(projectId: string, kind: string, revisionId: string): boolean {
+  if (kind === "schema") {
+    return store.schemas.get(revisionId)?.projectId === projectId;
+  }
+  if (kind === "flow_definition") {
+    return store.flowDefinitions.get(revisionId)?.projectId === projectId;
+  }
+  return true;
 }
 
 /**
@@ -3081,6 +3187,17 @@ export function setupPlatformHandlers() {
       // The body's zod requires `pointers`, so a create without them is
       // refused above as malformed.
       const data = body.data as Record<string, unknown>;
+      const missing = body.data.pointers.find(
+        (pointer) => !holdsRevision(project.id, pointer.kind, pointer.revision_id),
+      );
+      if (missing) {
+        return HttpResponse.json(
+          errorBody("rel.revision_not_found", "release: pinned revision does not exist", {
+            details: `no ${missing.kind} revision "${missing.revision_id}" in this project`,
+          }),
+          { status: 400 },
+        );
+      }
       const pointers = body.data.pointers.map((item) => {
         const pointer = item as { kind: string; revision_id: string };
         return {
@@ -3903,34 +4020,17 @@ export function setupPlatformHandlers() {
       }
 
       const schemaBody = raw as unknown as GetSchema200Schema;
-      const id = `sch_${shortId()}`;
-      const createdAt = nowIso();
-      store.schemas.set(id, {
-        id,
-        projectId: pathProject(params),
-        objectType: schemaObjectType(schemaBody),
-        createdAt,
-        seq: ++store.lastSeq,
-        body: schemaBody,
-      });
-      const responseBody: PublishSchema201 = {
-        id,
-        revision_id: id,
-        schema: schemaBody,
-        metadata: { created_at: createdAt },
-      };
+      const record = addSchemaRevision(
+        pathProject(params),
+        schemaObjectType(schemaBody),
+        schemaBody,
+      );
+      const responseBody: PublishSchema201 = schemaResponse(record);
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
     http.get("*/projects/:project_id/schemas", ({ params, request }) => {
-      // `expand` repeats (`expand=in_use&expand=…`) and is an array in the
-      // spec; queryRecord keeps only its last value.
-      const expand = new URL(request.url).searchParams.getAll("expand");
-      const raw = {
-        ...listQueryRecord(request),
-        ...(expand.length === 0 ? {} : { expand }),
-      };
-      const query = parse(ListSchemasQueryParams, raw);
+      const query = parse(ListSchemasQueryParams, schemaListQuery(request));
       if (!query.ok) {
         return query.response;
       }
@@ -3938,13 +4038,9 @@ export function setupPlatformHandlers() {
         .filter((r) => r.projectId === pathProject(params))
         .filter((r) => !query.data.object_type || r.objectType === query.data.object_type)
         .sort(compareNewestFirst);
-      // The server's anti-join repeats none of the caller's filters, and only
-      // object_type can correlate a suppressing row — so narrowing by
-      // object_type before selecting the latest is equivalent, while narrowing
-      // by kind is not: a newer revision of another kind still supersedes an
-      // older one, and the schema drops out of a kind-filtered result entirely.
-      const current =
-        query.data.revisions === "latest" ? latestSchemaRevisions(matching) : matching;
+      // Each schema once, at its newest revision; kind filters after, as a
+      // newer revision of another kind still supersedes an older one.
+      const current = latestSchemaRevisions(matching);
       const records = current.filter(
         (r) => !query.data.kind || schemaKind(r.body) === query.data.kind,
       );
@@ -3953,15 +4049,8 @@ export function setupPlatformHandlers() {
         return paged.response;
       }
       const { page, next } = paged;
-      // The mock keeps no users, so no revision is ever in use.
-      const inUse = query.data.expand?.includes("in_use") ? { in_use: false } : {};
       const responseBody: ListSchemas200 = {
-        schemas: page.map((r) => ({
-          id: r.id,
-          revision_id: r.id,
-          schema: r.body,
-          metadata: { created_at: r.createdAt, ...inUse },
-        })),
+        schemas: page.map((r) => schemaResponseWith(r, query.data.expand)),
         next_page_token: next,
       };
       return HttpResponse.json(responseBody);
@@ -3979,16 +4068,48 @@ export function setupPlatformHandlers() {
         return query.response;
       }
 
-      const record = store.schemas.get(schemaID(path.data.schema_id));
-      if (!record) {
+      const revisions = schemaRevisions(pathProject(params), schemaID(path.data.schema_id));
+      const newest = revisions[0];
+      if (!newest) {
         return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
       }
-      const responseBody: GetSchema200 = {
-        id: record.id,
-        revision_id: record.id,
-        schema: record.body,
-        metadata: { created_at: record.createdAt },
-      };
+      const responseBody: GetSchema200 = schemaResponse(newest);
+      return HttpResponse.json(responseBody);
+    }),
+
+    http.get("*/projects/:project_id/schemas/:schema_id/revisions", ({ params, request }) => {
+      const path = parse(ListSchemaRevisionsParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const query = parse(ListSchemaRevisionsQueryParams, schemaListQuery(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const revisions = schemaRevisions(pathProject(params), schemaID(path.data.schema_id));
+      if (revisions.length === 0) {
+        return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
+      }
+      const paged = pageOf(revisions, query.data.limit, query.data.page_token);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      return HttpResponse.json({
+        revisions: paged.page.map((r) => schemaResponseWith(r, query.data.expand)),
+        next_page_token: paged.next,
+      });
+    }),
+
+    http.get("*/projects/:project_id/schemas/revisions/:revision_id", ({ params }) => {
+      const path = parse(GetSchemaRevisionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const record = store.schemas.get(schemaID(path.data.revision_id));
+      if (!record || record.projectId !== pathProject(params)) {
+        return HttpResponse.json(errorBody("sch.not_found", "resource not found"), { status: 404 });
+      }
+      const responseBody: GetSchema200 = schemaResponse(record);
       return HttpResponse.json(responseBody);
     }),
 
@@ -4008,20 +4129,11 @@ export function setupPlatformHandlers() {
         return invalid;
       }
 
-      const id = `flowdef_${shortId()}`;
-      const now = nowIso();
-      const record: FlowDefinitionRecord = {
-        id,
-        projectId: pathProject(params),
-        createdAt: now,
-        updatedAt: now,
-        seq: ++store.lastSeq,
-        // Stored as the `objectType` it names, like the server.
-        body: schema?.objectType
-          ? { ...flowDefinition, user_schema: schema.objectType }
-          : flowDefinition,
-      };
-      store.flowDefinitions.set(id, record);
+      // Stored as the `objectType` it names, like the server.
+      const record = addFlowRevision(
+        pathProject(params),
+        schema?.objectType ? { ...flowDefinition, user_schema: schema.objectType } : flowDefinition,
+      );
       const responseBody: PublishFlowDefinition201 = flowResponse(record);
       return HttpResponse.json(responseBody, { status: 201 });
     }),
@@ -4038,13 +4150,9 @@ export function setupPlatformHandlers() {
         .filter((record) => record.projectId === pathProject(params))
         .filter((record) => !query.data.name || record.body.name === query.data.name)
         .sort(compareNewestFirst);
-      // `name` is the column the server's anti-join correlates on, so
-      // narrowing by name before selecting the latest is equivalent. The
-      // purpose predicate is not: the server applies it to the outer query
-      // only, so a flow whose newest revision lacks the purpose drops out
-      // rather than falling back to an older matching revision — filter
-      // after selecting the latest to match.
-      const current = query.data.revisions === "latest" ? latestFlowRevisions(matching) : matching;
+      // Each flow definition once, at its newest revision; purpose filters
+      // after, so a flow whose newest revision lacks it drops out.
+      const current = latestFlowRevisions(matching);
       const records = current.filter(
         (r) => !query.data.purpose || flowServesPurpose(r.body, query.data.purpose),
       );
@@ -4065,9 +4173,7 @@ export function setupPlatformHandlers() {
         return path.response;
       }
 
-      // Flat-by-id: no project_id query — ownership is resolved via RSI+Check
-      // on the real server.
-      const record = store.flowDefinitions.get(path.data.flow_definition_id);
+      const record = flowRevisions(pathProject(params), path.data.flow_definition_id)[0];
       if (!record) {
         return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
           status: 404,
@@ -4075,6 +4181,56 @@ export function setupPlatformHandlers() {
       }
       const responseBody: GetFlowDefinition200 = flowResponse(record);
       const out = parseOut(GetFlowDefinitionResponse, responseBody);
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.get(
+      "*/projects/:project_id/flow_definitions/:flow_definition_id/revisions",
+      ({ params, request }) => {
+        const path = parse(ListFlowDefinitionRevisionsParams, params);
+        if (!path.ok) {
+          return path.response;
+        }
+        const query = parse(ListFlowDefinitionRevisionsQueryParams, listQueryRecord(request));
+        if (!query.ok) {
+          return query.response;
+        }
+        const revisions = flowRevisions(pathProject(params), path.data.flow_definition_id);
+        if (revisions.length === 0) {
+          return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
+            status: 404,
+          });
+        }
+        const paged = pageOf(revisions, query.data.limit, query.data.page_token);
+        if (!paged.ok) {
+          return paged.response;
+        }
+        const out = parseOut(ListFlowDefinitionRevisionsResponse, {
+          revisions: paged.page.map(flowResponse),
+          next_page_token: paged.next ?? null,
+        });
+        if (!out.ok) {
+          return out.response;
+        }
+        return HttpResponse.json(out.data);
+      },
+    ),
+
+    http.get("*/projects/:project_id/flow_definitions/revisions/:revision_id", ({ params }) => {
+      const path = parse(GetFlowDefinitionRevisionParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const record = store.flowDefinitions.get(path.data.revision_id);
+      if (!record || record.projectId !== pathProject(params)) {
+        return HttpResponse.json(errorBody("flowdef.not_found", "resource not found"), {
+          status: 404,
+        });
+      }
+      const out = parseOut(GetFlowDefinitionRevisionResponse, flowResponse(record));
       if (!out.ok) {
         return out.response;
       }
@@ -5072,7 +5228,14 @@ export function setupPlatformHandlers() {
       }
       const schema = store.schemas.get(body.data.schema);
       if (schema === undefined || schema.projectId !== pathProject(params)) {
-        return HttpResponse.json(errorBody("req.invalid", "schema not found"), { status: 400 });
+        return HttpResponse.json(
+          errorBody(
+            "user.invalid",
+            "schema is not known to the system. First create a schema, then create users.",
+            { details: { schema: body.data.schema } },
+          ),
+          { status: 400 },
+        );
       }
       const email = body.data.attributes.email;
       const taken = [...store.users.values()].some((candidate) => {

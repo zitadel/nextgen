@@ -43,7 +43,8 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Teams** (`/teams`, and `/teams/$teamId` with a list of its own: Users and
   Team settings).
 - **Applications** (`/applications`).
-- **User schemas** (`/schemas`, `/schemas/$schemaId`).
+- **User schemas** (`/schemas`, `/schemas/$schemaId` at the newest revision, and
+  `/schemas/revisions/$revisionId`).
 - **Authentication** (`/authentication`).
 - **Login flows** (`/flow-definitions`, `/flow-definitions/$definitionId`).
 - **Branding** (`/branding`).

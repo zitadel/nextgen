@@ -285,9 +285,9 @@ func TestImport_uniqueAttributesFollowSchema(t *testing.T) {
 	doc.Header.ID = userID
 	doc.Attributes["email"] = json.RawMessage(`"admin-` + suffix + `@example.com"`)
 	require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       doc.Header.SchemaURL,
-		Kind:      domain.JSONSchemaKindUnknown,
+		ProjectID:  projectID,
+		RevisionID: doc.Header.SchemaURL,
+		Kind:       domain.JSONSchemaKindUnknown,
 		Schema: []byte(`{"type":"object","properties":{` +
 			`"email":{"type":"string","x-unique":"project"}}}`),
 	}))
@@ -334,10 +334,10 @@ func TestImport_assertsFormatOnNewUsersOnly(t *testing.T) {
 		return path
 	}
 	require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       validDocument().Header.SchemaURL,
-		Kind:      domain.JSONSchemaKindUnknown,
-		Schema:    []byte(`{"type":"object","properties":{"email":{"type":"string","format":"email"}}}`),
+		ProjectID:  projectID,
+		RevisionID: validDocument().Header.SchemaURL,
+		Kind:       domain.JSONSchemaKindUnknown,
+		Schema:     []byte(`{"type":"object","properties":{"email":{"type":"string","format":"email"}}}`),
 	}))
 	imported := func(userID string) bool {
 		_, err := stmts.GetUser(ctx, database.And(
@@ -379,9 +379,9 @@ func TestImport_legacySchemaURLUsesSeededRow(t *testing.T) {
 	seededURL := testBuiltinBases.Canonical() + "/default-human-user.json"
 	legacyURL := "https://nextgen.com/api/schemas/default-human-user.json"
 	require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       seededURL,
-		Kind:      domain.JSONSchemaKindUnknown,
+		ProjectID:  projectID,
+		RevisionID: seededURL,
+		Kind:       domain.JSONSchemaKindUnknown,
 		Schema: []byte(`{"type":"object","properties":{` +
 			`"email":{"type":"string","x-unique":"project"}}}`),
 	}))
@@ -410,7 +410,7 @@ func TestImport_legacySchemaURLUsesSeededRow(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, scopes, domain.AttributeKey("email"))
 
-	_, err = stmts.GetJSONSchemaByID(ctx, projectID, legacyURL)
+	_, err = stmts.GetJSONSchemaRevision(ctx, projectID, legacyURL)
 	_, missing := errors.AsType[*database.NoRowFoundError](err)
 	require.True(t, missing, "no placeholder may be created under the legacy URL, got %v", err)
 }
@@ -462,9 +462,9 @@ func TestImport_defaultSchemaURLUsesTheDeployedSchema(t *testing.T) {
 		database.Equal(database.Col(domain.UserFieldID), userID),
 	), service.UserQueryOptions{})
 	require.NoError(t, err)
-	require.Equal(t, deployed.URL, got.SchemaURL)
+	require.Equal(t, deployed.RevisionID, got.SchemaURL)
 
-	_, err = stmts.GetJSONSchemaByID(ctx, projectID, builtinURL)
+	_, err = stmts.GetJSONSchemaRevision(ctx, projectID, builtinURL)
 	_, missing := errors.AsType[*database.NoRowFoundError](err)
 	require.True(t, missing, "no placeholder may be created under the built-in URL, got %v", err)
 }

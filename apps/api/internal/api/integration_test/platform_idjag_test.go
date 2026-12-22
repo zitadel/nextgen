@@ -251,7 +251,7 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 	schema, err := service.LatestSchemaByObjectType(t.Context(), harness.EnsureServiceDB(t).Statements(), domain.PlatformProjectID, "human-user")
 	require.NoError(t, err)
 	require.NotNil(t, schema, "the platform user schema the bootstrap deployed")
-	member := newTrustedPlatformMember(t, domain.PlatformProjectID, schema.URL)
+	member := newTrustedPlatformMember(t, domain.PlatformProjectID, schema.RevisionID)
 	idp := harness.EnsureAssertionIssuer(t)
 	issuer := helpers.ConsoleOrigin + "/oauth"
 	clientID := documents.Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{

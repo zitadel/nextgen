@@ -83,5 +83,5 @@ func createdAfter(candidate, current *domain.FlowDefinition) bool {
 	if !candidate.CreatedAt.Equal(current.CreatedAt) {
 		return candidate.CreatedAt.After(current.CreatedAt)
 	}
-	return candidate.ID > current.ID
+	return candidate.RevisionID > current.RevisionID
 }

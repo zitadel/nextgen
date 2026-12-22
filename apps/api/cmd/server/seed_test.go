@@ -212,7 +212,7 @@ func TestSeedCommandGivesPlatformBootstrapUsersAPersonalTeam(t *testing.T) {
 	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
 	var schemaURL string
-	require.NoError(t, db.QueryRow(`SELECT url FROM json_schemas WHERE project_id = ? AND kind = 'user-schema' ORDER BY url LIMIT 1`, domain.PlatformProjectID).Scan(&schemaURL))
+	require.NoError(t, db.QueryRow(`SELECT id FROM json_schema_revisions WHERE project_id = ? AND kind = 'user-schema' ORDER BY id LIMIT 1`, domain.PlatformProjectID).Scan(&schemaURL))
 	require.NoError(t, db.Close())
 
 	userFile := filepath.Join(t.TempDir(), "admin.json")

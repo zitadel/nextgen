@@ -10,17 +10,22 @@ import (
 // Marshal/ToDomain — not as list Schema columns.
 var Schema = database.NewSchema(map[domain.BrandingField]database.FieldBinding[domain.Branding]{
 	domain.BrandingFieldProjectID: {
-		SQLName:  "project_id",
+		SQLName:  "b.project_id",
 		Accessor: func(b *domain.Branding) any { return b.ProjectID },
 		Coerce:   database.CoerceString,
 	},
+	domain.BrandingFieldRevisionID: {
+		SQLName:  "r.id",
+		Accessor: func(b *domain.Branding) any { return b.RevisionID },
+		Coerce:   database.CoerceString,
+	},
 	domain.BrandingFieldID: {
-		SQLName:  "id",
+		SQLName:  "b.id",
 		Accessor: func(b *domain.Branding) any { return b.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.BrandingFieldCreatedAt: {
-		SQLName:  "created_at",
+		SQLName:  "r.created_at",
 		Accessor: func(b *domain.Branding) any { return b.CreatedAt },
 		Coerce:   database.CoerceTime,
 	},

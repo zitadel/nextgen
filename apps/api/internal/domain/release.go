@@ -120,10 +120,12 @@ func ErrReleaseNoDefault() Error {
 
 // ReleasePointer pins one revision of one resource. Handle names the resource
 // and RevisionID the revision of it, so two revisions of the same resource
-// share a handle and cannot both appear in a release.
+// share a handle and cannot both appear in a release. ID is the resource's
+// fixed id, recorded when the release is created.
 type ReleasePointer struct {
 	Kind       ReleasePointerKind
 	Handle     string
+	ID         string
 	RevisionID string
 }
 
@@ -216,24 +218,24 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 		// A schema registered by URL whose document was never parsed declares
 		// no objectType, so nothing says which resource it is a revision of.
 		if schema.ObjectType == nil || *schema.ObjectType == "" {
-			return nil, ErrReleaseRevisionUnpinnable(fmt.Sprintf("schema %q declares no objectType", schema.URL))
+			return nil, ErrReleaseRevisionUnpinnable(fmt.Sprintf("schema %q declares no objectType", schema.RevisionID))
 		}
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindSchema, Handle: *schema.ObjectType, RevisionID: schema.URL})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindSchema, Handle: *schema.ObjectType, ID: schema.ID, RevisionID: schema.RevisionID})
 	}
 	for _, flow := range c.FlowDefinitions {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindFlowDefinition, Handle: flow.Name, RevisionID: flow.ID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindFlowDefinition, Handle: flow.Name, ID: flow.ID, RevisionID: flow.RevisionID})
 	}
 	for _, idp := range c.IDPConnections {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindIDP, Handle: idp.Slug, RevisionID: idp.RevisionID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindIDP, Handle: idp.Slug, ID: idp.ID, RevisionID: idp.RevisionID})
 	}
 	for _, application := range c.Applications {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindApplication, Handle: application.Slug, RevisionID: application.RevisionID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindApplication, Handle: application.Slug, ID: application.ID, RevisionID: application.RevisionID})
 	}
 	for _, policy := range c.Policies {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindPolicy, Handle: policy.Name, RevisionID: policy.RevisionID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindPolicy, Handle: policy.Name, ID: policy.ID, RevisionID: policy.RevisionID})
 	}
 	if c.Branding != nil {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindBranding, Handle: ReleaseBrandingHandle, RevisionID: c.Branding.ID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindBranding, Handle: ReleaseBrandingHandle, ID: c.Branding.ID, RevisionID: c.Branding.RevisionID})
 	}
 	if c.OAuth != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})

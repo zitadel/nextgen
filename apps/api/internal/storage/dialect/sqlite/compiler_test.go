@@ -429,7 +429,7 @@ func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -438,16 +438,14 @@ func TestCompileListJSONSchemasLatestRevision(t *testing.T) {
 	ctx := service.WithAuthzListUnrestricted(context.Background())
 
 	var compiler statementCompiler
-	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "json_schemas", "url"))
+	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "s", "id"))
 	assert.NotContains(t, compiler.String(), "NOT EXISTS", "all mode is the default")
 
 	compiler.Reset()
-	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "json_schemas", "url", latestRevisionPerObjectType))
+	require.NoError(t, compileList(ctx, &compiler, jsonSchemaQuery, opts, jsonSchemaSchema, "s", "id", latestJSONSchemaRevision))
 	sql := compiler.String()
 
-	assert.Contains(t, sql, "project_id = ? AND NOT EXISTS (", "the anti-join is ANDed onto the caller's filter")
-	// The inner alias shadows the table name, so the unqualified json_schemas
-	// inside the sub-query resolves to the outer row.
-	assert.Contains(t, sql, "FROM json_schemas AS newer WHERE newer.project_id = json_schemas.project_id")
-	assert.Contains(t, sql, "ORDER BY created_at DESC, url DESC")
+	assert.Contains(t, sql, "s.project_id = ? AND NOT EXISTS (", "the anti-join is ANDed onto the caller's filter")
+	assert.Contains(t, sql, "FROM json_schema_revisions AS newer WHERE newer.project_id = r.project_id")
+	assert.Contains(t, sql, "ORDER BY r.created_at DESC, r.id DESC")
 }

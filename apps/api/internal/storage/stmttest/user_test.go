@@ -27,12 +27,12 @@ func ensureUserTestProject(t testing.TB, stmts service.AllStatements) (projectID
 
 	schemaURL = "https://example.com/schemas/test-user"
 	require.NoError(t, stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: project.ID,
-		URL:       schemaURL,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  project.ID,
+		RevisionID: schemaURL,
+		Schema:     []byte(`{"type":"object"}`),
 	}))
 	t.Cleanup(func() {
-		_ = stmts.DeleteJSONSchemaByID(context.Background(), project.ID, schemaURL)
+		_ = stmts.DeleteJSONSchemaRevision(context.Background(), project.ID, schemaURL)
 	})
 	return project.ID, schemaURL
 }
@@ -309,10 +309,10 @@ func TestUserStatements_ListUsersBySchemaRevision(t *testing.T) {
 		businessV1 := createJSONSchemaRevision(t, d.stmts, projectID, base+"business-v1", &business)
 
 		for _, spec := range []struct{ id, schemaURL string }{
-			{"user_rev_consumer_v1_a", consumerV1.URL},
-			{"user_rev_consumer_v1_b", consumerV1.URL},
-			{"user_rev_consumer_v2", consumerV2.URL},
-			{"user_rev_business_v1", businessV1.URL},
+			{"user_rev_consumer_v1_a", consumerV1.RevisionID},
+			{"user_rev_consumer_v1_b", consumerV1.RevisionID},
+			{"user_rev_consumer_v2", consumerV2.RevisionID},
+			{"user_rev_business_v1", businessV1.RevisionID},
 			{"user_rev_untyped", untypedSchemaURL},
 		} {
 			user := newTestUser(t, projectID, spec.schemaURL, spec.id, spec.id+"@example.com", spec.id)
@@ -339,12 +339,12 @@ func TestUserStatements_ListUsersBySchemaRevision(t *testing.T) {
 
 		t.Run("OnRevision", func(t *testing.T) {
 			assert.Equal(t, []string{"user_rev_consumer_v1_a", "user_rev_consumer_v1_b"},
-				list(t, database.StringEqual(schemaURL, consumerV1.URL)))
+				list(t, database.StringEqual(schemaURL, consumerV1.RevisionID)))
 		})
 
 		t.Run("NotOnRevision", func(t *testing.T) {
 			assert.Equal(t, []string{"user_rev_business_v1", "user_rev_consumer_v1_a", "user_rev_consumer_v1_b", "user_rev_untyped"},
-				list(t, database.Not[domain.UserField](database.StringEqual(schemaURL, consumerV2.URL))))
+				list(t, database.Not[domain.UserField](database.StringEqual(schemaURL, consumerV2.RevisionID))))
 		})
 
 		t.Run("OfObjectType", func(t *testing.T) {
@@ -356,7 +356,7 @@ func TestUserStatements_ListUsersBySchemaRevision(t *testing.T) {
 			assert.Equal(t, []string{"user_rev_consumer_v1_a", "user_rev_consumer_v1_b"},
 				list(t,
 					database.StringEqual(objectType, consumer),
-					database.Not[domain.UserField](database.StringEqual(schemaURL, consumerV2.URL)),
+					database.Not[domain.UserField](database.StringEqual(schemaURL, consumerV2.RevisionID)),
 				))
 		})
 
@@ -813,12 +813,12 @@ func TestUserStatements_PatchUser(t *testing.T) {
 		t.Run("moves the schema pointer", func(t *testing.T) {
 			const schemaURLv2 = "https://example.com/schemas/test-user-v2"
 			require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-				ProjectID: projectID,
-				URL:       schemaURLv2,
-				Schema:    []byte(`{"type":"object"}`),
+				ProjectID:  projectID,
+				RevisionID: schemaURLv2,
+				Schema:     []byte(`{"type":"object"}`),
 			}))
 			t.Cleanup(func() {
-				_ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, schemaURLv2)
+				_ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURLv2)
 			})
 
 			user := newTestUser(t, projectID, schemaURL, "user_patch_schema", "patch-schema@example.com", "Mover")

@@ -16371,18 +16371,8 @@ type ListFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that flow definition's revisions, or with `revisions=latest` its newest.
+	// that one flow definition.
 	Name OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
-	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
-	//
-	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
-	// parameter remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
@@ -16429,15 +16419,6 @@ func unpackListFlowDefinitionsParams(packed middleware.Parameters) (params ListF
 		}
 		if v, ok := packed[key]; ok {
 			params.Name = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListFlowDefinitionsRevisions)
 		}
 	}
 	{
@@ -16750,67 +16731,6 @@ func decodeListFlowDefinitionsParams(args [1]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListFlowDefinitionsRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListFlowDefinitionsRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListFlowDefinitionsRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
 			In:   "query",
 			Err:  err,
 		}
@@ -22183,18 +22103,8 @@ type ListPlatformFlowDefinitionsParams struct {
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
 	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
-	// that flow definition's revisions, or with `revisions=latest` its newest.
+	// that one flow definition.
 	Name OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
-	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
-	//
-	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
-	// parameter remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
@@ -22234,15 +22144,6 @@ func unpackListPlatformFlowDefinitionsParams(packed middleware.Parameters) (para
 		}
 		if v, ok := packed[key]; ok {
 			params.Name = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListPlatformFlowDefinitionsRevisions)
 		}
 	}
 	{
@@ -22495,67 +22396,6 @@ func decodeListPlatformFlowDefinitionsParams(args [0]string, argsEscaped bool, r
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListPlatformFlowDefinitionsRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListPlatformFlowDefinitionsRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListPlatformFlowDefinitionsRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
 			In:   "query",
 			Err:  err,
 		}
@@ -23767,16 +23607,6 @@ type ListPlatformSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
-	// (`GET /schemas/{schema_id}/revisions`) instead.
-	//
-	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
-	// remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListPlatformSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//
 	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema
@@ -23815,15 +23645,6 @@ func unpackListPlatformSchemasParams(packed middleware.Parameters) (params ListP
 		}
 		if v, ok := packed[key]; ok {
 			params.ObjectType = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListPlatformSchemasRevisions)
 		}
 	}
 	{
@@ -24029,67 +23850,6 @@ func decodeListPlatformSchemasParams(args [0]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "object_type",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListPlatformSchemasRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListPlatformSchemasRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListPlatformSchemasRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
 			In:   "query",
 			Err:  err,
 		}
@@ -26761,16 +26521,6 @@ type ListSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
-	// (`GET /schemas/{schema_id}/revisions`) instead.
-	//
-	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
-	// remains, returns every revision.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	//
-	// Deprecated: schema marks this parameter as deprecated.
-	Revisions OptListSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//
 	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema
@@ -26816,15 +26566,6 @@ func unpackListSchemasParams(packed middleware.Parameters) (params ListSchemasPa
 		}
 		if v, ok := packed[key]; ok {
 			params.ObjectType = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListSchemasRevisions)
 		}
 	}
 	{
@@ -27090,67 +26831,6 @@ func decodeListSchemasParams(args [1]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "object_type",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListSchemasRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListSchemasRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListSchemasRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
 			In:   "query",
 			Err:  err,
 		}

@@ -51,13 +51,6 @@ export type FilterField = Readonly<{
   /** Closed value set, enforced before any request. */
   values?: readonly string[];
   /**
-   * Value sent when the caller does not name this field. Use it where the
-   * server's own default is not the answer most callers want: a revisioned
-   * collection lists every revision by default, while someone typing `list`
-   * usually means "show me the current ones".
-   */
-  default?: string;
-  /**
    * How repeated uses of this field combine. `and` (the default) narrows;
    * `or` widens, which is what a `GET` list does with a repeated parameter.
    * Stated per field because it is not inferable and changes what a query

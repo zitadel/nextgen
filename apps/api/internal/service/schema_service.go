@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -30,18 +29,23 @@ type ListSchemasInput struct {
 	ProjectID string
 	// ObjectTypes narrows the list to any of the given object types.
 	ObjectTypes []string
-	// ID narrows the list to the revision with this id.
+	// ID narrows the list to the schema with this id.
 	ID string
 	// Kind is nil when the caller did not filter by one. It is a pointer rather
 	// than a zero value because JSONSchemaKindUnknown is a real stored kind, so
 	// it cannot double as "no filter".
-	Kind *domain.JSONSchemaKind
-	// LatestRevisionPerObjectType asks for the newest revision of each object
-	// type instead of the full revision history.
-	LatestRevisionPerObjectType bool
-	IncludeInUse                bool
-	PageToken                   string
-	Limit                       int
+	Kind         *domain.JSONSchemaKind
+	IncludeInUse bool
+	PageToken    string
+	Limit        int
+}
+
+type ListSchemaRevisionsInput struct {
+	ProjectID    string
+	ID           string
+	IncludeInUse bool
+	PageToken    string
+	Limit        int
 }
 
 type ListSchemasOutput struct {
@@ -82,7 +86,6 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	if err != nil {
 		return nil, err
 	}
-
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return s.createSchema(ctx, tx.Statements(), model)
 	})
@@ -91,12 +94,32 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 			return nil, de
 		}
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
-			return nil, s.classifyCreateConflict(ctx, input.ProjectID, model.URL, err)
+			return nil, s.classifyCreateConflict(ctx, input.ProjectID, model.RevisionID, err)
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
 	}
 
 	return model, nil
+}
+
+// releaseOwnID gives a revision an id of its own when an older revision of the
+// same schema holds its `$id`. A failed read ends the caller's transaction, so
+// it is returned rather than left for the insert to trip over.
+func releaseOwnID(ctx context.Context, stmts AllStatements, model *domain.JSONSchema) error {
+	if model.RevisionID == "" || model.ObjectType == nil {
+		return nil
+	}
+	holder, err := stmts.GetJSONSchemaRevision(ctx, model.ProjectID, model.RevisionID)
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		return nil
+	}
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the revision stored under the schema's $id")
+	}
+	if holder.ObjectType != nil && *holder.ObjectType == *model.ObjectType {
+		model.RevisionID = ""
+	}
+	return nil
 }
 
 // prepareSchema validates and builds the domain model without writing.
@@ -128,6 +151,9 @@ func (s *SchemaService) prepareSchema(input CreateSchemaInput) (*domain.JSONSche
 // Callers that open their own transaction (CreateSchema, ReleaseService.Build)
 // share this write path.
 func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, model *domain.JSONSchema) error {
+	if err := releaseOwnID(ctx, stmts, model); err != nil {
+		return err
+	}
 	if err := stmts.CreateJSONSchema(ctx, model); err != nil {
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
 			// Which of the two unique constraints fired is settled after the
@@ -140,7 +166,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 	// Pass the just-created payload so Resolve does not re-load (or HTTP-refetch
 	// and re-insert) the same URL inside this transaction — Spanner can surface
 	// the duplicate as a commit-time AlreadyExists otherwise.
-	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.URL, model.Schema); err != nil {
+	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.RevisionID, model.Schema); err != nil {
 		return resolveSchemaError(err)
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
@@ -148,18 +174,19 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  model.ProjectID,
 		EntityType: "json_schema",
-		EntityID:   model.URL,
+		EntityID:   model.ID,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(model),
 	})
 }
 
-// classifyCreateConflict tells the two unique constraints on json_schemas apart.
+// classifyCreateConflict tells the two unique constraints on
+// json_schema_revisions apart.
 // Only Postgres reports which one a violation came from, so the URL is read back
 // instead: a row under it means the `$id` was taken, and its absence means the
-// insert lost the (object_type, created_at) race. An inconclusive read keeps the
+// insert lost the (schema_id, created_at) race. An inconclusive read keeps the
 // broader of the two answers.
 func (s *SchemaService) classifyCreateConflict(ctx context.Context, projectID, schemaURL string, cause error) error {
-	_, err := s.v2Pool.Statements().GetJSONSchemaByID(ctx, projectID, schemaURL)
+	_, err := s.v2Pool.Statements().GetJSONSchemaRevision(ctx, projectID, schemaURL)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
 		return domain.ErrJSONSchemaRevisionConflict().WithParent(cause)
 	}
@@ -208,10 +235,10 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 	if _, inNamespace := s.builtinBases.RelPath(strURI); inNamespace {
 		stored, err := s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), input.ProjectID, strURI)
 		if err == nil {
-			if stored.URL == strURI {
+			if stored.RevisionID == strURI {
 				return stored, nil
 			}
-			return nil, domain.ErrJSONSchemaAlreadyExists().WithDetails(fmt.Sprintf("the schema exists as %q", stored.URL))
+			return nil, domain.ErrJSONSchemaAlreadyExists().WithDetails(fmt.Sprintf("the schema exists as %q", stored.RevisionID))
 		}
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project; URLs under the built-in schema namespace are never fetched", strURI))
@@ -229,7 +256,7 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 		return nil, domain.ErrInternal(err).WithMessage("failed to commit transaction")
 	}
 
-	return s.v2Pool.Statements().GetJSONSchemaByID(ctx, input.ProjectID, strURI)
+	return s.v2Pool.Statements().GetJSONSchemaRevision(ctx, input.ProjectID, strURI)
 }
 
 // createSchemaByURL resolves and stores a schema-url entry on stmts.
@@ -292,7 +319,7 @@ func (s *SchemaService) resolveOrCreateSchemaURL(
 	if err := s.createSchemaByURL(ctx, stmts, projectID, schemaURL); err != nil {
 		return nil, err
 	}
-	return stmts.GetJSONSchemaByID(ctx, projectID, schemaURL)
+	return stmts.GetJSONSchemaRevision(ctx, projectID, schemaURL)
 }
 
 // matchingSchemaByObjectType returns the newest revision of objectType whose
@@ -311,7 +338,7 @@ func matchingSchemaByObjectType(ctx context.Context, stmts AllStatements, projec
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -344,7 +371,7 @@ func LatestSchemaByObjectType(ctx context.Context, stmts AllStatements, projectI
 			database.Equal(database.Col(domain.JSONSchemaFieldObjectType), objectType),
 		),
 		Pagination: database.Page[domain.JSONSchemaField]{Limit: 1},
-	}, JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
+	}, JSONSchemaQueryOptions{LatestRevision: true})
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas")
 	}
@@ -354,11 +381,57 @@ func LatestSchemaByObjectType(ctx context.Context, stmts AllStatements, projectI
 	return result.Items[0], nil
 }
 
-func (s *SchemaService) GetSchema(ctx context.Context, projectID string, teamID string, schemaID string) (_ *domain.JSONSchema, err error) {
+// GetSchema returns the newest revision of a schema.
+func (s *SchemaService) GetSchema(ctx context.Context, projectID string, schemaID string) (_ *domain.JSONSchema, err error) {
 	ctx, end := startSpan(ctx, "SchemaService.GetSchema")
 	defer end(&err)
 
-	schema, err := s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), projectID, schemaID)
+	return schemaRead(s.v2Pool.Statements().GetJSONSchema(ctx, projectID, schemaID))
+}
+
+// GetSchemaRevision returns one revision of a schema. A built-in schema's
+// `$id` finds it under whichever base the project stores it.
+func (s *SchemaService) GetSchemaRevision(ctx context.Context, projectID string, revisionID string) (_ *domain.JSONSchema, err error) {
+	ctx, end := startSpan(ctx, "SchemaService.GetSchemaRevision")
+	defer end(&err)
+
+	return schemaRead(s.builtinBases.GetJSONSchema(ctx, s.v2Pool.Statements(), projectID, revisionID))
+}
+
+// ListSchemaRevisions lists the revisions of a schema, newest first.
+func (s *SchemaService) ListSchemaRevisions(ctx context.Context, input ListSchemaRevisionsInput) (_ *ListSchemasOutput, err error) {
+	ctx, end := startSpan(ctx, "SchemaService.ListSchemaRevisions")
+	defer end(&err)
+
+	// The list answers an unknown schema with an empty page, so the lookup is
+	// what tells a miss from a history.
+	if _, err := s.GetSchema(ctx, input.ProjectID, input.ID); err != nil {
+		return nil, err
+	}
+	result, err := s.v2Pool.Statements().ListJSONSchemas(ctx, &database.ListOptions[domain.JSONSchemaField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.JSONSchemaFieldProjectID), input.ProjectID),
+			database.Equal(database.Col(domain.JSONSchemaFieldID), input.ID),
+		),
+		Pagination: database.Page[domain.JSONSchemaField]{
+			Limit:  uint32(normalizeLimit(input.Limit)),
+			Cursor: []byte(input.PageToken),
+			OrderBy: database.OrderBy[domain.JSONSchemaField]{
+				Columns: []database.Column[domain.JSONSchemaField]{
+					database.Col(domain.JSONSchemaFieldCreatedAt),
+					database.Col(domain.JSONSchemaFieldRevisionID),
+				},
+				Direction: database.OrderDesc,
+			},
+		},
+	}, JSONSchemaQueryOptions{IncludeInUse: input.IncludeInUse})
+	if err != nil {
+		return nil, mapListError(err, "failed to list schema revisions")
+	}
+	return &ListSchemasOutput{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
+}
+
+func schemaRead(schema *domain.JSONSchema, err error) (*domain.JSONSchema, error) {
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrJSONSchemaNotFound()
@@ -383,7 +456,7 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		filters = append(filters, database.Or(objectTypes...))
 	}
 	if input.ID != "" {
-		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldURL), input.ID))
+		filters = append(filters, database.Equal(database.Col(domain.JSONSchemaFieldID), input.ID))
 	}
 	// Schemas persisted without their document being parsed — ingested by URL,
 	// or a $ref target pulled in during resolution (#812) — are stored as
@@ -394,77 +467,31 @@ func (s *SchemaService) ListSchemas(ctx context.Context, input ListSchemasInput)
 		)
 	}
 
-	cursor, err := revisionsCursor(input.PageToken, input.LatestRevisionPerObjectType)
-	if err != nil {
-		return nil, err
-	}
-
 	result, err := s.v2Pool.Statements().ListJSONSchemas(ctx, &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(filters...),
 		Pagination: database.Page[domain.JSONSchemaField]{
 			Limit:  uint32(normalizeLimit(input.Limit)),
-			Cursor: cursor,
+			Cursor: []byte(input.PageToken),
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
-				// url is the resource id and, with project_id fixed by the
-				// filter, makes the order total so page boundaries cannot
-				// skip or repeat rows sharing a created_at.
+				// The revision id, with project_id fixed by the filter, makes
+				// the order total so page boundaries cannot skip or repeat
+				// rows sharing a created_at.
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
 		},
 	}, JSONSchemaQueryOptions{
-		LatestRevisionPerObjectType: input.LatestRevisionPerObjectType,
-		IncludeInUse:                input.IncludeInUse,
+		LatestRevision: true,
+		IncludeInUse:   input.IncludeInUse,
 	})
 	if err != nil {
 		return nil, mapListError(err, "failed to list schemas")
 	}
 
-	return &ListSchemasOutput{
-		Items:         result.Items,
-		NextPageToken: stampRevisionsMode(result.NextCursor, input.LatestRevisionPerObjectType),
-	}, nil
-}
-
-// Both revision modes sort by the same columns in the same direction — they
-// have to, or a keyset boundary would tie-break differently on either side of
-// it — so the cursor's own MatchesOrderBy cannot tell a token minted in one
-// from a token minted in the other. The mode is stamped onto the token instead.
-const (
-	revisionsModeAll       = "all"
-	revisionsModeLatest    = "latest"
-	revisionsModeSeparator = "."
-)
-
-func revisionsMode(latest bool) string {
-	if latest {
-		return revisionsModeLatest
-	}
-	return revisionsModeAll
-}
-
-func stampRevisionsMode(cursor []byte, latest bool) string {
-	if len(cursor) == 0 {
-		return ""
-	}
-	return revisionsMode(latest) + revisionsModeSeparator + string(cursor)
-}
-
-// revisionsCursor strips the mode a page token was minted in, rejecting one
-// that names the other mode: the keyset predicate would resume happily against
-// a different row set and silently skip everything between the two.
-func revisionsCursor(pageToken string, latest bool) ([]byte, error) {
-	if pageToken == "" {
-		return nil, nil
-	}
-	mode, cursor, ok := strings.Cut(pageToken, revisionsModeSeparator)
-	if !ok || mode != revisionsMode(latest) {
-		return nil, domain.ErrRequestInvalid().WithDetails("page token was issued for a different revisions mode")
-	}
-	return []byte(cursor), nil
+	return &ListSchemasOutput{Items: result.Items, NextPageToken: string(result.NextCursor)}, nil
 }
 
 // recordingSchemaStore is the store a resolve writes through: every schema

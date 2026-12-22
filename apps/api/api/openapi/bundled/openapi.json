@@ -6525,7 +6525,7 @@
         "x-zitadel-cli": "schema list",
         "x-zitadel-availability": "both",
         "summary": "List schemas",
-        "description": "Lists the schema revisions of a project, newest first, paginated with a\ncursor; with `revisions=latest`, each schema once at its newest revision.\nFilter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n",
+        "description": "Lists the schemas of a project, each once at its newest revision, newest\nfirst, paginated with a cursor. Filter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n",
         "tags": [
           "Schemas"
         ],
@@ -6546,20 +6546,6 @@
             "schema": {
               "type": "string",
               "maxLength": 256
-            }
-          },
-          {
-            "name": "revisions",
-            "in": "query",
-            "deprecated": true,
-            "description": "Deprecated: list the revisions of one schema with `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) instead.\n\n`latest` returns each schema once, at its newest revision. `all`, the\ndefault while this parameter remains, returns every revision.\n\nA `page_token` is bound to the mode it was issued in and is rejected by\nthe other.\n",
-            "schema": {
-              "type": "string",
-              "default": "all",
-              "enum": [
-                "all",
-                "latest"
-              ]
             }
           },
           {
@@ -7564,7 +7550,7 @@
         "x-zitadel-cli": "flow-definition list",
         "x-zitadel-availability": "both",
         "summary": "List flow definitions",
-        "description": "Lists the project's flow definition revisions with their configurations,\nnewest first; with `revisions=latest`, each flow definition once at its\nnewest revision. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n",
+        "description": "Lists the project's flow definitions with their configurations, each once\nat its newest revision, newest first. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n",
         "tags": [
           "Flow Definitions"
         ],
@@ -7609,25 +7595,11 @@
             "name": "name",
             "in": "query",
             "required": false,
-            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that flow definition's revisions, or with\n`revisions=latest` its newest.\n",
+            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that one flow definition.\n",
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
               "x-zitadel-pattern-message": "must start with a lowercase letter and use only lowercase letters, digits and -"
-            }
-          },
-          {
-            "name": "revisions",
-            "in": "query",
-            "deprecated": true,
-            "description": "Deprecated: list the revisions of one flow definition with\n`listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.\n\n`latest` returns each flow definition once, at its newest revision.\n`all`, the default while this parameter remains, returns every\nrevision.\n\nA `page_token` is bound to the mode it was issued in and is rejected by\nthe other.\n",
-            "schema": {
-              "type": "string",
-              "default": "all",
-              "enum": [
-                "all",
-                "latest"
-              ]
             }
           },
           {
@@ -20147,7 +20119,7 @@
         "operationId": "listPlatformSchemas",
         "x-zitadel-availability": "platform",
         "summary": "List schemas on the platform",
-        "description": "Lists the schema revisions of a project, newest first, paginated with a\ncursor; with `revisions=latest`, each schema once at its newest revision.\nFilter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n\nThe platform's own `listSchemas`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists the schemas of a project, each once at its newest revision, newest\nfirst, paginated with a cursor. Filter by `object_type` or `kind`.\n`listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the\nrevisions of one.\n\nA schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.\n\nThe platform's own `listSchemas`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -20165,20 +20137,6 @@
             "schema": {
               "type": "string",
               "maxLength": 256
-            }
-          },
-          {
-            "name": "revisions",
-            "in": "query",
-            "deprecated": true,
-            "description": "Deprecated: list the revisions of one schema with `listSchemaRevisions`\n(`GET /schemas/{schema_id}/revisions`) instead.\n\n`latest` returns each schema once, at its newest revision. `all`, the\ndefault while this parameter remains, returns every revision.\n\nA `page_token` is bound to the mode it was issued in and is rejected by\nthe other.\n",
-            "schema": {
-              "type": "string",
-              "default": "all",
-              "enum": [
-                "all",
-                "latest"
-              ]
             }
           },
           {
@@ -21172,7 +21130,7 @@
         "operationId": "listPlatformFlowDefinitions",
         "x-zitadel-availability": "platform",
         "summary": "List flow definitions on the platform",
-        "description": "Lists the project's flow definition revisions with their configurations,\nnewest first; with `revisions=latest`, each flow definition once at its\nnewest revision. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n\nThe platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists the project's flow definitions with their configurations, each once\nat its newest revision, newest first. A flow definition sets which step of\na sign-in renders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\nand `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)\ntake. Filter by `name` to find one flow definition.\n\nThe platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -21214,25 +21172,11 @@
             "name": "name",
             "in": "query",
             "required": false,
-            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that flow definition's revisions, or with\n`revisions=latest` its newest.\n",
+            "description": "The flow name to filter by. Every revision of a flow definition shares\nits `name`, so the result is that one flow definition.\n",
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
               "x-zitadel-pattern-message": "must start with a lowercase letter and use only lowercase letters, digits and -"
-            }
-          },
-          {
-            "name": "revisions",
-            "in": "query",
-            "deprecated": true,
-            "description": "Deprecated: list the revisions of one flow definition with\n`listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.\n\n`latest` returns each flow definition once, at its newest revision.\n`all`, the default while this parameter remains, returns every\nrevision.\n\nA `page_token` is bound to the mode it was issued in and is rejected by\nthe other.\n",
-            "schema": {
-              "type": "string",
-              "default": "all",
-              "enum": [
-                "all",
-                "latest"
-              ]
             }
           },
           {
@@ -36704,7 +36648,7 @@
       },
       "list-schemas-response": {
         "type": "object",
-        "description": "A page of schema revisions, newest first; with `revisions=latest`, each schema at its newest revision.",
+        "description": "A page of schemas, each at its newest revision, newest first.",
         "required": [
           "schemas"
         ],
@@ -37615,7 +37559,7 @@
       },
       "flow-definition-list-response": {
         "type": "object",
-        "description": "A page of flow definition revisions, newest first; with `revisions=latest`, each flow definition at its newest revision.",
+        "description": "A page of flow definitions, each at its newest revision, newest first.",
         "required": [
           "flow_definitions"
         ],
@@ -56545,13 +56489,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "sch.permission_denied": "#/components/schemas/sch-permission_denied"
                 }
               }
             },
@@ -56561,6 +56509,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "sch.permission_denied": {
+                "$ref": "#/components/examples/sch-permission_denied"
               }
             }
           }
@@ -56577,13 +56528,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "sch.permission_denied": "#/components/schemas/sch-permission_denied"
                 }
               }
             },
@@ -56593,6 +56548,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "sch.permission_denied": {
+                "$ref": "#/components/examples/sch-permission_denied"
               }
             }
           }
@@ -56996,13 +56954,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "flowdef.permission_denied": "#/components/schemas/flowdef-permission_denied"
                 }
               }
             },
@@ -57012,6 +56974,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "flowdef.permission_denied": {
+                "$ref": "#/components/examples/flowdef-permission_denied"
               }
             }
           }
@@ -57028,13 +56993,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "flowdef.permission_denied": "#/components/schemas/flowdef-permission_denied"
                 }
               }
             },
@@ -57044,6 +57013,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "flowdef.permission_denied": {
+                "$ref": "#/components/examples/flowdef-permission_denied"
               }
             }
           }
@@ -58285,13 +58257,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/brnd-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "brnd.permission_denied": "#/components/schemas/brnd-permission_denied"
                 }
               }
             },
@@ -58301,6 +58277,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "brnd.permission_denied": {
+                "$ref": "#/components/examples/brnd-permission_denied"
               }
             }
           }
@@ -58317,13 +58296,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/brnd-permission_denied"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
-                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient"
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "brnd.permission_denied": "#/components/schemas/brnd-permission_denied"
                 }
               }
             },
@@ -58333,6 +58316,9 @@
               },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "brnd.permission_denied": {
+                "$ref": "#/components/examples/brnd-permission_denied"
               }
             }
           }

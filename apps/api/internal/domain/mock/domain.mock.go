@@ -282,41 +282,41 @@ func (c *MockJSONSchemaStoreCreateJSONSchemaCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// GetJSONSchemaByID mocks base method.
-func (m *MockJSONSchemaStore) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+// GetJSONSchemaRevision mocks base method.
+func (m *MockJSONSchemaStore) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetJSONSchemaByID", ctx, projectID, schemaID)
+	ret := m.ctrl.Call(m, "GetJSONSchemaRevision", ctx, projectID, schemaID)
 	ret0, _ := ret[0].(*domain.JSONSchema)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetJSONSchemaByID indicates an expected call of GetJSONSchemaByID.
-func (mr *MockJSONSchemaStoreMockRecorder) GetJSONSchemaByID(ctx, projectID, schemaID any) *MockJSONSchemaStoreGetJSONSchemaByIDCall {
+// GetJSONSchemaRevision indicates an expected call of GetJSONSchemaRevision.
+func (mr *MockJSONSchemaStoreMockRecorder) GetJSONSchemaRevision(ctx, projectID, schemaID any) *MockJSONSchemaStoreGetJSONSchemaRevisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaByID", reflect.TypeOf((*MockJSONSchemaStore)(nil).GetJSONSchemaByID), ctx, projectID, schemaID)
-	return &MockJSONSchemaStoreGetJSONSchemaByIDCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetJSONSchemaRevision", reflect.TypeOf((*MockJSONSchemaStore)(nil).GetJSONSchemaRevision), ctx, projectID, schemaID)
+	return &MockJSONSchemaStoreGetJSONSchemaRevisionCall{Call: call}
 }
 
-// MockJSONSchemaStoreGetJSONSchemaByIDCall wrap *gomock.Call
-type MockJSONSchemaStoreGetJSONSchemaByIDCall struct {
+// MockJSONSchemaStoreGetJSONSchemaRevisionCall wrap *gomock.Call
+type MockJSONSchemaStoreGetJSONSchemaRevisionCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockJSONSchemaStoreGetJSONSchemaByIDCall) Return(arg0 *domain.JSONSchema, arg1 error) *MockJSONSchemaStoreGetJSONSchemaByIDCall {
+func (c *MockJSONSchemaStoreGetJSONSchemaRevisionCall) Return(arg0 *domain.JSONSchema, arg1 error) *MockJSONSchemaStoreGetJSONSchemaRevisionCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockJSONSchemaStoreGetJSONSchemaByIDCall) Do(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStoreGetJSONSchemaByIDCall {
+func (c *MockJSONSchemaStoreGetJSONSchemaRevisionCall) Do(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStoreGetJSONSchemaRevisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockJSONSchemaStoreGetJSONSchemaByIDCall) DoAndReturn(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStoreGetJSONSchemaByIDCall {
+func (c *MockJSONSchemaStoreGetJSONSchemaRevisionCall) DoAndReturn(f func(context.Context, string, string) (*domain.JSONSchema, error)) *MockJSONSchemaStoreGetJSONSchemaRevisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

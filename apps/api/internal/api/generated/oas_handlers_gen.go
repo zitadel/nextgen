@@ -29327,9 +29327,9 @@ func (s *Server) handleListFlowDefinitionRevisionsRequest(args [2]string, argsEs
 
 // handleListFlowDefinitionsRequest handles listFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -29513,10 +29513,6 @@ func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bo
 					Name: "name",
 					In:   "query",
 				}: params.Name,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
 				{
 					Name: "expand",
 					In:   "query",
@@ -34262,9 +34258,9 @@ func (s *Server) handleListPlatformFlowDefinitionRevisionsRequest(args [1]string
 
 // handleListPlatformFlowDefinitionsRequest handles listPlatformFlowDefinitions operation.
 //
-// Lists the project's flow definition revisions with their configurations, newest first; with
-// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
-// step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definitions with their configurations, each once at its newest revision,
+// newest first. A flow definition sets which step of a sign-in renders when, and which fields each
+// step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
@@ -34447,10 +34443,6 @@ func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEs
 					Name: "name",
 					In:   "query",
 				}: params.Name,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
 				{
 					Name: "expand",
 					In:   "query",
@@ -35592,9 +35584,9 @@ func (s *Server) handleListPlatformSchemaRevisionsRequest(args [1]string, argsEs
 
 // handleListPlatformSchemasRequest handles listPlatformSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
@@ -35770,10 +35762,6 @@ func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bo
 					Name: "object_type",
 					In:   "query",
 				}: params.ObjectType,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
 				{
 					Name: "kind",
 					In:   "query",
@@ -38044,9 +38032,9 @@ func (s *Server) handleListSchemaRevisionsRequest(args [2]string, argsEscaped bo
 
 // handleListSchemasRequest handles listSchemas operation.
 //
-// Lists the schema revisions of a project, newest first, paginated with a cursor; with
-// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
-// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
+// Lists the schemas of a project, each once at its newest revision, newest first, paginated with a
+// cursor. Filter by `object_type` or `kind`. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
 // A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
@@ -38223,10 +38211,6 @@ func (s *Server) handleListSchemasRequest(args [1]string, argsEscaped bool, w ht
 					Name: "object_type",
 					In:   "query",
 				}: params.ObjectType,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
 				{
 					Name: "kind",
 					In:   "query",

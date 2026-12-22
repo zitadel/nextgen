@@ -513,20 +513,18 @@ func (h *Handler) searchTeams(ctx context.Context, gate projectListGate, query s
 	return h.searchByEntries(ctx, gate, domain.SearchResultTypeTeam, domain.ResourceKindTeam, query, limit)
 }
 
-// searchSchemas finds the user schema whose newest revision's id the text is,
-// else the user schemas whose title or object type it starts, or a word in
-// them, at their newest revision. A schema's id can be the URI its document
-// names as `$id`, so text shaped like one is read by it first: a read of one
-// primary key.
+// searchSchemas finds the user schema whose id the text is, else the user
+// schemas whose title or object type it starts, or a word in them, at their
+// newest revision. A schema carried from before fixed ids can have the URI its
+// document names as `$id` for its id, so text shaped like one is read too.
 func (h *Handler) searchSchemas(ctx context.Context, gate projectListGate, query string, limit int) ([]domain.SearchResult, bool, error) {
 	if domain.IsSearchSchemaID(query) {
 		kind := domain.JSONSchemaKindUserSchema
 		listed, err := h.schemaService.ListSchemas(gate.listContext(ctx, domain.ResourceKindSchema), service.ListSchemasInput{
-			ProjectID:                   gate.projectID,
-			ID:                          query,
-			Kind:                        &kind,
-			LatestRevisionPerObjectType: true,
-			Limit:                       1,
+			ProjectID: gate.projectID,
+			ID:        query,
+			Kind:      &kind,
+			Limit:     1,
 		})
 		if err != nil {
 			return nil, false, err
@@ -540,16 +538,14 @@ func (h *Handler) searchSchemas(ctx context.Context, gate projectListGate, query
 	return h.searchByEntries(ctx, gate, domain.SearchResultTypeSchema, domain.ResourceKindSchema, query, limit)
 }
 
-// searchFlowDefinitions finds the flow definition whose newest revision's id
-// the text is, else the flow definitions whose name it starts, or a word in
+// searchFlowDefinitions finds the flow definition whose id the text is, else the flow definitions whose name it starts, or a word in
 // it, at their newest revision.
 func (h *Handler) searchFlowDefinitions(ctx context.Context, gate projectListGate, query string, limit int) ([]domain.SearchResult, bool, error) {
 	if domain.IsSearchID(domain.PrefixFlowDefinition, query) {
 		listed, err := h.flowDefinitionService.List(gate.listContext(ctx, domain.ResourceKindFlowDefinition), service.ListFlowDefinitionsRequest{
-			ProjectID:             gate.projectID,
-			ID:                    query,
-			LatestRevisionPerName: true,
-			Limit:                 1,
+			ProjectID: gate.projectID,
+			ID:        query,
+			Limit:     1,
 		})
 		if err != nil {
 			return nil, false, err

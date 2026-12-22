@@ -50,7 +50,13 @@ function validateHandle(value: unknown, source: string): InstanceHandle {
     throw new Error(`handshake file ${source} is not an object`);
   }
   const handle = value as Partial<InstanceHandle>;
-  for (const field of ["baseUrl", "projectId", "projectSecret", "schemaId"] as const) {
+  for (const field of [
+    "baseUrl",
+    "projectId",
+    "projectSecret",
+    "schemaId",
+    "schemaRevisionId",
+  ] as const) {
     if (typeof handle[field] !== "string" || handle[field].length === 0) {
       throw new Error(`handshake file ${source} is missing "${field}"`);
     }

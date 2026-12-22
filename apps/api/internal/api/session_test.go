@@ -251,9 +251,9 @@ func (s *myUserService) PatchMyUser(_ context.Context, input service.PatchMyUser
 func (s *myUserService) GetMyUserSchema(_ context.Context, input service.GetMyUserInput) (*domain.JSONSchema, error) {
 	s.serve(input.Self.ProjectID(), input.Self.UserID())
 	return &domain.JSONSchema{
-		ProjectID: input.Self.ProjectID(),
-		URL:       "sch_1",
-		Schema:    []byte(`{"kind":"user-schema","objectType":"human-user","metaSchema":"https://x/user-schema.json","x-auth-methods":{"password":{"enabled":true}}}`),
+		ProjectID:  input.Self.ProjectID(),
+		RevisionID: "sch_1",
+		Schema:     []byte(`{"kind":"user-schema","objectType":"human-user","metaSchema":"https://x/user-schema.json","x-auth-methods":{"password":{"enabled":true}}}`),
 	}, nil
 }
 

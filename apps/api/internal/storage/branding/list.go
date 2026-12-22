@@ -11,7 +11,7 @@ func NewestFirst() database.OrderBy[domain.BrandingField] {
 	return database.OrderBy[domain.BrandingField]{
 		Columns: []database.Column[domain.BrandingField]{
 			database.Col(domain.BrandingFieldCreatedAt),
-			database.Col(domain.BrandingFieldID),
+			database.Col(domain.BrandingFieldRevisionID),
 		},
 		Direction: database.OrderDesc,
 	}

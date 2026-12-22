@@ -23,7 +23,7 @@ func sampleFlowDefinition(projectID, id string) *domain.FlowDefinition {
 	pivotAction := domain.Pivot
 	return &domain.FlowDefinition{
 		ProjectID:     projectID,
-		ID:            id,
+		RevisionID:    id,
 		Name:          "Default Login",
 		SchemaVersion: "1.0.0",
 		UserSchema:    "https://example.com/schemas/human-user.json",
@@ -55,13 +55,13 @@ func TestFlowDefinitionStatements_CreateAndGet(t *testing.T) {
 	require.NoError(t, testPool.CreateProject(t.Context(), newTestProject(projectID)))
 
 	def := sampleFlowDefinition(projectID, uniqueFlowDefinitionID(t))
-	t.Cleanup(func() { _ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, def.ID) })
+	t.Cleanup(func() { _ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, def.RevisionID) })
 
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), def))
 
-	got, err := testPool.GetFlowDefinitionByID(t.Context(), projectID, def.ID)
+	got, err := testPool.GetFlowDefinitionRevision(t.Context(), projectID, def.RevisionID)
 	require.NoError(t, err)
-	assert.Equal(t, def.ID, got.ID)
+	assert.Equal(t, def.RevisionID, got.RevisionID)
 	assert.Equal(t, def.Name, got.Name)
 	assert.Equal(t, def.SchemaVersion, got.SchemaVersion)
 	assert.Equal(t, def.UserSchema, got.UserSchema)
@@ -72,7 +72,7 @@ func TestFlowDefinitionStatements_CreateAndGet(t *testing.T) {
 }
 
 func TestFlowDefinitionStatements_GetNotFound(t *testing.T) {
-	_, err := testPool.GetFlowDefinitionByID(t.Context(), uniqueProjectID(t), uniqueFlowDefinitionID(t))
+	_, err := testPool.GetFlowDefinitionRevision(t.Context(), uniqueProjectID(t), uniqueFlowDefinitionID(t))
 	assert.ErrorIs(t, err, new(database.NoRowFoundError))
 }
 
@@ -92,10 +92,10 @@ func TestFlowDefinitionStatements_ListAndDelete(t *testing.T) {
 	}, service.FlowDefinitionQueryOptions{})
 	require.NoError(t, err)
 	require.Len(t, listed.Items, 1)
-	assert.Equal(t, def.ID, listed.Items[0].ID)
+	assert.Equal(t, def.RevisionID, listed.Items[0].RevisionID)
 
-	require.NoError(t, testPool.DeleteFlowDefinitionByID(t.Context(), projectID, def.ID))
-	_, err = testPool.GetFlowDefinitionByID(t.Context(), projectID, def.ID)
+	require.NoError(t, testPool.DeleteFlowDefinitionRevision(t.Context(), projectID, def.RevisionID))
+	_, err = testPool.GetFlowDefinitionRevision(t.Context(), projectID, def.RevisionID)
 	assert.ErrorIs(t, err, new(database.NoRowFoundError))
 }
 
@@ -111,8 +111,8 @@ func TestFlowDefinitionStatements_ListByPurpose(t *testing.T) {
 		domain.FlowDefinitionPurposeRegister: "identifier",
 	}
 	t.Cleanup(func() {
-		_ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, login.ID)
-		_ = testPool.DeleteFlowDefinitionByID(context.Background(), projectID, register.ID)
+		_ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, login.RevisionID)
+		_ = testPool.DeleteFlowDefinitionRevision(context.Background(), projectID, register.RevisionID)
 	})
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), login))
 	require.NoError(t, testPool.CreateFlowDefinition(t.Context(), register))
@@ -125,7 +125,7 @@ func TestFlowDefinitionStatements_ListByPurpose(t *testing.T) {
 	}, service.FlowDefinitionQueryOptions{})
 	require.NoError(t, err)
 	require.Len(t, listed.Items, 1)
-	assert.Equal(t, login.ID, listed.Items[0].ID)
+	assert.Equal(t, login.RevisionID, listed.Items[0].RevisionID)
 }
 
 func TestFlowDefinitionStatements_DeleteProjectCascades(t *testing.T) {
@@ -137,6 +137,6 @@ func TestFlowDefinitionStatements_DeleteProjectCascades(t *testing.T) {
 
 	_, err := testPool.DeleteProjectByID(t.Context(), projectID)
 	require.NoError(t, err)
-	_, err = testPool.GetFlowDefinitionByID(t.Context(), projectID, def.ID)
+	_, err = testPool.GetFlowDefinitionRevision(t.Context(), projectID, def.RevisionID)
 	assert.ErrorIs(t, err, new(database.NoRowFoundError))
 }

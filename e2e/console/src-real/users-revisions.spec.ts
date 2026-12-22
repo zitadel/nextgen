@@ -25,8 +25,8 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
   const onOlder = `older-${suffix}@example.com`;
   const onNewer = `newer-${suffix}@example.com`;
   for (const [schema, email] of [
-    [older.id, onOlder],
-    [newer.id, onNewer],
+    [older.revision_id, onOlder],
+    [newer.revision_id, onNewer],
   ] as const) {
     await withErrorBody(zitadel.api.createUser(projectId, { schema, attributes: { email } }));
   }
@@ -35,8 +35,8 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
   await page.goto("/users");
   const table = page.getByRole("table");
   // Each row names the revision its user is on.
-  await expect(table.getByRole("link", { name: older.id })).toBeVisible();
-  await expect(table.getByRole("link", { name: newer.id })).toBeVisible();
+  await expect(table.getByRole("link", { name: older.revision_id })).toBeVisible();
+  await expect(table.getByRole("link", { name: newer.revision_id })).toBeVisible();
 
   // A value is picked once the menu it was picked from is gone: the next
   // click would otherwise land while it closes, with two menus in the page.
@@ -55,13 +55,13 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
   await pick(page.getByRole("option", { name: `Staff ${suffix}` }));
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByRole("option", { name: "Revision", exact: true }).click();
-  await pick(page.getByRole("option").and(page.getByTitle(older.id)));
+  await pick(page.getByRole("option").and(page.getByTitle(older.revision_id)));
   await expect(table.getByRole("link", { name: onOlder })).toBeVisible();
   await expect(table.getByRole("link", { name: onNewer })).toHaveCount(0);
 
   // Once set, the filter's chip reopens its values.
   await revisionChip.click();
-  await pick(page.getByRole("option").and(page.getByTitle(newer.id)));
+  await pick(page.getByRole("option").and(page.getByTitle(newer.revision_id)));
   await expect(table.getByRole("link", { name: onNewer })).toBeVisible();
   await expect(table.getByRole("link", { name: onOlder })).toHaveCount(0);
 

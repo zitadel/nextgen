@@ -56,7 +56,7 @@ func conflictSchemaDocument(schemaID string) []byte {
     }`, schemaID, conflictSchemaBase)
 }
 
-// A unique violation on json_schemas can come from either of the table's two
+// A unique violation on json_schema_revisions can come from either of the table's two
 // unique constraints, and only Postgres says which. CreateSchema reads the URL
 // back to tell them apart, so the two answers hang on what that read finds.
 func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
@@ -72,7 +72,7 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 	}{
 		{
 			name:    "url is taken",
-			found:   &domain.JSONSchema{URL: schemaID},
+			found:   &domain.JSONSchema{RevisionID: schemaID},
 			wantErr: domain.ErrJSONSchemaAlreadyExists(),
 		},
 		{
@@ -98,9 +98,9 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			svc, statements, pool := newMockedSchemaServiceWithPool(t, validator)
 			pool.EXPECT().
 				Transaction(gomock.Any(), gomock.Any()).
-				Return(database.NewUniqueError("json_schemas", "", errors.New("duplicate key")))
+				Return(database.NewUniqueError("json_schema_revisions", "", errors.New("duplicate key")))
 			statements.EXPECT().
-				GetJSONSchemaByID(gomock.Any(), "proj_a", schemaID).
+				GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
 				Return(tc.found, tc.findErr)
 
 			_, err := svc.CreateSchema(context.Background(), service.CreateSchemaInput{
@@ -110,6 +110,74 @@ func TestSchemaService_CreateSchemaUniqueViolation(t *testing.T) {
 			require.ErrorIs(t, err, tc.wantErr)
 		})
 	}
+}
+
+// A revision may declare the `$id` an older revision of the same schema is
+// stored under: it gets a revision id of its own and keeps the `$id`.
+func TestSchemaService_CreateSchemaReusesOwnID(t *testing.T) {
+	t.Parallel()
+
+	const schemaID = conflictSchemaBase + "/conflict-user.json"
+	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
+	require.NoError(t, err)
+	pool, statements := mockedBuildPool(t)
+	statements.EXPECT().
+		GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
+		Return(&domain.JSONSchema{ID: "sch_1", RevisionID: schemaID, ObjectType: new("conflict-user")}, nil)
+	var inserted *domain.JSONSchema
+	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, schema *domain.JSONSchema) error {
+			copied := *schema
+			inserted = &copied
+			return errors.New("stop after the insert")
+		})
+
+	_, _ = service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), service.CreateSchemaInput{
+		ProjectID: "proj_a",
+		Schema:    conflictSchemaDocument(schemaID),
+	})
+
+	require.NotNil(t, inserted)
+	assert.Empty(t, inserted.RevisionID, "the statement mints the revision id")
+	assert.Contains(t, string(inserted.Schema), schemaID)
+}
+
+// Only a missing row leaves the `$id` to the insert; any other failed read is
+// the answer, and nothing is inserted after it.
+func TestSchemaService_CreateSchemaReadsTheIDHolder(t *testing.T) {
+	t.Parallel()
+
+	const schemaID = conflictSchemaBase + "/conflict-user.json"
+	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
+	require.NoError(t, err)
+	input := service.CreateSchemaInput{ProjectID: "proj_a", Schema: conflictSchemaDocument(schemaID)}
+
+	t.Run("no row", func(t *testing.T) {
+		t.Parallel()
+		pool, statements := mockedBuildPool(t)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).
+			Return(nil, database.NewNoRowFoundError(errors.New("no rows")))
+		stop := errors.New("stop after the insert")
+		statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, schema *domain.JSONSchema) error {
+				assert.Equal(t, schemaID, schema.RevisionID)
+				return stop
+			})
+
+		_, err := service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), input)
+		require.ErrorIs(t, err, stop)
+	})
+
+	t.Run("failed read", func(t *testing.T) {
+		t.Parallel()
+		pool, statements := mockedBuildPool(t)
+		cause := errors.New("boom")
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_a", schemaID).Return(nil, cause)
+
+		_, err := service.NewSchemaService(pool, nil, validator, testSchemaBases).CreateSchema(t.Context(), input)
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
+		require.ErrorIs(t, err, cause)
+	})
 }
 
 // A schema the meta-schema refuses is answered with the property path and the
@@ -152,19 +220,15 @@ func listSchemasOpts(
 	}, extraFilters...)
 	// No page token means no cursor at all, not an empty one — the two are
 	// different values to the matcher.
-	var cursorBytes []byte
-	if cursor != "" {
-		cursorBytes = []byte(cursor)
-	}
 	return &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(filters...),
 		Pagination: database.Page[domain.JSONSchemaField]{
 			Limit:  limit,
-			Cursor: cursorBytes,
+			Cursor: []byte(cursor),
 			OrderBy: database.OrderBy[domain.JSONSchemaField]{
 				Columns: []database.Column[domain.JSONSchemaField]{
 					database.Col(domain.JSONSchemaFieldCreatedAt),
-					database.Col(domain.JSONSchemaFieldURL),
+					database.Col(domain.JSONSchemaFieldRevisionID),
 				},
 				Direction: database.OrderDesc,
 			},
@@ -192,59 +256,13 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			input:    service.ListSchemasInput{ProjectID: "proj_a"},
 			wantOpts: listSchemasOpts(20, ""),
 			result: &database.ListResult[*domain.JSONSchema]{
-				Items:      []*domain.JSONSchema{{URL: "sch_b"}, {URL: "sch_a"}},
+				Items:      []*domain.JSONSchema{{RevisionID: "sch_b"}, {RevisionID: "sch_a"}},
 				NextCursor: []byte("next"),
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
 				assert.Len(t, out.Items, 2)
-				assert.Equal(t, "all.next", out.NextPageToken)
+				assert.Equal(t, "next", out.NextPageToken)
 			},
-		},
-		{
-			name: "latest mode reaches the statement and stamps its own token",
-			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
-			},
-			wantOpts:      listSchemasOpts(20, ""),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true},
-			result: &database.ListResult[*domain.JSONSchema]{
-				Items:      []*domain.JSONSchema{{URL: "sch_b"}},
-				NextCursor: []byte("next"),
-			},
-			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
-				assert.Equal(t, "latest.next", out.NextPageToken)
-			},
-		},
-		{
-			name: "latest mode page token is unwrapped into the cursor",
-			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
-				PageToken:                   "latest.tok",
-			},
-			wantOpts:      listSchemasOpts(20, "tok"),
-			wantQueryOpts: service.JSONSchemaQueryOptions{LatestRevisionPerObjectType: true},
-			result:        &database.ListResult[*domain.JSONSchema]{},
-		},
-		{
-			// Both modes sort identically, so nothing downstream would notice the
-			// swap: the token has to be refused here or the caller silently gets
-			// a page of a row set they did not ask for.
-			name: "token from the other mode is rejected",
-			input: service.ListSchemasInput{
-				ProjectID:                   "proj_a",
-				LatestRevisionPerObjectType: true,
-				PageToken:                   "all.tok",
-			},
-			wantNoCall: true,
-			wantErr:    domain.ErrRequestInvalid(),
-		},
-		{
-			name:       "unstamped page token is rejected",
-			input:      service.ListSchemasInput{ProjectID: "proj_a", PageToken: "tok"},
-			wantNoCall: true,
-			wantErr:    domain.ErrRequestInvalid(),
 		},
 		{
 			name:  "object type filter applied",
@@ -280,7 +298,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		},
 		{
 			name:     "page token passed through as cursor",
-			input:    service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.tok"},
+			input:    service.ListSchemasInput{ProjectID: "proj_a", PageToken: "tok"},
 			wantOpts: listSchemasOpts(20, "tok"),
 			result:   &database.ListResult[*domain.JSONSchema]{},
 		},
@@ -289,7 +307,7 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			input:    service.ListSchemasInput{ProjectID: "proj_a"},
 			wantOpts: listSchemasOpts(20, ""),
 			result: &database.ListResult[*domain.JSONSchema]{
-				Items: []*domain.JSONSchema{{URL: "sch_a"}},
+				Items: []*domain.JSONSchema{{RevisionID: "sch_a"}},
 			},
 			checkOut: func(t *testing.T, out *service.ListSchemasOutput) {
 				assert.Empty(t, out.NextPageToken)
@@ -304,14 +322,14 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 		},
 		{
 			name:         "invalid cursor maps to request invalid",
-			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.bad"},
+			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "bad"},
 			wantOpts:     listSchemasOpts(20, "bad"),
 			statementErr: database.ErrInvalidCursor(),
 			wantErr:      domain.ErrRequestInvalid(),
 		},
 		{
 			name:         "cursor order mismatch maps to request invalid",
-			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "all.bad"},
+			input:        service.ListSchemasInput{ProjectID: "proj_a", PageToken: "bad"},
 			wantOpts:     listSchemasOpts(20, "bad"),
 			statementErr: database.ErrCursorOrderMismatch(),
 			wantErr:      domain.ErrRequestInvalid(),
@@ -323,9 +341,12 @@ func TestSchemaService_ListSchemas(t *testing.T) {
 			t.Parallel()
 
 			svc, statements := newMockedSchemaService(t)
+			// The list answers each schema once, at its newest revision.
+			wantQueryOpts := tc.wantQueryOpts
+			wantQueryOpts.LatestRevision = true
 			if !tc.wantNoCall {
 				statements.EXPECT().
-					ListJSONSchemas(gomock.Any(), tc.wantOpts, tc.wantQueryOpts).
+					ListJSONSchemas(gomock.Any(), tc.wantOpts, wantQueryOpts).
 					Return(tc.result, tc.statementErr)
 			}
 
@@ -351,12 +372,12 @@ func TestSchemaService_GetSchemaUnderAnotherBuiltinBase(t *testing.T) {
 	const stored = "https://schemas.test/builtin/v1/default-human-user.json"
 
 	svc, statements := newMockedSchemaService(t)
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
-	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: stored}, nil)
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
+	statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: stored}, nil)
 
-	got, err := svc.GetSchema(t.Context(), "proj_1", "", asked)
+	got, err := svc.GetSchemaRevision(t.Context(), "proj_1", asked)
 	require.NoError(t, err)
-	assert.Equal(t, stored, got.URL)
+	assert.Equal(t, stored, got.RevisionID)
 }
 
 // Nothing under the built-in namespace is ever fetched, so creating a schema
@@ -372,17 +393,17 @@ func TestSchemaService_CreateSchemaByUrlInBuiltinNamespace(t *testing.T) {
 	t.Run("the row under the requested URL is returned", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: asked}, nil)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: asked}, nil)
 
 		got, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.NoError(t, err)
-		assert.Equal(t, asked, got.URL)
+		assert.Equal(t, asked, got.RevisionID)
 	})
 	t.Run("a row under another base is a conflict that names it", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", URL: stored}, nil)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).Return(nil, new(database.NoRowFoundError))
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: stored}, nil)
 
 		_, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
@@ -393,7 +414,7 @@ func TestSchemaService_CreateSchemaByUrlInBuiltinNamespace(t *testing.T) {
 	t.Run("no row under any base is not found", func(t *testing.T) {
 		t.Parallel()
 		svc, statements := newMockedSchemaService(t)
-		statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).Times(2)
+		statements.EXPECT().GetJSONSchemaRevision(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).Times(2)
 
 		_, err := svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: "proj_1", URL: mustURL(t, asked)})
 		require.ErrorIs(t, err, domain.ErrJSONSchemaNotFound())
@@ -420,7 +441,8 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	objectType := "human-user"
 	schema := &domain.JSONSchema{
 		ProjectID:  "proj_1",
-		URL:        "https://schemas.example.com/schemas/user.json",
+		ID:         "sch_1",
+		RevisionID: "https://schemas.example.com/schemas/user.json",
 		Kind:       domain.JSONSchemaKindUserSchema,
 		ObjectType: &objectType,
 		Schema:     []byte(`{}`),
@@ -436,5 +458,5 @@ func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, domain.EventTypeSchemaCreated, events[0].EventType)
 	require.NotNil(t, events[0].EntityID)
-	assert.Equal(t, schema.URL, *events[0].EntityID)
+	assert.Equal(t, schema.ID, *events[0].EntityID)
 }

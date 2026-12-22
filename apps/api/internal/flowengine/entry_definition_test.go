@@ -18,7 +18,7 @@ func entryDef(name, version string, audience domain.FlowDefinitionAudience, purp
 	}
 	return &domain.FlowDefinition{
 		ProjectID:     testProjectID,
-		ID:            name + "-" + version,
+		RevisionID:    name + "-" + version,
 		Name:          name,
 		SchemaVersion: version,
 		UserSchema:    "human-user",

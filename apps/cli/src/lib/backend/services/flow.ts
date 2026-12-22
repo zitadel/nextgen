@@ -83,17 +83,19 @@ export class FlowService extends ApiService {
   }
 
   /**
-   * Read one flow definition. `flowdef_…` names one revision. Anything else is
-   * a flow name, and the endpoint returns that flow's revisions newest first,
-   * so the first row is the current one.
+   * Read one flow definition at its newest revision, by id or, on a 404, by name.
    *
-   * @param reference - A revision id, or a flow name.
-   * @returns The flow definition revision.
-   * @throws NotFoundError when the name matches no flow.
+   * @param reference - A flow definition id, or a flow name.
+   * @returns The flow definition at its newest revision.
+   * @throws NotFoundError when neither names a flow definition.
    */
   async get(reference: string): Promise<FlowRecord> {
-    if (reference.startsWith("flowdef_")) {
-      return this.client.getFlowDefinition(this.projectId, reference);
+    try {
+      return await this.client.getFlowDefinition(this.projectId, reference);
+    } catch (error) {
+      if (!(error instanceof NotFoundError) || error.status !== 404) {
+        throw error;
+      }
     }
     const first = await this.page({
       name: reference,
@@ -106,6 +108,16 @@ export class FlowService extends ApiService {
       });
     }
     return current;
+  }
+
+  /**
+   * Read one revision of a flow definition, as a release pins it.
+   *
+   * @param revisionId - The revision to read.
+   * @returns The revision.
+   */
+  async getRevision(revisionId: string): Promise<FlowRecord> {
+    return this.client.getFlowDefinitionRevision(this.projectId, revisionId);
   }
 
   /**

@@ -100,8 +100,15 @@ async function aTeam(app: ScaffoldedApp): Promise<string> {
  * @returns The user's id.
  */
 async function aUser(app: ScaffoldedApp): Promise<string> {
-  const { id } = await app.publishedSchema();
-  return aCreated(app, ["user", "create", "--schema", id, "--attributes", "email=ada@example.com"]);
+  const { revision_id: schema } = await app.publishedSchema();
+  return aCreated(app, [
+    "user",
+    "create",
+    "--schema",
+    schema,
+    "--attributes",
+    "email=ada@example.com",
+  ]);
 }
 
 /**
@@ -396,15 +403,29 @@ describe("resources", () => {
         expect(data.items.filter((row) => row.topic === "branding")).toEqual([
           {
             topic: "branding",
-            singular: "branding revision",
+            singular: "branding",
             id_field: "id",
             id_arg: "id",
             verbs: ["list", "get"],
-            columns: ["id", "created_at"],
+            columns: ["id", "revision_id", "created_at"],
             paged: true,
           },
         ]);
       });
+
+      it.each(["schema", "flow-definition", "branding"])(
+        "lists the revision id of a %s, which a user or a release names",
+        async (topic) => {
+          const app = await aSetUpApp();
+
+          const result = await app.run(["resources", "--json"]);
+
+          const { data } = app.envelopeOf<{ items: ResourceRow[] }>(result);
+          expect(data.items.find((row) => row.topic === topic)).toMatchObject({
+            columns: expect.arrayContaining(["id", "revision_id"]),
+          });
+        },
+      );
 
       it("describes a topic with nothing to filter by", async () => {
         const app = await aSetUpApp();

@@ -146,12 +146,12 @@ describe("deployment rollback", () => {
               {
                 kind: "schema",
                 handle: "human-user",
-                revision_id: expect.stringMatching(/^sch_/),
+                revision_id: expect.stringMatching(/^schrev_/),
               },
               {
                 kind: "flow_definition",
                 handle: "default-login",
-                revision_id: expect.stringMatching(/^flowdef_/),
+                revision_id: expect.stringMatching(/^flowdefrev_/),
               },
             ],
           },
@@ -242,12 +242,12 @@ describe("deployment rollback", () => {
               {
                 kind: "schema",
                 handle: "human-user",
-                revision_id: expect.stringMatching(/^sch_/),
+                revision_id: expect.stringMatching(/^schrev_/),
               },
               {
                 kind: "flow_definition",
                 handle: "default-login",
-                revision_id: expect.stringMatching(/^flowdef_/),
+                revision_id: expect.stringMatching(/^flowdefrev_/),
               },
             ],
           },
@@ -298,12 +298,12 @@ describe("deployment rollback", () => {
               {
                 kind: "schema",
                 handle: "human-user",
-                revision_id: expect.stringMatching(/^sch_/),
+                revision_id: expect.stringMatching(/^schrev_/),
               },
               {
                 kind: "flow_definition",
                 handle: "default-login",
-                revision_id: expect.stringMatching(/^flowdef_/),
+                revision_id: expect.stringMatching(/^flowdefrev_/),
               },
             ],
           },
@@ -359,12 +359,12 @@ describe("deployment rollback", () => {
               {
                 kind: "schema",
                 handle: "human-user",
-                revision_id: expect.stringMatching(/^sch_/),
+                revision_id: expect.stringMatching(/^schrev_/),
               },
               {
                 kind: "flow_definition",
                 handle: "default-login",
-                revision_id: expect.stringMatching(/^flowdef_/),
+                revision_id: expect.stringMatching(/^flowdefrev_/),
               },
             ],
           },

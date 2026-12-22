@@ -36,7 +36,7 @@ func flowFormatDefinition(purpose domain.FlowDefinitionPurpose) *domain.FlowDefi
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-format",
+		RevisionID: "def-format",
 		UserSchema: defaultSchemaURL,
 		Purposes:   map[domain.FlowDefinitionPurpose]string{purpose: "identify"},
 		Steps: []domain.FlowDefinitionStep{

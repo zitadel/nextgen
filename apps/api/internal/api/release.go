@@ -381,6 +381,9 @@ func toAPIRelease(entity *domain.Release) api.Release {
 			Handle:     pointer.Handle,
 			RevisionID: pointer.RevisionID,
 		}
+		if pointer.ID != "" {
+			pointers[i].ID = api.NewOptString(pointer.ID)
+		}
 	}
 	return api.Release{
 		ID:          api.ReleaseID(entity.ID),

@@ -45,14 +45,10 @@ export const Route = createFileRoute("/_authed/schemas/")({
     const projectId = requireProjectScope(deps.project);
     // `kind` scopes the list to user schemas. The screen is titled `User
     // schemas` and only knows how to render one, so this is the contract the
-    // rows already assume rather than a new restriction.
-    //
-    // `revisions: latest` makes a row a schema rather than an edit: schemas are
-    // immutable and versioned by URL, so a project that has revised one four
-    // times has four rows for it in the full history.
+    // rows already assume rather than a new restriction. A row is a schema at
+    // its newest revision, and links to the schema.
     const page = await api.listSchemas(projectId, {
       kind: "user-schema",
-      revisions: "latest",
       limit: LIST_PAGE_SIZE,
     });
     return {
@@ -80,12 +76,10 @@ function SchemasScreen() {
   const paging = useLoadMore(
     loaded,
     async (pageToken) => {
-      // Same `kind` and `revisions` as the loader: the cursor only pins the
-      // ordering and mode, so a filter drift between pages would silently
-      // page over a different set.
+      // Same `kind` as the loader: the cursor only pins the ordering, so a
+      // filter drift between pages would silently page over a different set.
       const page = await api.listSchemas(projectId, {
         kind: "user-schema",
-        revisions: "latest",
         limit: LIST_PAGE_SIZE,
         page_token: pageToken,
       });

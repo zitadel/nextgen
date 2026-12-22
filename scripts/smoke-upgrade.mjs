@@ -163,7 +163,8 @@ export async function smokeUpgrade({
       if (!schema) throw new Error(`release ${version} seeded no human user schema`);
       user = await projectApi(old.url, "POST", project.id, "/users", {
         token,
-        body: { schema: schema.id, attributes: { email } },
+        // Releases without revision ids take the schema's id.
+        body: { schema: schema.revision_id ?? schema.id, attributes: { email } },
       });
     } finally {
       await old.stop();

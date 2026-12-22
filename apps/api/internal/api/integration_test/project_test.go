@@ -177,13 +177,13 @@ func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
 	require.NoError(t, err)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-	schema, err := harness.EnsureSchemaStore(t).GetJSONSchemaByID(
+	schema, err := harness.EnsureSchemaStore(t).GetJSONSchemaRevision(
 		t.Context(),
 		project.ID,
 		schemaURL,
 	)
 	require.NoError(t, err)
-	assert.Equal(t, schemaURL, schema.URL)
+	assert.Equal(t, schemaURL, schema.RevisionID)
 
 	listed, err := harness.EnsureServiceDB(t).Statements().ListFlowDefinitions(
 		service.WithAuthzListUnrestricted(t.Context()),
@@ -250,7 +250,7 @@ func TestCreateProjectSkipsDefaultLoginFlow(t *testing.T) {
 	harness.CleanupProject(t, projectID)
 
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-	_, err = harness.EnsureSchemaStore(t).GetJSONSchemaByID(
+	_, err = harness.EnsureSchemaStore(t).GetJSONSchemaRevision(
 		t.Context(),
 		projectID,
 		schemaURL,

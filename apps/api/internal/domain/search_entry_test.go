@@ -75,7 +75,8 @@ func TestSearchEntries(t *testing.T) {
 		objectType := "partner-user"
 		entry, ok := domain.SchemaSearchEntry(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "sch_1",
+			RevisionID: "schrev_1",
+			ID:         "sch_1",
 			ObjectType: &objectType,
 			Kind:       domain.JSONSchemaKindUserSchema,
 			Schema:     []byte(`{"title":"Partner Staff"}`),
@@ -94,7 +95,7 @@ func TestSearchEntries(t *testing.T) {
 
 	t.Run("a schema that is not a user schema is not found", func(t *testing.T) {
 		t.Parallel()
-		_, ok := domain.SchemaSearchEntry(&domain.JSONSchema{URL: "sch_1", Schema: []byte(`{}`)})
+		_, ok := domain.SchemaSearchEntry(&domain.JSONSchema{RevisionID: "sch_1", Schema: []byte(`{}`)})
 		assert.False(t, ok)
 	})
 
@@ -141,15 +142,17 @@ func TestSearchEntries(t *testing.T) {
 	t.Run("a flow definition carries the purposes it handles", func(t *testing.T) {
 		t.Parallel()
 		entry := domain.FlowDefinitionSearchEntry(&domain.FlowDefinition{
-			ProjectID: "proj_1",
-			ID:        "flowdef_1",
-			Name:      "partner-sign-in",
+			ProjectID:  "proj_1",
+			RevisionID: "flowdefrev_1",
+			ID:         "flowdef_1",
+			Name:       "partner-sign-in",
 			Purposes: map[domain.FlowDefinitionPurpose]string{
 				domain.FlowDefinitionPurposeRegister: "a",
 				domain.FlowDefinitionPurposeLogin:    "b",
 			},
 		})
 		assert.Equal(t, "partner-sign-in", entry.Key)
+		assert.Equal(t, "flowdef_1", entry.ResourceID)
 		assert.Equal(t, "login, register", entry.Subtitle)
 	})
 }

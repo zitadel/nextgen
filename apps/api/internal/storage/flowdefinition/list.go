@@ -16,7 +16,7 @@ func EnsureListOptions(opts *database.ListOptions[domain.FlowDefinitionField]) *
 		out.Pagination.OrderBy = database.OrderBy[domain.FlowDefinitionField]{
 			Columns: []database.Column[domain.FlowDefinitionField]{
 				database.Col(domain.FlowDefinitionFieldCreatedAt),
-				database.Col(domain.FlowDefinitionFieldID),
+				database.Col(domain.FlowDefinitionFieldRevisionID),
 			},
 			Direction: database.OrderDesc,
 		}
@@ -31,7 +31,7 @@ func EnsureListOptions(opts *database.ListOptions[domain.FlowDefinitionField]) *
 func ByIDs(projectID string, ids []string) database.Filter[domain.FlowDefinitionField] {
 	matches := make([]database.Filter[domain.FlowDefinitionField], len(ids))
 	for i, id := range ids {
-		matches[i] = database.Equal(database.Col(domain.FlowDefinitionFieldID), id)
+		matches[i] = database.Equal(database.Col(domain.FlowDefinitionFieldRevisionID), id)
 	}
 	return database.And(
 		database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID),

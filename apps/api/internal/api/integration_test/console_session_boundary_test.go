@@ -59,7 +59,7 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 	delete(schemaObj, "$id")
 	schemaJSON, err := json.Marshal(schemaObj)
 	require.NoError(t, err)
-	schemaID := harness.CreateUserSchema(t, other, string(schemaJSON))
+	schemaID := harness.PublishUserSchema(t, other, string(schemaJSON)).ID
 
 	listedFlows, err := otherSecret.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(other.ID)})
 	require.NoError(t, err)

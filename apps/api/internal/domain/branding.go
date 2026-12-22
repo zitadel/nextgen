@@ -8,6 +8,10 @@ import (
 
 const PrefixBranding ResourcePrefix = "brnd"
 
+// PrefixBrandingRevision namespaces the id of one saved revision of a
+// project's branding, what releases pin.
+const PrefixBrandingRevision ResourcePrefix = "brndrev"
+
 func ErrBrandingNotFound() Error {
 	return newError(PrefixBranding.ErrorCodePrefix("not_found"), "branding: not found", nil, nil)
 }
@@ -116,6 +120,7 @@ const (
 type Branding struct {
 	ProjectID      string
 	ID             string
+	RevisionID     string
 	Layout         string
 	LiquidTemplate string
 	LogoURL        string
@@ -234,8 +239,9 @@ type BrandingField uint8
 const (
 	BrandingFieldUnspecified BrandingField = iota
 	BrandingFieldProjectID
-	BrandingFieldID
+	BrandingFieldRevisionID
 	BrandingFieldCreatedAt
+	BrandingFieldID
 )
 
 // NewBranding builds a new revision, defaulting the layout, and validates it

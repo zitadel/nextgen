@@ -75,6 +75,7 @@ function memoryStorage(): Storage {
 
 const BUSINESS_SCHEMA = {
   id: "sch_business",
+  revision_id: "schrev_business",
   schema: {
     title: "Business",
     "x-identifier": "email",
@@ -142,24 +143,24 @@ describe("users screen", () => {
         const body = (await request.json()) as { page_token?: string };
         return HttpResponse.json(
           body.page_token
-            ? { users: [{ id: "user_2", schema: "sch_later", attributes: {} }] }
+            ? { users: [{ id: "user_2", schema: "schrev_later", attributes: {} }] }
             : {
-                users: [{ id: "user_1", schema: "sch_first", attributes: {} }],
+                users: [{ id: "user_1", schema: "schrev_first", attributes: {} }],
                 next_page_token: "tok_2",
               },
         );
       }),
-      http.get(`${SCHEMAS_URL}/:id`, ({ params, request }) => {
+      http.get(`${SCHEMAS_URL}/revisions/:id`, ({ params, request }) => {
         schemaProjects[params.id as string] = projectOf(request.url);
         return HttpResponse.json({ schema: { type: "object", properties: {} } });
       }),
     );
     await renderUsers(scopedPath("/users", "proj_other"));
 
-    await waitFor(() => expect(schemaProjects).toEqual({ sch_first: "proj_other" }));
+    await waitFor(() => expect(schemaProjects).toEqual({ schrev_first: "proj_other" }));
     await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
     await waitFor(() =>
-      expect(schemaProjects).toEqual({ sch_first: "proj_other", sch_later: "proj_other" }),
+      expect(schemaProjects).toEqual({ schrev_first: "proj_other", schrev_later: "proj_other" }),
     );
   });
 
@@ -172,7 +173,7 @@ describe("users screen", () => {
             // §3a); `attributes` stays the schema's verbatim tree.
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya.patel@acme.com",
               identifier_property: "email",
               display: "Maya Patel",
@@ -185,9 +186,10 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: {
             title: "Business",
             properties: {
@@ -233,7 +235,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_default",
+              schema: "schrev_default",
               identifier: "maya@acme.com",
               identifier_property: "email",
               attributes: { email: "maya@acme.com" },
@@ -242,9 +244,10 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_default`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_default`, () =>
         HttpResponse.json({
           id: "sch_default",
+          revision_id: "schrev_default",
           schema: {
             "x-identifier": "email",
             required: ["email"],
@@ -311,11 +314,15 @@ describe("users screen", () => {
       server.use(
         http.post(USERS_QUERY_URL, () =>
           HttpResponse.json({
-            users: [{ id: "user_1", schema: "sch_staff", identifier, display, attributes: {} }],
+            users: [{ id: "user_1", schema: "schrev_staff", identifier, display, attributes: {} }],
           }),
         ),
-        http.get(`${SCHEMAS_URL}/sch_staff`, () =>
-          HttpResponse.json({ id: "sch_staff", schema: { title: "Employees", properties: {} } }),
+        http.get(`${SCHEMAS_URL}/revisions/schrev_staff`, () =>
+          HttpResponse.json({
+            id: "sch_staff",
+            revision_id: "schrev_staff",
+            schema: { title: "Employees", properties: {} },
+          }),
         ),
       );
       await renderUsers();
@@ -340,7 +347,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_staff",
+              schema: "schrev_staff",
               identifier: "evelyn.berezin",
               identifier_property: "username",
               attributes: { username: "evelyn.berezin", email: "evelyn@acme.com" },
@@ -357,9 +364,10 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_staff`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_staff`, () =>
         HttpResponse.json({
           id: "sch_staff",
+          revision_id: "schrev_staff",
           schema: {
             title: "Employees",
             "x-identifier": "username",
@@ -379,7 +387,7 @@ describe("users screen", () => {
     // The schema opens from the card, since it decides everything in it.
     expect(card.getByRole("link", { name: "Employees" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_staff"),
+      scopedPath("/schemas/revisions/schrev_staff"),
     );
     // The title is what they sign in with, so neither is said twice.
     expect(card.queryByText("Signs in with")).not.toBeInTheDocument();
@@ -513,7 +521,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               attributes: {
                 email: "maya@acme.com",
@@ -525,7 +533,7 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           ...BUSINESS_SCHEMA,
           schema: {
@@ -578,7 +586,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               attributes: {
                 email: "maya@acme.com",
@@ -589,7 +597,9 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers();
 
@@ -612,7 +622,7 @@ describe("users screen", () => {
     expect(table.getByText("givenName: Maya")).toBeInTheDocument();
     // Per viewer, keyed by project, schema and property.
     expect(JSON.parse(storage.getItem("zl-console-users-columns:proj_test") ?? "")).toEqual({
-      sch_business: ["companyName"],
+      schrev_business: ["companyName"],
     });
 
     cleanup();
@@ -631,14 +641,16 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               attributes: { email: "maya@acme.com", companyName: "Acme" },
             },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers();
 
@@ -662,7 +674,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               metadata: { status: "active" },
               attributes: { email: "maya@acme.com", companyName: "Acme" },
@@ -670,7 +682,9 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers();
     const longPress = async (target: Element) => {
@@ -693,7 +707,7 @@ describe("users screen", () => {
     const storage = memoryStorage();
     storage.setItem(
       "zl-console-users-columns:proj_test",
-      JSON.stringify({ sch_business: ["companyName"] }),
+      JSON.stringify({ schrev_business: ["companyName"] }),
     );
     vi.stubGlobal("localStorage", storage);
     server.use(
@@ -705,14 +719,16 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               attributes: { email: "maya@acme.com", companyName: "Acme" },
             },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers(scopedPath("/users", "proj_other"));
 
@@ -738,14 +754,16 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               attributes: { email: "maya@acme.com", companyName: "Acme" },
             },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers();
 
@@ -798,15 +816,16 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               attributes: { email: "maya@acme.com", companyName: "Acme" },
             },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: {
             title: "Business",
             required: ["email"],
@@ -836,18 +855,21 @@ describe("users screen", () => {
       http.post(USERS_QUERY_URL, () =>
         HttpResponse.json({
           users: [
-            { id: "user_1", schema: "sch_business", attributes: { email: "maya@acme.com" } },
-            { id: "user_2", schema: "sch_gone", attributes: { email: "x@y.com", handle: "xy" } },
+            { id: "user_1", schema: "schrev_business", attributes: { email: "maya@acme.com" } },
+            { id: "user_2", schema: "schrev_gone", attributes: { email: "x@y.com", handle: "xy" } },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: { title: "Business", properties: { email: { type: "string" } } },
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_gone`, () => HttpResponse.json({}, { status: 404 })),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_gone`, () =>
+        HttpResponse.json({}, { status: 404 }),
+      ),
     );
     await renderUsers();
 
@@ -857,7 +879,7 @@ describe("users screen", () => {
     // offering the keys its users carry.
     const menu = await openColumns();
     expect(menu.getByText("Business")).toBeInTheDocument();
-    expect(menu.getByText("sch_gone")).toBeInTheDocument();
+    expect(menu.getByText("schrev_gone")).toBeInTheDocument();
     expect(menu.getByRole("menuitemcheckbox", { name: "handle" })).toBeInTheDocument();
   });
 
@@ -870,16 +892,17 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               attributes: { email: "maya@acme.com", companyName: "Acme" },
             },
-            { id: "user_2", schema: "sch_business", attributes: { email: "min@acme.com" } },
+            { id: "user_2", schema: "schrev_business", attributes: { email: "min@acme.com" } },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: {
             properties: {
               email: { type: "string", format: "email" },
@@ -995,16 +1018,16 @@ describe("users screen", () => {
       http.post(USERS_QUERY_URL, () =>
         HttpResponse.json({
           users: [
-            { id: "user_1", schema: "sch_slow", attributes: { email: "a@x.com" } },
-            { id: "user_2", schema: "sch_fast", attributes: { handle: "b" } },
+            { id: "user_1", schema: "schrev_slow", attributes: { email: "a@x.com" } },
+            { id: "user_2", schema: "schrev_fast", attributes: { handle: "b" } },
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_slow`, async () => {
+      http.get(`${SCHEMAS_URL}/revisions/schrev_slow`, async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         return HttpResponse.json({ schema: { properties: { email: { type: "string" } } } });
       }),
-      http.get(`${SCHEMAS_URL}/sch_fast`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_fast`, () =>
         HttpResponse.json({ schema: { properties: { handle: { type: "string" } } } }),
       ),
     );
@@ -1470,33 +1493,34 @@ describe("users screen", () => {
   });
 
   /**
-   * One schema in two revisions, the newer one still in use: the latest-only
-   * read the filter's options come from, and the full history the revision
-   * menu reads for the chosen schema.
+   * One schema in two revisions, the newer one still in use: the list the
+   * filter's options come from, and the history the revision menu reads for
+   * the chosen schema.
    */
   function serveLineage() {
     const business = { ...BUSINESS_SCHEMA.schema, objectType: "business" };
     const newer = {
-      id: "sch_business_2",
+      id: "sch_lineage",
+      revision_id: "schrev_business_2",
       schema: business,
       metadata: { created_at: "2026-08-01T09:30:00Z", in_use: true },
     };
     const older = {
-      id: "sch_business",
+      id: "sch_lineage",
+      revision_id: "schrev_business",
       schema: business,
       metadata: { created_at: "2026-07-01T00:00:00Z", in_use: false },
     };
     server.use(
-      http.get(SCHEMAS_URL, ({ request }) => {
-        const params = new URL(request.url).searchParams;
-        if (params.get("revisions") !== "all") return HttpResponse.json({ schemas: [newer] });
-        return HttpResponse.json({
-          schemas: params.get("object_type") === "business" ? [newer, older] : [],
-        });
-      }),
+      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [newer] })),
+      http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+        HttpResponse.json({ revisions: [newer, older] }),
+      ),
       // A search a later term replaced keeps reading, and on a busy runner can land
       // in the next test. Its answer is discarded either way.
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
   }
 
@@ -1509,7 +1533,7 @@ describe("users screen", () => {
           users: [
             {
               id: "user_1",
-              schema: "sch_business",
+              schema: "schrev_business",
               identifier: "maya@acme.com",
               identifier_property: "email",
               attributes: { email: "maya@acme.com" },
@@ -1517,15 +1541,17 @@ describe("users screen", () => {
           ],
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
     );
     await renderUsers();
 
     const table = within(await screen.findByRole("table"));
     expect(table.getByRole("columnheader", { name: "Revision" })).toBeInTheDocument();
-    expect(table.getByRole("link", { name: "sch_business" })).toHaveAttribute(
+    expect(table.getByRole("link", { name: "schrev_business" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_business"),
+      scopedPath("/schemas/revisions/schrev_business"),
     );
   });
 
@@ -1563,20 +1589,20 @@ describe("users screen", () => {
     const options = within(await screen.findByRole("listbox")).getAllByRole("option");
     expect(options.map((option) => option.getAttribute("title") ?? option.textContent)).toEqual([
       "Older revisions",
-      "sch_business_2",
-      "sch_business",
+      "schrev_business_2",
+      "schrev_business",
     ]);
     await userEvent.click(options[2]!);
     await waitFor(() =>
       expect(bodies.at(-1)).toMatchObject({
         filter: [
           { field: "schema_object_type", operation: "equals", value: "business" },
-          { field: "schema", operation: "equals", value: "sch_business" },
+          { field: "schema", operation: "equals", value: "schrev_business" },
         ],
       }),
     );
     expect(screen.getByRole("button", { name: /^Revision/ })).toHaveTextContent(
-      "Revisionsch_business",
+      "Revisionschrev_business",
     );
 
     // Clearing the revision keeps the schema, and hands focus to the button
@@ -1631,7 +1657,7 @@ describe("users screen", () => {
         expect.objectContaining({
           filter: [
             { field: "schema_object_type", operation: "equals", value: "business" },
-            { field: "schema", operation: "not_equals", value: "sch_business_2" },
+            { field: "schema", operation: "not_equals", value: "schrev_business_2" },
           ],
         }),
       ),
@@ -1650,20 +1676,29 @@ describe("users screen", () => {
     // the latest-of-type read still names it.
     const business = { ...BUSINESS_SCHEMA.schema, objectType: "business" };
     const newest = {
-      id: "sch_business_3",
+      id: "sch_lineage",
+      revision_id: "schrev_business_3",
       schema: business,
       metadata: { created_at: "2026-09-01T00:00:00Z" },
     };
     const visible = [
-      { id: "sch_business_2", schema: business, metadata: { created_at: "2026-08-01T00:00:00Z" } },
-      { id: "sch_business", schema: business, metadata: { created_at: "2026-07-01T00:00:00Z" } },
+      {
+        id: "sch_lineage",
+        revision_id: "schrev_business_2",
+        schema: business,
+        metadata: { created_at: "2026-08-01T00:00:00Z" },
+      },
+      {
+        id: "sch_lineage",
+        revision_id: "schrev_business",
+        schema: business,
+        metadata: { created_at: "2026-07-01T00:00:00Z" },
+      },
     ];
     server.use(
-      http.get(SCHEMAS_URL, ({ request }) =>
-        HttpResponse.json({
-          schemas:
-            new URL(request.url).searchParams.get("revisions") === "all" ? visible : [newest],
-        }),
+      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [newest] })),
+      http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+        HttpResponse.json({ revisions: visible }),
       ),
     );
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
@@ -1674,7 +1709,7 @@ describe("users screen", () => {
       expect.objectContaining({
         filter: [
           { field: "schema_object_type", operation: "equals", value: "business" },
-          { field: "schema", operation: "not_equals", value: "sch_business_3" },
+          { field: "schema", operation: "not_equals", value: "schrev_business_3" },
         ],
       }),
     );
@@ -1685,10 +1720,9 @@ describe("users screen", () => {
     // the list does not apply.
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
     server.use(
-      http.get(SCHEMAS_URL, ({ request }) =>
-        new URL(request.url).searchParams.get("revisions") === "all"
-          ? HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 })
-          : HttpResponse.json({ schemas: [] }),
+      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [] })),
+      http.get(`${SCHEMAS_URL}/:schemaId/revisions`, () =>
+        HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
     );
     const router = await renderUsers(`${scopedPath("/users")}&schema=business&revision=older`);
@@ -1706,11 +1740,17 @@ describe("users screen", () => {
   it("offers no older revisions on a schema with one revision", async () => {
     const business = { ...BUSINESS_SCHEMA.schema, objectType: "business" };
     const only = {
-      id: "sch_business",
+      id: "sch_lineage",
+      revision_id: "schrev_business",
       schema: business,
       metadata: { created_at: "2026-07-01T00:00:00Z" },
     };
-    server.use(http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [only] })));
+    server.use(
+      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [only] })),
+      http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+        HttpResponse.json({ revisions: [only] }),
+      ),
+    );
     recordQueries(() => HttpResponse.json({ users: [] }));
     await renderUsers(`${scopedPath("/users")}&schema=business`);
     await screen.findByRole("table");
@@ -1719,7 +1759,7 @@ describe("users screen", () => {
     await userEvent.click(await screen.findByRole("option", { name: "Revision" }));
     const listbox = within(screen.getByRole("listbox"));
     await waitFor(() => expect(listbox.getAllByRole("option")).toHaveLength(1));
-    expect(listbox.getByRole("option")).toHaveAttribute("title", "sch_business");
+    expect(listbox.getByRole("option")).toHaveAttribute("title", "schrev_business");
     expect(listbox.queryByRole("option", { name: "Older revisions" })).toBeNull();
   });
 
@@ -1750,10 +1790,14 @@ describe("users screen", () => {
 
   it("searches by identifier on the server, keeps the term in the URL, and pages with it", async () => {
     serveLineage();
-    server.use(http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)));
+    server.use(
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
+    );
     const user = (id: string) => ({
       id,
-      schema: "sch_business",
+      schema: "schrev_business",
       attributes: { email: `${id}@acme.com` },
     });
     const bodies = recordQueries((body) =>
@@ -1787,10 +1831,14 @@ describe("users screen", () => {
 
   it("keeps the search field mounted and focused through a slow search", async () => {
     serveLineage();
-    server.use(http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)));
+    server.use(
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
+    );
     const user = (id: string) => ({
       id,
-      schema: "sch_business",
+      schema: "schrev_business",
       identifier: `${id}@acme.com`,
       attributes: { email: `${id}@acme.com` },
     });
@@ -1867,12 +1915,13 @@ describe("users screen", () => {
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
     // What a search must not read again is the filter's own chrome: the
     // options, the revisions and the newest revision, all reads of the schema
-    // list. A schema read by its id is a row's columns, and with no rows here
-    // it is an earlier test's replaced search finishing late (`serveLineage`).
+    // list or a schema's revisions. A revision read by its id is a row's
+    // columns, and with no rows here it is an earlier test's replaced search
+    // finishing late (`serveLineage`).
     const schemaReads: string[] = [];
     const countSchemaReads = ({ request }: { request: Request }) => {
       const url = new URL(request.url);
-      if (/^\/api\/v1\/projects\/[^/]+\/schemas$/.test(url.pathname))
+      if (/^\/api\/v1\/projects\/[^/]+\/schemas(\/[^/]+\/revisions)?$/.test(url.pathname))
         schemaReads.push(url.pathname + url.search);
     };
     await renderUsers(`${scopedPath("/users")}&schema=business&revision=older`);
@@ -1888,7 +1937,7 @@ describe("users screen", () => {
           filter: [
             { field: "identifier", operation: "starts_with", value: "ada" },
             { field: "schema_object_type", operation: "equals", value: "business" },
-            { field: "schema", operation: "not_equals", value: "sch_business_2" },
+            { field: "schema", operation: "not_equals", value: "schrev_business_2" },
           ],
         }),
       ),
@@ -1935,7 +1984,11 @@ describe("users screen", () => {
 
   it("keeps the list and the field when a search fails, and says so", async () => {
     serveLineage();
-    server.use(http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)));
+    server.use(
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
+    );
     recordQueries((body) =>
       body.filter
         ? HttpResponse.json({ message: "The search is unavailable." }, { status: 503 })
@@ -1943,7 +1996,7 @@ describe("users screen", () => {
             users: [
               {
                 id: "user_all",
-                schema: "sch_business",
+                schema: "schrev_business",
                 identifier: "user_all@acme.com",
                 attributes: { email: "user_all@acme.com" },
               },
@@ -1977,10 +2030,14 @@ describe("users screen", () => {
 
   it("shows the answer to the latest term when an earlier search answers last", async () => {
     serveLineage();
-    server.use(http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(BUSINESS_SCHEMA)));
+    server.use(
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json(BUSINESS_SCHEMA),
+      ),
+    );
     const user = (id: string) => ({
       id,
-      schema: "sch_business",
+      schema: "schrev_business",
       identifier: `${id}@acme.com`,
       attributes: { email: `${id}@acme.com` },
     });
@@ -2134,16 +2191,16 @@ describe("users screen", () => {
       ),
     );
     const bodies = recordQueries(() => HttpResponse.json({ users: [] }));
-    await renderUsers(`${scopedPath("/users")}&schema=business&revision=sch_business`);
+    await renderUsers(`${scopedPath("/users")}&schema=business&revision=schrev_business`);
 
     await screen.findByRole("table");
     expect(bodies.at(-1)).toMatchObject({
       filter: [
         { field: "schema_object_type", operation: "equals", value: "business" },
-        { field: "schema", operation: "equals", value: "sch_business" },
+        { field: "schema", operation: "equals", value: "schrev_business" },
       ],
     });
     expect(screen.getByRole("button", { name: /^User schema/ })).toHaveTextContent("business");
-    expect(screen.getByRole("button", { name: /^Revision/ })).toHaveTextContent("sch_business");
+    expect(screen.getByRole("button", { name: /^Revision/ })).toHaveTextContent("schrev_business");
   });
 });

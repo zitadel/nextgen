@@ -887,6 +887,24 @@ func TestPatchUser(t *testing.T) {
 		assert.JSONEq(t, wantFields, string(invalid.ReqInvalid.Details.Value["details"]))
 	}
 
+	t.Run("a schema id and an object type name no revision", func(t *testing.T) {
+		t.Parallel()
+		user := createRevisionUser(t, "testpatchuser.schemaid@example.com")
+		schema, err := client.GetSchemaRevision(t.Context(), api.GetSchemaRevisionParams{ProjectID: api.ProjectID(project.ID), RevisionID: revisionV2})
+		require.NoError(t, err)
+		require.IsType(t, &api.Schema{}, schema, helpers.MustMarshal(t, schema))
+
+		for _, target := range []string{schema.(*api.Schema).ID, "patch-revisions-user"} {
+			resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
+				"schema": target,
+			}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
+			require.NoError(t, err)
+			require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), api.ErrorCode(resp.(*api.UpdateUserBadRequest).Type))
+			assert.Equal(t, revisionV1, getUser(t, user.ID).Schema)
+		}
+	})
+
 	t.Run("an older revision is validated like a newer one", func(t *testing.T) {
 		t.Parallel()
 		user := createRevisionUser(t, "testpatchuser.olderrevision@example.com")
@@ -1537,7 +1555,7 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	schema, err = client.GetMyUserSchema(t.Context(), api.GetMyUserSchemaParams{ProjectID: own})
 	require.NoError(t, err)
 	require.IsType(t, &api.SchemaHeaders{}, schema, helpers.MustMarshal(t, schema))
-	assert.Equal(t, read.(*api.User).Schema, schema.(*api.SchemaHeaders).Response.ID)
+	assert.Equal(t, read.(*api.User).Schema, schema.(*api.SchemaHeaders).Response.RevisionID)
 
 	teams, err = client.ListMyTeams(t.Context(), api.ListMyTeamsParams{ProjectID: own})
 	require.NoError(t, err)
@@ -1683,7 +1701,7 @@ func TestSelfAccessReads(t *testing.T) {
 
 		status, body = cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/schema", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
-		assert.Equal(t, me.Schema, helpers.MustUnmarshal[api.Schema](t, []byte(body)).ID)
+		assert.Equal(t, me.Schema, helpers.MustUnmarshal[api.Schema](t, []byte(body)).RevisionID)
 	})
 
 	t.Run("own teams, without a grant", func(t *testing.T) {

@@ -14,7 +14,7 @@ func TestFlowDefinition_Equal(t *testing.T) {
 
 	base := &domain.FlowDefinition{
 		ProjectID:  "prj_a",
-		ID:         "flowdef_1",
+		RevisionID: "flowdef_1",
 		Name:       "default-login",
 		UserSchema: "human-user",
 		Purposes: map[domain.FlowDefinitionPurpose]string{
@@ -32,7 +32,7 @@ func TestFlowDefinition_Equal(t *testing.T) {
 		t.Parallel()
 		other := *base
 		other.ProjectID = "prj_b"
-		other.ID = "flowdef_2"
+		other.RevisionID = "flowdef_2"
 		other.CreatedAt = time.Unix(99, 0)
 		other.UpdatedAt = time.Unix(100, 0)
 		other.SchemaVersion = "v2"
@@ -95,7 +95,7 @@ func TestBranding_Equal(t *testing.T) {
 
 	base := &domain.Branding{
 		ProjectID:      "prj_a",
-		ID:             "brnd_1",
+		RevisionID:     "brnd_1",
 		Layout:         domain.BrandingLayoutCentered,
 		LiquidTemplate: "{{ content }}",
 		LogoURL:        "https://example.com/logo.png",
@@ -115,7 +115,7 @@ func TestBranding_Equal(t *testing.T) {
 		t.Parallel()
 		other := *base
 		other.ProjectID = "prj_b"
-		other.ID = "brnd_2"
+		other.RevisionID = "brnd_2"
 		other.CreatedAt = time.Unix(99, 0)
 		assert.True(t, base.Equal(&other))
 	})

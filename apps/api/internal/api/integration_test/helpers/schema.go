@@ -83,7 +83,15 @@ func (h *Harness) EnsureSchemaValidator(t testing.TB) *domain.SchemaValidator {
 	return h.schemaValidator.value
 }
 
+// CreateUserSchema publishes schema and returns the revision id, which a user
+// is created under.
 func (h *Harness) CreateUserSchema(t testing.TB, project *domain.Project, schema string) string {
+	t.Helper()
+	return h.PublishUserSchema(t, project, schema).RevisionID
+}
+
+// PublishUserSchema publishes schema and returns the stored revision.
+func (h *Harness) PublishUserSchema(t testing.TB, project *domain.Project, schema string) *api.Schema {
 	t.Helper()
 	client, err := NewApiClient(h.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -104,7 +112,7 @@ func (h *Harness) CreateUserSchema(t testing.TB, project *domain.Project, schema
 	resp, err := client.PublishSchema(t.Context(), req, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, resp, MustMarshal(t, resp))
-	return resp.(*api.Schema).ID
+	return resp.(*api.Schema)
 }
 
 func mustParseURL(t testing.TB, s string) *url.URL {

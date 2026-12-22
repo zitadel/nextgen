@@ -16,8 +16,6 @@ import {
   type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
-  ListFlowDefinitionsRevisions,
-  ListSchemasRevisions,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryConnectionsBodyFilterItemOperation,
@@ -218,8 +216,8 @@ type BodySortField<B> = B extends { sorting?: infer S }
 
 /**
  * A structured query's filter: a field and operations its body takes. The body
- * carries every value as one free-form scalar, so `values` and `default` are
- * plain strings, and repeats of a field all apply, so none widens.
+ * carries every value as one free-form scalar, so `values` are plain
+ * strings, and repeats of a field all apply, so none widens.
  */
 type QueryFilter<B> = FilterField & {
   readonly field: BodyFilterField<B>;
@@ -232,10 +230,10 @@ type ParamValue<V> = NonNullable<V> extends readonly (infer E)[] ? E : NonNullab
 
 /**
  * A `GET` list's filter: a query parameter, which carries a value as it is and
- * so filters only by `equals`, and whose `values` and `default` are of the type
- * it takes; or a range, sent as one parameter per operation, which only
- * `range()` makes. A parameter that takes a list widens with each repeat, so
- * it says so, and one that takes a single value cannot.
+ * so filters only by `equals`, and whose `values` are of the type it takes; or
+ * a range, sent as one parameter per operation, which only `range()` makes. A
+ * parameter that takes a list widens with each repeat, so it says so, and one
+ * that takes a single value cannot.
  */
 type GetFilter<B> =
   | {
@@ -244,7 +242,6 @@ type GetFilter<B> =
         readonly operations: readonly "equals"[];
         readonly params?: undefined;
         readonly values?: readonly (ParamValue<B[K]> & string)[];
-        readonly default?: ParamValue<B[K]> & string;
       } & (NonNullable<B[K]> extends readonly unknown[]
           ? { readonly combine: "or" }
           : { readonly combine?: undefined });
@@ -492,12 +489,10 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * A schema, a flow definition and a policy are addressed by a name as well as
  * by an id (object type, flow name, policy name), so their argument is named for
  * the thing rather than for one of its spellings: the policy name is what a
- * policy's file is named after and what a developer knows it by. Editing a
- * schema mints a new revision rather than changing the old one, and publishing
- * a flow under an existing name mints a new row, so their unfiltered lists are
- * histories of the same objects. Someone typing `schema list` means "what
- * schemas do I have", which is one row each, so `revisions` defaults to the
- * latest (the console made the same choice).
+ * policy's file is named after and what a developer knows it by. Each keeps its
+ * id across revisions, and its list and `get` answer it at its newest revision;
+ * the revision routes are not modelled, for the reason `connection` gives. A
+ * project has one branding.
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
@@ -1016,10 +1011,10 @@ const PROJECT_RESOURCES = {
     singular: "schema",
     idField: "id",
     idArg: "schema",
-    idDescription: "object type (current revision) or revision id",
-    columns: ["id", "schema.objectType", "schema.kind", "metadata.created_at"],
+    idDescription: "schema id or object type (newest revision), or revision id",
+    columns: ["id", "revision_id", "schema.objectType", "schema.kind", "metadata.created_at"],
     heading: "schema.objectType",
-    detail: ["id", "schema.objectType", "schema.kind", "metadata.created_at"],
+    detail: ["id", "revision_id", "schema.objectType", "schema.kind", "metadata.created_at"],
     list: list({
       item: ListSchemasResponse.shape.schemas.element,
       filters: [
@@ -1030,12 +1025,6 @@ const PROJECT_RESOURCES = {
         {
           field: "kind",
           operations: ["equals"],
-        },
-        {
-          field: "revisions",
-          operations: ["equals"],
-          values: Object.values(ListSchemasRevisions),
-          default: ListSchemasRevisions.latest,
         },
       ],
       call: ({ client, projectId }: Platform, params: Query<"listSchemas">) => {
@@ -1102,10 +1091,10 @@ const PROJECT_RESOURCES = {
     plural: "flow definitions",
     idField: "id",
     idArg: "flow",
-    idDescription: "flow name (newest revision) or revision id",
-    columns: ["id", "flow_definition.name", "created_at"],
+    idDescription: "flow definition id or flow name (newest revision)",
+    columns: ["id", "revision_id", "flow_definition.name", "created_at"],
     heading: "flow_definition.name",
-    detail: ["id", "flow_definition.name", "created_at", "updated_at"],
+    detail: ["id", "revision_id", "flow_definition.name", "created_at", "updated_at"],
     list: list({
       item: ListFlowDefinitionsResponse.shape.flow_definitions.element,
       filters: [
@@ -1116,12 +1105,6 @@ const PROJECT_RESOURCES = {
         {
           field: "purpose",
           operations: ["equals"],
-        },
-        {
-          field: "revisions",
-          operations: ["equals"],
-          values: Object.values(ListFlowDefinitionsRevisions),
-          default: ListFlowDefinitionsRevisions.latest,
         },
       ],
       call: ({ client, projectId }: Platform, params: Query<"listFlowDefinitions">) => {
@@ -1147,12 +1130,12 @@ const PROJECT_RESOURCES = {
   branding: resource({
     group: CommandGroups.signIn,
     groupOrder: 4,
-    singular: "branding revision",
-    plural: "branding revisions",
+    singular: "branding",
+    plural: "branding",
     idField: "id",
-    columns: ["id", "created_at"],
+    columns: ["id", "revision_id", "created_at"],
     heading: "id",
-    detail: ["id", "created_at"],
+    detail: ["id", "revision_id", "created_at"],
     list: list({
       item: ListBrandingResponse.shape.branding.element,
       call: ({ client, projectId }: Platform, params: Query<"listBranding">) => {

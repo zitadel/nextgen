@@ -66,7 +66,7 @@ func TestManagementAuthz(t *testing.T) {
 		schemaJSON, err := json.Marshal(schemaObj)
 		require.NoError(t, err)
 
-		realSchemaID := harness.CreateUserSchema(t, victim, string(schemaJSON))
+		realSchemaID := harness.PublishUserSchema(t, victim, string(schemaJSON)).ID
 		require.True(t, strings.HasPrefix(realSchemaID, "sch_"), "want managed sch_* id, got %q", realSchemaID)
 
 		apiSchema := api.UserSchema{}
@@ -447,8 +447,8 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 		require.IsType(t, &api.BrandingRevisionResponse{}, resp, helpers.MustMarshal(t, resp))
 		return resp.(*api.BrandingRevisionResponse).ID
 	}
+	// A project has one branding, so only the out-of-team flow is hidden.
 	brandIn := createBranding(t)
-	brandOut := createBranding(t)
 
 	schemaURI := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 	createFlow := func(t *testing.T, name, purpose string) string {
@@ -493,7 +493,6 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 		require.NoError(t, stmts.UpsertResourceScope(t.Context(), scope))
 	}
 	stampRSITeam(t, brandIn, team.ID)
-	stampRSITeam(t, brandOut, other.ID)
 	stampRSITeam(t, flowIn, team.ID)
 	stampRSITeam(t, flowOut, other.ID)
 

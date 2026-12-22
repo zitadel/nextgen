@@ -12,54 +12,55 @@ import (
 )
 
 const (
-	createJSONSchemaStmt = `INSERT INTO json_schemas (project_id, url, object_type, kind, payload, created_at)
-VALUES (?, ?, ?, ?, ?, ?) RETURNING project_id, url, object_type, kind, created_at, payload`
+	// createJSONSchemaStmt takes the schema of the object type, or starts it;
+	// see the postgres peer.
+	createJSONSchemaStmt = `INSERT INTO json_schemas (project_id, id, object_type, created_at)` +
+		` VALUES (?, ?, ?, ?) ON CONFLICT (project_id, object_type) WHERE object_type IS NOT NULL` +
+		` DO UPDATE SET object_type = excluded.object_type RETURNING id`
 
-	deleteByIDJSONSchemaStmt = `DELETE FROM json_schemas WHERE project_id = ? AND url = ? RETURNING project_id, url, object_type, kind, created_at, payload`
+	createJSONSchemaRevisionStmt = `INSERT INTO json_schema_revisions (project_id, id, schema_id, kind, payload, created_at)` +
+		` VALUES (?, ?, ?, ?, ?, ?)`
 
-	// newestJSONSchemaByObjectTypeStmt is one descent of the object type
-	// revision index.
-	newestJSONSchemaByObjectTypeStmt = jsonSchemaQuery + ` WHERE project_id = ? AND object_type = ? ORDER BY created_at DESC LIMIT 1`
+	deleteJSONSchemaStmt = `DELETE FROM json_schemas WHERE project_id = ? AND id = ?`
 
-	jsonSchemaQuery = `SELECT project_id, url, object_type, kind, created_at, payload FROM json_schemas`
+	deleteJSONSchemaRevisionStmt = `DELETE FROM json_schema_revisions WHERE project_id = ? AND id = ?`
 
-	listUserSchemaRevisionURLsStmt = `SELECT r.url
-FROM json_schemas target
-JOIN json_schemas r
+	jsonSchemaColumns = `SELECT s.project_id, r.id, s.id, s.object_type, r.kind, r.created_at, r.payload`
+
+	jsonSchemaTables = `
+FROM json_schemas s
+JOIN json_schema_revisions r
+  ON r.project_id = s.project_id AND r.schema_id = s.id`
+
+	jsonSchemaQuery = jsonSchemaColumns + jsonSchemaTables
+
+	jsonSchemaRevisionStmt = jsonSchemaQuery + ` WHERE s.project_id = ? AND r.id = ?`
+
+	// newestJSONSchemaStmt is one descent of the revision index.
+	newestJSONSchemaStmt = jsonSchemaQuery + ` WHERE s.project_id = ? AND s.id = ? ORDER BY r.created_at DESC LIMIT 1`
+
+	listUserSchemaRevisionIDsStmt = `SELECT r.id
+FROM json_schema_revisions target
+JOIN json_schema_revisions r
   ON r.project_id = target.project_id
  AND r.kind = 'user-schema'
- AND r.object_type = target.object_type
+ AND r.schema_id = target.schema_id
 WHERE target.project_id = ?
-  AND target.url = ?
-  AND target.object_type IS NOT NULL
-ORDER BY r.created_at, r.url`
+  AND target.id = ?
+ORDER BY r.created_at, r.id`
 
 	// jsonSchemaInUseQuery is jsonSchemaQuery plus whether any user is on the
 	// row's revision. See the postgres peer.
-	jsonSchemaInUseQuery = `SELECT project_id, url, object_type, kind, created_at, payload,` +
-		` EXISTS (SELECT 1 FROM users u WHERE u.project_id = json_schemas.project_id AND u.schema_url = json_schemas.url)` +
-		` FROM json_schemas`
+	jsonSchemaInUseQuery = jsonSchemaColumns +
+		`, EXISTS (SELECT 1 FROM users u WHERE u.project_id = r.project_id AND u.schema_url = r.id)` +
+		jsonSchemaTables
 
-	// latestRevisionPerObjectType keeps only the newest revision of each
-	// object_type. It is an anti-join rather than `created_at = (SELECT MAX(…))`
-	// because the correlation on a NULL object_type is NULL either way: MAX then
-	// yields NULL and the row is filtered out, while NOT EXISTS passes it
-	// through, which is what a row that is a revision of nothing deserves.
-	//
-	// The uniqueness of (project_id, object_type, created_at) makes created_at a
-	// total order within an object_type, so no tiebreak belongs in here.
-	//
-	// The sub-query deliberately carries no authz predicate, so "newest" is the
-	// newest revision that exists rather than the newest the caller may read: a
-	// caller granted only a superseded revision sees it under revisions=all and
-	// sees nothing for that object type under revisions=latest. Which revision
-	// is current is a property of the object type, not of the reader, and
-	// returning a replaced revision as the current one would have callers write
-	// against a schema their peers have already moved off.
-	latestRevisionPerObjectType = `NOT EXISTS (SELECT 1 FROM json_schemas AS newer` +
-		` WHERE newer.project_id = json_schemas.project_id` +
-		` AND newer.object_type = json_schemas.object_type` +
-		` AND newer.created_at > json_schemas.created_at)`
+	// latestJSONSchemaRevision keeps only the newest revision of each schema; see the
+	// postgres peer.
+	latestJSONSchemaRevision = `NOT EXISTS (SELECT 1 FROM json_schema_revisions AS newer` +
+		` WHERE newer.project_id = r.project_id` +
+		` AND newer.schema_id = r.schema_id` +
+		` AND newer.created_at > r.created_at)`
 )
 
 type jsonSchemaStatements struct{ statement }
@@ -70,29 +71,36 @@ func newJSONSchemaStatements(client queryExecutor) jsonSchemaStatements {
 
 // CreateJSONSchema implements [service.JSONSchemaStatements].
 func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *domain.JSONSchema) error {
-	if err := ensureManagedID(&schema.URL, domain.PrefixJSONSchema); err != nil {
+	if err := ensureManagedID(&schema.RevisionID, domain.PrefixJSONSchemaRevision); err != nil {
 		return err
 	}
-	now := nowUnixNano()
+	id := schema.ID
+	if err := ensureManagedID(&id, domain.PrefixJSONSchema); err != nil {
+		return err
+	}
 	payload := string(schema.Schema)
 	if payload == "" {
 		payload = "{}"
 	}
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
-		row := tx.QueryRow(ctx, createJSONSchemaStmt,
-			schema.ProjectID, schema.URL, schema.ObjectType, schema.Kind.String(), payload, now,
-		)
-		scanned, err := scanJSONSchemaRow(row)
-		if err != nil {
+		// Stamped inside the transaction; see CreateFlowDefinition.
+		now := nowUnixNano()
+		if err := tx.QueryRow(ctx, createJSONSchemaStmt, schema.ProjectID, id, schema.ObjectType, now).Scan(&schema.ID); err != nil {
 			return wrapError(err)
 		}
-		*schema = *scanned
+		if _, err := tx.Exec(ctx, createJSONSchemaRevisionStmt,
+			schema.ProjectID, schema.RevisionID, schema.ID, schema.Kind.String(), payload, now,
+		); err != nil {
+			return wrapError(err)
+		}
+		schema.CreatedAt = timeFromUnixNano(now)
+		schema.Schema = []byte(payload)
 		rsi := newResourceScopeStatements(tx)
-		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.URL)); err != nil {
+		if err := rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSchema, schema.ProjectID, schema.ID)); err != nil {
 			return err
 		}
-		// The new revision is the newest of its object type, so search answers
-		// with it.
+		// The new revision is the newest of its schema, so search answers with
+		// it.
 		if entry, ok := domain.SchemaSearchEntry(schema); ok {
 			return writeSearchEntry(ctx, tx, entry)
 		}
@@ -100,52 +108,51 @@ func (js jsonSchemaStatements) CreateJSONSchema(ctx context.Context, schema *dom
 	})
 }
 
-// DeleteJSONSchemaByID implements [service.JSONSchemaStatements].
-func (js jsonSchemaStatements) DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error {
+// DeleteJSONSchemaRevision implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) DeleteJSONSchemaRevision(ctx context.Context, projectID, revisionID string) error {
 	return withTransaction(ctx, js.client, func(ctx context.Context, tx queryExecutor) error {
-		deleted, err := scanJSONSchemaRow(tx.QueryRow(ctx, deleteByIDJSONSchemaStmt, projectID, schemaID))
+		deleted, err := scanJSONSchemaRow(tx.QueryRow(ctx, jsonSchemaRevisionStmt, projectID, revisionID))
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
 			return wrapError(err)
 		}
-		rsi := newResourceScopeStatements(tx)
-		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSchema, projectID, schemaID); err != nil {
-			return err
+		if _, err := tx.Exec(ctx, deleteJSONSchemaRevisionStmt, projectID, revisionID); err != nil {
+			return wrapError(err)
 		}
-		return js.replaceSearchEntry(ctx, tx, deleted)
-	})
-}
-
-// replaceSearchEntry points the search entry of a deleted schema's object type
-// at the newest revision left, or removes it when none is.
-func (js jsonSchemaStatements) replaceSearchEntry(ctx context.Context, tx queryExecutor, deleted *domain.JSONSchema) error {
-	entry, ok := domain.SchemaSearchEntry(deleted)
-	if !ok {
-		return nil
-	}
-	if deleted.ObjectType != nil {
-		newest, err := scanJSONSchemaRow(tx.QueryRow(ctx, newestJSONSchemaByObjectTypeStmt, deleted.ProjectID, *deleted.ObjectType))
+		newest, err := scanJSONSchemaRow(tx.QueryRow(ctx, newestJSONSchemaStmt, projectID, deleted.ID))
 		switch {
 		case err == nil:
+			// The search entry follows the newest revision left.
 			if next, ok := domain.SchemaSearchEntry(newest); ok {
 				return writeSearchEntry(ctx, tx, next)
 			}
+			return nil
 		case !errors.Is(err, sql.ErrNoRows):
 			return wrapError(err)
 		}
-	}
-	return deleteSearchEntry(ctx, tx, entry.ProjectID, entry.Kind, entry.Key)
+		if _, err := tx.Exec(ctx, deleteJSONSchemaStmt, projectID, deleted.ID); err != nil {
+			return wrapError(err)
+		}
+		rsi := newResourceScopeStatements(tx)
+		if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSchema, projectID, deleted.ID); err != nil {
+			return err
+		}
+		if entry, ok := domain.SchemaSearchEntry(deleted); ok {
+			return deleteSearchEntry(ctx, tx, entry.ProjectID, entry.Kind, entry.Key)
+		}
+		return nil
+	})
 }
 
-// GetJSONSchemaByID implements [service.JSONSchemaStatements].
-func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+// GetJSONSchemaRevision implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) GetJSONSchemaRevision(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, jsonSchemaQuery, &database.ListOptions[domain.JSONSchemaField]{
 		Filter: database.And(
 			database.Equal(database.Col(domain.JSONSchemaFieldProjectID), projectID),
-			database.Equal(database.Col(domain.JSONSchemaFieldURL), schemaID),
+			database.Equal(database.Col(domain.JSONSchemaFieldRevisionID), schemaID),
 		),
 	}, jsonSchemaSchema); err != nil {
 		return nil, err
@@ -162,9 +169,18 @@ func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID,
 	return schema, nil
 }
 
-// ListUserSchemaRevisionURLs implements [service.JSONSchemaStatements].
-func (js jsonSchemaStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
-	rows, err := js.client.Query(ctx, listUserSchemaRevisionURLsStmt, projectID, schemaID)
+// GetJSONSchema implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) GetJSONSchema(ctx context.Context, projectID, id string) (*domain.JSONSchema, error) {
+	schema, err := scanJSONSchemaRow(js.client.QueryRow(ctx, newestJSONSchemaStmt, projectID, id))
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return schema, nil
+}
+
+// ListUserSchemaRevisionIDs implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) ListUserSchemaRevisionIDs(ctx context.Context, projectID, revisionID string) ([]string, error) {
+	rows, err := js.client.Query(ctx, listUserSchemaRevisionIDsStmt, projectID, revisionID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -191,8 +207,8 @@ func (js jsonSchemaStatements) ListJSONSchemas(ctx context.Context, filter *data
 	schemas, nextCursor, err := pagination.Page(filter.Pagination, jsonSchemaSchema, func(limit uint32) ([]*domain.JSONSchema, error) {
 		filter := filter.WithLimit(limit)
 		var conjuncts []string
-		if opts.LatestRevisionPerObjectType {
-			conjuncts = append(conjuncts, latestRevisionPerObjectType)
+		if opts.LatestRevision {
+			conjuncts = append(conjuncts, latestJSONSchemaRevision)
 		}
 
 		query := jsonSchemaQuery
@@ -201,7 +217,7 @@ func (js jsonSchemaStatements) ListJSONSchemas(ctx context.Context, filter *data
 		}
 
 		var compiler statementCompiler
-		if err := compileList(ctx, &compiler, query, filter, jsonSchemaSchema, "json_schemas", "url", conjuncts...); err != nil {
+		if err := compileList(ctx, &compiler, query, filter, jsonSchemaSchema, "s", "id", conjuncts...); err != nil {
 			return nil, err
 		}
 		rows, err := js.client.Query(ctx, compiler.String(), compiler.args...)
@@ -229,7 +245,7 @@ func scanJSONSchemaRow(row *sql.Row) (*domain.JSONSchema, error) {
 		createdNano int64
 		payloadStr  sql.NullString
 	)
-	if err := row.Scan(&schema.ProjectID, &schema.URL, &objectType, &kind, &createdNano, &payloadStr); err != nil {
+	if err := row.Scan(&schema.ProjectID, &schema.RevisionID, &schema.ID, &objectType, &kind, &createdNano, &payloadStr); err != nil {
 		return nil, err
 	}
 	parsedKind, err := domain.JSONSchemaKindString(kind)
@@ -257,7 +273,7 @@ func jsonSchemaScanner(withInUse bool) func(rows *sql.Rows) (*domain.JSONSchema,
 			createdNano int64
 			payloadStr  sql.NullString
 		)
-		dest := []any{&schema.ProjectID, &schema.URL, &objectType, &kind, &createdNano, &payloadStr}
+		dest := []any{&schema.ProjectID, &schema.RevisionID, &schema.ID, &objectType, &kind, &createdNano, &payloadStr}
 		if withInUse {
 			schema.InUse = new(bool)
 			dest = append(dest, schema.InUse)
@@ -284,28 +300,33 @@ var _ service.JSONSchemaStatements = (*jsonSchemaStatements)(nil)
 
 var jsonSchemaSchema = database.NewSchema(map[domain.JSONSchemaField]database.FieldBinding[domain.JSONSchema]{
 	domain.JSONSchemaFieldProjectID: {
-		SQLName:  "project_id",
+		SQLName:  "s.project_id",
 		Accessor: func(s *domain.JSONSchema) any { return s.ProjectID },
 		Coerce:   database.CoerceString,
 	},
-	domain.JSONSchemaFieldURL: {
-		SQLName:  "url",
-		Accessor: func(s *domain.JSONSchema) any { return s.URL },
+	domain.JSONSchemaFieldRevisionID: {
+		SQLName:  "r.id",
+		Accessor: func(s *domain.JSONSchema) any { return s.RevisionID },
+		Coerce:   database.CoerceString,
+	},
+	domain.JSONSchemaFieldID: {
+		SQLName:  "s.id",
+		Accessor: func(s *domain.JSONSchema) any { return s.ID },
 		Coerce:   database.CoerceString,
 	},
 	domain.JSONSchemaFieldObjectType: {
-		SQLName:  "object_type",
+		SQLName:  "s.object_type",
 		Accessor: func(s *domain.JSONSchema) any { return database.NullableValue(s.ObjectType) },
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},
 	domain.JSONSchemaFieldCreatedAt: {
-		SQLName:  "created_at",
+		SQLName:  "r.created_at",
 		Accessor: func(s *domain.JSONSchema) any { return s.CreatedAt },
 		Coerce:   database.CoerceTime,
 	},
 	domain.JSONSchemaFieldKind: {
-		SQLName:  "kind",
+		SQLName:  "r.kind",
 		Accessor: func(s *domain.JSONSchema) any { return s.Kind.String() },
 		Coerce:   database.CoerceString,
 	},

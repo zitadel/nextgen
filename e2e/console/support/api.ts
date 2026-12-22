@@ -107,7 +107,7 @@ type SchemaDocument = Awaited<ReturnType<ConnectedZitadel["api"]["getSchema"]>>[
 export async function createSchemaFromSeed(
   zitadel: ConnectedZitadel,
   overrides: Record<string, unknown> | ((template: SchemaDocument) => Record<string, unknown>) = {},
-): Promise<{ id: string }> {
+): Promise<{ id: string; revision_id: string }> {
   const { projectId, schemaId } = zitadel.handle;
   const { schema: template } = await zitadel.api.getSchema(projectId, schemaId);
   const extra = typeof overrides === "function" ? overrides(template) : overrides;
@@ -148,17 +148,20 @@ export async function createRelease(
 ): Promise<{ id: string; message: string; handles: string[] }> {
   const projectId = zitadel.handle.projectId;
   const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId)),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId)),
   ]);
   const release = await withErrorBody(
     zitadel.api.createRelease(projectId, {
       message,
       pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...schemas.schemas.map((schema) => ({
+          kind: "schema" as const,
+          revision_id: schema.revision_id,
+        })),
         ...flows.flow_definitions.map((flow) => ({
           kind: "flow_definition" as const,
-          revision_id: flow.id,
+          revision_id: flow.revision_id,
         })),
       ],
     }),
@@ -212,8 +215,8 @@ export async function createDistinctRelease(
 ): Promise<{ id: string; message: string }> {
   const projectId = zitadel.handle.projectId;
   const [schemas, flows, branding] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId)),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId)),
     withErrorBody(
       zitadel.api.publishBranding(projectId, {
         liquid_template: `<zl-page-shell>${message} {% mandatory_gates %}</zl-page-shell>`,
@@ -224,12 +227,15 @@ export async function createDistinctRelease(
     zitadel.api.createRelease(projectId, {
       message,
       pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...schemas.schemas.map((schema) => ({
+          kind: "schema" as const,
+          revision_id: schema.revision_id,
+        })),
         ...flows.flow_definitions.map((flow) => ({
           kind: "flow_definition" as const,
-          revision_id: flow.id,
+          revision_id: flow.revision_id,
         })),
-        { kind: "branding" as const, revision_id: branding.id },
+        { kind: "branding" as const, revision_id: branding.revision_id },
       ],
     }),
   );
@@ -252,17 +258,20 @@ export async function createOAuthRelease(
   const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
   if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
   const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId)),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId)),
   ]);
   const release = await withErrorBody(
     zitadel.api.createRelease(projectId, {
       message,
       pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...schemas.schemas.map((schema) => ({
+          kind: "schema" as const,
+          revision_id: schema.revision_id,
+        })),
         ...flows.flow_definitions.map((flow) => ({
           kind: "flow_definition" as const,
-          revision_id: flow.id,
+          revision_id: flow.revision_id,
         })),
         { kind: "oauth" as const, revision_id: oauth.revision_id },
       ],

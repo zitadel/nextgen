@@ -103,7 +103,7 @@ describe("landing routes", () => {
       ),
       // The link's own screen, once it is reached.
       http.get("http://localhost/api/v1/projects/:projectId/users/usr_1", () =>
-        HttpResponse.json({ id: "usr_1", schema: "sch_1", attributes: {}, metadata: {} }),
+        HttpResponse.json({ id: "usr_1", schema: "schrev_1", attributes: {}, metadata: {} }),
       ),
       http.get("http://localhost/api/v1/projects/:projectId/users/usr_1/passkeys", () =>
         HttpResponse.json({ passkeys: [] }),
@@ -114,8 +114,13 @@ describe("landing routes", () => {
       http.get("http://localhost/api/v1/projects/:projectId/users/usr_1/password", () =>
         HttpResponse.json({}),
       ),
-      http.get("http://localhost/api/v1/projects/:projectId/schemas/sch_1", () =>
-        HttpResponse.json({ id: "sch_1", schema: { properties: {} }, metadata: {} }),
+      http.get("http://localhost/api/v1/projects/:projectId/schemas/revisions/schrev_1", () =>
+        HttpResponse.json({
+          id: "sch_1",
+          revision_id: "schrev_1",
+          schema: { properties: {} },
+          metadata: {},
+        }),
       ),
     );
     const router = await renderAt("/users/usr_1");

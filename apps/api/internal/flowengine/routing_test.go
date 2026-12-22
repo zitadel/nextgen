@@ -125,7 +125,7 @@ func passkeyIdentifierDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-identifier",
+		RevisionID: "def-passkey-identifier",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin:    "identifier",
@@ -227,7 +227,7 @@ func loginNoUserNotFoundDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-login-no-unf",
+		RevisionID: "def-login-no-unf",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "credentials",
@@ -481,7 +481,7 @@ func combinedSigninSignupDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-combined",
+		RevisionID: "def-combined",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin:    "identify",
@@ -531,7 +531,7 @@ func recoveryDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-recovery",
+		RevisionID: "def-recovery",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRecovery: "identify",
@@ -889,7 +889,7 @@ func TestFlowStateMachine_Process_NavigateSkipsValidation(t *testing.T) {
 	show := domain.FlowStepCompleteShow
 	def := &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-navigate",
+		RevisionID: "def-navigate",
 		UserSchema: defaultSchemaURL,
 		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "enter"},
 		Steps: []domain.FlowDefinitionStep{

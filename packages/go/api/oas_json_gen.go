@@ -93784,6 +93784,22 @@ func (s GetBrandingRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case BrndPermissionDeniedGetBrandingRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("brnd.permission_denied")
+		{
+			s := s.BrndPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -93816,6 +93832,9 @@ func (s *GetBrandingRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetBrandingRevisionForbidden
 					found = true
+				case "brnd.permission_denied":
+					s.Type = BrndPermissionDeniedGetBrandingRevisionForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -93836,6 +93855,10 @@ func (s *GetBrandingRevisionForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientGetBrandingRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case BrndPermissionDeniedGetBrandingRevisionForbidden:
+		if err := s.BrndPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -95631,6 +95654,22 @@ func (s GetFlowDefinitionRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("flowdef.permission_denied")
+		{
+			s := s.FlowdefPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -95663,6 +95702,9 @@ func (s *GetFlowDefinitionRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetFlowDefinitionRevisionForbidden
 					found = true
+				case "flowdef.permission_denied":
+					s.Type = FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -95683,6 +95725,10 @@ func (s *GetFlowDefinitionRevisionForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientGetFlowDefinitionRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefPermissionDeniedGetFlowDefinitionRevisionForbidden:
+		if err := s.FlowdefPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -99899,6 +99945,22 @@ func (s GetSchemaRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchPermissionDeniedGetSchemaRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("sch.permission_denied")
+		{
+			s := s.SchPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -99931,6 +99993,9 @@ func (s *GetSchemaRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetSchemaRevisionForbidden
 					found = true
+				case "sch.permission_denied":
+					s.Type = SchPermissionDeniedGetSchemaRevisionForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -99951,6 +100016,10 @@ func (s *GetSchemaRevisionForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientGetSchemaRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case SchPermissionDeniedGetSchemaRevisionForbidden:
+		if err := s.SchPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -111053,6 +111122,22 @@ func (s ListBrandingRevisionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case BrndPermissionDeniedListBrandingRevisionsForbidden:
+		e.FieldStart("code")
+		e.Str("brnd.permission_denied")
+		{
+			s := s.BrndPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -111085,6 +111170,9 @@ func (s *ListBrandingRevisionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListBrandingRevisionsForbidden
 					found = true
+				case "brnd.permission_denied":
+					s.Type = BrndPermissionDeniedListBrandingRevisionsForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -111105,6 +111193,10 @@ func (s *ListBrandingRevisionsForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientListBrandingRevisionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case BrndPermissionDeniedListBrandingRevisionsForbidden:
+		if err := s.BrndPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -112868,6 +112960,22 @@ func (s ListFlowDefinitionRevisionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden:
+		e.FieldStart("code")
+		e.Str("flowdef.permission_denied")
+		{
+			s := s.FlowdefPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -112900,6 +113008,9 @@ func (s *ListFlowDefinitionRevisionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListFlowDefinitionRevisionsForbidden
 					found = true
+				case "flowdef.permission_denied":
+					s.Type = FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -112920,6 +113031,10 @@ func (s *ListFlowDefinitionRevisionsForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientListFlowDefinitionRevisionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefPermissionDeniedListFlowDefinitionRevisionsForbidden:
+		if err := s.FlowdefPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -117990,6 +118105,22 @@ func (s ListSchemaRevisionsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchPermissionDeniedListSchemaRevisionsForbidden:
+		e.FieldStart("code")
+		e.Str("sch.permission_denied")
+		{
+			s := s.SchPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -118022,6 +118153,9 @@ func (s *ListSchemaRevisionsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListSchemaRevisionsForbidden
 					found = true
+				case "sch.permission_denied":
+					s.Type = SchPermissionDeniedListSchemaRevisionsForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -118042,6 +118176,10 @@ func (s *ListSchemaRevisionsForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthScopeInsufficientListSchemaRevisionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case SchPermissionDeniedListSchemaRevisionsForbidden:
+		if err := s.SchPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:

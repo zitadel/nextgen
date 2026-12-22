@@ -105,14 +105,14 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 	pointers := fixture.pointers()
 	pinned := map[string]bool{fixture.flowdefID: true}
 	for _, definition := range listResp.(*api.FlowDefinitionListResponse).FlowDefinitions {
-		if pinned[definition.ID] {
+		if pinned[definition.RevisionID] {
 			continue
 		}
 		pointers = append(pointers, api.CreateReleasePointer{
 			Kind:       api.ReleasePointerKindFlowDefinition,
-			RevisionID: definition.ID,
+			RevisionID: definition.RevisionID,
 		})
-		pinned[definition.ID] = true
+		pinned[definition.RevisionID] = true
 	}
 	created := fixture.create(t, &api.CreateReleaseRequest{Pointers: pointers})
 	deployed := fixture.deploy(t, releaseID(t, created))

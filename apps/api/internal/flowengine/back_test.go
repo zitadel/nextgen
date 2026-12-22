@@ -21,7 +21,7 @@ func navigateOnlyDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-back-nav",
+		RevisionID: "def-back-nav",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "step1",
@@ -271,7 +271,7 @@ func navigateThreeStepDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-back-nav-3",
+		RevisionID: "def-back-nav-3",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "step1",
@@ -531,7 +531,7 @@ func verificationChainDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-verification-chain",
+		RevisionID: "def-verification-chain",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeLogin: "identifier",

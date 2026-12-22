@@ -197,26 +197,7 @@ export abstract class ListOperation<Ctx> extends ResourceCommand {
         : {};
     };
 
-    const given = flags.filter ?? [];
-    /**
-     * A field that declares a default contributes it only when the caller did
-     * not name that field, so naming it always wins.
-     */
-    const defaults = (spec.filters ?? []).flatMap((field) => {
-      return field.default !== undefined &&
-        !given.some((one) => {
-          return one.field.field === field.field;
-        })
-        ? [
-            {
-              field,
-              operation: "equals",
-              value: field.default,
-            },
-          ]
-        : [];
-    });
-    const parsed = [...given, ...defaults];
+    const parsed = flags.filter ?? [];
     const sorting = flags.sort && {
       field: flags.sort.field,
       direction: flags.sort.direction,

@@ -366,7 +366,7 @@ func emitSchemaCreated(ctx context.Context, stmts EventStatements, schema *domai
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  schema.ProjectID,
 		EntityType: "json_schema",
-		EntityID:   schema.URL,
+		EntityID:   schema.ID,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(schema),
 	})
 }

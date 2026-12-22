@@ -143,7 +143,7 @@ export async function columnsForUsers(
       const held = known.get(id);
       if (held) return held;
       try {
-        return (await api.getSchema(projectId, id)).schema as UserSchema;
+        return (await api.getSchemaRevision(projectId, id)).schema as UserSchema;
       } catch {
         // One unreadable schema costs its titles and labels, not the screen.
         // Its users still render from the fallback below.
@@ -172,8 +172,8 @@ export async function fetchUserDetail(userId: string, projectId: string) {
   const readingSchema = schemaId
     ? api
         // Schema ids are unique per project only, so name the selected one.
-        .getSchema(projectId, schemaId)
-        .then((value) => ({ id: value.id, schema: value.schema as UserSchema }))
+        .getSchemaRevision(projectId, schemaId)
+        .then((value) => ({ id: value.revision_id, schema: value.schema as UserSchema }))
         .catch(() => undefined)
     : Promise.resolve(undefined);
   const objectTypeOf = (read: Awaited<typeof readingSchema>) =>

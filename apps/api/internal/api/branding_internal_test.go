@@ -16,10 +16,10 @@ import (
 // is one a client can read back exactly as it published it.
 func TestBrandingAppearanceRoundTrip(t *testing.T) {
 	in := &domain.Branding{
-		ProjectID: "proj_a",
-		ID:        "brnd_a",
-		Layout:    domain.BrandingLayoutCentered,
-		LogoURL:   "https://cdn.example.com/logo.svg",
+		ProjectID:  "proj_a",
+		RevisionID: "brnd_a",
+		Layout:     domain.BrandingLayoutCentered,
+		LogoURL:    "https://cdn.example.com/logo.svg",
 		Theme: domain.BrandingTheme{
 			Mode:  domain.BrandingThemeAuto,
 			Light: &domain.BrandingThemeSide{LogoURL: "https://cdn.example.com/on-light.svg"},

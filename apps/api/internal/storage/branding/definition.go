@@ -42,7 +42,7 @@ func Marshal(b *domain.Branding) ([]byte, error) {
 // ToDomain converts scanned row columns plus the definition JSON payload into
 // a domain.Branding. Revisions published before a field existed simply carry
 // its zero value, which is the same thing as "use the maintained default".
-func ToDomain(projectID, id string, createdAt time.Time, definition []byte) (*domain.Branding, error) {
+func ToDomain(projectID, id, revisionID string, createdAt time.Time, definition []byte) (*domain.Branding, error) {
 	var def Definition
 	if len(definition) > 0 {
 		if err := json.Unmarshal(definition, &def); err != nil {
@@ -52,6 +52,7 @@ func ToDomain(projectID, id string, createdAt time.Time, definition []byte) (*do
 	return &domain.Branding{
 		ProjectID:      projectID,
 		ID:             id,
+		RevisionID:     revisionID,
 		Layout:         def.Layout,
 		LiquidTemplate: def.LiquidTemplate,
 		LogoURL:        def.LogoURL,

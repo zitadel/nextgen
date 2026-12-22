@@ -24,6 +24,7 @@ type dialectOpener struct {
 	hardDeleteTeam         func(ctx context.Context, pool dbtest.Pool, projectID, teamID string) error
 	insertJSONSchemaAt     func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error
 	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error
+	insertBrandingAt       func(ctx context.Context, pool dbtest.Pool, projectID, id string, createdAt time.Time) error
 	insertUserPasswordAt   func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error
 	reactivateUser         func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error
 	setCatalogStatus       func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error
@@ -42,6 +43,7 @@ func registerDialect(
 	hardDeleteTeam func(ctx context.Context, pool dbtest.Pool, projectID, teamID string) error,
 	insertJSONSchemaAt func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error,
 	insertFlowDefinitionAt func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error,
+	insertBrandingAt func(ctx context.Context, pool dbtest.Pool, projectID, id string, createdAt time.Time) error,
 	insertUserPasswordAt func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error,
 	reactivateUser func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error,
 	setCatalogStatus func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error,
@@ -53,6 +55,7 @@ func registerDialect(
 		name: name, open: open, seed: seed, hardDeleteTeam: hardDeleteTeam,
 		insertJSONSchemaAt:     insertJSONSchemaAt,
 		insertFlowDefinitionAt: insertFlowDefinitionAt,
+		insertBrandingAt:       insertBrandingAt,
 		insertUserPasswordAt:   insertUserPasswordAt,
 		reactivateUser:         reactivateUser,
 		setCatalogStatus:       setCatalogStatus,
@@ -69,13 +72,15 @@ type dialect struct {
 	pool             service.Pool
 	seedTiedProjects func(ctx context.Context, ids []string, createdAt time.Time) error
 	hardDeleteTeam   func(ctx context.Context, projectID, teamID string) error
-	// insertJSONSchemaAt writes a json_schemas row at an exact created_at, which
+	// insertJSONSchemaAt writes a json_schema_revisions row at an exact created_at, which
 	// CreateJSONSchema never accepts from a caller: Postgres and Spanner default
 	// the column in the database, SQLite stamps it in Go.
 	insertJSONSchemaAt func(ctx context.Context, projectID, url string, objectType *string, createdAt time.Time) error
-	// insertFlowDefinitionAt is the flow_definitions equivalent, for the same
+	// insertFlowDefinitionAt is the flow_definition_revisions equivalent, for the same
 	// reason: tied created_at collisions can only be staged with a raw write.
 	insertFlowDefinitionAt func(ctx context.Context, projectID, id, name string, createdAt time.Time) error
+	// insertBrandingAt is the branding_revisions equivalent.
+	insertBrandingAt func(ctx context.Context, projectID, id string, createdAt time.Time) error
 	// insertUserPasswordAt writes a user_passwords row at an exact created_at,
 	// which SetUserPassword never accepts from a caller: it stages a newest
 	// password the clock has not reached yet.
@@ -130,6 +135,7 @@ func run(m *testing.M) int {
 		hardDeleteTeam := opener.hardDeleteTeam
 		insertJSONSchemaAt := opener.insertJSONSchemaAt
 		insertFlowDefinitionAt := opener.insertFlowDefinitionAt
+		insertBrandingAt := opener.insertBrandingAt
 		insertUserPasswordAt := opener.insertUserPasswordAt
 		reactivateUser := opener.reactivateUser
 		setCatalogStatus := opener.setCatalogStatus
@@ -150,6 +156,9 @@ func run(m *testing.M) int {
 			},
 			insertFlowDefinitionAt: func(ctx context.Context, projectID, id, name string, createdAt time.Time) error {
 				return insertFlowDefinitionAt(ctx, pool, projectID, id, name, createdAt)
+			},
+			insertBrandingAt: func(ctx context.Context, projectID, id string, createdAt time.Time) error {
+				return insertBrandingAt(ctx, pool, projectID, id, createdAt)
 			},
 			insertUserPasswordAt: func(ctx context.Context, projectID, id, userID, encodedHash string, createdAt time.Time) error {
 				return insertUserPasswordAt(ctx, pool, projectID, id, userID, encodedHash, createdAt)

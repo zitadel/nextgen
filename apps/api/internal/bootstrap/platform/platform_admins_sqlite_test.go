@@ -29,7 +29,7 @@ func TestReconcilePlatformAdminsSQLite(t *testing.T) {
 	const platform = "proj_ops_platform"
 	const schemaURL = "https://example.com/schemas/operator"
 	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{ID: platform, Name: "Platform", Origins: []domain.Origin{}}))
-	require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: platform, URL: schemaURL, Schema: []byte(`{"type":"object"}`)}))
+	require.NoError(t, stmts.CreateJSONSchema(ctx, &domain.JSONSchema{ProjectID: platform, RevisionID: schemaURL, Schema: []byte(`{"type":"object"}`)}))
 	for _, id := range []string{"user_alice", "user_bob", "user_carol"} {
 		name, err := domain.NewCreateAttribute("name", id, domain.AttributeUniquenessUnspecified)
 		require.NoError(t, err)

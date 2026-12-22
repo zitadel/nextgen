@@ -18,6 +18,7 @@ import (
 type pointer struct {
 	Kind       string `json:"kind"`
 	Handle     string `json:"handle"`
+	ID         string `json:"id,omitempty"`
 	RevisionID string `json:"revision_id"`
 }
 
@@ -55,6 +56,7 @@ func MarshalPointers(pointers []domain.ReleasePointer) ([]byte, error) {
 		encoded[i] = pointer{
 			Kind:       p.Kind.String(),
 			Handle:     p.Handle,
+			ID:         p.ID,
 			RevisionID: p.RevisionID,
 		}
 	}
@@ -95,6 +97,7 @@ func ToDomain(row Row) (*domain.Release, error) {
 		pointers[i] = domain.ReleasePointer{
 			Kind:       kind,
 			Handle:     p.Handle,
+			ID:         p.ID,
 			RevisionID: p.RevisionID,
 		}
 	}

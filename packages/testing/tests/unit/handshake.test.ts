@@ -12,6 +12,7 @@ const handle: InstanceHandle = {
   projectId: "proj_1",
   projectSecret: "secret_1",
   schemaId: "sch_1",
+  schemaRevisionId: "schrev_1",
   previewSecret: "preview_1",
 };
 

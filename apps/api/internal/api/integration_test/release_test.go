@@ -30,6 +30,8 @@ type releaseFixture struct {
 	schemaURL  string
 	flowdefID  string
 	brandingID string
+	// flowID is the flow definition flowdefID is a revision of.
+	flowID string
 }
 
 func newReleaseFixture(t *testing.T) releaseFixture {
@@ -54,7 +56,8 @@ func newReleaseFixture(t *testing.T) releaseFixture {
 		project:    project.ID,
 		client:     client,
 		schemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-		flowdefID:  definitions[0].ID,
+		flowdefID:  definitions[0].RevisionID,
+		flowID:     definitions[0].ID,
 		brandingID: publishBranding(t, client, project.ID, `<zl-page-shell>{% mandatory_gates %}</zl-page-shell>`),
 	}
 }
@@ -67,7 +70,7 @@ func publishBranding(t *testing.T, client *helpers.ApiClient, projectID, templat
 	}, api.PublishBrandingParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.BrandingRevisionResponse{}, resp, helpers.MustMarshal(t, resp))
-	return resp.(*api.BrandingRevisionResponse).ID
+	return resp.(*api.BrandingRevisionResponse).RevisionID
 }
 
 // oauthRevision stores an OAuth settings revision of projectID the only way
@@ -82,6 +85,17 @@ func oauthRevision(t *testing.T, projectID string, enabled bool) string {
 	pin, ok := built.Release.Pins(domain.ReleasePointerKindOauth)[domain.ReleaseOAuthHandle]
 	require.True(t, ok, "the build pins the OAuth settings")
 	return pin.RevisionID
+}
+
+// withoutResourceIDs drops the resource id each pointer records, for a
+// comparison of what was pinned.
+func withoutResourceIDs(pointers []api.ReleasePointer) []api.ReleasePointer {
+	out := make([]api.ReleasePointer, len(pointers))
+	for i, pointer := range pointers {
+		pointer.ID = api.OptString{}
+		out[i] = pointer
+	}
+	return out
 }
 
 func (f releaseFixture) pointers() []api.CreateReleasePointer {
@@ -123,11 +137,12 @@ func TestCreateRelease(t *testing.T) {
 
 		// Sorted by (kind, handle), so the order is the server's, not the
 		// order the pointers were submitted in.
+		assert.Equal(t, fixture.flowID, created.Pointers[1].ID.Value, "a pointer records the resource of its revision")
 		assert.Equal(t, []api.ReleasePointer{
 			{Kind: api.ReleasePointerKindBranding, Handle: "default", RevisionID: fixture.brandingID},
 			{Kind: api.ReleasePointerKindFlowDefinition, Handle: created.Pointers[1].Handle, RevisionID: fixture.flowdefID},
 			{Kind: api.ReleasePointerKindSchema, Handle: "human-user", RevisionID: fixture.schemaURL},
-		}, created.Pointers)
+		}, withoutResourceIDs(created.Pointers))
 		assert.NotEmpty(t, created.Pointers[1].Handle, "a flow definition's handle is its name")
 	})
 
@@ -247,7 +262,7 @@ func TestCreateRelease(t *testing.T) {
 		assert.Equal(t, []api.ReleasePointer{
 			{Kind: api.ReleasePointerKindBranding, Handle: "default", RevisionID: fixture.brandingID},
 			{Kind: api.ReleasePointerKindOAuth, Handle: domain.ReleaseOAuthHandle, RevisionID: on},
-		}, resp.(*api.CreateReleaseCreated).Pointers)
+		}, withoutResourceIDs(resp.(*api.CreateReleaseCreated).Pointers))
 
 		t.Run("twice is rejected", func(t *testing.T) {
 			resp := fixture.create(t, &api.CreateReleaseRequest{
@@ -381,7 +396,7 @@ func TestCreateReleaseChecksFlowAgainstItsSchemaRevision(t *testing.T) {
 		newCreateFlowDefinitionRequest(definition), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
-	flowID := created.(*api.FlowDefinitionResponse).ID
+	flowID := created.(*api.FlowDefinitionResponse).RevisionID
 
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal([]byte(base), &doc))

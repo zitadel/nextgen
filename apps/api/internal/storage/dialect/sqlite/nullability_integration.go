@@ -23,7 +23,11 @@ func SchemaColumnNullability() []schematest.ColumnNullability {
 	cols = append(cols, schematest.Columns("sessions", sessionSchema)...)
 	cols = append(cols, schematest.Columns("encryption_keys", encryptionKeySchema)...)
 	cols = append(cols, schematest.Columns("signing_keys", signingKeySchema)...)
-	cols = append(cols, schematest.Columns("json_schemas", jsonSchemaSchema)...)
+	joined, err := schematest.JoinColumns(map[string]string{"s": "json_schemas", "r": "json_schema_revisions"}, jsonSchemaSchema)
+	if err != nil {
+		panic(err)
+	}
+	cols = append(cols, joined...)
 	// Introspection always reports the generated sessions.expires_at as
 	// nullable, so the flag is only checkable on postgres, where it is a
 	// plain column.

@@ -33,10 +33,10 @@ func pointers() []domain.ReleasePointer {
 func content() domain.ReleaseContent {
 	return domain.ReleaseContent{
 		Schemas: []*domain.JSONSchema{
-			{URL: "https://example.com/schemas/default-human-user.json", ObjectType: new("human-user")},
+			{RevisionID: "https://example.com/schemas/default-human-user.json", ObjectType: new("human-user")},
 		},
-		FlowDefinitions: []*domain.FlowDefinition{{ID: "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5", Name: "default-login"}},
-		Branding:        &domain.Branding{ID: "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"},
+		FlowDefinitions: []*domain.FlowDefinition{{RevisionID: "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5", Name: "default-login"}},
+		Branding:        &domain.Branding{RevisionID: "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"},
 	}
 }
 
@@ -59,13 +59,13 @@ func TestNewReleaseRejects(t *testing.T) {
 	t.Parallel()
 
 	duplicate := content()
-	duplicate.Schemas = append(duplicate.Schemas, &domain.JSONSchema{URL: "sch_a_later_revision", ObjectType: new("human-user")})
+	duplicate.Schemas = append(duplicate.Schemas, &domain.JSONSchema{RevisionID: "sch_a_later_revision", ObjectType: new("human-user")})
 
 	blankHandle := content()
 	blankHandle.FlowDefinitions[0].Name = "  "
 
 	blankRevision := content()
-	blankRevision.Branding.ID = ""
+	blankRevision.Branding.RevisionID = ""
 
 	for name, given := range map[string]domain.ReleaseContent{
 		"no revisions":            {},
@@ -93,6 +93,7 @@ func TestNewReleasePinsPolicyByName(t *testing.T) {
 	assert.Contains(t, release.Pointers, domain.ReleasePointer{
 		Kind:       domain.ReleasePointerKindPolicy,
 		Handle:     "password",
+		ID:         "pol_1",
 		RevisionID: "polrev_1",
 	})
 

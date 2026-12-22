@@ -289,7 +289,7 @@ func storedSchemaURL(ctx context.Context, stmts service.AllStatements, builtinBa
 	if stored == nil {
 		return h.SchemaURL, nil
 	}
-	return stored.URL, nil
+	return stored.RevisionID, nil
 }
 
 // deployedDefaultSchema finds the schema a document means by the built-in
@@ -315,7 +315,7 @@ const (
 // ensureDependencies created an empty placeholder when the schema was missing,
 // and an empty document simply declares nothing unique.
 func loadUserSchema(ctx context.Context, stmts service.AllStatements, h Header) (map[string]any, error) {
-	stored, err := stmts.GetJSONSchemaByID(ctx, h.ProjectID, h.SchemaURL)
+	stored, err := stmts.GetJSONSchemaRevision(ctx, h.ProjectID, h.SchemaURL)
 	if err != nil {
 		return nil, fmt.Errorf("load json_schema %q: %w", h.SchemaURL, err)
 	}

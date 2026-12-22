@@ -253,7 +253,7 @@ func TestAuthAttemptService_VerifyProof_user_metrics(t *testing.T) {
 				ID:        "att-1",
 				Checks:    []domain.AuthCheck{domain.SetAuthChallengeUser("ch-1", time.Now(), time.Time{}, 0)},
 			}, nil)
-			stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return([]string{"sch_v2"}, nil)
+			stmts.EXPECT().ListUserSchemaRevisionIDs(gomock.Any(), "proj", "sch_v2").Return([]string{"sch_v2"}, nil)
 			users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(nil, tc.lookupErr)
 			stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 			outcomes := metricstest.GrewOnly(t, service.MetricsReader, metrics.AuthAttemptOutcomes, check,
@@ -273,7 +273,7 @@ func TestAuthAttemptService_VerifyProof_user_metrics(t *testing.T) {
 
 func TestFlowService_metrics(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	state := &flowengine.State{ProjectID: def.ProjectID, AuthAttemptID: "att-1", DefinitionID: def.ID}
+	state := &flowengine.State{ProjectID: def.ProjectID, AuthAttemptID: "att-1", DefinitionID: def.RevisionID}
 	completeStep := &flowengine.Step{Name: "done", Complete: new(domain.FlowStepCompleteRedirect)}
 
 	for _, tc := range []struct {
@@ -284,12 +284,12 @@ func TestFlowService_metrics(t *testing.T) {
 	}{
 		{"start at a step", func(t *testing.T) error {
 			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{Name: "start"}}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
+			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
 			return err
 		}, metrics.FlowStart, metrics.FlowStep},
 		{"start completes", func(t *testing.T) error {
 			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: completeStep}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
+			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
 			return err
 		}, metrics.FlowStart, metrics.FlowComplete},
 		{"start fails", func(t *testing.T) error {

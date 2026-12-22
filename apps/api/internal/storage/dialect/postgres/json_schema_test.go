@@ -4,7 +4,6 @@ package postgres
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,19 +35,19 @@ func TestJSONSchemaStatements_CRUD(t *testing.T) {
 	objectType := "user"
 	schema := &domain.JSONSchema{
 		ProjectID:  projectID,
-		URL:        schemaURL,
+		RevisionID: schemaURL,
 		ObjectType: &objectType,
 		Schema:     []byte(`{"type":"object","properties":{"name":{"type":"string"}},"objectType":"user"}`),
 	}
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
 	assert.False(t, schema.CreatedAt.IsZero())
 	assert.WithinDuration(t, time.Now(), schema.CreatedAt, 5*time.Second)
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schemaURL) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURL) })
 
-	got, err := testPool.GetJSONSchemaByID(t.Context(), projectID, schemaURL)
+	got, err := testPool.GetJSONSchemaRevision(t.Context(), projectID, schemaURL)
 	require.NoError(t, err)
 	assert.Equal(t, projectID, got.ProjectID)
-	assert.Equal(t, schemaURL, got.URL)
+	assert.Equal(t, schemaURL, got.RevisionID)
 	require.NotNil(t, got.ObjectType)
 	assert.Equal(t, objectType, *got.ObjectType)
 	assert.Contains(t, string(got.Schema), `"type":"object"`)
@@ -65,11 +64,11 @@ func TestJSONSchemaStatements_CRUD(t *testing.T) {
 	}, service.JSONSchemaQueryOptions{})
 	require.NoError(t, err)
 	require.Len(t, listed.Items, 1)
-	assert.Equal(t, schemaURL, listed.Items[0].URL)
+	assert.Equal(t, schemaURL, listed.Items[0].RevisionID)
 
-	require.NoError(t, testPool.DeleteJSONSchemaByID(t.Context(), projectID, schemaURL))
+	require.NoError(t, testPool.DeleteJSONSchemaRevision(t.Context(), projectID, schemaURL))
 
-	_, err = testPool.GetJSONSchemaByID(t.Context(), projectID, schemaURL)
+	_, err = testPool.GetJSONSchemaRevision(t.Context(), projectID, schemaURL)
 	assert.ErrorIs(t, err, new(v2database.NoRowFoundError))
 }
 
@@ -82,21 +81,22 @@ func TestJSONSchemaStatements_Create_EmptyURLAssigned(t *testing.T) {
 		Schema:    []byte(`{"type":"object"}`),
 	}
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schema.URL) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schema.RevisionID) })
 
-	require.NotEmpty(t, schema.URL)
-	assert.True(t, strings.HasPrefix(schema.URL, string(domain.PrefixJSONSchema)+"_"))
+	require.NotEmpty(t, schema.RevisionID)
+	assert.True(t, domain.PrefixJSONSchemaRevision.Matches(schema.RevisionID), schema.RevisionID)
+	assert.True(t, domain.PrefixJSONSchema.Matches(schema.ID), schema.ID)
 
-	got, err := testPool.GetJSONSchemaByID(t.Context(), projectID, schema.URL)
+	got, err := testPool.GetJSONSchemaRevision(t.Context(), projectID, schema.RevisionID)
 	require.NoError(t, err)
-	assert.Equal(t, schema.URL, got.URL)
+	assert.Equal(t, schema.RevisionID, got.RevisionID)
 }
 
 func TestJSONSchemaStatements_Get_NotFound(t *testing.T) {
 	projectID, schemaURL := uniqueJSONSchemaIDs(t)
 	ensureJSONSchemaProject(t, projectID)
 
-	_, err := testPool.GetJSONSchemaByID(t.Context(), projectID, schemaURL)
+	_, err := testPool.GetJSONSchemaRevision(t.Context(), projectID, schemaURL)
 	assert.ErrorIs(t, err, new(v2database.NoRowFoundError))
 }
 
@@ -105,17 +105,17 @@ func TestJSONSchemaStatements_Create_Duplicate(t *testing.T) {
 	ensureJSONSchemaProject(t, projectID)
 
 	schema := &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Schema:     []byte(`{"type":"object"}`),
 	}
 	require.NoError(t, testPool.CreateJSONSchema(t.Context(), schema))
-	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaByID(context.Background(), projectID, schemaURL) })
+	t.Cleanup(func() { _ = testPool.DeleteJSONSchemaRevision(context.Background(), projectID, schemaURL) })
 
 	err := testPool.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Schema:    []byte(`{"type":"object"}`),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Schema:     []byte(`{"type":"object"}`),
 	})
 	assert.Error(t, err)
 }

@@ -81,18 +81,19 @@ func TestSearchEntryStatements(t *testing.T) {
 			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "ops"))
 		})
 
-		t.Run("a flow definition answers with its newest revision", func(t *testing.T) {
+		t.Run("a flow definition is found under its id", func(t *testing.T) {
 			projectID := ensureProject(t, d.stmts)
 			first := createFlowDefinitionRevision(t, d.stmts, projectID, "flowdef_"+uniqueSuffix(t), "Partner Sign In")
 			second := createFlowDefinitionRevision(t, d.stmts, projectID, "flowdef_"+uniqueSuffix(t), "Partner Sign In")
+			require.Equal(t, first.ID, second.ID)
 
 			assert.Equal(t, []string{second.ID + " sign in"}, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
 
 			// Deleting the newest revision points search at the one left, and
 			// deleting that one leaves nothing to find.
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, second.ID))
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), projectID, second.RevisionID))
 			assert.Equal(t, []string{first.ID + " sign in"}, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
-			require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, first.ID))
+			require.NoError(t, d.stmts.DeleteFlowDefinitionRevision(t.Context(), projectID, first.RevisionID))
 			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindFlowDefinition, projectID, "sign"))
 		})
 
@@ -107,7 +108,7 @@ func TestSearchEntryStatements(t *testing.T) {
 					Schema:     []byte(`{"title":"` + title + `"}`),
 				}
 				require.NoError(t, d.stmts.CreateJSONSchema(t.Context(), schema))
-				t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaByID(context.Background(), projectID, schema.URL) })
+				t.Cleanup(func() { _ = d.stmts.DeleteJSONSchemaRevision(context.Background(), projectID, schema.RevisionID) })
 				return schema
 			}
 			first := newSchema("Partner Staff")
@@ -116,12 +117,12 @@ func TestSearchEntryStatements(t *testing.T) {
 			createJSONSchemaWithKind(t, d.stmts, projectID, "sch_"+uniqueSuffix(t), domain.JSONSchemaKindUnknown)
 
 			assert.Empty(t, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
-			assert.Equal(t, []string{second.URL + " crew"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "crew"))
-			assert.Equal(t, []string{second.URL + " partner crew", second.URL + " partner-user"},
+			assert.Equal(t, []string{second.ID + " crew"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "crew"))
+			assert.Equal(t, []string{second.ID + " partner crew", second.ID + " partner-user"},
 				searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "partner"))
 
-			require.NoError(t, d.stmts.DeleteJSONSchemaByID(t.Context(), projectID, second.URL))
-			assert.Equal(t, []string{first.URL + " staff"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
+			require.NoError(t, d.stmts.DeleteJSONSchemaRevision(t.Context(), projectID, second.RevisionID))
+			assert.Equal(t, []string{first.ID + " staff"}, searchEntryIDs(t, d.stmts, domain.ResourceKindSchema, projectID, "staff"))
 		})
 
 		t.Run("a connection is found by its slug and its newest display name", func(t *testing.T) {
@@ -242,8 +243,8 @@ func TestSearchEntryStatements_ConcurrentRevisionsOfOneKey(t *testing.T) {
 		first := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
 		second := sampleFlowDefinition(projectID, "flowdef_"+uniqueSuffix(t), name)
 		t.Cleanup(func() {
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, first.ID)
-			_ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, second.ID)
+			_ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, first.RevisionID)
+			_ = d.stmts.DeleteFlowDefinitionRevision(context.Background(), projectID, second.RevisionID)
 		})
 
 		var once sync.Once

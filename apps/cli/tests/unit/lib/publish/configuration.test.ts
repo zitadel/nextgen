@@ -70,7 +70,7 @@ describe("PublishedConfiguration.fetchRelease", () => {
 
 describe("PublishedConfiguration.placeRevision", () => {
   it("answers a schema's document", async ({ server, client }) => {
-    answering(server, "getSchema", { schema: { objectType: "human-user" } });
+    answering(server, "getSchemaRevision", { schema: { objectType: "human-user" } });
 
     const document = await new PublishedConfiguration(client, PROJECT_ID).fetchRevision(
       "schema",
@@ -81,7 +81,7 @@ describe("PublishedConfiguration.placeRevision", () => {
   });
 
   it("answers a flow's definition", async ({ server, client }) => {
-    answering(server, "getFlowDefinition", { flow_definition: { name: "default-login" } });
+    answering(server, "getFlowDefinitionRevision", { flow_definition: { name: "default-login" } });
 
     const document = await new PublishedConfiguration(client, PROJECT_ID).fetchRevision(
       "flow_definition",

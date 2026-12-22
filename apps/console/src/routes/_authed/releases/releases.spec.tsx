@@ -101,20 +101,31 @@ function serveDeployments(history: unknown[] = []) {
 function servePointers() {
   serveDeployments();
   server.use(
-    http.get(`${API}/projects/:projectId/schemas/sch_1`, () =>
-      HttpResponse.json({ id: "sch_1", schema: SCHEMA, metadata: { created_at: CREATED_AT } }),
+    http.get(`${API}/projects/:projectId/schemas/revisions/sch_1`, () =>
+      HttpResponse.json({
+        id: "sch_1",
+        revision_id: "sch_1",
+        schema: SCHEMA,
+        metadata: { created_at: CREATED_AT },
+      }),
     ),
-    http.get(`${API}/projects/:projectId/flow_definitions/flow_1`, () =>
+    http.get(`${API}/projects/:projectId/flow_definitions/revisions/flow_1`, () =>
       HttpResponse.json({
         id: "flow_1",
+        revision_id: "flow_1",
         project_id: "proj_test",
         flow_definition: FLOW,
         created_at: CREATED_AT,
         updated_at: CREATED_AT,
       }),
     ),
-    http.get(`${API}/projects/:projectId/branding/br_1`, () =>
-      HttpResponse.json({ id: "br_1", created_at: CREATED_AT, branding: BRANDING }),
+    http.get(`${API}/projects/:projectId/branding/revisions/br_1`, () =>
+      HttpResponse.json({
+        id: "br_1",
+        revision_id: "br_1",
+        created_at: CREATED_AT,
+        branding: BRANDING,
+      }),
     ),
   );
 }
@@ -279,7 +290,7 @@ describe("release detail", () => {
           }),
         ),
       ),
-      http.get(`${API}/projects/:projectId/schemas/sch_gone`, () =>
+      http.get(`${API}/projects/:projectId/schemas/revisions/sch_gone`, () =>
         HttpResponse.json(
           { code: "schema.not_found", message: "Schema not found" },
           { status: 404 },
@@ -397,10 +408,11 @@ describe("release detail", () => {
           }),
         );
       }),
-      http.get(`${API}/projects/:projectId/schemas/sch_1`, ({ request }) => {
+      http.get(`${API}/projects/:projectId/schemas/revisions/sch_1`, ({ request }) => {
         seen.push(`schema:${projectOf(request.url)}`);
         return HttpResponse.json({
           id: "sch_1",
+          revision_id: "sch_1",
           schema: SCHEMA,
           metadata: { created_at: CREATED_AT },
         });

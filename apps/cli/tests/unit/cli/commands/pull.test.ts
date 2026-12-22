@@ -162,7 +162,7 @@ describe("pull of a release pinning a handle that has no file", () => {
           });
         },
       ),
-      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/revisions/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
       }),
     ];
@@ -218,7 +218,7 @@ describe("pull of a release pinning two handles that resolve to one file", () =>
           });
         },
       ),
-      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/revisions/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
       }),
     ];
@@ -327,17 +327,20 @@ describe("pull of a release whose revisions cannot be fetched", () => {
           });
         },
       ),
-      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, async ({ params }) => {
-        if (params.id === "sch_first") {
-          await new Promise((resolve) => {
-            setTimeout(resolve, 100);
-          });
-        }
-        return HttpResponse.json(
-          { code: "internal", message: `${String(params.id)} failed` },
-          { status: 400 },
-        );
-      }),
+      http.get(
+        `${PLATFORM_URL}/api/v1/projects/:projectId/schemas/revisions/:id`,
+        async ({ params }) => {
+          if (params.id === "sch_first") {
+            await new Promise((resolve) => {
+              setTimeout(resolve, 100);
+            });
+          }
+          return HttpResponse.json(
+            { code: "internal", message: `${String(params.id)} failed` },
+            { status: 400 },
+          );
+        },
+      ),
     );
 
     const printed = vi.spyOn(console, "log").mockImplementation(() => {

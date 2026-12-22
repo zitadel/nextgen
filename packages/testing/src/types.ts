@@ -50,12 +50,14 @@ export interface InstanceHandle {
    * Origin header the way a browser request through the app would.
    */
   appOrigin?: string;
-  /**
-   * Server-assigned id of the seeded user schema. A user names it in `schema`
-   * and puts the schema-defined content under `attributes`, so seeding needs
-   * it alongside the project credential.
-   */
+  /** Server-assigned id of the seeded user schema, the same for every revision. */
   schemaId: string;
+  /**
+   * The seeded revision of that schema. A user names it in `schema` and puts
+   * the schema-defined content under `attributes`, so seeding needs it
+   * alongside the project credential.
+   */
+  schemaRevisionId: string;
   /**
    * The same project's browser-plane credential (the publishable-key
    * predecessor from root ADR 036), also captured at creation.

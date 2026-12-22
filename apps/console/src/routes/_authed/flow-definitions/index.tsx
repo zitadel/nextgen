@@ -53,11 +53,7 @@ export const Route = createFileRoute("/_authed/flow-definitions/")({
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
     // Without the embed the row has only the schema's objectType.
-    // `latest` because this is a directory of flows, not a revision history:
-    // publishing under an existing name generates a new row, and only the newest
-    // one is the flow.
     const page = await api.listFlowDefinitions(requireProjectScope(deps.project), {
-      revisions: "latest",
       expand: ["user_schema"],
       limit: LIST_PAGE_SIZE,
     });
@@ -74,7 +70,7 @@ export interface FlowRow {
   id: string;
   definition: FlowDefinition;
   updatedAt: string;
-  /** The schema's name and the revision the row links to; `undefined` when it does not resolve for this caller. */
+  /** The schema's name and the id the row links to; `undefined` when it does not resolve for this caller. */
   schema: { id: string; name: string } | undefined;
 }
 
@@ -103,10 +99,9 @@ function LoginFlowsScreen() {
   const paging = useLoadMore(
     loaded,
     async (pageToken) => {
-      // Same `revisions` and `expand` as the loader: the cursor only pins the
-      // ordering, so a filter drift between pages would page over another set.
+      // Same `expand` as the loader: the cursor only pins the ordering, so a
+      // filter drift between pages would page over another set.
       const page = await api.listFlowDefinitions(projectId, {
-        revisions: "latest",
         expand: ["user_schema"],
         limit: LIST_PAGE_SIZE,
         page_token: pageToken,

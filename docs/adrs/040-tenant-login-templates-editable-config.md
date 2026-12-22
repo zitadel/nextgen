@@ -65,6 +65,10 @@ schema repin machinery applies. Table: `zitadel_nextgen.branding`, PK
 extensions proposed in [branding/schema.md](../design/branding/schema.md)
 (palette, typography, theme) without migrations.
 
+> Amended by [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md#7-the-newest-revision):
+> the revisions live in `zitadel_nextgen.branding_revisions`, and
+> `zitadel_nextgen.branding` holds the project's one branding.
+
 **Access model: managing templates and rendering them are different
 planes.** The login path never calls the Branding API — templates reach
 the widget inline on flow responses. The management API is therefore

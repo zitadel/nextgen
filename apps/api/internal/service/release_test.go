@@ -43,7 +43,7 @@ var testBuiltinBases = domain.NewBuiltinSchemaBases("https://schemas.test/builti
 func loginFlow() *domain.FlowDefinition {
 	return &domain.FlowDefinition{
 		ProjectID:  "proj_1",
-		ID:         "flowdef_1",
+		RevisionID: "flowdef_1",
 		Name:       "default-login",
 		UserSchema: "human-user",
 		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
@@ -64,35 +64,35 @@ func loginFlow() *domain.FlowDefinition {
 // nothing at all.
 func expectHandleReads(statements *servicemocks.MockAllStatements) {
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/human-user.json").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.com/human-user.json").
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "https://example.com/human-user.json",
+			RevisionID: "https://example.com/human-user.json",
 			ObjectType: new("human-user"),
 			Schema: []byte(`{"type": "object", "x-identifier": "email",
 				"x-auth-methods": {"password": {"enabled": true}},
 				"properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}}`),
 		}, nil).AnyTimes()
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/human-user-v2.json").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.com/human-user-v2.json").
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "https://example.com/human-user-v2.json",
+			RevisionID: "https://example.com/human-user-v2.json",
 			ObjectType: new("human-user"),
 			Schema: []byte(`{"type": "object",
 				"x-auth-methods": {"password": {"enabled": true}},
 				"properties": {"name": {"type": "string"}}}`),
 		}, nil).AnyTimes()
 	statements.EXPECT().
-		GetFlowDefinitionByID(gomock.Any(), "proj_1", "flowdef_1").
+		GetFlowDefinitionRevision(gomock.Any(), "proj_1", "flowdef_1").
 		Return(loginFlow(), nil).AnyTimes()
 	statements.EXPECT().
 		GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
 		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "connrev_1",
 			Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"}}`)}, nil).AnyTimes()
 	statements.EXPECT().
-		GetBrandingByID(gomock.Any(), "proj_1", "brnd_1").
-		Return(&domain.Branding{ProjectID: "proj_1", ID: "brnd_1"}, nil).AnyTimes()
+		GetBrandingRevision(gomock.Any(), "proj_1", "brnd_1").
+		Return(&domain.Branding{ProjectID: "proj_1", RevisionID: "brnd_1"}, nil).AnyTimes()
 }
 
 func releaseInput() service.CreateReleaseInput {
@@ -248,7 +248,7 @@ func TestReleaseServiceCreateRejectsDeletedProject(t *testing.T) {
 func TestReleaseServiceCreateRejectsUnknownRevision(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetFlowDefinitionByID(gomock.Any(), "proj_1", "flowdef_gone").
+		GetFlowDefinitionRevision(gomock.Any(), "proj_1", "flowdef_gone").
 		Return(nil, new(database.NoRowFoundError))
 
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
@@ -273,8 +273,8 @@ func TestReleaseServiceCreateRejectsUnknownRevision(t *testing.T) {
 func TestReleaseServiceCreateRejectsSchemaWithoutObjectType(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/unparsed.json").
-		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: "https://example.com/unparsed.json"}, nil)
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.com/unparsed.json").
+		Return(&domain.JSONSchema{ProjectID: "proj_1", RevisionID: "https://example.com/unparsed.json"}, nil)
 
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
@@ -340,7 +340,7 @@ func TestReleaseServiceCreateReferencesIDPConnection(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.ReleasePointer{
-		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", ID: "idp_1", RevisionID: "connrev_1"},
 	}, result.Release.Pointers)
 }
 
@@ -380,10 +380,10 @@ func TestReleaseServiceCreateRejectsFlowNotFittingItsSchema(t *testing.T) {
 func TestReleaseServiceCreateRejectsSameResourceTwice(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/human-user.json?v=1").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.com/human-user.json?v=1").
 		Return(&domain.JSONSchema{ProjectID: "proj_1", ObjectType: new("human-user")}, nil)
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/human-user.json?v=2").
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", "https://example.com/human-user.json?v=2").
 		Return(&domain.JSONSchema{ProjectID: "proj_1", ObjectType: new("human-user")}, nil)
 
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
@@ -423,13 +423,13 @@ func TestReleaseServiceCreateResolvesBuiltinSchemaUnderAnotherBase(t *testing.T)
 
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", asked).
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", asked).
 		Return(nil, new(database.NoRowFoundError))
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", stored).
+		GetJSONSchemaRevision(gomock.Any(), "proj_1", stored).
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        stored,
+			RevisionID: stored,
 			ObjectType: new("human-user"),
 			Schema: []byte(`{"type": "object", "x-identifier": "email",
 				"x-auth-methods": {"password": {"enabled": true}},

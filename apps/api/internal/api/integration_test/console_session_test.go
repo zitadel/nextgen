@@ -46,10 +46,10 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		// The seeded default, not the newest: other tests add schemas to the
 		// shared platform project and remove them again.
 		seeded := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		require.True(t, slices.ContainsFunc(listed.Schemas, func(s api.Schema) bool { return s.ID == seeded }),
-			"the platform project is seeded with defaults: %s", helpers.MustMarshal(t, listed.Schemas))
+		index := slices.IndexFunc(listed.Schemas, func(s api.Schema) bool { return s.RevisionID == seeded })
+		require.NotEqual(t, -1, index, "the platform project is seeded with defaults: %s", helpers.MustMarshal(t, listed.Schemas))
 
-		got, err := session.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(projectID), SchemaID: seeded})
+		got, err := session.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(projectID), SchemaID: listed.Schemas[index].ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.Schema{}, got, helpers.MustMarshal(t, got))
 	})
@@ -568,7 +568,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 		delete(schemaObj, "$id")
 		schemaJSON, err := json.Marshal(schemaObj)
 		require.NoError(t, err)
-		schemaID := harness.CreateUserSchema(t, other, string(schemaJSON))
+		schemaID := harness.PublishUserSchema(t, other, string(schemaJSON)).ID
 
 		resp, err := session.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: otherID, SchemaID: schemaID})
 		require.NoError(t, err)
@@ -1515,9 +1515,9 @@ func seedRelease(t *testing.T, secret *helpers.ApiClient, projectID string) api.
 	schemas, err := secret.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListSchemasResponse{}, schemas, helpers.MustMarshal(t, schemas))
-	pointers := []api.CreateReleasePointer{{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: definitions[0].ID}}
+	pointers := []api.CreateReleasePointer{{Kind: api.ReleasePointerKindFlowDefinition, RevisionID: definitions[0].RevisionID}}
 	for _, schema := range schemas.(*api.ListSchemasResponse).Schemas {
-		pointers = append(pointers, api.CreateReleasePointer{Kind: api.ReleasePointerKindSchema, RevisionID: schema.ID})
+		pointers = append(pointers, api.CreateReleasePointer{Kind: api.ReleasePointerKindSchema, RevisionID: schema.RevisionID})
 	}
 
 	resp, err := secret.CreateRelease(t.Context(), &api.CreateReleaseRequest{

@@ -186,7 +186,7 @@ async function unresolvedSchemas(ctx: StepContext): Promise<readonly ServerFindi
     // Through the schema service, which is bound to the project this run
     // addresses, so the step says which schema it is after and never which
     // endpoint answers.
-    const page = await ctx.schemas.page({ object_type: reference, revisions: "latest", limit: 1 });
+    const page = await ctx.schemas.page({ object_type: reference, limit: 1 });
     if (page.items.length > 0) {
       return [];
     }

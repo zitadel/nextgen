@@ -12,6 +12,7 @@ const handle: InstanceHandle = {
   projectId: "proj_1",
   projectSecret: "secret_1",
   schemaId: "sch_1",
+  schemaRevisionId: "schrev_1",
 };
 
 interface Captured {
@@ -60,7 +61,7 @@ describe("seedUser via connectZitadel", () => {
     expect(user.password.length).toBeGreaterThanOrEqual(8);
 
     expect(captured.userBody).toMatchObject({
-      schema: "sch_1",
+      schema: "schrev_1",
       attributes: { email: user.email },
     });
     expect(captured.userAuth).toBe("Bearer secret_1");
@@ -83,7 +84,7 @@ describe("seedUser via connectZitadel", () => {
       password: "hunter2-hunter2",
     });
     expect(captured.userBody).toMatchObject({
-      schema: "sch_1",
+      schema: "schrev_1",
       attributes: { email: "alice@acme.com", firstName: "Alice" },
     });
   });
@@ -100,7 +101,7 @@ describe("seedUser via connectZitadel", () => {
     // is just a schema property now, and does not reach the envelope.
     expect(user.email).toBe("real@acme.com");
     expect(captured.userBody).toMatchObject({
-      schema: "sch_1",
+      schema: "schrev_1",
       attributes: { email: "real@acme.com", schema: "sch_evil", firstName: "Mallory" },
     });
   });

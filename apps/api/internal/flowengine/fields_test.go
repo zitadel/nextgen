@@ -103,7 +103,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterOmittedRequiredFieldKeepsStep(t
 	show := domain.FlowStepCompleteShow
 	def := &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-passkey-reg-required",
+		RevisionID: "def-passkey-reg-required",
 		UserSchema: defaultSchemaURL,
 		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeRegister: "register"},
 		Steps: []domain.FlowDefinitionStep{
@@ -180,7 +180,7 @@ func nestedProfileDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
 		ProjectID:  testProjectID,
-		ID:         "def-nested-profile",
+		RevisionID: "def-nested-profile",
 		UserSchema: defaultSchemaURL,
 		Purposes: map[domain.FlowDefinitionPurpose]string{
 			domain.FlowDefinitionPurposeRegister: "profile",

@@ -33,6 +33,7 @@ describe("startLocalZitadel", () => {
       projectId: "proj_1",
       projectSecret: "secret_1",
       schemaId: "sch_1",
+      schemaRevisionId: "schrev_1",
     });
     expect(typeof zitadel[Symbol.asyncDispose]).toBe("function");
 

@@ -185,7 +185,7 @@ func TestFlowAuthAttempts_Start_ReportsTheSessionUserOfTheFlowSchema(t *testing.
 			if tc.schemaURL != "" {
 				if tc.user != nil {
 					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(tc.user, nil)
-					stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj-1", schemaURL).Return([]string{schemaURL}, nil)
+					stmts.EXPECT().ListUserSchemaRevisionIDs(gomock.Any(), "proj-1", schemaURL).Return([]string{schemaURL}, nil)
 				} else {
 					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
 				}

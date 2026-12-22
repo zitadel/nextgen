@@ -51,34 +51,34 @@ func stubDBWithSchemas(t *testing.T, schemas ...*domain.JSONSchema) *service.DB 
 // testUserSchema is the schema newDef's definitions name.
 var testUserSchema = &domain.JSONSchema{
 	ProjectID:  "proj",
-	URL:        "https://example.com/user.json",
+	RevisionID: "https://example.com/user.json",
 	ObjectType: new("human-user"),
 }
 
 // testMachineSchema is a second user schema, for definitions that name another.
 var testMachineSchema = &domain.JSONSchema{
 	ProjectID:  "proj",
-	URL:        "sch_machine",
+	RevisionID: "sch_machine",
 	ObjectType: new("machine-user"),
 }
 
 // stubUserSchemas answers schema reads from schemas: by id, and by objectType
 // as the newest-revision list does.
 func stubUserSchemas(stmts *servicemocks.MockAllStatements, schemas ...*domain.JSONSchema) {
-	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+	stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, _, id string) (*domain.JSONSchema, error) {
 			for _, schema := range schemas {
-				if schema.URL == id {
+				if schema.RevisionID == id {
 					return schema, nil
 				}
 			}
 			return nil, new(database.NoRowFoundError)
 		}).AnyTimes()
-	stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+	stmts.EXPECT().ListUserSchemaRevisionIDs(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, _, id string) ([]string, error) {
 			var objectType string
 			for _, schema := range schemas {
-				if schema.URL == id && schema.ObjectType != nil {
+				if schema.RevisionID == id && schema.ObjectType != nil {
 					objectType = *schema.ObjectType
 					break
 				}
@@ -89,7 +89,7 @@ func stubUserSchemas(stmts *servicemocks.MockAllStatements, schemas ...*domain.J
 			var urls []string
 			for _, schema := range schemas {
 				if schema.ObjectType != nil && *schema.ObjectType == objectType {
-					urls = append(urls, schema.URL)
+					urls = append(urls, schema.RevisionID)
 				}
 			}
 			return urls, nil
@@ -177,8 +177,8 @@ func filterMatches(def *domain.FlowDefinition, filter database.Filter[domain.Flo
 		switch term.Column.Field() {
 		case domain.FlowDefinitionFieldProjectID:
 			return def.ProjectID == term.Value.(string)
-		case domain.FlowDefinitionFieldID:
-			return def.ID == term.Value.(string)
+		case domain.FlowDefinitionFieldRevisionID:
+			return def.RevisionID == term.Value.(string)
 		default:
 			return true
 		}
@@ -194,7 +194,7 @@ func newDef(name, version string, audience domain.FlowDefinitionAudience, purpos
 	}
 	return &domain.FlowDefinition{
 		ProjectID:     "proj",
-		ID:            name + "-" + version,
+		RevisionID:    name + "-" + version,
 		Name:          name,
 		SchemaVersion: version,
 		UserSchema:    *testUserSchema.ObjectType,
@@ -224,7 +224,7 @@ func pinnedDefs(t *testing.T, defs ...*domain.FlowDefinition) context.Context {
 		pointers = append(pointers, domain.ReleasePointer{
 			Kind:       domain.ReleasePointerKindFlowDefinition,
 			Handle:     def.Name,
-			RevisionID: def.ID,
+			RevisionID: def.RevisionID,
 		})
 	}
 	return service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
@@ -248,10 +248,10 @@ func TestResolve_NoReleaseIsNotDeployed(t *testing.T) {
 // A newer revision of the same name is not a candidate. The release names the one that serves.
 func TestResolve_ResolveByName_ServesThePinnedRevision(t *testing.T) {
 	older := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	older.ID = "flowdef_older"
+	older.RevisionID = "flowdef_older"
 	older.CreatedAt = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	newer := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	newer.ID = "flowdef_newer"
+	newer.RevisionID = "flowdef_newer"
 	newer.CreatedAt = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 
 	repo := stubGetFlowDefinition(t, older, newer)
@@ -374,7 +374,7 @@ func (f *fakeStateMachine) AnswerWithoutSignIn(_ context.Context, in flowengine.
 func (f *fakeStateMachine) Start(ctx context.Context, in flowengine.StartInput) (flowengine.StepResult, error) {
 	f.gotStartCtx = ctx
 	f.gotStartInput = in
-	result := namesDefinition(f.startResult, in.Definition.ID)
+	result := namesDefinition(f.startResult, in.Definition.RevisionID)
 	if result.State != nil {
 		// As the engine does, the state records what the flow started with.
 		result.State.ID, result.State.DeploymentID, result.State.ReleaseID = in.ID, in.DeploymentID, in.ReleaseID
@@ -419,17 +419,17 @@ func (s *stubIDGen) New(prefix string) (string, error) {
 	return prefix + "_" + strconv.Itoa(s.calls), nil
 }
 
-// stubGetFlowDefinition answers GetFlowDefinitionByID from defs and nothing else.
+// stubGetFlowDefinition answers GetFlowDefinitionRevision from defs and nothing else.
 // A name lookup that lists instead of loading the pin fails the test.
 func stubGetFlowDefinition(t *testing.T, defs ...*domain.FlowDefinition) *service.DB {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
-	stmts.EXPECT().GetFlowDefinitionByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+	stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, projectID, id string) (*domain.FlowDefinition, error) {
 			for _, def := range defs {
-				if def.ProjectID == projectID && def.ID == id {
+				if def.ProjectID == projectID && def.RevisionID == id {
 					return def, nil
 				}
 			}
@@ -446,7 +446,7 @@ func stubSubmitDB(t *testing.T, def *domain.FlowDefinition) *service.DB {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
-	stmts.EXPECT().GetFlowDefinitionByID(gomock.Any(), def.ProjectID, def.ID).Return(def, nil).Times(1)
+	stmts.EXPECT().GetFlowDefinitionRevision(gomock.Any(), def.ProjectID, def.RevisionID).Return(def, nil).Times(1)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	return service.NewPool(pool)
 }
@@ -459,7 +459,7 @@ func TestFlowService_Start_MintsFlowAndSessionIDs(t *testing.T) {
 
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
-	res, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	res, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 	})
@@ -467,7 +467,7 @@ func TestFlowService_Start_MintsFlowAndSessionIDs(t *testing.T) {
 	require.NotNil(t, res.State)
 	assert.NotEmpty(t, res.State.ID, "flow id was not minted")
 	assert.NotEmpty(t, sm.gotStartInput.Session.ID, "session id was not minted")
-	assert.Equal(t, testUserSchema.URL, sm.gotStartInput.UserSchemaURL, "the objectType resolves to the revision")
+	assert.Equal(t, testUserSchema.RevisionID, sm.gotStartInput.UserSchemaURL, "the objectType resolves to the revision")
 }
 
 // A flow keeps the deployment and release its start resolved to.
@@ -479,7 +479,7 @@ func TestFlowService_Start_PassesTheResolvedDeploymentAndRelease(t *testing.T) {
 		Release: &domain.Release{ID: "rel_1", Pointers: []domain.ReleasePointer{{
 			Kind:       domain.ReleasePointerKindSchema,
 			Handle:     "human-user",
-			RevisionID: testUserSchema.URL,
+			RevisionID: testUserSchema.RevisionID,
 		}}},
 	})
 
@@ -543,7 +543,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 			"client_1": {ApplicationID: "app_1", Name: "Acme Reports", FirstParty: true},
 		}, nil)
 
-		ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.URL)
+		ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.RevisionID)
 		startReq := service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin}
 		if authRequestID != nil {
 			admitted, err := svc.AdmitAuthRequest(ctx, service.AdmitAuthRequestInput{
@@ -716,7 +716,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			if tt.userActive != nil {
 				read := stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any())
 				if *tt.userActive {
-					read.Return(&domain.User{ID: userID, SchemaURL: cmp.Or(tt.userSchemaURL, testUserSchema.URL)}, nil)
+					read.Return(&domain.User{ID: userID, SchemaURL: cmp.Or(tt.userSchemaURL, testUserSchema.RevisionID)}, nil)
 				} else {
 					read.Return(nil, database.NewNoRowFoundError(nil))
 				}
@@ -726,7 +726,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			require.NoError(t, err)
 
 			_, err = service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil, requirements).Start(
-				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 					Definition: def,
 					Purpose:    tt.purpose,
 					AuthRequest: &service.AdmittedAuthRequest{
@@ -761,7 +761,7 @@ func TestFlowService_Start_StampsFlowIDBeforeStateMachine(t *testing.T) {
 	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start"}}}
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
-	ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.URL)
+	ctx := withPinnedSchema(t, audit.WithActorSlot(t.Context()), "human-user", testUserSchema.RevisionID)
 	res, err := svc.Start(ctx, service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
@@ -784,7 +784,7 @@ func TestFlowService_Start_PassesTheLoginHintThrough(t *testing.T) {
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
 	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{}}}
 
-	_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 		LoginHint:  "alice@example.com",
@@ -801,7 +801,7 @@ func TestFlowService_Start_PassesRedirectURIThrough(t *testing.T) {
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
 	redirect := "https://rp.example.com/cb"
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition:  def,
 		Purpose:     domain.FlowDefinitionPurposeLogin,
 		RedirectURI: &redirect,
@@ -828,7 +828,7 @@ func TestFlowService_Start_PreservesProvidedSessionID(t *testing.T) {
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
 	sessionID := "sess_explicit"
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeReauth,
 		SessionID:  &sessionID,
@@ -860,7 +860,7 @@ func TestFlowService_Start_PersistsSession(t *testing.T) {
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 	})
@@ -889,7 +889,7 @@ func TestFlowService_Start_RecordsUserAgent(t *testing.T) {
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 		UserAgent:  &domain.UserAgent{IP: "203.0.113.9", Info: map[string]any{"user_agent": "agent/1"}},
@@ -904,7 +904,7 @@ func TestFlowService_Start_RejectsEmptySessionID(t *testing.T) {
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
 	empty := ""
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 		SessionID:  &empty,
@@ -918,7 +918,7 @@ func TestFlowService_Start_PropagatesStateMachineError(t *testing.T) {
 
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil)
 
-	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+	_, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 	})
@@ -936,7 +936,7 @@ func TestFlowService_Submit_RefetchesDefinitionAndCallsProcess(t *testing.T) {
 	state := &flowengine.State{
 		ID:            "flow_1",
 		ProjectID:     def.ProjectID,
-		DefinitionID:  def.ID,
+		DefinitionID:  def.RevisionID,
 		AuthAttemptID: "att_1",
 	}
 	_, err := svc.Submit(t.Context(), service.SubmitFlowRequest{
@@ -945,7 +945,7 @@ func TestFlowService_Submit_RefetchesDefinitionAndCallsProcess(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, sm.gotProcessDef, "Process was not called with refetched definition")
-	assert.Equal(t, def.ID, sm.gotProcessDef.ID, "Process was not called with refetched definition")
+	assert.Equal(t, def.RevisionID, sm.gotProcessDef.RevisionID, "Process was not called with refetched definition")
 	assert.Equal(t, "submit", sm.gotSubmitInput.Action)
 }
 
@@ -966,7 +966,7 @@ func TestFlowService_Submit_PropagatesHandoffToken(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			DefinitionID:  def.ID,
+			DefinitionID:  def.RevisionID,
 			AuthAttemptID: "att_1",
 		},
 		Action: "submit",
@@ -992,7 +992,7 @@ func TestFlowService_Submit_PropagatesSSOReturnAndBindingNonce(t *testing.T) {
 		State: &flowengine.State{
 			ID:            "flow_1",
 			ProjectID:     def.ProjectID,
-			DefinitionID:  def.ID,
+			DefinitionID:  def.RevisionID,
 			AuthAttemptID: "att_1",
 		},
 		Action:        domain.FlowActionSSO,
@@ -1011,7 +1011,7 @@ func TestFlowService_GetStep_CallsRender(t *testing.T) {
 	state := &flowengine.State{
 		ID:           "flow_1",
 		ProjectID:    def.ProjectID,
-		DefinitionID: def.ID,
+		DefinitionID: def.RevisionID,
 	}
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}}
 
@@ -1030,7 +1030,7 @@ func TestFlowService_GetStep_PropagatesHandoffToken(t *testing.T) {
 	state := &flowengine.State{
 		ID:           "flow_1",
 		ProjectID:    def.ProjectID,
-		DefinitionID: def.ID,
+		DefinitionID: def.RevisionID,
 	}
 	expiresAt := time.Date(2026, 5, 27, 12, 0, 0, 0, time.UTC)
 	sm := &fakeStateMachine{renderResult: flowengine.StepResult{
@@ -1053,7 +1053,7 @@ func TestFlowService_Start_ResolvesBuiltinSchemaUnderAnotherBase(t *testing.T) {
 	bases := domain.NewBuiltinSchemaBases("https://schemas.test/builtin/v1", "https://schemas.test/builtin/v0")
 	stored := &domain.JSONSchema{
 		ProjectID:  "proj",
-		URL:        "https://schemas.test/builtin/v1/default-human-user.json",
+		RevisionID: "https://schemas.test/builtin/v1/default-human-user.json",
 		ObjectType: new("human-user"),
 	}
 	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
@@ -1061,12 +1061,12 @@ func TestFlowService_Start_ResolvesBuiltinSchemaUnderAnotherBase(t *testing.T) {
 	state := &flowengine.State{ProjectID: def.ProjectID}
 	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start"}}}
 
-	_, err := service.NewFlowService(stubDBWithSchemas(t, stored), sm, bases, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", stored.URL), service.StartFlowRequest{
+	_, err := service.NewFlowService(stubDBWithSchemas(t, stored), sm, bases, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", stored.RevisionID), service.StartFlowRequest{
 		Definition: def,
 		Purpose:    domain.FlowDefinitionPurposeLogin,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, stored.URL, sm.gotStartInput.UserSchemaURL)
+	assert.Equal(t, stored.RevisionID, sm.gotStartInput.UserSchemaURL)
 }
 
 // countingSignupProtection counts the challenges a render asks the guard for.
@@ -1085,7 +1085,7 @@ func (c *countingSignupProtection) Challenge(context.Context, *flowengine.State)
 func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 	for _, gated := range []bool{true, false} {
 		def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
-		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "att-1"}
+		state := &flowengine.State{ID: "flow-1", ProjectID: def.ProjectID, DefinitionID: def.RevisionID, AuthAttemptID: "att-1"}
 		sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: gated}}}
 		protection := &countingSignupProtection{}
 
@@ -1105,12 +1105,12 @@ func TestFlowService_GetStep_PreparesThePuzzleOfAGatedStep(t *testing.T) {
 func TestFlowService_SignupIssuanceCannotDiscardTransition(t *testing.T) {
 	def := newDef("register", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeRegister)
 	def.Steps = []domain.FlowDefinitionStep{{Name: "start", OnSuccess: new(domain.FlowOnSuccessCreateUser)}}
-	state := &flowengine.State{ProjectID: def.ProjectID, DefinitionID: def.ID, AuthAttemptID: "attempt"}
+	state := &flowengine.State{ProjectID: def.ProjectID, DefinitionID: def.RevisionID, AuthAttemptID: "attempt"}
 	result := flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "start", SignupRequired: true}}
 	sm := &fakeStateMachine{startResult: result, processResult: result, renderResult: result}
 	protection := stubSignupProtection{err: domain.ErrFlowRateLimited()}
 	svc := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, protection, nil, nil)
-	started, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeRegister})
+	started, err := svc.Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeRegister})
 	require.NoError(t, err)
 	require.True(t, started.Step.SignupRequired)
 	require.Nil(t, started.Step.SignupChallenge)
@@ -1196,7 +1196,7 @@ func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
 
 			result, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(
-				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
+				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.RevisionID), service.StartFlowRequest{
 					Definition:  def,
 					Purpose:     domain.FlowDefinitionPurposeLogin,
 					AuthRequest: &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1", ProjectID: def.ProjectID, Prompt: []string{domain.AuthRequestPromptNone}}},

@@ -357,8 +357,8 @@ function UsersScreen() {
                       <TableCell className={`${RESOURCE_CELL_MUTED} max-w-0`}>
                         {user.schemaId ? (
                           <Link
-                            to="/schemas/$schemaId"
-                            params={{ schemaId: user.schemaId }}
+                            to="/schemas/revisions/$revisionId"
+                            params={{ revisionId: user.schemaId }}
                             title={user.schemaId}
                             className={`${SECONDARY_LINK} flex min-w-0`}
                           >

@@ -153,12 +153,12 @@ type schemaRows map[string]bool
 // statements is a statements mock that answers schema reads from rows.
 func (r schemaRows) statements(t *testing.T) *servicemocks.MockAllStatements {
 	stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
-	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
+	stmts.EXPECT().GetJSONSchemaRevision(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
 			if !r[schemaID] {
 				return nil, database.NewNoRowFoundError(nil)
 			}
-			return &domain.JSONSchema{ProjectID: projectID, URL: schemaID}, nil
+			return &domain.JSONSchema{ProjectID: projectID, RevisionID: schemaID}, nil
 		})
 	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, list *database.ListOptions[domain.JSONSchemaField], _ service.JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error) {
@@ -169,7 +169,7 @@ func (r schemaRows) statements(t *testing.T) *servicemocks.MockAllStatements {
 			result := &database.ListResult[*domain.JSONSchema]{}
 			for id := range r {
 				if strings.HasPrefix(id, "sch_") {
-					result.Items = append(result.Items, &domain.JSONSchema{URL: id})
+					result.Items = append(result.Items, &domain.JSONSchema{RevisionID: id})
 				}
 			}
 			return result, nil

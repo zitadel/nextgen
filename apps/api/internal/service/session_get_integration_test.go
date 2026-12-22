@@ -20,10 +20,10 @@ func seedIdentityUser(t *testing.T, projectID string) string {
 	schemaURL := "https://example.com/schemas/human-user"
 	stmts := integrationPoolOrFail(t).Statements()
 	require.NoError(t, stmts.CreateJSONSchema(t.Context(), &domain.JSONSchema{
-		ProjectID: projectID,
-		URL:       schemaURL,
-		Kind:      domain.JSONSchemaKindUserSchema,
-		Schema:    []byte(`{"x-identifier": "email", "x-display": ["givenName", "familyName"]}`),
+		ProjectID:  projectID,
+		RevisionID: schemaURL,
+		Kind:       domain.JSONSchemaKindUserSchema,
+		Schema:     []byte(`{"x-identifier": "email", "x-display": ["givenName", "familyName"]}`),
 	}))
 
 	attrs := make(domain.CreateAttributes, 0, 3)

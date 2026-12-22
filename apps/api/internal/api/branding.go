@@ -43,6 +43,45 @@ func (h *Handler) GetBranding(ctx context.Context, params api.GetBrandingParams)
 	return brandingRevisionResponse(branding), nil
 }
 
+func (h *Handler) GetBrandingRevision(ctx context.Context, params api.GetBrandingRevisionParams) (api.GetBrandingRevisionRes, error) {
+	projectID := string(params.ProjectID)
+	branding, err := h.brandingService.GetRevision(ctx, projectID, params.RevisionID)
+	if err != nil {
+		// A miss answers as a revision outside the caller's scope does.
+		if accessErr := h.requireTargetAccess(ctx, projectID, params.RevisionID, brandingAccess, opRead); accessErr != nil {
+			return nil, accessErr
+		}
+		return nil, err
+	}
+	if _, err := h.requireResourceAccessInProject(ctx, projectID, branding.ID, brandingAccess, opRead); err != nil {
+		return nil, err
+	}
+	return brandingRevisionResponse(branding), nil
+}
+
+func (h *Handler) ListBrandingRevisions(ctx context.Context, params api.ListBrandingRevisionsParams) (api.ListBrandingRevisionsRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.BrandingID, brandingAccess, opRead)
+	if err != nil {
+		return nil, err
+	}
+	// Every row is a revision of the branding the check above allowed.
+	ctx = service.WithAuthzListSkipOnce(ctx)
+	result, err := h.brandingService.ListRevisions(ctx, service.ListBrandingRevisionsInput{
+		ProjectID: projectID,
+		ID:        params.BrandingID,
+		PageToken: string(params.PageToken.Or("")),
+		Limit:     int(params.Limit.Or(0)),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resp := &api.ListBrandingRevisionsResponse{Revisions: brandingSummaries(result.Items)}
+	if result.NextPageToken != "" {
+		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(result.NextPageToken))
+	}
+	return resp, nil
+}
+
 func (h *Handler) ListBranding(ctx context.Context, params api.ListBrandingParams) (api.ListBrandingRes, error) {
 	ctx, _, err := h.requireProjectListAccess(ctx, string(params.ProjectID), brandingAccess, domain.ResourceKindBranding)
 	if err != nil {
@@ -56,14 +95,7 @@ func (h *Handler) ListBranding(ctx context.Context, params api.ListBrandingParam
 	if err != nil {
 		return nil, err
 	}
-	resp := api.ListBrandingResponse{Branding: make([]api.BrandingRevisionSummary, len(result.Items))}
-	for i, b := range result.Items {
-		resp.Branding[i] = api.BrandingRevisionSummary{
-			ID:         b.ID,
-			RevisionID: b.ID,
-			CreatedAt:  b.CreatedAt,
-		}
-	}
+	resp := api.ListBrandingResponse{Branding: brandingSummaries(result.Items)}
 	if result.NextPageToken != "" {
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(result.NextPageToken))
 	}
@@ -111,11 +143,18 @@ func defaultBranding() api.Branding {
 
 /* ---------------- CONVERTERS ---------------- */
 
+func brandingSummaries(items []*domain.Branding) []api.BrandingRevisionSummary {
+	summaries := make([]api.BrandingRevisionSummary, len(items))
+	for i, b := range items {
+		summaries[i] = api.BrandingRevisionSummary{ID: b.ID, RevisionID: b.RevisionID, CreatedAt: b.CreatedAt}
+	}
+	return summaries
+}
+
 func brandingRevisionResponse(b *domain.Branding) *api.BrandingRevisionResponse {
 	return &api.BrandingRevisionResponse{
-		ID: b.ID,
-		// A stored row is one revision with its own id, so the id is the revision's too.
-		RevisionID: b.ID,
+		ID:         b.ID,
+		RevisionID: b.RevisionID,
 		CreatedAt:  b.CreatedAt,
 		Branding:   toAPIBranding(b),
 	}

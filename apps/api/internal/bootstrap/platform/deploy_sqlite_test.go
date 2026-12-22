@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -84,11 +83,11 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, flows.Items, kinds[domain.ReleasePointerKindFlowDefinition])
 
-	// Stored under an id the build minted, as for any project's schema, and the
+	// Stored under a revision id the build minted, as for any project's schema, and the
 	// platform variant, not the default (its shape is pinned in
 	// platform_schema_test.go).
-	assert.True(t, strings.HasPrefix(schemaID, "sch_"), schemaID)
-	userSchema, err := pool.Statements().GetJSONSchemaByID(ctx, domain.PlatformProjectID, schemaID)
+	assert.True(t, domain.PrefixJSONSchemaRevision.Matches(schemaID), schemaID)
+	userSchema, err := pool.Statements().GetJSONSchemaRevision(ctx, domain.PlatformProjectID, schemaID)
 	require.NoError(t, err)
 	assert.Equal(t, []string{schemas.PlatformDisplayNameProperty}, domain.DesignatedDisplay(userSchema.Schema))
 }

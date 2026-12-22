@@ -17,7 +17,7 @@ func TestNewestFirst(t *testing.T) {
 	assert.Equal(t, database.OrderDesc, order.Direction)
 	assert.Equal(t, []database.Column[domain.BrandingField]{
 		database.Col(domain.BrandingFieldCreatedAt),
-		database.Col(domain.BrandingFieldID),
+		database.Col(domain.BrandingFieldRevisionID),
 	}, order.Columns)
 }
 

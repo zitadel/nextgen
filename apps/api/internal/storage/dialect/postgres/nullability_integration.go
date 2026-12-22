@@ -22,8 +22,11 @@ func SchemaColumnNullability() []schematest.ColumnNullability {
 	cols = append(cols, schematest.Columns("sessions", sessionSchema)...)
 	cols = append(cols, schematest.Columns("encryption_keys", encryptionKeySchema)...)
 	cols = append(cols, schematest.Columns("signing_keys", signingKeySchema)...)
-	cols = append(cols, schematest.Columns("json_schemas", jsonSchemaSchema)...)
-	return cols
+	joined, err := schematest.JoinColumns(map[string]string{"s": "json_schemas", "r": "json_schema_revisions"}, jsonSchemaSchema)
+	if err != nil {
+		panic(err)
+	}
+	return append(cols, joined...)
 }
 
 // LiveColumnNullability reads column nullability per table from the live

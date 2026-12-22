@@ -25,6 +25,8 @@ export interface BootstrappedProject {
   /** The browser-plane credential the server issues with every project. */
   previewSecret: string;
   schemaId: string;
+  /** The revision a user created on the schema names in `schema`. */
+  schemaRevisionId: string;
   flowId: string;
 }
 
@@ -76,8 +78,8 @@ export async function bootstrapProject(
 
   const release = await client.createRelease(project.id, {
     pointers: [
-      { kind: "schema", revision_id: schema.id },
-      { kind: "flow_definition", revision_id: flow.id },
+      { kind: "schema", revision_id: schema.revision_id },
+      { kind: "flow_definition", revision_id: flow.revision_id },
     ],
   });
   await client.createDeployment(project.id, { release_id: release.id, targets: "primary" });
@@ -87,6 +89,7 @@ export async function bootstrapProject(
     projectSecret: project.project_secret,
     previewSecret: project.preview_secret,
     schemaId: schema.id,
+    schemaRevisionId: schema.revision_id,
     flowId: flow.id,
   };
 }

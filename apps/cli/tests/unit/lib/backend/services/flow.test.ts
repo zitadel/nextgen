@@ -6,7 +6,7 @@ import { NotFoundError } from "@/lib/backend/errors";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { FlowService } from "@/lib/backend/services/flow";
-import { answering, answeringPages } from "@tests/helpers/api-answers";
+import { answering, answeringPages, refusal } from "@tests/helpers/api-answers";
 
 describe("FlowService.list", () => {
   it("lists every flow of the project it is bound to, narrowed by the query", async ({
@@ -64,7 +64,7 @@ describe("FlowService.page", () => {
 });
 
 describe("FlowService.get", () => {
-  it("fetches a revision id directly", async ({ server, client }) => {
+  it("fetches an id directly", async ({ server, client }) => {
     const fetched = answering(server, "getFlowDefinition", { id: "flowdef_1" });
 
     await expect(new FlowService(client, "proj_1").get("flowdef_1")).resolves.toEqual({
@@ -78,6 +78,7 @@ describe("FlowService.get", () => {
   });
 
   it("takes the newest revision of a flow named by its name", async ({ server, client }) => {
+    answering(server, "getFlowDefinition", refusal(404, "flowdef.not_found"));
     const listed = answeringPages(server, "listFlowDefinitions", {
       flow_definitions: [{ id: "flowdef_2" }, { id: "flowdef_1" }],
     });
@@ -96,6 +97,7 @@ describe("FlowService.get", () => {
     server,
     client,
   }) => {
+    answering(server, "getFlowDefinition", refusal(404, "flowdef.not_found"));
     answeringPages(server, "listFlowDefinitions", { flow_definitions: [] });
 
     const error = await rejectionOf(() => new FlowService(client, "proj_1").get("typo"));

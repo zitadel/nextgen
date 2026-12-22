@@ -191,16 +191,20 @@ type OriginStatements interface {
 // FlowDefinitionQueryOptions carries query modes for ListFlowDefinitions that
 // are not column predicates. Column predicates stay in Filter / ListOptions.
 type FlowDefinitionQueryOptions struct {
-	// LatestRevisionPerName keeps only the newest revision of each name.
-	LatestRevisionPerName bool
+	// LatestRevision keeps only the newest revision of each flow definition.
+	LatestRevision bool
 }
 
 type FlowDefinitionStatements interface {
 	Statements
+	// CreateFlowDefinition appends a revision. Without an ID it joins the flow
+	// definition of the same name, or starts one.
 	CreateFlowDefinition(ctx context.Context, entity *domain.FlowDefinition) error
-	GetFlowDefinitionByID(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
+	GetFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) (*domain.FlowDefinition, error)
+	// GetFlowDefinition returns the newest revision of a flow definition.
+	GetFlowDefinition(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
 	ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error)
-	DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error
+	DeleteFlowDefinitionRevision(ctx context.Context, projectID, revisionID string) error
 }
 
 type CryptoKeyStatements interface {
@@ -241,23 +245,25 @@ type ProjectQueryOptions struct {
 // JSONSchemaQueryOptions carries query modes for ListJSONSchemas that are not
 // column predicates. Column predicates stay in Filter / ListOptions.
 type JSONSchemaQueryOptions struct {
-	// LatestRevisionPerObjectType keeps only the newest revision of each
-	// object_type. Rows without an object_type are revisions of nothing and
-	// pass through untouched.
-	LatestRevisionPerObjectType bool
-	IncludeInUse                bool
+	// LatestRevision keeps only the newest revision of each schema.
+	LatestRevision bool
+	IncludeInUse   bool
 }
 
 type JSONSchemaStatements interface {
 	Statements
+	// CreateJSONSchema appends a revision. Without an ID it joins the schema
+	// of the same object type, or starts one.
 	CreateJSONSchema(ctx context.Context, entity *domain.JSONSchema) error
-	GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error)
-	// ListUserSchemaRevisionURLs returns the URL of every user-schema revision
-	// sharing the object_type of schemaID in projectID, in a single query.
-	// Returns NoRowFoundError when schemaID does not exist or has no object_type.
-	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
+	GetJSONSchemaRevision(ctx context.Context, projectID, revisionID string) (*domain.JSONSchema, error)
+	// GetJSONSchema returns the newest revision of a schema.
+	GetJSONSchema(ctx context.Context, projectID, id string) (*domain.JSONSchema, error)
+	// ListUserSchemaRevisionIDs returns the id of every user-schema revision
+	// of the schema revisionID is a revision of, in a single query. Returns
+	// NoRowFoundError when revisionID does not exist.
+	ListUserSchemaRevisionIDs(ctx context.Context, projectID, revisionID string) ([]string, error)
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
-	DeleteJSONSchemaByID(ctx context.Context, projectID, schemaID string) error
+	DeleteJSONSchemaRevision(ctx context.Context, projectID, revisionID string) error
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -1003,8 +1009,12 @@ type UserRecoveryCodesStatements interface {
 
 type BrandingStatements interface {
 	Statements
+	// CreateBranding appends a revision. Without an ID it joins the project's
+	// branding, or starts it.
 	CreateBranding(ctx context.Context, entity *domain.Branding) error
-	GetBrandingByID(ctx context.Context, projectID, id string) (*domain.Branding, error)
+	GetBrandingRevision(ctx context.Context, projectID, revisionID string) (*domain.Branding, error)
+	// GetBranding returns the newest revision of a branding.
+	GetBranding(ctx context.Context, projectID, id string) (*domain.Branding, error)
 	ListBrandings(ctx context.Context, filter *database.ListOptions[domain.BrandingField]) (*database.ListResult[*domain.Branding], error)
 }
 

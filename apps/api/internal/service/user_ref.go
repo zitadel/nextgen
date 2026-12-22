@@ -38,7 +38,7 @@ func listUserSchemas(ctx context.Context, stmts userSchemaStatements, projectID 
 				Limit:  refSchemaPageSize,
 				Cursor: cursor,
 				OrderBy: database.OrderBy[domain.JSONSchemaField]{
-					Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldURL)},
+					Columns:   []database.Column[domain.JSONSchemaField]{database.Col(domain.JSONSchemaFieldRevisionID)},
 					Direction: database.OrderAsc,
 				},
 			},
@@ -256,7 +256,7 @@ func (r StatementsUserRefResolver) designatingSchemas(ctx context.Context, proje
 		if err != nil {
 			return nil, nil, err
 		}
-		documents[schema.URL] = schema.Schema
+		documents[schema.RevisionID] = schema.Schema
 		for _, key := range domain.DesignatedAttributeKeys(schema.Schema) {
 			if !slices.Contains(attributeKeys, key) {
 				attributeKeys = append(attributeKeys, key)

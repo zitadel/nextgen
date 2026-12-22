@@ -290,7 +290,7 @@ async function seedAuthentication(): Promise<boolean> {
     if (!idp.ok) return false;
     idpRevisionId = ((await idp.json()) as { revision_id: string }).revision_id;
 
-    const list = await fetch(scoped("/schemas", { kind: "user-schema", revisions: "latest" }), {
+    const list = await fetch(scoped("/schemas", { kind: "user-schema" }), {
       headers,
       signal: AbortSignal.timeout(5_000),
     });
@@ -326,7 +326,7 @@ async function seedAuthentication(): Promise<boolean> {
       },
     });
     if (!customers.ok || !employees.ok) return false;
-    const { id: schema } = (await employees.json()) as { id: string };
+    const { revision_id: schema } = (await employees.json()) as { revision_id: string };
     // Its own warning: the provider and schemas above are seeded either way.
     const employee = await post("/users", {
       schema,
@@ -380,7 +380,7 @@ async function seedSchemaRevisions(): Promise<boolean> {
       signal: AbortSignal.timeout(5_000),
     });
   try {
-    const list = await fetch(scoped("/schemas", { kind: "user-schema", revisions: "latest" }), {
+    const list = await fetch(scoped("/schemas", { kind: "user-schema" }), {
       headers,
       signal: AbortSignal.timeout(5_000),
     });
@@ -444,7 +444,7 @@ async function seedNestedSchema(): Promise<boolean> {
       signal: AbortSignal.timeout(5_000),
     });
   try {
-    const list = await fetch(scoped("/schemas", { kind: "user-schema", revisions: "latest" }), {
+    const list = await fetch(scoped("/schemas", { kind: "user-schema" }), {
       headers,
       signal: AbortSignal.timeout(5_000),
     });
@@ -487,9 +487,9 @@ async function seedNestedSchema(): Promise<boolean> {
       },
     });
     if (!schema.ok) return false;
-    const { id } = (await schema.json()) as { id: string };
+    const { revision_id } = (await schema.json()) as { revision_id: string };
     const user = await post("/users", {
-      schema: id,
+      schema: revision_id,
       attributes: {
         contact: { email: "contractor@zitadel.local", name: "Casey Contractor" },
         preferences: { nickname: "casey", newsletter: false },
@@ -612,23 +612,22 @@ async function seedReleases(): Promise<string | null> {
     return ((await response.json()) as Record<string, T[]>)[key] ?? [];
   };
   try {
-    const latest = { revisions: "latest" };
     const [schemas, flows] = await Promise.all([
-      list<{ id: string; schema: { objectType?: string } }>("/schemas", "schemas", latest),
-      list<{ id: string; flow_definition: { user_schema?: string } }>(
+      list<{ revision_id: string; schema: { objectType?: string } }>("/schemas", "schemas", {}),
+      list<{ revision_id: string; flow_definition: { user_schema?: string } }>(
         "/flow_definitions",
         "flow_definitions",
-        latest,
+        {},
       ),
     ]);
-    const schemaPointers = schemas.map(({ id }) => ({ kind: "schema", revision_id: id }));
-    const flowPointers = flows.map(({ id }) => ({ kind: "flow_definition", revision_id: id }));
+    const schemaPointers = schemas.map(({ revision_id }) => ({ kind: "schema", revision_id }));
+    const flowPointers = flows.map(({ revision_id }) => ({ kind: "flow_definition", revision_id }));
     // A release must pin every handle its revisions name: the schema each
     // flow signs into, and the provider the customer schema allows.
     const signedInto = new Set(flows.map((flow) => flow.flow_definition.user_schema));
     const flowSchemaPointers = schemas
       .filter((schema) => signedInto.has(schema.schema.objectType))
-      .map(({ id }) => ({ kind: "schema", revision_id: id }));
+      .map(({ revision_id }) => ({ kind: "schema", revision_id }));
     const idpPointers = idpRevisionId ? [{ kind: "idp", revision_id: idpRevisionId }] : [];
     const post = async <T,>(path: string, body: unknown): Promise<T> => {
       const response = await fetch(scoped(path), {
@@ -644,13 +643,13 @@ async function seedReleases(): Promise<string | null> {
     };
     // Nothing seeds a branding revision, and a release that pins none has no
     // Branding group to show; one revision of the bundled template is enough.
-    const branding = await post<{ id: string }>("/branding", { layout: "split" });
+    const branding = await post<{ revision_id: string }>("/branding", { layout: "split" });
     const first = await post<{ id: string }>("/releases", {
       pointers: [
         ...schemaPointers,
         ...flowPointers,
         ...idpPointers,
-        { kind: "branding", revision_id: branding.id },
+        { kind: "branding", revision_id: branding.revision_id },
       ],
       message: "Add phone_number to human-user",
       git_sha: "4a5b268343c0ffee0123456789abcdef01234567",

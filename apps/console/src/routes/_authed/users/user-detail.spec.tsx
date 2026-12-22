@@ -35,7 +35,7 @@ const BUSINESS = {
 function stub({
   user = {
     id: USER_ID,
-    schema: "sch_business",
+    schema: "schrev_business",
     // The heading renders the envelope's resolved identity (ADR 058):
     // this schema designates email and no display properties.
     identifier: "maya@acme.com",
@@ -64,9 +64,10 @@ function stub({
 } = {}) {
   server.use(
     http.get(`${USERS_URL}/${USER_ID}`, () => HttpResponse.json(user)),
-    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+    http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
       HttpResponse.json({
         id: "sch_business",
+        revision_id: "schrev_business",
         schema: BUSINESS,
         metadata: { created_at: "2026-07-01T00:00:00Z" },
       }),
@@ -97,12 +98,13 @@ async function renderDetail(project?: string) {
   return router;
 }
 
-/** Serves `sch_business` with the given properties and required keys. */
+/** Serves `schrev_business` with the given properties and required keys. */
 function stubSchema(properties: Record<string, unknown>, required: string[] = ["email"]) {
   server.use(
-    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+    http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
       HttpResponse.json({
         id: "sch_business",
+        revision_id: "schrev_business",
         schema: { title: "Business", required, properties },
       }),
     ),
@@ -110,12 +112,12 @@ function stubSchema(properties: Record<string, unknown>, required: string[] = ["
 }
 
 /**
- * Serves `sch_business` as an older revision of a schema with history: the user's
+ * Serves `schrev_business` as an older revision of a schema with history: the user's
  * own document and the target's, by id, and the latest-of-type and history reads.
  */
 function stubRevisions({
-  user: [userRevision] = ["sch_business"],
-  history = ["sch_business_2", "sch_business"],
+  user: [userRevision] = ["schrev_business"],
+  history = ["schrev_business_2", "schrev_business"],
   latest = history[0],
   target = BUSINESS,
   current = BUSINESS,
@@ -141,9 +143,10 @@ function stubRevisions({
       metadata: { status: "active", created_at: "2026-07-12T09:00:00Z" },
     },
   });
-  const documentOf = (id: string) => ({
-    id,
-    schema: { ...(id === userRevision ? current : target), objectType: "business" },
+  const documentOf = (revisionId: string) => ({
+    id: "sch_lineage",
+    revision_id: revisionId,
+    schema: { ...(revisionId === userRevision ? current : target), objectType: "business" },
     metadata: { created_at: "2026-07-01T00:00:00Z" },
   });
   server.use(
@@ -159,15 +162,13 @@ function stubRevisions({
         { status: 400 },
       );
     }),
-    http.get(`${SCHEMAS_URL}/:schemaId`, ({ params }) =>
-      HttpResponse.json(documentOf(String(params.schemaId))),
+    http.get(`${SCHEMAS_URL}/revisions/:revisionId`, ({ params }) =>
+      HttpResponse.json(documentOf(String(params.revisionId))),
     ),
-    http.get(SCHEMAS_URL, ({ request }) => {
-      const onlyLatest = new URL(request.url).searchParams.get("revisions") === "latest";
-      return HttpResponse.json({
-        schemas: (onlyLatest ? [latest ?? ""] : history).map(documentOf),
-      });
-    }),
+    http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [documentOf(latest ?? "")] })),
+    http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+      HttpResponse.json({ revisions: history.map(documentOf) }),
+    ),
   );
 }
 
@@ -225,9 +226,9 @@ describe("user detail", () => {
     await renderDetail();
 
     const panel = within(await screen.findByRole("tabpanel"));
-    const link = await panel.findByRole("link", { name: "Business sch_business" });
+    const link = await panel.findByRole("link", { name: "Business schrev_business" });
     // The `_authed` layout retains the selected project across navigation.
-    expect(link).toHaveAttribute("href", scopedPath("/schemas/sch_business"));
+    expect(link).toHaveAttribute("href", scopedPath("/schemas/revisions/schrev_business"));
     // The schema's name sits beside the link, outside it.
     expect(panel.getByText("Business")).toBeVisible();
     expect(link).not.toHaveTextContent("Business");
@@ -246,15 +247,22 @@ describe("user detail", () => {
       },
     });
     server.use(
-      http.get(`${SCHEMAS_URL}/:schemaId`, () =>
-        HttpResponse.json({ id: uri, schema: { ...BUSINESS, title: "Default" } }),
+      http.get(`${SCHEMAS_URL}/revisions/:revisionId`, () =>
+        HttpResponse.json({
+          id: "sch_default",
+          revision_id: uri,
+          schema: { ...BUSINESS, title: "Default" },
+        }),
       ),
     );
     await renderDetail();
 
     const panel = within(await screen.findByRole("tabpanel"));
     const link = await panel.findByRole("link", { name: `Default ${uri}` });
-    expect(link).toHaveAttribute("href", scopedPath(`/schemas/${encodeURIComponent(uri)}`));
+    expect(link).toHaveAttribute(
+      "href",
+      scopedPath(`/schemas/revisions/${encodeURIComponent(uri)}`),
+    );
   });
 
   it("opens the schema at its newest revision from its name, and the user's own revision from the box", async () => {
@@ -264,9 +272,10 @@ describe("user detail", () => {
     stub();
     const lists: URLSearchParams[] = [];
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
-          id: "sch_business",
+          id: "sch_lineage",
+          revision_id: "schrev_business",
           schema: { ...BUSINESS, objectType: "business" },
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         }),
@@ -276,43 +285,59 @@ describe("user detail", () => {
         return HttpResponse.json({
           schemas: [
             {
-              id: "sch_business_2",
+              id: "sch_lineage",
+              revision_id: "schrev_business_2",
               schema: BUSINESS,
               metadata: { created_at: "2026-08-01T00:00:00Z" },
-            },
-            {
-              id: "sch_business",
-              schema: BUSINESS,
-              metadata: { created_at: "2026-07-01T00:00:00Z" },
             },
           ],
         });
       }),
+      http.get(`${SCHEMAS_URL}/sch_lineage/revisions`, () =>
+        HttpResponse.json({
+          revisions: [
+            {
+              id: "sch_lineage",
+              revision_id: "schrev_business_2",
+              schema: BUSINESS,
+              metadata: { created_at: "2026-08-01T00:00:00Z" },
+            },
+            {
+              id: "sch_lineage",
+              revision_id: "schrev_business",
+              schema: BUSINESS,
+              metadata: { created_at: "2026-07-01T00:00:00Z" },
+            },
+          ],
+        }),
+      ),
     );
     await renderDetail();
 
     const panel = within(await screen.findByRole("tabpanel"));
     expect(await panel.findByRole("link", { name: "Business" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_business_2"),
+      scopedPath("/schemas/revisions/schrev_business_2"),
     );
-    expect(panel.getByRole("link", { name: "Business sch_business" })).toHaveAttribute(
+    expect(panel.getByRole("link", { name: "Business schrev_business" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_business"),
+      scopedPath("/schemas/revisions/schrev_business"),
     );
-    // One row: the newest revision of the type, not its whole history.
-    const latest = lists.filter((params) => params.get("revisions") === "latest");
-    expect(latest).toHaveLength(1);
-    expect(latest[0]?.get("object_type")).toBe("business");
-    expect(latest[0]?.get("limit")).toBe("1");
+    // Each list asks for the one newest row of the type, not every schema.
+    expect(lists.length).toBeGreaterThan(0);
+    for (const params of lists) {
+      expect(params.get("object_type")).toBe("business");
+      expect(params.get("limit")).toBe("1");
+    }
   });
 
   it("opens the user's own revision from the name when the history cannot be read", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: { ...BUSINESS, objectType: "business" },
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         }),
@@ -326,29 +351,36 @@ describe("user detail", () => {
     const panel = within(await screen.findByRole("tabpanel"));
     expect(await panel.findByRole("link", { name: "Business" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_business"),
+      scopedPath("/schemas/revisions/schrev_business"),
     );
   });
 
   it("names an untitled schema by its id in the revision link", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
-        HttpResponse.json({ id: "sch_business", schema: { ...BUSINESS, title: undefined } }),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json({
+          id: "sch_business",
+          revision_id: "schrev_business",
+          schema: { ...BUSINESS, title: undefined },
+        }),
       ),
     );
     await renderDetail();
 
     const panel = within(await screen.findByRole("tabpanel"));
-    expect(await panel.findByRole("link", { name: "sch_business" })).toBeVisible();
+    expect(await panel.findByRole("link", { name: "schrev_business" })).toBeVisible();
     // The id is the name, so it is not printed again beside the link.
-    expect(panel.getAllByText("sch_business")).toHaveLength(1);
+    expect(panel.getAllByText("schrev_business")).toHaveLength(1);
   });
 
   it("renders no revision link when the schema cannot be read", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () => new HttpResponse(null, { status: 403 })),
+      http.get(
+        `${SCHEMAS_URL}/revisions/schrev_business`,
+        () => new HttpResponse(null, { status: 403 }),
+      ),
     );
     await renderDetail();
 
@@ -360,8 +392,12 @@ describe("user detail", () => {
   it("says a readable schema has no attributes to show, rather than that it failed", async () => {
     stub();
     server.use(
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
-        HttpResponse.json({ id: "sch_business", schema: { title: "Business", properties: {} } }),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
+        HttpResponse.json({
+          id: "sch_business",
+          revision_id: "schrev_business",
+          schema: { title: "Business", properties: {} },
+        }),
       ),
     );
     await renderDetail();
@@ -374,10 +410,10 @@ describe("user detail", () => {
   });
 
   it("says nothing about revisions while the user is on the newest", async () => {
-    stubRevisions({ user: ["sch_business"], history: ["sch_business"] });
+    stubRevisions({ user: ["schrev_business"], history: ["schrev_business"] });
     await renderDetail();
     const panel = within(await screen.findByRole("tabpanel"));
-    await panel.findByRole("link", { name: "Business sch_business" });
+    await panel.findByRole("link", { name: "Business schrev_business" });
 
     expect(panel.queryByText("New revision available")).not.toBeInTheDocument();
     // Nothing to move to.
@@ -386,7 +422,10 @@ describe("user detail", () => {
   });
 
   it("labels the newest revision, and offers moving back from it", async () => {
-    stubRevisions({ user: ["sch_business_2"], history: ["sch_business_2", "sch_business"] });
+    stubRevisions({
+      user: ["schrev_business_2"],
+      history: ["schrev_business_2", "schrev_business"],
+    });
     await renderDetail();
     const panel = within(await screen.findByRole("tabpanel"));
 
@@ -396,7 +435,10 @@ describe("user detail", () => {
   });
 
   it("says in the sheet when the move goes to an older revision", async () => {
-    stubRevisions({ user: ["sch_business_2"], history: ["sch_business_2", "sch_business"] });
+    stubRevisions({
+      user: ["schrev_business_2"],
+      history: ["schrev_business_2", "schrev_business"],
+    });
     await renderDetail();
     const panel = within(await screen.findByRole("tabpanel"));
     await userEvent.click(await panel.findByRole("button", { name: "Change revision" }));
@@ -431,7 +473,7 @@ describe("user detail", () => {
     stub();
     await renderDetail();
     const panel = within(await screen.findByRole("tabpanel"));
-    await panel.findByRole("link", { name: "Business sch_business" });
+    await panel.findByRole("link", { name: "Business schrev_business" });
 
     expect(panel.queryByText("New revision available")).not.toBeInTheDocument();
     expect(panel.queryByRole("button", { name: "Review update" })).not.toBeInTheDocument();
@@ -459,7 +501,7 @@ describe("user detail", () => {
       expect(await sheet.findByText(/No changes needed/)).toBeVisible();
       await userEvent.click(sheet.getByRole("button", { name: "Update user" }));
 
-      await waitFor(() => expect(bodies).toEqual([{ schema: "sch_business_2" }]));
+      await waitFor(() => expect(bodies).toEqual([{ schema: "schrev_business_2" }]));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
 
@@ -484,7 +526,7 @@ describe("user detail", () => {
       await userEvent.click(sheet.getByRole("button", { name: "Update user" }));
 
       await waitFor(() =>
-        expect(bodies).toEqual([{ schema: "sch_business_2", attributes: { country: "CH" } }]),
+        expect(bodies).toEqual([{ schema: "schrev_business_2", attributes: { country: "CH" } }]),
       );
     });
 
@@ -519,7 +561,7 @@ describe("user detail", () => {
       await waitFor(() =>
         expect(bodies).toEqual([
           {
-            schema: "sch_business_2",
+            schema: "schrev_business_2",
             attributes: { address: { lastName: "Lovelace", surname: null } },
           },
         ]),
@@ -548,7 +590,7 @@ describe("user detail", () => {
 
       await waitFor(() =>
         expect(bodies).toEqual([
-          { schema: "sch_business_2", attributes: { organization: "Acme", companyName: null } },
+          { schema: "schrev_business_2", attributes: { organization: "Acme", companyName: null } },
         ]),
       );
     });
@@ -565,7 +607,9 @@ describe("user detail", () => {
       await userEvent.click(sheet.getByRole("button", { name: "Update user" }));
 
       await waitFor(() =>
-        expect(bodies).toEqual([{ schema: "sch_business_2", attributes: { companyName: null } }]),
+        expect(bodies).toEqual([
+          { schema: "schrev_business_2", attributes: { companyName: null } },
+        ]),
       );
     });
 
@@ -607,7 +651,7 @@ describe("user detail", () => {
       const { sheet } = await openSheet();
 
       await sheet.findByText(/No changes needed/);
-      expect(dryRuns).toEqual([{ schema: "sch_business_2", dry_run: true }]);
+      expect(dryRuns).toEqual([{ schema: "schrev_business_2", dry_run: true }]);
     });
 
     it("asks only for what the server refused, showing the stored value", async () => {
@@ -681,19 +725,19 @@ describe("user detail", () => {
 
     it("loads and sends the revision picked from the history", async () => {
       stubRevisions({
-        user: ["sch_business"],
-        history: ["sch_business_3", "sch_business_2", "sch_business"],
-        latest: "sch_business_3",
+        user: ["schrev_business"],
+        history: ["schrev_business_3", "schrev_business_2", "schrev_business"],
+        latest: "schrev_business_3",
       });
       const bodies = capturePatches();
       const { sheet } = await openSheet();
 
       await userEvent.click(await sheet.findByRole("combobox", { name: "Move to" }));
-      await userEvent.click(await screen.findByRole("option", { name: /sch_business_2/ }));
+      await userEvent.click(await screen.findByRole("option", { name: /schrev_business_2/ }));
       await sheet.findByText(/No changes needed/);
       await userEvent.click(sheet.getByRole("button", { name: "Update user" }));
 
-      await waitFor(() => expect(bodies).toEqual([{ schema: "sch_business_2" }]));
+      await waitFor(() => expect(bodies).toEqual([{ schema: "schrev_business_2" }]));
     });
   });
 
@@ -715,9 +759,13 @@ describe("user detail", () => {
       http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, ({ request }) => {
         projects.push(projectOf(request.url));
-        return HttpResponse.json({ id: "sch_business", schema: BUSINESS });
+        return HttpResponse.json({
+          id: "sch_business",
+          revision_id: "schrev_business",
+          schema: BUSINESS,
+        });
       }),
     );
     await renderDetail("proj_other");
@@ -734,15 +782,16 @@ describe("user detail", () => {
       http.get(`${USERS_URL}/${USER_ID}`, () =>
         HttpResponse.json({
           id: USER_ID,
-          schema: "sch_business",
+          schema: "schrev_business",
           identifier: "maya@acme.com",
           identifier_property: "email",
           attributes: { email: "maya@acme.com", headcount: 42, verified: false, active: true },
         }),
       ),
-      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business`, () =>
         HttpResponse.json({
           id: "sch_business",
+          revision_id: "schrev_business",
           schema: {
             title: "Business",
             properties: {
@@ -775,7 +824,11 @@ describe("user detail", () => {
 
   it("sends a changed number typed as its schema declares", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", headcount: 42 } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", headcount: 42 },
+      },
     });
     stubSchema({ email: { type: "string" }, headcount: { type: "integer", title: "Headcount" } });
     const bodies = capturePatches();
@@ -793,7 +846,11 @@ describe("user detail", () => {
     // The server's message then says what is wrong with it.
     const typed = "9007199254740993";
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", headcount: 42 } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", headcount: 42 },
+      },
     });
     stubSchema({ email: { type: "string" }, headcount: { type: "integer", title: "Headcount" } });
     const bodies = capturePatches();
@@ -812,7 +869,11 @@ describe("user detail", () => {
     ["a number that does not parse, rather than deleting it", "4e"],
   ])("refuses %s in the field, and saves nothing", async (_, typed) => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", headcount: 42 } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", headcount: 42 },
+      },
     });
     stubSchema({ email: { type: "string" }, headcount: { type: "integer", title: "Headcount" } });
     const bodies = capturePatches();
@@ -832,7 +893,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "not-an-email", companyName: "Acme" },
       },
     });
@@ -853,7 +914,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", address: { city: "Bern", street: "Main", legacy: "x" } },
       },
     });
@@ -886,7 +947,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", tags: ["red", "blue"] },
       },
     });
@@ -910,7 +971,7 @@ describe("user detail", () => {
 
   it("adds a row without the schema's defaults, which are for a new user", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", roles: [] } },
+      user: { id: USER_ID, schema: "schrev_business", attributes: { email: "m@a.co", roles: [] } },
     });
     stubSchema({
       email: { type: "string" },
@@ -941,7 +1002,11 @@ describe("user detail", () => {
 
   it("says a required nullable holding `null` is not set", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", manager: null } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", manager: null },
+      },
     });
     stubSchema(
       {
@@ -963,7 +1028,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", companyName: "Acme", contact: { kind: "phone" } },
       },
     });
@@ -988,7 +1053,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", plan: "legacy" },
       },
     });
@@ -1040,7 +1105,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", dates: ["2020-01-02", "2021-03-04"] },
       },
     });
@@ -1069,7 +1134,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", note: "x" },
       },
     });
@@ -1113,7 +1178,11 @@ describe("user detail", () => {
 
   it("lets an optional array with `minItems` be unset, by removing its last row", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", tags: ["a"] } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", tags: ["a"] },
+      },
     });
     stubSchema({
       email: { type: "string" },
@@ -1133,7 +1202,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", tags: ["a", "b"] },
       },
     });
@@ -1154,7 +1223,11 @@ describe("user detail", () => {
 
   it("keeps a required array's last row at `minItems`", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", tags: ["a"] } },
+      user: {
+        id: USER_ID,
+        schema: "schrev_business",
+        attributes: { email: "m@a.co", tags: ["a"] },
+      },
     });
     stubSchema(
       {
@@ -1171,7 +1244,7 @@ describe("user detail", () => {
 
   it("explains a required property it cannot set on a user who lacks it", async () => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co" } },
+      user: { id: USER_ID, schema: "schrev_business", attributes: { email: "m@a.co" } },
     });
     stubSchema(
       {
@@ -1196,7 +1269,7 @@ describe("user detail", () => {
       http.get(`${USERS_URL}/user_2`, () =>
         HttpResponse.json({
           id: "user_2",
-          schema: "sch_business",
+          schema: "schrev_business",
           attributes: { email: "o@a.co" },
         }),
       ),
@@ -1287,7 +1360,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", companyName: "Acme", founded: "2020-01-02" },
       },
     });
@@ -1320,7 +1393,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", founded: "2020-01-02" },
       },
     });
@@ -1365,7 +1438,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", verified: true },
       },
     });
@@ -1398,7 +1471,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         attributes: { email: "m@a.co", verified: "yes" },
       },
     });
@@ -1417,7 +1490,7 @@ describe("user detail", () => {
     ["an absent value", {}, true],
   ])("sends %s toggled as a JSON boolean, and only that key", async (_, stored, sent) => {
     stub({
-      user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co", ...stored } },
+      user: { id: USER_ID, schema: "schrev_business", attributes: { email: "m@a.co", ...stored } },
     });
     stubSchema({ email: { type: "string" }, verified: { type: "boolean", title: "Verified" } });
     const bodies = capturePatches();
@@ -1431,7 +1504,7 @@ describe("user detail", () => {
 
   it("counts a switch toggled back to what it showed as no change", async () => {
     // Absent shows as off, so off again is not a change to `false`.
-    stub({ user: { id: USER_ID, schema: "sch_business", attributes: { email: "m@a.co" } } });
+    stub({ user: { id: USER_ID, schema: "schrev_business", attributes: { email: "m@a.co" } } });
     stubSchema({ email: { type: "string" }, verified: { type: "boolean", title: "Verified" } });
     await renderDetail();
 
@@ -1515,7 +1588,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         identifier: "maya@acme.com",
         identifier_property: "email",
         display: "Maya Patel",
@@ -1535,7 +1608,7 @@ describe("user detail", () => {
     stub({
       user: {
         id: USER_ID,
-        schema: "sch_business",
+        schema: "schrev_business",
         identifier: "maya@acme.com",
         identifier_property: "email",
         attributes: { email: "maya@acme.com" },

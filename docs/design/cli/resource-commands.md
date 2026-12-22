@@ -55,15 +55,14 @@ holds and never writes them here:
 | `flow-definition` | list, get | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` |
 | `branding`        | list, get | `GET /branding`, `GET /branding/{branding_id}`                        |
 
-Two of these behave differently underneath, and the registry says so rather
-than the caller having to learn it. `schema list` and `flow-definition list` send
-`revisions=latest`, so they show the current schemas and flows rather than
-every revision ever written; `--filter revisions=all` gives the history.
+Each lists every resource once, at its newest revision, with its `id` and that
+revision's `revision_id`; a resource's history is its revisions route, which
+`api` reaches.
 
 `schema` and `flow-definition` are also addressable by the value that groups
-their revisions, so `schema get human-user` returns the current revision of
+their revisions, so `schema get human-user` returns the newest revision of
 that object type and `flow-definition get default-login` the newest revision
-of that flow. A prefixed id or a URI is still fetched directly. There is no
+of that flow. An id is fetched first, and a 404 falls back to that lookup. There is no
 endpoint for either lookup yet, so each entry resolves the reference with one
 filtered list of its own; see ADR 064 §12.
 
@@ -125,9 +124,6 @@ environment, the `.env` files, then `.zitadel/secret`. Endpoints that take
   `--limit N` (1–100) is given. A list whose endpoint has no cursor declares
   itself unpaged and has no paging flags at all; every list pages today,
   `branding` included.
-- A filter field may declare the value sent when the caller does not name it.
-  `schema` uses this for `revisions`, defaulting to `latest`; naming the field
-  always wins, so `--filter revisions=all` still returns the history.
 - `--page-token T` continues from a previous response; the token is opaque and
   is passed back verbatim.
 - `--all` drains every page in order. It is exclusive with `--page-token`.
@@ -206,7 +202,7 @@ state it per field:
 filters: [
   { field: "status",     operations: USER_OPERATIONS },             // POST /query
   { field: "object_type", operations: ["equals"] },                 // GET parameter
-  { field: "revisions",  operations: ["equals"], values: Object.values(ListSchemasRevisions) },
+  { field: "kind",       operations: ["equals"], values: Object.values(ListSchemasKind) },
   { field: "category",   operations: ["equals"], combine: "or" },   // repeats widen
   {
     field: "created_at",                                            // one field,

@@ -97,10 +97,10 @@ func designatedIdentifierKeys(ctx context.Context, stmts AllStatements, projectI
 			return nil, err
 		}
 		key := domain.DesignatedIdentifier(schema.Schema)
-		if key == "" || schema.URL == "" {
+		if key == "" || schema.RevisionID == "" {
 			continue
 		}
-		urlsByKey[key] = append(urlsByKey[key], schema.URL)
+		urlsByKey[key] = append(urlsByKey[key], schema.RevisionID)
 	}
 	return urlsByKey, nil
 }

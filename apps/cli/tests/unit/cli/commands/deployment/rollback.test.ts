@@ -18,7 +18,7 @@ const SERVER = PLATFORM_URL;
 const { server } = usePlatformServer();
 
 /** A project on the mock with two deploys to one primary origin, and its directory. */
-async function twoDeploys(): Promise<{ cwd: string; undone: string }> {
+async function twoDeploys(): Promise<{ cwd: string; undone: string; restored: string }> {
   return aProjectWithTwoDeploys("zitadel-rollback-");
 }
 
@@ -158,7 +158,7 @@ describe("deployment rollback", () => {
   });
 
   it("reports the revisions the restored release pins", async () => {
-    const { cwd } = await twoDeploys();
+    const { cwd, restored } = await twoDeploys();
 
     const { stdout } = await runCliForTest([
       "deployment",
@@ -173,12 +173,12 @@ describe("deployment rollback", () => {
 
     const envelope = JSON.parse(stdout) as { data: { pointers: unknown[] } };
     expect(envelope.data.pointers).toEqual([
-      expect.objectContaining({ kind: "schema", revision_id: "sch_a" }),
+      expect.objectContaining({ kind: "schema", revision_id: restored }),
     ]);
   });
 
   it("tells a terminal that users keep their revisions", async () => {
-    const { cwd } = await twoDeploys();
+    const { cwd, restored } = await twoDeploys();
 
     const { stdout } = await runCliForTest([
       "deployment",
@@ -190,7 +190,7 @@ describe("deployment rollback", () => {
       SERVER,
     ]);
 
-    expect(stdout).toContain("sch_a");
+    expect(stdout).toContain(restored);
     expect(stdout).toContain(
       "Users keep the schema revision and attributes they have: a rollback does not migrate them back.",
     );
