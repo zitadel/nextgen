@@ -23,6 +23,7 @@ the router splits by the repository's `vercel.json`.
 | `Dockerfile`          | The server's image plus the certificates Aurora signs with         |
 | `run-local.sh`        | Runs the same bundle with Docker and PostgreSQL 18                 |
 | `smoke.sh`            | Checks a running bundle: pages, caching, sign-in                   |
+| `check-telemetry.sh`  | Checks that all five containers' traces reach CloudWatch           |
 | `cloud-aws-trial.yml` | The workflow: build, test on the runner, deploy, test on AWS       |
 
 ## Set it up

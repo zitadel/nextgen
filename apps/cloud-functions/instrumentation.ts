@@ -15,12 +15,13 @@ export async function register(): Promise<void> {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   if (!endpoint && !projectId) return;
   const { registerOTel } = await import("@vercel/otel");
-  const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-proto");
   if (endpoint) {
-    // The exporter reads the endpoint itself.
-    registerOTel({ serviceName, traceExporter: new OTLPTraceExporter() });
+    // @vercel/otel exports to it by itself; an exporter named here would
+    // send every span a second time.
+    registerOTel({ serviceName });
     return;
   }
+  const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-proto");
   const { GoogleAuth } = await import("google-auth-library");
   const auth = new GoogleAuth({ scopes: "https://www.googleapis.com/auth/cloud-platform" });
   registerOTel({

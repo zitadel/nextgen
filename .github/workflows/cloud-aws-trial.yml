@@ -161,3 +161,7 @@ jobs:
           export ADMIN_PASSWORD
           echo "$URL" >>"$GITHUB_STEP_SUMMARY"
           deploy/cloud/aws/smoke.sh "$URL"
+
+      - name: Check that its traces and metrics arrive
+        if: steps.apply.outputs.url != ''
+        run: deploy/cloud/aws/check-telemetry.sh

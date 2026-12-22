@@ -63,6 +63,9 @@ for page in / /docs /console/; do
   fi
 done
 
+get "$url/cloud/api/none"
+check "cloud-functions answers" cloud.not_found "$(jq -r .error.code "$out/body")"
+
 # The server names itself by the address and scheme the browser used.
 get "$url/.well-known/oauth-authorization-server/oauth"
 check "the OAuth issuer's origin" "$url*" "$(jq -r .issuer "$out/body")"
