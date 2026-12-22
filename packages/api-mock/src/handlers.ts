@@ -723,11 +723,17 @@ export function setupMockHandlers(
           { status: 400 },
         );
       }
-      // As on the engine: a value that is no purpose at all is a 400, and a purpose that no
-      // active flow definition serves starts nothing.
+      // As on the engine: the request decoder refuses a value that is no purpose at all with
+      // `req.invalid` naming the field, and a purpose that no active flow definition serves
+      // starts nothing.
       if (!Object.values(CreateFlowBodyPurpose).includes(body.purpose)) {
         return HttpResponse.json(
-          { code: "flow.invalid_purpose", message: `unknown purpose "${body.purpose}"` },
+          {
+            code: "req.invalid",
+            message:
+              "The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.",
+            details: { details: { fields: ["purpose"] } },
+          },
           { status: 400 },
         );
       }

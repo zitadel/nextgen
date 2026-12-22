@@ -89,12 +89,12 @@ describe("setupMockHandlers", () => {
     },
   );
 
-  test("answers 400 for a value that is not a purpose", async () => {
+  test("answers 400 req.invalid naming the field for a value that is not a purpose", async () => {
     await expect(
       createFlow(client, PROJECT_ID, { purpose: "enroll" as never }),
     ).rejects.toMatchObject({
       status: 400,
-      body: { code: "flow.invalid_purpose", message: 'unknown purpose "enroll"' },
+      body: { code: "req.invalid", details: { details: { fields: ["purpose"] } } },
     });
   });
 
