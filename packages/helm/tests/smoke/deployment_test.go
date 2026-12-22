@@ -3,6 +3,8 @@ package smoke_test_test
 import (
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
+
 	"github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -1294,4 +1296,21 @@ func TestDeploymentMatrix(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestDatabaseURLReachesTheServer(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{
+			"container.extraEnvVars[0].name":  "DATABASE_URL",
+			"container.extraEnvVars[0].value": "postgres://db/zitadel",
+		}},
+		setup.ChartPath(t),
+		"r",
+		[]string{"templates/deployment.yaml"},
+	)
+
+	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`name: NEXTGEN_DATABASE_POSTGRES`))
 }

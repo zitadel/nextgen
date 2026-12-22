@@ -53,8 +53,8 @@ zitadel:
   # The origin browsers reach this deployment at, such as https://id.example.com.
   # It feeds the URLs the server hands out. Empty, it comes from the ingress
   # hostname, else the first HTTPRoute hostname (https), else the OpenShift
-  # route host. With none of these set, the server's own default applies,
-  # which is https://nextgen.zitadel.cloud: set it for any other deployment.
+  # route host, else http://localhost:<service port> for a port-forward: set it
+  # for a deployment exposed any other way.
   publicBase: ""
   # Number of X-Forwarded-For entries the proxies in front append, counted from
   # the right. Unset, the first entry is taken, for an edge that overwrites the
@@ -315,9 +315,10 @@ zitadel:
     configMapName: ""
 
   ## @subsection Database
-  # With no host, dsnRef or config.database, the server runs standalone: one
+  # With no host, dsnRef, config.database.postgres or DATABASE_URL in
+  # container.extraEnvVars, the server runs standalone: one
   # replica keeps its data in a SQLite file on the persistence volume, and the
-  # migrate and seed jobs do not run. Set host or dsnRef to use PostgreSQL.
+  # migrate and seed jobs do not run. Set one of these to use PostgreSQL.
   # @schema additionalProperties: false
   database:
     # Reference an existing Secret that holds the full PostgreSQL DSN, for

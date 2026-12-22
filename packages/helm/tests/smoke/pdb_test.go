@@ -3,6 +3,8 @@ package smoke_test_test
 import (
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
+
 	"github.com/onsi/gomega"
 	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -180,4 +182,20 @@ func TestPodDisruptionBudgetDisabledByDefault(t *testing.T) {
 
 		env.AssertNone(t, releaseName, assert.PodDisruptionBudgetAssertion{})
 	})
+}
+
+func TestPodDisruptionBudgetLetsOnePodGoByDefault(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{
+			"pdb.create": "true",
+		}},
+		setup.ChartPath(t),
+		"r",
+		[]string{"templates/pdb.yaml"},
+	)
+
+	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`maxUnavailable: 1`))
 }

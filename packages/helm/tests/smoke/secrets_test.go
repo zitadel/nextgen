@@ -3,6 +3,8 @@ package smoke_test_test
 import (
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
+
 	"github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 
@@ -122,4 +124,20 @@ func TestDatabaseSecretMatrix(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestDatabaseDSNBracketsAnIPv6Host(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{
+			"zitadel.database.host": "fd00::10",
+		}},
+		setup.ChartPath(t),
+		"r",
+		[]string{"templates/secret_db.yaml"},
+	)
+
+	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`[fd00::10]:5432`))
 }

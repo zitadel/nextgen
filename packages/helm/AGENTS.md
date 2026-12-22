@@ -12,7 +12,7 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
 - To test this checkout's server, build a local image and set
   `TEST_IMAGE_LOCAL=true`, which loads it into K3s instead of pulling it.
 - Edit `values.yaml` and `values.schema.json` together; regenerate the schema
-  with `helm schema -f values.yaml -o values.schema.json --draft 2020 --k8s-schema-version v1.30.0`.
+  with `helm schema -f values.yaml -o values.schema.json --draft 2020 --k8s-schema-version v1.30.0 --bundle --bundle-without-id`.
 - Never hand-edit `README.md`: edit `README.md.gotmpl` and run
   `helm-docs --chart-search-root=.`.
 - Never hand-edit `tests/assert/zz_generated.go` or `tests/support/zz_generated.go`:

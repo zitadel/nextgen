@@ -3,6 +3,8 @@ package smoke_test_test
 import (
 	"testing"
 
+	"github.com/gruntwork-io/terratest/modules/helm"
+
 	"github.com/onsi/gomega"
 
 	"github.com/zitadel/nextgen/packages/helm/tests/assert"
@@ -55,4 +57,20 @@ func TestPersistentVolumeClaimMatrix(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestSQLiteSettingsKeepTheDataVolume(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{
+			"zitadel.config.database.sqlite.busy_timeout": "5s",
+		}},
+		setup.ChartPath(t),
+		"r",
+		[]string{"templates/pvc.yaml"},
+	)
+
+	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`kind: PersistentVolumeClaim`))
 }

@@ -326,16 +326,20 @@ func TestImmutableObjectNames(t *testing.T) {
 func TestKeyFilesAreReadableWithoutFsGroup(t *testing.T) {
 	t.Parallel()
 
-	for enabled, mode := range map[string]string{"true": "mode: 256", "false": "mode: 292"} {
-		t.Run(enabled, func(t *testing.T) {
+	// Without fsGroup the server can only read a world-readable file.
+	for name, value := range map[string]string{
+		"pod.securityContext.enabled":                         "true",
+		"global.compatibility.openshift.adaptSecurityContext": "force",
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			out := helm.RenderTemplate(
 				t,
 				&helm.Options{SetValues: map[string]string{
-					"pod.securityContext.enabled":             enabled,
-					"zitadel.database.host":                   "db",
-					"zitadel.database.sslmode":                "require",
+					name:                       value,
+					"zitadel.database.host":    "db",
+					"zitadel.database.sslmode": "require",
 					"zitadel.database.tls.clientCertRef.name": "certs",
 					"zitadel.database.tls.clientKeyRef.name":  "certs",
 				}},
@@ -344,7 +348,23 @@ func TestKeyFilesAreReadableWithoutFsGroup(t *testing.T) {
 				[]string{"templates/deployment.yaml"},
 			)
 
-			gomega.NewWithT(t).Expect(out).To(gomega.MatchRegexp(`path: tls\.key\s+` + mode))
+			g := gomega.NewWithT(t)
+			g.Expect(out).To(gomega.MatchRegexp(`path: tls\.key\s+mode: 292`))
+			g.Expect(out).To(gomega.ContainSubstring("defaultMode: 292"))
 		})
 	}
+}
+
+func TestPublicBaseDefaultsToThePortForward(t *testing.T) {
+	t.Parallel()
+
+	out := helm.RenderTemplate(
+		t,
+		&helm.Options{SetValues: map[string]string{}},
+		setup.ChartPath(t),
+		"r",
+		[]string{"templates/configmap.yaml"},
+	)
+
+	gomega.NewWithT(t).Expect(out).To(gomega.ContainSubstring(`public_base: http://localhost:`))
 }

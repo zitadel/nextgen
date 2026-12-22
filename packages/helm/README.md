@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.5.4](https://img.shields.io/badge/Version-0.5.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.5.5](https://img.shields.io/badge/Version-0.5.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -117,7 +117,7 @@ pods still serving an older release keep working on a newer schema.
 
 ## Configuring PostgreSQL
 
-Set `zitadel.database.host` or `zitadel.database.dsnRef` to use PostgreSQL
+Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `DATABASE_URL` in `container.extraEnvVars` (not through `extraEnvVarsSecret`), to use PostgreSQL
 instead of SQLite. With `dsnRef`, name a Secret that holds the full DSN, for
 example `postgres://user:password@host:5432/zitadel?sslmode=require`, and the
 chart passes it to the server as is. With `host`, the chart assembles the
@@ -189,7 +189,7 @@ zitadel:
 
 ### Mutual TLS (client certificate authentication)
 
-The chart mounts the certificate files as one directory, `/etc/zitadel/db-certs`, with the key readable by its owner and `fsGroup` only. A renewed certificate reaches running pods in place, but connections already open keep the old one, so restart the pods after a rotation.
+The chart mounts the certificate files as one directory, `/etc/zitadel/db-certs`, with files that every user in the container can read. A renewed certificate reaches running pods in place, but connections already open keep the old one, so restart the pods after a rotation.
 
 For mutual TLS, add `clientCertRef` and `clientKeyRef` alongside the CA
 certificate. PostgreSQL will verify the client certificate against its

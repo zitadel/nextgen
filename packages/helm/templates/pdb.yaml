@@ -24,6 +24,8 @@ spec:
   {{- end }}
   {{- if ne (toString .Values.pdb.maxUnavailable) "" }}
   maxUnavailable: {{ .Values.pdb.maxUnavailable }}
+  {{- else if eq (toString .Values.pdb.minAvailable) "" }}
+  maxUnavailable: 1
   {{- end }}
   {{- with .Values.pdb.unhealthyPodEvictionPolicy }}
   unhealthyPodEvictionPolicy: {{ . }}

@@ -190,6 +190,31 @@ spec:
       {{- with (.Values.migrateJob.affinity | default .Values.pod.affinity) }}
       affinity:
         {{- toYaml . | nindent 8 }}
+      {{- else }}
+      {{- /* Jobs take the node preset only: the pod presets spread copies of the server. */}}
+      {{- $preset := .Values.pod.nodeAffinityPreset }}
+      {{- if and $preset.type $preset.key $preset.values }}
+      affinity:
+        nodeAffinity:
+          {{- if eq $preset.type "hard" }}
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: {{ $preset.key | quote }}
+                    operator: In
+                    values:
+                      {{- toYaml $preset.values | nindent 22 }}
+          {{- else }}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 1
+              preference:
+                matchExpressions:
+                  - key: {{ $preset.key | quote }}
+                    operator: In
+                    values:
+                      {{- toYaml $preset.values | nindent 22 }}
+          {{- end }}
+      {{- end }}
       {{- end }}
       {{- with (.Values.migrateJob.tolerations | default .Values.pod.tolerations) }}
       tolerations:

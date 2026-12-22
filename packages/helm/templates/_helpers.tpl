@@ -162,7 +162,7 @@ Volume that holds the master key as the file master-key.jwk.
 - name: masterkey
   secret:
     secretName: {{ include "zitadel.masterkeySecretName" . }}
-    defaultMode: {{ ternary 256 292 .Values.pod.securityContext.enabled }}
+    defaultMode: 292
     items:
       - key: {{ include "zitadel.masterkeySecretKey" . }}
         path: master-key.jwk
@@ -182,7 +182,12 @@ True (non-empty) when no external database is configured: the server then
 keeps its data in a SQLite file on the data directory, with no jobs.
 */}}
 {{- define "zitadel.standalone" -}}
-{{- if not (or .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name (hasKey .Values.zitadel.config "database")) }}true{{ end -}}
+{{- $db := .Values.zitadel.config.database | default dict }}
+{{- $variable := false }}
+{{- range .Values.container.extraEnvVars }}
+{{- if has .name (list "NEXTGEN_DATABASE_POSTGRES" "DATABASE_URL") }}{{ $variable = true }}{{ end }}
+{{- end }}
+{{- if not (or .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name $variable (and $db (not (hasKey $db "sqlite")))) }}true{{ end -}}
 {{- end }}
 
 {{/*
@@ -234,6 +239,17 @@ the Secret the chart builds out of the host fields. Nothing for SQLite.
     secretKeyRef:
       name: {{ include "zitadel.dbSecretName" . }}
       key: dsn
+{{- else if not (hasKey (.Values.zitadel.config.database | default dict) "postgres") }}
+{{- /* A DATABASE_URL among the extra variables reaches the server under the name it reads. */}}
+{{- $names := list }}
+{{- range .Values.container.extraEnvVars }}{{ $names = append $names .name }}{{ end }}
+{{- if not (has "NEXTGEN_DATABASE_POSTGRES" $names) }}
+{{- range .Values.container.extraEnvVars }}
+{{- if eq .name "DATABASE_URL" }}
+{{ tpl (toYaml (list (set (deepCopy .) "name" "NEXTGEN_DATABASE_POSTGRES"))) $ }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -331,6 +347,8 @@ hostname, else empty (the server's own default applies).
 {{- printf "https://%s" (first .Values.httpRoute.hostnames) }}
 {{- else if and .Values.route.enabled .Values.route.host }}
 {{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.route.tls))) .Values.route.host }}
+{{- else }}
+{{- printf "http://localhost:%d" (int .Values.service.ports.http) }}
 {{- end }}
 {{- end }}
 
@@ -701,8 +719,8 @@ Takes a dict with ctx (the root) and affinity.
 
 {{/*
 The database TLS files as one projected volume mounted as a directory, so a
-renewed certificate reaches running pods and the private key is readable by
-its owner and fsGroup only.
+renewed certificate reaches running pods. Its files are mode 0444: a narrower
+mode makes them unreadable where the pod has no fsGroup.
 */}}
 {{- define "zitadel.dbCertsEnabled" -}}
 {{- if or .Values.zitadel.database.tls.caCertRef.name .Values.zitadel.database.tls.clientCertRef.name }}true{{ end }}
@@ -740,7 +758,7 @@ its owner and fsGroup only.
           items:
             - key: {{ .key }}
               path: tls.key
-              mode: {{ ternary 256 292 $.Values.pod.securityContext.enabled }}
+              mode: 292
       {{- end }}
       {{- end }}
 {{- end }}

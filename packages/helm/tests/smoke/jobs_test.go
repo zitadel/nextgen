@@ -78,6 +78,29 @@ func TestInitJobMatrix(t *testing.T) {
 			},
 		},
 		{
+			name: "migrate-node-affinity-preset",
+			setValues: map[string]string{
+				"migrationMode":                    "job",
+				"pod.nodeAffinityPreset.type":      "soft",
+				"pod.nodeAffinityPreset.key":       "kubernetes.io/os",
+				"pod.nodeAffinityPreset.values[0]": "linux",
+				"pod.podAntiAffinityPreset":        "hard",
+			},
+			zitadel: &assert.JobAssertion{
+				Spec: assert.JobSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Affinity: assert.AffinityAssertion{
+								NodeAffinity: assert.NodeAffinityAssertion{
+									PreferredDuringSchedulingIgnoredDuringExecution: assert.Matching[[]assert.PreferredSchedulingTermAssertion](gomega.HaveLen(1)),
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "migrate-custom-pod-labels",
 			setValues: map[string]string{
 				"migrationMode":              "job",
@@ -255,6 +278,29 @@ func TestSetupJobMatrix(t *testing.T) {
 									},
 								},
 							}),
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "seed-node-affinity-preset",
+			setValues: map[string]string{
+				"migrationMode":                    "job",
+				"pod.nodeAffinityPreset.type":      "soft",
+				"pod.nodeAffinityPreset.key":       "kubernetes.io/os",
+				"pod.nodeAffinityPreset.values[0]": "linux",
+				"pod.podAntiAffinityPreset":        "hard",
+			},
+			zitadel: &assert.JobAssertion{
+				Spec: assert.JobSpecAssertion{
+					Template: assert.PodTemplateSpecAssertion{
+						Spec: assert.PodSpecAssertion{
+							Affinity: assert.AffinityAssertion{
+								NodeAffinity: assert.NodeAffinityAssertion{
+									PreferredDuringSchedulingIgnoredDuringExecution: assert.Matching[[]assert.PreferredSchedulingTermAssertion](gomega.HaveLen(1)),
+								},
+							},
 						},
 					},
 				},

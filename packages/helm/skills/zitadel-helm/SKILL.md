@@ -19,6 +19,8 @@ mistakes to avoid.
 
 - SQLite is the default. It runs one pod with a PersistentVolumeClaim and the
   `Recreate` strategy. Use it to try Zitadel, not for production.
+- A `DATABASE_URL` in `container.extraEnvVars` also selects PostgreSQL. One inside
+  `extraEnvVarsSecret` does not: the chart cannot see its name.
 - PostgreSQL is for production. Set `zitadel.database.dsnRef`, or set the host
   with `passwordRef`. `zitadel.database` rejects unknown keys, so a misspelled
   key fails the render instead of silently falling back to SQLite.
@@ -78,7 +80,7 @@ SQLite always migrates in the server.
   offered, else plaintext). A CA or client certificate with `disable`, `allow`
   or `prefer` fails the render.
 - The certificate files are one projected directory at `/etc/zitadel/db-certs`
-  (the key is mode 0400), so a renewed certificate reaches running pods in place;
+  (mode 0444), so a renewed certificate reaches running pods in place;
   connections already open keep the old one until they reconnect, so restart the
   pods to be sure.
 - For `verify-full`, set `tls.caCertRef` to a Secret that holds `ca.crt`.
