@@ -5,8 +5,8 @@
  * spawns it, the CLI reads `.env.local`, then `.env`, and hands every
  * `NEXTGEN_*` variable to the runtime: that is the server's own configuration
  * namespace (`server.data_dir` is `NEXTGEN_SERVER_DATA_DIR`, and so on). The
- * three keys the CLI sets itself, address, data dir and public base, are not
- * read from the files at all.
+ * three keys the CLI sets itself, address, data dir and public base, and the
+ * `NEXTGEN_SERVER_TLS_*` family are not read from the files at all.
  *
  * On top of the files, the CLI adds `LOCAL_DEFAULTS`: settings a server on the
  * developer's machine needs and a deployed one must not have.

@@ -73,3 +73,34 @@ func TestServeStopsTheOthersWhenOneFails(t *testing.T) {
 	}
 	assert.False(t, listensAt(healthy), "the healthy server was stopped too")
 }
+
+func TestServeStopsAcceptingOnEveryServerWhileOneDrains(t *testing.T) {
+	t.Parallel()
+	slow, other := freeAddress(t), freeAddress(t)
+	started, release := make(chan struct{}), make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- httputil.Serve(ctx,
+			&http.Server{Addr: slow, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				close(started)
+				<-release
+			})},
+			&http.Server{Addr: other, Handler: http.NotFoundHandler()})
+	}()
+	require.Eventually(t, func() bool { return listensAt(slow) && listensAt(other) }, 5*time.Second, 10*time.Millisecond)
+	go func() {
+		response, err := http.Get("http://" + slow)
+		if err == nil {
+			_ = response.Body.Close()
+		}
+	}()
+	<-started
+
+	cancel()
+
+	assert.Eventually(t, func() bool { return !listensAt(other) }, 5*time.Second, 10*time.Millisecond,
+		"the other server stopped accepting while the slow one still drains")
+	close(release)
+	require.NoError(t, <-done)
+}

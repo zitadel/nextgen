@@ -40,15 +40,17 @@ func Serve(ctx context.Context, servers ...*http.Server) error {
 	var cause error
 	select {
 	case <-ctx.Done():
+		// A listener that failed as the context ended is still a failure.
+		select {
+		case cause = <-failed:
+		default:
+		}
 	case cause = <-failed:
 	}
 	shutdownErr := shutdown(servers)
 	serving.Wait()
-	if cause != nil {
-		return cause
-	}
-	if shutdownErr != nil {
-		return shutdownErr
+	if cause != nil || shutdownErr != nil {
+		return errors.Join(cause, shutdownErr)
 	}
 	slog.Info("server shut down")
 	return nil

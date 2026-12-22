@@ -13,8 +13,8 @@ import (
 )
 
 // Reloader serves the certificate in a pair of files and swaps it when either
-// file changes. A pair that fails to load, or is not valid now, leaves the
-// last good certificate in service.
+// file changes. A pair that fails to load, or has expired, leaves the last
+// good certificate in service.
 //
 // Each handshake compares the files' stamps with the ones the certificate was
 // read at, two stats that follow symlinks, so it sees the new target of a
@@ -39,7 +39,9 @@ type loaded struct {
 }
 
 // stamp identifies the content of the two files without reading it: a file
-// that is replaced, rewritten or resized has another size or modification time.
+// that is replaced, rewritten or resized normally has another size or
+// modification time. A rewrite of the same size within one timestamp tick of
+// the file system goes unseen until the next change.
 type stamp struct {
 	certSize, keySize int64
 	certTime, keyTime int64

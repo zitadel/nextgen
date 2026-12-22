@@ -1133,12 +1133,15 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   works against a server `zitadel start` runs as a process: `start` sets
   `NEXTGEN_HTTPCLIENT_ALLOW_LIST=localhost,127.0.0.0/8,::1/128` unless
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
-  `start` ignores `NEXTGEN_SERVER_TLS_*` from `.env.local` and `.env`: a local runtime
-  always serves plain HTTP on its own loopback port. A `NEXTGEN_SERVER_TLS_*`
-  variable exported in the shell still reaches the server, which then also
-  serves HTTPS on `:8443`; leave them unset for a local runtime.
   Under `--runtime docker` localhost is the container, so the provider is not
   reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `start` ignores `NEXTGEN_SERVER_TLS_*` from `.env.local` and `.env`, so a local
+  runtime serves plain HTTP on its own loopback port. With `--runtime binary`, a
+  `NEXTGEN_SERVER_TLS_*` variable exported in the shell still reaches the server:
+  with a certificate and key it also serves HTTPS on `:8443` on every interface,
+  and with `NEXTGEN_SERVER_TLS_PLAIN_DISABLED=true` it serves no plain port, so
+  `start` fails. Leave them unset for a local runtime. `--runtime docker` forwards
+  no shell variable.
   `connection remove google` removes a provider; a custom one
   is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,

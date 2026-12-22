@@ -1,10 +1,13 @@
 package certs_test
 
 import (
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -61,6 +64,10 @@ func TestReloaderFollowsASymlinkSwap(t *testing.T) {
 	require.NoError(t, os.Mkdir(second, 0o700))
 	certstest.Write(t, first, "first")
 	certstest.Write(t, second, "second")
+	later := time.Now().Add(time.Minute)
+	for _, name := range []string{"tls.crt", "tls.key"} {
+		require.NoError(t, os.Chtimes(filepath.Join(second, name), later, later))
+	}
 	data := filepath.Join(dir, "..data")
 	require.NoError(t, os.Symlink("v1", data))
 	require.NoError(t, os.Symlink(filepath.Join("..data", "tls.crt"), filepath.Join(dir, "tls.crt")))
@@ -82,9 +89,12 @@ func TestReloaderSeesAReplacementThatKeepsItsTime(t *testing.T) {
 	require.NoError(t, err)
 	info, err := os.Stat(certFile)
 	require.NoError(t, err)
+	keyInfo, err := os.Stat(keyFile)
+	require.NoError(t, err)
 
-	// The size changes too, as a renewal's does, but the times are kept.
+	// The size changes too, as a renewal's does, but each file keeps its time.
 	replace(t, certFile, keyFile, "a much longer name than the first one had", info.ModTime())
+	require.NoError(t, os.Chtimes(keyFile, keyInfo.ModTime(), keyInfo.ModTime()))
 	infoAfter, err := os.Stat(certFile)
 	require.NoError(t, err)
 	require.True(t, info.ModTime().Equal(infoAfter.ModTime()))
@@ -233,10 +243,66 @@ func TestReloaderIsSafeForConcurrentHandshakes(t *testing.T) {
 	replace(t, certFile, keyFile, "second", time.Now().Add(time.Minute))
 
 	var wg sync.WaitGroup
-	for range 16 {
+	served := make([]*tls.Certificate, 16)
+	errs := make([]error, len(served))
+	for i := range served {
 		wg.Go(func() {
-			assert.Equal(t, "second", commonName(t, r))
+			served[i], errs[i] = r.GetCertificate(&tls.ClientHelloInfo{})
 		})
 	}
 	wg.Wait()
+
+	for i := range served {
+		require.NoError(t, errs[i])
+		leaf, err := x509.ParseCertificate(served[i].Certificate[0])
+		require.NoError(t, err)
+		assert.Equal(t, "second", leaf.Subject.CommonName)
+	}
+}
+
+// logged captures what the process logs until the test ends. It swaps the
+// default logger, so a test that uses it must not run in parallel: the
+// parallel tests wait until the serial ones are done.
+func logged(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var out bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &out
+}
+
+func TestReloaderSaysOnceThatTheFilesCannotBeRead(t *testing.T) {
+	out := logged(t)
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	require.NoError(t, os.Remove(certFile))
+	require.NoError(t, os.Remove(keyFile))
+	for range 3 {
+		assert.Equal(t, "first", commonName(t, r))
+	}
+	assert.Equal(t, 1, strings.Count(out.String(), "certificate files cannot be read"))
+
+	replace(t, certFile, keyFile, "second", time.Now().Add(time.Minute))
+	assert.Equal(t, "second", commonName(t, r))
+	require.NoError(t, os.Remove(certFile))
+	assert.Equal(t, "second", commonName(t, r))
+	assert.Equal(t, 2, strings.Count(out.String(), "certificate files cannot be read"))
+}
+
+func TestReloaderSaysThatAPairWasNotReloaded(t *testing.T) {
+	out := logged(t)
+	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	r, err := certs.NewReloader(certFile, keyFile)
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(certFile, []byte("not a certificate"), 0o600))
+	future := time.Now().Add(time.Minute)
+	require.NoError(t, os.Chtimes(certFile, future, future))
+	assert.Equal(t, "first", commonName(t, r))
+	assert.Equal(t, "first", commonName(t, r))
+
+	assert.Equal(t, 1, strings.Count(out.String(), "certificate not reloaded"))
 }

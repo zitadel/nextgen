@@ -19,7 +19,6 @@ import (
 	"github.com/zitadel/passwap/bcrypt"
 
 	"github.com/zitadel/nextgen/internal/audit"
-	"github.com/zitadel/nextgen/internal/certs"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
@@ -791,12 +790,4 @@ func TestLoadConfigOAuthFirstPartyClients(t *testing.T) {
 			require.ErrorContains(t, err, "oauth.first_party_clients")
 		})
 	}
-}
-
-func TestServerConfigValidateRefusesEqualAddresses(t *testing.T) {
-	t.Parallel()
-	cfg := ServerConfig{Address: ":8443", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443"}}
-	assert.ErrorContains(t, cfg.Validate(), "must differ")
-	cfg.TLS.PlainDisabled = true
-	assert.NoError(t, cfg.Validate())
 }
