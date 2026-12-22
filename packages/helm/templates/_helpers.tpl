@@ -184,7 +184,7 @@ keeps its data in a SQLite file on the data directory, with no jobs.
 {{- define "zitadel.standalone" -}}
 {{- $db := .Values.zitadel.config.database | default dict }}
 {{- $variable := false }}
-{{- range .Values.container.extraEnvVars }}
+{{- range .Values.env }}
 {{- if has .name (list "NEXTGEN_DATABASE_POSTGRES" "DATABASE_URL") }}{{ $variable = true }}{{ end }}
 {{- end }}
 {{- if not (or .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name $variable (and $db (not (hasKey $db "sqlite")))) }}true{{ end -}}

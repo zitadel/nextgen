@@ -504,8 +504,8 @@ func TestDeploymentMatrix(t *testing.T) {
 		{
 			name: "extra-env-vars",
 			setValues: map[string]string{
-				"container.extraEnvVars[0].name":  "MY_CUSTOM_VAR",
-				"container.extraEnvVars[0].value": "custom-value",
+				"env[0].name":  "MY_CUSTOM_VAR",
+				"env[0].value": "custom-value",
 			},
 			zitadel: &assert.DeploymentAssertion{
 				Spec: assert.DeploymentSpecAssertion{
@@ -1309,9 +1309,9 @@ func TestDatabaseURLReachesTheServer(t *testing.T) {
 			out := helm.RenderTemplate(
 				t,
 				&helm.Options{SetValues: map[string]string{
-					"migrationMode":                   "job",
-					"container.extraEnvVars[0].name":  "DATABASE_URL",
-					"container.extraEnvVars[0].value": "postgres://db/zitadel",
+					"migrationMode": "job",
+					"env[0].name":   "DATABASE_URL",
+					"env[0].value":  "postgres://db/zitadel",
 				}},
 				setup.ChartPath(t),
 				"r",

@@ -87,12 +87,6 @@
                 "extraArgs": {
                     "type": "array"
                 },
-                "extraEnvVars": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.EnvVar"
-                    }
-                },
                 "extraEnvVarsCM": {
                     "type": "string"
                 },
@@ -313,6 +307,12 @@
                 "enabled": {
                     "type": "boolean"
                 }
+            }
+        },
+        "env": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.core.v1.EnvVar"
             }
         },
         "extraDeploy": {

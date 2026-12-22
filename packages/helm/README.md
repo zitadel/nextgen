@@ -2,7 +2,7 @@
 
 # Zitadel
 
-![Version: 0.5.5](https://img.shields.io/badge/Version-0.5.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
+![Version: 0.5.6](https://img.shields.io/badge/Version-0.5.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.11.0](https://img.shields.io/badge/AppVersion-0.11.0-informational?style=flat-square)
 
 ## A Better Identity and Access Management Solution
 
@@ -73,8 +73,8 @@ and the master key are enough.
 | Pod identity | `container.podIdentityEnv` (default on) | `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `NODE_NAME` from the downward API |
 | Log level and format | `zitadel.logging.level`, `zitadel.logging.format` | `NEXTGEN_INSTRUMENTATION_LOG_LEVEL`, `NEXTGEN_INSTRUMENTATION_LOG_FORMAT` |
 | Prometheus metrics | `metrics.enabled` (with `metrics.serviceMonitor.enabled` for the Operator) | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`; the server then serves `GET /metrics` on the main address, unauthenticated, so block it at the public ingress |
-| Telemetry | `container.extraEnvVars` | the standard `OTEL_*` variables |
-| Anything else | `container.extraEnvVars`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
+| Telemetry | `env` | the standard `OTEL_*` variables |
+| Anything else | `env`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
 
 Go reads `SSL_CERT_FILE`, `SSL_CERT_DIR`, the proxy variables and `GOMAXPROCS` itself, and
 the server sets its memory limit from the container limit, so the chart sets
@@ -117,7 +117,7 @@ pods still serving an older release keep working on a newer schema.
 
 ## Configuring PostgreSQL
 
-Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `DATABASE_URL` in `container.extraEnvVars` (not through `extraEnvVarsSecret`), to use PostgreSQL
+Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `DATABASE_URL` in `env` (not through `extraEnvVarsSecret`), to use PostgreSQL
 instead of SQLite. With `dsnRef`, name a Secret that holds the full DSN, for
 example `postgres://user:password@host:5432/zitadel?sslmode=require`, and the
 chart passes it to the server as is. With `host`, the chart assembles the
@@ -261,7 +261,6 @@ Kubernetes: `>= 1.30.0-0`
 | container.customReadinessProbe | object | `{}` |  |
 | container.customStartupProbe | object | `{}` |  |
 | container.extraArgs | list | `[]` |  |
-| container.extraEnvVars | list | `[]` |  |
 | container.extraEnvVarsCM | string | `""` |  |
 | container.extraEnvVarsSecret | string | `""` |  |
 | container.extraVolumeMounts | list | `[]` |  |
@@ -311,6 +310,7 @@ Kubernetes: `>= 1.30.0-0`
 | diagnosticMode.args[0] | string | `"infinity"` |  |
 | diagnosticMode.command[0] | string | `"sleep"` |  |
 | diagnosticMode.enabled | bool | `false` |  |
+| env | list | `[]` |  |
 | extraDeploy | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
 | global.compatibility.openshift.adaptSecurityContext | string | `"auto"` |  |

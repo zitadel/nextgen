@@ -290,7 +290,7 @@ zitadel:
   # The database connection is not set here: the chart passes it through the
   # NEXTGEN_DATABASE_POSTGRES and PGPASSWORD variables, so the password stays
   # out of the ConfigMap. Telemetry is a platform setting: use the standard
-  # OTEL_* variables through container.extraEnvVars. Proxies, extra CA
+  # OTEL_* variables through env. Proxies, extra CA
   # certificates and the time zone have their own values above.
   config: {}
 
@@ -316,7 +316,7 @@ zitadel:
 
   ## @subsection Database
   # With no host, dsnRef, config.database.postgres or DATABASE_URL in
-  # container.extraEnvVars, the server runs standalone: one
+  # env, the server runs standalone: one
   # replica keeps its data in a SQLite file on the persistence volume, and the
   # migrate and seed jobs do not run. Set one of these to use PostgreSQL.
   # @schema additionalProperties: false
@@ -384,6 +384,18 @@ persistence:
 ## @section TLS
 
 # The server listens on plain HTTP: terminate TLS at the ingress or the gateway.
+
+## @section Environment variables
+
+# Variables for the server and the setup jobs, such as DATABASE_URL.
+# @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
+env: []
+# - name: OTEL_EXPORTER_OTLP_ENDPOINT
+#   value: "http://otel-collector:4318"
+# - name: OTEL_EXPORTER_OTLP_PROTOCOL
+#   value: "http/protobuf"
+# - name: SSL_CERT_FILE
+#   value: "/etc/ssl/custom/ca.crt"
 
 ## @section Image
 
@@ -499,14 +511,6 @@ container:
   # Set POD_NAME, POD_NAMESPACE, POD_IP and NODE_NAME from the downward API, so
   # logs and telemetry (OTEL_RESOURCE_ATTRIBUTES) can name the pod.
   podIdentityEnv: true
-  # @schema itemRef: $k8s/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
-  extraEnvVars: []
-  # - name: OTEL_EXPORTER_OTLP_ENDPOINT
-  #   value: "http://otel-collector:4318"
-  # - name: OTEL_EXPORTER_OTLP_PROTOCOL
-  #   value: "http/protobuf"
-  # - name: SSL_CERT_FILE
-  #   value: "/etc/ssl/custom/ca.crt"
   extraEnvVarsCM: ""
   extraEnvVarsSecret: ""
 

@@ -19,7 +19,7 @@ mistakes to avoid.
 
 - SQLite is the default. It runs one pod with a PersistentVolumeClaim and the
   `Recreate` strategy. Use it to try Zitadel, not for production.
-- A `DATABASE_URL` in `container.extraEnvVars` also selects PostgreSQL. One inside
+- A `DATABASE_URL` in `env` also selects PostgreSQL. One inside
   `extraEnvVarsSecret` does not: the chart cannot see its name.
 - PostgreSQL is for production. Set `zitadel.database.dsnRef`, or set the host
   with `passwordRef`. `zitadel.database` rejects unknown keys, so a misspelled
@@ -99,7 +99,7 @@ the common ones: `zitadel.proxy.*` (HTTP_PROXY, HTTPS_PROXY, NO_PROXY),
 `zitadel.trustedCA.secretName` or `configMapName` (extra CAs through
 SSL_CERT_DIR, system bundle kept), `zitadel.timezone` (TZ, needs tzdata in the
 image), `container.podIdentityEnv` (POD_NAME, POD_NAMESPACE, POD_IP, NODE_NAME)
-`zitadel.logging.*` and `metrics.enabled` (selects the Prometheus exporter; the server then serves an unauthenticated `/metrics` on the main port, so block it at the public ingress). Anything else goes through `container.extraEnvVars`
+`zitadel.logging.*` and `metrics.enabled` (selects the Prometheus exporter; the server then serves an unauthenticated `/metrics` on the main port, so block it at the public ingress). Anything else goes through `env`
 (OTEL_* for telemetry). The new variables reach the migrate init container and the
 jobs. Setting both a Secret and a ConfigMap for trustedCA fails the render.
 

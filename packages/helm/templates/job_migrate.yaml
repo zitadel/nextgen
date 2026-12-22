@@ -144,12 +144,12 @@ spec:
             - name: PGSSLKEY
               value: /etc/zitadel/db-certs/tls.key
             {{- end }}
-            {{- with .Values.container.extraEnvVars }}
+            {{- with .Values.env }}
             {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 12 }}
             {{- end }}
             {{- /* After the extra variables: $(VAR) only expands from earlier entries. */}}
             {{- $names := list }}
-            {{- range .Values.container.extraEnvVars }}{{ $names = append $names .name }}{{ end }}
+            {{- range .Values.env }}{{ $names = append $names .name }}{{ end }}
             {{- if and (has "DATABASE_URL" $names) (not (has "NEXTGEN_DATABASE_POSTGRES" $names)) (not (or .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name (hasKey (.Values.zitadel.config.database | default dict) "postgres"))) }}
             - name: NEXTGEN_DATABASE_POSTGRES
               value: "$(DATABASE_URL)"
