@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/tls"
 	"errors"
 	"net/http"
 
@@ -38,21 +39,17 @@ func (c TLSConfig) Validate() error {
 }
 
 // listeners is the servers to run: the plain one on server.address, unless it
-// is turned off, and an HTTPS one on server.tls.address when a certificate is
-// configured. newServer gives each the handler and timeouts they share.
-func listeners(cfg ServerConfig, newServer func(address string) *http.Server) ([]*http.Server, error) {
+// is turned off, and an HTTPS one on server.tls.address when tlsConfig is set.
+// newServer gives each the handler and timeouts they share.
+func listeners(cfg ServerConfig, tlsConfig *tls.Config, newServer func(address string) *http.Server) []*http.Server {
 	var servers []*http.Server
 	if !cfg.TLS.PlainDisabled {
 		servers = append(servers, newServer(cfg.Address))
 	}
-	if !cfg.TLS.Enabled() {
-		return servers, nil
-	}
-	tlsConfig, err := cfg.TLS.Server()
-	if err != nil {
-		return nil, err
+	if tlsConfig == nil {
+		return servers
 	}
 	secure := newServer(cfg.TLS.Address)
 	secure.TLSConfig = tlsConfig
-	return append(servers, secure), nil
+	return append(servers, secure)
 }

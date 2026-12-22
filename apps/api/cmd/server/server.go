@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -251,6 +252,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		slog.Info("shut down application")
 	}()
+
+	// Loaded first, so a wrong certificate path stops the start before the
+	// database and the rest are set up.
+	var tlsConfig *tls.Config
+	if cfg.Server.TLS.Enabled() {
+		tlsConfig, err = cfg.Server.TLS.Server()
+		if err != nil {
+			return fmt.Errorf("failed to set up TLS: %w", err)
+		}
+	}
 
 	slog.Info("building server")
 
@@ -886,7 +897,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
-	servers, err := listeners(cfg.Server, func(address string) *http.Server {
+	servers := listeners(cfg.Server, tlsConfig, func(address string) *http.Server {
 		return &http.Server{
 			Addr:              address,
 			Handler:           handler,
@@ -896,9 +907,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
 		}
 	})
-	if err != nil {
-		return fmt.Errorf("failed to set up TLS: %w", err)
-	}
 
 	// Re-wraps what a master key that is being rotated out still wraps. With
 	// one master key configured it has nothing to look for and returns at once.

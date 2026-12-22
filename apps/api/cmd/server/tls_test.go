@@ -94,8 +94,14 @@ func TestListeners(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			servers, err := listeners(ServerConfig{Address: ":8080", TLS: tc.tls}, newServer)
-			require.NoError(t, err)
+			var tlsConfig *tls.Config
+			if tc.tls.Enabled() {
+				var err error
+				tlsConfig, err = tc.tls.Server()
+				require.NoError(t, err)
+			}
+
+			servers := listeners(ServerConfig{Address: ":8080", TLS: tc.tls}, tlsConfig, newServer)
 
 			require.Len(t, servers, len(tc.want))
 			for i, want := range tc.want {
@@ -107,31 +113,18 @@ func TestListeners(t *testing.T) {
 	}
 }
 
-func TestListenersRefuseCertificateFilesThatDoNotLoad(t *testing.T) {
-	t.Parallel()
-	cfg := ServerConfig{
-		Address: ":8080",
-		TLS:     TLSConfig{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key", Address: ":8443"},
-	}
-
-	_, err := listeners(cfg, func(address string) *http.Server { return &http.Server{Addr: address} })
-
-	assert.Error(t, err)
-}
-
 func TestServerAnswersOverHTTPSAndPlain(t *testing.T) {
 	t.Parallel()
 	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
 	plainAddress, secureAddress := freeAddress(t), freeAddress(t)
-	servers, err := listeners(ServerConfig{
-		Address: plainAddress,
-		TLS:     TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: secureAddress},
-	}, func(address string) *http.Server {
+	tlsSettings := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: secureAddress}
+	tlsConfig, err := tlsSettings.Server()
+	require.NoError(t, err)
+	servers := listeners(ServerConfig{Address: plainAddress, TLS: tlsSettings}, tlsConfig, func(address string) *http.Server {
 		return &http.Server{Addr: address, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, "hello")
 		})}
 	})
-	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- httputil.Serve(ctx, servers...) }()
