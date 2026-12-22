@@ -31,6 +31,14 @@ apps/api/api/openapi/openapi-spec.yaml:
     # The same for policies, whose ids carry the `pol_` prefix.
     - '#/paths/~1projects~1{project_id}~1policies~1revisions~1{revision_id}'
     - '#/paths/~1platform~1policies~1revisions~1{revision_id}'
+    # The same for flow definitions (`flowdef_`), branding (`brnd_`) and
+    # schemas, whose ids carry `sch_` or are URLs.
+    - '#/paths/~1projects~1{project_id}~1flow_definitions~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1flow_definitions~1revisions~1{revision_id}'
+    - '#/paths/~1projects~1{project_id}~1branding~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1branding~1revisions~1{revision_id}'
+    - '#/paths/~1projects~1{project_id}~1schemas~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1schemas~1revisions~1{revision_id}'
     # The same for a person's own passkeys: Redocly reads
     # `.../users/me/passkeys/registrations` as fitting both this path and
     # `.../users/{user_id}/passkeys/registrations`. Passkey ids carry the `upk_`
@@ -59,6 +67,10 @@ apps/api/api/openapi/components/parameters/branding-id.yaml:
   rule/path-id-parameter-pattern:
     # No branding-id schema yet.
     - '#/schema/pattern'
+apps/api/api/openapi/components/parameters/branding-revision-id.yaml:
+  rule/path-id-parameter-pattern:
+    # No branding-revision-id schema yet.
+    - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/event-id.yaml:
   rule/path-id-parameter-pattern:
     # No event-id schema yet.
@@ -66,6 +78,10 @@ apps/api/api/openapi/components/parameters/event-id.yaml:
 apps/api/api/openapi/components/parameters/flow-definition-id.yaml:
   rule/path-id-parameter-pattern:
     # No flow-definition-id schema yet.
+    - '#/schema/pattern'
+apps/api/api/openapi/components/parameters/flow-definition-revision-id.yaml:
+  rule/path-id-parameter-pattern:
+    # No flow-definition-revision-id schema yet.
     - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/flow-id.yaml:
   rule/path-id-parameter-pattern:
@@ -94,4 +110,8 @@ apps/api/api/openapi/components/parameters/role-assignment-id.yaml:
 apps/api/api/openapi/components/parameters/schema-id.yaml:
   rule/path-id-parameter-pattern:
     # No schema-id schema yet.
+    - '#/schema/pattern'
+apps/api/api/openapi/components/parameters/schema-revision-id.yaml:
+  rule/path-id-parameter-pattern:
+    # A schema revision ID may be a URL, so no pattern fits it.
     - '#/schema/pattern'

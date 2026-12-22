@@ -1,0 +1,52 @@
+get:
+  operationId: getSchemaRevision
+  x-zitadel-availability: both
+  summary: Get a revision of a schema
+  description: |
+    Returns one revision of a schema by its `revision_id`, the value a release
+    pins for `kind: schema` and a user's `schema` names.
+
+    The lookup is scoped to the project in `project_id`. A revision ID that
+    is a URL repeats across projects: the seeded default schema carries the
+    same `$id` in every project.
+  tags:
+    - Schemas
+  security:
+    - oauth2:
+        - schema.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/schema-revision-id.yaml
+  responses:
+    '200':
+      description: The revision.
+      content:
+        application/json:
+          schema:
+            $ref: ../../schema.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/getSchemaRevision-forbidden.yaml
+    '404':
+      description: No schema revision with that ID in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/sch-not_found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

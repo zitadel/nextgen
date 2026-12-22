@@ -10,7 +10,7 @@ post:
     A release is a snapshot of the project's configuration: it pins one
     revision of each resource it includes, and it is not tied to an origin.
     Take each `revision_id` from the operation that created the revision, for
-    example the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.
+    example the `revision_id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.
 
     Each revision must exist in the project and is recorded under the handle
     it declares. The release must be complete and consistent:
@@ -69,13 +69,13 @@ post:
                 - kind: schema
                   revision_id: https://example.com/schemas/default-human-user.json
                 - kind: schema
-                  revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                  revision_id: schrev_01KWHF2XY6RN7F0N9WD3P2E4YM
                 - kind: flow_definition
-                  revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                  revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                 - kind: flow_definition
-                  revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                  revision_id: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4
                 - kind: branding
-                  revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                  revision_id: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5
                 - kind: idp
                   revision_id: connrev_01KWHF2XY6RN7F0N9WD3P2E4YM
               message: add phone_number to human-user
@@ -112,13 +112,16 @@ post:
                 pointers:
                   - kind: schema
                     handle: human-user
-                    revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                    id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                    revision_id: schrev_01KWHF18816ZQE7F0N9WD3P2E4
                   - kind: flow_definition
                     handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: branding
                     handle: default
-                    revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    revision_id: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5
     '201':
       description: The created release.
       content:
@@ -149,19 +152,24 @@ post:
                 pointers:
                   - kind: schema
                     handle: human-user
+                    id: https://example.com/schemas/default-human-user.json
                     revision_id: https://example.com/schemas/default-human-user.json
                   - kind: schema
                     handle: machine-user
-                    revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    revision_id: schrev_01KWHF2XY6RN7F0N9WD3P2E4YM
                   - kind: flow_definition
                     handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: flow_definition
                     handle: b2b-login
-                    revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    revision_id: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4
                   - kind: branding
                     handle: default
-                    revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                    id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                    revision_id: brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6
     '400':
       $ref: errors/createRelease-bad-request.yaml
     '401':

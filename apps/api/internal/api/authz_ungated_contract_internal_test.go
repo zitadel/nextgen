@@ -135,6 +135,13 @@ var reasonOnlyOperations = map[string]reasonOnly{
 
 	"PublishApplication": {classNotImplemented, "answers 501"},
 	"GetApplication":     {classNotImplemented, "answers 501"},
+
+	"ListSchemaRevisions":         {classNotImplemented, "answers 501"},
+	"GetSchemaRevision":           {classNotImplemented, "answers 501"},
+	"ListFlowDefinitionRevisions": {classNotImplemented, "answers 501"},
+	"GetFlowDefinitionRevision":   {classNotImplemented, "answers 501"},
+	"ListBrandingRevisions":       {classNotImplemented, "answers 501"},
+	"GetBrandingRevision":         {classNotImplemented, "answers 501"},
 }
 
 // ungatedClasses maps each ungated operation to the classes it is listed in.

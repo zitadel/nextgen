@@ -6,10 +6,11 @@ properties:
   created_at:
     type: string
     format: date-time
-    description: The time when the schema was created.
+    description: The time when this revision was published.
   in_use:
     type: boolean
     description: |
       Whether any user of the project is on this revision. Only set when
-      `listSchemas` (`GET /schemas`) is asked for it with `expand=in_use`;
-      omitted otherwise.
+      `listSchemas` (`GET /schemas`) or `listSchemaRevisions`
+      (`GET /schemas/{schema_id}/revisions`) is asked for it with
+      `expand=in_use`; omitted otherwise.

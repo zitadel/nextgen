@@ -2,10 +2,12 @@
 get:
   operationId: getPlatformBranding
   x-zitadel-availability: platform
-  summary: Get a branding revision by ID on the platform
+  summary: Get a branding by ID on the platform
   description: |
-    Returns one branding revision, including its stored configuration. Pass the
-    `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+    Returns a project's branding at its newest revision, including its stored
+    configuration. Pass the `id` that `publishBranding` (`POST /branding`) or
+    `listBranding` (`GET /branding`) returns. `getBrandingRevision`
+    (`GET /branding/revisions/{revision_id}`) returns an older revision.
 
     The platform's own `getBranding`: the same operation for the platform project, which signs in
     the people who use the console, the CLI and other clients of the platform.
@@ -19,14 +21,14 @@ get:
     - $ref: ../../../../components/parameters/branding-id.yaml
   responses:
     '200':
-      description: The branding revision.
+      description: The branding at its newest revision.
       content:
         application/json:
           schema:
             $ref: ../../../branding/branding-revision-response.yaml
     '404':
       $ref: ../../../branding/by_id/errors/getBranding-not-found.yaml
-      description: No branding revision was found with the given ID.
+      description: No branding was found with the given ID.
     '400':
       $ref: ../../../../components/responses/bad-request-response.yaml
     '401':

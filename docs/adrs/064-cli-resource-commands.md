@@ -302,10 +302,10 @@ machinery. It is a workaround. It decides from the shape of the argument which
 kind of reference it was given, which is a rule the server never promised.
 
 [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) is the end of
-it. If accepted, every revisioned resource gets a fixed `id` shared by all its
-revisions plus a `revision_id` per revision, `GET /<kind>/{id}` returns the
-newest revision, and the list drops its `revisions` parameter because it
-returns each resource once. At that point the CLI's guessing goes away: `get`
+it: every revisioned resource gets a fixed `id` shared by all its revisions
+plus a `revision_id` per revision, `GET /<kind>/{id}` returns the newest
+revision, and the list drops its `revisions` parameter because it returns each
+resource once. Once the server serves that, the CLI's guessing goes away: `get`
 takes the fixed id and needs no rule about id shapes, and the
 `revisions: latest` defaults below are deleted rather than reconfigured. Until
 those routes exist, the CLI matches the API it has.
@@ -409,7 +409,7 @@ Recorded here because §14 makes them the API's problem, not the CLI's:
 - No endpoint fetches a schema by object type or a flow by name, so §12
   resolves those with a filtered list and a rule about how ids look.
   [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) resolves this
-  properly if accepted; it also says the `revisions` parameter this surface
+  properly; it also says the `revisions` parameter this surface
   relies on is removed once the revision routes exist, so the defaults below
   are temporary by design rather than by neglect.
 - Variables ([ADR 062](062-per-environment-variables-and-secrets.md)) are a

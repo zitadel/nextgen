@@ -1,5 +1,5 @@
 type: object
-description: A page of schemas, newest first.
+description: A page of schema revisions, newest first; with `revisions=latest`, each schema at its newest revision.
 required:
   - schemas
 properties:

@@ -68,13 +68,16 @@ post:
                 pointers:
                   - kind: schema
                     handle: human-user
-                    revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                    id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                    revision_id: schrev_01KWHF18816ZQE7F0N9WD3P2E4
                   - kind: flow_definition
                     handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: branding
                     handle: default
-                    revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    revision_id: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5
     '409':
       x-zitadel-error-codes:
         - rel.in_use

@@ -59,19 +59,24 @@ get:
                 pointers:
                   - kind: schema
                     handle: human-user
+                    id: https://example.com/schemas/default-human-user.json
                     revision_id: https://example.com/schemas/default-human-user.json
                   - kind: schema
                     handle: machine-user
-                    revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    revision_id: schrev_01KWHF2XY6RN7F0N9WD3P2E4YM
                   - kind: flow_definition
                     handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: flow_definition
                     handle: b2b-login
-                    revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    revision_id: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4
                   - kind: branding
                     handle: default
-                    revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
+                    revision_id: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM5
             laterRelease:
               summary: A later release of the same project
               description: |
@@ -94,19 +99,24 @@ get:
                 pointers:
                   - kind: schema
                     handle: human-user
+                    id: https://example.com/schemas/default-human-user.json
                     revision_id: https://example.com/schemas/default-human-user.json
                   - kind: schema
                     handle: machine-user
-                    revision_id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    id: sch_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    revision_id: schrev_01KWHF2XY6RN7F0N9WD3P2E4YM
                   - kind: flow_definition
                     handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
+                    revision_id: flowdefrev_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: flow_definition
                     handle: b2b-login
-                    revision_id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    id: flowdef_01KWHG3B72K7M7F0N9WD3P2E4
+                    revision_id: flowdefrev_01KWHG3B72K7M7F0N9WD3P2E4
                   - kind: branding
                     handle: default
-                    revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                    id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                    revision_id: brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
     '401':

@@ -1,0 +1,9 @@
+name: revision_id
+in: path
+required: true
+description: |
+  The revision ID: the `revision_id` that `publishBranding` (`POST /branding`) returns, that
+  `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) lists, or that a release pins.
+schema:
+  type: string
+example: brndrev_01KWH1P4MYS7F0N9WD3P2E4YM6

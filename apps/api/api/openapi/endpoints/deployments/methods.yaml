@@ -466,10 +466,12 @@ get:
                       pointers:
                         - kind: schema
                           handle: human-user
-                          revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                          id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                          revision_id: schrev_01KWHF18816ZQE7F0N9WD3P2E4
                         - kind: branding
                           handle: default
-                          revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                          id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+                          revision_id: brndrev_01KWH8Q5NZT7F0N9WD3P2E4YM6
                 next_page_token: null
     '400':
       $ref: ../../components/responses/bad-request-response.yaml

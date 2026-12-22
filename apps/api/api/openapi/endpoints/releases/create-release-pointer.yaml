@@ -17,7 +17,5 @@ properties:
       The revision of that resource to pin. It must already exist in the
       project: this operation pins revisions, it does not create them.
 
-      Not constrained to a prefixed ID. For `kind: schema` this is the schema's
-      `$id`, a URL whenever the document supplied one and otherwise a
-      generated `sch_*` value.
-    example: https://example.com/schemas/default-human-user.json
+      Not constrained to a prefixed ID: a schema revision's ID may be a URL.
+    example: schrev_01KWHF2XY6RN7F0N9WD3P2E4YN

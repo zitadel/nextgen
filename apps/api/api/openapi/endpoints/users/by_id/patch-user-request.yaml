@@ -28,10 +28,11 @@ properties:
     type: string
     minLength: 1
     description: |
-      The ID of the schema the user follows after this patch: the `id` that
-      `publishSchema` (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. Omit it to keep the
-      current schema. The schema must already be registered and be a revision
-      of the user's current schema.
+      The schema revision the user follows after this patch: the `revision_id`
+      that `publishSchema` (`POST /schemas`) returns or `listSchemaRevisions`
+      (`GET /schemas/{schema_id}/revisions`) lists. Omit it to keep the current
+      revision. The revision must already be registered and be a revision of
+      the user's current schema.
   # No default: a client that fills one in would send dry_run: false on every
   # patch, and a server from before this field refuses that.
   dry_run:

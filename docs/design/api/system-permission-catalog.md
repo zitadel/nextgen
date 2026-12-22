@@ -126,7 +126,7 @@ the target catalog for the planned paths in
 
 | Permission | Endpoints / intended operations | Notes |
 |---|---|---|
-| `branding.read` | `GET /branding`, `GET /branding/{branding_id}` | Read/list immutable branding revisions. |
+| `branding.read` | `GET /branding`, `GET /branding/{branding_id}`, `GET /branding/{branding_id}/revisions`, `GET /branding/revisions/{revision_id}` | Read/list immutable branding revisions. Revision reads carry the same scope as the get. |
 | `branding.write` | `POST /branding` | Publish a new immutable revision; no separate create/delete permission. |
 | `policy.read` | `GET /policies/revisions/{revision_id}` | Read operation policy revisions. |
 | `policy.write` | `POST /policies` | Publish a new immutable policy revision. |
@@ -330,7 +330,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `schema.read` | `GET /schemas`, `GET /schemas/{schema_id}` | Get + list; list is project-scoped. |
+| `schema.read` | `GET /schemas`, `GET /schemas/{schema_id}`, `GET /schemas/{schema_id}/revisions`, `GET /schemas/revisions/{revision_id}` | Get + list; list is project-scoped. Revision reads carry the same scope as the get. |
 | `schema.write` | `POST /schemas`, `PATCH /schemas/{schema_id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
 | `schema.delete` | `DELETE /schemas/{schema_id}` | **Not yet exposed** — target shape. |
 
@@ -340,7 +340,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
+| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}`, `GET /flow_definitions/{flow_definition_id}/revisions`, `GET /flow_definitions/revisions/{revision_id}` | Get + list. Revision reads carry the same scope as the get. Validate / simulate read-only probes are **planned**, not yet exposed. |
 | `flow_definition.write` | `POST /flow_definitions` | Publishes a new revision. A revision's status is fixed at creation, so there are no lifecycle verbs. |
 | `flow_definition.delete` | — | `DELETE /flow_definitions/{flow_definition_id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
 

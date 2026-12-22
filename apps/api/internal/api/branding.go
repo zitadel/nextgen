@@ -59,8 +59,9 @@ func (h *Handler) ListBranding(ctx context.Context, params api.ListBrandingParam
 	resp := api.ListBrandingResponse{Branding: make([]api.BrandingRevisionSummary, len(result.Items))}
 	for i, b := range result.Items {
 		resp.Branding[i] = api.BrandingRevisionSummary{
-			ID:        b.ID,
-			CreatedAt: b.CreatedAt,
+			ID:         b.ID,
+			RevisionID: b.ID,
+			CreatedAt:  b.CreatedAt,
 		}
 	}
 	if result.NextPageToken != "" {
@@ -112,9 +113,11 @@ func defaultBranding() api.Branding {
 
 func brandingRevisionResponse(b *domain.Branding) *api.BrandingRevisionResponse {
 	return &api.BrandingRevisionResponse{
-		ID:        b.ID,
-		CreatedAt: b.CreatedAt,
-		Branding:  toAPIBranding(b),
+		ID: b.ID,
+		// A stored row is one revision with its own id, so the id is the revision's too.
+		RevisionID: b.ID,
+		CreatedAt:  b.CreatedAt,
+		Branding:   toAPIBranding(b),
 	}
 }
 
@@ -322,6 +325,8 @@ func brandingErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrBrandingNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrBrandingRevisionConflict().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrBrandingInvalid(nil, nil).Code, domain.ErrBrandingMissingProjectID().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrBrandingPermissionDenied().Code:

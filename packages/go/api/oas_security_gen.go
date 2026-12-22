@@ -194,6 +194,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
+	GetBrandingRevisionOperation: []string{
+		"branding.read",
+	},
 	GetConnectionOperation: []string{
 		"connection.read",
 	},
@@ -210,6 +213,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"events.read",
 	},
 	GetFlowDefinitionOperation: []string{
+		"flow_definition.read",
+	},
+	GetFlowDefinitionRevisionOperation: []string{
 		"flow_definition.read",
 	},
 	GetInvitationOperation: []string{
@@ -251,6 +257,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetPlatformBrandingOperation: []string{
 		"branding.read",
 	},
+	GetPlatformBrandingRevisionOperation: []string{
+		"branding.read",
+	},
 	GetPlatformConnectionOperation: []string{
 		"connection.read",
 	},
@@ -269,6 +278,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetPlatformFlowDefinitionOperation: []string{
 		"flow_definition.read",
 	},
+	GetPlatformFlowDefinitionRevisionOperation: []string{
+		"flow_definition.read",
+	},
 	GetPlatformOAuthSettingsOperation: []string{
 		"oauth_settings.read",
 	},
@@ -282,6 +294,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.read",
 	},
 	GetPlatformSchemaOperation: []string{
+		"schema.read",
+	},
+	GetPlatformSchemaRevisionOperation: []string{
 		"schema.read",
 	},
 	GetPlatformSessionOperation: []string{
@@ -323,6 +338,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetSchemaOperation: []string{
 		"schema.read",
 	},
+	GetSchemaRevisionOperation: []string{
+		"schema.read",
+	},
 	GetSessionOperation: []string{
 		"session.read",
 	},
@@ -341,6 +359,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
+	ListBrandingRevisionsOperation: []string{
+		"branding.read",
+	},
 	ListConnectionRevisionsOperation: []string{
 		"connection.read",
 	},
@@ -353,6 +374,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListEventsOperation: []string{
 		"events.read",
+	},
+	ListFlowDefinitionRevisionsOperation: []string{
+		"flow_definition.read",
 	},
 	ListFlowDefinitionsOperation: []string{
 		"flow_definition.read",
@@ -402,6 +426,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListPlatformBrandingOperation: []string{
 		"branding.read",
 	},
+	ListPlatformBrandingRevisionsOperation: []string{
+		"branding.read",
+	},
 	ListPlatformConnectionRevisionsOperation: []string{
 		"connection.read",
 	},
@@ -414,6 +441,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListPlatformEventsOperation: []string{
 		"events.read",
+	},
+	ListPlatformFlowDefinitionRevisionsOperation: []string{
+		"flow_definition.read",
 	},
 	ListPlatformFlowDefinitionsOperation: []string{
 		"flow_definition.read",
@@ -429,6 +459,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListPlatformReleasesOperation: []string{
 		"release.read",
+	},
+	ListPlatformSchemaRevisionsOperation: []string{
+		"schema.read",
 	},
 	ListPlatformSchemasOperation: []string{
 		"schema.read",
@@ -460,6 +493,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListReleasesOperation: []string{
 		"release.read",
+	},
+	ListSchemaRevisionsOperation: []string{
+		"schema.read",
 	},
 	ListSchemasOperation: []string{
 		"schema.read",
@@ -725,11 +761,13 @@ var operationRolesSessionCookie = map[string][]string{
 	GetApplicationOperation:                        []string{},
 	GetApplicationRevisionOperation:                []string{},
 	GetBrandingOperation:                           []string{},
+	GetBrandingRevisionOperation:                   []string{},
 	GetConnectionOperation:                         []string{},
 	GetConnectionRevisionOperation:                 []string{},
 	GetDeploymentOperation:                         []string{},
 	GetEventOperation:                              []string{},
 	GetFlowDefinitionOperation:                     []string{},
+	GetFlowDefinitionRevisionOperation:             []string{},
 	GetInvitationOperation:                         []string{},
 	GetMyPasswordStateOperation:                    []string{},
 	GetMyPlatformPasswordStateOperation:            []string{},
@@ -746,16 +784,19 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformApplicationOperation:                []string{},
 	GetPlatformApplicationRevisionOperation:        []string{},
 	GetPlatformBrandingOperation:                   []string{},
+	GetPlatformBrandingRevisionOperation:           []string{},
 	GetPlatformConnectionOperation:                 []string{},
 	GetPlatformConnectionRevisionOperation:         []string{},
 	GetPlatformDeploymentOperation:                 []string{},
 	GetPlatformEventOperation:                      []string{},
 	GetPlatformFlowDefinitionOperation:             []string{},
+	GetPlatformFlowDefinitionRevisionOperation:     []string{},
 	GetPlatformOAuthSettingsOperation:              []string{},
 	GetPlatformPolicyOperation:                     []string{},
 	GetPlatformPolicyRevisionOperation:             []string{},
 	GetPlatformReleaseOperation:                    []string{},
 	GetPlatformSchemaOperation:                     []string{},
+	GetPlatformSchemaRevisionOperation:             []string{},
 	GetPlatformTeamOperation:                       []string{},
 	GetPlatformTeamRoleOperation:                   []string{},
 	GetPlatformUserOperation:                       []string{},
@@ -767,13 +808,16 @@ var operationRolesSessionCookie = map[string][]string{
 	GetReleaseOperation:                            []string{},
 	GetRoleAssignmentOperation:                     []string{},
 	GetSchemaOperation:                             []string{},
+	GetSchemaRevisionOperation:                     []string{},
 	GetTeamOperation:                               []string{},
 	GetUserOperation:                               []string{},
 	GetUserPasswordStateOperation:                  []string{},
 	GetVariableOperation:                           []string{},
 	ListBrandingOperation:                          []string{},
+	ListBrandingRevisionsOperation:                 []string{},
 	ListDeploymentsOperation:                       []string{},
 	ListEventsOperation:                            []string{},
+	ListFlowDefinitionRevisionsOperation:           []string{},
 	ListFlowDefinitionsOperation:                   []string{},
 	ListInvitationsOperation:                       []string{},
 	ListMyConsentsOperation:                        []string{},
@@ -790,12 +834,15 @@ var operationRolesSessionCookie = map[string][]string{
 	ListMyTeamsOperation:                           []string{},
 	ListPlatformAdminsOperation:                    []string{},
 	ListPlatformBrandingOperation:                  []string{},
+	ListPlatformBrandingRevisionsOperation:         []string{},
 	ListPlatformDeploymentsOperation:               []string{},
 	ListPlatformEventsOperation:                    []string{},
+	ListPlatformFlowDefinitionRevisionsOperation:   []string{},
 	ListPlatformFlowDefinitionsOperation:           []string{},
 	ListPlatformPoliciesOperation:                  []string{},
 	ListPlatformPolicyRevisionsOperation:           []string{},
 	ListPlatformReleasesOperation:                  []string{},
+	ListPlatformSchemaRevisionsOperation:           []string{},
 	ListPlatformSchemasOperation:                   []string{},
 	ListPlatformUserIdentityLinksOperation:         []string{},
 	ListPlatformUserPasskeysOperation:              []string{},
@@ -805,6 +852,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPolicyRevisionsOperation:                   []string{},
 	ListProjectMembersOperation:                    []string{},
 	ListReleasesOperation:                          []string{},
+	ListSchemaRevisionsOperation:                   []string{},
 	ListSchemasOperation:                           []string{},
 	ListUserIdentityLinksOperation:                 []string{},
 	ListUserPasskeysOperation:                      []string{},

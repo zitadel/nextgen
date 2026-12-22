@@ -247,6 +247,7 @@ function seedStore(session: GetMySession200, userId: string): SelfStore {
     passwordSetAt: shift(created, -40),
     schema: {
       id: SCHEMA_ID,
+      revision_id: SCHEMA_ID,
       schema: DEFAULT_HUMAN_USER_SCHEMA,
       metadata: { created_at: shift(created, -90) },
     },

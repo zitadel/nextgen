@@ -2,8 +2,8 @@ title: SchemaCreatedPayload
 type: object
 description: |
   Payload for `schema.created`. It leaves out the schema document, which the
-  customer writes and which has no size bound; the event's `entity_id`
-  identifies the schema that was created.
+  customer writes and which has no size bound. The schema ID is the event's
+  `entity_id`.
 properties:
   kind:
     type: string
@@ -15,3 +15,6 @@ properties:
     description: |
       The customer-chosen object type the schema describes. Absent when the
       document declares none.
+  revision_id:
+    type: string
+    description: The revision the write appended.

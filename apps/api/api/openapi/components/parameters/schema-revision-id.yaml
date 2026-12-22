@@ -1,0 +1,10 @@
+name: revision_id
+in: path
+required: true
+description: |
+  The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that
+  `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a
+  user's `schema` names. It may be a URL, sent percent-encoded.
+schema:
+  type: string
+example: schrev_01KWHF2XY6RN7F0N9WD3P2E4YN

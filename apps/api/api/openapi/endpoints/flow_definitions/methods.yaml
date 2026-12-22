@@ -11,13 +11,12 @@ post:
     registration, login or password reset. The body follows the flow
     definition schema, which includes the flow's purpose, audience and steps.
 
-    Every call allocates a new opaque ID. That `id` is the `revision_id` a
-    release pins for `kind: flow_definition`.
-
-    Revisions of one flow share its `name`. Posting a definition under an
-    existing `name` publishes a new revision of that flow, which is not a
-    conflict. List with `name` to see a flow's revisions, newest by creation
-    time first.
+    Revisions of one flow definition share its `name`. Posting a definition
+    under an existing `name` publishes a new revision of that flow definition,
+    which is not a conflict: it keeps the flow definition's `id` and gets a new
+    `revision_id`, the value a release pins for `kind: flow_definition`.
+    `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)
+    lists the revisions, newest first.
   tags:
     - Flow Definitions
   parameters:
@@ -90,12 +89,14 @@ get:
   x-zitadel-availability: both
   summary: List flow definitions
   description: |
-    Lists the project's flow definitions with their configurations, newest by
-    creation time first. A flow definition sets which step of a sign-in
-    renders when, and which fields each step collects.
+    Lists the project's flow definition revisions with their configurations,
+    newest first; with `revisions=latest`, each flow definition once at its
+    newest revision. A flow definition sets which step of
+    a sign-in renders when, and which fields each step collects.
 
     The `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)
-    takes. Filter by `name` to list the revisions of one flow.
+    and `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`)
+    take. Filter by `name` to find one flow definition.
   tags:
     - Flow Definitions
   security:
@@ -117,23 +118,23 @@ get:
       in: query
       required: false
       description: |
-        The flow name to filter by. Every revision of a flow shares its
-        `name`, so the result is that flow's revisions, newest by creation
-        time first.
+        The flow name to filter by. Every revision of a flow definition shares
+        its `name`, so the result is that flow definition's revisions, or with
+        `revisions=latest` its newest.
       schema:
         type: string
         pattern: '^[a-z][a-z0-9-]*$'
         x-zitadel-pattern-message: "must start with a lowercase letter and use only lowercase letters, digits and -"
     - name: revisions
       in: query
+      deprecated: true
       description: |
-        Which revisions to return. Every revision of a flow shares its
-        `name`, so publishing a definition under an existing `name` adds a new
-        revision.
+        Deprecated: list the revisions of one flow definition with
+        `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
 
-        `all` (the default) returns every revision: the full history an
-        export, an audit or a GitOps diff needs. `latest` returns the newest
-        revision of each `name`, which is one entry per flow.
+        `latest` returns each flow definition once, at its newest revision.
+        `all`, the default while this parameter remains, returns every
+        revision.
 
         A `page_token` is bound to the mode it was issued in and is rejected by
         the other.

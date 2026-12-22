@@ -523,9 +523,19 @@ type GetBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The branding revision ID: the `id` that `publishBranding` (`POST /branding`) returns or
-	// `listBranding` (`GET /branding`) lists.
+	// The branding ID: the `id` that `publishBranding` (`POST /branding`) returns or `listBranding`
+	// (`GET /branding`) lists. Every revision of the project's branding shares it.
 	BrandingID string
+}
+
+// GetBrandingRevisionParams is parameters of getBrandingRevision operation.
+type GetBrandingRevisionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The revision ID: the `revision_id` that `publishBranding` (`POST /branding`) returns, that
+	// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) lists, or that a release pins.
+	RevisionID string
 }
 
 // GetConnectionParams is parameters of getConnection operation.
@@ -582,8 +592,21 @@ type GetFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
+	// The flow definition ID: the `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns or
+	// `listFlowDefinitions` (`GET /flow_definitions`) lists. Every revision of the flow definition shares
+	// it.
 	FlowDefinitionID string
+}
+
+// GetFlowDefinitionRevisionParams is parameters of getFlowDefinitionRevision operation.
+type GetFlowDefinitionRevisionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The revision ID: the `revision_id` that `publishFlowDefinition` (`POST /flow_definitions`) returns,
+	// that `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) lists,
+	// or that a release pins.
+	RevisionID string
 }
 
 // GetFlowStepParams is parameters of getFlowStep operation.
@@ -674,9 +697,16 @@ type GetPlatformAuthAttemptParams struct {
 
 // GetPlatformBrandingParams is parameters of getPlatformBranding operation.
 type GetPlatformBrandingParams struct {
-	// The branding revision ID: the `id` that `publishBranding` (`POST /branding`) returns or
-	// `listBranding` (`GET /branding`) lists.
+	// The branding ID: the `id` that `publishBranding` (`POST /branding`) returns or `listBranding`
+	// (`GET /branding`) lists. Every revision of the project's branding shares it.
 	BrandingID string
+}
+
+// GetPlatformBrandingRevisionParams is parameters of getPlatformBrandingRevision operation.
+type GetPlatformBrandingRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishBranding` (`POST /branding`) returns, that
+	// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) lists, or that a release pins.
+	RevisionID string
 }
 
 // GetPlatformConnectionParams is parameters of getPlatformConnection operation.
@@ -715,8 +745,18 @@ type GetPlatformEventParams struct {
 
 // GetPlatformFlowDefinitionParams is parameters of getPlatformFlowDefinition operation.
 type GetPlatformFlowDefinitionParams struct {
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
+	// The flow definition ID: the `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns or
+	// `listFlowDefinitions` (`GET /flow_definitions`) lists. Every revision of the flow definition shares
+	// it.
 	FlowDefinitionID string
+}
+
+// GetPlatformFlowDefinitionRevisionParams is parameters of getPlatformFlowDefinitionRevision operation.
+type GetPlatformFlowDefinitionRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishFlowDefinition` (`POST /flow_definitions`) returns,
+	// that `listFlowDefinitionRevisions` (`GET /flow_definitions/{flow_definition_id}/revisions`) lists,
+	// or that a release pins.
+	RevisionID string
 }
 
 // GetPlatformFlowStepParams is parameters of getPlatformFlowStep operation.
@@ -757,11 +797,20 @@ type GetPlatformReleaseParams struct {
 // GetPlatformSchemaParams is parameters of getPlatformSchema operation.
 type GetPlatformSchemaParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// GetPlatformSchemaRevisionParams is parameters of getPlatformSchemaRevision operation.
+type GetPlatformSchemaRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that
+	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a
+	// user's `schema` names. It may be a URL, sent percent-encoded.
+	RevisionID string
 }
 
 // GetPlatformSessionParams is parameters of getPlatformSession operation.
@@ -896,7 +945,8 @@ type GetRoleAssignmentParams struct {
 // GetSchemaParams is parameters of getSchema operation.
 type GetSchemaParams struct {
 	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists.
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
 	SchemaID string
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
@@ -904,6 +954,17 @@ type GetSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// GetSchemaRevisionParams is parameters of getSchemaRevision operation.
+type GetSchemaRevisionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The revision ID: the `revision_id` that `publishSchema` (`POST /schemas`) returns, that
+	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists, that a release pins, or that a
+	// user's `schema` names. It may be a URL, sent percent-encoded.
+	RevisionID string
 }
 
 // GetSessionParams is parameters of getSession operation.
@@ -977,6 +1038,22 @@ type ListBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListBrandingRevisionsParams is parameters of listBrandingRevisions operation.
+type ListBrandingRevisionsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The branding ID: the `id` that `publishBranding` (`POST /branding`) returns or `listBranding`
+	// (`GET /branding`) lists. Every revision of the project's branding shares it.
+	BrandingID string
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -1097,6 +1174,23 @@ type ListEventsParams struct {
 	Limit OptLimit `json:",omitempty,omitzero"`
 }
 
+// ListFlowDefinitionRevisionsParams is parameters of listFlowDefinitionRevisions operation.
+type ListFlowDefinitionRevisionsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The flow definition ID: the `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns or
+	// `listFlowDefinitions` (`GET /flow_definitions`) lists. Every revision of the flow definition shares
+	// it.
+	FlowDefinitionID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListFlowDefinitionsParams is parameters of listFlowDefinitions operation.
 type ListFlowDefinitionsParams struct {
 	// Maximum number of items to return.
@@ -1110,16 +1204,18 @@ type ListFlowDefinitionsParams struct {
 	ProjectID ProjectID
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
+	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
+	// that flow definition's revisions, or with `revisions=latest` its newest.
 	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
+	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
 	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
+	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
+	// parameter remains, returns every revision.
 	//
 	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	//
+	// Deprecated: schema marks this parameter as deprecated.
 	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
@@ -1298,6 +1394,19 @@ type ListPlatformBrandingParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListPlatformBrandingRevisionsParams is parameters of listPlatformBrandingRevisions operation.
+type ListPlatformBrandingRevisionsParams struct {
+	// The branding ID: the `id` that `publishBranding` (`POST /branding`) returns or `listBranding`
+	// (`GET /branding`) lists. Every revision of the project's branding shares it.
+	BrandingID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListPlatformConnectionRevisionsParams is parameters of listPlatformConnectionRevisions operation.
 type ListPlatformConnectionRevisionsParams struct {
 	// The connection ID: the `id` that `publishConnection` (`POST /connections`) returns or
@@ -1398,6 +1507,20 @@ type ListPlatformEventsParams struct {
 	Limit OptLimit `json:",omitempty,omitzero"`
 }
 
+// ListPlatformFlowDefinitionRevisionsParams is parameters of listPlatformFlowDefinitionRevisions operation.
+type ListPlatformFlowDefinitionRevisionsParams struct {
+	// The flow definition ID: the `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns or
+	// `listFlowDefinitions` (`GET /flow_definitions`) lists. Every revision of the flow definition shares
+	// it.
+	FlowDefinitionID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListPlatformFlowDefinitionsParams is parameters of listPlatformFlowDefinitions operation.
 type ListPlatformFlowDefinitionsParams struct {
 	// Maximum number of items to return.
@@ -1408,16 +1531,18 @@ type ListPlatformFlowDefinitionsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
+	// The flow name to filter by. Every revision of a flow definition shares its `name`, so the result is
+	// that flow definition's revisions, or with `revisions=latest` its newest.
 	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
+	// Deprecated: list the revisions of one flow definition with `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) instead.
 	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
+	// `latest` returns each flow definition once, at its newest revision. `all`, the default while this
+	// parameter remains, returns every revision.
 	//
 	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	//
+	// Deprecated: schema marks this parameter as deprecated.
 	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
@@ -1474,6 +1599,23 @@ type ListPlatformReleasesParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListPlatformSchemaRevisionsParams is parameters of listPlatformSchemaRevisions operation.
+type ListPlatformSchemaRevisionsParams struct {
+	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
+	SchemaID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned revision. `in_use` says whether any user of the project is on
+	// the revision, and needs read on the whole project.
+	Expand []SchemaExpand `json:",omitempty"`
+}
+
 // ListPlatformSchemasParams is parameters of listPlatformSchemas operation.
 type ListPlatformSchemasParams struct {
 	// Maximum number of items to return.
@@ -1484,15 +1626,15 @@ type ListPlatformSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Schemas are immutable and versioned by URL, so editing one creates a new
-	// revision that shares its `objectType`.
+	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) instead.
 	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `objectType`, which is one entry per schema.
-	//
-	// A schema stored without an `objectType` is a revision of nothing, and is returned by both.
+	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
+	// remains, returns every revision.
 	//
 	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	//
+	// Deprecated: schema marks this parameter as deprecated.
 	Revisions OptListPlatformSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//
@@ -1627,6 +1769,26 @@ type ListReleasesParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListSchemaRevisionsParams is parameters of listSchemaRevisions operation.
+type ListSchemaRevisionsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
+	// (`GET /schemas`) lists. Every revision of the schema shares it. It may be a URL, sent
+	// percent-encoded.
+	SchemaID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned revision. `in_use` says whether any user of the project is on
+	// the revision, and needs read on the whole project.
+	Expand []SchemaExpand `json:",omitempty"`
+}
+
 // ListSchemasParams is parameters of listSchemas operation.
 type ListSchemasParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -1640,15 +1802,15 @@ type ListSchemasParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// The type of object of the schema to filter by.
 	ObjectType OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Schemas are immutable and versioned by URL, so editing one creates a new
-	// revision that shares its `objectType`.
+	// Deprecated: list the revisions of one schema with `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) instead.
 	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `objectType`, which is one entry per schema.
-	//
-	// A schema stored without an `objectType` is a revision of nothing, and is returned by both.
+	// `latest` returns each schema once, at its newest revision. `all`, the default while this parameter
+	// remains, returns every revision.
 	//
 	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	//
+	// Deprecated: schema marks this parameter as deprecated.
 	Revisions OptListSchemasRevisions `json:",omitempty,omitzero"`
 	// The kind of schema to filter by, read from the stored document's `kind` property.
 	//

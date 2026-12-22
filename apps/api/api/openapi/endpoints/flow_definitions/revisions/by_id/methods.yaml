@@ -1,0 +1,61 @@
+get:
+  operationId: getFlowDefinitionRevision
+  x-zitadel-availability: both
+  summary: Get a revision of a flow definition
+  description: |
+    Returns one revision of a flow definition by its `revision_id`, the value a
+    release pins for `kind: flow_definition`.
+
+    The lookup is scoped to the project in `project_id`.
+  tags:
+    - Flow Definitions
+  security:
+    - oauth2:
+        - flow_definition.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/flow-definition-revision-id.yaml
+  responses:
+    '200':
+      description: The revision.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/flows/flow-definition-response.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '400':
+      description: The request is not valid.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: ../../../../components/schemas/errors/flowdef-missing_project_id.yaml
+              - $ref: ../../../../components/schemas/errors/req-invalid.yaml
+            discriminator:
+              propertyName: code
+              mapping:
+                flowdef.missing_project_id: ../../../../components/schemas/errors/flowdef-missing_project_id.yaml
+                req.invalid: ../../../../components/schemas/errors/req-invalid.yaml
+    '403':
+      $ref: errors/getFlowDefinitionRevision-forbidden.yaml
+    '404':
+      description: No flow definition revision with that ID in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/schemas/errors/flowdef-not_found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

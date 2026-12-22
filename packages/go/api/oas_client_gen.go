@@ -828,7 +828,7 @@ type Invoker interface {
 	//
 	// A release is a snapshot of the project's configuration: it pins one revision of each resource it
 	// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-	// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+	// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 	// `publishFlowDefinition` (`POST /flow_definitions`) returns.
 	//
 	// Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -948,8 +948,8 @@ type Invoker interface {
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
 	//
-	// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-	// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+	// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+	// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 	// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 	// another user already holds is refused with `409`; send a different value.
 	//
@@ -1047,7 +1047,7 @@ type Invoker interface {
 	//
 	// A release is a snapshot of the project's configuration: it pins one revision of each resource it
 	// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-	// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+	// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 	// `publishFlowDefinition` (`POST /flow_definitions`) returns.
 	//
 	// Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -1185,8 +1185,8 @@ type Invoker interface {
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
 	//
-	// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-	// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+	// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+	// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 	// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 	// another user already holds is refused with `409`; send a different value.
 	//
@@ -1835,11 +1835,21 @@ type Invoker interface {
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
 	// GetBranding invokes getBranding operation.
 	//
-	// Returns one branding revision, including its stored configuration. Pass the `id` that
-	// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+	// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetBrandingRevision invokes getBrandingRevision operation.
+	//
+	// Returns one revision of a project's branding, including its stored configuration, by its
+	// `revision_id`, the value a release pins for `kind: branding`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/branding/revisions/{revision_id}
+	GetBrandingRevision(ctx context.Context, params GetBrandingRevisionParams) (GetBrandingRevisionRes, error)
 	// GetConnection invokes getConnection operation.
 	//
 	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -1897,11 +1907,22 @@ type Invoker interface {
 	GetEvent(ctx context.Context, params GetEventParams) (GetEventRes, error)
 	// GetFlowDefinition invokes getFlowDefinition operation.
 	//
-	// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+	// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 	// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+	// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+	// revision.
 	//
 	// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 	GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (GetFlowDefinitionRes, error)
+	// GetFlowDefinitionRevision invokes getFlowDefinitionRevision operation.
+	//
+	// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+	// `kind: flow_definition`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/flow_definitions/revisions/{revision_id}
+	GetFlowDefinitionRevision(ctx context.Context, params GetFlowDefinitionRevisionParams) (GetFlowDefinitionRevisionRes, error)
 	// GetFlowStep invokes getFlowStep operation.
 	//
 	// Returns the current step of a flow without advancing it. Use it to render the step again after a
@@ -2161,14 +2182,27 @@ type Invoker interface {
 	GetPlatformAuthAttempt(ctx context.Context, params GetPlatformAuthAttemptParams) (GetPlatformAuthAttemptRes, error)
 	// GetPlatformBranding invokes getPlatformBranding operation.
 	//
-	// Returns one branding revision, including its stored configuration. Pass the `id` that
-	// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+	// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 	//
 	// The platform's own `getBranding`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformBrandingRevision invokes getPlatformBrandingRevision operation.
+	//
+	// Returns one revision of a project's branding, including its stored configuration, by its
+	// `revision_id`, the value a release pins for `kind: branding`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getBrandingRevision`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/branding/revisions/{revision_id}
+	GetPlatformBrandingRevision(ctx context.Context, params GetPlatformBrandingRevisionParams) (GetPlatformBrandingRevisionRes, error)
 	// GetPlatformConnection invokes getPlatformConnection operation.
 	//
 	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
@@ -2241,14 +2275,28 @@ type Invoker interface {
 	GetPlatformEvent(ctx context.Context, params GetPlatformEventParams) (GetPlatformEventRes, error)
 	// GetPlatformFlowDefinition invokes getPlatformFlowDefinition operation.
 	//
-	// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+	// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 	// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+	// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+	// revision.
 	//
 	// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
 	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/flow_definitions/{flow_definition_id}
 	GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (GetPlatformFlowDefinitionRes, error)
+	// GetPlatformFlowDefinitionRevision invokes getPlatformFlowDefinitionRevision operation.
+	//
+	// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+	// `kind: flow_definition`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getFlowDefinitionRevision`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/flow_definitions/revisions/{revision_id}
+	GetPlatformFlowDefinitionRevision(ctx context.Context, params GetPlatformFlowDefinitionRevisionParams) (GetPlatformFlowDefinitionRevisionRes, error)
 	// GetPlatformFlowStep invokes getPlatformFlowStep operation.
 	//
 	// Returns the current step of a flow without advancing it. Use it to render the step again after a
@@ -2347,20 +2395,33 @@ type Invoker interface {
 	GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error)
 	// GetPlatformSchema invokes getPlatformSchema operation.
 	//
-	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-	// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-	// `revisions=latest`.
+	// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+	// (`GET /schemas/revisions/{revision_id}`) returns one.
 	//
-	// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-	// same `$id` in every project). A console session that manages more than one project names the project
-	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+	// Schema IDs are unique within a project, not across projects. A console session that manages more
+	// than one project names the project with `project_id`; without it, the ID is resolved in the
+	// credential's own project when it is ambiguous. A project secret always resolves in its own project
+	// and ignores `project_id`.
 	//
 	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/schemas/{schema_id}
 	GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (GetPlatformSchemaRes, error)
+	// GetPlatformSchemaRevision invokes getPlatformSchemaRevision operation.
+	//
+	// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+	// and a user's `schema` names.
+	//
+	// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+	// projects: the seeded default schema carries the same `$id` in every project.
+	//
+	// The platform's own `getSchemaRevision`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/schemas/revisions/{revision_id}
+	GetPlatformSchemaRevision(ctx context.Context, params GetPlatformSchemaRevisionParams) (GetPlatformSchemaRevisionRes, error)
 	// GetPlatformSession invokes getPlatformSession operation.
 	//
 	// Returns the current state of a session, including its factors and all currently satisfied assurance
@@ -2569,17 +2630,27 @@ type Invoker interface {
 	GetRoleAssignment(ctx context.Context, params GetRoleAssignmentParams) (GetRoleAssignmentRes, error)
 	// GetSchema invokes getSchema operation.
 	//
-	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-	// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-	// `revisions=latest`.
+	// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+	// (`GET /schemas/revisions/{revision_id}`) returns one.
 	//
-	// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-	// same `$id` in every project). A console session that manages more than one project names the project
-	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+	// Schema IDs are unique within a project, not across projects. A console session that manages more
+	// than one project names the project with `project_id`; without it, the ID is resolved in the
+	// credential's own project when it is ambiguous. A project secret always resolves in its own project
+	// and ignores `project_id`.
 	//
 	// GET /projects/{project_id}/schemas/{schema_id}
 	GetSchema(ctx context.Context, params GetSchemaParams) (GetSchemaRes, error)
+	// GetSchemaRevision invokes getSchemaRevision operation.
+	//
+	// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+	// and a user's `schema` names.
+	//
+	// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+	// projects: the seeded default schema carries the same `$id` in every project.
+	//
+	// GET /projects/{project_id}/schemas/revisions/{revision_id}
+	GetSchemaRevision(ctx context.Context, params GetSchemaRevisionParams) (GetSchemaRevisionRes, error)
 	// GetSession invokes getSession operation.
 	//
 	// Returns the current state of a session, including its factors and all currently satisfied assurance
@@ -2634,17 +2705,27 @@ type Invoker interface {
 	GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error)
 	// ListBranding invokes listBranding operation.
 	//
-	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-	// first page is the newest revision.
+	// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 	//
-	// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-	// `page_token` to read the next page.
-	//
-	// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-	// that a release pins for `kind: branding`.
+	// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+	// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+	// revision. Its `revision_id` is what a release pins for `kind: branding`.
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListBrandingRevisions invokes listBrandingRevisions operation.
+	//
+	// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+	// configurations. The order is fixed, so there is no `sorting`.
+	//
+	// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+	// `kind: branding`; read one's configuration with `getBrandingRevision`
+	// (`GET /branding/revisions/{revision_id}`).
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/branding/{branding_id}/revisions
+	ListBrandingRevisions(ctx context.Context, params ListBrandingRevisionsParams) (ListBrandingRevisionsRes, error)
 	// ListConnectionRevisions invokes listConnectionRevisions operation.
 	//
 	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
@@ -2722,14 +2803,28 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/events
 	ListEvents(ctx context.Context, params ListEventsParams) (ListEventsRes, error)
+	// ListFlowDefinitionRevisions invokes listFlowDefinitionRevisions operation.
+	//
+	// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+	// fixed, so there is no `sorting`.
+	//
+	// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+	// value a release pins for `kind: flow_definition`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/flow_definitions/{flow_definition_id}/revisions
+	ListFlowDefinitionRevisions(ctx context.Context, params ListFlowDefinitionRevisionsParams) (ListFlowDefinitionRevisionsRes, error)
 	// ListFlowDefinitions invokes listFlowDefinitions operation.
 	//
-	// Lists the project's flow definitions with their configurations, newest by creation time first. A
-	// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+	// Lists the project's flow definition revisions with their configurations, newest first; with
+	// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
+	// step of a sign-in renders when, and which fields each step collects.
 	//
 	// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-	// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-	// flow.
+	// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+	// definition.
 	//
 	// GET /projects/{project_id}/flow_definitions
 	ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error)
@@ -2953,20 +3048,33 @@ type Invoker interface {
 	ListPlatformAdmins(ctx context.Context) (ListPlatformAdminsRes, error)
 	// ListPlatformBranding invokes listPlatformBranding operation.
 	//
-	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-	// first page is the newest revision.
+	// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 	//
-	// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-	// `page_token` to read the next page.
-	//
-	// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-	// that a release pins for `kind: branding`.
+	// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+	// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+	// revision. Its `revision_id` is what a release pins for `kind: branding`.
 	//
 	// The platform's own `listBranding`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
+	// ListPlatformBrandingRevisions invokes listPlatformBrandingRevisions operation.
+	//
+	// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+	// configurations. The order is fixed, so there is no `sorting`.
+	//
+	// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+	// `kind: branding`; read one's configuration with `getBrandingRevision`
+	// (`GET /branding/revisions/{revision_id}`).
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listBrandingRevisions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/branding/{branding_id}/revisions
+	ListPlatformBrandingRevisions(ctx context.Context, params ListPlatformBrandingRevisionsParams) (ListPlatformBrandingRevisionsRes, error)
 	// ListPlatformConnectionRevisions invokes listPlatformConnectionRevisions operation.
 	//
 	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
@@ -3056,14 +3164,31 @@ type Invoker interface {
 	//
 	// GET /platform/events
 	ListPlatformEvents(ctx context.Context, params ListPlatformEventsParams) (ListPlatformEventsRes, error)
+	// ListPlatformFlowDefinitionRevisions invokes listPlatformFlowDefinitionRevisions operation.
+	//
+	// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+	// fixed, so there is no `sorting`.
+	//
+	// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+	// value a release pins for `kind: flow_definition`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listFlowDefinitionRevisions`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/flow_definitions/{flow_definition_id}/revisions
+	ListPlatformFlowDefinitionRevisions(ctx context.Context, params ListPlatformFlowDefinitionRevisionsParams) (ListPlatformFlowDefinitionRevisionsRes, error)
 	// ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
 	//
-	// Lists the project's flow definitions with their configurations, newest by creation time first. A
-	// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+	// Lists the project's flow definition revisions with their configurations, newest first; with
+	// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
+	// step of a sign-in renders when, and which fields each step collects.
 	//
 	// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-	// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-	// flow.
+	// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+	// definition.
 	//
 	// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
 	// in the people who use the console, the CLI and other clients of the platform.
@@ -3133,12 +3258,28 @@ type Invoker interface {
 	//
 	// GET /platform/releases
 	ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error)
+	// ListPlatformSchemaRevisions invokes listPlatformSchemaRevisions operation.
+	//
+	// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+	// there is no `sorting`.
+	//
+	// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+	// a release pins for `kind: schema` and a user's `schema` names.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listSchemaRevisions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/schemas/{schema_id}/revisions
+	ListPlatformSchemaRevisions(ctx context.Context, params ListPlatformSchemaRevisionsParams) (ListPlatformSchemaRevisionsRes, error)
 	// ListPlatformSchemas invokes listPlatformSchemas operation.
 	//
-	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-	// `kind`, and choose which revisions to return with `revisions`.
+	// Lists the schema revisions of a project, newest first, paginated with a cursor; with
+	// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
+	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 	//
-	// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+	// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
 	// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -3285,12 +3426,25 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/releases
 	ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error)
+	// ListSchemaRevisions invokes listSchemaRevisions operation.
+	//
+	// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+	// there is no `sorting`.
+	//
+	// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+	// a release pins for `kind: schema` and a user's `schema` names.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/schemas/{schema_id}/revisions
+	ListSchemaRevisions(ctx context.Context, params ListSchemaRevisionsParams) (ListSchemaRevisionsRes, error)
 	// ListSchemas invokes listSchemas operation.
 	//
-	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-	// `kind`, and choose which revisions to return with `revisions`.
+	// Lists the schema revisions of a project, newest first, paginated with a cursor; with
+	// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
+	// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 	//
-	// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+	// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
 	// GET /projects/{project_id}/schemas
 	ListSchemas(ctx context.Context, params ListSchemasParams) (ListSchemasRes, error)
@@ -3386,7 +3540,8 @@ type Invoker interface {
 	// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 	// carry the branding revision the request's release pins.
 	//
-	// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+	// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+	// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 	//
 	// The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 	// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -3447,12 +3602,11 @@ type Invoker interface {
 	// journey, such as registration, login or password reset. The body follows the flow definition schema,
 	// which includes the flow's purpose, audience and steps.
 	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
+	// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+	// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+	// definition's `id` and gets a new `revision_id`, the value a release pins for
+	// `kind: flow_definition`. `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 	//
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
@@ -3500,7 +3654,8 @@ type Invoker interface {
 	// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 	// carry the branding revision the request's release pins.
 	//
-	// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+	// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+	// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 	//
 	// The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 	// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -3567,12 +3722,11 @@ type Invoker interface {
 	// journey, such as registration, login or password reset. The body follows the flow definition schema,
 	// which includes the flow's purpose, audience and steps.
 	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
+	// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+	// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+	// definition's `id` and gets a new `revision_id`, the value a release pins for
+	// `kind: flow_definition`. `listFlowDefinitionRevisions`
+	// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 	//
 	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
 	// in the people who use the console, the CLI and other clients of the platform.
@@ -3615,13 +3769,17 @@ type Invoker interface {
 	//
 	// The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 	// the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-	// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+	// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
-	// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-	// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-	// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-	// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-	// project is refused; pick another or omit it.
+	// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+	// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+	// without an `objectType` is a schema with one revision.
+	//
+	// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+	// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+	// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+	// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+	// pick another or omit it.
 	//
 	// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -3659,13 +3817,17 @@ type Invoker interface {
 	//
 	// The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 	// the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-	// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+	// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
-	// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-	// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-	// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-	// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-	// project is refused; pick another or omit it.
+	// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+	// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+	// without an `objectType` is a schema with one revision.
+	//
+	// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+	// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+	// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+	// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+	// pick another or omit it.
 	//
 	// POST /projects/{project_id}/schemas
 	PublishSchema(ctx context.Context, request PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error)
@@ -4863,8 +5025,9 @@ type Invoker interface {
 	// registered schema. The merged result is validated against the schema before commit. Concurrent
 	// writes are last-write-wins.
 	//
-	// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-	// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+	// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+	// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists it.
 	//
 	// To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 	// and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -4921,8 +5084,9 @@ type Invoker interface {
 	// registered schema. The merged result is validated against the schema before commit. Concurrent
 	// writes are last-write-wins.
 	//
-	// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-	// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+	// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+	// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+	// (`GET /schemas/{schema_id}/revisions`) lists it.
 	//
 	// To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 	// and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -9501,7 +9665,7 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 // `publishFlowDefinition` (`POST /flow_definitions`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -10134,8 +10298,8 @@ func (c *Client) sendCreatePlatformTeamMembership(ctx context.Context, request *
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 // `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 // another user already holds is refused with `409`; send a different value.
 //
@@ -10798,7 +10962,7 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
+// the revision, for example the `revision_id` that `publishBranding` (`POST /branding`) or
 // `publishFlowDefinition` (`POST /flow_definitions`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
@@ -11690,8 +11854,8 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
+// The server assigns the user's ID and returns it. `schema` is the `revision_id` of a schema revision,
+// as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
 // `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
 // another user already holds is refused with `409`; send a different value.
 //
@@ -16377,8 +16541,9 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 
 // GetBranding invokes getBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 //
 // GET /projects/{project_id}/branding/{branding_id}
 func (c *Client) GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error) {
@@ -16534,6 +16699,174 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetBrandingRevision invokes getBrandingRevision operation.
+//
+// Returns one revision of a project's branding, including its stored configuration, by its
+// `revision_id`, the value a release pins for `kind: branding`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/branding/revisions/{revision_id}
+func (c *Client) GetBrandingRevision(ctx context.Context, params GetBrandingRevisionParams) (GetBrandingRevisionRes, error) {
+	res, err := c.sendGetBrandingRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetBrandingRevision(ctx context.Context, params GetBrandingRevisionParams) (res GetBrandingRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getBrandingRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/branding/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetBrandingRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/branding/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetBrandingRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetBrandingRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetBrandingRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17387,8 +17720,10 @@ func (c *Client) sendGetEvent(ctx context.Context, params GetEventParams) (res G
 
 // GetFlowDefinition invokes getFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+// revision.
 //
 // GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 func (c *Client) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (GetFlowDefinitionRes, error) {
@@ -17544,6 +17879,174 @@ func (c *Client) sendGetFlowDefinition(ctx context.Context, params GetFlowDefini
 
 	stage = "DecodeResponse"
 	result, err := decodeGetFlowDefinitionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetFlowDefinitionRevision invokes getFlowDefinitionRevision operation.
+//
+// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+// `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/flow_definitions/revisions/{revision_id}
+func (c *Client) GetFlowDefinitionRevision(ctx context.Context, params GetFlowDefinitionRevisionParams) (GetFlowDefinitionRevisionRes, error) {
+	res, err := c.sendGetFlowDefinitionRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetFlowDefinitionRevision(ctx context.Context, params GetFlowDefinitionRevisionParams) (res GetFlowDefinitionRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getFlowDefinitionRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flow_definitions/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetFlowDefinitionRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flow_definitions/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetFlowDefinitionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetFlowDefinitionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetFlowDefinitionRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -20095,8 +20598,9 @@ func (c *Client) sendGetPlatformAuthAttempt(ctx context.Context, params GetPlatf
 
 // GetPlatformBranding invokes getPlatformBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns a project's branding at its newest revision, including its stored configuration. Pass the
+// `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// `getBrandingRevision` (`GET /branding/revisions/{revision_id}`) returns an older revision.
 //
 // The platform's own `getBranding`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -20233,6 +20737,155 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPlatformBrandingRevision invokes getPlatformBrandingRevision operation.
+//
+// Returns one revision of a project's branding, including its stored configuration, by its
+// `revision_id`, the value a release pins for `kind: branding`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getBrandingRevision`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/branding/revisions/{revision_id}
+func (c *Client) GetPlatformBrandingRevision(ctx context.Context, params GetPlatformBrandingRevisionParams) (GetPlatformBrandingRevisionRes, error) {
+	res, err := c.sendGetPlatformBrandingRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformBrandingRevision(ctx context.Context, params GetPlatformBrandingRevisionParams) (res GetPlatformBrandingRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformBrandingRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/branding/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformBrandingRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/branding/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformBrandingRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformBrandingRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformBrandingRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -20991,8 +21644,10 @@ func (c *Client) sendGetPlatformEvent(ctx context.Context, params GetPlatformEve
 
 // GetPlatformFlowDefinition invokes getPlatformFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
+// Returns a flow definition at its newest revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// `getFlowDefinitionRevision` (`GET /flow_definitions/revisions/{revision_id}`) returns an older
+// revision.
 //
 // The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.
@@ -21129,6 +21784,155 @@ func (c *Client) sendGetPlatformFlowDefinition(ctx context.Context, params GetPl
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformFlowDefinitionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPlatformFlowDefinitionRevision invokes getPlatformFlowDefinitionRevision operation.
+//
+// Returns one revision of a flow definition by its `revision_id`, the value a release pins for
+// `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getFlowDefinitionRevision`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/flow_definitions/revisions/{revision_id}
+func (c *Client) GetPlatformFlowDefinitionRevision(ctx context.Context, params GetPlatformFlowDefinitionRevisionParams) (GetPlatformFlowDefinitionRevisionRes, error) {
+	res, err := c.sendGetPlatformFlowDefinitionRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformFlowDefinitionRevision(ctx context.Context, params GetPlatformFlowDefinitionRevisionParams) (res GetPlatformFlowDefinitionRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformFlowDefinitionRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/flow_definitions/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformFlowDefinitionRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/flow_definitions/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformFlowDefinitionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformFlowDefinitionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformFlowDefinitionRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -21883,14 +22687,14 @@ func (c *Client) sendGetPlatformRelease(ctx context.Context, params GetPlatformR
 
 // GetPlatformSchema invokes getPlatformSchema operation.
 //
-// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-// `revisions=latest`.
+// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+// (`GET /schemas/revisions/{revision_id}`) returns one.
 //
-// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-// same `$id` in every project). A console session that manages more than one project names the project
-// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+// Schema IDs are unique within a project, not across projects. A console session that manages more
+// than one project names the project with `project_id`; without it, the ID is resolved in the
+// credential's own project when it is ambiguous. A project secret always resolves in its own project
+// and ignores `project_id`.
 //
 // The platform's own `getSchema`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -22051,6 +22855,156 @@ func (c *Client) sendGetPlatformSchema(ctx context.Context, params GetPlatformSc
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformSchemaResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPlatformSchemaRevision invokes getPlatformSchemaRevision operation.
+//
+// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+// and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+// projects: the seeded default schema carries the same `$id` in every project.
+//
+// The platform's own `getSchemaRevision`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/schemas/revisions/{revision_id}
+func (c *Client) GetPlatformSchemaRevision(ctx context.Context, params GetPlatformSchemaRevisionParams) (GetPlatformSchemaRevisionRes, error) {
+	res, err := c.sendGetPlatformSchemaRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformSchemaRevision(ctx context.Context, params GetPlatformSchemaRevisionParams) (res GetPlatformSchemaRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformSchemaRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/schemas/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformSchemaRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/schemas/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformSchemaRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformSchemaRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformSchemaRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -24319,14 +25273,14 @@ func (c *Client) sendGetRoleAssignment(ctx context.Context, params GetRoleAssign
 
 // GetSchema invokes getSchema operation.
 //
-// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-// `revisions=latest`.
+// Returns a schema by ID at its newest revision. `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists every revision of it, and `getSchemaRevision`
+// (`GET /schemas/revisions/{revision_id}`) returns one.
 //
-// Schema IDs are unique within a project, not across projects (the seeded default schema carries the
-// same `$id` in every project). A console session that manages more than one project names the project
-// with `project_id`; without it, the ID is resolved in the credential's own project when it is
-// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+// Schema IDs are unique within a project, not across projects. A console session that manages more
+// than one project names the project with `project_id`; without it, the ID is resolved in the
+// credential's own project when it is ambiguous. A project secret always resolves in its own project
+// and ignores `project_id`.
 //
 // GET /projects/{project_id}/schemas/{schema_id}
 func (c *Client) GetSchema(ctx context.Context, params GetSchemaParams) (GetSchemaRes, error) {
@@ -24506,6 +25460,175 @@ func (c *Client) sendGetSchema(ctx context.Context, params GetSchemaParams) (res
 
 	stage = "DecodeResponse"
 	result, err := decodeGetSchemaResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetSchemaRevision invokes getSchemaRevision operation.
+//
+// Returns one revision of a schema by its `revision_id`, the value a release pins for `kind: schema`
+// and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`. A revision ID that is a URL repeats across
+// projects: the seeded default schema carries the same `$id` in every project.
+//
+// GET /projects/{project_id}/schemas/revisions/{revision_id}
+func (c *Client) GetSchemaRevision(ctx context.Context, params GetSchemaRevisionParams) (GetSchemaRevisionRes, error) {
+	res, err := c.sendGetSchemaRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetSchemaRevision(ctx context.Context, params GetSchemaRevisionParams) (res GetSchemaRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getSchemaRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/schemas/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetSchemaRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/schemas/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetSchemaRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetSchemaRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetSchemaRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -25411,14 +26534,11 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 
 // ListBranding invokes listBranding operation.
 //
-// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-// first page is the newest revision.
+// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 //
-// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-// `page_token` to read the next page.
-//
-// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-// that a release pins for `kind: branding`.
+// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+// revision. Its `revision_id` is what a release pins for `kind: branding`.
 //
 // GET /projects/{project_id}/branding
 func (c *Client) ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error) {
@@ -25600,6 +26720,223 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 
 	stage = "DecodeResponse"
 	result, err := decodeListBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListBrandingRevisions invokes listBrandingRevisions operation.
+//
+// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+// configurations. The order is fixed, so there is no `sorting`.
+//
+// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+// `kind: branding`; read one's configuration with `getBrandingRevision`
+// (`GET /branding/revisions/{revision_id}`).
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/branding/{branding_id}/revisions
+func (c *Client) ListBrandingRevisions(ctx context.Context, params ListBrandingRevisionsParams) (ListBrandingRevisionsRes, error) {
+	res, err := c.sendListBrandingRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListBrandingRevisions(ctx context.Context, params ListBrandingRevisionsParams) (res ListBrandingRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listBrandingRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/branding/{branding_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListBrandingRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/branding/"
+	{
+		// Encode "branding_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "branding_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.BrandingID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListBrandingRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListBrandingRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListBrandingRevisionsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -26822,14 +28159,232 @@ func (c *Client) sendListEvents(ctx context.Context, params ListEventsParams) (r
 	return result, nil
 }
 
+// ListFlowDefinitionRevisions invokes listFlowDefinitionRevisions operation.
+//
+// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+// fixed, so there is no `sorting`.
+//
+// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+// value a release pins for `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/flow_definitions/{flow_definition_id}/revisions
+func (c *Client) ListFlowDefinitionRevisions(ctx context.Context, params ListFlowDefinitionRevisionsParams) (ListFlowDefinitionRevisionsRes, error) {
+	res, err := c.sendListFlowDefinitionRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListFlowDefinitionRevisions(ctx context.Context, params ListFlowDefinitionRevisionsParams) (res ListFlowDefinitionRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listFlowDefinitionRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/flow_definitions/{flow_definition_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListFlowDefinitionRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/flow_definitions/"
+	{
+		// Encode "flow_definition_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "flow_definition_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.FlowDefinitionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListFlowDefinitionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListFlowDefinitionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListFlowDefinitionRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListFlowDefinitions invokes listFlowDefinitions operation.
 //
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definition revisions with their configurations, newest first; with
+// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
+// step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
+// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+// definition.
 //
 // GET /projects/{project_id}/flow_definitions
 func (c *Client) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error) {
@@ -29788,14 +31343,11 @@ func (c *Client) sendListPlatformAdmins(ctx context.Context) (res ListPlatformAd
 
 // ListPlatformBranding invokes listPlatformBranding operation.
 //
-// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
-// first page is the newest revision.
+// Lists the project's branding at its newest revision: one entry, or none before the first publish.
 //
-// Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
-// `page_token` to read the next page.
-//
-// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-// that a release pins for `kind: branding`.
+// The `id` of the entry is what `getBranding` (`GET /branding/{branding_id}`) and
+// `listBrandingRevisions` (`GET /branding/{branding_id}/revisions`) take; the second lists every
+// revision. Its `revision_id` is what a release pins for `kind: branding`.
 //
 // The platform's own `listBranding`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -29958,6 +31510,204 @@ func (c *Client) sendListPlatformBranding(ctx context.Context, params ListPlatfo
 
 	stage = "DecodeResponse"
 	result, err := decodeListPlatformBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListPlatformBrandingRevisions invokes listPlatformBrandingRevisions operation.
+//
+// Lists every revision of a project's branding, newest first, paginated with a cursor, without their
+// configurations. The order is fixed, so there is no `sorting`.
+//
+// Every publish adds a revision. Each has its own `revision_id`, the value a release pins for
+// `kind: branding`; read one's configuration with `getBrandingRevision`
+// (`GET /branding/revisions/{revision_id}`).
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listBrandingRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/branding/{branding_id}/revisions
+func (c *Client) ListPlatformBrandingRevisions(ctx context.Context, params ListPlatformBrandingRevisionsParams) (ListPlatformBrandingRevisionsRes, error) {
+	res, err := c.sendListPlatformBrandingRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformBrandingRevisions(ctx context.Context, params ListPlatformBrandingRevisionsParams) (res ListPlatformBrandingRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformBrandingRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/branding/{branding_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformBrandingRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/branding/"
+	{
+		// Encode "branding_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "branding_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.BrandingID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformBrandingRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformBrandingRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformBrandingRevisionsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -31104,14 +32854,213 @@ func (c *Client) sendListPlatformEvents(ctx context.Context, params ListPlatform
 	return result, nil
 }
 
+// ListPlatformFlowDefinitionRevisions invokes listPlatformFlowDefinitionRevisions operation.
+//
+// Lists every revision of one flow definition, newest first, paginated with a cursor. The order is
+// fixed, so there is no `sorting`.
+//
+// Every revision shares the flow definition's `id` and `name`; each has its own `revision_id`, the
+// value a release pins for `kind: flow_definition`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listFlowDefinitionRevisions`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/flow_definitions/{flow_definition_id}/revisions
+func (c *Client) ListPlatformFlowDefinitionRevisions(ctx context.Context, params ListPlatformFlowDefinitionRevisionsParams) (ListPlatformFlowDefinitionRevisionsRes, error) {
+	res, err := c.sendListPlatformFlowDefinitionRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformFlowDefinitionRevisions(ctx context.Context, params ListPlatformFlowDefinitionRevisionsParams) (res ListPlatformFlowDefinitionRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformFlowDefinitionRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/flow_definitions/{flow_definition_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformFlowDefinitionRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/flow_definitions/"
+	{
+		// Encode "flow_definition_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "flow_definition_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.FlowDefinitionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformFlowDefinitionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformFlowDefinitionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformFlowDefinitionRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
 //
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
+// Lists the project's flow definition revisions with their configurations, newest first; with
+// `revisions=latest`, each flow definition once at its newest revision. A flow definition sets which
+// step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
+// (`GET /flow_definitions/{flow_definition_id}`) and `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) take. Filter by `name` to find one flow
+// definition.
 //
 // The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -32120,12 +34069,236 @@ func (c *Client) sendListPlatformReleases(ctx context.Context, params ListPlatfo
 	return result, nil
 }
 
+// ListPlatformSchemaRevisions invokes listPlatformSchemaRevisions operation.
+//
+// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+// there is no `sorting`.
+//
+// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+// a release pins for `kind: schema` and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listSchemaRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/schemas/{schema_id}/revisions
+func (c *Client) ListPlatformSchemaRevisions(ctx context.Context, params ListPlatformSchemaRevisionsParams) (ListPlatformSchemaRevisionsRes, error) {
+	res, err := c.sendListPlatformSchemaRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformSchemaRevisions(ctx context.Context, params ListPlatformSchemaRevisionsParams) (res ListPlatformSchemaRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformSchemaRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/schemas/{schema_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformSchemaRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/schemas/"
+	{
+		// Encode "schema_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "schema_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.SchemaID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "expand" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if params.Expand != nil {
+				return e.EncodeArray(func(e uri.Encoder) error {
+					for i, item := range params.Expand {
+						if err := func() error {
+							return e.EncodeValue(conv.StringToString(string(item)))
+						}(); err != nil {
+							return errors.Wrapf(err, "[%d]", i)
+						}
+					}
+					return nil
+				})
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformSchemaRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformSchemaRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformSchemaRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPlatformSchemas invokes listPlatformSchemas operation.
 //
-// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-// `kind`, and choose which revisions to return with `revisions`.
+// Lists the schema revisions of a project, newest first, paginated with a cursor; with
+// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
+// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
-// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
 // The platform's own `listSchemas`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -34196,12 +36369,255 @@ func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams
 	return result, nil
 }
 
+// ListSchemaRevisions invokes listSchemaRevisions operation.
+//
+// Lists every revision of one schema, newest first, paginated with a cursor. The order is fixed, so
+// there is no `sorting`.
+//
+// Every revision shares the schema's `id` and `objectType`; each has its own `revision_id`, the value
+// a release pins for `kind: schema` and a user's `schema` names.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/schemas/{schema_id}/revisions
+func (c *Client) ListSchemaRevisions(ctx context.Context, params ListSchemaRevisionsParams) (ListSchemaRevisionsRes, error) {
+	res, err := c.sendListSchemaRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListSchemaRevisions(ctx context.Context, params ListSchemaRevisionsParams) (res ListSchemaRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listSchemaRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/schemas/{schema_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListSchemaRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/schemas/"
+	{
+		// Encode "schema_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "schema_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.SchemaID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "expand" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expand",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if params.Expand != nil {
+				return e.EncodeArray(func(e uri.Encoder) error {
+					for i, item := range params.Expand {
+						if err := func() error {
+							return e.EncodeValue(conv.StringToString(string(item)))
+						}(); err != nil {
+							return errors.Wrapf(err, "[%d]", i)
+						}
+					}
+					return nil
+				})
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListSchemaRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListSchemaRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListSchemaRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListSchemas invokes listSchemas operation.
 //
-// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
-// `kind`, and choose which revisions to return with `revisions`.
+// Lists the schema revisions of a project, newest first, paginated with a cursor; with
+// `revisions=latest`, each schema once at its newest revision. Filter by `object_type` or `kind`.
+// `listSchemaRevisions` (`GET /schemas/{schema_id}/revisions`) lists the revisions of one.
 //
-// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+// A schema's `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
 // GET /projects/{project_id}/schemas
 func (c *Client) ListSchemas(ctx context.Context, params ListSchemasParams) (ListSchemasRes, error) {
@@ -35631,7 +38047,8 @@ func (c *Client) sendPublishApplication(ctx context.Context, request *CreateAppl
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
 //
-// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 //
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -35974,12 +38391,11 @@ func (c *Client) sendPublishConnection(ctx context.Context, request *PublishConn
 // journey, such as registration, login or password reset. The body follows the flow definition schema,
 // which includes the flow's purpose, audience and steps.
 //
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
+// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+// definition's `id` and gets a new `revision_id`, the value a release pins for
+// `kind: flow_definition`. `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
@@ -36304,7 +38720,8 @@ func (c *Client) sendPublishPlatformApplication(ctx context.Context, request *Cr
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
 //
-// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
+// A project has one branding. Its `id` is generated on the first publish and every revision shares it;
+// each publish gets a new `revision_id`, the revision ID a release pins for `kind: branding`.
 //
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
@@ -36609,12 +39026,11 @@ func (c *Client) sendPublishPlatformConnection(ctx context.Context, request *Pub
 // journey, such as registration, login or password reset. The body follows the flow definition schema,
 // which includes the flow's purpose, audience and steps.
 //
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
+// Revisions of one flow definition share its `name`. Posting a definition under an existing `name`
+// publishes a new revision of that flow definition, which is not a conflict: it keeps the flow
+// definition's `id` and gets a new `revision_id`, the value a release pins for
+// `kind: flow_definition`. `listFlowDefinitionRevisions`
+// (`GET /flow_definitions/{flow_definition_id}/revisions`) lists the revisions, newest first.
 //
 // The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -36895,13 +39311,17 @@ func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishP
 //
 // The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 // the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-// project is refused; pick another or omit it.
+// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+// without an `objectType` is a schema with one revision.
+//
+// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+// pick another or omit it.
 //
 // The platform's own `publishSchema`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -37223,13 +39643,17 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 //
 // The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
 // the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+// returns it; its `revision_id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-// project is refused; pick another or omit it.
+// Revisions of one schema share its `objectType`. Publishing a document under an existing `objectType`
+// adds a revision to that schema: it keeps the schema's `id` and gets a new `revision_id`. A document
+// without an `objectType` is a schema with one revision.
+//
+// The optional `$id` is the JSON Schema document URI that identifies the document in later requests.
+// It is a stable identity for GitOps, not a free-form resource key, and never the schema's `id`. When
+// `$id` is omitted, the server generates one. When provided, it should ideally be a valid URI pointing
+// at where the schema can be accessed. A `$id` that another schema of the project carries is refused;
+// pick another or omit it.
 //
 // POST /projects/{project_id}/schemas
 func (c *Client) PublishSchema(ctx context.Context, request PublishSchemaReq, params PublishSchemaParams) (PublishSchemaRes, error) {
@@ -45984,8 +48408,9 @@ func (c *Client) sendUpdatePlatformTeam(ctx context.Context, request *UpdateTeam
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -46520,8 +48945,9 @@ func (c *Client) sendUpdateTeam(ctx context.Context, request *UpdateTeamRequest,
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `revision_id` of a registered schema revision, as
+// `publishSchema` (`POST /schemas`) returns it or `listSchemaRevisions`
+// (`GET /schemas/{schema_id}/revisions`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no
