@@ -4,7 +4,7 @@ import type { GetMyUser200 } from "@zitadel/api/generated/model";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { HttpResponse, http } from "msw";
 import { describe, expect } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, effectScope, h } from "vue";
 
 import {
   useMyProfile,
@@ -73,6 +73,27 @@ describe("self-scoped resource hooks", () => {
   });
 });
 
+const Consents = defineComponent({
+  setup() {
+    const { data, remove } = useMyConsents();
+    return () => {
+      return h("div", [
+        h("span", data.value ? String(data.value.consents.length) : "none"),
+        h(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              void remove("consent-1");
+            },
+          },
+          "Remove",
+        ),
+      ]);
+    };
+  },
+});
+
 describe("useMyProfile()", () => {
   it("renders loading, then the profile the API answers", async ({ worker }) => {
     let release = (): void => {};
@@ -115,6 +136,69 @@ describe("useMyProfile()", () => {
 
     expect(await findByText("error")).toBeTruthy();
     expect(queryByText("ada-lovelace")).toBeNull();
+    unmount();
+  });
+});
+
+describe("self-scoped action hooks", () => {
+  it("useMyConsents returns remove() next to refresh", () => {
+    const scope = effectScope();
+    const result = scope.run(() => useMyConsents());
+
+    expect(typeof result?.remove).toBe("function");
+    expect(typeof result?.refresh).toBe("function");
+    scope.stop();
+  });
+
+  it("useMyPasskeys returns rename() and remove()", () => {
+    const scope = effectScope();
+    const result = scope.run(() => useMyPasskeys());
+    expect(typeof result?.rename).toBe("function");
+    expect(typeof result?.remove).toBe("function");
+    scope.stop();
+  });
+
+  it("useMySessions returns signOut()", () => {
+    const scope = effectScope();
+    const result = scope.run(() => useMySessions());
+
+    expect(typeof result?.signOut).toBe("function");
+    scope.stop();
+  });
+
+  it("useMyProfile returns update()", () => {
+    const scope = effectScope();
+    const result = scope.run(() => useMyProfile());
+
+    expect(typeof result?.update).toBe("function");
+    scope.stop();
+  });
+
+  it("useMyAccessTokens returns remove()", () => {
+    const scope = effectScope();
+    const result = scope.run(() => useMyAccessTokens());
+
+    expect(typeof result?.remove).toBe("function");
+    scope.stop();
+  });
+
+  it("useMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
+      http.get("*/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
+    );
+    const { findByText, getByRole, unmount } = render(Consents);
+    expect(await findByText("0")).toBeTruthy();
+    const before = reads;
+
+    await fireEvent.click(getByRole("button", { name: "Remove" }));
+
+    await expect.poll(() => reads).toBe(before + 1);
     unmount();
   });
 });

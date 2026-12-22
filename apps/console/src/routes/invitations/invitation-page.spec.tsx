@@ -12,8 +12,8 @@ import {
 } from "@/features/invitations/token";
 import { makeTestSession } from "@/test/session.fixture";
 import { server } from "@/test/msw";
-import { _setRuntimeForTesting } from "../../runtime/runtime";
-import { createAppRouter } from "../../router";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
+import { createAppRouter } from "@/router";
 
 /**
  * The invitation page (root ADR 086 §3, #2856): what a link opens. Same

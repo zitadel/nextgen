@@ -112,6 +112,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "List the paths with `zitadel api ls`.",
     next: [{ id: "api:ls", flags: { json: true } }],
   },
+  "backend-insecure-transport": {
+    hint: "A credential sent over plain HTTP can be read by anyone on the network between you and {server}. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
+  },
   "backend-preview-unset": {
     hint: "A name has a preview value only once one is set with `--preview`.",
   },
@@ -540,6 +543,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "sign-in-ended": {
     hint: "Sign in again.",
     next: [{ id: "login" }],
+  },
+  "sign-in-insecure-transport": {
+    hint: "A sign-in sent over plain HTTP can be read by anyone on the network between you and {server}, and its tokens used. Name the server with https://, or, when that network is one you trust (a container network, a VPN), set ZITADEL_ALLOW_INSECURE_HTTP=1 (exactly 1) in the shell that runs the CLI: a .env file in the folder cannot set it.",
   },
   "sign-in-issuer-mismatch": {},
   "sign-in-metadata-unusable": {},

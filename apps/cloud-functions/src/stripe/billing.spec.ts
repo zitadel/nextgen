@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { MOCK_PERSON, MOCK_TEAM } from "../mock";
-import type { BillingRequest } from "../ports";
+import { MOCK_PERSON, MOCK_TEAM } from "@/mock";
+import type { BillingRequest } from "@/ports";
 import { type StripeAnswer, stripeBilling } from "./billing";
 
 const SEARCH = `/v1/customers/search?query=${encodeURIComponent("metadata['zitadel_team_id']:'team_mock'")}`;

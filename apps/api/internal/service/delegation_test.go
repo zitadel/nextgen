@@ -104,6 +104,7 @@ func TestDelegationService_Revoke(t *testing.T) {
 		{name: "a live delegation is revoked and recorded", revoked: true, wantEvents: 1},
 		{name: "one revoked already is answered as it is, with no event", revoked: false},
 		{name: "an unknown one is not found", err: database.NewNoRowFoundError(nil), wantErr: domain.ErrDelegationNotFound()},
+		{name: "a domain error is kept", err: domain.ErrUnavailable(), wantErr: domain.ErrUnavailable()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -11,7 +11,7 @@
  * change stop being able to cover it.
  */
 import { errorMessage } from "@/lib/errors";
-import { LocalServerError } from "../local-server-error";
+import { LocalServerError } from "@/lib/server/local/local-server-error";
 import { DEFAULT_LOCAL_SERVER_PORT } from "@/lib/server/local/runtime";
 import { type Clock, SystemClock } from "@/lib/clock";
 

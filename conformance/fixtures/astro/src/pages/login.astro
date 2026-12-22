@@ -1,0 +1,22 @@
+---
+// zitadel-cli: managed-file v1
+import Layout from "../layouts/Layout.astro";
+---
+<Layout title="Sign in">
+  <main style="position:fixed;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:48px;box-sizing:border-box">
+    <zitadel-login post-sign-in-url="/profile"></zitadel-login>
+  </main>
+
+  <script>
+    import { configureZitadel } from "@zitadel/sdk-astro/components";
+
+    const project = configureZitadel({
+      projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID ?? "",
+      proxyPath: "/__nextgen",
+    });
+    const widget = document.querySelector<HTMLElement & { project?: unknown }>("zitadel-login");
+    if (widget) {
+      widget.project = project;
+    }
+  </script>
+</Layout>

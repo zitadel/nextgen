@@ -12,6 +12,7 @@ import {
   pendingWriteOperations,
   selfReadOperations,
   selfStores,
+  selfWriteOperations,
 } from "../../resources/me.js";
 
 const selfOperations = operations.filter(
@@ -27,11 +28,24 @@ describe("self-scoped operations", () => {
       const covered: readonly string[] = [
         ...selfReadOperations,
         ...pendingWriteOperations,
+        ...selfWriteOperations,
         ...Object.keys(excludedOperations),
       ];
       expect(covered).toContain(id);
     },
   );
+
+  it.each([
+    ["updateMyUser"],
+    ["updateMyPasskey"],
+    ["deleteMyPasskey"],
+    ["revokeMyConsent"],
+    ["revokeMyPersonalAccessToken"],
+    ["revokeSession"],
+    ["getMySessionCsrfToken"],
+  ])("%s, which an account action calls, is in the operation table", (id) => {
+    expect(operations.map((entry) => entry.id)).toContain(id);
+  });
 
   it("exposes a store for every read in the list", () => {
     expect(Object.keys(selfStores).sort()).toEqual([...selfReadOperations].sort());
@@ -42,10 +56,13 @@ describe("self-scoped operations", () => {
     expect(entry?.method).toBe("GET");
   });
 
-  it.each(pendingWriteOperations.map((id) => [id]))("%s changes data", (id) => {
-    const entry = operations.find((op) => op.id === id);
-    expect(entry?.method).not.toBe("GET");
-  });
+  it.each([...pendingWriteOperations, ...selfWriteOperations].map((id) => [id]))(
+    "%s changes data",
+    (id) => {
+      const entry = operations.find((op) => op.id === id);
+      expect(entry?.method).not.toBe("GET");
+    },
+  );
 });
 
 /**
@@ -161,6 +178,7 @@ const onPage = mockIt.extend<{
         ...mock.handlers,
         http.get(`${API_ORIGIN}/*`, () => HttpResponse.json({})),
       );
+      applySession({ project_id: "proj-self", user_id: "user_self" });
       server.events.on("request:start", record);
       await use(requests);
       server.events.removeListener("request:start", record);

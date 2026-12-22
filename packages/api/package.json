@@ -57,6 +57,16 @@
       "types": "./dist/runtime/base-url.d.mts",
       "import": "./dist/runtime/base-url.mjs"
     },
+    "./runtime/localpath": {
+      "@zitadel/source": "./src/runtime/localpath.ts",
+      "types": "./dist/runtime/localpath.d.mts",
+      "import": "./dist/runtime/localpath.mjs"
+    },
+    "./runtime/sign-in-options": {
+      "@zitadel/source": "./src/runtime/sign-in-options.ts",
+      "types": "./dist/runtime/sign-in-options.d.mts",
+      "import": "./dist/runtime/sign-in-options.mjs"
+    },
     "./runtime/client": {
       "@zitadel/source": "./src/runtime/client.ts",
       "types": "./dist/runtime/client.d.mts",

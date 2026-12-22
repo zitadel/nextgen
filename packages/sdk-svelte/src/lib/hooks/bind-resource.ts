@@ -7,11 +7,11 @@ import {
   resourceStore,
   type ZitadelResourceKind,
   type ZitadelResourceOptions,
-  type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
   type ZitadelResourceRefresh,
   type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
+import type { ZitadelBoundResource } from "./types.js";
 
 /**
  * Whether the code runs while a component initialises, where hydration needs the server's first value.
@@ -32,7 +32,7 @@ function insideComponent(): boolean {
 }
 
 /**
- * Binds one store to Svelte: a readable of the snapshot, with `refresh` on each value.
+ * Binds one store to Svelte: a readable of the snapshot, with `refresh` and the store's actions.
  *
  * @remarks
  * The readable's start and stop are the framework's lifecycle: the first subscriber connects the
@@ -43,12 +43,12 @@ function insideComponent(): boolean {
  *
  * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
- * @returns A readable of the snapshot and `refresh`.
+ * @returns A readable of the snapshot, `refresh`, and the actions of the store, if it has any.
  */
-function bindStore<S extends object>(
+function bindStore<S extends object, A extends object>(
   hook: string,
-  store: ZitadelBindableStore<S>,
-): Readable<ZitadelResourceResult<S>> & ZitadelResourceRefresh<S> {
+  store: ZitadelBindableStore<S, A>,
+): Readable<ZitadelResourceResult<S, A>> & ZitadelResourceRefresh<S> & A {
   requireHookContext(hook);
   const mounted = !insideComponent();
   const binding = createResourceBinding(store);
@@ -70,14 +70,14 @@ function bindStore<S extends object>(
       }
     };
   });
-  const { subscribe } = derived<Readable<S>, ZitadelResourceResult<S>>(
+  const { subscribe } = derived<Readable<S>, ZitadelResourceResult<S, A>>(
     state,
     (snapshot) => {
       return binding.result(snapshot);
     },
     binding.result(binding.first({ mounted })),
   );
-  return { subscribe, refresh: binding.refresh };
+  return { subscribe, refresh: binding.refresh, ...binding.actions };
 }
 
 /**
@@ -87,13 +87,12 @@ function bindStore<S extends object>(
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`, in the form this framework reads.
+ * @returns The resource's readable, `refresh`, and the actions of the resource, if it has any.
  */
 export function bindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
-): Readable<ZitadelResourceResult<ZitadelResourceSnapshots[K]>> &
-  ZitadelResourceRefresh<ZitadelResourceSnapshots[K]> {
+): ZitadelBoundResource<K> {
   return bindStore(hook, resourceStore(kind, options));
 }

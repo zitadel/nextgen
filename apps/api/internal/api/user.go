@@ -570,6 +570,30 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	}, nil
 }
 
+// DeleteMyIdentityLink removes a provider account from the signed-in user, unless
+// it is the only way they can sign in.
+func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyIdentityLinkParams) (api.DeleteMyIdentityLinkRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{
+		Self:   self,
+		LinkID: string(params.IdentityLinkID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteMyIdentityLinkNoContent{}, nil
+}
+
 // withPrimaryRuntime puts the project's newest primary deployment on the
 // context for a request that reads whether a sign-in method is on, and for one
 // that names providers and clients as the live release does. A project with no
@@ -827,6 +851,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusBadRequest,
 			domain.ErrUserInvalid().WithMessage("user is not valid according to schema").WithParent(err))
 	case domain.ErrUserNotFound().Code,
+		domain.ErrUserIdentityLinkNotFound().Code,
 		domain.ErrUserPasskeyNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrUserAlreadyExists().Code:
@@ -834,7 +859,9 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 			err = err.WithDetails(userAttributeFieldPaths(taken))
 		}
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserConflict().Code:
+	case domain.ErrUserConflict().Code,
+		domain.ErrUserLastSignInMethod().Code,
+		domain.ErrUserPasskeysNotEnabled().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.

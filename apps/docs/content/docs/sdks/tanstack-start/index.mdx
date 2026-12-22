@@ -118,6 +118,26 @@ export const Route = createFileRoute("/profile")({
   <Step>It redirects unauthenticated document requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in. Routes guard client-side navigation in `beforeLoad`.</Step>
 </Steps>
 
+## Guard a page
+
+To keep a server function from running without a session, call `ensureAuthenticated(context)` first. It returns the signed-in state, so `session` needs no null check:
+
+```ts
+import { createServerFn } from "@tanstack/react-start";
+import { ensureAuthenticated } from "@zitadel/sdk-tanstack-start/server";
+
+export const getReports = createServerFn().handler(({ context }) => {
+  const { session } = ensureAuthenticated(context);
+  return { userId: session.userId };
+});
+```
+
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. `accountName`, `flowPurpose` and `teamId` pre-fill the sign-in page or scope it to a team; they go to the login page the way `signIn()` sends them, and the README has the rules. When the session cannot be judged yet, it answers `503` and never redirects. The `503` reaches the browser when a client calls the server function over HTTP. A server-rendered page can await the server function in `beforeLoad` or a loader. Then TanStack Router answers `500` for the thrown `Response`, and a hard load shows an error page instead of `503`. The visitor is still never redirected and never sees the page.
+
+The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
+
+`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+
 ## Read the signed-in user's data on the server
 
 `getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that the middleware verified. A method rejects when Zitadel refuses the read or cannot be reached.
@@ -159,6 +179,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/tanstack-start/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/tanstack-start/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/tanstack-start/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+
+`useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
 
 The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
 

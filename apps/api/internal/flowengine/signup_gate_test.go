@@ -24,7 +24,7 @@ func TestSignupGate_OnSuccessThatSpendsTheProof(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	started, err := w.sm.Start(t.Context(), flowengine.StartInput{
@@ -111,7 +111,7 @@ func TestSignupGate_IssuedPasskeyRegistration(t *testing.T) {
 				Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 				Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 				AnyTimes()
-			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 			w.authAttemptService.EXPECT().
 				IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
 				Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: "user_1", Options: []byte(`{}`), Provisional: provisional}, nil)

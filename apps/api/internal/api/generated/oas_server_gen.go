@@ -157,6 +157,55 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
+	// CompleteMyPasskeyRegistration implements completeMyPasskeyRegistration operation.
+	//
+	// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+	// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+	// this session; a registration of another session or user answers `404 att.not_found`.
+	//
+	// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+	// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
+	//
+	// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+	// `att.stale_challenge`: begin a new registration.
+	//
+	// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+	// access tokens as they are.
+	//
+	// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// POST /projects/{project_id}/users/me/passkeys/registrations/{registration_id}
+	CompleteMyPasskeyRegistration(ctx context.Context, req *CompleteMyPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error)
+	// CompleteMyPlatformPasskeyRegistration implements completeMyPlatformPasskeyRegistration operation.
+	//
+	// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+	// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+	// this session; a registration of another session or user answers `404 att.not_found`.
+	//
+	// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+	// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
+	//
+	// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+	// `att.stale_challenge`: begin a new registration.
+	//
+	// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+	// access tokens as they are.
+	//
+	// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `completeMyPasskeyRegistration`: the same operation for the platform project,
+	// whose users are the people who sign in to the console and manage projects.
+	//
+	// POST /platform/users/me/passkeys/registrations/{registration_id}
+	CompleteMyPlatformPasskeyRegistration(ctx context.Context, req *CompleteMyPasskeyRegistrationRequest, params CompleteMyPlatformPasskeyRegistrationParams) (CompleteMyPlatformPasskeyRegistrationRes, error)
 	// CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 	//
 	// Verifies the attestation against the registration ceremony and stores the new passkey for the user.
@@ -424,6 +473,50 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPasskeyRegistration implements createMyPasskeyRegistration operation.
+	//
+	// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+	// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+	// browser, and `completeMyPasskeyRegistration`
+	// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+	// the passkey.
+	//
+	// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+	// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+	// attempt, within the last 15 minutes, the user must have completed:
+	//
+	//  - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+	//    one of their passkeys without it together with a check of their current password;
+	//  - when they have no passkey, a check of their current password.
+	//
+	// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+	// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+	// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+	// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
+	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+	// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+	// user verification and no password. They need an administrator.
+	//
+	// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+	// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+	// Otherwise the user would answer the browser for nothing.
+	//
+	// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+	// adds a passkey for a user whose schema does not enable them.
+	//
+	// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+	// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
+	// the ceremony within five minutes. Nothing is stored for the user until then.
+	//
+	// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// POST /projects/{project_id}/users/me/passkeys/registrations
+	CreateMyPasskeyRegistration(ctx context.Context, req *CreateMyPasskeyRegistrationRequest, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error)
 	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 	//
 	// Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -451,6 +544,53 @@ type Handler interface {
 	//
 	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
+	// CreateMyPlatformPasskeyRegistration implements createMyPlatformPasskeyRegistration operation.
+	//
+	// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+	// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+	// browser, and `completeMyPasskeyRegistration`
+	// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+	// the passkey.
+	//
+	// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+	// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+	// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+	// attempt, within the last 15 minutes, the user must have completed:
+	//
+	//  - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+	//    one of their passkeys without it together with a check of their current password;
+	//  - when they have no passkey, a check of their current password.
+	//
+	// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+	// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+	// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+	// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
+	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+	// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+	// user verification and no password. They need an administrator.
+	//
+	// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+	// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+	// Otherwise the user would answer the browser for nothing.
+	//
+	// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+	// adds a passkey for a user whose schema does not enable them.
+	//
+	// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+	// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
+	// the ceremony within five minutes. Nothing is stored for the user until then.
+	//
+	// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose
+	// users are the people who sign in to the console and manage projects.
+	//
+	// POST /platform/users/me/passkeys/registrations
+	CreateMyPlatformPasskeyRegistration(ctx context.Context, req *CreateMyPasskeyRegistrationRequest, params CreateMyPlatformPasskeyRegistrationParams) (CreateMyPlatformPasskeyRegistrationRes, error)
 	// CreatePlatformAdmin implements createPlatformAdmin operation.
 	//
 	// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
@@ -1126,6 +1266,34 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeleteMyIdentityLink implements deleteMyIdentityLink operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+	// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+	// methods are on comes from the user schema the project's primary deployment pins, read just before
+	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+	// `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+	// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// DELETE /projects/{project_id}/users/me/identity_links/{identity_link_id}
+	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
 	// DeleteMyPasskey implements deleteMyPasskey operation.
 	//
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -1164,6 +1332,37 @@ type Handler interface {
 	//
 	// DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyPlatformIdentityLink implements deleteMyPlatformIdentityLink operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+	// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+	// methods are on comes from the user schema the project's primary deployment pins, read just before
+	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+	// `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions end too, and their
+	// sign-ins in progress stop, as when a passkey is removed. The session that asks stays open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// The root account is managed by configuration only, so the request is refused with
+	// `user.root_protected`, whoever asks.
+	//
+	// The platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
+	// DELETE /platform/users/me/identity_links/{identity_link_id}
+	DeleteMyPlatformIdentityLink(ctx context.Context, params DeleteMyPlatformIdentityLinkParams) (DeleteMyPlatformIdentityLinkRes, error)
 	// DeleteMyPlatformPasskey implements deleteMyPlatformPasskey operation.
 	//
 	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
@@ -4433,6 +4632,17 @@ type Handler interface {
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
+	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
@@ -4503,6 +4713,17 @@ type Handler interface {
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
 	// auth attempt, so the user identifies again there. The refusal is recorded as a
 	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
+	//
+	// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
+	// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
+	// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
+	// count. Without such a check, the response is the step of the action with
+	// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
+	// completes a check and asks again.
+	//
+	// A login flow started for a session checks a password against the session's user, when the flow's
+	// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
+	// in the flow.
 	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with

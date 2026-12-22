@@ -176,6 +176,14 @@ func TestWithSealedRuntime_AttachesDeployment(t *testing.T) {
 	require.Equal(t, rel, resolution.Release)
 }
 
+func (s *runtimeAuthAttemptStub) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, domain.ErrAuthAttemptNotFound()
+}
+
+func (s *runtimeAuthAttemptStub) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, domain.ErrAuthAttemptNotFound()
+}
+
 // required_factors is listed only while the attempt is in progress, also when
 // it expired after its methods were listed.
 func TestAuthAttemptToAPI_RequiredFactors(t *testing.T) {
