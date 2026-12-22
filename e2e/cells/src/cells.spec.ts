@@ -157,6 +157,49 @@ test.describe("a signed-in create without a residency ends in the team's default
     expect(followed.body.team_id, followed.describe).toBe(rootTeam);
   });
 
+  // The endpoint calls the API in its own process, on the platform, so a tool
+  // follows no redirect and reaches no other cell.
+  test("createProject over MCP creates nothing and says where the project belongs", async () => {
+    const name = unique("e2e mcp default");
+    const createProject = async (args: Record<string, unknown>) => {
+      const answer = expectStatus(
+        await call(stack.router, "POST", "/api/v1/mcp", {
+          bearer: pat,
+          headers: { accept: "application/json, text/event-stream" },
+          body: {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "createProject", arguments: { body: { name }, ...args } },
+          },
+        }),
+        200,
+      );
+      return answer.body.result;
+    };
+
+    const answered = await createProject({});
+    expect(answered).toMatchObject({
+      isError: true,
+      structuredContent: {
+        status: 307,
+        residency: "us1",
+        location: "/api/v1/projects?residency=us1",
+        message: expect.stringContaining("Nothing was created"),
+      },
+    });
+    // What the answer says of a second call here holds.
+    const named = await createProject({ residency: "us1" });
+    expect(named).toMatchObject({ isError: true, structuredContent: { status: 421 } });
+
+    const mine = expectStatus(
+      await call(stack.router, "GET", "/api/v1/platform/users/me/projects", { session: root }),
+      200,
+    );
+    const names = mine.body.projects.map((project: { name: string }) => project.name);
+    expect(names, "neither call created it").not.toContain(name);
+  });
+
   test("the CLI follows the redirect without --residency", async () => {
     const envelope = await zitadel(
       [
