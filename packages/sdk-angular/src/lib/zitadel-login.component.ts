@@ -151,7 +151,8 @@ export class ZitadelLogin {
   readonly proxyPath = input<string>();
   /**
    * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the same
-   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set.
+   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose that is set,
+   * `login` included, wins over the page's `flow_purpose` query parameter.
    *
    * Use `"login"` on a sign-in page and the registration purpose on a sign-up page. It is ignored
    * when {@link ZitadelLogin.resumeFlowId} resolves to an existing flow. It is written as
