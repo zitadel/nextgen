@@ -377,6 +377,14 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Equal(t, team, got.body["team_id"])
 		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
 
+		// The MCP endpoint reads the team's default too.
+		name = unique("a tool's team project")
+		result := callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name, "team_id": team}})
+		assert.True(t, result.IsError)
+		said, _ := result.StructuredContent.(map[string]any)
+		assert.Equal(t, "us1", said["residency"], said)
+		assert.Empty(t, projectsOf(t, platform, name))
+
 		// us1 is not the personal team's default, so a redirect would hide
 		// the refusal.
 		got = inTeam(us1Server, token, "/api/v1/projects", unique("refused"), "team_unknown")

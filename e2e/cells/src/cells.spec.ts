@@ -249,6 +249,25 @@ test("the CLI creates a team's project in that team's default cell, us1, without
     await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
     201,
   ).body.id;
+  // The root is a platform admin, whom creating a team does not make a member.
+  const { id: rootUser } = expectStatus(
+    await call(stack.router, "GET", "/api/v1/platform/users/me", { session: root }),
+    200,
+  ).body;
+  expectStatus(
+    await call(stack.router, "POST", `/api/v1/platform/teams/${team}/memberships`, {
+      session: root,
+      body: { user_id: rootUser },
+    }),
+    201,
+  );
+  expectStatus(
+    await call(stack.router, "PUT", `/api/v1/platform/teams/${team}/memberships/${rootUser}/role`, {
+      session: root,
+      body: { role: "admin" },
+    }),
+    200,
+  );
   expectStatus(
     await call(stack.router, "PATCH", `/api/v1/platform/teams/${team}`, {
       session: root,
