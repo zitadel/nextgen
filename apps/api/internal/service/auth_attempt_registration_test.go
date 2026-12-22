@@ -462,7 +462,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 	})
 }
 
-// Under a release whose authentication policy sets mfa_enabled, a
+// Under a release whose authentication policy sets mfa_enforced, a
 // registration asks for user verification when the flow's user schema does
 // not enable password, and prefers it otherwise. Verification then holds the
 // attestation to it.
@@ -487,9 +487,9 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(
 		want      string
 	}{
 		{name: "no release prefers it", want: "preferred"},
-		{name: "mfa_enabled false prefers it", releaseID: releaseID, mfa: `{"mfa_enabled": false}`, want: "preferred"},
-		{name: "mfa_enabled with password prefers it", releaseID: releaseID, mfa: `{"mfa_enabled": true}`, schema: withPassword, want: "preferred"},
-		{name: "mfa_enabled without password requires it", releaseID: releaseID, mfa: `{"mfa_enabled": true}`, schema: passkeyOnly, want: "required"},
+		{name: "mfa_enforced false prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": false}`, want: "preferred"},
+		{name: "mfa_enforced with password prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: withPassword, want: "preferred"},
+		{name: "mfa_enforced without password requires it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: passkeyOnly, want: "required"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

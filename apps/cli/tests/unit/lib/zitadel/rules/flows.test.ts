@@ -616,7 +616,7 @@ describe("assertMethodUnused", () => {
  *
  * @param preset - The preset.
  * @param flow - The login flow, the preset's own by default.
- * @param required - What `mfa_enabled` says.
+ * @param required - What `mfa_enforced` says.
  * @returns The configuration.
  */
 function aProject(
@@ -636,7 +636,7 @@ function aProject(
 /**
  * The start of every warning.
  */
-const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, ";
+const PREFIX = ".zitadel/flows/default-login.json: with mfa_enforced, ";
 
 /**
  * The end of the warning about one route.

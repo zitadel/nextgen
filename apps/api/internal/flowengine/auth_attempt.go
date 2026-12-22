@@ -109,7 +109,7 @@ type ChallengeParams interface {
 // UserVerification is the requirement (empty defaults to the library
 // default). RP params are needed only at issue time — verification re-reads
 // them from the persisted challenge. UserSchemaURL is the flow's user schema
-// revision, which can raise UserVerification under mfa_enabled.
+// revision, which can raise UserVerification under mfa_enforced.
 type PasskeyChallengeParams struct {
 	RPID             string
 	RPOrigins        []string
@@ -127,7 +127,7 @@ func (PasskeyChallengeParams) CheckType() domain.AuthCheckType {
 // attempt service mints a provisional one); Username and DisplayName are
 // browser-visible labels when the flow has a collected identifier.
 // UserSchemaURL is the flow's user schema revision, which can raise the
-// ceremony's user verification under mfa_enabled.
+// ceremony's user verification under mfa_enforced.
 type PasskeyRegistrationChallengeParams struct {
 	UserID        string
 	Username      string
