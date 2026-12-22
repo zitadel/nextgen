@@ -208,6 +208,19 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			readsKeys: true,
 		},
 		{
+			// The key service answers a domain error of its own.
+			name:      "the signing keys cannot be read for now",
+			fixture:   accessTokenFixture{claims: claims(nil), keysErr: domain.ErrUnavailable().WithParent(database.NewUnavailableError(nil))},
+			wantErr:   domain.ErrUnavailable(),
+			readsKeys: true,
+		},
+		{
+			name:      "reading the signing keys fails",
+			fixture:   accessTokenFixture{claims: claims(nil), keysErr: domain.ErrInternal(errors.New("boom"))},
+			wantErr:   domain.ErrInternal(nil),
+			readsKeys: true,
+		},
+		{
 			name:      "the session store fails",
 			fixture:   accessTokenFixture{claims: claims(nil), sessionErr: errors.New("boom")},
 			wantErr:   domain.ErrInternal(nil),
