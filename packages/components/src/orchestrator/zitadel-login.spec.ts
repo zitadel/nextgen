@@ -526,6 +526,12 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(text).toContain("login, register, recovery, profiling, reauth, link_account");
     });
 
+    it("names the flow-purpose attribute when it is the source of the refused purpose", async () => {
+      const text = await startRefused(invalid("purpose"), 400, { "flow-purpose": "enroll" });
+      expect(text).toContain('flow-purpose or purpose="enroll" is not a flow purpose');
+      expect(text).not.toContain("account-name");
+    });
+
     it("names a flow-name the server's pattern refuses", async () => {
       const text = await startRefused(invalid("flow_definition_name"), 400, {
         "flow-name": "New_Login",

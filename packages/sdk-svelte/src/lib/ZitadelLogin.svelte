@@ -13,8 +13,11 @@
     project,
     projectId,
     proxyPath,
-    purpose = 'login',
+    purpose,
     flowName,
+    flowPurpose,
+    accountName,
+    teamId,
     postSignInUrl,
     forcePostSignInUrl,
     resumeFlowId,
@@ -117,6 +120,9 @@
   post-sign-in-url={postSignInUrl || undefined}
   resume-flow-id={resumeFlowId || undefined}
   flow-name={flowName}
+  flow-purpose={flowPurpose}
+  account-name={accountName}
+  team-id={teamId}
 ></zitadel-login>
 
 <!--
@@ -152,5 +158,5 @@
     import { ZitadelLogin } from '@zitadel/sdk-svelte';
   </script>
 
-  <ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+  <ZitadelLogin {project} postSignInUrl="/" />
 -->

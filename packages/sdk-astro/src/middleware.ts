@@ -13,6 +13,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   ZitadelRuntimeError,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
@@ -31,6 +32,7 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty record where there is no `process`.
@@ -289,6 +291,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The relative path that a signed-out visitor to a protected route is redirected to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -319,7 +325,7 @@ async function handleAuth(
   next: () => Promise<Response>,
   opts: AuthHandlerOptions,
 ): Promise<Response> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = event.url;
 
   const authHeader = event.request.headers.get("authorization");
@@ -358,7 +364,9 @@ async function handleAuth(
   // anonymous one, whose sign-in may still complete, or one of another project)
   // keeps its cookie, and so does one the backend gave no verdict on.
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, event.url).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, event.url, signInOptions).toString(),
+    });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }
@@ -482,6 +490,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -494,6 +503,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async (event, next) => {
     // A page that Astro renders at build has no request headers or cookies,
@@ -536,6 +546,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -603,9 +614,14 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * An explicit `loginPath` in `options` wins over it.
  *
  * @param event - The current Astro request event, which is `Astro` in a page and the argument of an endpoint.
- * @param options - The sign-in page. It defaults to the loginPath of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
  * @example
  * ```html
  * ---
@@ -635,9 +651,8 @@ export function ensureAuthenticated(
   const decision = decideEnsureAuthenticated(
     { auth: getAuth(event), undecided: event.locals.zitadelUndecided, url: event.url },
     {
+      ...options,
       loginPath: options.loginPath ?? event.locals.zitadelLoginPath,
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
     },
   );
   if (decision.action === "redirect") {
@@ -655,8 +670,9 @@ export function ensureAuthenticated(
  * Stops a signed-in request inside a sign-in page, and lets a signed-out one stay.
  *
  * A signed-in visitor gets a `303` response whose `Location` is {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}.
- * A request with a sign-in pending (`auth_request` or `flow`), a signed-out visitor and a session that could not be
- * judged all stay, and the function returns `undefined`.
+ * A request with a sign-in pending (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+ * `reauth` or `link_account`), a signed-out visitor and a session that could not be judged all stay,
+ * and the function returns `undefined`.
  *
  * As with {@link ensureAuthenticated}, the response is returned under the field `redirect` rather than thrown,
  * because Astro cannot throw a redirect out of a page. The caller returns `redirect` when it is present.

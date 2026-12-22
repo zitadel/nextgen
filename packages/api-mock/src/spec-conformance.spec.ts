@@ -4225,6 +4225,17 @@ describe("api-mock error paths — each refusal a handler names", () => {
         400,
         "flow.auth_request_invalid",
       );
+
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "enroll" }),
+        400,
+        "req.invalid",
+      );
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "reauth" }),
+        404,
+        "flowdef.not_found",
+      );
     });
 
     test("answers the session reads and sign-out of a signed-out browser with 401", async () => {
