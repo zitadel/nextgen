@@ -5,10 +5,12 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,6 +29,7 @@ import (
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 )
 
@@ -119,6 +122,47 @@ func withCookie(t *testing.T, server *httptest.Server, method, path, cookie, bod
 	got := answer{status: resp.StatusCode}
 	_ = json.Unmarshal(raw, &got.body)
 	return got
+}
+
+// callFrom sends a GET as the client from does through the edge, with header
+// besides, and returns the answer's status.
+func callFrom(t *testing.T, server *httptest.Server, from domain.EventClientMetadata, path, bearer string, header http.Header) int {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+path, nil)
+	require.NoError(t, err)
+	maps.Copy(req.Header, header)
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("User-Agent", from.UserAgent)
+	if from.IP != "" {
+		req.Header.Set("X-Forwarded-For", from.IP)
+	}
+	resp, err := server.Client().Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+// recordedAddress is the client's address on the request.api event server
+// recorded on the project for the one call userAgent made, once it is written.
+func recordedAddress(t *testing.T, server *app, projectID, userAgent string) string {
+	t.Helper()
+	opts := events.ListOptions(projectID, 100)
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldEventType), string(domain.EventTypeRequestAPI)))
+	var recorded []string
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		page, err := server.db.Statements().ListEvents(t.Context(), opts)
+		require.NoError(c, err)
+		recorded = nil
+		for _, ev := range page.Items {
+			var metadata domain.EventMetadata
+			require.NoError(c, json.Unmarshal(ev.Metadata, &metadata))
+			if metadata.Client != nil && metadata.Client.UserAgent == userAgent {
+				recorded = append(recorded, metadata.Client.IP)
+			}
+		}
+		assert.Len(c, recorded, 1, "the events of %s", userAgent)
+	}, 30*time.Second, 50*time.Millisecond)
+	return recorded[0]
 }
 
 // unique is a project name no other create of the test uses.
@@ -458,6 +502,10 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		listed = call(t, us1Server, http.MethodGet, members, secret, "")
 		require.Equal(t, http.StatusOK, listed.status, listed.body)
 		assert.NotEmpty(t, listed.body["members"], listed.body)
+		// The platform records the client's address, not the cell's.
+		from := domain.EventClientMetadata{IP: "203.0.113.7", UserAgent: "client-of-us1"}
+		require.Equal(t, http.StatusOK, callFrom(t, us1Server, from, members, secret, nil))
+		assert.Equal(t, from.IP, recordedAddress(t, platform, id, from.UserAgent))
 
 		assignments := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/role_assignments/query", secret, `{}`)
 		require.Equal(t, http.StatusOK, assignments.status, assignments.body)
@@ -488,23 +536,25 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Equal(t, map[string]any{"served_by": "platform"}, person.misdirectedTo())
 
 		// The platform takes a cell's word only signed by the cell, for the
-		// project's own cell.
-		forged := httptest.NewRequestWithContext(ctx, http.MethodGet, platformServer.URL+members, nil)
-		forged.RequestURI = ""
-		forged.Header.Set("Authorization", "Bearer "+secret)
-		forged.Header.Set(cell.VouchHeader, "e30")
-		resp, err := platformServer.Client().Do(forged)
+		// project's own cell, and no client's address from one it refuses.
+		word, err := json.Marshal(map[string]string{
+			"credential_sha256": domain.HashSecret(secret), "project_id": id,
+			"token_type": domain.TokenTypeProjectToken.String(), "client_address": "203.0.113.66",
+		})
 		require.NoError(t, err)
-		resp.Body.Close()
-		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		for _, vouch := range []string{"e30", base64.RawURLEncoding.EncodeToString(word)} {
+			forged := http.Header{cell.VouchHeader: {vouch}}
+			assert.Equal(t, http.StatusUnauthorized, callFrom(t, platformServer, domain.EventClientMetadata{}, members, secret, forged))
+		}
 
 		// The platform's own cell takes the same way, in memory.
 		builtin := create(t, platformServer, "", "")
 		require.Equal(t, http.StatusCreated, builtin.status, builtin.body)
 		builtinID := builtin.body["id"].(string)
 		require.True(t, strings.HasPrefix(builtinID, "proj_eu1_"), builtinID)
-		listed = call(t, platformServer, http.MethodGet, "/api/v1/projects/"+builtinID+"/members", builtin.body["project_secret"].(string), "")
-		assert.Equal(t, http.StatusOK, listed.status, listed.body)
+		from = domain.EventClientMetadata{IP: "203.0.113.8", UserAgent: "client-of-eu1"}
+		assert.Equal(t, http.StatusOK, callFrom(t, platformServer, from, "/api/v1/projects/"+builtinID+"/members", builtin.body["project_secret"].(string), nil))
+		assert.Equal(t, from.IP, recordedAddress(t, platform, builtinID, from.UserAgent))
 		queried = call(t, platformServer, http.MethodPost, "/api/v1/projects/query", builtin.body["project_secret"].(string), `{}`)
 		require.Equal(t, http.StatusOK, queried.status, queried.body)
 		assert.Len(t, queried.body["projects"], 1, queried.body)

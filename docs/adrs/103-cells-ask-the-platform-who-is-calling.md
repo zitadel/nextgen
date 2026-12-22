@@ -239,12 +239,14 @@ and sends a secret of a `proj_us1_…` project there. The cell serves
 `/projects/query` itself. It opens the secret and forwards an access
 request to the platform, with its word for the secret in
 `X-Zitadel-Cell-Vouch` (the project, the secret's type, id, scopes and
-expiry, and the SHA-256 of the bearer). The request's assertion (§7) signs
-the word with the method, path, query and body. The platform takes the
-word only on that project's access paths, from the cell the project is
-placed on, for the bearer the request carries. It then serves the request
-as from the secret, holding on the project what every project's secret
-holds from its creation (`project.admin`, limited by the secret's scopes).
+expiry, the SHA-256 of the bearer, and the client's address). The request's
+assertion (§7) signs the word with the method, path, query and body. The
+platform takes the word only on that project's access paths, from the cell
+the project is placed on, for the bearer the request carries. It then
+serves the request as from the secret, holding on the project what every
+project's secret holds from its creation (`project.admin`, limited by the
+secret's scopes), and records the client's address on its `request.api`
+event.
 That row is the cell's, so the platform does not read its own. The built-in
 cell takes the same way, in memory. Any other credential on these paths
 is the platform's, and the cell answers it `421` naming the platform.

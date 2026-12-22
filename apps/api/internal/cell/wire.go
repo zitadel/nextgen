@@ -47,6 +47,10 @@ type Vouch struct {
 	TokenType string     `json:"token_type"`
 	Scopes    []string   `json:"scopes,omitempty"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// ClientAddress is the address of the client the cell took the request
+	// from, for the event: the platform itself sees only the cell's. Empty
+	// from a cell that does not send it.
+	ClientAddress string `json:"client_address,omitempty"`
 }
 
 // CellState is where a cell is in its life.
