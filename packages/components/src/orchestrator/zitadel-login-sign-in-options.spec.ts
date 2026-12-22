@@ -87,28 +87,17 @@ describe("the sign-in options in the page's query", () => {
 });
 
 describe("a purpose of the URL that the project cannot start", () => {
-  const refuseReauth = () => {
-    server.use(
-      http.post("*/flows", async ({ request }) => {
-        const body = (await request.clone().json()) as { purpose?: string };
-        if (body.purpose !== "reauth") {
-          return undefined;
-        }
-        return HttpResponse.json(
-          { code: "flowdef.not_found", message: "flow definition: not found" },
-          { status: 404 },
-        );
-      }),
-    );
-  };
-
   it("starts the page's own purpose instead of failing the page", async () => {
-    refuseReauth();
+    history.replaceState(null, "", "/login?flow_purpose=reauth&team_id=team-1");
+    document.body.appendChild(element);
 
-    expect(await open("/login?flow_purpose=reauth&team_id=team-1")).toEqual({
-      purpose: "login",
-      hint: { team_id: "team-1" },
-    });
+    await vi.waitFor(() => expect(mock.getCaptured()).toHaveLength(2));
+    expect(
+      mock.getCaptured().map((request) => request.kind === "createFlow" && request.body),
+    ).toEqual([
+      { purpose: "reauth", hint: { team_id: "team-1" } },
+      { purpose: "login", hint: { team_id: "team-1" } },
+    ]);
   });
 
   it("fails the page without a second request when the URL names the page's own purpose", async () => {
@@ -160,13 +149,12 @@ describe("a purpose of the URL that the project cannot start", () => {
   });
 
   it("still fails the page when the attribute asked for it", async () => {
-    refuseReauth();
     element.setAttribute("flow-purpose", "reauth");
     history.replaceState(null, "", "/login");
     document.body.appendChild(element);
 
     await vi.waitFor(() => expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull());
-    expect(mock.getCaptured()).toEqual([]);
+    expect(mock.getCaptured()).toHaveLength(1);
   });
 });
 

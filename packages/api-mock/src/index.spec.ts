@@ -79,6 +79,27 @@ afterEach(() => {
 });
 
 describe("setupMockHandlers", () => {
+  test.each(["recovery", "profiling", "reauth", "link_account"] as const)(
+    "answers 404 for the %s purpose, which the default flow does not serve",
+    async (purpose) => {
+      await expect(createFlow(client, PROJECT_ID, { purpose })).rejects.toMatchObject({
+        status: 404,
+        body: { code: "flowdef.not_found", message: "flow definition: not found" },
+      });
+    },
+  );
+
+  test("still records the refused start and keeps the flow it had", async () => {
+    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
+    await createFlow(client, PROJECT_ID, { purpose: "reauth" }).catch(() => undefined);
+
+    expect(mock.getCaptured().at(-1)).toMatchObject({
+      kind: "createFlow",
+      body: { purpose: "reauth" },
+    });
+    expect((await getFlowStep(client, PROJECT_ID, start.id)).step.name).toBe("identifier");
+  });
+
   test.each(["login", "register"] as const)(
     "pre-fills the email field from hint.login_name on the %s flow",
     async (purpose) => {

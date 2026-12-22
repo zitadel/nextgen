@@ -182,6 +182,13 @@ export type MockHandle = {
 
 const FLOW_ID = "flow_mock";
 
+/**
+ * The purposes the default flow serves, which are the keys of `purposes` in
+ * `packages/config/defaults/default-login.json` (`default-conformance.spec.ts` keeps the two in
+ * step). A project with no flow definition for another purpose answers 404 `flowdef.not_found`.
+ */
+export const SERVED_PURPOSES: readonly CreateFlowBodyPurpose[] = ["login", "register"];
+
 /** The purpose a step of the default flow serves, where the step decides it. */
 const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
   identifier: "login",
@@ -714,6 +721,13 @@ export function setupMockHandlers(
             message: "The authorization request has ended or was opened in another browser.",
           },
           { status: 400 },
+        );
+      }
+      // As on the engine: a purpose that no active flow definition serves starts nothing.
+      if (!SERVED_PURPOSES.includes(body.purpose)) {
+        return HttpResponse.json(
+          { code: "flowdef.not_found", message: "flow definition: not found" },
+          { status: 404 },
         );
       }
       startFlow(body.purpose, answered);
