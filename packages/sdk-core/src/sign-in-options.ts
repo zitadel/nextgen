@@ -32,7 +32,7 @@ export interface ZitadelLoginPageOptions {
   /**
    * The account name to pre-fill in the sign-in field, such as an email address.
    *
-   * It must have at most 254 characters and no control character. It is never submitted for the
+   * It must have at most 254 characters and no control or bidirectional control character. It is never submitted for the
    * user and never looked up, and an authorization request's own login hint takes its place.
    *
    * @defaultValue unset, the field starts empty
@@ -52,7 +52,7 @@ export interface ZitadelLoginPageOptions {
   readonly flowPurpose?: ZitadelFlowPurpose;
 
   /**
-   * The team to scope the sign-in to. At most 128 characters and no control character.
+   * The team to scope the sign-in to. At most 128 characters and no control or bidirectional control character.
    *
    * @defaultValue unset, the sign-in is not scoped to a team
    * @example "team-1"
@@ -71,8 +71,8 @@ export interface ZitadelLoginPageOptions {
  * @param caller - The name of the function that refuses a bad option, such as `"signIn()"`.
  * @returns The login page with the options set.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, `accountName` is longer than 254 characters or holds a control character, or `teamId`
- * is longer than 128 characters or holds a control character. The message
+ * purpose, `accountName` is longer than 254 characters or holds a control or bidirectional control character, or `teamId`
+ * is longer than 128 characters or holds a control or bidirectional control character. The message
  * never holds the value.
  *
  * @example

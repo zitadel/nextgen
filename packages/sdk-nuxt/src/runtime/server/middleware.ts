@@ -566,8 +566,8 @@ function redirectAndStop(event: H3Event, to: string): never {
  * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
  *   when the session could not be judged.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` has more than 254 characters or a control character, or `teamId`
- *   has more than 128 characters or a control character.
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
  * @example
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";

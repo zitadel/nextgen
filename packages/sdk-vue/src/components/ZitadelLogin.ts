@@ -74,7 +74,9 @@ const Base = defineComponent({
     proxyPath: { type: String, default: undefined },
     /**
      * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
-     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set.
+     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. The default
+     * is `login`, and it does not override the page's `flow_purpose` query parameter; any other
+     * `purpose` does.
      *
      * Use `"login"` for a sign-in page and the other purposes for registration or recovery pages.
      * The flow starts when the widget mounts, so changing the value later does not restart it.
@@ -156,10 +158,11 @@ const Base = defineComponent({
      * The screen to open, such as `"register"` for the sign-up screen.
      *
      * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
-     * set. When unset, the `flow_purpose` query parameter of the page is used, which `signIn()`,
-     * the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that parameter
-     * that is not a known purpose is ignored. A value set here is sent as it is, without a check, and
-     * the server refuses a purpose that it does not know.
+     * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the
+     * page is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()`
+     * guards set; a value of that parameter that is not a known purpose is ignored. A value set
+     * here is sent as it is, without a check, and the server refuses a purpose that it does not
+     * know.
      *
      * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
      * @example "register"
@@ -171,7 +174,7 @@ const Base = defineComponent({
     /**
      * The account name to pre-fill in the sign-in field, such as an email address.
      *
-     * It must have at most 254 characters and no control character. The widget never submits it for
+     * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
      * the user and never looks it up, and the login hint of an authorization request takes its place.
      * When unset, the `account_name` query parameter of the page is used. It is visible in the URL
      * and in logs, and carries no secret. A value that is not acceptable is ignored with a warning.
@@ -182,7 +185,7 @@ const Base = defineComponent({
     /**
      * The team to scope the sign-in to.
      *
-     * It must have at most 128 characters and no control character. When unset, the `team_id` query
+     * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
      * parameter of the page is used. A value that is not acceptable is ignored with a warning.
      *
      * @example "team-1"
