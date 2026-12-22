@@ -104,9 +104,10 @@ export function withLoginPageOptions(
 /**
  * Refuses sign-in options that the login redirect could not carry.
  *
- * The middleware of every SDK checks its `signInOptions` with this once, when it is created, so a
- * bad value fails the app at start and never turns up on a visitor's request. The redirect checks
- * the options again when it is built.
+ * The middleware of every SDK checks its `signInOptions` with this when it is created, so a bad
+ * value fails the app at start. Where the middleware is one function that runs on every request, as
+ * in Next.js and TanStack Start, that is on every request. The redirect checks the options again
+ * when it is built.
  *
  * @param options - The sign-in options of the middleware, or `undefined` when none are set.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known

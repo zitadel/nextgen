@@ -170,7 +170,8 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
  * path on its own origin, so the redirect cannot be turned into an open redirect.
  *
  * The sign-in options go on the login page beside `next`, as `ensureAuthenticated()` puts them.
- * They are checked here, on the redirect only, so a signed-in request never fails on them.
+ * They are checked here too, though {@link assertSignInOptions} has already refused a bad value when
+ * the middleware was created.
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param requestUrl - The full URL of the signed-out request.
@@ -1712,8 +1713,8 @@ export interface ZitadelMiddlewareOptions {
    * They are the options of `ensureAuthenticated()`, set once for every route in
    * {@link ZitadelMiddlewareOptions.protectedRoutes}: the account name to pre-fill, the screen to
    * open and the team to scope the sign-in to. They shape only the redirect of a signed-out
-   * visitor. A value that is not acceptable refuses the redirect with
-   * `E_ZITADEL_NAVIGATION_REFUSED`; the message never holds the value.
+   * visitor. A value that is not acceptable is refused with `E_ZITADEL_NAVIGATION_REFUSED` when the
+   * middleware is created; the message never holds the value.
    *
    * @defaultValue `{}`, the redirect carries only `next`
    * @example { teamId: "team-1" }
