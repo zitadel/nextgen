@@ -684,6 +684,8 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(older.status).toBe(200);
     expect(((await older.json()) as Published).id).toBe(first.id);
     expect((await fetch(`${base}/revisions/sch_unknown`)).status).toBe(404);
+    // The schema's own id names no revision.
+    expect((await fetch(`${base}/revisions/${first.id}`)).status).toBe(404);
   });
 
   test("GET /schemas/:schema_id round-trips the raw uploaded document inside the envelope (no zod re-shaping)", async () => {
@@ -765,7 +767,6 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     };
 
     expect(await metadataOf("")).not.toHaveProperty("in_use");
-    // The mock keeps no users, so an expanded revision is never in use.
     expect(await metadataOf("?expand=in_use")).toMatchObject({ in_use: false });
   });
 
@@ -872,31 +873,34 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(res.status).toBe(201);
   });
 
-  test("POST /flow_definitions stores a schema id as the objectType it names", async () => {
-    const schema = await fetch(`${API}/projects/proj_conformance_handle/schemas`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance-handle",
-        "x-auth-methods": { passkey: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
-      }),
-    });
-    const { id } = (await schema.json()) as { id: string };
+  test.each(["id", "revision_id"] as const)(
+    "POST /flow_definitions stores a schema's %s as the objectType it names",
+    async (key) => {
+      const schema = await fetch(`${API}/projects/proj_conformance_handle/schemas`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          kind: "user-schema",
+          metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+          objectType: "conformance-handle",
+          "x-auth-methods": { passkey: { enabled: true } },
+          properties: { email: { type: "string", format: "email", "x-unique": "project" } },
+        }),
+      });
+      const published = (await schema.json()) as { id: string; revision_id: string };
 
-    const res = await fetch(`${API}/projects/proj_conformance_handle/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: { ...validFlowDefinitionBody(), user_schema: id },
-      }),
-    });
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as { flow_definition: { user_schema: string } };
-    expect(body.flow_definition.user_schema).toBe("conformance-handle");
-  });
+      const res = await fetch(`${API}/projects/proj_conformance_handle/flow_definitions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          flow_definition: { ...validFlowDefinitionBody(), user_schema: published[key] },
+        }),
+      });
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { flow_definition: { user_schema: string } };
+      expect(body.flow_definition.user_schema).toBe("conformance-handle");
+    },
+  );
 
   test("POST /flow_definitions rejects an invalid definition with the server's flowdef.invalid envelope", async () => {
     const flowDefinition = validFlowDefinitionBody();
@@ -1018,6 +1022,8 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(older.status).toBe(200);
     expect(((await older.json()) as Published).id).toBe(first.id);
     expect((await fetch(`${base}/revisions/flowdef_unknown`)).status).toBe(404);
+    // The flow's own id names no revision.
+    expect((await fetch(`${base}/revisions/${first.id}`)).status).toBe(404);
 
     const none = await fetch(`${base}?name=no-such-flow`);
     expect(((await none.json()) as { flow_definitions: unknown[] }).flow_definitions).toEqual([]);
@@ -1974,6 +1980,22 @@ describe("api-mock idp and variable contract details", () => {
     });
   });
 });
+/** Publishes a schema of the project and answers the revision it wrote. */
+async function publishedRevision(projectId: string, objectType: string): Promise<string> {
+  const res = await fetch(`${API}/projects/${projectId}/schemas`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      kind: "user-schema",
+      metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+      objectType,
+      "x-auth-methods": { passkey: { enabled: true } },
+    }),
+  });
+  expect(res.status).toBe(201);
+  return ((await res.json()) as { revision_id: string }).revision_id;
+}
+
 describe("api-mock releases and deployments", () => {
   async function newProject(name: string): Promise<{ id: string; secret: string }> {
     const res = await fetch(`${API}/projects`, {
@@ -1999,15 +2021,23 @@ describe("api-mock releases and deployments", () => {
       body: JSON.stringify({ pattern, kind: "preview" }),
     });
 
-  const rel1 = { pointers: [{ kind: "schema", revision_id: "sch_a" }] };
-  const rel2 = { pointers: [{ kind: "schema", revision_id: "sch_b" }] };
+  /** What a release pins: the schema the project publishes under `objectType`. */
+  type Pin = { objectType: string; message?: string };
+  const rel1: Pin = { objectType: "rel-one" };
+  const rel2: Pin = { objectType: "rel-two" };
+  const pinned = new Map<string, string>();
 
-  const createRelease = (id: string, secret: string, body: object) =>
-    fetch(`${API}/projects/${id}/releases`, {
+  /** Creates a release pinning `objectType`, which the project publishes on first use. */
+  const createRelease = async (id: string, secret: string, { objectType, ...body }: Pin) => {
+    const key = `${id}/${objectType}`;
+    const revisionId = pinned.get(key) ?? (await publishedRevision(id, objectType));
+    pinned.set(key, revisionId);
+    return fetch(`${API}/projects/${id}/releases`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, pointers: [{ kind: "schema", revision_id: revisionId }] }),
     });
+  };
 
   const createDeployment = (id: string, secret: string, body: object) =>
     fetch(`${API}/projects/${id}/deployments`, {
@@ -2030,11 +2060,11 @@ describe("api-mock releases and deployments", () => {
    * Builds a release of the project as its operator.
    *
    * @param project - The project's id and secret.
-   * @param bundle - What the release pins.
+   * @param pin - What the release pins.
    * @returns The release, as the platform answered the create.
    */
-  async function released(project: { id: string; secret: string }, bundle: object) {
-    const created = await createRelease(project.id, project.secret, bundle);
+  async function released(project: { id: string; secret: string }, pin: Pin) {
+    const created = await createRelease(project.id, project.secret, pin);
 
     return (await created.json()) as { id: string };
   }
@@ -2111,7 +2141,7 @@ describe("api-mock releases and deployments", () => {
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(payload),
       });
-    const deploy = async (body: object) => {
+    const deploy = async (body: Pin) => {
       const release = (await (await createRelease(project.id, project.secret, body)).json()) as {
         id: string;
       };
@@ -2830,10 +2860,21 @@ describe("api-mock releases and deployments", () => {
     const first = await newProject("deploy-digest-a");
     const second = await newProject("deploy-digest-b");
     await addPrimary(second.id, second.secret, "https://app.acme.com");
-    await createRelease(first.id, first.secret, rel1);
-    const own = (await (await createRelease(second.id, second.secret, rel1)).json()) as {
-      content_hash: string;
-    };
+    // Built from one bundle, since a release that pins revisions digests their ids.
+    const build = async (project: { id: string; secret: string }) =>
+      (await (
+        await fetch(`${API}/projects/${project.id}/releases/build`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${project.secret}`,
+          },
+          body: JSON.stringify({ bundle: { schemas: [getDefaultHumanUserSchema()] } }),
+        })
+      ).json()) as { content_hash: string };
+    const other = await build(first);
+    const own = await build(second);
+    expect(own.content_hash).toBe(other.content_hash);
 
     const deployed = await createDeployment(second.id, second.secret, {
       content_hash: own.content_hash,
@@ -3797,10 +3838,38 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
+  test("a release pins revisions, and a resource's own id is rel.revision_not_found", async () => {
+    const { id } = await newProject("error-paths-release-pins");
+    await publishedRevision(id, "pinned");
+    const schemas = (await (
+      await send("GET", `/projects/${id}/schemas?object_type=pinned`)
+    ).json()) as {
+      schemas: { id: string }[];
+    };
+    const flows = (await (await send("GET", `/projects/${id}/flow_definitions`)).json()) as {
+      flow_definitions: { id: string; revision_id: string }[];
+    };
+    const flow = flows.flow_definitions[0];
+    for (const pointer of [
+      { kind: "schema", revision_id: schemas.schemas[0]?.id },
+      { kind: "flow_definition", revision_id: flow?.id },
+    ]) {
+      await expectRefusal(
+        await send("POST", `/projects/${id}/releases`, { pointers: [pointer] }),
+        400,
+        "rel.revision_not_found",
+      );
+    }
+    const accepted = await send("POST", `/projects/${id}/releases`, {
+      pointers: [{ kind: "flow_definition", revision_id: flow?.revision_id }],
+    });
+    expect(accepted.status).toBe(201);
+  });
+
   test("a release reads back by id, and an unknown one is rel.not_found", async () => {
     const { id } = await newProject("error-paths-release");
     const created = await send("POST", `/projects/${id}/releases`, {
-      pointers: [{ kind: "schema", revision_id: "sch_a" }],
+      pointers: [{ kind: "schema", revision_id: await publishedRevision(id, "pinned") }],
     });
     const release = (await created.json()) as { id: string };
     expect((await send("GET", `/projects/${id}/releases/${release.id}`)).status).toBe(200);
@@ -3826,16 +3895,16 @@ describe("api-mock error paths — each refusal a handler names", () => {
       pattern: "https://*.preview.acme.com",
       kind: "preview",
     });
-    const release = async (revision: string) =>
+    const release = async (objectType: string) =>
       (
         (await (
           await send("POST", `/projects/${id}/releases`, {
-            pointers: [{ kind: "schema", revision_id: revision }],
+            pointers: [{ kind: "schema", revision_id: await publishedRevision(id, objectType) }],
           })
         ).json()) as { id: string }
       ).id;
-    const first = await release("sch_first");
-    const second = await release("sch_second");
+    const first = await release("first");
+    const second = await release("second");
 
     await expectRefusal(
       await send("POST", `/projects/${UNKNOWN_PROJECT}/deployments`, {
@@ -4470,13 +4539,18 @@ describe("api-mock invitations", () => {
 });
 
 describe("api-mock teams, users and role assignments", () => {
-  type Project = { id: string; schemaId: string; auth: Record<string, string> };
+  type Project = {
+    id: string;
+    schemaId: string;
+    schemaRevisionId: string;
+    auth: Record<string, string>;
+  };
 
   /**
    * Create a project with a published user schema.
    *
    * @param name - The project's name, also its schema's object type.
-   * @returns The project's id, schema id and the bearer header its secret makes.
+   * @returns The project's id, schema and revision ids and the bearer header its secret makes.
    */
   async function newProject(name: string): Promise<Project> {
     const res = await fetch(`${API}/projects`, {
@@ -4495,8 +4569,16 @@ describe("api-mock teams, users and role assignments", () => {
         "x-auth-methods": { password: { enabled: true } },
       }),
     });
-    const { id: schemaId } = (await schema.json()) as { id: string };
-    return { id: body.id, schemaId, auth: { authorization: `Bearer ${body.project_secret}` } };
+    const { id: schemaId, revision_id: schemaRevisionId } = (await schema.json()) as {
+      id: string;
+      revision_id: string;
+    };
+    return {
+      id: body.id,
+      schemaId,
+      schemaRevisionId,
+      auth: { authorization: `Bearer ${body.project_secret}` },
+    };
   }
 
   /**
@@ -4542,7 +4624,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("removes a deleted user", async () => {
     const project = await newProject("users-delete");
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
     const read = await fetch(`${API}/projects/${project.id}/users/${userId}`, {
@@ -4566,7 +4648,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("lists the users the project created", async () => {
     const project = await newProject("users-query");
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -4586,7 +4668,7 @@ describe("api-mock teams, users and role assignments", () => {
     const other = await newProject("scoped-other");
     const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
     const userId = await created(owner, `/projects/${owner.id}/users`, {
-      schema: owner.schemaId,
+      schema: owner.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -4603,7 +4685,7 @@ describe("api-mock teams, users and role assignments", () => {
     const other = await newProject("idempotent-other");
     const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
     const userId = await created(owner, `/projects/${owner.id}/users`, {
-      schema: owner.schemaId,
+      schema: owner.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -4676,14 +4758,17 @@ describe("api-mock teams, users and role assignments", () => {
   test("refuses a second user with the same email", async () => {
     const project = await newProject("users-duplicate");
     await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
     const res = await fetch(`${API}/projects/${project.id}/users`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
-      body: JSON.stringify({ schema: project.schemaId, attributes: { email: "ADA@example.com" } }),
+      body: JSON.stringify({
+        schema: project.schemaRevisionId,
+        attributes: { email: "ADA@example.com" },
+      }),
     });
 
     expect(res.status).toBe(409);
@@ -4699,6 +4784,71 @@ describe("api-mock teams, users and role assignments", () => {
     });
 
     expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: "user.invalid",
+      details: { details: { schema: "sch_missing" } },
+    });
+  });
+
+  test("creates a user on a schema's revision, and refuses the schema's own id", async () => {
+    const project = await newProject("users-schema-id");
+    const create = (schema: string) =>
+      fetch(`${API}/projects/${project.id}/users`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...project.auth },
+        body: JSON.stringify({ schema, attributes: { email: "ada@example.com" } }),
+      });
+
+    const refused = await create(project.schemaId);
+
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "user.invalid" });
+    expect((await create(project.schemaRevisionId)).status).toBe(201);
+  });
+
+  test("says which revisions of a schema are in use", async () => {
+    const project = await newProject("users-schema-in-use");
+    await created(project, `/projects/${project.id}/users`, {
+      schema: project.schemaRevisionId,
+      attributes: { email: "ada@example.com" },
+    });
+    const newest = await publishedRevision(project.id, "users-schema-in-use");
+    const inUse = async (query: string) => {
+      const res = await fetch(
+        `${API}/projects/${project.id}/schemas/${project.schemaId}/revisions${query}`,
+        { headers: project.auth },
+      );
+      const body = (await res.json()) as {
+        revisions: { revision_id: string; metadata: { in_use?: boolean } }[];
+      };
+      return body.revisions.map((entry) => [entry.revision_id, entry.metadata.in_use]);
+    };
+
+    expect(await inUse("?expand=in_use")).toEqual([
+      [newest, false],
+      [project.schemaRevisionId, true],
+    ]);
+    expect(await inUse("")).toEqual([
+      [newest, undefined],
+      [project.schemaRevisionId, undefined],
+    ]);
+  });
+
+  test("keeps the id of a project's first schema as its oldest revision's", async () => {
+    const project = await newProject("schemas-carried");
+    const base = `${API}/projects/${project.id}/schemas`;
+    const { schemas } = (await (await fetch(`${base}?object_type=human-user`)).json()) as {
+      schemas: { id: string; revision_id: string }[];
+    };
+    const carried = schemas[0]?.id as string;
+    expect(schemas[0]?.revision_id).toBe(carried);
+
+    const newest = await publishedRevision(project.id, "human-user");
+
+    const revisionAt = async (path: string) =>
+      ((await (await fetch(`${base}/${path}`)).json()) as { revision_id: string }).revision_id;
+    expect(await revisionAt(carried)).toBe(newest);
+    expect(await revisionAt(`revisions/${carried}`)).toBe(carried);
   });
 
   test.each(["teams", "users", "role_assignments"])(
@@ -4748,11 +4898,11 @@ describe("api-mock teams, users and role assignments", () => {
   test("pages the user list", async () => {
     const project = await newProject("users-paging");
     const first = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
     const second = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "bob@example.com" },
     });
     const page = async (token: string | null) => {
@@ -4779,7 +4929,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("assigns a role to a user named by an identifier, answering 202", async () => {
     const project = await newProject("role-assignments-identifier");
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -4850,7 +5000,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("revokes a deleted user's role assignments", async () => {
     const project = await newProject("role-assignments-user-deleted");
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
     await created(project, `/projects/${project.id}/role_assignments`, {
@@ -4934,11 +5084,11 @@ describe("api-mock teams, users and role assignments", () => {
   async function twoUsers(name: string): Promise<{ project: Project; ada: string; bob: string }> {
     const project = await newProject(name);
     const ada = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
     const bob = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "bob@example.com" },
     });
     return { project, ada, bob };
@@ -4996,7 +5146,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("embeds the expansions a user list asks for", async () => {
     const project = await newProject("users-expand");
     await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -5060,7 +5210,7 @@ describe("api-mock teams, users and role assignments", () => {
   test("expands a role assignment's principal when asked", async () => {
     const project = await newProject("role-assignments-expand");
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
     await created(project, `/projects/${project.id}/role_assignments`, {
@@ -5077,7 +5227,7 @@ describe("api-mock teams, users and role assignments", () => {
     expect(res.body.role_assignments.map((assignment) => assignment.user)).toEqual([
       {
         user_id: userId,
-        schema: project.schemaId,
+        schema: project.schemaRevisionId,
         attributes: { email: "ada@example.com" },
         metadata: expect.objectContaining({ status: "active" }),
       },
@@ -5103,7 +5253,7 @@ describe("api-mock teams, users and role assignments", () => {
     const project = await newProject("by-id-unauthenticated");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 
@@ -5147,7 +5297,7 @@ describe("api-mock teams, users and role assignments", () => {
     const project = await newProject("users-team-scoped");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const userId = await created(project, `/projects/${project.id}/users`, {
-      schema: project.schemaId,
+      schema: project.schemaRevisionId,
       attributes: { email: "ada@example.com" },
     });
 

@@ -112,6 +112,8 @@ export interface FlowStep {
 
 export interface PublishedSchema {
   readonly id: string;
+  /** The newest revision's id, which a user is created on. */
+  readonly revision_id: string;
   readonly schema: {
     readonly "x-auth-methods"?: Record<string, { enabled: boolean; providers?: string[] }>;
     readonly properties: Record<string, unknown>;
@@ -1207,12 +1209,12 @@ export class ScaffoldedApp {
    * @returns The user's id.
    */
   async aUser(identifier: string): Promise<string> {
-    const { id } = await this.publishedSchema();
+    const { revision_id: schema } = await this.publishedSchema();
     const result = await this.cli([
       "user",
       "create",
       "--schema",
-      id,
+      schema,
       "--attributes",
       `email=${identifier}`,
       "--non-interactive",

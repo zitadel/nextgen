@@ -100,8 +100,15 @@ async function aTeam(app: ScaffoldedApp): Promise<string> {
  * @returns The user's id.
  */
 async function aUser(app: ScaffoldedApp): Promise<string> {
-  const { id } = await app.publishedSchema();
-  return aCreated(app, ["user", "create", "--schema", id, "--attributes", "email=ada@example.com"]);
+  const { revision_id: schema } = await app.publishedSchema();
+  return aCreated(app, [
+    "user",
+    "create",
+    "--schema",
+    schema,
+    "--attributes",
+    "email=ada@example.com",
+  ]);
 }
 
 /**
